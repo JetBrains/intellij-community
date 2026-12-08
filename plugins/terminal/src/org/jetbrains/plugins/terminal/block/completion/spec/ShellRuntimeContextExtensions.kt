@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.block.completion.spec
 
 import com.intellij.openapi.diagnostic.logger
@@ -9,6 +9,7 @@ import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.path.EelPathException
 import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.terminal.completion.spec.ShellFileInfo
 import com.intellij.terminal.completion.spec.ShellRuntimeContext
@@ -16,7 +17,6 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.block.completion.TerminalCompletionUtil.throwUnsupportedInExpTerminalException
 import org.jetbrains.plugins.terminal.block.completion.TerminalCompletionUtil.toShellFileInfo
 import org.jetbrains.plugins.terminal.block.session.ShellIntegrationFunctions.GET_DIRECTORY_FILES
-import java.io.File
 
 @ApiStatus.Internal
 val PROJECT_KEY: Key<Project> = Key.create("Project")
@@ -55,6 +55,19 @@ val ShellRuntimeContext.currentDirectoryPath: EelPath
 val ShellRuntimeContext.isReworkedTerminal: Boolean
   get() = getUserData(IS_REWORKED_KEY) ?: false
 
+internal fun ShellRuntimeContext.targetEelDescriptor(): EelDescriptor {
+  return getUserData(EEL_DESCRIPTOR_KEY)
+         ?: getUserData(PROJECT_KEY)?.getEelDescriptor()
+         ?: LocalEelDescriptor
+}
+
+internal fun ShellRuntimeContext.pathSeparatorChar(): Char {
+  return when (targetEelDescriptor().osFamily) {
+    EelOsFamily.Posix -> '/'
+    EelOsFamily.Windows -> '\\'
+  }
+}
+
 /**
  * Returns the list of [path] child file names.
  * [path] can be either an absolute path, relative path, or home-relative path like `~/abc`.
@@ -78,7 +91,7 @@ suspend fun ShellRuntimeContext.getChildFiles(
 private suspend fun ShellRuntimeContext.getChildFilesReworked(path: String, onlyDirectories: Boolean): List<ShellFileInfo> {
   check(isReworkedTerminal)
 
-  val descriptor = getUserData(EEL_DESCRIPTOR_KEY) ?: LocalEelDescriptor
+  val descriptor = targetEelDescriptor()
   val resolvedPath = try {
     resolveTargetPath(path, descriptor)
   }
@@ -133,7 +146,7 @@ private suspend fun ShellRuntimeContext.getChildFilesExp(path: String, onlyDirec
     logger<ShellRuntimeContext>().warn("Get files command for path '$adjustedPath' failed with exit code ${result.exitCode}, output: ${result.output}")
     return emptyList()
   }
-  val separator = File.separatorChar
+  val separator = pathSeparatorChar()
   return result.output.splitToSequence("\n")
     .filter { it.isNotBlank() }
     .filter { !onlyDirectories || it.endsWith(separator) }

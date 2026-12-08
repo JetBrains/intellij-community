@@ -3,6 +3,8 @@ package com.intellij.terminal.frontend.view.completion
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.trace
 import com.intellij.openapi.util.Disposer
+import com.intellij.platform.eel.EelOsFamily
+import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
 import com.intellij.terminal.completion.spec.ShellSuggestionType
 import kotlinx.coroutines.CompletableDeferred
@@ -17,9 +19,9 @@ import org.jetbrains.plugins.terminal.block.completion.powershell.PowerShellComp
 import org.jetbrains.plugins.terminal.block.completion.powershell.PowerShellCompletionResultType
 import org.jetbrains.plugins.terminal.block.completion.powershell.PowerShellCompletionResultWithContext
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellCompletionSuggestion
+import org.jetbrains.plugins.terminal.block.completion.spec.impl.TerminalCommandCompletionServices
 import org.jetbrains.plugins.terminal.session.ShellName
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalShellBasedCompletionListener
-import java.io.File
 import javax.swing.Icon
 
 @ApiStatus.Internal
@@ -65,7 +67,13 @@ class PowerShellCompletionContributor : TerminalCommandCompletionContributor {
       return null
     }
 
-    val suggestions = completionResult.matches.map { toShellSuggestion(it) }
+    val eelDescriptor = context.editor.getUserData(TerminalCommandCompletionServices.KEY)?.eelDescriptor
+                        ?: context.project.getEelDescriptor()
+    val separator = when (eelDescriptor.osFamily) {
+      EelOsFamily.Posix -> "/"
+      EelOsFamily.Windows -> "\\"
+    }
+    val suggestions = completionResult.matches.map { toShellSuggestion(it, separator) }
     // The smallest prefix that should be used for filtering completion popup options
     val prefix = findBestPrefix(typedPrefix, completionResult.matches)
     val beforePrefixReplacementLength = typedPrefix.removeSuffix(prefix).length
@@ -124,14 +132,13 @@ class PowerShellCompletionContributor : TerminalCommandCompletionContributor {
     return ""
   }
 
-  private fun toShellSuggestion(item: PowerShellCompletionItem): ShellCompletionSuggestion {
+  private fun toShellSuggestion(item: PowerShellCompletionItem, separator: String): ShellCompletionSuggestion {
     var lookupString = item.presentableText ?: item.value
     var insertValue = item.value
 
     // PROVIDER_CONTAINER type is used for directory names.
     // PowerShell provides them without a trailing file separator, so let's add it.
     if (item.type == PowerShellCompletionResultType.PROVIDER_CONTAINER) {
-      val separator = File.separator
       lookupString = if (lookupString.endsWith(separator)) lookupString else lookupString + separator
       insertValue = insertValue.appendQuotesAware(separator)
     }

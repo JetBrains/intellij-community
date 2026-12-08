@@ -63,6 +63,8 @@ import kotlin.concurrent.withLock
 internal class EchoingTerminalSession(
   private val startupOptions: TerminalStartupOptions,
   override val coroutineScope: CoroutineScope,
+  override val eelDescriptor: EelDescriptor = LocalEelDescriptor,
+  private val powerShellCompletionProvider: (() -> PowerShellCompletionResultWithContext)? = null,
 ) : TerminalSession {
   private val inputChannel = Channel<TerminalInputEvent>(Channel.UNLIMITED)
 
@@ -110,17 +112,14 @@ internal class EchoingTerminalSession(
   }
 
   private fun handleCompletionRequest() {
-    // Just send the empty response
-    val emptyResult = PowerShellCompletionResultWithContext(
+    val result = powerShellCompletionProvider?.invoke() ?: PowerShellCompletionResultWithContext(
       commandText = "",
       cursorIndex = 0,
       replacementIndex = 0,
       replacementLength = 0,
       matches = emptyList()
     )
-    val emptyResultJson = Json.encodeToString(emptyResult)
-    val event = TerminalCompletionFinishedEvent(emptyResultJson)
-    outputChannel.trySend(event)
+    outputChannel.trySend(TerminalCompletionFinishedEvent(Json.encodeToString(result)))
   }
 
   private fun decodeBytesAndUpdateScreen(bytes: ByteArray) {
@@ -160,8 +159,6 @@ internal class EchoingTerminalSession(
       }
     }
   }
-
-  override val eelDescriptor: EelDescriptor = LocalEelDescriptor
 
   override val processId: Long
     get() = throw UnsupportedOperationException("This session doesn't run a real shell process")

@@ -5,6 +5,7 @@ import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.idea.AppMode
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -23,10 +24,13 @@ object TerminalCommandCompletion {
 
   private const val REGISTRY_KEY = "terminal.new.ui.completion.popup"
 
+  @Volatile
+  private var isEnabledForNonLocalProjectsInTests: Boolean = false
+
   fun isEnabled(project: Project): Boolean {
     return Registry.`is`(REGISTRY_KEY, false)
            && AppMode.isMonolith()                              // Disable in RemDev at the moment because it is not supported yet
-           && project.getEelDescriptor() == LocalEelDescriptor  // Disable in non-local projects for now as it requires additional support
+           && (isEnabledForNonLocalProjectsInTests || project.getEelDescriptor() == LocalEelDescriptor)
   }
 
   fun isSupportedForShell(name: ShellName): Boolean {
@@ -36,5 +40,10 @@ object TerminalCommandCompletion {
   @TestOnly
   fun enableForTests(parentDisposable: Disposable) {
     Registry.get(REGISTRY_KEY).setValue(true, parentDisposable)
+    val prevAllowNonLocal = isEnabledForNonLocalProjectsInTests
+    isEnabledForNonLocalProjectsInTests = true
+    Disposer.register(parentDisposable) {
+      isEnabledForNonLocalProjectsInTests = prevAllowNonLocal
+    }
   }
 }

@@ -2,6 +2,7 @@
 package com.intellij.terminal.tests.block
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.util.Disposer
 import com.intellij.terminal.completion.spec.ShellName
 import com.intellij.terminal.completion.spec.ShellRuntimeContext
 import com.intellij.terminal.tests.block.util.TestCommandSpecsProvider
@@ -205,6 +206,21 @@ internal class ShellCommandSpecManagerTest {
 
     assertThat(commandSpecsManager.getCommandSpec("COMMAND")).isNotNull
     assertThat(commandSpecsManager.getLightCommandSpec("COMMAND")).isNotNull
+    Unit
+  }
+
+  @Test
+  fun `restore specs after masking providers with empty list`() = runBlocking {
+    val disposable = Disposer.newDisposable()
+    ExtensionTestUtil.maskExtensions(ShellCommandSpecsProvider.EP_NAME, emptyList(), disposable)
+    try {
+      assertThat(commandSpecsManager.getLightCommandSpec("cd")).isNull()
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
+
+    assertThat(commandSpecsManager.getLightCommandSpec("cd")).isNotNull
     Unit
   }
 

@@ -3,6 +3,7 @@ package org.jetbrains.plugins.terminal.testFramework.completion.impl
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.terminal.completion.spec.ShellCommandExecutor
 import com.intellij.terminal.completion.spec.ShellCommandResult
@@ -18,7 +19,9 @@ import org.jetbrains.plugins.terminal.testFramework.completion.ShellCompletionTe
 @Suppress("TestOnlyProblems")
 @TestOnly
 internal class ShellCompletionTestFixtureBuilderImpl(private val project: Project) : ShellCompletionTestFixtureBuilder {
-  private var curDirectory: String = project.guessProjectDir()!!.path
+  private var curDirectory: String = project.guessProjectDir()!!.let { dir ->
+    runCatching { dir.toNioPath().asEelPath().toString() }.getOrElse { dir.path }
+  }
   private var envVariables: Map<String, String> = emptyMap()
   private var isReworkedTerminal: Boolean = true
   private var commandSpecs: List<ShellCommandSpec>? = null

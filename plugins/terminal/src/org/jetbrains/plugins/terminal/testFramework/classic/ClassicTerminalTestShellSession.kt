@@ -5,8 +5,10 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.NioFiles
+import com.intellij.platform.eel.isWindows
+import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.utils.EelProjectUtils
 import com.intellij.terminal.JBTerminalWidget
 import com.intellij.terminal.pty.PtyProcessTtyConnector
 import com.jediterm.core.util.TermSize
@@ -17,7 +19,7 @@ import org.jetbrains.plugins.terminal.LocalTerminalDirectRunner
 import org.jetbrains.plugins.terminal.ShellTerminalWidget
 import org.jetbrains.plugins.terminal.shellStartupOptions
 import java.io.IOException
-import java.nio.file.Files
+import java.nio.file.Path
 import java.util.function.BooleanSupplier
 
 /**
@@ -27,14 +29,24 @@ import java.util.function.BooleanSupplier
  * Allowing executing commands and checking the output state.
  */
 @ApiStatus.Experimental
-class ClassicTerminalTestShellSession(shellCommand: List<String>?, val widget: ShellTerminalWidget) {
+class ClassicTerminalTestShellSession(
+  shellCommand: List<String>?,
+  val widget: ShellTerminalWidget,
+  workingDirectory: Path?,
+) {
 
-  constructor(project: Project, parentDisposable: Disposable): this(null, ShellTerminalWidget(project, JBTerminalSystemSettingsProvider(), parentDisposable))
+  constructor(shellCommand: List<String>?, widget: ShellTerminalWidget) : this(shellCommand, widget, null)
+
+  constructor(project: Project, parentDisposable: Disposable) : this(
+    null,
+    ShellTerminalWidget(project, JBTerminalSystemSettingsProvider(), parentDisposable),
+    null,
+  )
 
   private val watcher: ClassicTerminalTestBufferWatcher = ClassicTerminalTestBufferWatcher(widget.terminalTextBuffer, widget.terminal)
 
   init {
-    start(shellCommand, widget)
+    start(shellCommand, widget, workingDirectory)
   }
 
   @Throws(IOException::class)
@@ -58,10 +70,12 @@ class ClassicTerminalTestShellSession(shellCommand: List<String>?, val widget: S
     get() = watcher.screenLines
 
   companion object {
-    private fun start(shellCommand: List<String>?, terminalWidget: JBTerminalWidget) {
+    private fun start(shellCommand: List<String>?, terminalWidget: JBTerminalWidget, customWorkingDirectory: Path?) {
       val runner = LocalTerminalDirectRunner.createTerminalRunner(terminalWidget.project)
       val initialTermSize = TermSize(80, 50)
-      val workingDirectory = Files.createTempDirectory("intellij-terminal-working-dir")
+      val deleteWorkingDirectoryOnDispose = customWorkingDirectory == null
+      val workingDirectory = customWorkingDirectory
+                             ?: EelProjectUtils.createTemporaryDirectory(terminalWidget.project, "intellij-terminal-working-dir")
       val baseOptions = shellStartupOptions(terminalWidget.project.basePath) {
         it.shellCommand = shellCommand
         it.initialTermSize = initialTermSize
@@ -79,10 +93,13 @@ class ClassicTerminalTestShellSession(shellCommand: List<String>?, val widget: S
         catch (t: Throwable) {
           logger<ClassicTerminalTestShellSession>().error("Error closing TtyConnector", t)
         }
-        NioFiles.deleteRecursively(workingDirectory)
+        if (deleteWorkingDirectoryOnDispose) {
+          NioFiles.deleteRecursively(workingDirectory)
+        }
       }
 
-      if (SystemInfo.isWindows) {
+      val targetDescriptor = configuredOptions.eelDescriptorNotNull
+      if (targetDescriptor == LocalEelDescriptor && targetDescriptor.osFamily.isWindows) {
         val msg = "On Windows, the bundled ConPTY in required for test stability"
         if (process !is WinConPtyProcess) {
           throw IllegalStateException(msg + ", but got " + process::class.java)

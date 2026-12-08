@@ -2,6 +2,8 @@
 package org.jetbrains.plugins.terminal.block.completion.spec.impl
 
 import com.intellij.openapi.util.Key
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.terminal.completion.ShellCommandSpecsManager
 import com.intellij.terminal.completion.ShellDataGeneratorsExecutor
 import com.intellij.terminal.completion.ShellRuntimeContextProvider
@@ -17,6 +19,7 @@ class TerminalCommandCompletionServices(
   val commandSpecsManager: ShellCommandSpecsManager,
   val runtimeContextProvider: ShellRuntimeContextProvider,
   val dataGeneratorsExecutor: ShellDataGeneratorsExecutor,
+  val eelDescriptor: EelDescriptor = LocalEelDescriptor,
 ) {
   companion object {
     val KEY: Key<TerminalCommandCompletionServices> = Key.create("TerminalCommandCompletionServices")

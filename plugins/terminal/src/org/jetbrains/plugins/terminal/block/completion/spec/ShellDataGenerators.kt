@@ -1,19 +1,20 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.block.completion.spec
 
+import com.intellij.platform.eel.EelOsFamily
+import com.intellij.platform.eel.directorySeparators
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.terminal.completion.spec.ShellCommandSpec
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
 import com.intellij.terminal.completion.spec.ShellFileInfo
 import com.intellij.terminal.completion.spec.ShellRuntimeContext
 import com.intellij.terminal.completion.spec.ShellRuntimeDataGenerator
 import com.intellij.terminal.completion.spec.ShellSuggestionType
-import com.intellij.util.system.OS
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.block.completion.ShellCommandSpecsManagerImpl
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellCommandSpecImpl
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellEnvBasedGenerators
-import java.io.File
 
 @ApiStatus.Experimental
 object ShellDataGenerators {
@@ -35,7 +36,7 @@ object ShellDataGenerators {
     val key = if (onlyDirectories) "directories" else "files"
     return ShellRuntimeDataGenerator(
       debugName = key,
-      getCacheKey = { "$key:${getParentPath(it.typedPrefix)}" }
+      getCacheKey = { "$key:${getParentPath(it)}" }
     ) { context ->
       getFileSuggestions(context, context.typedPrefix, onlyDirectories)
     }
@@ -55,12 +56,13 @@ object ShellDataGenerators {
     onlyDirectories: Boolean,
     replacementIndexDelta: Int = 0,
   ): List<ShellCompletionSuggestion> {
-    val path = getParentPath(pathPrefix)
+    val path = getParentPath(context, pathPrefix)
     val files: List<ShellFileInfo> = context.getChildFiles(path, onlyDirectories)
+    val separator = context.pathSeparatorChar()
     val prefixReplacementIndex = path.length + replacementIndexDelta
     val suggestions = files.flatMap {
       val type = if (it.type == ShellFileInfo.Type.DIRECTORY) ShellSuggestionType.FOLDER else ShellSuggestionType.FILE
-      val name = it.name + if (type == ShellSuggestionType.FOLDER) File.separator else ""
+      val name = if (type == ShellSuggestionType.FOLDER) "${it.name}$separator" else it.name
       val suggestion = ShellCompletionSuggestion(name) {
         type(type)
         prefixReplacementIndex(prefixReplacementIndex)
@@ -151,15 +153,20 @@ object ShellDataGenerators {
    *
    * If it is Windows, then this function considers both slash `/` and backslash `\` as path separators.
    */
-  fun getParentPath(typedPrefix: String): String {
-    val pathSeparators = if (OS.CURRENT == OS.Windows) {
-      charArrayOf('\\', '/')
-    }
-    else charArrayOf('/')
-    val lastSeparatorIndex = typedPrefix.lastIndexOfAny(pathSeparators)
-    return if (lastSeparatorIndex != -1) {
-      typedPrefix.substring(0, lastSeparatorIndex + 1)
-    }
-    else ""
+  @Deprecated(
+    "Use getParentPath(context, typedPrefix) to match the target Eel environment",
+    ReplaceWith("getParentPath(context, typedPrefix)"),
+  )
+  fun getParentPath(typedPrefix: String): String = getParentPath(typedPrefix, LocalEelDescriptor.osFamily)
+
+  /**
+   * Returns the parent directory prefix of [typedPrefix] using the path separators of [context].
+   */
+  fun getParentPath(context: ShellRuntimeContext, typedPrefix: String = context.typedPrefix): String =
+    getParentPath(typedPrefix, context.targetEelDescriptor().osFamily)
+
+  internal fun getParentPath(typedPrefix: String, osFamily: EelOsFamily): String {
+    val lastSeparatorIndex = typedPrefix.lastIndexOfAny(osFamily.directorySeparators)
+    return if (lastSeparatorIndex != -1) typedPrefix.substring(0, lastSeparatorIndex + 1) else ""
   }
 }

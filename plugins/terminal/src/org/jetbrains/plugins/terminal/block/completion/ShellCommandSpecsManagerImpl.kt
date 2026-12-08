@@ -8,8 +8,6 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.extensions.ExtensionPointListener
-import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.platform.diagnostic.telemetry.TelemetryManager
 import com.intellij.platform.diagnostic.telemetry.helpers.use
 import com.intellij.terminal.completion.ShellCommandSpecsManager
@@ -79,15 +77,7 @@ class ShellCommandSpecsManagerImpl(coroutineScope: CoroutineScope) : ShellComman
     .build()
 
   init {
-    ShellCommandSpecsProvider.EP_NAME.addExtensionPointListener(coroutineScope, object : ExtensionPointListener<ShellCommandSpecsProvider> {
-      override fun extensionAdded(extension: ShellCommandSpecsProvider, pluginDescriptor: PluginDescriptor) {
-        clearCaches()
-      }
-
-      override fun extensionRemoved(extension: ShellCommandSpecsProvider, pluginDescriptor: PluginDescriptor) {
-        clearCaches()
-      }
-    })
+    ShellCommandSpecsProvider.EP_NAME.addChangeListener(coroutineScope, ::clearCaches)
   }
 
   /**

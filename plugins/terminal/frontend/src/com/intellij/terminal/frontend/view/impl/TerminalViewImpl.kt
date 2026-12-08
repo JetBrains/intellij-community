@@ -22,7 +22,7 @@ import com.intellij.openapi.ui.isFocusAncestor
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.IdeFocusManager
-import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.platform.util.coroutines.flow.mapStateIn
@@ -415,12 +415,14 @@ class TerminalViewImpl(
       }
 
       val startupOptions = startupOptionsDeferred.await()
+      val eelDescriptor = sessionDeferred.await().eelDescriptor
       configureCommandCompletion(
         terminalView = this@TerminalViewImpl,
         outputEditor,
         sessionModel,
         shellIntegration,
         startupOptions.envVariables,
+        eelDescriptor,
         coroutineScope.childScope("TerminalCommandCompletion")
       )
     }
@@ -728,16 +730,17 @@ class TerminalViewImpl(
     sessionModel: TerminalSessionModel,
     shellIntegration: TerminalShellIntegration,
     envVariables: Map<String, String>,
+    eelDescriptor: EelDescriptor,
     coroutineScope: CoroutineScope,
   ) {
-    val eelDescriptor = LocalEelDescriptor // TODO: it should be determined by where shell is running to work properly in WSL and Docker
     val services = TerminalCommandCompletionServices(
       commandSpecsManager = ShellCommandSpecsManagerImpl.getInstance(),
       runtimeContextProvider = ShellRuntimeContextProviderReworkedImpl(project, sessionModel, envVariables, eelDescriptor),
       dataGeneratorsExecutor = ShellDataGeneratorsExecutorReworkedImpl(
         shellIntegration,
         coroutineScope.childScope("ShellDataGeneratorsExecutorReworkedImpl")
-      )
+      ),
+      eelDescriptor = eelDescriptor,
     )
     editor.putUserData(TerminalCommandCompletionServices.KEY, services)
 

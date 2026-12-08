@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.block.completion.spec.specs
 
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
@@ -9,7 +9,7 @@ import org.jetbrains.plugins.terminal.block.completion.spec.ShellCompletionSugge
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGenerators.getParentPath
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellRuntimeDataGenerator
 import org.jetbrains.plugins.terminal.block.completion.spec.getChildFiles
-import java.io.File
+import org.jetbrains.plugins.terminal.block.completion.spec.pathSeparatorChar
 
 internal fun cdCommandSpec() = ShellCommandSpec("cd") {
   description(TerminalBundle.messagePointer("cd.command.description"))
@@ -18,13 +18,14 @@ internal fun cdCommandSpec() = ShellCommandSpec("cd") {
 
     val generator = ShellRuntimeDataGenerator(
       debugName = "cd suggestions",
-      getCacheKey = { "cd suggestions:${getParentPath(it.typedPrefix)}" }
+      getCacheKey = { "cd suggestions:${getParentPath(it)}" }
     ) { context ->
-      val path = getParentPath(context.typedPrefix)
+      val path = getParentPath(context)
       val directories = context.getChildFiles(path, onlyDirectories = true)
+      val separator = context.pathSeparatorChar()
       val replacementIndex = path.length
       val suggestions = directories.flatMap {
-        val suggestion = ShellCompletionSuggestion(it.name + File.separator) {
+        val suggestion = ShellCompletionSuggestion("${it.name}$separator") {
           type(ShellSuggestionType.FOLDER)
           prefixReplacementIndex(replacementIndex)
         }
