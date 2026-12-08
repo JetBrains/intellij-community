@@ -54,6 +54,7 @@ internal fun TestFixture<Project>.fakeLspIntegrationFixture(
   useSocket: Boolean = false,
   beforeServerStart: (() -> Unit)? = null,
   allowUnmatched: ServerSessionProtocolScope.() -> Set<LspMethod> = { DOCUMENT_SYNC },
+  maxUnexpectedTerminationRestarts: Int = 0,
 ): TestFixture<FakeLspIntegration> = testFixture { _ ->
   val projectFixture = this@fakeLspIntegrationFixture
   val project = projectFixture.init()
@@ -69,7 +70,8 @@ internal fun TestFixture<Project>.fakeLspIntegrationFixture(
 
   val config = FakeLspConfig(lspCustomization, configureClientCapabilities, configureServerCapabilities,
                              createLsp4jClient, isSupportedFile, offerServerLogInNotifications, useSocket, beforeServerStart,
-                             FakeLspProtocol.allowUnmatched().mapTo(HashSet()) { it.method })
+                             FakeLspProtocol.allowUnmatched().mapTo(HashSet()) { it.method },
+                             maxUnexpectedTerminationRestarts)
   project.putUserData(FAKE_LSP_CONFIG_KEY, config)
 
   initialized(FakeLspIntegration(project, config)) {
@@ -186,6 +188,7 @@ internal class FakeLspConfig(
   /** Runs on the thread that starts the server process, before the process starts. A test can block it to hold the client in [LspServerState.Initializing]. */
   val beforeServerStart: (() -> Unit)? = null,
   val allowedUnmatchedMethods: Set<String> = FakeLspProtocol.DOCUMENT_SYNC.mapTo(HashSet()) { it.method },
+  val maxUnexpectedTerminationRestarts: Int = 0,
 ) {
   val unmatchedMessages: ConcurrentLinkedQueue<String> = ConcurrentLinkedQueue()
 
@@ -223,6 +226,8 @@ internal open class FakeLspClientDescriptor(
   override val lspCustomization: LspCustomization = config.lspCustomization
 
   override val offerServerLogInNotifications: Boolean = config.offerServerLogInNotifications
+
+  override val maxUnexpectedTerminationRestarts: Int = config.maxUnexpectedTerminationRestarts
 
   override fun isSupportedFile(file: VirtualFile) = config.isSupportedFile?.invoke(file) ?: true
 
