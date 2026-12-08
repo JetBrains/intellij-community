@@ -3,27 +3,37 @@
 package org.jetbrains.kotlin.idea.searching.inheritors
 
 import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.LambdaUtil
+import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiMethod
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.FunctionalExpressionSearch
+import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.util.Processor
 import com.intellij.util.QueryExecutor
+import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
+import org.jetbrains.kotlin.analysis.api.resolution.symbol
+import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.symbols.KaSamConstructorSymbol
 import org.jetbrains.kotlin.asJava.elements.KtLightMethod
 import org.jetbrains.kotlin.asJava.toLightClass
 import org.jetbrains.kotlin.asJava.unwrapped
-import org.jetbrains.kotlin.idea.findUsages.KotlinFindUsagesSupport
+import org.jetbrains.kotlin.idea.base.util.restrictToKotlinSources
 import org.jetbrains.kotlin.idea.search.ExpectActualUtils.actualsForExpect
 import org.jetbrains.kotlin.idea.search.ExpectActualUtils.expectDeclarationIfAny
 import org.jetbrains.kotlin.idea.search.declarationsSearch.toPossiblyFakeLightMethods
+import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFunction
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
@@ -41,6 +51,13 @@ class KotlinFirDefinitionsSearcher : QueryExecutor<PsiElement, DefinitionsScoped
         val scope = queryParameters.scope
 
         return when (element) {
+            is PsiClass -> processExplicitSamConversions(element, scope, processor)
+
+            is PsiMethod -> {
+                val containingClass = runReadAction { element.containingClass } ?: return true
+                processExplicitSamConversions(containingClass, scope, processor, element)
+            }
+
             is KtClassOrObject -> {
                 val isExpectEnum = runReadAction { element is KtClass && element.isEnum() && element.isExpectDeclaration() }
                 if (isExpectEnum) {
@@ -120,6 +137,30 @@ private fun isDelegated(element: PsiElement): Boolean = element is KtLightMethod
 
 private fun isFieldParameter(parameter: KtParameter): Boolean = runReadAction {
     KtPsiUtil.getClassIfParameterIsProperty(parameter) != null
+}
+
+/** When looking for subclasses of `Runnable` it finds `val p = Runnable {}` but not `executor.execute { }` because the latter is too expensive yet */
+private fun processExplicitSamConversions(
+    samInterface: PsiClass,
+    scope: SearchScope,
+    consumer: Processor<PsiElement>,
+    method: PsiMethod? = null
+): Boolean {
+    if (runReadActionBlocking {
+            method != null && !method.manager.areElementsEquivalent(method, LambdaUtil.getFunctionalInterfaceMethod(samInterface))
+        }) return true
+
+    // find all occurrences of SAM interface it see if there is a SAM conversion actually
+    return ReferencesSearch.search(samInterface, scope.restrictToKotlinSources()).forEach(Processor { reference ->
+        runReadActionBlocking {
+            val callee = reference.element as? KtNameReferenceExpression ?: return@runReadActionBlocking true
+            val call = callee.parent as? KtCallExpression ?: return@runReadActionBlocking true
+            if (call.calleeExpression != callee) return@runReadActionBlocking true
+
+            val isSamConstructor = analyze(call) { call.resolveSuccessfulCall()?.symbol is KaSamConstructorSymbol }
+            !isSamConstructor || consumer.process(call)
+        }
+    })
 }
 
 private fun processClassImplementations(klass: KtClassOrObject, searchScope: SearchScope, consumer: Processor<PsiElement>): Boolean {
