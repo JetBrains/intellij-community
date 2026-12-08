@@ -4,11 +4,11 @@ package com.intellij.codeInsight.options;
 import com.intellij.codeInspection.ui.StringValidatorWithSwingSelector;
 import com.intellij.java.JavaBundle;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.fileChooser.FileChooser;
-import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
+import com.intellij.openapi.fileChooser.NioFileChooserBuilder;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
+import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
@@ -30,11 +30,11 @@ public class LocalFolderValidator implements StringValidatorWithSwingSelector {
       // Unable to instantiate chooser in tests
       return null;
     }
-    final FileChooserDescriptor descriptor = FileChooserDescriptorFactory.singleDir();
-    descriptor.setTitle(myTitle);
-    descriptor.setForcedToUseIdeaFileChooser(true);
-    final VirtualFile newRoot = FileChooser.chooseFile(descriptor, project, null);
-    return newRoot == null ? null : newRoot.getPath();
+    Path newRoot = new NioFileChooserBuilder(FileChooserDescriptorFactory.singleDir())
+      .withTitle(myTitle)
+      .withUniversalFileChooser()
+      .chooseFile(project, null);
+    return newRoot == null ? null : FileUtil.toSystemIndependentName(newRoot.toString());
   }
 
   @Override

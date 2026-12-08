@@ -37,6 +37,7 @@ import java.nio.file.Path
 class NioFileChooserBuilder {
   private var descriptor: FileChooserDescriptor
   private var pathValidator: ThrowableConsumer<List<Path>, Exception>? = null
+  private var forcedToUseIdeaFileChooser: Boolean = false
 
   /** Creates a builder with the options of [FileChooserDescriptorFactory.singleFile]. */
   constructor() {
@@ -124,6 +125,15 @@ class NioFileChooserBuilder {
   fun withLocalFileSystem(localFileSystem: Boolean): NioFileChooserBuilder = apply { descriptor.withLocalFileSystem(localFileSystem) }
 
   /**
+   * When `true`, the builder shows the file chooser of the IDE and never a native file chooser.
+   *
+   * @see FileChooserDescriptor.isForcedToUseIdeaFileChooser
+   */
+  fun withUniversalFileChooser(): NioFileChooserBuilder = apply {
+    this.forcedToUseIdeaFileChooser = true
+  }
+
+  /**
    * Adds a check of the chosen paths. The file chooser calls [validator] when the user clicks OK.
    * When [validator] throws an exception, the file chooser shows its message and stays open.
    * The check runs after the checks that the builder already has.
@@ -153,6 +163,7 @@ class NioFileChooserBuilder {
    */
   @JvmOverloads
   fun chooseFiles(project: Project?, toSelect: Path?, parent: Component? = null): List<Path> {
+    descriptor.isForcedToUseIdeaFileChooser = forcedToUseIdeaFileChooser
     val factory = FileChooserFactory.getInstance()
     val chooser = factory.createNioFileChooser(descriptor, project, parent)
     pathValidator?.let { chooser.setPathValidator(it) }
