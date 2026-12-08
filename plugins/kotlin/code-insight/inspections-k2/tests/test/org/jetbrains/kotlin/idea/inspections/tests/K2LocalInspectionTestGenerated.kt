@@ -35215,6 +35215,18 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("fullFormBacktickProperty.kt")
+        fun testFullFormBacktickProperty() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormBacktickProperty.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormComment.kt")
+        fun testFullFormComment() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormComment.kt")
+        }
+
+        @Test
         @TestMetadata("fullFormHasType.kt")
         fun testFullFormHasType() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormHasType.kt")
@@ -35227,9 +35239,27 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("fullFormNullableTypeArgument.kt")
+        fun testFullFormNullableTypeArgument() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormNullableTypeArgument.kt")
+        }
+
+        @Test
         @TestMetadata("fullFormRenamedEntry.kt")
         fun testFullFormRenamedEntry() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormRenamedEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormTrailingComma.kt")
+        fun testFullFormTrailingComma() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormTrailingComma.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormUnderscore.kt")
+        fun testFullFormUnderscore() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormUnderscore.kt")
         }
 
         @Test
@@ -35290,6 +35320,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("valueClassNameBased.kt")
         fun testValueClassNameBased() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/valueClassNameBased.kt")
+        }
+
+        @Test
+        @TestMetadata("valueClassNameBasedBacktickProperty.kt")
+        fun testValueClassNameBasedBacktickProperty() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/valueClassNameBasedBacktickProperty.kt")
         }
 
         @Test

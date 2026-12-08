@@ -1,0 +1,8 @@
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax -XXLanguage:+FullValueClasses
+
+value class Pair2<T>(val a: T, val b: T)
+
+fun test() {
+    (val x: String? = a, val b: String?) = Pair2<String?>(null, "")
+    println(x)
+}
