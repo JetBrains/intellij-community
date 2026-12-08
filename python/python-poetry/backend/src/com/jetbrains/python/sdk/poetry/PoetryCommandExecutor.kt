@@ -363,7 +363,7 @@ internal fun parsePoetryInstallDryRun(input: String): Pair<List<PyPackage>, List
       val versions = versionDetails.split(POETRY_UPDATE_ARROW, limit = 2)
       val installedVersion = versions.first().takeWhile { !it.isWhitespace() }
       val requiredVersion = when (operation) {
-        "Updating", "Downgrading" -> versions.getOrNull(1)?.takeWhile { !it.isWhitespace() } ?: return@forEach
+        "Updating", "Downgrading" -> versions.getOrNull(1)?.takeWhile { !it.isWhitespace() } ?: installedVersion
         else -> installedVersion
       }
       if (installedVersion.isEmpty() || requiredVersion.isEmpty()) return@forEach

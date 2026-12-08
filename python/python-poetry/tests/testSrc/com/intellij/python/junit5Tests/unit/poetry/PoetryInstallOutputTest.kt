@@ -47,6 +47,20 @@ class PoetryInstallOutputTest {
   }
 
   @Test // junit5-skill
+  fun `a version change without an arrow requires the installed version`() {
+    val output = """
+        - Updating updated (1.0)
+        - Downgrading downgraded (4.0)
+    """.trimIndent()
+
+    val (packages, requirements) = parsePoetryInstallDryRun(output)
+
+    assertThat(packages).extracting({ it.name }, { it.version })
+      .containsExactly(tuple("updated", "1.0"), tuple("downgraded", "4.0"))
+    assertThat(requirements.map { it.presentableText }).containsExactly("updated==1.0", "downgraded==4.0")
+  }
+
+  @Test // junit5-skill
   fun `non-operation lines do not become packages`() {
     val output = """
       Resolving dependencies... (0.2s)
