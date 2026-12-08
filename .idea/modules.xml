@@ -1036,7 +1036,6 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/kotlin/features-trainer/tests/intellij.kotlin.featuresTrainer.tests.iml" filepath="$PROJECT_DIR$/plugins/kotlin/features-trainer/tests/intellij.kotlin.featuresTrainer.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/kotlin/formatter/intellij.kotlin.formatter.iml" filepath="$PROJECT_DIR$/plugins/kotlin/formatter/intellij.kotlin.formatter.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/kotlin/formatter/minimal/intellij.kotlin.formatter.minimal.iml" filepath="$PROJECT_DIR$/plugins/kotlin/formatter/minimal/intellij.kotlin.formatter.minimal.iml" />
-      <module fileurl="file://$PROJECT_DIR$/plugins/kotlin/kotlin.frontend/intellij.kotlin.frontend.split.iml" filepath="$PROJECT_DIR$/plugins/kotlin/kotlin.frontend/intellij.kotlin.frontend.split.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/kotlin/git/intellij.kotlin.git.iml" filepath="$PROJECT_DIR$/plugins/kotlin/git/intellij.kotlin.git.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/kotlin/gradle/code-insight-common/intellij.kotlin.gradle.codeInsight.common.iml" filepath="$PROJECT_DIR$/plugins/kotlin/gradle/code-insight-common/intellij.kotlin.gradle.codeInsight.common.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/kotlin/gradle/code-insight-groovy/intellij.kotlin.gradle.codeInsight.groovy.iml" filepath="$PROJECT_DIR$/plugins/kotlin/gradle/code-insight-groovy/intellij.kotlin.gradle.codeInsight.groovy.iml" />

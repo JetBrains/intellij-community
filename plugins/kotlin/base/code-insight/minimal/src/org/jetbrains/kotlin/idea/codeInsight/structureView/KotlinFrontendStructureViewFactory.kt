@@ -1,5 +1,5 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package org.jetbrains.kotlin.frontend.codeInsight.structureView
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package org.jetbrains.kotlin.idea.codeInsight.structureView
 
 import com.intellij.ide.structureView.StructureViewBuilder
 import com.intellij.ide.structureView.StructureViewModel
@@ -37,15 +37,15 @@ internal class KotlinFrontendStructureViewFactory: PsiStructureViewFactory {
 }
 
 internal class KotlinFrontendStructureViewElement(private val element: PsiElement): StructureViewTreeElement {
-  override fun getValue(): Any {
-    return element
-  }
+    override fun getValue(): Any {
+        return element
+    }
 
-  override fun getPresentation(): ItemPresentation {
-    TODO("Should not be called: structure view should be used for context info, prev/next actions only")
-  }
+    override fun getPresentation(): ItemPresentation {
+        TODO("Should not be called: structure view should be used for context info, prev/next actions only")
+    }
 
-  override fun getChildren(): Array<out TreeElement?> {
-    return element.getStructureViewChildren { KotlinFrontendStructureViewElement(it) }.toTypedArray()
-  }
+    override fun getChildren(): Array<out TreeElement?> {
+        return element.getStructureViewChildren { KotlinFrontendStructureViewElement(it) }.toTypedArray()
+    }
 }

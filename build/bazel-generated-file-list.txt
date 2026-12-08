@@ -1764,7 +1764,6 @@ plugins/kotlin/jvm-debugger/testFramework kotlin.jvm-debugger.testFramework
 plugins/kotlin/jvm-decompiler intellij.kotlin.jvm.decompiler
 plugins/kotlin/jvm/shared kotlin.jvm.shared
 plugins/kotlin/kotlin-compiler-classpath kotlin.util.compiler-classpath
-plugins/kotlin/kotlin.frontend intellij.kotlin.frontend.split
 plugins/kotlin/kotlin.ide intellij.kotlin.ide
 plugins/kotlin/kotlin.performanceExtendedPlugin intellij.kotlin.performanceExtendedPlugin
 plugins/kotlin/kotlin.searching intellij.kotlin.searching

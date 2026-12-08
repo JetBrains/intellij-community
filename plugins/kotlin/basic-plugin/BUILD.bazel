@@ -11,7 +11,6 @@ dist_plugin(
         "intellij.kotlin.formatter.minimal": "//plugins/kotlin/formatter/minimal",
         "intellij.kotlin.base.codeInsight.minimal": "//plugins/kotlin/base/code-insight/minimal",
         "intellij.kotlin.base.resources": "//plugins/kotlin/base/resources:kotlin-base-resources",
-        "intellij.kotlin.frontend.split": "//plugins/kotlin/kotlin.frontend:frontend-split",
     },
     descriptor = "resources/META-INF/plugin.xml",
     jars = {
@@ -55,7 +54,6 @@ jvm_library(
         "//plugins/kotlin/formatter/minimal",
         "//plugins/kotlin/base/code-insight/minimal",
         "//plugins/kotlin/base/resources:kotlin-base-resources",
-        "//plugins/kotlin/kotlin.frontend:frontend-split",
     ],
 )
 ### auto-generated section `build intellij.kotlin.basic.plugin` end

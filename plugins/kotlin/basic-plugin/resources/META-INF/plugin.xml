@@ -19,6 +19,5 @@
     <module name="intellij.kotlin.formatter.minimal" loading="required"/>
     <module name="intellij.kotlin.base.codeInsight.minimal" loading="required"/>
     <module name="intellij.kotlin.base.resources" loading="required"/>
-    <module name="intellij.kotlin.frontend.split" loading="required"/>
   </content>
 </idea-plugin>

@@ -189,7 +189,6 @@ jvm_library(
         "//plugins/kotlin/gradle/scripting",
         "//plugins/kotlin/base/kotlin.base.serialization",
         "//plugins/kotlin/references",
-        "//plugins/kotlin/kotlin.frontend:frontend-split",
     ],
     runtime_deps = [
         # do not sort,
@@ -366,7 +365,6 @@ jvm_library(
         "//plugins/kotlin/gradle/scripting",
         "//plugins/kotlin/base/kotlin.base.serialization",
         "//plugins/kotlin/references",
-        "//plugins/kotlin/kotlin.frontend:frontend-split",
     ],
 )
 ### auto-generated section `build intellij.kotlin.plugin.community.main` end
