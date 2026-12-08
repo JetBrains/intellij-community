@@ -1,0 +1,8 @@
+// "Make 'UInt' not value" "false"
+// WITH_STDLIB
+// K2_ERROR: SYNCHRONIZED_BLOCK_ON_VALUE_CLASS_OR_PRIMITIVE_ERROR
+// K2_AFTER_ERROR: SYNCHRONIZED_BLOCK_ON_VALUE_CLASS_OR_PRIMITIVE_ERROR
+
+fun f(u: UInt) {
+    synchronized(<caret>u) {}
+}

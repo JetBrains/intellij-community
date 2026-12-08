@@ -13130,6 +13130,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("identityHashCode.kt")
+            fun testIdentityHashCode() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/identityHashCode.kt")
+            }
+
+            @Test
             @TestMetadata("inlineClassDeprecated.kt")
             fun testInlineClassDeprecated() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/inlineClassDeprecated.kt")
@@ -13154,6 +13160,42 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("synchronized.kt")
+            fun testSynchronized() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/synchronized.kt")
+            }
+
+            @Test
+            @TestMetadata("synchronizedFullValueClass.kt")
+            fun testSynchronizedFullValueClass() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/synchronizedFullValueClass.kt")
+            }
+
+            @Test
+            @TestMetadata("synchronizedNamedArgument.kt")
+            fun testSynchronizedNamedArgument() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/synchronizedNamedArgument.kt")
+            }
+
+            @Test
+            @TestMetadata("synchronizedPrimitive.kt")
+            fun testSynchronizedPrimitive() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/synchronizedPrimitive.kt")
+            }
+
+            @Test
+            @TestMetadata("synchronizedUnsigned.kt")
+            fun testSynchronizedUnsigned() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/synchronizedUnsigned.kt")
+            }
+
+            @Test
+            @TestMetadata("synchronizedWarning.kt")
+            fun testSynchronizedWarning() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/synchronizedWarning.kt")
+            }
+
+            @Test
             @TestMetadata("twoValueClasses.kt")
             fun testTwoValueClasses() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/twoValueClasses.kt")
@@ -13175,6 +13217,12 @@ abstract class HighLevelQuickFixTestGenerated {
             @TestMetadata("valueSupertype.kt")
             fun testValueSupertype() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/valueSupertype.kt")
+            }
+
+            @Test
+            @TestMetadata("weakReference.kt")
+            fun testWeakReference() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/weakReference.kt")
             }
         }
 

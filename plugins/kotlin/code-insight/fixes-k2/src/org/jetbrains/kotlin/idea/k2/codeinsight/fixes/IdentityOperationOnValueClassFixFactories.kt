@@ -32,7 +32,8 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtPsiFactory
 
 /**
- * Quick fixes for an identity operation (`===`, `!==`) on a type without identity: a value class, an unsigned type or a primitive.
+ * Quick fixes for an identity operation on a type without identity: a value class, an unsigned type or a primitive.
+ * The operations are `===`, `!==`, `synchronized`, and identity-sensitive JVM calls such as `System.identityHashCode`.
  */
 internal object IdentityOperationOnValueClassFixFactories {
 
@@ -52,6 +53,21 @@ internal object IdentityOperationOnValueClassFixFactories {
     val implicitBoxingInIdentityEqualsFactory =
         KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.ImplicitBoxingInIdentityEquals ->
             createIdentityEqualsFixes(diagnostic.psi, diagnostic.leftType, diagnostic.rightType)
+        }
+
+    val synchronizedBlockOnValueClassOrPrimitiveErrorFactory =
+        KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.SynchronizedBlockOnValueClassOrPrimitiveError ->
+            listOfNotNull(createMakeNotValueFix(diagnostic.valueClassOrPrimitive))
+        }
+
+    val synchronizedBlockOnValueClassOrPrimitiveWarningFactory =
+        KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.SynchronizedBlockOnValueClassOrPrimitiveWarning ->
+            listOfNotNull(createMakeNotValueFix(diagnostic.valueClassOrPrimitive))
+        }
+
+    val identitySensitiveOperationsWithValueTypeFactory =
+        KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.IdentitySensitiveOperationsWithValueType ->
+            listOfNotNull(createMakeNotValueFix(diagnostic.type))
         }
 
     context(_: KaSession)
