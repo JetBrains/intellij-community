@@ -26,7 +26,6 @@ import com.intellij.ui.ToolbarDecorator;
 import com.intellij.ui.dsl.builder.DslComponentProperty;
 import com.intellij.ui.dsl.builder.VerticalComponentGap;
 import com.intellij.ui.table.TableView;
-import com.intellij.util.Consumer;
 import com.intellij.util.PathUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.ColumnInfo;
@@ -46,6 +45,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static com.intellij.spellchecker.SpellCheckerManagerKt.isDic;
 import static com.intellij.ui.SimpleTextAttributes.GRAY_ATTRIBUTES;
@@ -133,12 +133,13 @@ public final class CustomDictionariesPanel extends JPanel {
     putClientProperty(DslComponentProperty.VERTICAL_COMPONENT_GAP, VerticalComponentGap.BOTH);
   }
 
-  private void doChooseFiles(@NotNull Project project, @NotNull Consumer<? super List<VirtualFile>> consumer) {
+  private void doChooseFiles(Project project, Consumer<List<VirtualFile>> consumer) {
     var directory = ProjectUtil.guessProjectDir(project);
-    FileChooser.chooseFiles(
+    var files = FileChooser.chooseFiles(
       new CustomDictionariesTableView.DictionaryFileChooserDescriptor(),
-      project, this.getParent(), directory, consumer
+      this.getParent(), project, directory
     );
+    if (files.length != 0) consumer.accept(List.of(files));
   }
 
   public List<String> getRemovedDictionaries() {

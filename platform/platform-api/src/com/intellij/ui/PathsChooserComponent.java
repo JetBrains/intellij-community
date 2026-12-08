@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui;
 
 import com.intellij.openapi.fileChooser.FileChooser;
@@ -54,15 +54,14 @@ public class PathsChooserComponent implements ComponentWithEmptyText {
         dirChooser.setShowFileSystemRoots(true);
         dirChooser.setHideIgnored(true);
         dirChooser.setTitle(UIBundle.message("file.chooser.default.title"));
-        FileChooser.chooseFiles(dirChooser, myProject, null, files -> {
-          for (VirtualFile file : files) {
-            // adding to the end
-            final String path = file.getPresentableUrl();
-            if (processor.addPath(myWorkingCollection, path)) {
-              myListModel.addElement(path);
-            }
+        VirtualFile[] files = FileChooser.chooseFiles(dirChooser, myProject, null);
+        for (VirtualFile file : files) {
+          // adding to the end
+          final String path = file.getPresentableUrl();
+          if (processor.addPath(myWorkingCollection, path)) {
+            myListModel.addElement(path);
           }
-        });
+        }
       }
     }).setRemoveAction(new AnActionButtonRunnable() {
       @Override

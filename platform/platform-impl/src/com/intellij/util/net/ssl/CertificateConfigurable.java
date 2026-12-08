@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.net.ssl;
 
 import com.intellij.ide.IdeBundle;
@@ -10,6 +10,7 @@ import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.AnActionButton;
 import com.intellij.ui.AnActionButtonRunnable;
 import com.intellij.ui.ToolbarDecorator;
@@ -71,7 +72,8 @@ public final class CertificateConfigurable implements SearchableConfigurable, Co
       @Override
       public void run(AnActionButton button) {
         // show choose file dialog, add certificate
-        FileChooser.chooseFile(CERTIFICATE_DESCRIPTOR, null, null, file -> {
+        VirtualFile file = FileChooser.chooseFile(CERTIFICATE_DESCRIPTOR, null, null);
+        if (file != null) {
           String path = file.getPath();
           X509Certificate certificate = CertificateUtil.loadX509Certificate(path);
           if (certificate == null) {
@@ -88,7 +90,7 @@ public final class CertificateConfigurable implements SearchableConfigurable, Co
             addCertificatePanel(certificate);
             myTreeBuilder.selectCertificate(certificate);
           }
-        });
+        }
       }
     }).setRemoveAction(new AnActionButtonRunnable() {
       @Override

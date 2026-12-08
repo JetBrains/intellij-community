@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.ui.tree;
 
 import com.intellij.CommonBundle;
@@ -19,11 +19,11 @@ import com.intellij.openapi.actionSystem.ex.ComboBoxAction;
 import com.intellij.openapi.actionSystem.ex.CustomComponentAction;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
 import com.intellij.openapi.keymap.KeymapUtil;
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.options.SearchableConfigurable;
@@ -263,7 +263,7 @@ public abstract class PerFileConfigurableBase<T> implements SearchableConfigurab
     FileChooserDescriptor descriptor = new FileChooserDescriptor(!param(ONLY_DIRECTORIES), true, true, true, true, true)
       .withEnvironmentRestricted(param(ENVIRONMENT_RESTRICTED))
       .withLocalFileSystem(param(LOCAL_FILE_SYSTEM));
-    FileChooser.chooseFiles(descriptor, myProject, myTable, toSelect, this::doAddFiles);
+    doAddFiles(List.of(FileChooser.chooseFiles(descriptor, myTable, myProject, toSelect)));
   }
 
   private void doAddFiles(@NotNull List<? extends VirtualFile> files) {

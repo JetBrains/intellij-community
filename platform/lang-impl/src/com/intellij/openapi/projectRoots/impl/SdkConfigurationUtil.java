@@ -86,36 +86,29 @@ public final class SdkConfigurationUtil {
       var root = ExtensionsKt.toImmutableList(FileSystems.getDefault().getRootDirectories()).getFirst();
       suggestedDir = getSuggestedSdkRoot(sdkTypes[0], root);
     }
-    FileChooser.chooseFiles(descriptor, project, suggestedDir, new FileChooser.FileChooserConsumer() {
-      @Override
-      public void consume(List<VirtualFile> selectedFiles) {
-        for (SdkType sdkType : sdkTypes) {
-          final String path = selectedFiles.get(0).getPath();
-          if (sdkType.isValidSdkHome(path)) {
-            Sdk newSdk = null;
-            if (!createIfExists) {
-              for (Sdk sdk : existingSdks) {
-                if (path.equals(sdk.getHomePath())) {
-                  newSdk = sdk;
-                  break;
-                }
+    VirtualFile[] selectedFiles = FileChooser.chooseFiles(descriptor, project, suggestedDir);
+    if (selectedFiles.length != 0) {
+      for (SdkType sdkType : sdkTypes) {
+        final String path = selectedFiles[0].getPath();
+        if (sdkType.isValidSdkHome(path)) {
+          Sdk newSdk = null;
+          if (!createIfExists) {
+            for (Sdk sdk : existingSdks) {
+              if (path.equals(sdk.getHomePath())) {
+                newSdk = sdk;
+                break;
               }
             }
-            if (newSdk == null) {
-              newSdk = setupSdk(existingSdks, selectedFiles.get(0), sdkType, false, null, null);
-            }
-            onSdkCreatedCallBack.consume(newSdk);
-            return;
           }
+          if (newSdk == null) {
+            newSdk = setupSdk(existingSdks, selectedFiles[0], sdkType, false, null, null);
+          }
+          onSdkCreatedCallBack.consume(newSdk);
+          return;
         }
-        onSdkCreatedCallBack.consume(null);
       }
-
-      @Override
-      public void cancelled() {
-        onSdkCreatedCallBack.consume(null);
-      }
-    });
+    }
+    onSdkCreatedCallBack.consume(null);
   }
 
   public static void createSdk(final @Nullable Project project,

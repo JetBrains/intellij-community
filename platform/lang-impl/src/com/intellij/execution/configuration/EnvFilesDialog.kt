@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.configuration
 
 import com.intellij.lang.LangBundle
@@ -49,8 +49,8 @@ fun addEnvFile(component: Component, toSelect: VirtualFile? = null, consumer: (s
 }
 
 fun addEnvFile(component: Component, toSelect: VirtualFile? = null, project: Project? = null, consumer: (s: String) -> Unit) {
-  FileChooser.chooseFiles(FileChooserDescriptorFactory.createMultipleFilesNoJarsDescriptor().withEnvironmentRestricted(true), project, component, toSelect,
-                          { files ->
-                            files.forEach { consumer(it.path) }
-                          })
+  val files = FileChooser.chooseFiles(
+    FileChooserDescriptorFactory.createMultipleFilesNoJarsDescriptor().withEnvironmentRestricted(true), component, project, toSelect
+  )
+  files.forEach { consumer(it.path) }
 }

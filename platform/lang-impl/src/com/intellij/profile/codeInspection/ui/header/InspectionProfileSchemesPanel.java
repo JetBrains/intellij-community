@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.profile.codeInspection.ui.header;
 
 import com.intellij.CommonBundle;
@@ -137,37 +137,36 @@ public final class InspectionProfileSchemesPanel extends AbstractDescriptionAwar
           }
         };
         descriptor.setDescription(AnalysisBundle.message("inspections.settings.profile.file.chooser.description"));
-        FileChooser.chooseFile(descriptor, myProject, null, file -> {
-          if (file != null) {
-            try {
-              InspectionProfileImpl profile = importInspectionProfile(JDOMUtil.load(file.getInputStream()), myAppProfileManager, myProject);
-              if (profile == null) {
-                Messages.showErrorDialog(myProject, AnalysisBundle.message("inspections.settings.invalid.format.warning", file.getName()),
-                                         CommonBundle.getErrorTitle());
+        VirtualFile file = FileChooser.chooseFile(descriptor, myProject, null);
+        if (file != null) {
+          try {
+            InspectionProfileImpl profile = importInspectionProfile(JDOMUtil.load(file.getInputStream()), myAppProfileManager, myProject);
+            if (profile == null) {
+              Messages.showErrorDialog(myProject, AnalysisBundle.message("inspections.settings.invalid.format.warning", file.getName()),
+                                       CommonBundle.getErrorTitle());
+              return;
+            }
+            final SingleInspectionProfilePanel existed = InspectionProfileSchemesPanel.this.getModel().getProfilePanel(profile);
+            if (existed != null) {
+              if (Messages.showOkCancelDialog(myProject, AnalysisBundle
+                                                .message("inspections.settings.profile.already.exists.dialog.message", profile.getName()),
+                                              AnalysisBundle.message("inspections.settings.overwrite.warning.title"),
+                                              AnalysisBundle.message("inspections.settings.overwrite.action.text"),
+                                              CommonBundle.getCancelButtonText(),
+                                              Messages.getInformationIcon()) != Messages.OK) {
                 return;
               }
-              final SingleInspectionProfilePanel existed = InspectionProfileSchemesPanel.this.getModel().getProfilePanel(profile);
-              if (existed != null) {
-                if (Messages.showOkCancelDialog(myProject, AnalysisBundle
-                                                  .message("inspections.settings.profile.already.exists.dialog.message", profile.getName()),
-                                                AnalysisBundle.message("inspections.settings.overwrite.warning.title"),
-                                                AnalysisBundle.message("inspections.settings.overwrite.action.text"),
-                                                CommonBundle.getCancelButtonText(),
-                                                Messages.getInformationIcon()) != Messages.OK) {
-                  return;
-                }
-                getModel().removeScheme(existed.getProfile());
-              }
-              InspectionProfileModifiableModel model = new InspectionProfileModifiableModel(profile);
-              model.setModified(true);
-              addProfile(model);
-              selectScheme(model);
+              getModel().removeScheme(existed.getProfile());
             }
-            catch (JDOMException | InvalidDataException | IOException e) {
-              LOG.error(e);
-            }
+            InspectionProfileModifiableModel model = new InspectionProfileModifiableModel(profile);
+            model.setModified(true);
+            addProfile(model);
+            selectScheme(model);
           }
-        });
+          catch (JDOMException | InvalidDataException | IOException e) {
+            LOG.error(e);
+          }
+        }
       }
 
       @Override

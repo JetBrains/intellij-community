@@ -144,15 +144,16 @@ open class OpenFileAction : AnAction(), DumbAware, LightEditCompatible, ActionRe
       toSelect = VfsUtil.findFile(Path.of(defaultProjectDirectory), true)
     }
     val descriptor = createFileChooserDescriptor(project, toSelect)
-    FileChooser.chooseFiles(descriptor, project, toSelect ?: getPathToSelect(project)) { files ->
+    val files = FileChooser.chooseFiles(descriptor, project, toSelect ?: getPathToSelect(project))
+    if (files.isNotEmpty()) {
       for (file in files) {
         if (!descriptor.isFileSelectable(file)) {
           val message = IdeBundle.message("error.dir.contains.no.project", file.presentableUrl)
           Messages.showInfoMessage(project, message, IdeBundle.message("title.cannot.open.project"))
-          return@chooseFiles
+          return
         }
       }
-      onChosen(files)
+      onChosen(files.toList())
     }
   }
 

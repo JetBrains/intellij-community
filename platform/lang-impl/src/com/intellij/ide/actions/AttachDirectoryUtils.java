@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions;
 
 import com.intellij.ide.IdeBundle;
@@ -44,10 +44,12 @@ public final class AttachDirectoryUtils {
   public static void chooseAndAddDirectoriesWithUndo(@NotNull Project project, @Nullable Consumer<? super List<VirtualFile>> callback) {
     Module module = getAttachTargetModule(project);
     FileChooserDescriptor descriptor = FileChooserDescriptorFactory.createAllButJarContentsDescriptor();
-    FileChooser.chooseFiles(descriptor, project, null, files -> {
-      addAndSelectDirectoriesWithUndo(project, module, files);
-      if (callback != null) callback.consume(files);
-    });
+    VirtualFile[] files = FileChooser.chooseFiles(descriptor, project, null);
+    if (files.length != 0) {
+      List<VirtualFile> selectedFiles = List.of(files);
+      addAndSelectDirectoriesWithUndo(project, module, selectedFiles);
+      if (callback != null) callback.consume(selectedFiles);
+    }
   }
 
   public static void addDirectoriesWithUndo(@NotNull Project project, @NotNull List<? extends VirtualFile> roots) {

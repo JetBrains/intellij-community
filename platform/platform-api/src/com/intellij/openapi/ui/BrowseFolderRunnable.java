@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.ui;
 
 import com.intellij.openapi.diagnostic.Logger;
@@ -77,7 +77,8 @@ public class BrowseFolderRunnable<T extends JComponent> implements Runnable {
   }
 
   protected void chooseFile(FileChooserDescriptor descriptor) {
-    FileChooser.chooseFile(descriptor, getProject(), myTextComponent, getInitialFile(), this::onFileChosen);
+    VirtualFile file = FileChooser.chooseFile(descriptor, myTextComponent, getProject(), getInitialFile());
+    if (file != null) onFileChosen(file);
   }
 
   protected @Nullable VirtualFile getInitialFile() {

@@ -396,10 +396,10 @@ final class ImagesOptionsComponent {
       fileDescriptor.setShowFileSystemRoots(true);
       fileDescriptor.setTitle(ImagesBundle.message("select.external.executable.title"));
       fileDescriptor.setDescription(ImagesBundle.message("select.external.executable.message"));
-      FileChooser.chooseFiles(fileDescriptor, null, previous, files -> {
-        String path = files.get(0).getPath();
-        externalEditorPath.setText(path);
-      });
+      VirtualFile file = FileChooser.chooseFile(fileDescriptor, null, previous);
+      if (file != null) {
+        externalEditorPath.setText(file.getPath());
+      }
     }
   }
 }

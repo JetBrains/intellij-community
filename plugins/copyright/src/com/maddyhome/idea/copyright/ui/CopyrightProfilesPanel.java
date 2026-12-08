@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.maddyhome.idea.copyright.ui;
 
 import com.intellij.copyright.AbstractCopyrightManager;
@@ -240,7 +240,8 @@ final class CopyrightProfilesPanel extends MasterDetailsComponent {
         var descriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
           .withExtensionFilter(CopyrightBundle.message("copyright.file.chooser.label"), ModuleFileType.INSTANCE, XmlFileType.INSTANCE)
           .withTitle(CopyrightBundle.message("copyright.file.chooser.title"));
-        FileChooser.chooseFile(descriptor, myProject, null, file -> {
+        var file = FileChooser.chooseFile(descriptor, myProject, null);
+        if (file != null) {
           final List<CopyrightProfile> profiles = ExternalOptionHelper.loadOptions(VfsUtilCore.virtualToIoFile(file));
           if (profiles == null) return;
           if (!profiles.isEmpty()) {
@@ -248,6 +249,7 @@ final class CopyrightProfilesPanel extends MasterDetailsComponent {
               importProfile(profiles.get(0));
             }
             else {
+              //noinspection SplitModeApiUsage
               JBPopupFactory.getInstance()
                 .createListPopup(new BaseListPopupStep<>(CopyrightBundle.message("popup.title.choose.profile.to.import"), profiles) {
                   @Override
@@ -268,7 +270,7 @@ final class CopyrightProfilesPanel extends MasterDetailsComponent {
                                        CopyrightBundle.message("dialog.message.the.selected.file.copyright.settings"),
                                        CopyrightBundle.message("dialog.title.import.failure"));
           }
-        });
+        }
       }
 
       private void importProfile(CopyrightProfile copyrightProfile) {

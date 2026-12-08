@@ -21,14 +21,13 @@ internal class MarkdownImportFromDocxAction : AnAction() {
       .apply { putUserData(FileChooserDialog.PREFER_LAST_OVER_EXPLICIT, null) }
 
     TrustedProjectUtil.executeIfTrusted(project) {
-      FileChooser.chooseFiles(descriptor, project, null) { files: List<VirtualFile> ->
-        for (vFileToImport in files) {
-          val suggestedFilePath = MarkdownImportExportUtils.suggestFileNameToCreate(project, vFileToImport, event.dataContext)
-          val importTaskTitle = MarkdownBundle.message("markdown.import.docx.convert.task.title")
-          val importDialogTitle = MarkdownBundle.message("markdown.import.from.docx.dialog.title")
+      val files = FileChooser.chooseFiles(descriptor, project, null)
+      for (vFileToImport in files) {
+        val suggestedFilePath = MarkdownImportExportUtils.suggestFileNameToCreate(project, vFileToImport, event.dataContext)
+        val importTaskTitle = MarkdownBundle.message("markdown.import.docx.convert.task.title")
+        val importDialogTitle = MarkdownBundle.message("markdown.import.from.docx.dialog.title")
 
-          MarkdownImportDocxDialog(vFileToImport, importTaskTitle, importDialogTitle, project, suggestedFilePath).show()
-        }
+        MarkdownImportDocxDialog(vFileToImport, importTaskTitle, importDialogTitle, project, suggestedFilePath).show()
       }
     }
   }

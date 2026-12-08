@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.credentialStore
 
 import com.intellij.credentialStore.gpg.Pgp
@@ -16,11 +16,13 @@ import com.intellij.ide.passwordSafe.impl.BasePasswordSafe
 import com.intellij.ide.passwordSafe.impl.createPersistentCredentialStore
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.ConfigurableBase
 import com.intellij.openapi.options.ConfigurableUi
@@ -46,7 +48,6 @@ import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
-import com.intellij.ui.layout.chooseFile
 import com.intellij.ui.layout.selected
 import com.intellij.util.text.nullize
 import kotlinx.coroutines.Dispatchers
@@ -409,17 +410,17 @@ class PasswordSafeConfigurableUi(private val settings: PasswordSafeSettings) : C
         }
       } ?: return
 
-      FileChooserDescriptorFactory.createSingleFileDescriptor()
-        .withExtensionFilter("kdbx")
-        .chooseFile(event) {
-          val fileManager = createKeePassFileManager()
-          val dbFile = Paths.get(it.path)
-          ignoreCancellation {
-            runUnderModalProgress(CredentialStoreBundle.message("progress.title.updating.keepass.database")) {
-              fileManager?.import(dbFile, event)
-            }
+      val descriptor = FileChooserDescriptorFactory.singleFile().withExtensionFilter("kdbx")
+      val file = FileChooser.chooseFile(descriptor, event.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT), event.project, null)
+      if (file != null) {
+        val fileManager = createKeePassFileManager()
+        val dbFile = file.toNioPath()
+        ignoreCancellation {
+          runUnderModalProgress(CredentialStoreBundle.message("progress.title.updating.keepass.database")) {
+            fileManager?.import(dbFile, event)
           }
         }
+      }
     }
   }
 

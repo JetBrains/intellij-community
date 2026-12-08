@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.find.impl;
 
 import com.intellij.find.FindBundle;
@@ -40,7 +40,7 @@ import java.awt.Component;
 import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 @SuppressWarnings("WeakerAccess")
@@ -83,29 +83,17 @@ public final class FindPopupDirectoryChooser extends JPanel {
 
     // TODO: Remove this 'if' branch once FindKey is enabled by default. Keep only the 'else' branch.
     if (!FindKey.isEnabled()) {
-        mySelectDirectoryButton.addActionListener(_ -> {
+      mySelectDirectoryButton.addActionListener(_ -> {
         FileChooserDescriptor descriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor();
         descriptor.setForcedToUseIdeaFileChooser(true);
         myFindPopupPanel.getCanClose().set(false);
-        FileChooser.chooseFiles(descriptor, myProject, null,
-                                VfsUtil.findFileByIoFile(new File(getDirectory()), true),
-                                new FileChooser.FileChooserConsumer() {
-          @Override
-          public void consume(List<VirtualFile> files) {
-            ApplicationManager.getApplication().invokeLater(() -> {
-              myFindPopupPanel.getCanClose().set(true);
-              IdeFocusManager.getInstance(myProject).requestFocus(myDirectoryComboBox.getEditor().getEditorComponent(), true);
-              myHelper.getModel().setDirectoryName(files.get(0).getPresentableUrl());
-              myDirectoryComboBox.getEditor().setItem(files.get(0).getPresentableUrl());
-            });
-          }
-
-          @Override
-          public void cancelled() {
-            ApplicationManager.getApplication().invokeLater(() -> {
-              myFindPopupPanel.getCanClose().set(true);
-              IdeFocusManager.getInstance(myProject).requestFocus(myDirectoryComboBox.getEditor().getEditorComponent(), true);
-            });
+        VirtualFile directory = FileChooser.chooseFile(descriptor, null, myProject, VfsUtil.findFile(Path.of(getDirectory()), true));
+        ApplicationManager.getApplication().invokeLater(() -> {
+          myFindPopupPanel.getCanClose().set(true);
+          IdeFocusManager.getInstance(myProject).requestFocus(myDirectoryComboBox.getEditor().getEditorComponent(), true);
+          if (directory != null) {
+            myHelper.getModel().setDirectoryName(directory.getPresentableUrl());
+            myDirectoryComboBox.getEditor().setItem(directory.getPresentableUrl());
           }
         });
       });

@@ -1,5 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.roots.ui.configuration;
 
 import com.intellij.codeInsight.multiverse.CodeInsightContexts;
@@ -441,10 +440,11 @@ public class CommonContentEntriesEditor extends ModuleElementsEditor {
 
     @Override
     public void actionPerformed(@NotNull AnActionEvent e) {
-      FileChooser.chooseFiles(myDescriptor, myProject, myLastSelectedDir, files -> {
-        myLastSelectedDir = files.get(0);
-        addContentEntries(VfsUtilCore.toVirtualFileArray(files));
-      });
+      VirtualFile[] files = FileChooser.chooseFiles(myDescriptor, myProject, myLastSelectedDir);
+      if (files.length != 0) {
+        myLastSelectedDir = files[0];
+        addContentEntries(files);
+      }
     }
 
     private @Nullable ContentEntry getContentEntry(final String url) {
