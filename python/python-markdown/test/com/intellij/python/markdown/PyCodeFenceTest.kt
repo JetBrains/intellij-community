@@ -1,5 +1,7 @@
 package com.intellij.python.markdown
 
+import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.fixtures.pyTestFixture
@@ -122,6 +124,45 @@ class PyCodeFenceTest {
       >>> 1
       >>> 2
       
+      ```
+    """.trimIndent())
+  }
+
+  @Test
+  fun testReformatPreservesLineContinuationBackslash() {
+    assertReformatPreservesLineContinuationBackslash("")
+  }
+
+  /**
+   * The formatter applies more than 10,000 changes in parts, and each part moves the offsets of the next changes.
+   * Two spaces after `#` make one change in each heading.
+   */
+  @Test
+  fun testBulkReformatPreservesLineContinuationBackslash() {
+    assertReformatPreservesLineContinuationBackslash("#  Heading\n\n".repeat(10_005))
+  }
+
+  private fun assertReformatPreservesLineContinuationBackslash(prefix: String) {
+    val text = prefix + """
+      ```python
+      def main(very_long_parameter):
+          return very_long_parameter \
+                 + very_long_parameter
+      ```
+    """.trimIndent()
+    py.fixture.configureByText("a.md", text)
+    // The formatter takes the injection from the cache. In the IDE, the highlighting fills the cache.
+    ReadAction.runBlocking<RuntimeException> {
+      InjectedLanguageManager.getInstance(py.fixture.project).findInjectedElementAt(py.fixture.file, text.indexOf("def main"))
+    }
+
+    py.reformatFile()
+
+    assertThat(py.fixture.file.text).endsWith("""
+      ```python
+      def main(very_long_parameter):
+          return very_long_parameter \
+              + very_long_parameter
       ```
     """.trimIndent())
   }

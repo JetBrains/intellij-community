@@ -156,8 +156,13 @@ public final class FormattingDocumentModelImpl implements FormattingDocumentMode
                                                            ASTNode nodeAfter, boolean changedViaPsi)
   {
     if (!changedViaPsi) {
-      return myWhiteSpaceStrategy.adjustWhiteSpaceIfNecessary(whiteSpaceText, myDocument.getCharsSequence(), startOffset, endOffset,
-                                                              mySettings, nodeAfter);
+      var text = myDocument.getCharsSequence();
+      var strategy = myWhiteSpaceStrategy;
+      if (nodeAfter != null && strategy.check(text, startOffset, endOffset) < endOffset) {
+        // The text is white space only in an injected language
+        strategy = WhiteSpaceFormattingStrategyFactory.getStrategy(nodeAfter.getElementType().getLanguage());
+      }
+      return strategy.adjustWhiteSpaceIfNecessary(whiteSpaceText, text, startOffset, endOffset, mySettings, nodeAfter);
     }
 
     final PsiElement element = myPsiFile.findElementAt(startOffset);

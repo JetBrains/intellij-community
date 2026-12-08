@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.formatter.common
 
+import com.intellij.formatting.ASTBlock
 import com.intellij.formatting.Alignment
 import com.intellij.formatting.Block
 import com.intellij.formatting.BlockEx
@@ -159,7 +160,7 @@ open class MultiFragmentInjectedLanguageBlockBuilder @JvmOverloads constructor(
                                            hostBlocks: Collection<Block>,
                                            private val indent: Indent?,
                                            private val language: Language?,
-                                           val originalIndex: Int) : BlockEx {
+                                           val originalIndex: Int) : BlockEx, ASTBlock {
 
     override fun toString(): String = "InjectedBlockWrapper($original, $myRange," +
                                       " rangeInRoot = $textRange '${textRange.substring(injectionHost.psi.containingFile.text).escLBr()}')"
@@ -212,7 +213,7 @@ open class MultiFragmentInjectedLanguageBlockBuilder @JvmOverloads constructor(
       ?.run { IndentImpl(type, false, spaces, isRelativeToDirectParent, isEnforceIndentToChildren) } ?: block.indent
 
     override fun getSubBlocks(): List<Block> = myBlocks
-
+    override fun getNode(): ASTNode? = if (isLeaf) ASTBlock.getNode(original) else null
     override fun getWrap(): Wrap? = original.wrap
     override fun getIndent(): Indent? = indent
     override fun getAlignment(): Alignment? = original.alignment

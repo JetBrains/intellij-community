@@ -72,8 +72,8 @@ public final class ApplyChangesState extends State {
       for (LeafBlockWrapper block : blocksToModify) {
         WhiteSpace whiteSpace = block.getWhiteSpace();
         CharSequence newWs = documentModel.adjustWhiteSpaceIfNecessary(
-          whiteSpace.generateWhiteSpace(myBlockIndentOptions.getIndentOptions(block)), whiteSpace.getStartOffset(),
-          whiteSpace.getEndOffset(), block.getNode(), false
+          whiteSpace.generateWhiteSpace(myBlockIndentOptions.getIndentOptions(block)), whiteSpace.getStartOffset() + shift,
+          whiteSpace.getEndOffset() + shift, block.getNode(), false
         );
         if (changes.size() > 10000) {
           caretOffsetUpdater.update(changes);
