@@ -87,6 +87,12 @@ fun Test.stripSkikoLibraryPath() {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // The thread leak check comes from the IDE build. Its list of JVM-wide threads can lag behind the monorepo, for
+    // example on the Skia "Reference Cleaner" thread. Bazel runs the check.
+    systemProperty(
+        "junit.jupiter.extensions.autodetection.exclude",
+        "com.intellij.testFramework.junit5.impl.ThreadLeakTrackerExtension",
+    )
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     stripSkikoLibraryPath()
 }

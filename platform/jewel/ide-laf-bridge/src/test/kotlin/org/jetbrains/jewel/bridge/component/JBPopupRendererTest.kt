@@ -44,6 +44,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.ui.popup.ComponentPopupBuilder
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.Disposer
@@ -75,6 +76,8 @@ import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JWindow
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.jewel.bridge.JewelComposePanelWrapper
 import org.jetbrains.jewel.bridge.compose
 import org.jetbrains.jewel.bridge.theme.SwingBridgeTheme
@@ -788,7 +791,7 @@ public class JBPopupRendererTest {
         val keyDownDownArrow =
             AWTKeyEvent(rootOwner, AWTKeyEvent.KEY_PRESSED, 0L, 0, AWTKeyEvent.VK_DOWN, AWTKeyEvent.CHAR_UNDEFINED)
 
-        assertTrue(parentKeyHandler.`fun`(keyDownDownArrow))
+        assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
         assertEquals(
             listOf("grandchild"),
             receivedBy,
@@ -799,7 +802,7 @@ public class JBPopupRendererTest {
         runOnIdle { grandchildVisible = false }
         waitForIdle()
 
-        assertTrue(parentKeyHandler.`fun`(keyDownDownArrow))
+        assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
         assertEquals(
             listOf("child"),
             receivedBy,
@@ -810,7 +813,7 @@ public class JBPopupRendererTest {
         runOnIdle { childVisible = false }
         waitForIdle()
 
-        assertTrue(parentKeyHandler.`fun`(keyDownDownArrow))
+        assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
         assertEquals(
             listOf("parent"),
             receivedBy,
