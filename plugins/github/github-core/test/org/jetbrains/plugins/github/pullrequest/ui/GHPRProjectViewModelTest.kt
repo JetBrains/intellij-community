@@ -8,6 +8,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import git4idea.remote.GitRemoteUrlCoordinates
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -24,6 +25,7 @@ import org.jetbrains.plugins.github.api.GithubServerPath
 import org.jetbrains.plugins.github.authentication.accounts.GHAccountManager
 import org.jetbrains.plugins.github.authentication.accounts.GithubAccount
 import org.jetbrains.plugins.github.pullrequest.GHRepositoryConnectionManager
+import org.jetbrains.plugins.github.pullrequest.config.GithubPullRequestsProjectUISettings
 import org.jetbrains.plugins.github.util.GHGitRepositoryMapping
 import org.jetbrains.plugins.github.util.GHHostedRepositoriesManager
 import org.junit.jupiter.api.AfterEach
@@ -190,6 +192,39 @@ class GHPRProjectViewModelTest {
     delay(200) // give a buggy reconnect a chance to happen before asserting it didn't
 
     coVerify(exactly = 1) { connectionManager.openConnection(originMapping, account) }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [false, true])
+  fun `selectorVm reconnects to the new checkout when the connection to the old checkout closes`(
+    singleRepository: Boolean,
+  ): Unit = timeoutRunBlocking {
+    val url = "https://github.com/upstream/repo.git"
+    val oldCheckout = GHGitRepositoryMapping(originMapping.repository, remoteWithUrl(url))
+    val newCheckout = GHGitRepositoryMapping(originMapping.repository, remoteWithUrl(url))
+    // With several repositories, only the remembered URL selects the repository.
+    val otherRepositories = if (singleRepository) emptySet() else setOf(forkMapping)
+    GithubPullRequestsProjectUISettings.getInstance(project).selectedUrlAndAccount = if (singleRepository) null else url to account
+    connectionManager.openConnection(oldCheckout, account)
+    // The git root of the repository moves to another checkout, as a Unity package does when manifest.json changes.
+    knownRepositoriesState.value = otherRepositories + newCheckout
+
+    val connectionStateRead = CompletableDeferred<Unit>()
+    every { connectionManager.connectionState } answers {
+      connectionStateRead.complete(Unit)
+      connectionStateFlow
+    }
+    project.service<GHPRProjectViewModel>().selectorVm
+    // The auto-connect sees the open connection and keeps it.
+    connectionStateRead.await()
+    // The connection manager drops the connection, because its mapping went away.
+    connectionStateFlow.value = null
+
+    connectionStateFlow.first { it?.repo == newCheckout }
+  }
+
+  private fun remoteWithUrl(url: String): GitRemoteUrlCoordinates = mockk(relaxed = true) {
+    every { this@mockk.url } returns url
   }
 
   @Test
