@@ -14,11 +14,11 @@
 startup --batch
 
 # A short-lived server needs less memory than the server of `common.bazelrc`.
-# On the Windows staging run of MRI-5920, 6 GB ran out of memory and 7 GB passed.
+# On the Windows staging run of MRI-5920, 6-7 GB ran out of memory and 8 GB passed.
 # A `--host_jvm_args=-Xmx` on the command line comes after this one, so the heap of a build that sets its own stays.
 # Keep it in sync with the `-Xmx` of `common.bazelrc`: the heap of `common.bazelrc` minus the size of the analysis cache.
-# Today it is 10 - 3 = 7.
-startup --host_jvm_args=-Xmx7g
+# Today it is 10 - 2 = 8,
+startup --host_jvm_args=-Xmx8g
 
 # The next command starts a new server, so the state of this one has no use.
 # A `common` line skips an option that the command does not support: `query` and `mod` skip `--discard_analysis_cache`.
