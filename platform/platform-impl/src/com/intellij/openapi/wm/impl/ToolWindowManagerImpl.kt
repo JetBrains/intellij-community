@@ -1350,8 +1350,11 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
           val otherInfoCopy = otherLayoutInto.copy()
           otherEntry.applyWindowInfo(otherInfoCopy)
           otherEntry.toolWindow.decoratorComponent?.let { decorator ->
-            val toolWindowPane = getToolWindowPane(otherInfoCopy.safeToolWindowPaneId)
-            toolWindowPane.removeDecorator(info = otherInfoCopy, component = decorator, dirtyMode = false, manager = this)
+            // The same check as below: a test creates no UI, so it has no pane that holds the decorator.
+            if (toolWindowPanes.containsKey(WINDOW_INFO_DEFAULT_TOOL_WINDOW_PANE_ID)) {
+              val toolWindowPane = getToolWindowPane(otherInfoCopy.safeToolWindowPaneId)
+              toolWindowPane.removeDecorator(info = otherInfoCopy, component = decorator, dirtyMode = false, manager = this)
+            }
           }
 
           // store WindowInfo into the SideStack
@@ -1983,6 +1986,11 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
       if (toShowWindow) {
         doShowWindow(item.entry, item.new, dirtyMode = true)
       }
+    }
+
+    // The same check as in `doShowWindow`: a test creates no UI, so it has no pane to resize and repaint.
+    if (!toolWindowPanes.containsKey(WINDOW_INFO_DEFAULT_TOOL_WINDOW_PANE_ID)) {
+      return
     }
 
     LOG.debug("PASS 2: adjust sizes")
