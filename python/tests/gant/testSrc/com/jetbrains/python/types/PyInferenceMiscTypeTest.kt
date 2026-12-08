@@ -35,6 +35,34 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
 
   @Nested
   inner class ScopeAndConditionFlow {
+    @TestFor(issues = ["PY-94798"])
+    @Test
+    fun `module attribute assigned None is None in another file`() = test("""
+      import drv
+
+      expr = drv.x
+      #└ TYPE None
+      expr = drv.y
+      #└ TYPE None
+      """.trimIndent(), "drv.py" to """
+      x = None
+      y = (None)
+      """.trimIndent())
+
+    @TestFor(issues = ["PY-94798"])
+    @Test
+    fun `module attribute assigned None in another file reads the stubs`() {
+      test("""
+        import drv
+
+        drv.x.mro
+        #     ^^^ WARNING Unresolved attribute reference 'mro' for class 'None'
+        """.trimIndent(), "drv.py" to """
+        x = None
+        """.trimIndent())
+      assertFileNotParsed("drv.py")
+    }
+
     @Test
     fun `conditional definition in inner scope`() = test("""
       if something:

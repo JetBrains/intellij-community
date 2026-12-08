@@ -341,6 +341,10 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       if (assignedValue != null &&
           referenceTarget.stub?.getCustomStub(PyTypingAliasStub::class.java) != null &&
           !context.typeContext.maySwitchToAST(referenceTarget)) {
+        // A bare `None` is a value, as with the AST, though the stub keeps it as a possible alias for annotations
+        if (PyPsiUtils.flattenParens(assignedValue) is PyNoneLiteralExpression) {
+          return Ref(PyBuiltinCache.getInstance(referenceTarget).noneType)
+        }
         val type = getType(assignedValue, context)?.get()
         if (type is PyInstantiableType<*>) {
           return Ref(type.toClass())
