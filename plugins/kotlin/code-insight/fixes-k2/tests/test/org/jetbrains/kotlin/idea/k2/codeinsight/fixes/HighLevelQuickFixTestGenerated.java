@@ -4011,6 +4011,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
                 runTest("../../../idea/tests/testData/quickfix/contextParameter/addNameToContextArgument/escapedContextParameterName.kt");
             }
 
+            @TestMetadata("genericContextParameter.kt")
+            public void testGenericContextParameter() throws Exception {
+                runTest("../../../idea/tests/testData/quickfix/contextParameter/addNameToContextArgument/genericContextParameter.kt");
+            }
+
             @TestMetadata("noContextParameter.kt")
             public void testNoContextParameter() throws Exception {
                 runTest("../../../idea/tests/testData/quickfix/contextParameter/addNameToContextArgument/noContextParameter.kt");
