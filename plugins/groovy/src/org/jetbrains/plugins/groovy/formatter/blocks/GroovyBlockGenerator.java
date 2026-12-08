@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.formatter.blocks;
 
 import com.intellij.formatting.Alignment;
@@ -117,17 +117,17 @@ public class GroovyBlockGenerator {
     myWrappingProcessor = new GroovyWrappingProcessor(myBlock);
   }
 
-  static List<ASTNode> getClosureBodyVisibleChildren(final ASTNode node) {
+  static List<ASTNode> getClosureBodyVisibleChildren(ASTNode node) {
     List<ASTNode> children = visibleChildren(node);
 
     if (!children.isEmpty()) {
-      ASTNode first = children.get(0);
-      if (first.getElementType() == mLCURLY) children.remove(0);
+      ASTNode first = children.getFirst();
+      if (first.getElementType() == mLCURLY) children.removeFirst();
     }
 
     if (!children.isEmpty()) {
-      ASTNode last = children.get(children.size() - 1);
-      if (last.getElementType() == GroovyTokenTypes.mRCURLY) children.remove(children.size() - 1);
+      ASTNode last = children.getLast();
+      if (last.getElementType() == GroovyTokenTypes.mRCURLY) children.removeLast();
     }
     return children;
   }
@@ -163,10 +163,9 @@ public class GroovyBlockGenerator {
       final FormattingContext context = isPlainGString ? myContext.createContext(true, true) : myContext.createContext(false, true);
 
       final ArrayList<Block> subBlocks = new ArrayList<>();
-      ASTNode[] children = getGroovyChildren(myNode);
-      for (ASTNode childNode : children) {
+      for (ASTNode childNode : getGroovyChildren(myNode)) {
         if (childNode.getTextRange().getLength() > 0) {
-          subBlocks.add(context.createBlock(childNode, getIndent(childNode), Wrap.createWrap(WrapType.NONE, false)));
+          subBlocks.add(context.createBlock(childNode, getIndent(childNode), noWrap()));
         }
       }
       return subBlocks;
@@ -175,19 +174,20 @@ public class GroovyBlockGenerator {
     final CommonCodeStyleSettings settings = myContext.getSettings();
     // chained properties, calls, indexing, etc
     if (NESTED.contains(elementType) && blockPsi.getParent() != null && !NESTED.contains(blockPsi.getParent().getNode().getElementType())) {
-      final List<Block> subBlocks = new ArrayList<>();
       AlignmentProvider.Aligner dotsAligner = settings.ALIGN_MULTILINE_CHAINED_METHODS ? myAlignmentProvider.createAligner(false) : null;
 
-      final Wrap wrap = myWrappingProcessor.getChainedMethodCallWrap();
+      final Wrap wrap = myContext.isForbidWrapping()
+                        ? noWrap()
+                        : Wrap.createWrap(settings.METHOD_CALL_CHAIN_WRAP, false);
+      final List<Block> subBlocks = new ArrayList<>();
       addNestedChildren(myNode.getPsi(), subBlocks, dotsAligner, true, wrap);
       return subBlocks;
     }
 
-    if (blockPsi instanceof GrListOrMap && ((GrListOrMap)blockPsi).isMap() && myContext.getGroovySettings().ALIGN_NAMED_ARGS_IN_MAP) {
+    if (blockPsi instanceof GrListOrMap listOrMap && listOrMap.isMap() && myContext.getGroovySettings().ALIGN_NAMED_ARGS_IN_MAP) {
       AlignmentProvider.Aligner labels = myAlignmentProvider.createAligner(false);
       AlignmentProvider.Aligner exprs = myAlignmentProvider.createAligner(true);
-      GrNamedArgument[] namedArgs = ((GrListOrMap)blockPsi).getNamedArguments();
-      for (GrNamedArgument arg : namedArgs) {
+      for (GrNamedArgument arg : listOrMap.getNamedArguments()) {
         GrArgumentLabel label = arg.getLabel();
         if (label != null) labels.append(label);
 
@@ -197,12 +197,12 @@ public class GroovyBlockGenerator {
       }
     }
 
-    if (blockPsi instanceof GrParameterList) {
+    if (blockPsi instanceof GrParameterList list) {
       final List<ASTNode> children = visibleChildren(myNode);
       if (settings.ALIGN_MULTILINE_METHOD_BRACKETS) {
-        PsiElement lParen = ((GrParameterList)blockPsi).getLParen();
+        PsiElement lParen = list.getLParen();
         if (lParen != null) {
-          PsiElement rParen = ((GrParameterList)blockPsi).getRParen();
+          PsiElement rParen = list.getRParen();
           if (rParen != null) {
             myAlignmentProvider.addPair(lParen, rParen, false);
           }
@@ -236,9 +236,8 @@ public class GroovyBlockGenerator {
     if (blockPsi instanceof GrSwitchElement) {
       final ArrayList<Block> subBlocks = new ArrayList<>();
       final ArrayList<Block> bodyBlocks = new ArrayList<>();
-      List<ASTNode> astNodes = visibleChildren(myNode);
       boolean switchBody = false;
-      for (ASTNode childNode : astNodes) {
+      for (ASTNode childNode : visibleChildren(myNode)) {
         if (childNode.getElementType() == mLCURLY) {
           switchBody = true;
         }
@@ -267,7 +266,7 @@ public class GroovyBlockGenerator {
       PsiElement lbrace = closableBlock.getLBrace();
       {
         ASTNode node = lbrace.getNode();
-        blocks.add(myContext.createBlock(node, getIndent(node), Wrap.createWrap(WrapType.NONE, false)));
+        blocks.add(myContext.createBlock(node, getIndent(node), noWrap()));
       }
 
       {
@@ -275,23 +274,23 @@ public class GroovyBlockGenerator {
         ASTNode parameterListNode = closableBlock.getParameterList().getNode();
         boolean simpleClosure = shouldHandleAsSimpleClosure(closableBlock, settings);
         FormattingContext closureContext = myContext.createContext(simpleClosure, simpleClosure);
-        ClosureBodyBlock bodyBlock = new ClosureBodyBlock(parameterListNode, indent, Wrap.createWrap(WrapType.NONE, false), closureContext);
+        ClosureBodyBlock bodyBlock = new ClosureBodyBlock(parameterListNode, indent, noWrap(), closureContext);
         blocks.add(bodyBlock);
       }
 
       PsiElement rbrace = closableBlock.getRBrace();
       if (rbrace != null) {
         ASTNode node = rbrace.getNode();
-        blocks.add(myContext.createBlock(node, getIndent(node), Wrap.createWrap(WrapType.NONE, false)));
+        blocks.add(myContext.createBlock(node, getIndent(node), noWrap()));
       }
 
       return blocks;
     }
 
-    if (blockPsi instanceof GrClosableBlock) {
+    if (blockPsi instanceof GrClosableBlock block) {
       FormattingContext oldContext = myContext;
       try {
-        boolean simpleClosure = shouldHandleAsSimpleClosure((GrClosableBlock)blockPsi, settings);
+        boolean simpleClosure = shouldHandleAsSimpleClosure(block, settings);
         myContext = myContext.createContext(simpleClosure, simpleClosure);
         return generateCodeSubBlocks(visibleChildren(myNode));
       } finally {
@@ -308,9 +307,8 @@ public class GroovyBlockGenerator {
       return generateSubBlocks(children);
     }
 
-    if (blockPsi instanceof GrTraditionalForClause) {
+    if (blockPsi instanceof GrTraditionalForClause clause) {
       if (settings.ALIGN_MULTILINE_FOR) {
-        final GrTraditionalForClause clause = (GrTraditionalForClause)blockPsi;
         final AlignmentProvider.Aligner parenthesesAligner = myAlignmentProvider.createAligner(false);
         parenthesesAligner.append(clause.getInitialization());
         parenthesesAligner.append(clause.getCondition());
@@ -318,34 +316,26 @@ public class GroovyBlockGenerator {
       }
     }
 
-    else if (blockPsi instanceof GrBinaryExpression) {
+    else if (blockPsi instanceof GrBinaryExpression binary) {
       if (settings.ALIGN_MULTILINE_BINARY_OPERATION) {
-        final GrBinaryExpression binary = (GrBinaryExpression)blockPsi;
-
-        final GrExpression left = binary.getLeftOperand();
         final GrExpression right = binary.getRightOperand();
         if (right != null) {
-          myAlignmentProvider.addPair(left, right, false);
+          myAlignmentProvider.addPair(binary.getLeftOperand(), right, false);
         }
       }
     }
 
-    else if (blockPsi instanceof GrAssignmentExpression) {
+    else if (blockPsi instanceof GrAssignmentExpression assignment) {
       if (settings.ALIGN_MULTILINE_ASSIGNMENT) {
-        final GrAssignmentExpression assignment = (GrAssignmentExpression)blockPsi;
-
-        final GrExpression lValue = assignment.getLValue();
         final GrExpression rValue = assignment.getRValue();
         if (rValue != null) {
-          myAlignmentProvider.addPair(lValue, rValue, false);
+          myAlignmentProvider.addPair(assignment.getLValue(), rValue, false);
         }
       }
     }
 
-    else if (blockPsi instanceof GrConditionalExpression) {
+    else if (blockPsi instanceof GrConditionalExpression conditional) {
       if (settings.ALIGN_MULTILINE_TERNARY_OPERATION) {
-        final GrConditionalExpression conditional = (GrConditionalExpression)blockPsi;
-
         final AlignmentProvider.Aligner exprAligner = myAlignmentProvider.createAligner(false);
         exprAligner.append(conditional.getCondition());
         if (!(conditional instanceof GrElvisExpression)) {
@@ -375,7 +365,7 @@ public class GroovyBlockGenerator {
     CommonCodeStyleSettings settings = myContext.getSettings();
     return new SyntheticGroovyBlock(
       bodyBlocks,
-      Wrap.createWrap(WrapType.NONE, false),
+      noWrap(),
       GroovyIndentProcessor.getBlockIndent(settings.BRACE_STYLE),
       GroovyIndentProcessor.getIndentInBlock(settings.BRACE_STYLE),
       myContext) {
@@ -383,23 +373,20 @@ public class GroovyBlockGenerator {
       @Override
       public @NotNull ChildAttributes getChildAttributes(int newChildIndex) {
         List<Block> subBlocks = getSubBlocks();
-        if (newChildIndex > 0) {
-          Block block = subBlocks.get(newChildIndex - 1);
-          if (block instanceof GroovyBlock) {
-            PsiElement anchorPsi = ((GroovyBlock)block).getNode().getPsi();
-            if (anchorPsi instanceof GrCaseSection) {
-              boolean finished = GroovyIndentProcessor.isFinishedCase((GrCaseSection)anchorPsi, Integer.MAX_VALUE);
-              Indent indent = GroovyIndentProcessor.getSwitchCaseIndent(settings);
-              int indentSize = 0;
-              CommonCodeStyleSettings.IndentOptions options = settings.getIndentOptions();
-              if (options != null) {
-                indentSize = options.INDENT_SIZE;
-              }
-              if (!finished) {
-                indent = getSpaceIndent((indent.getType() == Type.NORMAL ? indentSize : 0) + indentSize);
-              }
-              return new ChildAttributes(indent, null);
+        if (newChildIndex > 0 && subBlocks.get(newChildIndex - 1) instanceof GroovyBlock block) {
+          PsiElement anchorPsi = block.getNode().getPsi();
+          if (anchorPsi instanceof GrCaseSection section) {
+            boolean finished = GroovyIndentProcessor.isFinishedCase(section, Integer.MAX_VALUE);
+            Indent indent = GroovyIndentProcessor.getSwitchCaseIndent(settings);
+            int indentSize = 0;
+            CommonCodeStyleSettings.IndentOptions options = settings.getIndentOptions();
+            if (options != null) {
+              indentSize = options.INDENT_SIZE;
             }
+            if (!finished) {
+              indent = getSpaceIndent((indent.getType() == Type.NORMAL ? indentSize : 0) + indentSize);
+            }
+            return new ChildAttributes(indent, null);
           }
         }
         return super.getChildAttributes(newChildIndex);
@@ -411,11 +398,10 @@ public class GroovyBlockGenerator {
     return myWrappingProcessor.getChildWrap(childNode);
   }
 
-  public @NotNull List<Block> generateCodeSubBlocks(final List<ASTNode> children) {
-    final ArrayList<Block> subBlocks = new ArrayList<>();
-
+  public @NotNull List<Block> generateCodeSubBlocks(List<ASTNode> children) {
     List<ASTNode> flattenChildren = flattenChildren(children);
     calculateAlignments(flattenChildren, false);
+    final ArrayList<Block> subBlocks = new ArrayList<>();
     for (int i = 0; i < flattenChildren.size(); i++) {
       ASTNode childNode = flattenChildren.get(i);
       if (childNode.getElementType() == GroovyElementTypes.LABELED_STATEMENT) {
@@ -473,14 +459,13 @@ public class GroovyBlockGenerator {
     return new GroovyIndentProcessor().getChildIndent(myBlock, childNode);
   }
 
-
   private void calculateAlignments(List<ASTNode> children, boolean classLevel) {
     List<GrStatement> currentGroup = null;
     boolean spock = true;
     for (ASTNode child : children) {
       PsiElement psi = child.getPsi();
-      if (psi instanceof GrLabeledStatement) {
-        String labelText = ((GrLabeledStatement)psi).getLabel().getText();
+      if (psi instanceof GrLabeledStatement statement) {
+        String labelText = statement.getLabel().getText();
         if (labelText.equals("where") || labelText.equals("combined")) {
           alignGroup(currentGroup, spock, classLevel);
           currentGroup = new ArrayList<>();
@@ -490,8 +475,8 @@ public class GroovyBlockGenerator {
       else if (currentGroup != null && spock && isTablePart(psi)) {
         currentGroup.add((GrStatement)psi);
       }
-      else if (psi instanceof GrVariableDeclaration) {
-        GrVariable[] variables = ((GrVariableDeclaration)psi).getVariables();
+      else if (psi instanceof GrVariableDeclaration declaration) {
+        GrVariable[] variables = declaration.getVariables();
         if (variables.length > 0) {
           if (!classLevel || currentGroup == null || fieldGroupEnded(psi) || spock) {
             alignGroup(currentGroup, spock, classLevel);
@@ -523,7 +508,7 @@ public class GroovyBlockGenerator {
       }
     }
     if (psi.getParent() instanceof GrLabeledStatement) {
-      if (psi instanceof GrLiteral && GrStringUtil.isStringLiteral((GrLiteral)psi) //skip string comments at the beginning of spock table
+      if (psi instanceof GrLiteral literal && GrStringUtil.isStringLiteral(literal) //skip string comments at the beginning of spock table
           || !(psi instanceof GrStatement)) {
         return true;
       }
@@ -614,9 +599,9 @@ public class GroovyBlockGenerator {
   }
 
   public static boolean isTablePart(PsiElement psi) {
-    return psi instanceof GrBinaryExpression &&
-           (GroovyTokenTypes.mBOR == ((GrBinaryExpression)psi).getOperationTokenType() ||
-            GroovyTokenTypes.mLOR == ((GrBinaryExpression)psi).getOperationTokenType());
+    return psi instanceof GrBinaryExpression expression &&
+           (GroovyTokenTypes.mBOR == expression.getOperationTokenType() ||
+            GroovyTokenTypes.mLOR == expression.getOperationTokenType());
   }
 
   public static List<ASTNode> visibleChildren(ASTNode node) {
@@ -649,7 +634,7 @@ public class GroovyBlockGenerator {
                children.get(2).getElementType() == GroovyTokenTypes.mRPAREN);
     }
 
-    if (blockPsi instanceof GrAssignmentExpression && ((GrAssignmentExpression)blockPsi).getRValue() instanceof GrAssignmentExpression) {
+    if (blockPsi instanceof GrAssignmentExpression expression && expression.getRValue() instanceof GrAssignmentExpression) {
       return myContext.getSettings().ALIGN_MULTILINE_ASSIGNMENT;
     }
 
@@ -697,34 +682,31 @@ public class GroovyBlockGenerator {
     final int start = myNode.getTextRange().getStartOffset();
     final int end = myNode.getTextRange().getEndOffset();
 
-    subBlocks.add(
-      new GroovyBlockWithRange(myNode, getNoneIndent(), new TextRange(start, start + 3), Wrap.createWrap(WrapType.NONE, false), myContext));
-    subBlocks.add(
-      new GroovyBlockWithRange(myNode, getAbsoluteNoneIndent(), new TextRange(start + 3, end - 3), Wrap.createWrap(WrapType.NONE, false),
-                               myContext));
-    subBlocks.add(
-      new GroovyBlockWithRange(myNode, getAbsoluteNoneIndent(), new TextRange(end - 3, end), Wrap.createWrap(WrapType.NONE, false),
-                               myContext));
+    subBlocks.add(new GroovyBlockWithRange(myNode, getNoneIndent(), new TextRange(start, start + 3), noWrap(), myContext));
+    subBlocks.add(new GroovyBlockWithRange(myNode, getAbsoluteNoneIndent(), new TextRange(start + 3, end - 3), noWrap(), myContext));
+    subBlocks.add(new GroovyBlockWithRange(myNode, getAbsoluteNoneIndent(), new TextRange(end - 3, end), noWrap(), myContext));
     return subBlocks;
+  }
+
+  private static Wrap noWrap() {
+    return Wrap.createWrap(WrapType.NONE, false);
   }
 
   /**
    * @param node Tree node
    * @return true, if the current node can be myBlock node, else otherwise
    */
-  public static boolean canBeCorrectBlock(final ASTNode node) {
+  public static boolean canBeCorrectBlock(ASTNode node) {
     return !node.getText().trim().isEmpty();
   }
 
-
-  private static ASTNode[] getGroovyChildren(final ASTNode node) {
-    PsiElement psi = node.getPsi();
-    if (psi instanceof OuterLanguageElement) {
+  private static ASTNode[] getGroovyChildren(ASTNode node) {
+    if (node.getPsi() instanceof OuterLanguageElement element) {
       TextRange range = node.getTextRange();
       ArrayList<ASTNode> childList = new ArrayList<>();
-      PsiFile groovyFile = psi.getContainingFile().getViewProvider().getPsi(GroovyLanguage.INSTANCE);
+      PsiFile groovyFile = element.getContainingFile().getViewProvider().getPsi(GroovyLanguage.INSTANCE);
       if (groovyFile instanceof GroovyFileBase) {
-        addChildNodes(groovyFile, childList, range, psi);
+        addChildNodes(groovyFile, childList, range, element);
       }
       return childList.toArray(ASTNode.EMPTY_ARRAY);
     }
@@ -744,22 +726,20 @@ public class GroovyBlockGenerator {
 
   /**
    * Generates blocks for binary expressions
-   *
    */
   private List<Block> generateForBinaryExpr() {
-    final ArrayList<Block> subBlocks = new ArrayList<>();
-    AlignmentProvider.Aligner
-      alignment = myContext.getSettings().ALIGN_MULTILINE_BINARY_OPERATION ? myAlignmentProvider.createAligner(false) : null;
+    AlignmentProvider.Aligner alignment =
+      myContext.getSettings().ALIGN_MULTILINE_BINARY_OPERATION ? myAlignmentProvider.createAligner(false) : null;
 
     GrBinaryExpression binary = (GrBinaryExpression)myNode.getPsi();
     LOG.assertTrue(binary != null);
+    final ArrayList<Block> subBlocks = new ArrayList<>();
     addBinaryChildrenRecursively(binary, subBlocks, getContinuationWithoutFirstIndent(), alignment);
     return subBlocks;
   }
 
   /**
    * Adds all children of specified element to given list
-   *
    */
   private void addBinaryChildrenRecursively(PsiElement elem, List<Block> list, Indent indent, @Nullable AlignmentProvider.Aligner aligner) {
     if (elem == null) return;
@@ -779,17 +759,15 @@ public class GroovyBlockGenerator {
         }
       }
       if (myExpr.getRightOperand() instanceof GrBinaryExpression) {
-        addBinaryChildrenRecursively(myExpr.getRightOperand(), list, getContinuationWithoutFirstIndent(), aligner
-        );
+        addBinaryChildrenRecursively(myExpr.getRightOperand(), list, getContinuationWithoutFirstIndent(), aligner);
       }
     }
   }
 
-
   private void addNestedChildren(@NotNull PsiElement elem,
                                  @NotNull List<Block> list,
                                  @Nullable AlignmentProvider.Aligner aligner,
-                                 final boolean topLevel,
+                                 boolean topLevel,
                                  @NotNull Wrap wrap) {
     final List<ASTNode> children = visibleChildren(elem.getNode());
     List<ASTNode> nodes = flattenQualifiedReference(elem);
@@ -808,20 +786,17 @@ public class GroovyBlockGenerator {
       if (i > 0) {
         processNestedChildrenPrefix(list, aligner, false, nodes.subList(0, i), wrap);
       }
-      Indent indent = getContinuationWithoutFirstIndent();
-
-      List<Block> childBlocks = new ArrayList<>();
       ASTNode dotNode = nodes.get(i);
       if (aligner != null) {
         aligner.append(dotNode.getPsi());
       }
 
-      Wrap noneWrap = Wrap.createWrap(WrapType.NONE, false);
-
+      Wrap noWrap = noWrap();
       boolean shouldWrapAfterDot = myContext.getGroovySettings().WRAP_CHAIN_CALLS_AFTER_DOT;
-      Wrap identifierWrap = shouldWrapAfterDot ? wrap : noneWrap;
-      Wrap dotWrap = shouldWrapAfterDot ? noneWrap : wrap;
+      Wrap identifierWrap = shouldWrapAfterDot ? wrap : noWrap;
+      Wrap dotWrap = shouldWrapAfterDot ? noWrap : wrap;
 
+      List<Block> childBlocks = new ArrayList<>();
       childBlocks.add(myContext.createBlock(dotNode, getIndent(dotNode), dotWrap));
 
       List<ASTNode> callNodes = nodes.subList(i + 1, nodes.size());
@@ -829,28 +804,18 @@ public class GroovyBlockGenerator {
         childBlocks.add(new MethodCallWithoutQualifierBlock(identifierWrap, topLevel, callNodes, myContext));
       }
 
-      SyntheticGroovyBlock synBlock = new SyntheticGroovyBlock(childBlocks, noneWrap, indent, indent, myContext);
+      Indent indent = getContinuationWithoutFirstIndent();
+      SyntheticGroovyBlock synBlock = new SyntheticGroovyBlock(childBlocks, noWrap, indent, indent, myContext);
       list.add(synBlock);
-
-      return;
     }
-
-    processNestedChildrenPrefix(list, aligner, topLevel, children, wrap);
+    else {
+      processNestedChildrenPrefix(list, aligner, topLevel, children, wrap);
+    }
   }
 
   private static boolean isAfterMultiLineClosure(ASTNode dot) {
-    PsiElement dotPsi = dot.getPsi();
-    PsiElement prev = PsiUtil.skipWhitespaces(dotPsi.getPrevSibling(), false);
-    if (prev != null) {
-      if (prev instanceof GrMethodCall) {
-        final PsiElement last = prev.getLastChild();
-        if (last instanceof GrClosableBlock) {
-          return last.getText().contains("\n");
-        }
-      }
-    }
-
-    return false;
+    PsiElement prev = PsiUtil.skipWhitespaces(dot.getPsi().getPrevSibling(), false);
+    return prev instanceof GrMethodCall call && call.getLastChild() instanceof GrClosableBlock block && block.getText().contains("\n");
   }
 
   private void processNestedChildrenPrefix(List<Block> list,
@@ -859,20 +824,17 @@ public class GroovyBlockGenerator {
                                            List<ASTNode> children,
                                            Wrap wrap) {
     LOG.assertTrue(!children.isEmpty());
-    ASTNode fst = children.get(0);
+    ASTNode fst = children.getFirst();
     if (NESTED.contains(fst.getElementType())) {
       addNestedChildren(fst.getPsi(), list, aligner, false, wrap);
     }
     else {
-      Indent indent = getContinuationWithoutFirstIndent();
-      list.add(myContext.createBlock(fst, indent, getChildWrap(fst)));
+      list.add(myContext.createBlock(fst, getContinuationWithoutFirstIndent(), getChildWrap(fst)));
     }
     addNestedChildrenSuffix(list, topLevel, children.subList(1, children.size()));
   }
 
-  void addNestedChildrenSuffix(List<Block> list,
-                               boolean topLevel,
-                               List<ASTNode> children) {
+  void addNestedChildrenSuffix(List<Block> list, boolean topLevel, List<ASTNode> children) {
     for (ASTNode childNode : children) {
       if (canBeCorrectBlock(childNode)) {
         IElementType type = childNode.getElementType();
@@ -886,6 +848,4 @@ public class GroovyBlockGenerator {
       }
     }
   }
-
-
 }
