@@ -44,4 +44,11 @@ class CloneDvcsValidationUtilsTest {
     assertTrue(CloneDvcsValidationUtils.isRepositoryUrlValid(urlWithAtSign),
                "URL with @ sign in path is not recognized as a valid repository url")
   }
+
+  @Test
+  fun `test that an option-like value is not a valid repository url`() {
+    val optionLikeUrl = "--config=core.sshCommand=:;touch\${IFS}marker;#/example.invalid:repo"
+    assertFalse(CloneDvcsValidationUtils.isRepositoryUrlValid(optionLikeUrl),
+                "Option-like value is recognized as a valid repository url")
+  }
 }

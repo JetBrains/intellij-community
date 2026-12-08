@@ -135,7 +135,7 @@ public final class CloneDvcsValidationUtils {
   }
 
   public static boolean isRepositoryUrlValid(@NotNull String repository) {
-    if (repository.isEmpty()) return false;
+    if (repository.isEmpty() || isOptionLike(repository)) return false;
     try {
       if (new URI(repository).isAbsolute()) {
         return true;
@@ -150,6 +150,10 @@ public final class CloneDvcsValidationUtils {
       return true;
     }
     return false;
+  }
+
+  static boolean isOptionLike(@NotNull String repository) {
+    return repository.startsWith("-");
   }
 
   static @NotNull String sanitizeCloneUrl(@NotNull String urlText) {

@@ -3,6 +3,7 @@ package com.intellij.dvcs.ui
 
 import com.intellij.dvcs.DvcsRememberedInputs
 import com.intellij.dvcs.repo.ClonePathProvider
+import com.intellij.dvcs.ui.CloneDvcsValidationUtils.isOptionLike
 import com.intellij.dvcs.ui.CloneDvcsValidationUtils.sanitizeCloneUrl
 import com.intellij.dvcs.ui.DvcsBundle.message
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
@@ -26,6 +27,8 @@ import com.intellij.util.ui.JBEmptyBorder
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.components.BorderLayoutPanel
 import org.jetbrains.annotations.ApiStatus
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.event.DocumentEvent
@@ -119,7 +122,21 @@ abstract class DvcsCloneDialogComponent @ApiStatus.Internal constructor(
     urlEditor.text = url
   }
 
-  fun getUrl(): String = sanitizeCloneUrl(urlEditor.text)
+  /**
+   * Returns the repository URL or the local directory to clone.
+   * A local directory that starts with `-` comes back as an absolute path, so a VCS does not read it as an option.
+   */
+  fun getUrl(): String = toExplicitPath(sanitizeCloneUrl(urlEditor.text))
+
+  private fun toExplicitPath(repository: String): String {
+    if (!isOptionLike(repository)) return repository
+    return try {
+      Path.of(repository).toAbsolutePath().toString()
+    }
+    catch (_: InvalidPathException) {
+      repository
+    }
+  }
 
   override fun dispose() {}
 
