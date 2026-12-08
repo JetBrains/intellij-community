@@ -4,10 +4,12 @@ package org.jetbrains.plugins.groovy.refactoring.rename;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.refactoring.modplan.ModPlan;
 import com.intellij.refactoring.modplan.ModPlanExecutionResult;
 import com.intellij.refactoring.modplan.ModPlanExecutor;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions;
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.ModPlanRenameTestSupport;
@@ -30,6 +32,25 @@ public final class GroovyModPlanRenameTestUtil {
   public static void rename(@NotNull PsiElement element, @NotNull String newName) {
     EdtTestUtil.runInEdtAndWait(
       () -> ModPlanRenameTestSupport.renameOnModPlan(element.getProject(), element, newName, ModPlanOptionValues.EMPTY));
+  }
+
+  /**
+   * @return the plan of the rename of {@code element} that starts at {@code offset} of {@code file},
+   * see {@link ModPlanRenameOptions#START_PLACE}
+   */
+  public static @NotNull ModPlan planAt(@NotNull PsiElement element, @NotNull String newName, @NotNull PsiFile file, int offset) {
+    return ModPlanRenameTestSupport.planOnModPlan(element.getProject(), element, newName, startPlace(file, offset));
+  }
+
+  /** Renames {@code element} on the EDT, starting at {@code offset} of {@code file}, see {@link #planAt}. */
+  public static void renameAt(@NotNull PsiElement element, @NotNull String newName, @NotNull PsiFile file, int offset) {
+    ModPlanOptionValues options = startPlace(file, offset);
+    EdtTestUtil.runInEdtAndWait(() -> ModPlanRenameTestSupport.renameOnModPlan(element.getProject(), element, newName, options));
+  }
+
+  private static @NotNull ModPlanOptionValues startPlace(@NotNull PsiFile file, int offset) {
+    String place = ReadAction.computeBlocking(() -> ModPlanRenameOptions.formatStartPlace(file, offset));
+    return ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.START_PLACE, place);
   }
 
   /** @return the plan of the rename of {@code element} with no substitution, as for a caller that substitutes the element itself */

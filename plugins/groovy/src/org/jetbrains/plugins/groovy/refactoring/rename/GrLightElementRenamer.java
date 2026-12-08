@@ -1,18 +1,25 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.refactoring.rename;
 
+import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiTypes;
 import com.intellij.psi.impl.light.LightElement;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.modplan.ModPlanAnalysisResult;
+import com.intellij.refactoring.modplan.ModPlanChain;
+import com.intellij.refactoring.modplan.ModPlanChainBuilder;
 import com.intellij.refactoring.modplan.ModPlanConflicts;
 import com.intellij.refactoring.modplan.ModPlanEdit;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
 import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.TargetNameComputer;
 import com.intellij.refactoring.rename.RenamePsiElementProcessor;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.usageView.UsageInfo;
@@ -22,9 +29,14 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.GroovyLanguage;
+import org.jetbrains.plugins.groovy.lang.psi.api.GroovyResolveResult;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrField;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrReferenceExpression;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrAccessorMethod;
 import org.jetbrains.plugins.groovy.lang.psi.impl.synthetic.GrLightMethodBuilder;
 import org.jetbrains.plugins.groovy.lang.psi.impl.synthetic.GrRenameableLightElement;
 import org.jetbrains.plugins.groovy.lang.psi.impl.synthetic.GroovyScriptClass;
+import org.jetbrains.plugins.groovy.lang.psi.util.GroovyPropertyUtils;
 import org.jetbrains.plugins.groovy.refactoring.GroovyRefactoringBundle;
 
 import java.util.List;
@@ -51,7 +63,7 @@ public final class GrLightElementRenamer extends RenamePsiElementProcessor {
 
   /**
    * The rename of an implicit Groovy element on the ModPlan engine with this processor. The user cannot rename it, as
-   * {@link #substituteElementToRename} refuses. The class of a script is renamed with its file.
+   * {@link #substituteElementToRename} refuses. An implicit accessor renames its property. The class of a script is renamed with its file.
    */
   @ApiStatus.Internal
   public static final class ModPlanGrLightElementRenameProvider extends ModPlanBridgeRenameProvider {
@@ -60,14 +72,67 @@ public final class GrLightElementRenamer extends RenamePsiElementProcessor {
     }
 
     /**
-     * Refuses the rename, as {@link #substituteElementToRename} does, but with no error hint: the engine has no editor. The default
-     * substitution would call {@link #substituteElementToRename}, which shows the hint.
+     * Renames the property instead of its implicit accessor, as {@code PropertyRenameHandler} does in the IDE. The new name depends on
+     * {@link ModPlanRenameOptions#START_PLACE}:
      * <pre>{@code
      * class Bean {
      *   def hits   // has the implicit getter getHits, a light element
      * }
-     * // rename getHits to getCount: refused, NOT_APPLICABLE
+     * bean.hits         // rename to count: hits becomes count
+     * bean.getHits()    // rename to getCount: hits becomes count; to fetchHits: refused
      * }</pre>
+     * The engine gives the new name to the {@link TargetNameComputer} after the questions, so the kind of the start place and of the accessor
+     * is decided here, and the name is turned into the property name there. A name that is no accessor name of the same kind gives an
+     * empty property name, which the engine refuses as a wrong name, {@code NOT_APPLICABLE}.
+     */
+    @Override
+    public @NotNull ModPlanChain<@Nullable Substitution> substituteRequest(@NotNull ModPlanChainBuilder chainBuilder,
+                                                                           @NotNull SymbolPointer subject) {
+      boolean substitutes = chainBuilder.getRequest().optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET);
+      if (substitutes && subject.element() instanceof GrAccessorMethod accessor) {
+        GrField property = accessor.getProperty();
+        SymbolPointer target = SymbolPointer.of(property);
+        PsiElement start = ModPlanRenameOptions.findStartElement(chainBuilder.getRequest());
+        if (start != null && isAccessOfProperty(start, property)) {
+          return chainBuilder.passValue(new Substitution(target));
+        }
+        boolean isSetter = accessor.isSetter();
+        boolean isBoolean = PsiTypes.booleanType().equals(property.getType());
+        TargetNameComputer propertyName = (renamedSubject, renamedTarget, subjectNewName, subjectOldName) -> {
+          String name = propertyNameOfAccessorName(isSetter, isBoolean, subjectNewName);
+          return name != null ? name : "";
+        };
+        return chainBuilder.passValue(new Substitution(target, propertyName));
+      }
+      return super.substituteRequest(chainBuilder, subject);
+    }
+
+    /** @return whether {@code start} is in an access of {@code property}: {@code bean.hits}, but not {@code bean.getHits()} */
+    private static boolean isAccessOfProperty(@NotNull PsiElement start, @NotNull GrField property) {
+      GrReferenceExpression reference = PsiTreeUtil.getParentOfType(start, GrReferenceExpression.class, false);
+      if (reference == null || !property.getName().equals(reference.getReferenceName())) return false;
+      for (GroovyResolveResult result : reference.multiResolve(false)) {
+        if (result.isInvokedOnProperty() && result.getElement() instanceof GrAccessorMethod accessor && accessor.getProperty() == property) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * @return the property name that {@code newName} gives to an accessor of this kind, or null if it is no accessor name of the same kind
+     */
+    private static @Nullable String propertyNameOfAccessorName(boolean isSetter, boolean isBoolean, @NotNull String newName) {
+      if (isSetter) {
+        return GroovyPropertyUtils.isSetterName(newName) ? GroovyPropertyUtils.getPropertyNameBySetterName(newName) : null;
+      }
+      if (!GroovyPropertyUtils.isGetterName(newName)) return null;
+      return GroovyPropertyUtils.getPropertyNameByGetterName(newName, isBoolean);
+    }
+
+    /**
+     * Refuses the rename, as {@link #substituteElementToRename} does, but with no error hint: the engine has no editor. The default
+     * substitution would call {@link #substituteElementToRename}, which shows the hint.
      */
     @Override
     protected @Nullable PsiElement substitute(@NotNull PsiElement element, @NotNull ModPlanOptionValues answers) {

@@ -34,8 +34,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.jetbrains.plugins.groovy.LightGroovyFixtures.lightGroovyFixture;
 import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.assertOwner;
 import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.plan;
+import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.planAt;
 import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.planWithNoSubstitution;
 import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.rename;
+import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.renameAt;
 import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.renameWithNoSubstitution;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -205,22 +207,92 @@ public class ModPlanGroovyRenameTest {
   }
 
   @Test
-  public void testImplicitAccessorIsRefused() {
+  public void testImplicitAccessorRenamesItsProperty() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addFileToProject("Bean.groovy", """
       class Bean {
         def hits
       }
       """);
-    ReadAction.runBlocking(() -> {
-      GrField hits = (GrField)findField("Bean", "hits");
-      PsiMethod getter = hits.getGetters()[0];
-      assertOwner(getter, ModPlanGrLightElementRenameProvider.class);
+    PsiFile user = myFixture.addFileToProject("user.groovy", """
+      def bean = new Bean()
+      bean.hits += 1
+      println bean.getHits()
+      """);
+    PsiMethod getter = ReadAction.computeBlocking(() -> ((GrField)findField("Bean", "hits")).getGetters()[0]);
+    assertOwner(getter, ModPlanGrLightElementRenameProvider.class);
 
-      ModPlan.RefusedPlan refused = assertInstanceOf(ModPlan.RefusedPlan.class, plan(getter, "getCount"));
-      assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.getReason());
-      assertNotNull(findClass("Bean").findFieldByName("hits", false), "the rename wrote to the file");
+    rename(getter, "getCount");
+
+    ReadAction.runBlocking(() -> {
+      assertNotNull(findClass("Bean").findFieldByName("count", false), "the property kept the old name");
+      assertFileContains(user, "bean.count += 1");
+      assertFileContains(user, "println bean.getCount()");
     });
+  }
+
+  @Test
+  public void testImplicitSetterRenamedAtPropertyAccessGivesThePropertyTheNewName() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.addFileToProject("Bean.groovy", """
+      class Bean {
+        def config
+      }
+      """);
+    PsiFile user = myFixture.addFileToProject("user.groovy", """
+      new Bean().config = 2
+      """);
+    PsiMethod setter = ReadAction.computeBlocking(() -> ((GrField)findField("Bean", "config")).getSetter());
+
+    // `settings` starts with `set`, but at a property access it is the name of the property, not of a setter
+    renameAt(setter, "settings", user, offsetOf(user, "config"));
+
+    ReadAction.runBlocking(() -> {
+      assertNotNull(findClass("Bean").findFieldByName("settings", false), "the property did not get the new name");
+      assertFileContains(user, "new Bean().settings = 2");
+    });
+  }
+
+  @Test
+  public void testImplicitGetterRenamedAtPropertyAccessGivesThePropertyTheNewName() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.addFileToProject("Bean.groovy", """
+      class Bean {
+        def status
+      }
+      """);
+    PsiFile user = myFixture.addFileToProject("user.groovy", """
+      println new Bean().status
+      """);
+    PsiMethod getter = ReadAction.computeBlocking(() -> ((GrField)findField("Bean", "status")).getGetters()[0]);
+
+    renameAt(getter, "issues", user, offsetOf(user, "status"));
+
+    ReadAction.runBlocking(() -> {
+      assertNotNull(findClass("Bean").findFieldByName("issues", false), "the property did not get the new name");
+      assertFileContains(user, "println new Bean().issues");
+    });
+  }
+
+  @Test
+  public void testImplicitGetterRenamedAtCallToNoGetterNameIsRefused() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.addFileToProject("Bean.groovy", """
+      class Bean {
+        def hits
+      }
+      """);
+    PsiFile user = myFixture.addFileToProject("user.groovy", """
+      println new Bean().getHits()
+      """);
+    PsiMethod getter = ReadAction.computeBlocking(() -> ((GrField)findField("Bean", "hits")).getGetters()[0]);
+
+    ReadAction.runBlocking(() -> {
+      ModPlan.RefusedPlan refused =
+        assertInstanceOf(ModPlan.RefusedPlan.class, planAt(getter, "fetchHits", user, offsetOf(user, "getHits")));
+      assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.getReason());
+    });
+    ReadAction.runBlocking(() -> assertNotNull(findClass("Bean").findFieldByName("hits", false), "the rename wrote to the file"));
   }
 
   /** The label of a map constructor is found by the search of the field and by the one of its setter, and is renamed. */
@@ -385,6 +457,12 @@ public class ModPlanGroovyRenameTest {
   private static void assertConflicts(PsiElement element, String newName) {
     ModPlan.AcceptedPlan accepted = assertInstanceOf(ModPlan.AcceptedPlan.class, plan(element, newName));
     assertTrue(accepted.getConflicts().needsConfirmation(), "a conflict must need a confirmation");
+  }
+
+  private static int offsetOf(PsiFile file, String fragment) {
+    int offset = ReadAction.computeBlocking(() -> file.getText().indexOf(fragment));
+    assertTrue(offset >= 0, "no '" + fragment + "' in " + file.getName());
+    return offset;
   }
 
   private static void assertFileContains(PsiFile file, String fragment) {
