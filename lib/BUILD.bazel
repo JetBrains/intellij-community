@@ -14496,9 +14496,9 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.testcontainers/testcontainers-1.21.4.jar_copy",
-    src = "@org_testcontainers-testcontainers-1_21_4_http//file",
-    out = "org.testcontainers/testcontainers-1.21.4.jar",
+    name = "org.testcontainers/testcontainers-2.0.5.jar_copy",
+    src = "@org_testcontainers-testcontainers-2_0_5_http//file",
+    out = "org.testcontainers/testcontainers-2.0.5.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -14512,25 +14512,25 @@ copy_file(
 )
 
 copy_file(
-    name = "com.github.docker-java/docker-java-api-3.4.2.jar_copy",
-    src = "@com_github_docker-java-docker-java-api-3_4_2_http//file",
-    out = "com.github.docker-java/docker-java-api-3.4.2.jar",
+    name = "com.github.docker-java/docker-java-api-3.7.1.jar_copy",
+    src = "@com_github_docker-java-docker-java-api-3_7_1_http//file",
+    out = "com.github.docker-java/docker-java-api-3.7.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.github.docker-java/docker-java-transport-zerodep-3.4.2.jar_copy",
-    src = "@com_github_docker-java-docker-java-transport-zerodep-3_4_2_http//file",
-    out = "com.github.docker-java/docker-java-transport-zerodep-3.4.2.jar",
+    name = "com.github.docker-java/docker-java-transport-zerodep-3.7.1.jar_copy",
+    src = "@com_github_docker-java-docker-java-transport-zerodep-3_7_1_http//file",
+    out = "com.github.docker-java/docker-java-transport-zerodep-3.7.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.github.docker-java/docker-java-transport-3.4.2.jar_copy",
-    src = "@com_github_docker-java-docker-java-transport-3_4_2_http//file",
-    out = "com.github.docker-java/docker-java-transport-3.4.2.jar",
+    name = "com.github.docker-java/docker-java-transport-3.7.1.jar_copy",
+    src = "@com_github_docker-java-docker-java-transport-3_7_1_http//file",
+    out = "com.github.docker-java/docker-java-transport-3.7.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -14540,18 +14540,18 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_testcontainers-testcontainers-1_21_4_http_import",
+        ":org_testcontainers-testcontainers-2_0_5_http_import",
         ":org_rnorth_duct-tape-duct-tape-1_0_8_http_import",
-        ":com_github_docker-java-docker-java-api-3_4_2_http_import",
-        ":com_github_docker-java-docker-java-transport-zerodep-3_4_2_http_import",
-        ":com_github_docker-java-docker-java-transport-3_4_2_http_import",
+        ":com_github_docker-java-docker-java-api-3_7_1_http_import",
+        ":com_github_docker-java-docker-java-transport-zerodep-3_7_1_http_import",
+        ":com_github_docker-java-docker-java-transport-3_7_1_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_testcontainers-testcontainers-1_21_4_http_import",
-    jar = "@org_testcontainers-testcontainers-1_21_4_http//file",
-    source_jar = "@org_testcontainers-testcontainers-1_21_4-sources_http//file",
+    name = "org_testcontainers-testcontainers-2_0_5_http_import",
+    jar = "@org_testcontainers-testcontainers-2_0_5_http//file",
+    source_jar = "@org_testcontainers-testcontainers-2_0_5-sources_http//file",
 )
 
 jvm_import(
@@ -14561,35 +14561,35 @@ jvm_import(
 )
 
 jvm_import(
-    name = "com_github_docker-java-docker-java-api-3_4_2_http_import",
-    jar = "@com_github_docker-java-docker-java-api-3_4_2_http//file",
-    source_jar = "@com_github_docker-java-docker-java-api-3_4_2-sources_http//file",
+    name = "com_github_docker-java-docker-java-api-3_7_1_http_import",
+    jar = "@com_github_docker-java-docker-java-api-3_7_1_http//file",
+    source_jar = "@com_github_docker-java-docker-java-api-3_7_1-sources_http//file",
 )
 
 jvm_import(
-    name = "com_github_docker-java-docker-java-transport-zerodep-3_4_2_http_import",
-    jar = "@com_github_docker-java-docker-java-transport-zerodep-3_4_2_http//file",
-    source_jar = "@com_github_docker-java-docker-java-transport-zerodep-3_4_2-sources_http//file",
+    name = "com_github_docker-java-docker-java-transport-zerodep-3_7_1_http_import",
+    jar = "@com_github_docker-java-docker-java-transport-zerodep-3_7_1_http//file",
+    source_jar = "@com_github_docker-java-docker-java-transport-zerodep-3_7_1-sources_http//file",
 )
 
 jvm_import(
-    name = "com_github_docker-java-docker-java-transport-3_4_2_http_import",
-    jar = "@com_github_docker-java-docker-java-transport-3_4_2_http//file",
-    source_jar = "@com_github_docker-java-docker-java-transport-3_4_2-sources_http//file",
+    name = "com_github_docker-java-docker-java-transport-3_7_1_http_import",
+    jar = "@com_github_docker-java-docker-java-transport-3_7_1_http//file",
+    source_jar = "@com_github_docker-java-docker-java-transport-3_7_1-sources_http//file",
 )
 
 copy_file(
-    name = "org.testcontainers/junit-jupiter-1.21.4.jar_copy",
-    src = "@org_testcontainers-junit-jupiter-1_21_4_http//file",
-    out = "org.testcontainers/junit-jupiter-1.21.4.jar",
+    name = "org.testcontainers/testcontainers-junit-jupiter-2.0.5.jar_copy",
+    src = "@org_testcontainers-testcontainers-junit-jupiter-2_0_5_http//file",
+    out = "org.testcontainers/testcontainers-junit-jupiter-2.0.5.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-testcontainers-testcontainers-junit-jupiter",
-    jar = "@org_testcontainers-junit-jupiter-1_21_4_http//file",
-    source_jar = "@org_testcontainers-junit-jupiter-1_21_4-sources_http//file",
+    jar = "@org_testcontainers-testcontainers-junit-jupiter-2_0_5_http//file",
+    source_jar = "@org_testcontainers-testcontainers-junit-jupiter-2_0_5-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

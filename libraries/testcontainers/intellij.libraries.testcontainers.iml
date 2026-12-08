@@ -10,26 +10,25 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="testcontainers" type="repository">
-        <properties maven-id="org.testcontainers:testcontainers:1.21.4">
+        <properties maven-id="org.testcontainers:testcontainers:2.0.5">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/1.21.4/testcontainers-1.21.4.jar">
-              <sha256sum>ea81a9ca337bbae7ee83f372b92d55140c7ab976bce73ff1b79f2dd151ca9610</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar">
+              <sha256sum>0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1</sha256sum>
             </artifact>
             <artifact url="file://$MAVEN_REPOSITORY$/org/rnorth/duct-tape/duct-tape/1.0.8/duct-tape-1.0.8.jar">
               <sha256sum>31cef12ddec979d1f86d7cf708c41a17da523d05c685fd6642e9d0b2addb7240</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.4.2/docker-java-api-3.4.2.jar">
-              <sha256sum>6789d68f95904cf274a6410fdfcc5530976bc94197c856909459bb8c64db557b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.7.1/docker-java-api-3.7.1.jar">
+              <sha256sum>dad153d484b1f4ef009e2fdbad27e07aeb3191122da52b8985507ac504300081</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.4.2/docker-java-transport-zerodep-3.4.2.jar">
-              <sha256sum>582b772e0c52fa9d24710617ef610655465edd9a2930b0db75fc8667d6a8d02b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.7.1/docker-java-transport-zerodep-3.7.1.jar">
+              <sha256sum>b89bdb1754160323597f9ea32a7fe7a4a3aa8f5b3b43b88e8d71fff3b267ab21</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.4.2/docker-java-transport-3.4.2.jar">
-              <sha256sum>bc9981224fdc2d4726566fc723470601ceb14378265c865b4c203146a4e39765</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.7.1/docker-java-transport-3.7.1.jar">
+              <sha256sum>d15eec8034bf0f92c2a48ca9172691804048115c96dc853272f9486fa2695c3c</sha256sum>
             </artifact>
           </verification>
           <exclude>
-            <dependency maven-id="junit:junit" />
             <dependency maven-id="org.slf4j:slf4j-api" />
             <dependency maven-id="org.apache.commons:commons-compress" />
             <dependency maven-id="org.jetbrains:annotations" />
@@ -38,49 +37,50 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/1.21.4/testcontainers-1.21.4.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/org/rnorth/duct-tape/duct-tape/1.0.8/duct-tape-1.0.8.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.4.2/docker-java-api-3.4.2.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.4.2/docker-java-transport-zerodep-3.4.2.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.4.2/docker-java-transport-3.4.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.7.1/docker-java-api-3.7.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.7.1/docker-java-transport-zerodep-3.7.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.7.1/docker-java-transport-3.7.1.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/1.21.4/testcontainers-1.21.4-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5-javadoc.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/org/rnorth/duct-tape/duct-tape/1.0.8/duct-tape-1.0.8-javadoc.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.4.2/docker-java-api-3.4.2-javadoc.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.4.2/docker-java-transport-zerodep-3.4.2-javadoc.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.4.2/docker-java-transport-3.4.2-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.7.1/docker-java-api-3.7.1-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.7.1/docker-java-transport-zerodep-3.7.1-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.7.1/docker-java-transport-3.7.1-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/1.21.4/testcontainers-1.21.4-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/org/rnorth/duct-tape/duct-tape/1.0.8/duct-tape-1.0.8-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.4.2/docker-java-api-3.4.2-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.4.2/docker-java-transport-zerodep-3.4.2-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.4.2/docker-java-transport-3.4.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-api/3.7.1/docker-java-api-3.7.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport-zerodep/3.7.1/docker-java-transport-zerodep-3.7.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/docker-java/docker-java-transport/3.7.1/docker-java-transport-3.7.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="testcontainers-junit-jupiter" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.testcontainers:junit-jupiter:1.21.4">
+        <properties include-transitive-deps="false" maven-id="org.testcontainers:testcontainers-junit-jupiter:2.0.5">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/testcontainers/junit-jupiter/1.21.4/junit-jupiter-1.21.4.jar">
-              <sha256sum>92df2a6fd67c30acb5b3521118558033f711c7973fab5f4597211ff3fd13f416</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5.jar">
+              <sha256sum>d66eb7f257a85833a8cc973e3814d740967d40a7db1a0de0040653c6ed236748</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/junit-jupiter/1.21.4/junit-jupiter-1.21.4.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/junit-jupiter/1.21.4/junit-jupiter-1.21.4-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/junit-jupiter/1.21.4/junit-jupiter-1.21.4-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
+    <orderEntry type="module" module-name="intellij.libraries.commons.io" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.libraries.commons.lang3" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.libraries.junit4" scope="RUNTIME" />
   </component>
 </module>

@@ -11796,10 +11796,10 @@ http_file(
 )
 
 http_file(
-    name = "org_testcontainers-testcontainers-1_21_4_http",
-    downloaded_file_path = "testcontainers-1.21.4.jar",
-    sha256 = "ea81a9ca337bbae7ee83f372b92d55140c7ab976bce73ff1b79f2dd151ca9610",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/testcontainers/1.21.4/testcontainers-1.21.4.jar",
+    name = "org_testcontainers-testcontainers-2_0_5_http",
+    downloaded_file_path = "testcontainers-2.0.5.jar",
+    sha256 = "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
 )
 
 http_file(
@@ -11810,31 +11810,31 @@ http_file(
 )
 
 http_file(
-    name = "com_github_docker-java-docker-java-api-3_4_2_http",
-    downloaded_file_path = "docker-java-api-3.4.2.jar",
-    sha256 = "6789d68f95904cf274a6410fdfcc5530976bc94197c856909459bb8c64db557b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-api/3.4.2/docker-java-api-3.4.2.jar",
+    name = "com_github_docker-java-docker-java-api-3_7_1_http",
+    downloaded_file_path = "docker-java-api-3.7.1.jar",
+    sha256 = "dad153d484b1f4ef009e2fdbad27e07aeb3191122da52b8985507ac504300081",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-api/3.7.1/docker-java-api-3.7.1.jar",
 )
 
 http_file(
-    name = "com_github_docker-java-docker-java-transport-zerodep-3_4_2_http",
-    downloaded_file_path = "docker-java-transport-zerodep-3.4.2.jar",
-    sha256 = "582b772e0c52fa9d24710617ef610655465edd9a2930b0db75fc8667d6a8d02b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport-zerodep/3.4.2/docker-java-transport-zerodep-3.4.2.jar",
+    name = "com_github_docker-java-docker-java-transport-zerodep-3_7_1_http",
+    downloaded_file_path = "docker-java-transport-zerodep-3.7.1.jar",
+    sha256 = "b89bdb1754160323597f9ea32a7fe7a4a3aa8f5b3b43b88e8d71fff3b267ab21",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport-zerodep/3.7.1/docker-java-transport-zerodep-3.7.1.jar",
 )
 
 http_file(
-    name = "com_github_docker-java-docker-java-transport-3_4_2_http",
-    downloaded_file_path = "docker-java-transport-3.4.2.jar",
-    sha256 = "bc9981224fdc2d4726566fc723470601ceb14378265c865b4c203146a4e39765",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport/3.4.2/docker-java-transport-3.4.2.jar",
+    name = "com_github_docker-java-docker-java-transport-3_7_1_http",
+    downloaded_file_path = "docker-java-transport-3.7.1.jar",
+    sha256 = "d15eec8034bf0f92c2a48ca9172691804048115c96dc853272f9486fa2695c3c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport/3.7.1/docker-java-transport-3.7.1.jar",
 )
 
 http_file(
-    name = "org_testcontainers-testcontainers-1_21_4-sources_http",
-    downloaded_file_path = "testcontainers-1.21.4-sources.jar",
-    sha256 = "a72d55e776d8d15848bfd8ee8d457f01b6dd54c037d851b894a8db286cfcc4bc",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/testcontainers/1.21.4/testcontainers-1.21.4-sources.jar",
+    name = "org_testcontainers-testcontainers-2_0_5-sources_http",
+    downloaded_file_path = "testcontainers-2.0.5-sources.jar",
+    sha256 = "b4dfdb7d0f8dadc6bfa6d817df703b5c6881b83b6d0452148fd9a00434387e24",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5-sources.jar",
 )
 
 http_file(
@@ -11845,38 +11845,38 @@ http_file(
 )
 
 http_file(
-    name = "com_github_docker-java-docker-java-api-3_4_2-sources_http",
-    downloaded_file_path = "docker-java-api-3.4.2-sources.jar",
-    sha256 = "1a407574c5c7bf2170d7c9bb76db7341b43b3ee06dc44e215c31356a1d9f3c91",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-api/3.4.2/docker-java-api-3.4.2-sources.jar",
+    name = "com_github_docker-java-docker-java-api-3_7_1-sources_http",
+    downloaded_file_path = "docker-java-api-3.7.1-sources.jar",
+    sha256 = "57c9b5bc37d48c256a2a0de556095158f363b10eec58052e58f299c542cf9391",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-api/3.7.1/docker-java-api-3.7.1-sources.jar",
 )
 
 http_file(
-    name = "com_github_docker-java-docker-java-transport-zerodep-3_4_2-sources_http",
-    downloaded_file_path = "docker-java-transport-zerodep-3.4.2-sources.jar",
-    sha256 = "c88c4745337a54eeae73788cdba9b1a80cebbd3cadfc701c3f8a9e7d217da314",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport-zerodep/3.4.2/docker-java-transport-zerodep-3.4.2-sources.jar",
+    name = "com_github_docker-java-docker-java-transport-zerodep-3_7_1-sources_http",
+    downloaded_file_path = "docker-java-transport-zerodep-3.7.1-sources.jar",
+    sha256 = "f4d1457f9e2e151d19713e46cf2b49796887d5a9744664a15a4ce07c76660883",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport-zerodep/3.7.1/docker-java-transport-zerodep-3.7.1-sources.jar",
 )
 
 http_file(
-    name = "com_github_docker-java-docker-java-transport-3_4_2-sources_http",
-    downloaded_file_path = "docker-java-transport-3.4.2-sources.jar",
-    sha256 = "a50fd13efc29146e047ac2a34403172ed62bf52752252286335df1b3e5cf1d18",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport/3.4.2/docker-java-transport-3.4.2-sources.jar",
+    name = "com_github_docker-java-docker-java-transport-3_7_1-sources_http",
+    downloaded_file_path = "docker-java-transport-3.7.1-sources.jar",
+    sha256 = "131ed62714d94125f89a3c3ad966e517c8ad48fbbc1905b08bcdafc0d6e9de45",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/docker-java/docker-java-transport/3.7.1/docker-java-transport-3.7.1-sources.jar",
 )
 
 http_file(
-    name = "org_testcontainers-junit-jupiter-1_21_4_http",
-    downloaded_file_path = "junit-jupiter-1.21.4.jar",
-    sha256 = "92df2a6fd67c30acb5b3521118558033f711c7973fab5f4597211ff3fd13f416",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/junit-jupiter/1.21.4/junit-jupiter-1.21.4.jar",
+    name = "org_testcontainers-testcontainers-junit-jupiter-2_0_5_http",
+    downloaded_file_path = "testcontainers-junit-jupiter-2.0.5.jar",
+    sha256 = "d66eb7f257a85833a8cc973e3814d740967d40a7db1a0de0040653c6ed236748",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5.jar",
 )
 
 http_file(
-    name = "org_testcontainers-junit-jupiter-1_21_4-sources_http",
-    downloaded_file_path = "junit-jupiter-1.21.4-sources.jar",
-    sha256 = "897b13ab18d4faf950d29563c55a66081a0809435072a3c47953fc6d38f13070",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/junit-jupiter/1.21.4/junit-jupiter-1.21.4-sources.jar",
+    name = "org_testcontainers-testcontainers-junit-jupiter-2_0_5-sources_http",
+    downloaded_file_path = "testcontainers-junit-jupiter-2.0.5-sources.jar",
+    sha256 = "0dd4463ca900cbce90894cdaafb18fd146ea50b92ee0ee72a9c3e1e48b53a8e6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5-sources.jar",
 )
 
 http_file(

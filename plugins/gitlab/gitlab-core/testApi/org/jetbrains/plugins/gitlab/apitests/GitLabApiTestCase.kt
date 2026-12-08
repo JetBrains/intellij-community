@@ -30,6 +30,7 @@ import org.junit.jupiter.api.assertNotNull
 import org.opentest4j.TestAbortedException
 import org.testcontainers.containers.DockerComposeContainer
 import org.testcontainers.containers.wait.strategy.Wait
+import org.testcontainers.utility.DockerImageName
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -297,7 +298,7 @@ abstract class GitLabApiTestCase {
           .replace("\${DATA_PATH}", dataPath))
 
       // Wait for an API endpoint to ensure API is available
-      val container = DockerComposeContainer(listOf(composeFile.toFile()))
+      val container = DockerComposeContainer(DockerImageName.parse("docker/compose:1.29.2"), listOf(composeFile.toFile()))
         .withExposedService("gitlab-server", 80,
                             Wait.forHttp("/api/v4/projects")
                               .forStatusCode(200)
