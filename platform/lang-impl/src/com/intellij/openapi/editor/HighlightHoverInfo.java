@@ -39,7 +39,9 @@ record HighlightHoverInfo(@Tooltip @NotNull String tooltip, @Nullable TooltipAct
     @NotNull PopupBridge popupBridge,
     boolean requestFocus
   ) {
-    ErrorStripTooltipRendererProvider provider = ((EditorMarkupModel)editor.getMarkupModel()).getErrorStripTooltipRendererProvider();
+    // the markup model of a projection is empty, so the renderer comes from the host editor
+    Editor markupEditor = editor instanceof EditorProjection projection ? projection.getHostEditor() : editor;
+    ErrorStripTooltipRendererProvider provider = ((EditorMarkupModel)markupEditor.getMarkupModel()).getErrorStripTooltipRendererProvider();
     TooltipRenderer tooltipRenderer = provider.calcTooltipRenderer(tooltip, tooltipAction, -1);
     if (!(tooltipRenderer instanceof LineTooltipRenderer)) return null;
     return createHighlightInfoComponent(editor, (LineTooltipRenderer)tooltipRenderer, highlightActions, popupBridge, requestFocus);

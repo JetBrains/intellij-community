@@ -58,6 +58,8 @@ jvm_library(
         "//platform/core-ui",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/diff-impl/tests/testFramework",
+        "//platform/lang-impl",
+        "//platform/analysis-impl",
     ],
 )
 ### auto-generated section `build intellij.platform.diff.tests` end

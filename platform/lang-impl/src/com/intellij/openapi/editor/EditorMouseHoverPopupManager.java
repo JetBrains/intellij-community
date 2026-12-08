@@ -235,18 +235,20 @@ public class EditorMouseHoverPopupManager implements Disposable {
         if (editor.isDisposed()) return;
         // errors are stored in the top level editor markup model, not the injected one
         @NotNull Editor topLevelEditor = InjectedLanguageEditorUtil.getTopLevelEditor(editor);
+        // a projection paints nothing, so its host editor shows the hint at the position that the projection maps
+        @NotNull Editor hintEditor = topLevelEditor instanceof EditorProjection projection ? projection.getHostEditor() : topLevelEditor;
 
         EditorHoverInfo info = context.calcInfo(topLevelEditor);
         ApplicationManager.getApplication().invokeLater(() -> {
           if (!forceShowing && progress != myCurrentProgress) {
             return;
           }
-          if (topLevelEditor.isDisposed()) return;
+          if (hintEditor.isDisposed()) return;
 
           myCurrentProgress = null;
           if (info == null ||
-              !UIUtil.isShowing(topLevelEditor.getContentComponent()) ||
-              (!forceShowing && isPopupDisabled(topLevelEditor))) {
+              !UIUtil.isShowing(hintEditor.getContentComponent()) ||
+              (!forceShowing && isPopupDisabled(hintEditor))) {
             return;
           }
 
@@ -267,14 +269,14 @@ public class EditorMouseHoverPopupManager implements Disposable {
             }
             else {
               @NotNull AbstractPopup hint = createHint(component, popupBridge, requestFocus);
-              showHintInEditor(hint, topLevelEditor, position);
+              showHintInEditor(hint, hintEditor, position);
               if (project != null) {
                 project.getMessageBus().syncPublisher(EditorMouseHoverPopupListener.TOPIC).popupShown(editor, hint, context.getHighlightInfo());
               }
               CodeFloatingToolbar floatingToolbar = CodeFloatingToolbar.getToolbar(editor);
               if (floatingToolbar != null) floatingToolbar.hideOnPopupConflict(hint);
               myPopupReference = new WeakReference<>(hint);
-              myCurrentEditor = new WeakReference<>(topLevelEditor);
+              myCurrentEditor = new WeakReference<>(hintEditor);
             }
             myContext = context;
           }
