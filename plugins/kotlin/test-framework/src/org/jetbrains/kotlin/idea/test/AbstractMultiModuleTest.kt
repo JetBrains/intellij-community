@@ -12,6 +12,7 @@ import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleType
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.DependencyScope
@@ -20,9 +21,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.SourceFolder
 import com.intellij.openapi.roots.libraries.PersistentLibraryKind
-import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.Ref
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -31,9 +30,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.util.ThrowableRunnable
-import org.jetbrains.kotlin.config.CompilerSettings
 import org.jetbrains.kotlin.config.IKotlinFacetSettings
-import org.jetbrains.kotlin.config.KotlinFacetSettingsProvider
 import org.jetbrains.kotlin.idea.core.util.toPsiFile
 import org.jetbrains.kotlin.idea.facet.getOrCreateFacet
 import org.jetbrains.kotlin.idea.facet.initializeIfNeeded
@@ -51,7 +48,19 @@ import kotlin.io.path.createDirectory
 import kotlin.io.path.div
 import kotlin.io.path.writeText
 
-abstract class AbstractMultiModuleTest : DaemonAnalyzerTestCase() {
+@Deprecated("For a JUnit 6 test, use kotlinMultiModuleTestFixture with kotlinMultiModuleTestProjectFixture")
+abstract class AbstractMultiModuleTest : DaemonAnalyzerTestCase(), KotlinMultiModuleProjectHost {
+    override val hostProject: Project
+        get() = project
+
+    override val hostDisposable: Disposable
+        get() = testRootDisposable
+
+    override fun createHostModule(path: String, moduleType: ModuleType<*>): Module = createModule(path, moduleType)
+
+    override fun addHostRoot(module: Module, sourceDirInTestData: File, isTestRoot: Boolean, transformContainedFiles: ((File) -> Unit)?) {
+        addRoot(module, sourceDirInTestData, isTestRoot, transformContainedFiles)
+    }
 
     private var vfsDisposable: Ref<Disposable>? = null
 
@@ -133,37 +142,12 @@ abstract class AbstractMultiModuleTest : DaemonAnalyzerTestCase() {
         return super.createModule(path, moduleType)
     }
 
-    fun VirtualFile.sourceIOFile(): File? = getUserData(sourceIOFile)
+    fun VirtualFile.sourceIOFile(): File? = sourceTestDataIOFile()
 
-    fun VirtualFile.toIOFile(): File? {
-        val paths = mutableListOf<String>()
-        var vFile: VirtualFile? = this
-        while (vFile != null) {
-            vFile.sourceIOFile()?.let {
-                return File(it, paths.reversed().joinToString("/"))
-            }
-            paths.add(vFile.name)
-            vFile = vFile.parent
-        }
-        return null
-    }
+    fun VirtualFile.toIOFile(): File? = toTestDataIOFile()
 
     fun addRoot(module: Module, sourceDirInTestData: File, isTestRoot: Boolean, transformContainedFiles: ((File) -> Unit)? = null) {
-        val tmpDir = createTempDirectory()
-
-        // Preserve original root name. This might be useful for later matching of copied files to original ones
-        val tmpRootDir = File(tmpDir, sourceDirInTestData.name).also { it.mkdir() }
-
-        FileUtil.copyDir(sourceDirInTestData, tmpRootDir)
-
-        if (transformContainedFiles != null) {
-            tmpRootDir.listFiles().forEach(transformContainedFiles)
-        }
-
-        val virtualTempDir = StandardFileSystems.local().refreshAndFindFileByPath(tmpRootDir.absolutePath)!!
-        virtualTempDir.putUserData(sourceIOFile, sourceDirInTestData)
-        virtualTempDir.refresh(false, isTestRoot)
-        PsiTestUtil.addSourceRoot(module, virtualTempDir, isTestRoot)
+        addSourceRootFromTestData(module, sourceDirInTestData, isTestRoot, createTempDirectory(), transformContainedFiles)
     }
 
     fun Module.addDependency(
@@ -171,7 +155,7 @@ abstract class AbstractMultiModuleTest : DaemonAnalyzerTestCase() {
         dependencyScope: DependencyScope = DependencyScope.COMPILE,
         exported: Boolean = false,
         productionOnTest: Boolean = false,
-    ): Module = this.apply { ModuleRootModificationUtil.addDependency(this, other, dependencyScope, exported, productionOnTest) }
+    ): Module = addModuleDependency(other, dependencyScope, exported, productionOnTest)
 
     fun Module.removeDependency(
         other: Module,
@@ -188,24 +172,14 @@ abstract class AbstractMultiModuleTest : DaemonAnalyzerTestCase() {
         name: String = KotlinJdkAndLibraryProjectDescriptor.LIBRARY_NAME,
         kind: PersistentLibraryKind<*>? = null,
         sourceJar: File? = null
-    ) = addMultiJarLibrary(listOf(jar), name, kind, listOfNotNull(sourceJar))
+    ) = addModuleLibrary(jar, name, kind, sourceJar)
 
     fun Module.addMultiJarLibrary(
         jars: Collection<File>,
         name: String = KotlinJdkAndLibraryProjectDescriptor.LIBRARY_NAME,
         kind: PersistentLibraryKind<*>? = null,
         sourceJars: Collection<File> = emptyList(),
-    ) {
-        assert(jars.isNotEmpty()) { "No JARs passed for a library" }
-        ConfigLibraryUtil.addLibrary(this, name, kind) {
-            for (jar in jars) {
-                addRoot(jar, OrderRootType.CLASSES)
-            }
-            for (sourceJar in sourceJars) {
-                addRoot(sourceJar, OrderRootType.SOURCES)
-            }
-        }
-    }
+    ) = addMultiJarModuleLibrary(jars, name, kind, sourceJars)
 
     fun Module.addLibrary(
         file: VirtualFile,
@@ -243,24 +217,9 @@ abstract class AbstractMultiModuleTest : DaemonAnalyzerTestCase() {
         return PsiManager.getInstance(myProject).findFile(virtualFile, context) as KtFile
     }
 
-    fun Module.enableMultiPlatform(additionalCompilerArguments: String = "") {
-        createFacet()
-        val facetSettings = KotlinFacetSettingsProvider.getInstance(project)?.getInitializedSettings(this)
-            ?: error("Facet settings are not found")
+    fun Module.enableMultiPlatform(additionalCompilerArguments: String = "") = enableMultiPlatformInTest(additionalCompilerArguments)
 
-        facetSettings.useProjectSettings = false
-        facetSettings.compilerSettings = CompilerSettings().apply {
-            additionalArguments += " -Xmulti-platform -Xexpect-actual-classes $additionalCompilerArguments"
-        }
-    }
-
-    fun Module.enableCoroutines() {
-        createFacet()
-        val facetSettings = KotlinFacetSettingsProvider.getInstance(project)?.getInitializedSettings(this)
-            ?: error("Facet settings are not found")
-
-        facetSettings.useProjectSettings = false
-    }
+    fun Module.enableCoroutines() = enableCoroutinesInTest()
 
     protected fun createKtFileUnderNewContentRoot(fileWithText: FileWithText): KtFile {
         val tmpDir = createTempDirectory().toPath()
@@ -289,8 +248,6 @@ abstract class AbstractMultiModuleTest : DaemonAnalyzerTestCase() {
         Assert.assertTrue(atLeastOneFile)
     }
 }
-
-private val sourceIOFile: Key<File> = Key("sourceIOFile")
 
 fun Module.createFacet(
     platformKind: TargetPlatform? = null,

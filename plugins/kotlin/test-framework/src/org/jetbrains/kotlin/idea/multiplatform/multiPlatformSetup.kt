@@ -16,12 +16,16 @@ import org.jetbrains.kotlin.idea.base.platforms.KotlinJavaScriptLibraryKind
 import org.jetbrains.kotlin.idea.base.platforms.KotlinWasmJsLibraryKind
 import org.jetbrains.kotlin.idea.base.platforms.KotlinWasmWasiLibraryKind
 import org.jetbrains.kotlin.idea.framework.KotlinSdkType
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
+import org.jetbrains.kotlin.idea.test.KotlinMultiModuleProjectHost
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.PluginTestCaseBase
+import org.jetbrains.kotlin.idea.test.addModuleDependency
+import org.jetbrains.kotlin.idea.test.addModuleLibrary
 import org.jetbrains.kotlin.idea.test.createMultiplatformFacetM1
 import org.jetbrains.kotlin.idea.test.createMultiplatformFacetM3
+import org.jetbrains.kotlin.idea.test.enableCoroutinesInTest
+import org.jetbrains.kotlin.idea.test.enableMultiPlatformInTest
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.idea.util.sourceRoots
 import org.jetbrains.kotlin.konan.target.KonanTarget
@@ -57,7 +61,7 @@ import java.util.regex.Pattern
 // allows to configure a test mpp project
 // testRoot is supposed to contain several directories which contain module sources roots
 // configuration is based on those directories names
-fun AbstractMultiModuleTest.setupMppProjectFromDirStructure(testRoot: File) {
+fun KotlinMultiModuleProjectHost.setupMppProjectFromDirStructure(testRoot: File) {
     assert(testRoot.exists()) { testRoot.canonicalFile.absolutePath + " must exist" }
     assert(testRoot.isDirectory) { testRoot.canonicalFile.absolutePath + " must be a directory" }
     val dependencies = dependenciesFile(testRoot)
@@ -72,7 +76,7 @@ fun AbstractMultiModuleTest.setupMppProjectFromDirStructure(testRoot: File) {
     setupKotlinBuildSystemFacade()
 }
 
-fun AbstractMultiModuleTest.setupMppProjectFromTextFile(testRoot: File) {
+fun KotlinMultiModuleProjectHost.setupMppProjectFromTextFile(testRoot: File) {
     assert(testRoot.isDirectory) { testRoot.absolutePath + " must be a directory" }
     val dependencies = dependenciesFile(testRoot)
     setupMppProjectFromDependenciesFile(dependencies, testRoot)
@@ -80,7 +84,7 @@ fun AbstractMultiModuleTest.setupMppProjectFromTextFile(testRoot: File) {
 
 private fun dependenciesFile(testRoot: File) = File(testRoot, "dependencies.txt")
 
-fun AbstractMultiModuleTest.setupMppProjectFromDependenciesFile(dependencies: File, testRoot: File) {
+fun KotlinMultiModuleProjectHost.setupMppProjectFromDependenciesFile(dependencies: File, testRoot: File) {
     val projectModel = ProjectStructureParser(testRoot.toPath()).parse(FileUtil.loadFile(dependencies))
 
     check(projectModel.modules.isNotEmpty()) { "No modules were parsed from dependencies.txt" }
@@ -88,11 +92,11 @@ fun AbstractMultiModuleTest.setupMppProjectFromDependenciesFile(dependencies: Fi
     doSetup(projectModel)
 }
 
-fun AbstractMultiModuleTest.doSetup(projectModel: ProjectResolveModel) {
+fun KotlinMultiModuleProjectHost.doSetup(projectModel: ProjectResolveModel) {
     val resolveModulesToIdeaModules = projectModel.modules.map { resolveModule ->
         val ideaModule = createModule(resolveModule.name)
 
-        addRoot(
+        addHostRoot(
             ideaModule,
             resolveModule.root.toFile(),
             isTestRoot = false,
@@ -100,7 +104,7 @@ fun AbstractMultiModuleTest.doSetup(projectModel: ProjectResolveModel) {
         )
 
         resolveModule.testRoot?.let { testRoot ->
-            addRoot(
+            addHostRoot(
                 ideaModule,
                 testRoot.toFile(),
                 isTestRoot = true,
@@ -124,14 +128,14 @@ fun AbstractMultiModuleTest.doSetup(projectModel: ProjectResolveModel) {
                         setUpSdkForModule(ideaModule, dependency)
                 }
 
-                is ResolveLibrary -> ideaModule.addLibrary(
+                is ResolveLibrary -> ideaModule.addModuleLibrary(
                     jar = dependency.root.toFile(),
                     name = dependency.name,
                     kind = dependency.kind,
                     sourceJar = dependency.sourceRoot?.toFile(),
                 )
 
-                else -> ideaModule.addDependency(resolveModulesToIdeaModules[dependency]!!)
+                else -> ideaModule.addModuleDependency(resolveModulesToIdeaModules[dependency]!!)
             }
         }
     }
@@ -148,23 +152,23 @@ fun AbstractMultiModuleTest.doSetup(projectModel: ProjectResolveModel) {
 
         if (projectModel.mode == ProjectResolveMode.MultiPlatform) {
             // New inference is enabled here as these tests are using type refinement feature that is working only along with NI
-            ideaModule.enableMultiPlatform(additionalCompilerArguments = "-Xnew-inference " + (resolveModule.additionalCompilerArgs ?: ""))
+            ideaModule.enableMultiPlatformInTest(additionalCompilerArguments = "-Xnew-inference " + (resolveModule.additionalCompilerArgs ?: ""))
         }
     }
 }
 
-private fun AbstractMultiModuleTest.setUpSdkForModule(ideaModule: Module, sdk: ResolveSdk) {
+private fun KotlinMultiModuleProjectHost.setUpSdkForModule(ideaModule: Module, sdk: ResolveSdk) {
     when (sdk) {
-        FullJdk -> ConfigLibraryUtil.configureSdk(ideaModule, PluginTestCaseBase.addJdk(testRootDisposable) {
+        FullJdk -> ConfigLibraryUtil.configureSdk(ideaModule, PluginTestCaseBase.addJdk(hostDisposable) {
             PluginTestCaseBase.jdk(TestJdkKind.FULL_JDK)
         })
 
-        MockJdk -> ConfigLibraryUtil.configureSdk(ideaModule, PluginTestCaseBase.addJdk(testRootDisposable) {
+        MockJdk -> ConfigLibraryUtil.configureSdk(ideaModule, PluginTestCaseBase.addJdk(hostDisposable) {
             PluginTestCaseBase.jdk(TestJdkKind.MOCK_JDK)
         })
 
         KotlinSdk -> {
-            KotlinSdkType.setUpIfNeeded(testRootDisposable)
+            KotlinSdkType.setUpIfNeeded(hostDisposable)
             ConfigLibraryUtil.configureSdk(
                 ideaModule,
                 runReadAction { ProjectJdkTable.getInstance() }.findMostRecentSdkOfType(KotlinSdkType.INSTANCE)
@@ -178,7 +182,7 @@ private fun AbstractMultiModuleTest.setUpSdkForModule(ideaModule: Module, sdk: R
 
 private fun Module.collectSourceFolders(): List<String> = sourceRoots.map { it.path }
 
-private fun AbstractMultiModuleTest.doSetupProject(rootInfos: List<RootInfo>) {
+private fun KotlinMultiModuleProjectHost.doSetupProject(rootInfos: List<RootInfo>) {
     val infosByModuleId = rootInfos.groupBy { it.moduleId }
     val modulesById = infosByModuleId.mapValues { (moduleId, infos) ->
         createModuleWithRoots(moduleId, infos)
@@ -189,21 +193,21 @@ private fun AbstractMultiModuleTest.doSetupProject(rootInfos: List<RootInfo>) {
 
         if (id.isTest) {
             modulesById[id.copy(isTest = false)]?.let { mainModule ->
-                module.addDependency(mainModule)
+                module.addModuleDependency(mainModule)
             }
         }
 
         rootInfos.flatMap { it.dependencies }.forEach {
             val platform = id.platform
             when (it) {
-                is ModuleDependency -> module.addDependency(modulesById[it.moduleId]!!)
+                is ModuleDependency -> module.addModuleDependency(modulesById[it.moduleId]!!)
                 is StdlibDependency -> {
                     when {
-                        platform.isCommon() -> module.addLibrary(TestKotlinArtifacts.kotlinStdlibCommon.toFile(), kind = KotlinCommonLibraryKind)
-                        platform.isJvm() -> module.addLibrary(TestKotlinArtifacts.kotlinStdlib.toFile())
-                        platform.isJs() -> module.addLibrary(TestKotlinArtifacts.kotlinStdlibJs.toFile(), kind = KotlinJavaScriptLibraryKind)
-                        platform.isWasmJs() -> module.addLibrary(TestKotlinArtifacts.kotlinStdlibWasmJs.toFile(), kind = KotlinWasmJsLibraryKind)
-                        platform.isWasmWasi() -> module.addLibrary(
+                        platform.isCommon() -> module.addModuleLibrary(TestKotlinArtifacts.kotlinStdlibCommon.toFile(), kind = KotlinCommonLibraryKind)
+                        platform.isJvm() -> module.addModuleLibrary(TestKotlinArtifacts.kotlinStdlib.toFile())
+                        platform.isJs() -> module.addModuleLibrary(TestKotlinArtifacts.kotlinStdlibJs.toFile(), kind = KotlinJavaScriptLibraryKind)
+                        platform.isWasmJs() -> module.addModuleLibrary(TestKotlinArtifacts.kotlinStdlibWasmJs.toFile(), kind = KotlinWasmJsLibraryKind)
+                        platform.isWasmWasi() -> module.addModuleLibrary(
                             TestKotlinArtifacts.kotlinStdlibWasmWasi.toFile(),
                             kind = KotlinWasmWasiLibraryKind
                         )
@@ -213,15 +217,15 @@ private fun AbstractMultiModuleTest.doSetupProject(rootInfos: List<RootInfo>) {
                 }
 
                 is FullJdkDependency -> {
-                    ConfigLibraryUtil.configureSdk(module, PluginTestCaseBase.addJdk(testRootDisposable) {
+                    ConfigLibraryUtil.configureSdk(module, PluginTestCaseBase.addJdk(hostDisposable) {
                         PluginTestCaseBase.jdk(TestJdkKind.FULL_JDK)
                     })
                 }
 
-                is CoroutinesDependency -> module.enableCoroutines()
+                is CoroutinesDependency -> module.enableCoroutinesInTest()
                 is KotlinTestDependency -> when {
-                    platform.isJvm() -> module.addLibrary(TestKotlinArtifacts.kotlinTestJunit.toFile())
-                    platform.isJs() -> module.addLibrary(TestKotlinArtifacts.kotlinTestJs.toFile(), kind = KotlinJavaScriptLibraryKind)
+                    platform.isJvm() -> module.addModuleLibrary(TestKotlinArtifacts.kotlinTestJunit.toFile())
+                    platform.isJs() -> module.addModuleLibrary(TestKotlinArtifacts.kotlinTestJs.toFile(), kind = KotlinJavaScriptLibraryKind)
                 }
             }
         }
@@ -263,11 +267,11 @@ private fun AbstractMultiModuleTest.doSetupProject(rootInfos: List<RootInfo>) {
                 )
 
                 modulesById[commonModuleId]?.let { commonModule ->
-                    module.addDependency(commonModule)
+                    module.addModuleDependency(commonModule)
                 }
             }
         }
-        module.enableMultiPlatform()
+        module.enableMultiPlatformInTest()
     }
 }
 
@@ -276,7 +280,7 @@ private fun AbstractMultiModuleTest.doSetupProject(rootInfos: List<RootInfo>) {
  * - Will use the Module's name as Source Set Name
  * - Will use the module source roots as source directories
  */
-private fun AbstractMultiModuleTest.setupKotlinBuildSystemFacade() {
+private fun KotlinMultiModuleProjectHost.setupKotlinBuildSystemFacade() {
     KotlinBuildSystemFacade.EP_NAME.point.registerExtension(object : KotlinBuildSystemFacade {
         override fun findSourceSet(module: Module) = KotlinBuildSystemSourceSet(
             name = module.name,
@@ -286,24 +290,24 @@ private fun AbstractMultiModuleTest.setupKotlinBuildSystemFacade() {
         override fun getKotlinToolingVersion(module: Module): KotlinToolingVersion? {
             return null
         }
-    }, testRootDisposable)
+    }, hostDisposable)
 }
 
-private fun AbstractMultiModuleTest.createModuleWithRoots(
+private fun KotlinMultiModuleProjectHost.createModuleWithRoots(
     moduleId: ModuleId,
     infos: List<RootInfo>
 ): Module {
     val module = createModule(moduleId.ideaModuleName())
     for ((_, isTestRoot, moduleRoot) in infos) {
-        addRoot(module, moduleRoot, isTestRoot)
+        addHostRoot(module, moduleRoot, isTestRoot, null)
     }
 
     return module
 }
 
-private fun AbstractMultiModuleTest.createModule(name: String): Module {
+private fun KotlinMultiModuleProjectHost.createModule(name: String): Module {
     val moduleDir = KotlinTestUtils.tmpDirForReusableFolder("kotlinTest")
-    val module = createModule("$moduleDir/$name", JavaModuleType.getModuleType())
+    val module = createHostModule("$moduleDir/$name", JavaModuleType.getModuleType())
     val root = StandardFileSystems.local().refreshAndFindFileByPath(moduleDir.absolutePath)
     checkNotNull(root)
     module.project.executeWriteCommand("refresh") {
