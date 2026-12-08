@@ -341,11 +341,11 @@ public class PyModuleType implements PyType { // Modules don't descend from obje
     final PyFromImportStatement fromImportStatement = ObjectUtils.tryCast(stmt, PyFromImportStatement.class);
     if (fromImportStatement != null) {
       final QualifiedName importedQName = fromImportStatement.getImportSourceQName();
-      final String visibleName = element.getVisibleName();
+      QualifiedName importedName = element.getImportedQName();
       if (importedQName != null) {
         importedQNames.add(importedQName);
-        if (visibleName != null) {
-          importedQNames.add(importedQName.append(visibleName));
+        if (importedName != null) {
+          importedQNames.add(importedQName.append(importedName));
         }
       }
       else {

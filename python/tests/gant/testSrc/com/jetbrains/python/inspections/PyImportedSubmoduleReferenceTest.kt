@@ -29,4 +29,16 @@ class PyImportedSubmoduleReferenceTest : PyCodeInsightTestCase() {
     """.trimIndent(), "pkg/__init__.py" to "", "pkg/child.py" to """
     def f(): ...
     """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-94723"])
+  fun `from import of a submodule with an alias binds the submodule name in the package`() = test("""
+    import pkg
+    from pkg import sub as my_sub
+
+    pkg.sub.f()
+    pkg.my_sub.f() # WARNING Cannot find reference 'my_sub' in 'pkg'
+    """.trimIndent(), "pkg/__init__.py" to "", "pkg/sub.py" to """
+    def f(): ...
+    """.trimIndent())
 }
