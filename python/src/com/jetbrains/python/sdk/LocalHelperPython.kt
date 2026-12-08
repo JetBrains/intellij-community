@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -35,10 +36,14 @@ data class LocalHelperPython(val binary: PythonBinary, val languageLevel: Langua
  * main Python project of [project], under the same condition. Else it is the best system Python of the local machine.
  * Without [project], only a system Python is used. The result is `null` when the machine has no Python. The function
  * reads the snapshot and does not wait for it.
+ *
+ * The interpreter of an untrusted project is never used. The files of such a project can put any binary in the place
+ * of its interpreter, and a caller can start the result without the trust check of the exec service.
  */
 @ApiStatus.Internal
 suspend fun findLocalHelperPython(project: Project?, pyProject: PyProject?): LocalHelperPython? {
   val interpreters = listOfNotNull(pyProject?.getInterpreterIfReady(), project?.findMainEvoPyProjectIfReady()?.interpreter)
+    .filter { TrustedProjects.isProjectTrusted(it.project) }
   for (interpreter in interpreters) {
     interpreter.asLocalHelperPython()?.let { return it }
   }
