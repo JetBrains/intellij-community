@@ -10,6 +10,8 @@ import com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.renderToString
+import org.jetbrains.kotlin.analysis.api.scopes.scope
+import org.jetbrains.kotlin.analysis.api.signatures.KaVariableSignature
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.codeInsight.KotlinDeclarationNameValidator
@@ -19,13 +21,16 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinApplicableInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
 import org.jetbrains.kotlin.idea.codeinsight.utils.extractPrimaryParameters
+import org.jetbrains.kotlin.idea.codeinsight.utils.getDestructuredClassType
 import org.jetbrains.kotlin.idea.codeinsight.utils.isFullValueClassDestructuring
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.applicators.ApplicabilityRanges
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.extractionEngine.KotlinNameSuggester
 import org.jetbrains.kotlin.idea.util.withShortDenotableSubtypes
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.destructuringDeclarationVisitor
@@ -56,6 +61,10 @@ internal class IncompleteDestructuringInspection :
         val currentEntries = element.entries
         if (currentEntries.size == primaryParameters.size) return null
 
+        if (element.isFullForm) {
+            return prepareFullFormContext(element, primaryParameters)
+        }
+
         val (names, types) = if (element.isNameBasedShortForm()) {
             val usedNames = currentEntries.mapTo(HashSet()) { it.nameAsName }
             val missingParameters = primaryParameters.filter { it.name !in usedNames }
@@ -79,6 +88,41 @@ internal class IncompleteDestructuringInspection :
         return Context(additionalEntries)
     }
 
+
+    /**
+     * Adds a full form entry `val <property>` for each primary parameter that no entry uses.
+     * An entry gets another name, as `val <name> = <property>`, when the name of the property is not available.
+     */
+    context(session: KaSession)
+    private fun prepareFullFormContext(
+        element: KtDestructuringDeclaration,
+        primaryParameters: List<KaValueParameterSymbol>,
+    ): Context? {
+        val currentEntries = element.entries
+        val usedProperties = currentEntries.mapTo(HashSet()) { entry ->
+            (entry.initializer as? KtNameReferenceExpression)?.getReferencedNameAsName() ?: entry.nameAsName
+        }
+        val missingParameters = primaryParameters.filter { it.name !in usedProperties }
+        if (missingParameters.isEmpty()) return null
+
+        val keyword = currentEntries.firstNotNullOfOrNull { it.ownValOrVarKeyword?.text } ?: "val"
+        val nameValidator = createNameValidator(element)
+        val types = generateTypesIfNeeded(element, missingParameters)
+        val entryTexts = missingParameters.mapIndexed { index, parameter ->
+            val propertyName = parameter.name.asString()
+            val name = if (nameValidator.validate(propertyName)) propertyName else {
+                KotlinNameSuggester.suggestNameByName(propertyName) { candidate -> nameValidator.validate(candidate) }
+            }
+            buildString {
+                append(keyword).append(' ').append(Name.identifier(name).render())
+                types.getOrNull(index)?.let { append(": ").append(it) }
+                if (name != propertyName) append(" = ").append(parameter.name.render())
+            }
+        }
+        val template = KtPsiFactory(element.project).createDestructuringDeclaration("(${entryTexts.joinToString(", ")}) = TODO()")
+        if (template.entries.size != entryTexts.size) return null
+        return Context(template.entries)
+    }
 
     override fun createQuickFix(
         element: KtDestructuringDeclaration,
@@ -156,7 +200,11 @@ private fun generateTypesIfNeeded(
 ): List<String> {
     if (element.entries.none { it.typeReference != null }) return emptyList()
 
-    return primaryParameters.map {
-        KaRenderer.withShortDenotableSubtypes.renderToString(it.returnType)
+    val typeScope = element.getDestructuredClassType()?.scope
+    return primaryParameters.map { parameter ->
+        val propertyType = typeScope
+            ?.getCallableSignatures { it == parameter.name }
+            ?.firstNotNullOfOrNull { (it as? KaVariableSignature<*>)?.returnType }
+        KaRenderer.withShortDenotableSubtypes.renderToString(propertyType ?: parameter.returnType)
     }
 }

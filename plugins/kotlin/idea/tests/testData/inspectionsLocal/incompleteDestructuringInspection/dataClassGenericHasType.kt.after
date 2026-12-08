@@ -1,0 +1,6 @@
+data class P<T>(val a: T, val b: T)
+
+fun test() {
+    val (a: Int, b: Int) = P(1, 2)
+    println(a)
+}

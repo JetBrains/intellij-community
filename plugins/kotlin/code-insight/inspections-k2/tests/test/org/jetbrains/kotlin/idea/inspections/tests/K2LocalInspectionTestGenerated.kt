@@ -35191,6 +35191,12 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("dataClassGenericHasType.kt")
+        fun testDataClassGenericHasType() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/dataClassGenericHasType.kt")
+        }
+
+        @Test
         @TestMetadata("dataClassNameBasedShortForm.kt")
         fun testDataClassNameBasedShortForm() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/dataClassNameBasedShortForm.kt")
@@ -35206,6 +35212,30 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("empty.kt")
         fun testEmpty() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/empty.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormHasType.kt")
+        fun testFullFormHasType() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormHasType.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormNameConflict.kt")
+        fun testFullFormNameConflict() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormNameConflict.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormRenamedEntry.kt")
+        fun testFullFormRenamedEntry() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormRenamedEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormVar.kt")
+        fun testFullFormVar() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormVar.kt")
         }
 
         @Test
@@ -35260,6 +35290,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("valueClassNameBased.kt")
         fun testValueClassNameBased() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/valueClassNameBased.kt")
+        }
+
+        @Test
+        @TestMetadata("valueClassNameBasedGenericHasType.kt")
+        fun testValueClassNameBasedGenericHasType() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/valueClassNameBasedGenericHasType.kt")
         }
     }
 
