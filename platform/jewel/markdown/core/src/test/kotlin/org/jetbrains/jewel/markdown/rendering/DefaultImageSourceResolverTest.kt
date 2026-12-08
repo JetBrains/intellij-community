@@ -2,10 +2,10 @@
 package org.jetbrains.jewel.markdown.rendering
 
 import java.nio.file.Path
-import junit.framework.TestCase
-import junit.framework.TestCase.assertNull
 import org.jetbrains.jewel.markdown.assertNotNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
 public class DefaultImageSourceResolverTest {
     @Test
@@ -14,7 +14,7 @@ public class DefaultImageSourceResolverTest {
 
         val result = DefaultImageSourceResolver().resolve(fullUri)
 
-        TestCase.assertEquals(fullUri, result)
+        assertEquals(fullUri, result)
     }
 
     @Test
@@ -23,7 +23,7 @@ public class DefaultImageSourceResolverTest {
 
         val result = DefaultImageSourceResolver().resolve(fullUri)
 
-        TestCase.assertEquals(fullUri, result)
+        assertEquals(fullUri, result)
     }
 
     @Test
@@ -60,18 +60,18 @@ public class DefaultImageSourceResolverTest {
 
         val result = DefaultImageSourceResolver().resolve(absolutePath)
 
-        TestCase.assertEquals(absolutePath, result)
+        assertEquals(absolutePath, result)
     }
 
     @Test
     public fun `resolves relative paths against the root directory`() {
         val resolver = ImageSourceResolver.create(Path.of("/root/docs"), logResolveFailure = false)
 
-        TestCase.assertEquals(
+        assertEquals(
             Path.of("/root/docs/images/image.png").toAbsolutePath().toString(),
             resolver.resolve("images/image.png"),
         )
-        TestCase.assertEquals(
+        assertEquals(
             Path.of("/root/shared/image.png").toAbsolutePath().toString(),
             resolver.resolve("../shared/image.png"),
         )

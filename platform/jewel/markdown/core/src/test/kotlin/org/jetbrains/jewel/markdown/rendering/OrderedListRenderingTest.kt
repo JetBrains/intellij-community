@@ -12,7 +12,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
 import org.jetbrains.jewel.markdown.testing.MarkdownTestTheme
 import org.jetbrains.jewel.markdown.testing.createMarkdownTestStyling
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalTestApi::class)
 public class OrderedListRenderingTest {

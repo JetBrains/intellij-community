@@ -6,7 +6,7 @@ import org.jetbrains.jewel.markdown.InlineMarkdown.StrongEmphasis
 import org.jetbrains.jewel.markdown.InlineMarkdown.Text
 import org.jetbrains.jewel.markdown.MarkdownBlock.Paragraph
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 public class MarkdownProcessorDocumentParsingExtraTest {
     private val processor = MarkdownProcessor()

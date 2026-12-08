@@ -4,7 +4,8 @@ import org.jetbrains.jewel.markdown.InlineMarkdown.Image
 import org.jetbrains.jewel.markdown.InlineMarkdown.Text
 import org.jetbrains.jewel.markdown.MarkdownBlock.Paragraph
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 @Suppress("MarkdownUnresolvedFileReference")
 public class MarkdownProcessorImageAttributesTest {
@@ -175,8 +176,8 @@ public class MarkdownProcessorImageAttributesTest {
         )
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     public fun `DimensionSize Pixel negative value should throw`() {
-        DimensionSize.Pixels(-1)
+        assertThrows<IllegalArgumentException> { DimensionSize.Pixels(-1) }
     }
 }

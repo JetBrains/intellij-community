@@ -12,10 +12,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.intellij.lang.annotations.Language
 import org.jetbrains.jewel.markdown.LazyMarkdown
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /** Scroll sync against a [LazyMarkdown] preview, which has no absolute scroll offset to map onto. */
 public class LazyScrollingSynchronizerTest {
@@ -104,7 +104,7 @@ public class LazyScrollingSynchronizerTest {
             assertTrue(state.firstVisibleItemScrollOffset > 0)
 
             synchronizer.scrollPreviewTo(oneBlockEditorMaxOffset, oneBlockEditorMaxOffset, tenPixelsPerLine)
-            assertFalse("the editor is at its end, so the preview must be too", state.canScrollForward)
+            assertFalse(state.canScrollForward, "the editor is at its end, so the preview must be too")
         }
     }
 
@@ -112,10 +112,10 @@ public class LazyScrollingSynchronizerTest {
     public fun `both panes reach their ends together`() {
         doTest(manyParagraphs) { state, synchronizer ->
             synchronizer.scrollPreviewTo(tailEditorMaxOffset, tailEditorMaxOffset, tenPixelsPerLine)
-            assertFalse("the editor is at its end, so the preview must be too", state.canScrollForward)
+            assertFalse(state.canScrollForward, "the editor is at its end, so the preview must be too")
 
             state.scrollToItem(PARAGRAPH_COUNT - 1)
-            assertFalse("scrolling to the last item leaves the list at its end", state.canScrollForward)
+            assertFalse(state.canScrollForward, "scrolling to the last item leaves the list at its end")
             assertEquals(tailEditorMaxOffset, synchronizer.editorOffsetAtPreview(tailEditorMaxOffset, tenPixelsPerLine))
         }
     }

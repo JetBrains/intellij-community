@@ -21,9 +21,9 @@ import org.jetbrains.jewel.markdown.Markdown
 import org.jetbrains.jewel.markdown.MarkdownBlock
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
 import org.jetbrains.jewel.markdown.testing.createMarkdownTestStyling
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @Suppress("LargeClass")
 public class ScrollingSynchronizerTest {
@@ -680,7 +680,7 @@ public class ScrollingSynchronizerTest {
     private fun assertSameDistance(distance: Int, vararg elements: Int) {
         assertTrue(elements.size > 1)
         for (i in 0..<elements.lastIndex) {
-            assertEquals(elements.contentToString(), distance, elements[i + 1] - elements[i])
+            assertEquals(distance, elements[i + 1] - elements[i], elements.contentToString())
         }
     }
 
@@ -890,7 +890,7 @@ public class ScrollingSynchronizerTest {
         }
 
         // Without acceptContentPosition every target would be off by the preview's distance from the root
-        assertTrue("the preview never moved, so this would pass either way", atTop.any { it > 0 })
+        assertTrue(atTop.any { it > 0 }, "the preview never moved, so this would pass either way")
         assertEquals(atTop, belowTop)
     }
 

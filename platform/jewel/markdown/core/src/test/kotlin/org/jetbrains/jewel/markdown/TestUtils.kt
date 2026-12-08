@@ -14,19 +14,19 @@ import org.jetbrains.jewel.markdown.MarkdownBlock.ListBlock.UnorderedList
 import org.jetbrains.jewel.markdown.MarkdownBlock.ListItem
 import org.jetbrains.jewel.markdown.MarkdownBlock.Paragraph
 import org.jetbrains.jewel.markdown.MarkdownBlock.ThematicBreak
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertTrue
 
 @OptIn(ExperimentalContracts::class)
 public fun <T> T?.assertNotNull() {
     contract { returns() implies (this@assertNotNull != null) }
-    assertTrue("Expected non-null value, but got null", this != null)
+    assertTrue(this != null, "Expected non-null value, but got null")
 }
 
 public fun List<MarkdownBlock>.assertEquals(vararg expected: MarkdownBlock) {
     val differences = findDifferences(expected.toList(), indentSize = 0)
     assertTrue(
-        "The following differences were found:\n\n" + "${differences.joinToString("\n").replace('\t', '?')}\n\n",
         differences.isEmpty(),
+        "The following differences were found:\n\n" + "${differences.joinToString("\n").replace('\t', '?')}\n\n",
     )
 }
 

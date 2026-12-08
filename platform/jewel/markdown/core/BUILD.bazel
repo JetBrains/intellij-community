@@ -118,7 +118,7 @@ jvm_library(
         "//platform/jewel/ui",
         "@lib//:platform-jewel-markdown-core-tests-org-commonmark-commonmark",
         "//platform/jewel/foundation",
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
         "//platform/jewel/markdown/testing:testing_test_lib",
     ],

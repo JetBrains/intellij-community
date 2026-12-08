@@ -12,7 +12,7 @@ import org.jetbrains.jewel.markdown.InlineMarkdown.Text
 import org.jetbrains.jewel.markdown.MarkdownBlock.Heading
 import org.jetbrains.jewel.markdown.MarkdownBlock.Paragraph
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * This class tests that all the snippets in the CommonMark 0.31.2 specs are rendered correctly into MarkdownBlocks,

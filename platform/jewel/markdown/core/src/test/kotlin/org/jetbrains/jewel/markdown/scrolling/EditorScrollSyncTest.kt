@@ -22,9 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import org.jetbrains.jewel.markdown.Markdown
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * The editor side of scroll sync: how a real Compose text layout's lines map onto the offsets the synchronizer anchors
@@ -39,13 +39,13 @@ public class EditorScrollSyncTest {
     public fun `a line has an offset, and a line past the end has none`() {
         val offsets = offsetsOf("\n")
         assertEquals(
-            "one offset per line, none past the end, was $offsets",
             PARAGRAPH_COUNT,
             offsets.count { it != null },
+            "one offset per line, none past the end, was $offsets",
         )
         assertTrue(
-            "lines must move down the layout, was $offsets",
             offsets.filterNotNull().zipWithNext().all { (a, b) -> b > a },
+            "lines must move down the layout, was $offsets",
         )
     }
 
@@ -61,9 +61,9 @@ public class EditorScrollSyncTest {
         // than report itself as a line the editor doesn't have, which would drop its block from the sync entirely.
         val offsets = offsetsOf("\r")
         assertEquals(
-            "every line commonmark counts needs an offset, was $offsets",
             PARAGRAPH_COUNT,
             offsets.count { it != null },
+            "every line commonmark counts needs an offset, was $offsets",
         )
         assertEquals(List(PARAGRAPH_COUNT) { 0 }, offsets.take(PARAGRAPH_COUNT))
     }
@@ -74,14 +74,14 @@ public class EditorScrollSyncTest {
         // each block's anchor would take the offset of some other line, and the two paths would disagree here.
         doTest(paragraphs(separator = "\r\n"), width = WIDE) { scrollState, synchronizer, editor ->
             val reachable = reachableParagraphs(editor)
-            assertTrue("no paragraph can reach the top of this editor, so nothing is asserted", reachable.isNotEmpty())
+            assertTrue(reachable.isNotEmpty(), "no paragraph can reach the top of this editor, so nothing is asserted")
 
             for (paragraph in reachable) {
                 synchronizer.scrollToLine(lineOfParagraph(paragraph))
                 val byBlock = scrollState.value
 
                 synchronizer.scrollPreviewTo(editorOffsetOf(editor, paragraph), editor.maxOffset, editor.offsetOfLine)
-                assertEquals("paragraph $paragraph", byBlock, scrollState.value)
+                assertEquals(byBlock, scrollState.value, "paragraph $paragraph")
             }
         }
     }
@@ -98,7 +98,7 @@ public class EditorScrollSyncTest {
             crlf += probe(scrollState, synchronizer, editor)
         }
 
-        assertTrue("the preview never moved, so this would pass either way", lf.any { it > 0 })
+        assertTrue(lf.any { it > 0 }, "the preview never moved, so this would pass either way")
         assertEquals(lf, crlf)
     }
 
@@ -108,11 +108,11 @@ public class EditorScrollSyncTest {
         // and then moves it all at once when the next block's line is reached.
         doTest(wrappedDocument, width = NARROW) { scrollState, synchronizer, editor ->
             val wrappedLine = lineOfParagraph(1)
-            assertTrue("the long paragraph must soft-wrap at this width", editor.wraps(wrappedLine))
+            assertTrue(editor.wraps(wrappedLine), "the long paragraph must soft-wrap at this width")
 
             val top = editor.offsetOf(wrappedLine)
             val nextTop = editor.offsetOf(lineOfParagraph(2))
-            assertTrue("the editor must be able to scroll past the wrapped line", nextTop in 1..<editor.maxOffset)
+            assertTrue(nextTop in 1..<editor.maxOffset, "the editor must be able to scroll past the wrapped line")
 
             synchronizer.scrollPreviewTo(top, editor.maxOffset, editor.offsetOfLine)
             val atTop = scrollState.value
@@ -121,8 +121,8 @@ public class EditorScrollSyncTest {
             synchronizer.scrollPreviewTo(nextTop, editor.maxOffset, editor.offsetOfLine)
             val atNext = scrollState.value
 
-            assertTrue("the preview must move partway through the wrap, was $atTop then $halfway", halfway > atTop)
-            assertTrue("and must not reach the next block early, was $halfway then $atNext", halfway < atNext)
+            assertTrue(halfway > atTop, "the preview must move partway through the wrap, was $atTop then $halfway")
+            assertTrue(halfway < atNext, "and must not reach the next block early, was $halfway then $atNext")
         }
     }
 

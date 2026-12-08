@@ -33,9 +33,9 @@ import org.jetbrains.jewel.markdown.extensions.MarkdownRendererExtension
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
 import org.jetbrains.jewel.markdown.testing.MarkdownTestTheme
 import org.jetbrains.jewel.markdown.testing.createMarkdownTestStyling
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 public class DefaultMarkdownBlockRendererTest {
     @Test
@@ -105,7 +105,7 @@ public class DefaultMarkdownBlockRendererTest {
             onNodeWithText("Click me").performClick()
             waitForIdle()
             // When disabled, links should not be clickable
-            assertTrue("Link should not be clickable when disabled", clickedUrl == null)
+            assertTrue(clickedUrl == null, "Link should not be clickable when disabled")
         }
     }
 
@@ -130,7 +130,7 @@ public class DefaultMarkdownBlockRendererTest {
             // Initially disabled - click should not work
             onNodeWithText("Click me").performClick()
             waitForIdle()
-            assertTrue("Link should not be clickable when disabled", clickedUrl == null)
+            assertTrue(clickedUrl == null, "Link should not be clickable when disabled")
 
             // Enable and change callback simultaneously
             enabled = true
@@ -189,8 +189,8 @@ public class DefaultMarkdownBlockRendererTest {
 
             onNodeWithText("Plain heading").assertExists()
             onNodeWithText("Plain paragraph").assertExists()
-            assertTrue("resolveImages must not run for blocks without images", renderer.resolvedBlocks.isEmpty())
-            assertTrue("No image must be requested", imageRenderer.requestedSources.isEmpty())
+            assertTrue(renderer.resolvedBlocks.isEmpty(), "resolveImages must not run for blocks without images")
+            assertTrue(imageRenderer.requestedSources.isEmpty(), "No image must be requested")
         }
     }
 
@@ -230,7 +230,7 @@ public class DefaultMarkdownBlockRendererTest {
             }
 
             onNodeWithText("${BROKEN_IMAGE_INDICATOR}alt text", substring = true).assertExists()
-            assertTrue("resolveImages must run for blocks with images", renderer.resolvedBlocks.isNotEmpty())
+            assertTrue(renderer.resolvedBlocks.isNotEmpty(), "resolveImages must run for blocks with images")
         }
     }
 

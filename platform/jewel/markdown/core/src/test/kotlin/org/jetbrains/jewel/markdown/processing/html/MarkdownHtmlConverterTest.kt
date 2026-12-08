@@ -7,15 +7,15 @@ import org.jetbrains.jewel.markdown.MarkdownBlock
 import org.jetbrains.jewel.markdown.assertEquals
 import org.jetbrains.jewel.markdown.extensions.MarkdownProcessorExtension
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 @Suppress("LargeClass")
 public class MarkdownHtmlConverterTest {
     private val processor = MarkdownProcessor(parseEmbeddedHtml = true)
 
     private fun List<MarkdownBlock>.assertEqualsWithLevels(vararg expected: MarkdownBlock) {
-        Assert.assertEquals(expected.toList(), this)
+        assertEquals(expected.toList(), this)
     }
 
     @Test
@@ -131,7 +131,7 @@ public class MarkdownHtmlConverterTest {
         val lowerCase = processor.processMarkdownDocument("<ul><li>One<ol><li>Two</li></ol></li></ul>")
         val upperCase = processor.processMarkdownDocument("<UL><LI>One<OL><LI>Two</LI></OL></LI></UL>")
 
-        Assert.assertEquals(lowerCase, upperCase)
+        assertEquals(lowerCase, upperCase)
     }
 
     @Test

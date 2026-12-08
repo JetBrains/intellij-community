@@ -24,8 +24,8 @@ import org.jetbrains.jewel.markdown.rendering.MarkdownBlockRenderer
 import org.jetbrains.jewel.markdown.rendering.MarkdownStyling
 import org.jetbrains.jewel.markdown.testing.MarkdownTestTheme
 import org.jetbrains.jewel.markdown.testing.createMarkdownTestStyling
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Tests that the styling used when rendering comes from the [MarkdownBlockRenderer], and not from a second, independent
@@ -199,7 +199,7 @@ public class MarkdownStylingSourceTest {
             }
 
             waitForIdle()
-            assertEquals("The renderer should have been reused as-is", 0, renderer.copyCount)
+            assertEquals(0, renderer.copyCount, "The renderer should have been reused as-is")
             assertGapBetweenParagraphs(RENDERER_GAP)
         }
     }
@@ -224,7 +224,7 @@ public class MarkdownStylingSourceTest {
             }
 
             waitForIdle()
-            assertEquals("The renderer should have been copied exactly once", 1, renderer.copyCount)
+            assertEquals(1, renderer.copyCount, "The renderer should have been copied exactly once")
             assertGapBetweenParagraphs(EXPLICIT_GAP)
         }
     }
@@ -251,14 +251,14 @@ public class MarkdownStylingSourceTest {
             }
 
             waitForIdle()
-            assertEquals("The first composition should copy the renderer once", 1, renderer.copyCount)
+            assertEquals(1, renderer.copyCount, "The first composition should copy the renderer once")
 
             // Force a recomposition: without a remember, the styled copy would be rebuilt every time, which would both
             // churn allocations and hand a brand new renderer identity to everything downstream.
             enabled = false
             waitForIdle()
 
-            assertEquals("Recomposing should not rebuild the styled renderer", 1, renderer.copyCount)
+            assertEquals(1, renderer.copyCount, "Recomposing should not rebuild the styled renderer")
         }
     }
 
@@ -267,7 +267,7 @@ public class MarkdownStylingSourceTest {
         val second = onNodeWithText(SECOND_PARAGRAPH).getBoundsInRoot()
         val actual = second.top - first.bottom
 
-        assertEquals("Unexpected gap between the two paragraphs", expected.value, actual.value, TOLERANCE)
+        assertEquals(expected.value, actual.value, TOLERANCE, "Unexpected gap between the two paragraphs")
     }
 
     private companion object {
