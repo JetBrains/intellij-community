@@ -9,28 +9,24 @@ import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.SyntaxTraverser;
-import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.util.ObjectUtils;
-import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil;
 import com.jetbrains.python.highlighting.PyHighlighter;
 import com.jetbrains.python.psi.PyAnnotation;
 import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyDecorator;
 import com.jetbrains.python.psi.PyElementVisitor;
 import com.jetbrains.python.psi.PyExpression;
-import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyKeywordArgument;
-import com.jetbrains.python.psi.PyNamedParameter;
-import com.jetbrains.python.psi.PyParameter;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import static com.jetbrains.python.psi.PyUtil.as;
 
-
+/**
+ * Highlights keyword arguments, calls and annotations. {@link PyParameterHighlightingAnnotator} colors the parameters and
+ * the references to them from the AST.
+ */
 @ApiStatus.Internal
 public class PyFunctionHighlightingAnnotator extends PyAnnotatorBase {
 
@@ -52,43 +48,6 @@ public class PyFunctionHighlightingAnnotator extends PyAnnotatorBase {
     private final @NotNull PyAnnotationHolder myHolder;
 
     private MyVisitor(@NotNull PyAnnotationHolder holder) { myHolder = holder; }
-
-    @Override
-    public void visitPyParameter(@NotNull PyParameter node) {
-      final PyFunction function = PsiTreeUtil.getParentOfType(node, PyFunction.class);
-      if (function != null) {
-        final TextAttributesKey attrKey = node.isSelf() ? PyHighlighter.PY_SELF_PARAMETER : PyHighlighter.PY_PARAMETER;
-        if (isArgOrKwargParameter(node)) {
-          myHolder.addHighlightingAnnotation(node, attrKey);
-        }
-        else {
-          myHolder.addHighlightingAnnotation(node.getFirstChild(), attrKey);
-        }
-      }
-    }
-
-    private static boolean isArgOrKwargParameter(PyParameter parameter) {
-      if (parameter instanceof PyNamedParameter namedParameter) {
-        return namedParameter.isPositionalContainer() ||
-               namedParameter.isKeywordContainer();
-      }
-      return false;
-    }
-
-    @Override
-    public void visitPyReferenceExpression(@NotNull PyReferenceExpression node) {
-      final String referencedName = node.getReferencedName();
-      if (!node.isQualified() && referencedName != null) {
-        PyFunction function = PsiTreeUtil.getParentOfType(node, PyFunction.class);
-        if (function != null) {
-          PyNamedParameter element = findParameterRecursively(function, referencedName);
-          if (element != null) {
-            final TextAttributesKey attrKey = element.isSelf() ? PyHighlighter.PY_SELF_PARAMETER : PyHighlighter.PY_PARAMETER;
-            myHolder.addHighlightingAnnotation(node, attrKey);
-          }
-        }
-      }
-    }
 
     @Override
     public void visitPyKeywordArgument(@NotNull PyKeywordArgument node) {
@@ -154,16 +113,6 @@ public class PyFunctionHighlightingAnnotator extends PyAnnotatorBase {
              !(element instanceof PsiComment) &&
              !(element instanceof PsiWhiteSpace) &&
              !element.getTextRange().isEmpty();
-    }
-
-    private static @Nullable PyNamedParameter findParameterRecursively(@NotNull PyFunction function, @NotNull String referencedName) {
-      for (PyFunction f = function; f != null; f = ObjectUtils.tryCast(ScopeUtil.getScopeOwner(f), PyFunction.class)) {
-        PyNamedParameter element = f.getParameterList().findParameterByName(referencedName);
-        if (element != null) {
-          return element;
-        }
-      }
-      return null;
     }
   }
 }

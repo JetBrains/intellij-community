@@ -15,6 +15,7 @@ import com.jetbrains.python.inspections.PyUnboundLocalVariableInspection
 import com.jetbrains.python.inspections.PyUnnecessaryBackslashInspection
 import com.jetbrains.python.validation.PyDocStringHighlightingAnnotator
 import com.jetbrains.python.validation.PyFunctionHighlightingAnnotator
+import com.jetbrains.python.validation.PyParameterHighlightingAnnotator
 import com.jetbrains.python.validation.PyParameterListAnnotatorVisitor
 import com.jetbrains.python.validation.PyReturnYieldAnnotatorVisitor
 import org.jetbrains.annotations.ApiStatus
@@ -31,6 +32,7 @@ object PyInjectedPythonCodeVisitors {
     PyParameterListAnnotatorVisitor::class.java,
     PyReturnYieldAnnotatorVisitor::class.java,
     PyFunctionHighlightingAnnotator::class.java,
+    PyParameterHighlightingAnnotator::class.java,
   )
 
   @JvmField

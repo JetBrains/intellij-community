@@ -156,7 +156,8 @@ class PyAstPsiElementFactory : PyPsiElementFactory() {
       override fun getTextOffset(): Int = super<PyAstFunction>.getTextOffset()
       override fun getName(): String? = super<PyAstFunction>.getName()
       override fun setName(name: String): PsiElement = throw IncorrectOperationException()
-      override val modifier: PyAstFunction.Modifier? = null
+      override val modifier: PyAstFunction.Modifier?
+        get() = PyUtilCore.getModifierByDecoratorNames(this)
       override fun getIcon(flags: Int): Icon = platformIcon(if (containingClass != null) PlatformIcons.Method else PlatformIcons.Function)
 
       @Volatile

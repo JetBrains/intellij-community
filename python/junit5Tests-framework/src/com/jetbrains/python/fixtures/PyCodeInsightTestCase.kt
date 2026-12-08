@@ -254,6 +254,8 @@ abstract class PyCodeInsightTestCase {
     val enableRegistryKeys: Array<String> = [],
     /** The boolean registry keys that the test sets to false. */
     val disableRegistryKeys: Array<String> = [],
+    /** The highlighting of [test] runs in the dumb mode of an artificial indexing, so only the `DumbAware` highlighters run. */
+    val inDumbMode: Boolean = false,
   )
 
   /**
@@ -800,7 +802,7 @@ abstract class PyCodeInsightTestCase {
     CodeInsightTestFixtureImpl.ensureIndexesUpToDate(project)
 
     val [highlights, duration] = measureTimedValue {
-      myFixture.doHighlighting()
+      if (myTestCaseOptions.inDumbMode) doHighlightingInDumbMode() else myFixture.doHighlighting()
     }
     val actualAssertions = computeAssertions(document, highlights, expectedAssertions)
 
@@ -812,6 +814,18 @@ abstract class PyCodeInsightTestCase {
     }
 
     return duration
+  }
+
+  /** Highlights the configured file in the dumb mode of an artificial indexing, so only the `DumbAware` highlighters run. */
+  protected fun doHighlightingInDumbMode(): List<HighlightInfo> {
+    val disposable = Disposer.newDisposable("PyCodeInsightTestCase dumb mode highlighting")
+    try {
+      CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, disposable)
+      return DumbModeTestUtils.computeInDumbModeSynchronously(myFixture.project) { myFixture.doHighlighting() }
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
   }
 
   /**

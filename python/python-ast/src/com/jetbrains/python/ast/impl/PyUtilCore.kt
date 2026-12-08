@@ -1,6 +1,7 @@
 package com.jetbrains.python.ast.impl
 
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiComment
@@ -22,6 +23,8 @@ import com.jetbrains.python.ast.PyAstFunction
 import com.jetbrains.python.ast.PyAstIfStatement
 import com.jetbrains.python.ast.PyAstListLiteralExpression
 import com.jetbrains.python.ast.PyAstLoopStatement
+import com.jetbrains.python.ast.PyAstNamedParameter
+import com.jetbrains.python.ast.PyAstParameter
 import com.jetbrains.python.ast.PyAstParenthesizedExpression
 import com.jetbrains.python.ast.PyAstQualifiedExpression
 import com.jetbrains.python.ast.PyAstSequenceExpression
@@ -196,6 +199,51 @@ object PyUtilCore {
   fun isNewMethod(element: PsiElement?): Boolean {
     val function = element as? PyAstFunction
     return function != null && PyNames.NEW == function.name && function.containingClass != null
+  }
+
+  /**
+   * The modifier that the nearest `classmethod` or `staticmethod` decorator of [function] gives. It reads the decorator
+   * names only, so it needs no index. It does not look for a wrapping assignment such as `f = staticmethod(f)`.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun getModifierByDecoratorNames(function: PyAstFunction): PyAstFunction.Modifier? {
+    val decorators = function.decoratorList?.decorators ?: return null
+    return decorators.reversed().firstNotNullOfOrNull { decorator ->
+      when (decorator.name) {
+        PyNames.CLASSMETHOD -> PyAstFunction.Modifier.CLASSMETHOD
+        PyNames.STATICMETHOD -> PyAstFunction.Modifier.STATICMETHOD
+        else -> null
+      }
+    }
+  }
+
+  /**
+   * Whether [parameter] is the `self` or `cls` parameter of [function], which holds it. [modifierOf] gives the modifier
+   * of the function. The call is lazy, because the modifier of the stub-based PSI resolves names.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun isSelfParameter(
+    parameter: PyAstNamedParameter,
+    function: PyAstFunction,
+    modifierOf: (PyAstFunction) -> PyAstFunction.Modifier?,
+  ): Boolean {
+    if (parameter.isPositionalContainer || parameter.isKeywordContainer) return false
+    if (function.containingClass == null || function.parameterList.parameters.firstOrNull() !== parameter) return false
+    return isNewMethod(function) || modifierOf(function) != PyAstFunction.Modifier.STATICMETHOD
+  }
+
+  /**
+   * Whether [parameter] is the `self` or `cls` parameter of a method, for code that also runs in dumb mode. In dumb mode
+   * the decorator names give the modifier of the method, because the modifier of the stub-based PSI resolves names.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun isSelfDumbAware(parameter: PyAstParameter): Boolean {
+    if (parameter !is PyAstNamedParameter || !DumbService.isDumb(parameter.project)) return parameter.isSelf
+    val function = PsiTreeUtil.getParentOfType(parameter, PyAstFunction::class.java) ?: return false
+    return isSelfParameter(parameter, function, ::getModifierByDecoratorNames)
   }
 
   /**

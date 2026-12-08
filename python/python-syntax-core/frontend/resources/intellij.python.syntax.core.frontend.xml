@@ -7,6 +7,7 @@
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">
     <annotator language="Python" implementationClass="com.jetbrains.python.validation.PyDefinitionsHighlightingAnnotator"/>
+    <annotator language="Python" implementationClass="com.jetbrains.python.validation.PyParameterHighlightingAnnotator"/>
     <annotator language="Python" implementationClass="com.jetbrains.python.validation.PyAstSyntaxAnnotator"/>
   </extensions>
 </idea-plugin>

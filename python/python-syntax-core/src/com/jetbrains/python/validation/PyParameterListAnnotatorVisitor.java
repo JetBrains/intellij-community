@@ -12,6 +12,7 @@ import com.jetbrains.python.ast.PyAstSingleStarParameter;
 import com.jetbrains.python.ast.PyAstSlashParameter;
 import com.jetbrains.python.ast.PyAstTupleParameter;
 import com.jetbrains.python.ast.impl.ParamHelperCore;
+import com.jetbrains.python.ast.impl.PyUtilCore;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -47,7 +48,7 @@ public class PyParameterListAnnotatorVisitor extends PyAstElementVisitor {
         @Override
         public void visitNamedParameter(PyAstNamedParameter parameter, boolean first, boolean last) {
           final var name = parameter.getName();
-          if (!hadKeyword && name != null && !parameter.isSelf() && parameter.getProtectionLevel() != ProtectionLevel.PRIVATE) {
+          if (!hadKeyword && name != null && !PyUtilCore.isSelfDumbAware(parameter) && parameter.getProtectionLevel() != ProtectionLevel.PRIVATE) {
             hadKeyword = true;
           }
           else if (hadKeyword && !hadPositionalContainer && !hadSingleStar && name != null && !hadSlash && parameter.getProtectionLevel() == ProtectionLevel.PRIVATE) {

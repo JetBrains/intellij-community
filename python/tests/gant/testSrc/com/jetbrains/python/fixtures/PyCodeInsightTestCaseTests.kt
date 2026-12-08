@@ -190,6 +190,12 @@ class PyCodeInsightTestCaseComputeAssertionsTest : PyCodeInsightTestCase() {
     p = re.compile("abc") # TYPE Pattern[str]
     """)
 
+  @Test // junit5-skill
+  @TestCaseOptions(inDumbMode = true)
+  fun `inDumbMode option leaves out a warning that needs the smart mode`() = test("""
+    i: int = ""
+    """)
+
   @Test
   fun `registry options enable a key and disable a key until the test ends`(@TestDisposable testDisposable: Disposable) {
     val keysDisposable = Disposer.newDisposable(testDisposable, "registry keys")
