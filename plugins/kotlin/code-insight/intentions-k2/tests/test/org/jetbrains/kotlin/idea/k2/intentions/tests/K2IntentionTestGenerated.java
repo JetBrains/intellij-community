@@ -477,9 +477,24 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGenericMismatch.kt");
         }
 
+        @TestMetadata("contextParameterGenericNested.kt")
+        public void testContextParameterGenericNested() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGenericNested.kt");
+        }
+
+        @TestMetadata("contextParameterGenericTwoTypeParameters.kt")
+        public void testContextParameterGenericTwoTypeParameters() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGenericTwoTypeParameters.kt");
+        }
+
         @TestMetadata("contextParameterGenericTypeArgument.kt")
         public void testContextParameterGenericTypeArgument() throws Exception {
             runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGenericTypeArgument.kt");
+        }
+
+        @TestMetadata("contextParameterGenericTypeArgumentMismatch.kt")
+        public void testContextParameterGenericTypeArgumentMismatch() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGenericTypeArgumentMismatch.kt");
         }
 
         @TestMetadata("contextParameterMapped.kt")
