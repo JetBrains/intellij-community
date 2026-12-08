@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.resolution.KaApplicableCallCandidate
 import org.jetbrains.kotlin.analysis.api.resolution.KaCallCandidate
+import org.jetbrains.kotlin.analysis.api.resolution.KaExplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaFunctionCall
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.signatures.KaFunctionSignature
@@ -28,12 +29,14 @@ import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.deprecation
 import org.jetbrains.kotlin.analysis.api.symbols.name
 import org.jetbrains.kotlin.analysis.api.types.KaErrorType
+import org.jetbrains.kotlin.analysis.api.types.KaFunctionType
 import org.jetbrains.kotlin.analysis.api.types.KaSubtypingErrorTypePolicy
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.CallParameterInfoProvider
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.CallParameterInfoProvider.isArraySetCall
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.collectCallCandidates
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.defaultValue
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.unwrapSmartCasts
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.parameterInfo.KotlinParameterInfoBase
 import org.jetbrains.kotlin.idea.util.realName
@@ -46,6 +49,7 @@ import org.jetbrains.kotlin.load.java.NULLABILITY_ANNOTATIONS
 import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtCallElement
+import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtContainerNode
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
@@ -205,7 +209,10 @@ abstract class KotlinHighLevelParameterInfoWithCallHandlerBase<TArgumentList : K
 
         // For array set calls, we only want the index arguments in brackets, which are all except the last (the value to set).
         val isArraySetCall = isArraySetCall(callElement, candidateSignature)
-        val valueParameters = candidateSignature.valueParameters.let { if (isArraySetCall) it.dropLast(1) else it }
+        val boundParameterCount = functionCall.boundFunctionTypeParameterCount(callElement)
+        val valueParameters = candidateSignature.valueParameters
+            .let { if (isArraySetCall) it.dropLast(1) else it }
+            .drop(boundParameterCount)
 
         // TODO: When resolvedCall is KtFunctionalTypeVariableCall, the candidate is FunctionN.invoke() and parameter names are "p1", "p2", etc.
         // We need to get the type of the target variable, and retrieve the parameter names from the type (KaFunctionType).
@@ -219,7 +226,7 @@ abstract class KotlinHighLevelParameterInfoWithCallHandlerBase<TArgumentList : K
             callElement,
             candidateSignature,
             argumentMapping
-        )
+        ).mapNotNull { (argument, index) -> (index - boundParameterCount).takeIf { it >= 0 }?.let { argument to it } }.toMap()
 
         val contextParameters = if (callElement.languageVersionSettings.supportsFeature(LanguageFeature.ExplicitContextArguments))
             candidateSignature.contextParameters
@@ -294,6 +301,19 @@ abstract class KotlinHighLevelParameterInfoWithCallHandlerBase<TArgumentList : K
             representation,
             supportsTrailingCommas,
         )
+    }
+
+    /**
+     * Returns the number of leading `invoke` parameters that the receiver and the context parameters of a function type take
+     * when this call is an implicit `invoke` on a value of that function type, as in `"".f(1)` for `f: String.(Int) -> Unit`.
+     */
+    private fun KaFunctionCall<*>.boundFunctionTypeParameterCount(callElement: KtElement): Int {
+        val calleeExpression = (callElement as? KtCallExpression)?.calleeExpression ?: return 0
+        val receiver = dispatchReceiver ?: return 0
+        val explicitReceiver = receiver.unwrapSmartCasts() as? KaExplicitReceiverValue ?: return 0
+        if (explicitReceiver.expression != calleeExpression) return 0
+        val functionType = receiver.type as? KaFunctionType ?: return 0
+        return (signature.valueParameters.size - functionType.parameters.size).coerceAtLeast(0)
     }
 
     context(session: KaSession)
