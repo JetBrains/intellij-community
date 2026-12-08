@@ -39,7 +39,7 @@ abstract class AbstractQuickFixMultiModuleTest : AbstractMultiModuleTest(), Quic
 
     override val additionalToolDirectives: Array<String>
         get() {
-            val directive = AbstractQuickFixTest.Companion.K2_TOOL_DIRECTIVE
+            val directive = KotlinQuickFixTester.K2_TOOL_DIRECTIVE
             return arrayOf(directive)
         }
 
@@ -88,7 +88,7 @@ abstract class AbstractQuickFixMultiModuleTest : AbstractMultiModuleTest(), Quic
                 ExpectActualUtils.testLog = StringBuilder()
                 val log = try {
 
-                    AbstractQuickFixMultiFileTest.doAction(
+                    doQuickFixAction(
                         mainFile,
                         text,
                         file,

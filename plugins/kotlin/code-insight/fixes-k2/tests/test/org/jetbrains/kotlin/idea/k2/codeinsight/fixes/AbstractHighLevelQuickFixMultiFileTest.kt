@@ -1,24 +1,29 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.codeinsight.fixes
 
-import com.intellij.codeInsight.intention.IntentionAction
-import org.jetbrains.kotlin.idea.quickfix.AbstractQuickFixMultiFileTest
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.quickfix.KotlinQuickFixMultiFileTester
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.psi.KtFile
-import java.io.File
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 
-abstract class AbstractHighLevelQuickFixMultiFileTest : AbstractQuickFixMultiFileTest() {
+/**
+ * Runs the K2 quick fix tests of [KotlinQuickFixMultiFileTester] with the `K2_ACTION:` hints. It checks neither the errors nor the action list.
+ */
+abstract class AbstractHighLevelQuickFixMultiFileTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, defaultDescriptor = DESCRIPTOR)
 
-    override fun getDefaultProjectDescriptor(): KotlinLightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        val tester = KotlinQuickFixMultiFileTester(fixture, actionPrefix = "K2_ACTION:")
+        KotlinTestUtils.runTest({ tester.doTestWithExtraFile(it) }, javaClass, testDataFilePath)
     }
 
-    override val captureExceptions: Boolean = false
-
-    override fun checkForUnexpectedErrors(file: KtFile) {}
-
-    override fun checkAvailableActionsAreExpected(file: File, actions: Collection<IntentionAction>) {}
-
-    override val actionPrefix: String? = "K2_ACTION:"
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
 }

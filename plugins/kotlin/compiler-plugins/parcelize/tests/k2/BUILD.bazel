@@ -45,6 +45,8 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/core-impl",
         "//platform/testFramework",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//plugins/kotlin/compiler-plugins/parcelize/k2:kotlin-compilerPlugins-parcelize",
         "//plugins/kotlin/test-framework",
         "//plugins/kotlin/base/testFramework",

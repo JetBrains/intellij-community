@@ -2,31 +2,36 @@
 package org.jetbrains.kotlin.idea.inspections.tests
 
 import com.intellij.lang.annotation.HighlightSeverity
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.artifacts.KotlinJvmLightProjectDescriptor
-import org.jetbrains.kotlin.idea.base.test.KotlinRoot
-import org.jetbrains.kotlin.idea.base.test.NewLightKotlinCodeInsightFixtureTestCase
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.jetbrains.kotlin.idea.codeInsight.inspections.UnusedSymbolInspection
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class HighlightingAfterTypingTest : NewLightKotlinCodeInsightFixtureTestCase() {
+@TestApplication
+class HighlightingAfterTypingTest {
+    private val fixture by lightJavaCodeInsightFixture(projectFixture)
 
-    override fun getProjectDescriptor() = KotlinJvmLightProjectDescriptor.DEFAULT
-    override fun getTestDataPath() = KotlinRoot.PATH.toString()
-
+    @Test
     fun testTypingInsideCodeBlockDoesNotLeadToIncorrectlyUnusedSymbols() {
         val documentText = """
              fun <warning descr="Function \"lazy3\" is never used">lazy3</warning>(initializer: () -> Unit) {
                 initializer.invoke()<caret>
              }
         """.trimIndent()
-        myFixture.enableInspections(org.jetbrains.kotlin.idea.codeInsight.inspections.UnusedSymbolInspection())
-        myFixture.configureByText(KotlinFileType.INSTANCE, documentText)
-        myFixture.checkHighlighting(true, false, false, false)
+        fixture.enableInspections(UnusedSymbolInspection())
+        fixture.configureByText(KotlinFileType.INSTANCE, documentText)
+        fixture.checkHighlighting(true, false, false, false)
 
-        myFixture.type("\n")
-        UsefulTestCase.assertOneElement(myFixture.doHighlighting(HighlightSeverity.WARNING))
+        runInEdtAndWait { fixture.type("\n") }
+        assertEquals(1, fixture.doHighlighting(HighlightSeverity.WARNING).size)
+    }
+
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(KotlinJvmLightProjectDescriptor.DEFAULT)
     }
 }

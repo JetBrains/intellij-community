@@ -47,6 +47,8 @@ jvm_library(
         "//plugins/kotlin/test-framework",
         "//plugins/kotlin/code-insight/api",
         "//platform/testFramework",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//plugins/kotlin/base/plugin",
         "//plugins/kotlin/tests-common:common-testFramework",
         "//plugins/kotlin/code-insight/fixes-k2:kotlin-codeInsight-fixes",

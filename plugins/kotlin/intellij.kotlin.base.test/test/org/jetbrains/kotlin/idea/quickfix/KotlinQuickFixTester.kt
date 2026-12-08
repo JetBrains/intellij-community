@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.quickfix
 
 import com.intellij.codeInsight.daemon.quickFix.ActionHint
@@ -10,7 +10,6 @@ import com.intellij.codeInspection.SuppressableProblemGroup
 import com.intellij.codeInspection.ex.QuickFixWrapper
 import com.intellij.internal.statistic.eventLog.StatisticsEventLoggerProvider
 import com.intellij.modcommand.ModCommandAction
-import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.CommandProcessor
@@ -26,10 +25,10 @@ import com.intellij.psi.util.PsiUtilBase
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
-import junit.framework.TestCase
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.base.test.KotlinTestHelpers
@@ -38,103 +37,105 @@ import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.statistic.FilterableTestStatisticsEventLoggerProvider
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
 import org.jetbrains.kotlin.idea.test.DirectiveBasedActionUtils
-import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.TestFixtureExtension
 import org.jetbrains.kotlin.idea.test.configureRegistryAndRun
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinProjectDescriptorFromFileDirective
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.psi.KtFile
-import org.junit.Assert
 import org.junit.ComparisonFailure
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import java.io.File
 import java.nio.file.Paths
 import java.util.Locale
 
-abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), QuickFixTest {
-    companion object {
-        const val APPLY_QUICKFIX_DIRECTIVE = "APPLY_QUICKFIX"
-        const val ACTION_DIRECTIVE = "ACTION"
-        const val SHOULD_BE_AVAILABLE_AFTER_EXECUTION_DIRECTIVE = "SHOULD_BE_AVAILABLE_AFTER_EXECUTION"
-        const val FIXTURE_CLASS_DIRECTIVE = "FIXTURE_CLASS"
-        const val SHOULD_FAIL_WITH_DIRECTIVE = "SHOULD_FAIL_WITH"
-        const val FORCE_PACKAGE_FOLDER_DIRECTIVE = "FORCE_PACKAGE_FOLDER"
-        const val K1_TOOL_DIRECTIVE = "K1_TOOL:"
-        const val K2_TOOL_DIRECTIVE = "K2_TOOL:"
-        const val TEST_PREVIEW = "TEST_PREVIEW:"
+/**
+ * Runs a quick fix test on [fixture].
+ *
+ * The main file of a test holds `<caret>` and an action hint: `// "<action text>" "true"` or `// "<action text>" "false"`.
+ * The `TOOL:` and `K2_TOOL:` directives, or else the nearest `.inspection` file, name the inspections to enable.
+ * The tester applies the action and compares the main file with the file of [afterFileName].
+ * It also checks the `called` FUS event of the quick fix with the `// FUS_QUICKFIX_NAME:` directive.
+ *
+ * The parameters configure the checks:
+ * - [actionPrefix] is the prefix of the action hint, for example `K2_ACTION:`. A hint without the prefix also matches.
+ * - [disableTestDirective] marks a test that must fail.
+ * - [checkForWarningsBefore], [checkForErrorsBefore], [checkForWarningsAfter] and [checkForErrorsAfter] check the main file. They run on the EDT.
+ * - [checkAvailableActionsAreExpected] checks the actions at the caret when the hint names no action class.
+ * - [afterFileName] returns the name of the expected file in the test data directory for the main file name.
+ * - [configExtra] gets the main file text after the configuration of the main file.
+ * - [loadScriptConfiguration] loads the configuration of a script main file on the EDT.
+ *
+ * The tester runs on a background thread. It moves to the EDT itself where it must.
+ */
+class KotlinQuickFixTester(
+    private val fixture: JavaCodeInsightTestFixture,
+    private val actionPrefix: String? = null,
+    private val disableTestDirective: String = IgnoreTests.DIRECTIVES.IGNORE_K2,
+    private val checkForWarningsBefore: (mainFile: File, ktFile: KtFile, fileText: String) -> Unit = { _, _, _ -> },
+    private val checkForErrorsBefore: (mainFile: File, ktFile: KtFile, fileText: String) -> Unit = { _, _, _ -> },
+    private val checkForWarningsAfter: (mainFile: File, ktFile: KtFile, fileText: String) -> Unit = { _, _, _ -> },
+    private val checkForErrorsAfter: (mainFile: File, ktFile: KtFile, fileText: String) -> Unit = { _, _, _ -> },
+    private val checkAvailableActionsAreExpected: (file: PsiFile, mainFile: File, actions: List<IntentionAction>) -> Unit =
+        ::checkAvailableActionsAreExpectedByDefault,
+    private val afterFileName: (beforeFileName: String) -> String = ::defaultAfterFileName,
+    private val configExtra: (options: String) -> Unit = {},
+    private val loadScriptConfiguration: (file: KtFile) -> Unit = {},
+) : QuickFixTest {
+    private var statisticsEventLoggerProvider: FilterableTestStatisticsEventLoggerProvider? = null
+    private var actionHint: ActionHint? = null
 
-        private val quickFixesAllowedToResolveInWriteAction = AllowedToResolveUnderWriteActionData(
-            IDEA_TEST_DATA_DIR.resolve("quickfix/allowResolveInWriteAction.txt").path,
-            """
-                    # Actions that are allowed to resolve in write action. Normally this list shouldn't be extended and eventually should
-                    # be dropped. Please consider rewriting a quick-fix and remove resolve from it before adding a new entry to this list.
-            """.trimIndent(),
-        )
+    override val additionalToolDirectives: Array<String>
+        get() = arrayOf(K2_TOOL_DIRECTIVE)
 
-        private fun unwrapIntention(action: IntentionAction): Any {
-            val original = IntentionActionDelegate.unwrap(action)
-            return QuickFixWrapper.unwrap(original) ?: original
+    /**
+     * Runs the test of the main file [beforeFileName].
+     */
+    fun doTest(beforeFileName: String) {
+        val statisticDisposable = Disposer.newDisposable(fixture.testRootDisposable, "statisticTestDisposable")
+        try {
+            val loggerProvider = FilterableTestStatisticsEventLoggerProvider("FUS") { it == "called" }
+            statisticsEventLoggerProvider = loggerProvider
+            StatisticsEventLoggerProvider.EP_NAME.point.registerExtension(
+                loggerProvider,
+                LoadingOrder.FIRST,
+                statisticDisposable
+            )
+            (fixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
+
+            doTestWithStatistics(beforeFileName)
+        } finally {
+            actionHint = null
+            Disposer.dispose(statisticDisposable)
         }
     }
 
-    private var statisticDisposable: Disposable? = null
-    protected var statisticsEventLoggerProvider: FilterableTestStatisticsEventLoggerProvider? = null
-    private var actionHint: ActionHint? = null
-
-    override fun setUp() {
-        super.setUp()
-        val newDisposable = Disposer.newDisposable(testRootDisposable, "statisticTestDisposable")
-        statisticDisposable = newDisposable
-
-        val loggerProvider = FilterableTestStatisticsEventLoggerProvider("FUS") { it == "called" }
-        statisticsEventLoggerProvider = loggerProvider
-        StatisticsEventLoggerProvider.EP_NAME.point.registerExtension(
-            loggerProvider,
-            LoadingOrder.FIRST,
-            newDisposable
-        )
-        (myFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
-    }
-
-    override fun tearDown() {
-        runAll(
-            {
-                actionHint = null
-                statisticDisposable?.let(Disposer::dispose)
-                statisticDisposable = null
-            },
-            { super.tearDown() },
-        )
-    }
-
-    protected open val disableTestDirective: String
-        get() = IgnoreTests.DIRECTIVES.IGNORE_K2
-
-    override fun runInDispatchThread(): Boolean = false
-
-    protected open fun doTest(beforeFileName: String) {
+    private fun doTestWithStatistics(beforeFileName: String) {
+        val project = fixture.project
         val beforeFile = File(beforeFileName)
         val beforeFileText = FileUtil.loadFile(beforeFile)
         InTextDirectivesUtils.checkIfMuted(beforeFileText)
         configureRegistryAndRun(project, beforeFileText) {
-            withCustomCompilerOptions(beforeFileText, project, module) {
+            withCustomCompilerOptions(beforeFileText, project, fixture.module) {
                 IgnoreTests.runTestIfNotDisabledByFileDirective(Paths.get(beforeFileName), disableTestDirective) {
                     val inspections = parseInspectionsToEnable(beforeFileName, beforeFileText).toTypedArray()
 
                     try {
-                        if (!registerDirectiveBasedChooserOptionInterceptor(beforeFileText, myFixture.testRootDisposable)) {
-                            KotlinTestHelpers.registerChooserInterceptor(myFixture.testRootDisposable)
+                        if (!registerDirectiveBasedChooserOptionInterceptor(beforeFileText, fixture.testRootDisposable)) {
+                            KotlinTestHelpers.registerChooserInterceptor(fixture.testRootDisposable)
                         }
-                        myFixture.enableInspections(*inspections)
+                        fixture.enableInspections(*inspections)
 
                         doKotlinQuickFixTest(beforeFileName)
                         runInEdtAndWait {
-                            checkForWarningsAfter(beforeFile, myFixture.file as KtFile, beforeFileText)
-                            checkForErrorsAfter(beforeFile, myFixture.file as KtFile, beforeFileText)
+                            checkForWarningsAfter(beforeFile, fixture.file as KtFile, beforeFileText)
+                            checkForErrorsAfter(beforeFile, fixture.file as KtFile, beforeFileText)
                         }
                     } finally {
-                        myFixture.disableInspections(*inspections)
+                        fixture.disableInspections(*inspections)
                     }
                 }
 
@@ -143,7 +144,7 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
                 if (beforeFileText.lines().none { it.startsWith(disableTestDirective) }) {
                     runInEdtAndWait {
                         checkFusEvents(beforeFile, beforeFileText)
-                        PsiTestUtil.checkPsiStructureWithCommit(file, PsiTestUtil::checkPsiMatchesTextIgnoringNonCode)
+                        PsiTestUtil.checkPsiStructureWithCommit(fixture.file, PsiTestUtil::checkPsiMatchesTextIgnoringNonCode)
                     }
                 }
             }
@@ -161,7 +162,7 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
             }
         val applyQuickFix = applyQuickFix()
         if (actionHint?.shouldPresent() == false || !applyQuickFix) {
-            assertTrue("no `called` event should happen: $calledEventIds", calledEventIds.isEmpty())
+            assertTrue(calledEventIds.isEmpty(), "no `called` event should happen: $calledEventIds")
             return
         }
         //multiple, when chooser is provided
@@ -189,25 +190,10 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
         }
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor =
-        if ("createfromusage" in testDataDirectory.path.lowercase(Locale.getDefault())) {
-            // TODO: WTF
-            KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-        } else {
-            super.getProjectDescriptor()
-        }
-
-    override val captureExceptions: Boolean
-        get() = false
-
     private fun shouldBeAvailableAfterExecution(): Boolean = InTextDirectivesUtils.isDirectiveDefined(
-        myFixture.file.text,
+        fixture.file.text,
         "// $SHOULD_BE_AVAILABLE_AFTER_EXECUTION_DIRECTIVE"
     )
-
-    protected open fun configExtra(options: String) {
-
-    }
 
     private fun getPathAccordingToPackage(name: String, text: String): String {
         val packagePath = text.lines().let { list -> list.find { it.trim().startsWith("package") } }
@@ -217,6 +203,8 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
     }
 
     private fun doKotlinQuickFixTest(beforeFileName: String) {
+        val project = fixture.project
+        val module = fixture.module
         val testFile = File(beforeFileName)
 
         var fileText = ""
@@ -224,7 +212,7 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
         var fixtureClasses = emptyList<String>()
         try {
             fileText = FileUtil.loadFile(testFile, CharsetToolkit.UTF8)
-            assertTrue("\"<caret>\" is missing in file \"${testFile.path}\"", fileText.contains("<caret>"))
+            assertTrue(fileText.contains("<caret>"), "\"<caret>\" is missing in file \"${testFile.path}\"")
 
             fixtureClasses = InTextDirectivesUtils.findListWithPrefixes(fileText, "// $FIXTURE_CLASS_DIRECTIVE: ")
             runInEdtAndWait {
@@ -242,20 +230,20 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
             runInEdtAndWait {
                 if (putIntoPackageFolder) {
                     fileName = getPathAccordingToPackage(fileName, contents)
-                    myFixture.addFileToProject(fileName, contents)
-                    myFixture.configureByFile(fileName)
+                    fixture.addFileToProject(fileName, contents)
+                    fixture.configureByFile(fileName)
                 } else {
-                    myFixture.configureByText(fileName, contents)
+                    fixture.configureByText(fileName, contents)
                 }
 
                 // The script configuration must not be loaded during highlighting. It should also be loaded as soon as possible, so we run
                 // it together with the fixture's file configuration in the EDT.
-                val ktFile = myFixture.file as? KtFile
+                val ktFile = fixture.file as? KtFile
                 if (ktFile != null) {
                     loadScriptConfiguration(ktFile)
                 }
 
-                checkForUnexpectedActions()
+                checkForUnexpectedActions(testFile)
 
                 if (ktFile != null) {
                     checkForWarningsBefore(testFile, ktFile, fileText)
@@ -265,7 +253,7 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
 
             configExtra(fileText)
 
-            val hint = myFixture.file.actionHint(contents.replace("\${file}", fileName, ignoreCase = true))
+            val hint = fixture.file.actionHint(contents.replace("\${file}", fileName, ignoreCase = true))
             actionHint = hint
 
             val actionShouldBeAvailable = hint.shouldPresent()
@@ -273,14 +261,14 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
 
             if (actionShouldBeAvailable) {
                 if (intention == null) {
-                    fail(
-                        "Action with text '" + hint.expectedText + "' not found\n${myFixture.availableIntentions.size} available actions:\n" +
-                                myFixture.availableIntentions.joinToString(separator = "\n") { "// \"${it.text}\" \"true\"" })
+                    fail<Unit>(
+                        "Action with text '" + hint.expectedText + "' not found\n${fixture.availableIntentions.size} available actions:\n" +
+                                fixture.availableIntentions.joinToString(separator = "\n") { "// \"${it.text}\" \"true\"" })
                     return
                 }
 
                 runReadActionBlocking {
-                    if (intention.isAvailable(project, myFixture.editor, file)) {
+                    if (intention.isAvailable(project, fixture.editor, fixture.file)) {
                         IntentionManagerSettings.getInstance().isShowLightBulb(intention)
                     }
                 }
@@ -291,36 +279,34 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
                     }, "", "")
                 }
             } else {
-                assertNull("Action with text ${hint.expectedText} is present, but should not", intention)
+                assertNull(intention, "Action with text ${hint.expectedText} is present, but should not")
             }
 
             val compilerArgumentsAfter = InTextDirectivesUtils.findStringWithPrefixes(fileText, "COMPILER_ARGUMENTS_AFTER: ")
             if (compilerArgumentsAfter != null) {
                 val facetSettings = KotlinFacet.get(module)!!.configuration.settings
                 val compilerSettings = facetSettings.compilerSettings
-                TestCase.assertEquals(compilerArgumentsAfter, compilerSettings?.additionalArguments)
+                assertEquals(compilerArgumentsAfter, compilerSettings?.additionalArguments)
             }
 
-            assertEmpty(expectedErrorMessage)
+            assertTrue(StringUtil.isEmpty(expectedErrorMessage), expectedErrorMessage)
         } catch (e: AssertionError) {
             throw e
         } catch (e: Throwable) {
             if (expectedErrorMessage == null) {
                 throw e
             } else {
-                Assert.assertEquals("Wrong exception message", expectedErrorMessage, e.message)
+                assertEquals(expectedErrorMessage, e.message, "Wrong exception message")
             }
         } finally {
             runInEdtAndWait {
                 for (fixtureClass in fixtureClasses) {
                     TestFixtureExtension.unloadFixture(fixtureClass)
                 }
-                ConfigLibraryUtil.unconfigureLibrariesByDirective(myFixture.module, fileText)
+                ConfigLibraryUtil.unconfigureLibrariesByDirective(fixture.module, fileText)
             }
         }
     }
-
-    protected open fun loadScriptConfiguration(file: KtFile) {}
 
     private fun PsiFile.actionHint(contents: String): ActionHint {
         return ActionHint.parse(
@@ -330,28 +316,22 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
     }
 
     private fun applyAction(contents: String, hint: ActionHint, intention: IntentionAction, fileName: String) {
+        val editor = fixture.editor
         val unwrappedIntention = unwrapIntention(intention)
 
         DirectiveBasedActionUtils.checkPriority(contents, unwrappedIntention)
-
-        val writeActionResolveHandler: () -> Unit = {
-            val intentionClassName = unwrappedIntention.javaClass.name
-            if (!quickFixesAllowedToResolveInWriteAction.isWriteActionAllowed(intentionClassName)) {
-                throw AssertionError("Resolve is not allowed under the write action for `$intentionClassName`!")
-            }
-        }
 
         val applyQuickFix = applyQuickFix()
         val stubComparisonFailure: ComparisonFailure?
         if (applyQuickFix) {
             val element = PsiUtilBase.getElementAtCaret(editor)
             stubComparisonFailure = try {
-                val expectedPreviewText = InTextDirectivesUtils.findListWithPrefixes(myFixture.file.text, TEST_PREVIEW).singleOrNull()
+                val expectedPreviewText = InTextDirectivesUtils.findListWithPrefixes(fixture.file.text, TEST_PREVIEW).singleOrNull()
                 if (expectedPreviewText != null) {
-                    val text = myFixture.getIntentionPreviewText(intention)
-                    assertEquals("Different preview found:", expectedPreviewText, text)
+                    val text = fixture.getIntentionPreviewText(intention)
+                    assertEquals(expectedPreviewText, text, "Different preview found:")
                 }
-                myFixture.launchAction(intention)
+                fixture.launchAction(intention)
                 null
             } catch (comparisonFailure: ComparisonFailure) {
                 comparisonFailure
@@ -366,26 +346,22 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
                 var action = findActionWithText(hint.expectedText, acceptMatchByFamilyName = true)
                 action = if (action == null) null else IntentionActionDelegate.unwrap(action)
                 if (action != null && !Comparing.equal(element, PsiUtilBase.getElementAtCaret(editor))) {
-                    fail("Action '${hint.expectedText}' (${action.javaClass}) is still available after its invocation in test " + fileName)
+                    fail<Unit>("Action '${hint.expectedText}' (${action.javaClass}) is still available after its invocation in test " + fileName)
                 }
             }
         } else {
             stubComparisonFailure = null
         }
 
-        myFixture.checkResultByFile(getAfterFileName(fileName))
+        fixture.checkResultByFile(afterFileName(fileName))
 
         stubComparisonFailure?.let { throw it }
     }
 
-    private fun applyQuickFix() = InTextDirectivesUtils.getPrefixedBoolean(myFixture.file.text, "$APPLY_QUICKFIX_DIRECTIVE:") != false
+    private fun applyQuickFix() = InTextDirectivesUtils.getPrefixedBoolean(fixture.file.text, "$APPLY_QUICKFIX_DIRECTIVE:") != false
 
-    open fun getAfterFileName(beforeFileName: String): String {
-        return File(beforeFileName).name + ".after"
-    }
-
-    private fun checkForUnexpectedActions() {
-        val text = myFixture.editor.document.text
+    private fun checkForUnexpectedActions(mainFile: File) {
+        val text = fixture.editor.document.text
         val actionDirective =
             arrayOf(
                 DirectiveBasedActionUtils.K2_ACTIONS_LIST_DIRECTIVE,
@@ -393,10 +369,10 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
             ).firstNotNullOfOrNull {
                 if (!InTextDirectivesUtils.isDirectiveDefined(text, it)) it else null
             } ?: return
-        val actionHint = myFixture.file.actionHint(text)
+        val actionHint = fixture.file.actionHint(text)
 
-        myFixture.doHighlighting()
-        val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(project, editor, file)
+        fixture.doHighlighting()
+        val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(fixture.project, fixture.editor, fixture.file)
         cachedIntentions.wrapAndUpdateGutters()
         val actions = cachedIntentions.allActions.map { it.action }.toMutableList()
 
@@ -413,7 +389,7 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
             actions.removeAll { action -> !aClass.isAssignableFrom(action.javaClass) || validActions.contains(action.text) }
 
             if (actions.isNotEmpty()) {
-                Assert.fail(
+                fail<Unit>(
                     "Unexpected intention actions present\n " + actions.map { action ->
                         action.javaClass.toString() + " " + action.toString() + "\n"
                     }
@@ -421,29 +397,28 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
             }
         } else {
             // Action shouldn't be found. Check that other actions are expected and thus tested action isn't there under another name.
-            checkAvailableActionsAreExpected(actions)
+            checkAvailableActionsAreExpected(fixture.file, mainFile, actions)
         }
     }
 
     private fun findActionWithText(text: String, acceptMatchByFamilyName: Boolean): IntentionAction? {
         val pattern = IntentionActionNamePattern(text)
-        val intention = pattern.findActionByPattern(myFixture.availableIntentions, acceptMatchByFamilyName)
+        val intention = pattern.findActionByPattern(fixture.availableIntentions, acceptMatchByFamilyName)
         if (intention != null) return intention
 
         // Support warning suppression
-        val caretOffset = myFixture.caretOffset
-        val highlightInfos = myFixture.doHighlighting()
-        val file = myFixture.file
-        val editor = myFixture.editor
-        //DaemonCodeAnalyzerImpl.waitForUnresolvedReferencesQuickFixesUnderCaret(file, editor)
+        val caretOffset = fixture.caretOffset
+        val highlightInfos = fixture.doHighlighting()
+        val file = fixture.file
+        val editor = fixture.editor
         for (highlight in highlightInfos) {
             if (highlight.containsInclusive(caretOffset)) {
                 val group = highlight.problemGroup
                 if (group is SuppressableProblemGroup) {
                     val at = file.findElementAt(highlight.actualStartOffset) ?: continue
-                    val action = highlight.findRegisteredQuickFix<IntentionAction?> { desc, range ->
+                    val action = highlight.findRegisteredQuickFix<IntentionAction?> { desc, _ ->
                         desc.getOptions(at, null).find { action ->
-                            action.text == text && action.isAvailable(project, editor, file)
+                            action.text == text && action.isAvailable(fixture.project, editor, file)
                         }
                     }
                     if (action != null) {
@@ -456,23 +431,46 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
         return null
     }
 
-    protected open fun checkAvailableActionsAreExpected(actions: List<IntentionAction>) {
-        DirectiveBasedActionUtils.checkAvailableActionsAreExpected(
-            myFixture.file, dataFile(), actions, actionsListDirectives = arrayOf(
-                DirectiveBasedActionUtils.K2_ACTIONS_LIST_DIRECTIVE,
-                DirectiveBasedActionUtils.K1_ACTIONS_LIST_DIRECTIVE
+    companion object {
+        const val APPLY_QUICKFIX_DIRECTIVE: String = "APPLY_QUICKFIX"
+        const val ACTION_DIRECTIVE: String = "ACTION"
+        const val SHOULD_BE_AVAILABLE_AFTER_EXECUTION_DIRECTIVE: String = "SHOULD_BE_AVAILABLE_AFTER_EXECUTION"
+        const val FIXTURE_CLASS_DIRECTIVE: String = "FIXTURE_CLASS"
+        const val SHOULD_FAIL_WITH_DIRECTIVE: String = "SHOULD_FAIL_WITH"
+        const val FORCE_PACKAGE_FOLDER_DIRECTIVE: String = "FORCE_PACKAGE_FOLDER"
+        const val K1_TOOL_DIRECTIVE: String = "K1_TOOL:"
+        const val K2_TOOL_DIRECTIVE: String = "K2_TOOL:"
+        const val TEST_PREVIEW: String = "TEST_PREVIEW:"
+
+        private fun unwrapIntention(action: IntentionAction): Any {
+            val original = IntentionActionDelegate.unwrap(action)
+            return QuickFixWrapper.unwrap(original) ?: original
+        }
+
+        /**
+         * Returns the descriptor of the quick fix test of [mainFile].
+         * A test under a `createFromUsage` directory gets [KotlinWithJdkAndRuntimeLightProjectDescriptor].
+         * Any other test gets the descriptor of the file directives, or [defaultDescriptor].
+         * Give it to `descriptorForMainFile` of `kotlinLightCodeInsightFixture`.
+         */
+        fun quickFixProjectDescriptor(mainFile: File, defaultDescriptor: LightProjectDescriptor): LightProjectDescriptor =
+            if ("createfromusage" in mainFile.parentFile.path.lowercase(Locale.getDefault())) {
+                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+            } else {
+                kotlinProjectDescriptorFromFileDirective(mainFile, defaultDescriptor)
+            }
+
+        /** Returns the name of the `.after` file of [beforeFileName]. */
+        fun defaultAfterFileName(beforeFileName: String): String = File(beforeFileName).name + ".after"
+
+        /** Checks that the K1 and K2 action list directives of [mainFile] name all [actions]. */
+        fun checkAvailableActionsAreExpectedByDefault(file: PsiFile, mainFile: File, actions: List<IntentionAction>) {
+            DirectiveBasedActionUtils.checkAvailableActionsAreExpected(
+                file, mainFile, actions, actionsListDirectives = arrayOf(
+                    DirectiveBasedActionUtils.K2_ACTIONS_LIST_DIRECTIVE,
+                    DirectiveBasedActionUtils.K1_ACTIONS_LIST_DIRECTIVE
+                )
             )
-        )
+        }
     }
-
-    protected open fun checkForWarningsBefore(mainFile: File, ktFile: KtFile, fileText: String) {}
-    protected open fun checkForErrorsBefore(mainFile: File, ktFile: KtFile, fileText: String) {}
-
-    protected open fun checkForWarningsAfter(mainFile: File, ktFile: KtFile, fileText: String) {}
-    protected open fun checkForErrorsAfter(mainFile: File, ktFile: KtFile, fileText: String) {}
-
-    override val additionalToolDirectives: Array<String>
-        get() = arrayOf(K2_TOOL_DIRECTIVE)
-
-    protected open val actionPrefix: String? = null
 }

@@ -1,128 +1,152 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.inspections
 
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.testFramework.common.runAll
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeInsight.inspections.UnclearPrecedenceOfBinaryExpressionInspection
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class UnclearPrecedenceOfBinaryExpressionInspectionTest : KotlinLightCodeInsightFixtureTestCase() {
-    fun `test elvis elvis`() = doTest("fun foo(i: Int?, j: Int?, k: Int?) = i ?: j <caret>?: k")
+@TestApplication
+class UnclearPrecedenceOfBinaryExpressionInspectionTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    fun `test elvis as`() = doTest(
+    @Test
+    fun `test elvis elvis`(): Unit = doTest("fun foo(i: Int?, j: Int?, k: Int?) = i ?: j <caret>?: k")
+
+    @Test
+    fun `test elvis as`(): Unit = doTest(
         "fun foo(i: Int?, j: Int?) = i ?: j<caret> <warning descr=\"[UNSAFE_CAST_RELYING_ON_NULL]\">as</warning> String?",
         "fun foo(i: Int?, j: Int?) = i ?: (j as String?)"
     )
 
-    fun `test elvis eqeq`() = doTest(
+    @Test
+    fun `test elvis eqeq`(): Unit = doTest(
         "fun foo(a: Int?, b: Int?, c: Int?) = <warning>a ?: b<caret> == c</warning>",
         "fun foo(a: Int?, b: Int?, c: Int?) = (a ?: b) == c"
     )
 
-    fun `test comments`() = doTest(
+    @Test
+    fun `test comments`(): Unit = doTest(
         "fun test(i: Int?, b: Boolean?) = <warning>b /* a */ <caret>?: /* b */ i /* c */ == /* d */ null</warning>",
         "fun test(i: Int?, b: Boolean?) = (b /* a */ ?: /* b */ i) /* c */ == /* d */ null"
     )
 
-    fun `test quickfix is absent for same priority tokens`() = doTest("fun foo() = 1 + 2 <caret>+ 3")
+    @Test
+    fun `test quickfix is absent for same priority tokens`(): Unit = doTest("fun foo() = 1 + 2 <caret>+ 3")
 
-    fun `test put parentheses through already presented parentheses`() = doTest(
+    @Test
+    fun `test put parentheses through already presented parentheses`(): Unit = doTest(
         "fun foo(a: Int?) = a ?<caret>: (1 + 2 * 4)",
         "fun foo(a: Int?) = a ?: (1 + (2 * 4))"
     )
 
-    fun `test obvious arithmetic is reported with reportEvenObviousCases flag is on`() = doTest(
+    @Test
+    fun `test obvious arithmetic is reported with reportEvenObviousCases flag is on`(): Unit = doTest(
         "fun foo() = <warning>1 + 2<caret> * 4</warning>",
         "fun foo() = 1 + (2 * 4)",
         reportEvenObviousCases = true
     )
 
-    fun `test parentheses should be everywhere if reportEvenObviousCases flag is on`() = doTest(
+    @Test
+    fun `test parentheses should be everywhere if reportEvenObviousCases flag is on`(): Unit = doTest(
         "fun foo(a: Int?) = <warning>a ?: 1 + <caret>2 * 4</warning>",
         "fun foo(a: Int?) = a ?: (1 + (2 * 4))",
         reportEvenObviousCases = true
     )
 
-    fun `test only non obvious parentheses should be put if reportEvenObviousCases flag is off`() = doTest(
+    @Test
+    fun `test only non obvious parentheses should be put if reportEvenObviousCases flag is off`(): Unit = doTest(
         "fun foo(a: Int?) = <warning>a ?: 1 + <caret>2 * 4</warning>",
         "fun foo(a: Int?) = a ?: (1 + 2 * 4)"
     )
 
-    fun `test elvis is`() = doTest(
+    @Test
+    fun `test elvis is`(): Unit = doTest(
         "fun foo(a: Boolean?, b: Any) = <warning>a ?: <caret>b is Int</warning>",
         "fun foo(a: Boolean?, b: Any) = (a ?: b) is Int"
     )
 
-    fun `test elvis plus`() = doTest(
+    @Test
+    fun `test elvis plus`(): Unit = doTest(
         "fun foo(a: Int?) = <warning>a ?: <caret>1 + 2</warning>",
         "fun foo(a: Int?) = a ?: (1 + 2)"
     )
 
-    fun `test top level presented parentheses`() = doTest(
+    @Test
+    fun `test top level presented parentheses`(): Unit = doTest(
         "fun foo() = <warning>(if (true) 1 else null) ?: <caret>1 xor 2</warning>",
         "fun foo() = (if (true) 1 else null) ?: (1 xor 2)"
     )
 
-    fun `test eq elvis`() = doTest("fun test(i: Int?): Int { val y: Int; y = i <caret>?: 1; return y}")
+    @Test
+    fun `test eq elvis`(): Unit = doTest("fun test(i: Int?): Int { val y: Int; y = i <caret>?: 1; return y}")
 
-    fun `test already has parentheses`() = doTest("fun foo(i: Int?) = (i <caret>?: 0) + 1")
+    @Test
+    fun `test already has parentheses`(): Unit = doTest("fun foo(i: Int?) = (i <caret>?: 0) + 1")
 
-    fun `test infixFun plus`() = doTest(
+    @Test
+    fun `test infixFun plus`(): Unit = doTest(
         "fun foo() = 1 xor 2 <caret>+ 8",
         "fun foo() = 1 xor (2 + 8)"
     )
 
-    fun `test plus range`() = doTest(
+    @Test
+    fun `test plus range`(): Unit = doTest(
         "fun foo() = 1 + <caret>2..4",
         "fun foo() = (1 + 2)..4"
     )
 
-    fun `test braces inside braces`() = doTest(
+    @Test
+    fun `test braces inside braces`(): Unit = doTest(
         "fun foo() = ((1 + <caret>2))..4"
     )
 
-    fun `test infixFun elvis`() = doTest(
+    @Test
+    fun `test infixFun elvis`(): Unit = doTest(
         "fun foo(a: Int?) = <warning>a ?: 1 <caret>xor 2</warning>",
         "fun foo(a: Int?) = a ?: (1 xor 2)"
     )
 
-    fun `test multiple infixFun`() = doTest(
+    @Test
+    fun `test multiple infixFun`(): Unit = doTest(
         "fun foo() = 0 xor 10<caret> and 2"
     )
+
+    @AfterEach
+    fun invalidateK2Caches() {
+        runInEdtAndWait { fixture.project.invalidateCaches() }
+    }
 
     private fun doTest(before: String, after: String? = null, reportEvenObviousCases: Boolean = false) {
         require(before.contains("<caret>"))
         val unclearPrecedenceOfBinaryExpressionInspection = UnclearPrecedenceOfBinaryExpressionInspection()
         unclearPrecedenceOfBinaryExpressionInspection.reportEvenObviousCases = reportEvenObviousCases
-        myFixture.enableInspections(unclearPrecedenceOfBinaryExpressionInspection)
+        fixture.enableInspections(unclearPrecedenceOfBinaryExpressionInspection)
         try {
-            myFixture.configureByText("foo.kt", before)
-            myFixture.checkHighlighting(true, false, false)
+            fixture.configureByText("foo.kt", before)
+            fixture.checkHighlighting(true, false, false)
             val intentionMsg = KotlinBundle.message("unclear.precedence.of.binary.expression.quickfix")
             if (after != null) {
-                val intentionAction = myFixture.findSingleIntention(intentionMsg)
-                myFixture.launchAction(intentionAction)
-                myFixture.checkResult(after)
+                val intentionAction = fixture.findSingleIntention(intentionMsg)
+                fixture.launchAction(intentionAction)
+                fixture.checkResult(after)
             } else {
-                assertTrue(myFixture.filterAvailableIntentions(intentionMsg).isEmpty())
+                assertTrue(fixture.filterAvailableIntentions(intentionMsg).isEmpty())
             }
         } finally {
-            myFixture.disableInspections(unclearPrecedenceOfBinaryExpressionInspection)
+            fixture.disableInspections(unclearPrecedenceOfBinaryExpressionInspection)
         }
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-    }
-
-    override fun tearDown() {
-        runAll(
-          { project.invalidateCaches() },
-          { super.tearDown() },
-        )
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

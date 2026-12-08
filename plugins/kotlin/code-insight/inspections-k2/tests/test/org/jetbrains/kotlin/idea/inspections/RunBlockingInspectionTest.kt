@@ -11,75 +11,48 @@ import com.intellij.psi.PsiFile
 import com.intellij.testFramework.InspectionTestUtil
 import com.intellij.testFramework.createGlobalContextForTool
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import com.intellij.testFramework.fixtures.MavenDependencyUtil
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import org.jdom.Element
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.codeInsight.inspections.runBlocking.RunBlockingInspection
-import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
-import org.junit.jupiter.api.TestInstance
 import java.io.File
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestApplication
 class RunBlockingInspectionTest {
     private val testDataDir = KotlinRoot.DIR.resolve("code-insight/inspections-k2/tests/testData/inspections/runBlocking").path
 
     private data class TraceElement(val fgName: String, val url: String, val fileAndLine: String)
 
+    private val fixture by lightJavaCodeInsightFixture(projectFixture)
+
     private val psiFileMap = mutableMapOf<String, PsiFile>()
     private lateinit var myTests: List<Test>
 
-    private val testCase = FixtureProvodingTestCase(testDataDir)
-
-    private class FixtureProvodingTestCase(private val testDataDir: String) : LightJavaCodeInsightFixtureTestCase() {
-        private val projectDescriptor: DefaultLightProjectDescriptor = object : DefaultLightProjectDescriptor() {
-            override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
-                super.configureModule(module, model, contentEntry)
-                MavenDependencyUtil.addFromMaven(model, "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
-            }
-        }
-
-        fun getFixture() = myFixture
-        public override fun setUp() = super.setUp()
-        public override fun tearDown() {
-            super.tearDown()
-        }
-
-        override fun getTestDataPath() = testDataDir
-        override fun getProjectDescriptor(): DefaultLightProjectDescriptor = projectDescriptor
-    }
-
-    @BeforeAll
-    fun initialize() {
-        testCase.setUp()
-        testCase.getFixture().testDataPath = testDataDir
+    /** Reads the tests and configures all their input files. */
+    private fun initialize() {
+        fixture.testDataPath = testDataDir
         val file = File("$testDataDir/inspectionData/tests.xml")
         val expectedRoot: Element = JDOMUtil.load(file)
         myTests = expectedRoot.getChildren("test").map { Test.fromElement(it) }
 
         val aggregatedInputFiles = myTests.fold(listOf<String>()) { acc, test -> acc + (test.inputFiles) }
         aggregatedInputFiles.forEach { input ->
-            val psiFile = testCase.getFixture().configureByFile(input)
+            val psiFile = fixture.configureByFile(input)
             psiFileMap[input] = psiFile
         }
-
-    }
-
-    @AfterAll
-    fun tearDown() {
-        psiFileMap.clear()
-        myTests = emptyList()
-        testCase.tearDown()
     }
 
     @TestFactory
     fun runIndividualTest(): Collection<DynamicTest> {
+        initialize()
         val testIndex = 0
         return listOf(runTest(myTests[testIndex]))
     }
@@ -87,15 +60,16 @@ class RunBlockingInspectionTest {
 
     @TestFactory
     fun runBlockingTests(): Collection<DynamicTest> {
+        initialize()
         return myTests.map(::runTest)
     }
 
     fun runTest(test: Test): DynamicTest {
         return dynamicTest(test.name) {
             val psiFiles = test.inputFiles.map { inputFile -> psiFileMap[inputFile]!!.virtualFile }
-            val analysisScope = AnalysisScope(testCase.getFixture().project, psiFiles)
+            val analysisScope = AnalysisScope(fixture.project, psiFiles)
             val toolWrapper = GlobalInspectionToolWrapper(RunBlockingInspection())
-            val context = createGlobalContextForTool(analysisScope, testCase.getFixture().project, listOf(toolWrapper))
+            val context = createGlobalContextForTool(analysisScope, fixture.project, listOf(toolWrapper))
             (toolWrapper.tool as RunBlockingInspection).explorationLevel =
                 when (test.strictness) {
                     "strict" -> RunBlockingInspection.ExplorationLevel.STRICT
@@ -127,13 +101,14 @@ class RunBlockingInspectionTest {
     }
 
     private fun assertResults(foundResults: List<List<TraceElement>>, test: Test) {
+        val sourceRootUrl = projectFixture.get().sourceRoot.url
         // Assert equal amount of results
         Assertions.assertEquals(test.results.size, foundResults.size)
         // Verify each result
         test.results.forEach { expectation ->
             val checkOffsets = expectation.trace.last().offset != -1
             //Find corresponding runBlocking, with or without offset
-            val expectedRBUrl = "temp:///src/${expectation.trace.last().file}#${expectation.trace.last().offset}"
+            val expectedRBUrl = "$sourceRootUrl/${expectation.trace.last().file}#${expectation.trace.last().offset}"
             val foundTrace = foundResults.firstOrNull {
                 if (checkOffsets) {
                     it.last().url == expectedRBUrl
@@ -146,7 +121,7 @@ class RunBlockingInspectionTest {
             Assertions.assertNotNull(foundTrace, "Following runBlocking not detected: $expectedRBUrl")
             //Verify files
             Assertions.assertArrayEquals(
-                expectation.trace.map { "temp:///src/${it.file}" }.toTypedArray(),
+                expectation.trace.map { "$sourceRootUrl/${it.file}" }.toTypedArray(),
                 foundTrace!!.map { it.url.split("#")[0] }.toTypedArray()
             )
             //Verify offsets
@@ -157,6 +132,15 @@ class RunBlockingInspectionTest {
             //Verify fqNames
             Assertions.assertArrayEquals(expectation.trace.map { it.fqName }.toTypedArray(), foundTrace.map { it.fgName }.toTypedArray())
         }
+    }
+
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(object : DefaultLightProjectDescriptor() {
+            override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
+                super.configureModule(module, model, contentEntry)
+                MavenDependencyUtil.addFromMaven(model, "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+            }
+        })
     }
 
     data class Trace(val fqName: String, val file: String, val offset: Int = -1) {

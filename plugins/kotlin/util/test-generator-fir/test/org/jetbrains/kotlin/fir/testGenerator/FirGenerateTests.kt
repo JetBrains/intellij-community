@@ -255,7 +255,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("compiler-plugins/parcelize/tests/k2", testDataPath = "../testData", category = QUICKFIXES) {
-        testClass<AbstractParcelizeK2QuickFixTest> {
+        testClass<AbstractParcelizeK2QuickFixTest>(junit5 = Junit5Suite()) {
             model("quickfix", pattern = Patterns.forRegex("^([\\w\\-_]+)\\.kt$"))
         }
     }

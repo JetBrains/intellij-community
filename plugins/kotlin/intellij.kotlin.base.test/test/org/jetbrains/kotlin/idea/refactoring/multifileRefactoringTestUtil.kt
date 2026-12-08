@@ -86,7 +86,7 @@ fun doMultifileRefactoringTest(
 }
 
 /** Loads the children of [file] recursively, and refreshes [file] and its children synchronously. */
-internal fun refreshRecursively(file: VirtualFile) {
+fun refreshRecursively(file: VirtualFile) {
     VfsUtilCore.visitChildrenRecursively(file, object : VirtualFileVisitor<Void>() {
         override fun visitFile(file: VirtualFile): Boolean {
             file.children

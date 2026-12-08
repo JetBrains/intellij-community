@@ -1,30 +1,41 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.inspections
 
-import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.fir.K2DirectiveBasedActionUtils
-import org.jetbrains.kotlin.idea.quickfix.AbstractQuickFixTest
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.quickfix.KotlinQuickFixTester
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
-import java.io.File
+import org.junit.jupiter.api.AfterEach
 
-abstract class AbstractK2SharedQuickFixTest : AbstractQuickFixTest() {
+/**
+ * Runs the quick fix tests of [KotlinQuickFixTester] that K1 and K2 share. Only the errors after the fix are checked with K2.
+ */
+abstract class AbstractK2SharedQuickFixTest {
+    private val fixture by kotlinLightCodeInsightFixture(
+        projectFixture,
+        descriptorForMainFile = { KotlinQuickFixTester.quickFixProjectDescriptor(it, DESCRIPTOR) },
+    )
 
-    override fun checkForErrorsAfter(mainFile: File, ktFile: KtFile, fileText: String) {
-        K2DirectiveBasedActionUtils.checkForErrorsAfter(mainFile, ktFile, fileText)
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        val tester = KotlinQuickFixTester(fixture, checkForErrorsAfter = K2DirectiveBasedActionUtils::checkForErrorsAfter)
+        KotlinTestUtils.runTest({ tester.doTest(it) }, javaClass, testDataFilePath)
     }
 
-    override fun getDefaultProjectDescriptor(): KotlinLightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    @AfterEach
+    fun invalidateK2Caches() {
+        runInEdtAndWait { fixture.project.invalidateCaches() }
     }
 
-    override fun tearDown() {
-        runAll(
-            { runInEdtAndWait { project.invalidateCaches() } },
-            { super.tearDown() },
-        )
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

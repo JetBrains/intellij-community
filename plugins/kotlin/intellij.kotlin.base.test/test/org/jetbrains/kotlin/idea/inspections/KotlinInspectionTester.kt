@@ -1,12 +1,16 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.inspections
 
 import com.intellij.codeInspection.ex.EntryPointsManagerBase
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.fileTypes.FileTypeManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.psi.PsiFile
-import com.intellij.testFramework.TestLoggerFactory
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import org.jdom.Document
 import org.jdom.input.SAXBuilder
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
@@ -14,69 +18,50 @@ import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.base.test.configureCodeStyleAndRun
 import org.jetbrains.kotlin.idea.base.test.formatter.FormatSettingsUtil
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TestFixtureExtension
 import org.jetbrains.kotlin.idea.test.configureRegistryAndRun
-import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.plugins.groovy.GroovyFileType
-import org.junit.runner.Description
 import java.io.File
 
-abstract class AbstractInspectionTest : KotlinLightCodeInsightFixtureTestCase() {
-    companion object {
-        const val ENTRY_POINT_ANNOTATION = "test.anno.EntryPoint"
-    }
-
-    override fun setUp() {
-        try {
-            super.setUp()
-            EntryPointsManagerBase.getInstance(project).ADDITIONAL_ANNOTATIONS.add(ENTRY_POINT_ANNOTATION)
-            registerGradlePlugin()
-        } catch (e: Throwable) {
-            TestLoggerFactory.logTestFailure(e)
-            TestLoggerFactory.onTestFinished(false, Description.createTestDescription(javaClass, name))
-            throw e
-        }
-    }
-
-    protected open fun registerGradlePlugin() {
-        runWriteAction { FileTypeManager.getInstance().associateExtension(GroovyFileType.GROOVY_FILE_TYPE, "gradle") }
-    }
-
-    override fun tearDown() {
-        runAll(
-            {
-                EntryPointsManagerBase.getInstance(project).ADDITIONAL_ANNOTATIONS.remove(ENTRY_POINT_ANNOTATION)
-            },
-            { super.tearDown() }
-        )
-    }
-
-    protected open fun configExtra(psiFiles: List<PsiFile>, options: String) {
-
-    }
-
-    protected open fun processKotlinScriptIfNeeded(psiFile: PsiFile) {}
-
-    protected open val forceUsePackageFolder: Boolean = false //workaround for IDEA-176033
-
-    protected open fun inspectionClassDirective(): String = "// INSPECTION_CLASS: "
-
-    protected open fun doTest(path: String) {
+/**
+ * Runs a global inspection test on [fixture].
+ *
+ * The options file of a test names the inspection class with [inspectionClassDirective]. Its directory holds `expected.xml`,
+ * and the parent directory holds the source files. The `.after` files of the `inspectionData` directory hold the results of the fixes.
+ *
+ * The parameters configure the test:
+ * - With [forceUsePackageFolder], a Kotlin file goes to the directory of its package (a workaround for IDEA-176033).
+ * - [configExtra] gets the source files and the options text before the inspection runs. It runs on the EDT.
+ * - [processKotlinScriptIfNeeded] gets each source file after the configuration.
+ *
+ * Call [addEntryPointAnnotation] before each test and [removeEntryPointAnnotation] after it.
+ */
+class KotlinInspectionTester(
+    private val fixture: JavaCodeInsightTestFixture,
+    private val forceUsePackageFolder: Boolean = false,
+    private val inspectionClassDirective: String = "// INSPECTION_CLASS: ",
+    private val configExtra: (psiFiles: List<PsiFile>, options: String) -> Unit = { _, _ -> },
+    private val processKotlinScriptIfNeeded: (psiFile: PsiFile) -> Unit = {},
+) {
+    /**
+     * Runs the test of the options file [path].
+     */
+    fun doTest(path: String) {
+        val project = fixture.project
         val optionsFile = File(path)
         val options = FileUtil.loadFile(optionsFile, true)
 
         val inspectionClass = Class.forName(
-            InTextDirectivesUtils.findStringWithPrefixes(options, inspectionClassDirective())
-                ?: error("Not found line with directive ${inspectionClassDirective()}")
+            InTextDirectivesUtils.findStringWithPrefixes(options, inspectionClassDirective)
+                ?: error("Not found line with directive $inspectionClassDirective")
         )
 
         val fixtureClasses = InTextDirectivesUtils.findListWithPrefixes(options, "// FIXTURE_CLASS: ")
 
-        withCustomCompilerOptions(options, project, module) {
+        withCustomCompilerOptions(options, project, fixture.module) {
             val inspectionsTestDir = optionsFile.parentFile!!
             val srcDir = inspectionsTestDir.parentFile!!
 
@@ -87,7 +72,7 @@ abstract class AbstractInspectionTest : KotlinLightCodeInsightFixtureTestCase() 
                 null
             }
 
-            with(myFixture) {
+            with(fixture) {
                 testDataPath = srcDir.path
 
                 val afterFiles = srcDir.listFiles { it -> it.name == "inspectionData" }
@@ -144,35 +129,64 @@ abstract class AbstractInspectionTest : KotlinLightCodeInsightFixtureTestCase() 
                 ) {
                     configureRegistryAndRun(project, options) {
                         try {
-                            fixtureClasses.forEach { TestFixtureExtension.loadFixture(it, myFixture.module) }
+                            runInEdtAndWait {
+                                fixtureClasses.forEach { TestFixtureExtension.loadFixture(it, fixture.module) }
+                            }
 
-                            configExtra(psiFiles, options)
+                            val presentation = runInEdtAndGet {
+                                configExtra(psiFiles, options)
 
-                            val presentation = runInspection(
-                                inspectionClass, project,
-                                settings = settingsElement,
-                                files = psiFiles.map { it.virtualFile!! }, withTestDir = inspectionsTestDir.path,
-                            )
+                                runInspection(
+                                    inspectionClass, project,
+                                    settings = settingsElement,
+                                    files = psiFiles.map { it.virtualFile!! }, withTestDir = inspectionsTestDir.path,
+                                )
+                            }
 
                             if (afterFiles.isNotEmpty()) {
-                                presentation.problemDescriptors.forEach { problem ->
-                                    problem.fixes?.forEach { quickFix ->
-                                        project.executeWriteCommand(quickFix.name, quickFix.familyName) {
-                                            quickFix.applyFix(project, problem)
+                                runInEdtAndWait {
+                                    presentation.problemDescriptors.forEach { problem ->
+                                        problem.fixes?.forEach { quickFix ->
+                                            project.executeWriteCommand(quickFix.name, quickFix.familyName) {
+                                                quickFix.applyFix(project, problem)
+                                            }
                                         }
                                     }
                                 }
 
                                 for (filePath in afterFiles) {
                                     val kotlinFile = psiFiles.first { filePath.name == it.name + ".after" }
-                                    KotlinTestUtils.assertEqualsToFile(filePath, kotlinFile.text)
+                                    KotlinTestUtils.assertEqualsToFile(filePath, runReadAction { kotlinFile.text })
                                 }
                             }
                         } finally {
-                            fixtureClasses.forEach { TestFixtureExtension.unloadFixture(it) }
+                            runInEdtAndWait {
+                                fixtureClasses.forEach { TestFixtureExtension.unloadFixture(it) }
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    companion object {
+        const val ENTRY_POINT_ANNOTATION: String = "test.anno.EntryPoint"
+
+        /** Adds [ENTRY_POINT_ANNOTATION] to the entry point annotations of [project]. */
+        fun addEntryPointAnnotation(project: Project) {
+            EntryPointsManagerBase.getInstance(project).ADDITIONAL_ANNOTATIONS.add(ENTRY_POINT_ANNOTATION)
+        }
+
+        /** Removes [ENTRY_POINT_ANNOTATION] from the entry point annotations of [project]. */
+        fun removeEntryPointAnnotation(project: Project) {
+            EntryPointsManagerBase.getInstance(project).ADDITIONAL_ANNOTATIONS.remove(ENTRY_POINT_ANNOTATION)
+        }
+
+        /** Associates the `gradle` extension with the Groovy file type. The association stays after the test. */
+        fun registerGradlePlugin() {
+            runInEdtAndWait {
+                runWriteAction { FileTypeManager.getInstance().associateExtension(GroovyFileType.GROOVY_FILE_TYPE, "gradle") }
             }
         }
     }

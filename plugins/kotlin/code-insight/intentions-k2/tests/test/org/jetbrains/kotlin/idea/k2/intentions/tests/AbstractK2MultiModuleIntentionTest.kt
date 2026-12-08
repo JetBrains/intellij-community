@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.idea.base.test.KotlinTestHelpers
 import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
 import org.jetbrains.kotlin.idea.fir.K2DirectiveBasedActionUtils
 import org.jetbrains.kotlin.idea.multiplatform.setupMppProjectFromDirStructure
-import org.jetbrains.kotlin.idea.quickfix.AbstractQuickFixMultiFileTest
+import org.jetbrains.kotlin.idea.quickfix.doQuickFixAction
 import org.jetbrains.kotlin.idea.search.ExpectActualUtils
 import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
@@ -91,7 +91,7 @@ abstract class AbstractK2MultiModuleIntentionTest : AbstractMultiModuleTest() {
                 ExpectActualUtils.testLog = StringBuilder()
                 val log = try {
 
-                    AbstractQuickFixMultiFileTest.doAction(
+                    doQuickFixAction(
                         mainFile,
                         text,
                         file,

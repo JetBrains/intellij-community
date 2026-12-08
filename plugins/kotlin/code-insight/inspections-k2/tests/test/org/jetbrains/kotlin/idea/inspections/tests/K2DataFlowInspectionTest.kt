@@ -1,19 +1,46 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.inspections.tests
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.base.test.TestRoot
 import org.jetbrains.kotlin.idea.codeInsight.inspections.dfa.KotlinConstantConditionsInspection
+import org.jetbrains.kotlin.idea.inspections.KotlinInspectionTester
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.test.TestMetadata
+import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
+@TestApplication
 @TestRoot("idea/tests")
 @TestMetadata("testData/inspections/dfa")
-class K2DataFlowInspectionTest : AbstractK2InspectionTest() {
-    fun testAlwaysZero() = doTest()
+class K2DataFlowInspectionTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, defaultDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+
+    @BeforeEach
+    fun addEntryPointAnnotation() {
+        KotlinInspectionTester.addEntryPointAnnotation(fixture.project)
+    }
+
+    @AfterEach
+    fun invalidateK2CachesAndRemoveEntryPointAnnotation() {
+        runInEdtAndWait { fixture.project.invalidateCaches() }
+        KotlinInspectionTester.removeEntryPointAnnotation(fixture.project)
+    }
+
+    @Test
+    fun testAlwaysZero(): Unit = doTest()
+    @Test
     @Suppress("ClassExplicitlyAnnotation")
     fun testAnnotationInJava() {
-        myFixture.addClass("""
+        fixture.addClass("""
             import java.lang.annotation.Annotation;
 
             @interface Storage {}
@@ -27,77 +54,139 @@ class K2DataFlowInspectionTest : AbstractK2InspectionTest() {
         """.trimIndent())
         doTest()
     }
-    fun testAnyType() = doTest()
-    fun testArrays() = doTest()
-    fun testAssertApply() = doTest()
-    fun testBoolean() = doTest()
-    fun testBooleanConst() = doTest()
-    fun testBooleanConstFlag() = doTest()
-    fun testBoxedInt() = doTest()
-    fun testBrokenCodeK2() = doTest()
-    fun testCallWithSideEffect() = doTest()
-    fun testCastArray() = doTest()
-    fun testCastGenericMethodReturn() = doTest()
-    fun testCharExtension() = doTest()
-    fun testClassRef() = doTest()
-    fun testCollectionConstructors() = doTest()
-    fun testCompareInLoop() = doTest()
-    fun testComparison() = doTest()
-    fun testComparisonNoValues() = doTest(false)
-    fun testConstantDivisionByZero() = doTest()
-    fun testConstantWithDifferentType() = doTest()
-    fun testContextParameter() = doTest()
-    fun testContractForNumber() = doTest()
-    fun testCustomObjectComparisonK2() = doTest()
-    fun testCustomOperator() = doTest()
-    fun testDestructuringInLoop() = doTest()
-    fun testDoubleComparison() = doTest()
-    fun testEnumComparison() = doTest()
-    fun testEnumOrdinal() = doTest()
-    fun testExclamationK2() = doTest()
-    fun testExtensionImplicitThis() = doTest()
-    fun testFieldAliasing() = doTest()
-    fun testForLoop() = doTest()
-    fun testGenericAgainstNumber() = doTest()
-    fun testGenericIntersectionWithPrimitive() = doTest()
-    fun testInRange() = doTest()
-    fun testInIterable() = doTest()
-    fun testIncompleteCode1K2() = doTest()
-    fun testInlineClass() = doTest()
-    fun testInlineLambda() = doTest()
-    fun testInlineLambdaParameterNonLocalReturn() = doTest()
-    fun testInlineStandardCalls() = doTest()
-    fun testIndices() = doTest()
-    fun testErrorTypes() = doTest()
+    @Test
+    fun testAnyType(): Unit = doTest()
+    @Test
+    fun testArrays(): Unit = doTest()
+    @Test
+    fun testAssertApply(): Unit = doTest()
+    @Test
+    fun testBoolean(): Unit = doTest()
+    @Test
+    fun testBooleanConst(): Unit = doTest()
+    @Test
+    fun testBooleanConstFlag(): Unit = doTest()
+    @Test
+    fun testBoxedInt(): Unit = doTest()
+    @Test
+    fun testBrokenCodeK2(): Unit = doTest()
+    @Test
+    fun testCallWithSideEffect(): Unit = doTest()
+    @Test
+    fun testCastArray(): Unit = doTest()
+    @Test
+    fun testCastGenericMethodReturn(): Unit = doTest()
+    @Test
+    fun testCharExtension(): Unit = doTest()
+    @Test
+    fun testClassRef(): Unit = doTest()
+    @Test
+    fun testCollectionConstructors(): Unit = doTest()
+    @Test
+    fun testCompareInLoop(): Unit = doTest()
+    @Test
+    fun testComparison(): Unit = doTest()
+    @Test
+    fun testComparisonNoValues(): Unit = doTest(false)
+    @Test
+    fun testConstantDivisionByZero(): Unit = doTest()
+    @Test
+    fun testConstantWithDifferentType(): Unit = doTest()
+    @Test
+    fun testContextParameter(): Unit = doTest()
+    @Test
+    fun testContractForNumber(): Unit = doTest()
+    @Test
+    fun testCustomObjectComparisonK2(): Unit = doTest()
+    @Test
+    fun testCustomOperator(): Unit = doTest()
+    @Test
+    fun testDestructuringInLoop(): Unit = doTest()
+    @Test
+    fun testDoubleComparison(): Unit = doTest()
+    @Test
+    fun testEnumComparison(): Unit = doTest()
+    @Test
+    fun testEnumOrdinal(): Unit = doTest()
+    @Test
+    fun testExclamationK2(): Unit = doTest()
+    @Test
+    fun testExtensionImplicitThis(): Unit = doTest()
+    @Test
+    fun testFieldAliasing(): Unit = doTest()
+    @Test
+    fun testForLoop(): Unit = doTest()
+    @Test
+    fun testGenericAgainstNumber(): Unit = doTest()
+    @Test
+    fun testGenericIntersectionWithPrimitive(): Unit = doTest()
+    @Test
+    fun testInRange(): Unit = doTest()
+    @Test
+    fun testInIterable(): Unit = doTest()
+    @Test
+    fun testIncompleteCode1K2(): Unit = doTest()
+    @Test
+    fun testInlineClass(): Unit = doTest()
+    @Test
+    fun testInlineLambda(): Unit = doTest()
+    @Test
+    fun testInlineLambdaParameterNonLocalReturn(): Unit = doTest()
+    @Test
+    fun testInlineStandardCalls(): Unit = doTest()
+    @Test
+    fun testIndices(): Unit = doTest()
+    @Test
+    fun testErrorTypes(): Unit = doTest()
+    @Test
     fun testJavaFields() {
-        myFixture.addClass("""
+        fixture.addClass("""
             public class Point {
                 public int x, y;
             }""".trimIndent()
         )
         doTest()
     }
-    fun testJavaMethods() = doTest()
-    fun testJavaConstant() = doTest()
-    fun testJavaTypeK2() = doTest()
-    fun testJavaClassGetSimpleName() = doTest()
-    fun testLambda() = doTest()
-    fun testLanguageConstructs() = doTest()
-    fun testLastIndex() = doTest()
-    fun testLetNonLocalReturn() = doTest()
-    fun testList() = doTest()
-    fun testListApply() = doTest()
-    fun testLocalFunctionDeconstruction() = doTest()
-    fun testMapEmpty() = doTest()
-    fun testMath() = doTest()
-    fun testMembers() = doTest()
-    fun testNestedLoopLabel() = doTest()
-    fun testNestedThis() = doTest()
-    fun testNothingType() = doTest()
-    fun testNullableBooleanWrapper() = doTest()
+    @Test
+    fun testJavaMethods(): Unit = doTest()
+    @Test
+    fun testJavaConstant(): Unit = doTest()
+    @Test
+    fun testJavaTypeK2(): Unit = doTest()
+    @Test
+    fun testJavaClassGetSimpleName(): Unit = doTest()
+    @Test
+    fun testLambda(): Unit = doTest()
+    @Test
+    fun testLanguageConstructs(): Unit = doTest()
+    @Test
+    fun testLastIndex(): Unit = doTest()
+    @Test
+    fun testLetNonLocalReturn(): Unit = doTest()
+    @Test
+    fun testList(): Unit = doTest()
+    @Test
+    fun testListApply(): Unit = doTest()
+    @Test
+    fun testLocalFunctionDeconstruction(): Unit = doTest()
+    @Test
+    fun testMapEmpty(): Unit = doTest()
+    @Test
+    fun testMath(): Unit = doTest()
+    @Test
+    fun testMembers(): Unit = doTest()
+    @Test
+    fun testNestedLoopLabel(): Unit = doTest()
+    @Test
+    fun testNestedThis(): Unit = doTest()
+    @Test
+    fun testNothingType(): Unit = doTest()
+    @Test
+    fun testNullableBooleanWrapper(): Unit = doTest()
+    @Test
     fun testPlatformType() {
         // KTIJ-22430
-        myFixture.addClass("""
+        fixture.addClass("""
             public class SomeJavaUtil {
                 public static Boolean b() {
                     return false;
@@ -106,45 +195,79 @@ class K2DataFlowInspectionTest : AbstractK2InspectionTest() {
         )
         doTest()
     }
-    fun testPrimitiveAndNullK2() = doTest()
-    fun testPrimitiveBound() = doTest()
-    fun testProperty() = doTest()
-    fun testQualifierK2() = doTest()
-    fun testRangeAnnotation() = doTest()
-    fun testReifiedGenericK2() = doTest()
-    fun testReifiedGenericContractK2() = doTest()
-    fun testReturnContractK2() = doTest()
-    fun testSingleton() = doTest()
-    fun testSmartCastConflictK2() = doTest()
-    fun testSmartCastExtensionCondition() = doTest()
-    fun testSmartCastWhenK2() = doTest()
-    fun testStaticAnalysisVsHumanBrain() = doTest()
-    fun testStringComparison() = doTest()
-    fun testStringTemplate() = doTest()
-    fun testStrings() = doTest()
-    fun testSuppressionsK2() = doTest()
-    fun testTopLevelDeclaration() = doTest()
-    fun testTryCatch() = doTest()
-    fun testTryCatchReturnValue() = doTest()
-    fun testTryCatchInsideFinally() = doTest()
-    fun testTryFinally() = doTest()
-    fun testTypeCastK2() = doTest()
-    fun testTypeTestK2() = doTest()
-    fun testUInt() = doTest()
-    fun testUsefulNullK2() = doTest()
-    fun testWhenToDo() = doTest()
-    fun testWhenK2() = doTest()
-    fun testWhenInLambdaK2() = doTest()
-    fun testWhenIsObject() = doTest()
-    fun testWhenGuarded() = doTest()
-    fun testWhenGuardedElse() = doTest()
-    fun testWhenImpliesSmartCast() = doTest()
-    fun testWhileLoop() = doTest()
+    @Test
+    fun testPrimitiveAndNullK2(): Unit = doTest()
+    @Test
+    fun testPrimitiveBound(): Unit = doTest()
+    @Test
+    fun testProperty(): Unit = doTest()
+    @Test
+    fun testQualifierK2(): Unit = doTest()
+    @Test
+    fun testRangeAnnotation(): Unit = doTest()
+    @Test
+    fun testReifiedGenericK2(): Unit = doTest()
+    @Test
+    fun testReifiedGenericContractK2(): Unit = doTest()
+    @Test
+    fun testReturnContractK2(): Unit = doTest()
+    @Test
+    fun testSingleton(): Unit = doTest()
+    @Test
+    fun testSmartCastConflictK2(): Unit = doTest()
+    @Test
+    fun testSmartCastExtensionCondition(): Unit = doTest()
+    @Test
+    fun testSmartCastWhenK2(): Unit = doTest()
+    @Test
+    fun testStaticAnalysisVsHumanBrain(): Unit = doTest()
+    @Test
+    fun testStringComparison(): Unit = doTest()
+    @Test
+    fun testStringTemplate(): Unit = doTest()
+    @Test
+    fun testStrings(): Unit = doTest()
+    @Test
+    fun testSuppressionsK2(): Unit = doTest()
+    @Test
+    fun testTopLevelDeclaration(): Unit = doTest()
+    @Test
+    fun testTryCatch(): Unit = doTest()
+    @Test
+    fun testTryCatchReturnValue(): Unit = doTest()
+    @Test
+    fun testTryCatchInsideFinally(): Unit = doTest()
+    @Test
+    fun testTryFinally(): Unit = doTest()
+    @Test
+    fun testTypeCastK2(): Unit = doTest()
+    @Test
+    fun testTypeTestK2(): Unit = doTest()
+    @Test
+    fun testUInt(): Unit = doTest()
+    @Test
+    fun testUsefulNullK2(): Unit = doTest()
+    @Test
+    fun testWhenToDo(): Unit = doTest()
+    @Test
+    fun testWhenK2(): Unit = doTest()
+    @Test
+    fun testWhenInLambdaK2(): Unit = doTest()
+    @Test
+    fun testWhenIsObject(): Unit = doTest()
+    @Test
+    fun testWhenGuarded(): Unit = doTest()
+    @Test
+    fun testWhenGuardedElse(): Unit = doTest()
+    @Test
+    fun testWhenImpliesSmartCast(): Unit = doTest()
+    @Test
+    fun testWhileLoop(): Unit = doTest()
 
-    fun doTest(warnOnConstantRefs: Boolean = true) {
-        val fileName = "${getTestName(false)}.kt"
-        (myFixture as CodeInsightTestFixtureImpl).setVirtualFileFilter { vFile ->
-            if (vFile == file.virtualFile) return@setVirtualFileFilter false
+    private fun doTest(warnOnConstantRefs: Boolean = true) {
+        val fileName = "${fixture.getTestName(false)}.kt"
+        (fixture as CodeInsightTestFixtureImpl).setVirtualFileFilter { vFile ->
+            if (vFile == fixture.file.virtualFile) return@setVirtualFileFilter false
             // LightClassUtil.toLightMethods triggers loading of some annotation classes from Kotlin standard library, including
             // kotlin.SinceKotlin, or kotlin.annotation.Target.
             // It goes through it.navigationElement inside org.jetbrains.kotlin.asJava.LightClassUtil.getPsiMethodWrappers
@@ -157,10 +280,14 @@ class K2DataFlowInspectionTest : AbstractK2InspectionTest() {
             } }
             !fromLightClassUtil
         }
-        myFixture.configureByFile(fileName)
-        withCustomCompilerOptions(file.text, project, module) {
-            myFixture.enableInspections(KotlinConstantConditionsInspection().also { it.warnOnConstantRefs = warnOnConstantRefs })
-            myFixture.testHighlighting(true, false, true, fileName)
+        fixture.configureByFile(fileName)
+        withCustomCompilerOptions(runReadAction { fixture.file.text }, fixture.project, fixture.module) {
+            fixture.enableInspections(KotlinConstantConditionsInspection().also { it.warnOnConstantRefs = warnOnConstantRefs })
+            fixture.testHighlighting(true, false, true, fileName)
         }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
     }
 }
