@@ -459,6 +459,12 @@ public final class LocalRefUseInfo {
           registerImportStatement(potentialImport);
         }
       }
+      if (refElement instanceof PsiClass && ref instanceof PsiReferenceExpression refExpression &&
+          !IncompleteModelUtil.canBeClassReference(refExpression)) {
+        for (PsiImportStatementBase potentialImport : IncompleteModelUtil.getPotentialImports(refExpression)) {
+          registerImportStatement(potentialImport);
+        }
+      }
     }
 
     @Override

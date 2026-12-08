@@ -634,6 +634,11 @@ public class OptimizeImportsTest {
   }
 
   @Test
+  public void testOptimizeImportNotOnTheFlyInvalidStaticImportResolveToClassNoIntention() {
+    checkOptimizeImportNoIntention();
+  }
+
+  @Test
   public void testOptimizeImportNotOnTheFlyInvalidImportOnDemand() {
     checkOptimizeImport();
   }
