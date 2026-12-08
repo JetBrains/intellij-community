@@ -1,4 +1,5 @@
 // "Replace '===' with '=='" "true"
+// PRIORITY: HIGH
 // COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
 // K2_ERROR: FORBIDDEN_IDENTITY_EQUALS
 

@@ -1,4 +1,5 @@
 // "Replace '===' with '=='" "true"
+// PRIORITY: HIGH
 // WITH_STDLIB
 // K2_ERROR: FORBIDDEN_IDENTITY_EQUALS
 

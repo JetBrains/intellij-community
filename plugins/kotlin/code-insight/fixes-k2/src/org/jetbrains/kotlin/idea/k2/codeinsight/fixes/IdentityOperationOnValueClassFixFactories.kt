@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.codeinsight.fixes
 
+import com.intellij.codeInsight.intention.PriorityAction
 import com.intellij.codeInspection.util.IntentionFamilyName
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModPsiUpdater
@@ -145,6 +146,7 @@ internal object IdentityOperationOnValueClassFixFactories {
 
         override fun getActionPresentation(context: ActionContext, element: KtBinaryExpression): Presentation =
             Presentation.of(KotlinBundle.message("replace.0.with.1", element.operationReference.text, equalityOperator))
+                .withPriority(PriorityAction.Priority.HIGH)
 
         override fun invoke(context: ActionContext, element: KtBinaryExpression, updater: ModPsiUpdater) {
             element.operationReference.replace(KtPsiFactory(element.project).createOperationName(equalityOperator))

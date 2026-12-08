@@ -1,4 +1,5 @@
 // "Replace '!==' with '!='" "true"
+// PRIORITY: HIGH
 // K2_ERROR: FORBIDDEN_IDENTITY_EQUALS
 
 @JvmInline
