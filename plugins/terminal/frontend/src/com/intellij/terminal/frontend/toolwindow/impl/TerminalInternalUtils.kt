@@ -151,9 +151,15 @@ internal fun ContentManager.getTerminalTabs(): List<TerminalToolWindowTab> {
 internal fun getTerminalCurrentDirectory(content: Content): String? {
   val tab = content.getTerminalTab()
   if (tab != null) {
-    return tab.view.workingDirectoryFlow.value?.pathString ?: tab.processOptions.workingDirectory
+    return getTerminalCurrentDirectory(tab)
   }
   return content.getPendingTerminalTab()?.workingDirectory
+}
+
+/** The directory of the running process of [tab], else its requested directory. */
+@RequiresEdt
+internal fun getTerminalCurrentDirectory(tab: TerminalToolWindowTab): String? {
+  return tab.view.workingDirectoryFlow.value?.pathString ?: tab.processOptions.workingDirectory
 }
 
 /**

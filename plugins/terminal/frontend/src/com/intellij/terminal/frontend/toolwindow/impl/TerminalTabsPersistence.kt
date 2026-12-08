@@ -34,7 +34,6 @@ import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessi
 import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
 import org.jetbrains.plugins.terminal.settings.impl.TerminalTabsStorage
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
-import kotlin.io.path.pathString
 import kotlin.time.Duration.Companion.milliseconds
 
 private val LOG = fileLogger()
@@ -95,15 +94,12 @@ private fun Content.computePersistedTabOrNull(): TerminalSessionPersistedTab? {
 internal fun computePersistedTab(tab: TerminalToolWindowTab): TerminalSessionPersistedTab {
   val title = tab.view.title
   val requestedProcessOptions = tab.processOptions
-  val processCurDirectory = tab.view.workingDirectoryFlow.value
-  // Prefer current directory of the running process
-  val workingDirectory = processCurDirectory?.pathString ?: requestedProcessOptions.workingDirectory
 
   return TerminalSessionPersistedTab(
     name = title.userDefinedTitle ?: title.defaultTitle,
     isUserDefinedName = title.userDefinedTitle != null,
     shellCommand = requestedProcessOptions.shellCommand,
-    workingDirectory = workingDirectory,
+    workingDirectory = getTerminalCurrentDirectory(tab),
     envVariables = requestedProcessOptions.envVariables,
     processType = requestedProcessOptions.processType,
     persistentSessionId = requestedProcessOptions.persistentSessionId?.uid,
