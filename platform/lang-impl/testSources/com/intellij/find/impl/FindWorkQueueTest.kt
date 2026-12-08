@@ -203,6 +203,33 @@ class FindWorkQueueTest {
   // failures
 
   @Test
+  fun `a ProcessCanceledException after the project is disposed ends the search instead of a retry`() {
+    val disposed = AtomicBoolean()
+    val runs = AtomicInteger()
+    val indicator = ProgressIndicatorBase()
+    val queue = FindWorkQueue(indicator, 1, isObsolete = { disposed.get() }) {
+      disposed.set(true)
+      // a bound for the run without the check: the cancel of the search indicator ends the retries
+      if (runs.incrementAndGet() >= 1000) indicator.cancel()
+      throw ProcessCanceledException()
+    }
+
+    val abort = timeoutRunBlocking(30.seconds) {
+      try {
+        queue.run { queue.phase { queue.offer(item("b")) } }
+        null
+      }
+      catch (e: FindAbort) {
+        e
+      }
+    }
+
+    assertThat(abort).describedAs("the abort of the search").isNotNull()
+    assertThat(abort?.unwrap()).isInstanceOf(ProcessCanceledException::class.java)
+    assertThat(runs.get()).describedAs("runs of the item").isEqualTo(1)
+  }
+
+  @Test
   fun `a plain CancellationException of an item fails the search and keeps its type`() {
     val thrown = CancellationException("plain")
     assertThat(workerFailure(thrown)).isSameAs(thrown)

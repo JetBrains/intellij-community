@@ -165,6 +165,8 @@ internal class FindWorkQueue(
   private val workerCount: Int,
   /** How long a batch takes more ready items; a test passes a long one, so that the batches do not depend on timing. */
   private val batchBudgetNs: Long = BATCH_BUDGET_NS,
+  /** True once the project of the search is disposed; a [ProcessCanceledException] then ends the search instead of a retry. */
+  private val isObsolete: () -> Boolean = { false },
   private val processItem: (WorkItem) -> Boolean,
 ) {
   /** True after [processItem] returned false; the later phases do not run. */
@@ -399,7 +401,12 @@ internal class FindSearchRun(
   private val indicator: ProgressIndicator,
   private val searchStartedAtNs: Long,
 ) : ScopeWalker.Sink {
-  private val queue = FindWorkQueue(indicator, UnindexedFilesUpdater.getNumberOfScanningThreads(), processItem = ::processItem)
+  private val queue = FindWorkQueue(
+    indicator,
+    UnindexedFilesUpdater.getNumberOfScanningThreads(),
+    isObsolete = project::isDisposed,
+    processItem = ::processItem,
+  )
 
   //progress fraction = scanned / queued candidates; striped counters, as they are read only every 100 ms:
   private val queuedCandidates = LongAdder()
