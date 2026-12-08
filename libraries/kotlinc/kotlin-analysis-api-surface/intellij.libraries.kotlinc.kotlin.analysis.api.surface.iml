@@ -24,20 +24,13 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="kotlinc.kotlin-analysis-api-surface" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-surface:2.5.20-dev-7429">
-          <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-surface/2.5.20-dev-7429/kotlin-analysis-api-surface-2.5.20-dev-7429.jar">
-              <sha256sum>184234517af49922607793bf29536274a43bd0cef6ec9d836fe78cf434a7b0c7</sha256sum>
-            </artifact>
-          </verification>
-        </properties>
+      <library name="kotlinc.kotlin-analysis-api-surface">
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-surface/2.5.20-dev-7429/kotlin-analysis-api-surface-2.5.20-dev-7429.jar!/" />
+          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-surface/2.5.255-dev-255/kotlin-analysis-api-surface-2.5.255-dev-255.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-surface/2.5.20-dev-7429/kotlin-analysis-api-surface-2.5.20-dev-7429-sources.jar!/" />
+          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-surface/2.5.255-dev-255/kotlin-analysis-api-surface-2.5.255-dev-255-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

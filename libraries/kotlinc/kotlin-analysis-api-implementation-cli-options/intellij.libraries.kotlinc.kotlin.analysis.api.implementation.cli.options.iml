@@ -24,20 +24,13 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="kotlinc.kotlin-analysis-api-implementation-cli-options" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-implementation-cli-options:2.5.20-dev-7429">
-          <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-implementation-cli-options/2.5.20-dev-7429/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-7429.jar">
-              <sha256sum>f91c67e10f10da56aadc59db79df5718d32da74719a69918e70eebb24a461e84</sha256sum>
-            </artifact>
-          </verification>
-        </properties>
+      <library name="kotlinc.kotlin-analysis-api-implementation-cli-options">
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-implementation-cli-options/2.5.20-dev-7429/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-7429.jar!/" />
+          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-implementation-cli-options/2.5.255-dev-255/kotlin-analysis-api-implementation-cli-options-2.5.255-dev-255.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-implementation-cli-options/2.5.20-dev-7429/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-7429-sources.jar!/" />
+          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-implementation-cli-options/2.5.255-dev-255/kotlin-analysis-api-implementation-cli-options-2.5.255-dev-255-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
