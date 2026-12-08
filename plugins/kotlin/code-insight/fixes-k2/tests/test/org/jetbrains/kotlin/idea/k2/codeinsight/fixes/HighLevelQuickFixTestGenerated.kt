@@ -20632,6 +20632,36 @@ abstract class HighLevelQuickFixTestGenerated {
                 }
 
                 @Test
+                @TestMetadata("lambdaInTwoReturnsSameType.kt")
+                fun testLambdaInTwoReturnsSameType() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaInTwoReturnsSameType.kt")
+                }
+
+                @Test
+                @TestMetadata("lambdaInTwoReturnsSameTypeCaretOnFirst.kt")
+                fun testLambdaInTwoReturnsSameTypeCaretOnFirst() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaInTwoReturnsSameTypeCaretOnFirst.kt")
+                }
+
+                @Test
+                @TestMetadata("lambdaWithLabeledReturnInOneOfReturns.kt")
+                fun testLambdaWithLabeledReturnInOneOfReturns() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaWithLabeledReturnInOneOfReturns.kt")
+                }
+
+                @Test
+                @TestMetadata("lambdaWithNullInOneOfReturns.kt")
+                fun testLambdaWithNullInOneOfReturns() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaWithNullInOneOfReturns.kt")
+                }
+
+                @Test
+                @TestMetadata("lambdaWithParameterInTwoReturns.kt")
+                fun testLambdaWithParameterInTwoReturns() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaWithParameterInTwoReturns.kt")
+                }
+
+                @Test
                 @TestMetadata("literalPropertyWithGetter.kt")
                 fun testLiteralPropertyWithGetter() {
                     runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/literalPropertyWithGetter.kt")
@@ -20695,6 +20725,12 @@ abstract class HighLevelQuickFixTestGenerated {
                 @TestMetadata("propertyGetterInitializerTypeMismatch.kt")
                 fun testPropertyGetterInitializerTypeMismatch() {
                     runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/propertyGetterInitializerTypeMismatch.kt")
+                }
+
+                @Test
+                @TestMetadata("propertyGetterLambdaInTwoReturns.kt")
+                fun testPropertyGetterLambdaInTwoReturns() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/propertyGetterLambdaInTwoReturns.kt")
                 }
 
                 @Test

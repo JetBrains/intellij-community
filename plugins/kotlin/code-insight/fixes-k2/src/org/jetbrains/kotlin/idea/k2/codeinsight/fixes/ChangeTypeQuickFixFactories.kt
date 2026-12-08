@@ -181,7 +181,8 @@ internal object ChangeTypeQuickFixFactories {
         val returnTypes = buildList {
             addAll(returnedExpressions.mapNotNull { returnExpr ->
                 val propertyInitializerType = property?.getPropertyInitializerType()
-                (propertyInitializerType ?: returnExpr.expressionType)?.let { getActualType(it, this@returnTypeWithCandidate) }
+                val ownType = propertyInitializerType ?: (returnExpr as? KtLambdaExpression)?.typeWithOwnReturnType()
+                (ownType ?: returnExpr.expressionType)?.let { getActualType(it, this@returnTypeWithCandidate) }
                     ?.takeUnless { it is KaErrorType }
             })
             if (candidateType.classId != KaStandardTypeClassIds.UNIT) {
@@ -189,6 +190,26 @@ internal object ChangeTypeQuickFixFactories {
             }
         }.distinct()
         return if (returnTypes.isNotEmpty()) returnTypes.commonSupertype else candidateType
+    }
+
+    /**
+     * The function type of this lambda with the return type that its body has, not the return type that the expected type gives.
+     * For `{ 1 }` with the expected type `() -> String`, this is `() -> Int`.
+     * The body type is the common supertype of the last statement and the `return@label` values of this lambda.
+     */
+    context(_: KaSession)
+    private fun KtLambdaExpression.typeWithOwnReturnType(): KaType? {
+        val functionType = expressionType as? KaFunctionType ?: return null
+        if (functionType.returnType.classId == KaStandardTypeClassIds.UNIT) return null
+        val lambdaSymbol = functionLiteral.symbol
+        val bodyTypes = buildList {
+            bodyExpression?.statements?.lastOrNull()?.expressionType?.let(::add)
+            functionLiteral
+                .collectDescendantsOfType<KtReturnExpression> { it.resolveSuccessfulSymbol() == lambdaSymbol }
+                .forEach { add(it.returnedExpression?.expressionType ?: return null) }
+        }
+        if (bodyTypes.isEmpty() || bodyTypes.any { it is KaErrorType }) return null
+        return functionType.changeReturnType(bodyTypes.commonSupertype)
     }
 
     context(_: KaSession)
