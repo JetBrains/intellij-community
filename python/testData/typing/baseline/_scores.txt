@@ -7,7 +7,7 @@ dataclasses: 61/63 required lines met, 6 unexpected
 directives: 37/37 required lines met, 3 unexpected
 enums: 12/12 required lines met, 1 unexpected
 exceptions: 0/0 required lines met, 0 unexpected
-generics: 228/263 required lines met, 12 unexpected
+generics: 231/263 required lines met, 12 unexpected
 historical: 4/4 required lines met, 0 unexpected
 literals: 33/34 required lines met, 3 unexpected
 namedtuples: 28/34 required lines met, 9 unexpected
@@ -19,4 +19,4 @@ specialtypes: 13/19 required lines met, 14 unexpected
 tuples: 31/31 required lines met, 0 unexpected
 typeddicts: 87/87 required lines met, 0 unexpected
 typeforms: 11/16 required lines met, 3 unexpected
-total: 907/1034 required lines met, 100 unexpected
+total: 910/1034 required lines met, 100 unexpected

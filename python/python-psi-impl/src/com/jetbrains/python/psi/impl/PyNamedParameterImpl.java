@@ -63,6 +63,7 @@ import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.PyUnionType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import one.util.streamex.StreamEx;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -228,10 +229,9 @@ public class PyNamedParameterImpl extends PyBaseElementImpl<PyNamedParameterStub
           }
           if (isSelf()) {
             // must be 'self' or 'cls'
-            final PyClass containingClass = func.getContainingClass();
-            if (containingClass != null) {
-              final boolean isDefinition = PyUtil.isNewMethod(func) || func.getModifier() == PyAstFunction.Modifier.CLASSMETHOD;
-              return new PySelfType(new PyClassTypeImpl(containingClass, isDefinition));
+            final PyType implicitType = getImplicitSelfType(func);
+            if (implicitType != null) {
+              return implicitType;
             }
           }
         }
@@ -303,6 +303,18 @@ public class PyNamedParameterImpl extends PyBaseElementImpl<PyNamedParameterStub
       }
     }
     return PyAnyType.getUnknown();
+  }
+
+  /**
+   * Returns the type of the unannotated {@code self} or {@code cls} parameter of {@code function}, or {@code null} for a function
+   * outside a class.
+   */
+  @ApiStatus.Internal
+  public static @Nullable PyType getImplicitSelfType(@NotNull PyFunction function) {
+    final PyClass containingClass = function.getContainingClass();
+    if (containingClass == null) return null;
+    final boolean isDefinition = PyUtil.isNewMethod(function) || function.getModifier() == PyAstFunction.Modifier.CLASSMETHOD;
+    return new PySelfType(new PyClassTypeImpl(containingClass, isDefinition));
   }
 
   private static boolean isGuessedParameter(@NotNull PyNamedParameter parameter) {

@@ -8,6 +8,7 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.codeInsight.decorator.PyFunctoolsWrapsDecoratedFunctionTypeProvider
 import com.jetbrains.python.codeInsight.stdlib.PyStdlibTypeProvider
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.inspections.PyTypeCheckerInspection
 import com.jetbrains.python.inspections.PyTypeHintsInspection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.types.PyFunctionTypeImpl
@@ -1433,7 +1434,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       def d(fn: Callable[[int], object]) -> None: ...
 
       class A:
-        @d
+        @d # WARNING Expected type '(int) -> object', got 'def m(self: Self@A) -> None' instead
         def m(self) -> None:
           expr = self
       #   └ TYPE int
@@ -1449,7 +1450,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
 
       def d(fn: P) -> None: ...
 
-      @d
+      @d # WARNING Expected type 'P', got 'def f(a: Unknown, b: Unknown, c: Unknown) -> None' instead
       def f(a, b, c):
           expr = c
       #   └ TYPE int
@@ -1465,7 +1466,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
 
       def d(fn: P) -> None: ...
 
-      @d
+      @d # WARNING Expected type 'P', got 'def f(a: Unknown, b: Unknown) -> None' instead
       def f(a, b):
           # despite not fully matching, we can still match `b` with `y`
           expr = b
@@ -1500,7 +1501,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       def d(fn: Callable[[int], None]) -> None: ...
       def outer(fn: Callable[[str], None]) -> None: ...
 
-      @outer
+      @outer # WARNING Expected type '(str) -> None', got 'None' instead
       @d
       def f(i):
           expr = i
@@ -1766,6 +1767,177 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
 
           expr = func
       #     └ TYPE def func() -> str
+      """.trimIndent())
+  }
+
+  @Nested
+  @TestFor(issues = ["PY-52311"], classes = [PyTypeCheckerInspection::class])
+  inner class DecoratorTypeChecker {
+    @Test
+    fun `decorator checks the parameters of the function`() = test("""
+      from collections.abc import Callable
+
+      def dec(f: Callable[[int, int], str]) -> str: ...
+
+      @dec # WARNING Expected type '(int, int) -> str', got 'def foo(a: str, b: int) -> str' instead
+      def foo(a: str, b: int) -> str: ...
+
+      @dec
+      def bar(a: int, b: int) -> str: ...
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-50405"])
+    fun `decorator with Concatenate checks the first parameter`() = test("""
+      from collections.abc import Callable
+      from typing import Concatenate
+
+      def expects_int_first[**P](x: Callable[Concatenate[int, P], int]) -> None: ...
+
+      @expects_int_first # WARNING Expected type '(Concatenate(int, **P)) -> int', got 'def one(x: str) -> int' instead
+      def one(x: str) -> int: ...
+
+      @expects_int_first # WARNING Expected type '(Concatenate(int, **P)) -> int', got 'def two(*, x: int) -> int' instead
+      def two(*, x: int) -> int: ...
+
+      @expects_int_first # WARNING Expected type '(Concatenate(int, **P)) -> int', got 'def three(**kwargs: int) -> int' instead
+      def three(**kwargs: int) -> int: ...
+
+      @expects_int_first
+      def four(*args: int) -> int: ...
+      """.trimIndent())
+
+    @Test
+    fun `decorator call result checks the function`() = test("""
+      from collections.abc import Callable
+
+      def with_args(n: int) -> Callable[[Callable[[int], None]], Callable[[int], None]]: ...
+
+      @with_args(1) # WARNING Expected type '(int) -> None', got 'def five(x: str) -> None' instead
+      def five(x: str) -> None: ...
+      """.trimIndent())
+
+    @Test
+    fun `outer decorator gets the result of the inner decorator`() = test("""
+      from collections.abc import Callable
+
+      def to_str[**P](f: Callable[P, int]) -> Callable[P, str]: ...
+      def needs_int_result(f: Callable[..., int]) -> Callable[..., int]: ...
+
+      @needs_int_result # WARNING Expected type '(...) -> int', got '() -> str' instead
+      @to_str
+      def six() -> int: ...
+      """.trimIndent())
+
+    @Test
+    fun `class decorator checks the function`() = test("""
+      from collections.abc import Callable
+
+      class Wrapper:
+          def __init__(self, f: Callable[[int], None]) -> None: ...
+
+      @Wrapper # WARNING Expected type '(int) -> None', got 'def seven(x: str) -> None' instead
+      def seven(x: str) -> None: ...
+      """.trimIndent())
+
+    @Test
+    fun `overloaded decorator needs an overload that accepts the function`() = test("""
+      from collections.abc import Callable
+      from typing import overload
+
+      @overload
+      def ov(f: Callable[[int], None]) -> int: ...
+      @overload
+      def ov(f: Callable[[str], None]) -> str: ...
+      def ov(f): ...
+
+      @ov
+      def eight(x: str) -> None: ...
+
+      @ov # WARNING No overload of 'ov' matches the arguments. Argument types: (def nine(x: bytes) -> None). Expected one of: (f: (int) -> None), (f: (str) -> None)
+      def nine(x: bytes) -> None: ...
+      """.trimIndent())
+
+    @Test
+    fun `untyped and known decorators accept the function`() = test("""
+      import functools
+
+      def untyped(f): return f
+
+      def register(func):
+          func.registered = True
+          return func
+
+      @untyped
+      def ten(x: str) -> None: ...
+
+      @register
+      def eleven(x: str) -> None: ...
+
+      class C:
+          @property
+          def p(self) -> int: ...
+
+          @p.setter
+          def p(self, value: int) -> None: ...
+
+          @functools.cached_property
+          def q(self) -> int: ...
+      """.trimIndent())
+
+    @Test
+    fun `parameter without annotation accepts the expected parameter type`() = test("""
+      from collections.abc import Callable
+
+      def d(fn: Callable[[int, str], None]) -> None: ...
+
+      @d
+      def f(a, b): ...
+      """.trimIndent())
+
+    @Test
+    fun `decorator of async function gets a coroutine function`() = test("""
+      from collections.abc import Callable, Coroutine
+      from typing import Any
+
+      def needs_coroutine(f: Callable[[], Coroutine[Any, Any, int]]) -> None: ...
+      def needs_int(f: Callable[[], int]) -> None: ...
+
+      @needs_coroutine
+      async def g() -> int: ...
+
+      @needs_int # WARNING Expected type '() -> int', got 'def h() -> CoroutineType[Unknown, Unknown, int]' instead
+      async def h() -> int: ...
+      """.trimIndent())
+
+    @Test
+    fun `decorator above functools wraps gets the wrapper`() = test("""
+      import functools
+      from collections.abc import Awaitable, Callable
+
+      def needs_async(f: Callable[..., Awaitable[None]]) -> Callable[..., Awaitable[None]]: ...
+
+      def make(func: Callable[[], None]):
+          @needs_async
+          @functools.wraps(func)
+          async def wrapper() -> None: ...
+          return wrapper
+      """.trimIndent())
+
+    @Test
+    fun `known decorator passes the function on unchanged`() = test("""
+      from collections.abc import Callable
+
+      def needs_int_param(f: Callable[[int], None]) -> Callable[[int], None]: ...
+
+      class C:
+          @needs_int_param # WARNING Expected type '(int) -> None', got 'def s(x: str) -> None' instead
+          @staticmethod
+          def s(x: str) -> None: ...
+
+          @needs_int_param
+          @staticmethod
+          def t(x: int) -> None: ...
       """.trimIndent())
   }
 
@@ -4435,7 +4607,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       def deco[**P, R](f: Callable[Concatenate[Base, P], R]) -> Callable[Concatenate[Base, P], R]: ...
 
       class Sub(Base):
-          @deco
+          @deco # WARNING Expected type '(Concatenate(Base, **P)) -> R', got 'def m(self: Self@Sub, x: int) -> None' instead
           def m(self, x: int) -> None: ...
 
       expr = Sub.m
