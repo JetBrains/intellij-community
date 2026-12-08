@@ -338,6 +338,21 @@ public abstract class FirMultilineParameterInfoTestGenerated extends AbstractFir
             runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtension.kt");
         }
 
+        @TestMetadata("InvokeExtensionBacktickName.kt")
+        public void testInvokeExtensionBacktickName() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionBacktickName.kt");
+        }
+
+        @TestMetadata("InvokeExtensionGeneric.kt")
+        public void testInvokeExtensionGeneric() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionGeneric.kt");
+        }
+
+        @TestMetadata("InvokeExtensionOnNullable.kt")
+        public void testInvokeExtensionOnNullable() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionOnNullable.kt");
+        }
+
         @TestMetadata("InvokeExtensionOverloadsOnSubtype.kt")
         public void testInvokeExtensionOverloadsOnSubtype() throws Exception {
             runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionOverloadsOnSubtype.kt");
@@ -346,6 +361,16 @@ public abstract class FirMultilineParameterInfoTestGenerated extends AbstractFir
         @TestMetadata("InvokeExtensionQualified.kt")
         public void testInvokeExtensionQualified() throws Exception {
             runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionQualified.kt");
+        }
+
+        @TestMetadata("InvokeExtensionSafeCall.kt")
+        public void testInvokeExtensionSafeCall() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionSafeCall.kt");
+        }
+
+        @TestMetadata("InvokeExtensionSmartCast.kt")
+        public void testInvokeExtensionSmartCast() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionSmartCast.kt");
         }
 
         @TestMetadata("lambdaArgument.kt")

@@ -86,19 +86,22 @@ private fun filterCandidate(
     val candidateCall = candidateInfo.candidate
     if (candidateCall !is KaFunctionCall<*>) return false
     val signature = candidateCall.signature
-    val receiverTypes = candidateCall.implicitInvokeReceiverType(callElement)?.let(::listOf)
+    val receiverTypes = candidateCall.implicitInvokeReceiverTypes(callElement)
         ?: collectReceiverTypesForElement(callElement, explicitReceiver)
     return filterCandidateByReceiverTypesAndVisibility(signature, callElement, receiverTypes, visibilityChecker)
 }
 
 /**
- * Returns the type of the callee value when this call is an implicit `invoke` on it, as in `a(1)` or `holder.a(1)`.
+ * Returns the types of the callee value when this call is an implicit `invoke` on it, as in `a(1)` or `holder.a(1)`.
+ * The types are the receiver type of the candidate and the type of the callee expression, which includes a smart cast.
  */
-private fun KaFunctionCall<*>.implicitInvokeReceiverType(callElement: KtElement): KaType? {
+context(_: KaSession)
+private fun KaFunctionCall<*>.implicitInvokeReceiverTypes(callElement: KtElement): List<KaType>? {
     val calleeExpression = (callElement as? KtCallExpression)?.calleeExpression ?: return null
     val receiver = extensionReceiver ?: return null
     val explicitReceiver = receiver.unwrapSmartCasts() as? KaExplicitReceiverValue ?: return null
-    return receiver.type.takeIf { explicitReceiver.expression == calleeExpression }
+    if (explicitReceiver.expression != calleeExpression) return null
+    return listOfNotNull(receiver.type, calleeExpression.expressionType)
 }
 
 context(_: KaSession)
