@@ -12,6 +12,7 @@ ideaPlugin = "2.19.0"
 jbr = "1.6.0"
 junitJupiter = "5.13.4"
 junitPlatform = "1.13.4"
+junit6 = "6.1.3"
 kotlin = "2.3.20"
 kotlinpoet = "2.1.0"
 kotlinterGradlePlugin = "5.5.0"
@@ -40,6 +41,7 @@ intellijPlatform-icons = { module = "com.jetbrains.intellij.platform:icons", ver
 intellijPlatform-java-rt = { module = "com.jetbrains.intellij.java:java-rt", version.ref = "intelliJPlatformBuild" }
 intellijPlatform-util-ui = { module = "com.jetbrains.intellij.platform:util-ui", version.ref = "intelliJPlatformBuild" }
 jbr-api = { module = "org.jetbrains.runtime:jbr-api", version.ref = "jbr" }
+junit6-bom = { module = "org.junit:junit-bom", version.ref = "junit6" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junitJupiter" }
 junit-platform-engine = { module = "org.junit.platform:junit-platform-engine", version.ref = "junitPlatform" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }

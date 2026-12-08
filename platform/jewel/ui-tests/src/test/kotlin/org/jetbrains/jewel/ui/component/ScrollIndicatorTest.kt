@@ -2391,58 +2391,62 @@ class ScrollIndicatorTest {
     }
 
     @Test
-    fun `reverseLayout with a plain ScrollState parks the thumb at the end and scrolls via drag and track click`():
-        Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
+    fun `reverseLayout with a plain ScrollState parks the thumb at the end and scrolls via drag and track click`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle(TrackClickBehavior.JumpToSpot)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, reverseLayout = true)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state, reverseScrolling = true)) { TallContent() }
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle(TrackClickBehavior.JumpToSpot)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, reverseLayout = true)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state, reverseScrolling = true)) { TallContent() }
+                    }
                 }
             }
-        }
-        waitForIdle()
-        assertEquals(0, scrollState.value, "The reversed ScrollState should start at 0")
+            waitForIdle()
+            assertEquals(0, scrollState.value, "The reversed ScrollState should start at 0")
 
-        // At rest (value == 0), a reversed ScrollState must park its thumb at the bottom of the track.
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val trackX = image.width - 4
-        assertTrue(image[trackX, image.height - 8] != CONTENT_COLOR, "The thumb should sit at the track end")
-        assertEquals(CONTENT_COLOR, image[trackX, 8], "The thumb should not be at the track start")
+            // At rest (value == 0), a reversed ScrollState must park its thumb at the bottom of the track.
+            val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val trackX = image.width - 4
+            assertTrue(image[trackX, image.height - 8] != CONTENT_COLOR, "The thumb should sit at the track end")
+            assertEquals(CONTENT_COLOR, image[trackX, 8], "The thumb should not be at the track start")
 
-        // Drag the thumb upwards from the bottom toward the middle.
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height - 10f))
-            press()
-            moveTo(Offset(size.width - 4f, size.height / 2f))
-            release()
-        }
-        waitForIdle()
-        val afterDrag = scrollState.value
-        assertTrue(afterDrag > 0, "Dragging the reversed ScrollState thumb upwards should increase scrollState.value")
+            // Drag the thumb upwards from the bottom toward the middle.
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height - 10f))
+                press()
+                moveTo(Offset(size.width - 4f, size.height / 2f))
+                release()
+            }
+            waitForIdle()
+            val afterDrag = scrollState.value
+            assertTrue(
+                afterDrag > 0,
+                "Dragging the reversed ScrollState thumb upwards should increase scrollState.value",
+            )
 
-        // Click near the top of the track to jump all the way to maxValue.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, 6f))
-            press()
-            release()
+            // Click near the top of the track to jump all the way to maxValue.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, 6f))
+                press()
+                release()
+            }
+            waitForIdle()
+            assertEquals(
+                scrollState.maxValue,
+                scrollState.value,
+                "Clicking near the top of a reversed track should jump to maxValue",
+            )
         }
-        waitForIdle()
-        assertEquals(
-            scrollState.maxValue,
-            scrollState.value,
-            "Clicking near the top of a reversed track should jump to maxValue",
-        )
     }
 
     @Test

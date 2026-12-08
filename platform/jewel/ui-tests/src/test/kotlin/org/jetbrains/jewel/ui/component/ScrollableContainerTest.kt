@@ -62,635 +62,653 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class ScrollableContainerTest {
     @Test
-    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (non-lazy)`():
-        Unit = runComposeUiTest {
-        val scrollState = ScrollState(0)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (non-lazy)`() {
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(3) {
-                            Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
-    }
-
-    @Test
-    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
-
-        val scrollState = ScrollState(0)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                VerticallyScrollableContainer(
-                    modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(50) {
-                            Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-
-        val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("column").assertWidthIsEqualTo(200.dp - scrollbarWidth)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
-    }
-
-    @Test
-    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`():
-        Unit = runComposeUiTest {
-        if (hostOs == OS.MacOS) return@runComposeUiTest
-
-        val scrollState = ScrollState(0)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                VerticallyScrollableContainer(
-                    modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(50) {
-                            Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
-    }
-
-    @Test
-    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (lazy)`():
-        Unit = runComposeUiTest {
-        val scrollState = LazyListState()
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                VerticallyScrollableContainer(
-                    modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    LazyColumn(modifier = Modifier.testTag("lazyColumn"), state = scrollState) {
-                        items(3) {
-                            Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
-    }
-
-    @Test
-    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
-
-        val scrollState = LazyListState()
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                VerticallyScrollableContainer(
-                    modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    LazyColumn(modifier = Modifier.testTag("lazyColumn"), state = scrollState) {
-                        items(50) {
-                            Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-
-        val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp - scrollbarWidth)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
-    }
-
-    @Test
-    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`():
-        Unit = runComposeUiTest {
-        if (hostOs == OS.MacOS) return@runComposeUiTest
-
-        val scrollState = LazyListState()
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                VerticallyScrollableContainer(
-                    modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    LazyColumn(modifier = Modifier.testTag("lazyColumn"), state = scrollState) {
-                        items(50) {
-                            Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
-    }
-
-    @Test
-    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (non-lazy)`():
-        Unit = runComposeUiTest {
-        val scrollState = ScrollState(0)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.width(300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Text("Banana", modifier = Modifier.height(20.dp).testTag("text"), maxLines = 1)
-                }
-            }
-        }
-
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
-    }
-
-    @Test
-    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
-
-        val scrollState = ScrollState(0)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.width(300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Text("banana".repeat(100), modifier = Modifier.height(20.dp).testTag("text"), maxLines = 1)
-                }
-            }
-        }
-
-        assertTrue(scrollState.canScrollForward)
-
-        val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
-        onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
-    }
-
-    @Test
-    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`():
-        Unit = runComposeUiTest {
-        if (hostOs == OS.MacOS) return@runComposeUiTest
-
-        val scrollState = ScrollState(0)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.width(300.dp).testTag("container"),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Text("banana".repeat(100), modifier = Modifier.height(20.dp).testTag("text"), maxLines = 1)
-                }
-            }
-        }
-
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
-    }
-
-    @Test
-    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (lazy)`():
-        Unit = runComposeUiTest {
-        val scrollState = LazyListState()
-        val words = loremIpsum.split(' ').filter { it.isNotBlank() }.take(3)
-
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                HorizontallyScrollableContainer(
-                    scrollState = scrollState,
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal)
-                            .testTag("container"),
-                    style = scrollbarStyle,
-                ) {
-                    LazyRow(
-                        state = scrollState,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.testTag("lazyRow"),
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
                     ) {
-                        itemsIndexed(words) { i, word ->
-                            Text(word, Modifier.height(20.dp).padding(horizontal = 8.dp).testTag("item-$i"))
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(3) {
+                                Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
+                            }
                         }
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
         }
-
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        val scrollState = LazyListState()
-        val words = loremIpsum.split(' ').filter { it.isNotBlank() }
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                HorizontallyScrollableContainer(
-                    scrollState = scrollState,
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal)
-                            .testTag("container"),
-                    style = scrollbarStyle,
-                ) {
-                    LazyRow(
-                        state = scrollState,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.testTag("lazyRow"),
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
                     ) {
-                        itemsIndexed(words) { i, word ->
-                            Text(word, Modifier.height(20.dp).padding(horizontal = 8.dp).testTag("item-$i"))
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(50) {
+                                Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+
+            val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("column").assertWidthIsEqualTo(200.dp - scrollbarWidth)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
         }
-
-        assertTrue(scrollState.canScrollForward)
-
-        val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
-        onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`():
-        Unit = runComposeUiTest {
-        if (hostOs == OS.MacOS) return@runComposeUiTest
+    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`() {
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
 
-        val scrollState = LazyListState()
-        val words = loremIpsum.split(' ').filter { it.isNotBlank() }
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                HorizontallyScrollableContainer(
-                    scrollState = scrollState,
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal)
-                            .testTag("container"),
-                    style = scrollbarStyle,
-                ) {
-                    LazyRow(
-                        state = scrollState,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.testTag("lazyRow"),
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
                     ) {
-                        itemsIndexed(words) { i, word ->
-                            Text(word, Modifier.height(20.dp).padding(horizontal = 8.dp).testTag("item-$i"))
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(50) {
+                                Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
         }
-
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `vertical container should make room for the scrollbar when is AlwaysVisible and width is not constrained (macOS only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (lazy)`() {
+        runComposeUiTest {
+            val scrollState = LazyListState()
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-        val scrollState = ScrollState(0)
-        val count = mutableIntStateOf(3)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(count.value) {
-                            Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        LazyColumn(modifier = Modifier.testTag("lazyColumn"), state = scrollState) {
+                            items(3) {
+                                Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
+                            }
                         }
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
         }
-
-        // Check when not scrollable first
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Then add items to ensure it's scrollable and check again
-        count.value = 100
-        mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("container").assertWidthIsEqualTo(50.dp + scrollbarWidth)
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `vertical container should not make room for the scrollbar when is AlwaysVisible and width is not constrained (Win+Linux)`():
-        Unit = runComposeUiTest {
-        if (hostOs == OS.MacOS) return@runComposeUiTest
+    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        val scrollState = ScrollState(0)
-        val count = mutableIntStateOf(3)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+            val scrollState = LazyListState()
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(count.value) {
-                            Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        LazyColumn(modifier = Modifier.testTag("lazyColumn"), state = scrollState) {
+                            items(50) {
+                                Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+
+            val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp - scrollbarWidth)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
         }
-
-        // Check when not scrollable first
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Then add items to ensure it's scrollable and check again
-        count.value = 100
-        mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `vertical container should not make room for the scrollbar when is WhenScrolling and width is not constrained`():
-        Unit = runComposeUiTest {
-        val scrollState = ScrollState(0)
-        val count = mutableIntStateOf(3)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`() {
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(count.value) {
-                            Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+            val scrollState = LazyListState()
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.size(width = 200.dp, height = 300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        LazyColumn(modifier = Modifier.testTag("lazyColumn"), state = scrollState) {
+                            items(50) {
+                                Text("Item $it", modifier = Modifier.fillMaxWidth().testTag("item-$it").padding(20.dp))
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
         }
-
-        // Check when not scrollable first
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Then add items to ensure it's scrollable and check again
-        count.value = 100
-        mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `horizontal container should make room for the scrollbar when is AlwaysVisible and height is not constrained (macOS only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (non-lazy)`() {
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-        val scrollState = ScrollState(0)
-        val count = mutableIntStateOf(3)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
-
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("column")) {
-                        repeat(count.value) {
-                            Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
-                        }
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.width(300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Text("Banana", modifier = Modifier.height(20.dp).testTag("text"), maxLines = 1)
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
         }
-
-        // Check when not scrollable first
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
-
-        // Then add items to ensure it's scrollable and check again
-        count.value = 100
-        mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
-        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `horizontal container should not make room for the scrollbar when is AlwaysVisible and height is not constrained (Win+Linux)`():
-        Unit = runComposeUiTest {
-        if (hostOs == OS.MacOS) return@runComposeUiTest
+    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        val scrollState = ScrollState(0)
-        val count = mutableIntStateOf(3)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("column")) {
-                        repeat(count.value) {
-                            Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
-                        }
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.width(300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Text("banana".repeat(100), modifier = Modifier.height(20.dp).testTag("text"), maxLines = 1)
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
+            onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
         }
-
-        // Check when not scrollable first
-        assertFalse(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
-
-        // Then add items to ensure it's scrollable and check again
-        count.value = 100
-        mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `horizontal container should not make room for the scrollbar when is WhenScrolling and height is not constrained`():
-        Unit = runComposeUiTest {
-        val scrollState = ScrollState(0)
-        val count = mutableIntStateOf(3)
-        setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`() {
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
 
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("column")) {
-                        repeat(count.value) {
-                            Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.width(300.dp).testTag("container"),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Text("banana".repeat(100), modifier = Modifier.height(20.dp).testTag("text"), maxLines = 1)
+                    }
+                }
+            }
+
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
+        }
+    }
+
+    @Test
+    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (lazy)`() {
+        runComposeUiTest {
+            val scrollState = LazyListState()
+            val words = loremIpsum.split(' ').filter { it.isNotBlank() }.take(3)
+
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    HorizontallyScrollableContainer(
+                        scrollState = scrollState,
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal)
+                                .testTag("container"),
+                        style = scrollbarStyle,
+                    ) {
+                        LazyRow(
+                            state = scrollState,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.testTag("lazyRow"),
+                        ) {
+                            itemsIndexed(words) { i, word ->
+                                Text(word, Modifier.height(20.dp).padding(horizontal = 8.dp).testTag("item-$i"))
+                            }
                         }
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
         }
+    }
 
-        // Check when not scrollable first
-        assertFalse(scrollState.canScrollForward)
+    @Test
+    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+            val scrollState = LazyListState()
+            val words = loremIpsum.split(' ').filter { it.isNotBlank() }
 
-        // Then add items to ensure it's scrollable and check again
-        count.value = 100
-        mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+                    HorizontallyScrollableContainer(
+                        scrollState = scrollState,
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal)
+                                .testTag("container"),
+                        style = scrollbarStyle,
+                    ) {
+                        LazyRow(
+                            state = scrollState,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.testTag("lazyRow"),
+                        ) {
+                            itemsIndexed(words) { i, word ->
+                                Text(word, Modifier.height(20.dp).padding(horizontal = 8.dp).testTag("item-$i"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            assertTrue(scrollState.canScrollForward)
+
+            val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
+            onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        }
+    }
+
+    @Test
+    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`() {
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
+
+            val scrollState = LazyListState()
+            val words = loremIpsum.split(' ').filter { it.isNotBlank() }
+
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    HorizontallyScrollableContainer(
+                        scrollState = scrollState,
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal)
+                                .testTag("container"),
+                        style = scrollbarStyle,
+                    ) {
+                        LazyRow(
+                            state = scrollState,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.testTag("lazyRow"),
+                        ) {
+                            itemsIndexed(words) { i, word ->
+                                Text(word, Modifier.height(20.dp).padding(horizontal = 8.dp).testTag("item-$i"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        }
+    }
+
+    @Test
+    fun `vertical container should make room for the scrollbar when is AlwaysVisible and width is not constrained (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+
+            val scrollState = ScrollState(0)
+            val count = mutableIntStateOf(3)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(count.value) {
+                                Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check when not scrollable first
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Then add items to ensure it's scrollable and check again
+            count.value = 100
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp + scrollbarWidth)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        }
+    }
+
+    @Test
+    fun `vertical container should not make room for the scrollbar when is AlwaysVisible and width is not constrained (Win+Linux)`() {
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
+
+            val scrollState = ScrollState(0)
+            val count = mutableIntStateOf(3)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(count.value) {
+                                Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check when not scrollable first
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Then add items to ensure it's scrollable and check again
+            count.value = 100
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        }
+    }
+
+    @Test
+    fun `vertical container should not make room for the scrollbar when is WhenScrolling and width is not constrained`() {
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val count = mutableIntStateOf(3)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(count.value) {
+                                Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check when not scrollable first
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Then add items to ensure it's scrollable and check again
+            count.value = 100
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        }
+    }
+
+    @Test
+    fun `horizontal container should make room for the scrollbar when is AlwaysVisible and height is not constrained (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+
+            val scrollState = ScrollState(0)
+            val count = mutableIntStateOf(3)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("column")) {
+                            repeat(count.value) {
+                                Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check when not scrollable first
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then add items to ensure it's scrollable and check again
+            count.value = 100
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
+            onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        }
+    }
+
+    @Test
+    fun `horizontal container should not make room for the scrollbar when is AlwaysVisible and height is not constrained (Win+Linux)`() {
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
+
+            val scrollState = ScrollState(0)
+            val count = mutableIntStateOf(3)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("column")) {
+                            repeat(count.value) {
+                                Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check when not scrollable first
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then add items to ensure it's scrollable and check again
+            count.value = 100
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        }
+    }
+
+    @Test
+    fun `horizontal container should not make room for the scrollbar when is WhenScrolling and height is not constrained`() {
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val count = mutableIntStateOf(3)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("column")) {
+                            repeat(count.value) {
+                                Text("Item $it", modifier = Modifier.size(50.dp, 20.dp).testTag("item-$it"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check when not scrollable first
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then add items to ensure it's scrollable and check again
+            count.value = 100
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        }
     }
 
     @Test
@@ -1562,25 +1580,26 @@ class ScrollableContainerTest {
         }
 
     @Test
-    fun `IntrinsicSize Max column is wide enough to fit vertical container with AlwaysVisible scrollbar(macOs only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+    fun `IntrinsicSize Max column is wide enough to fit vertical container with AlwaysVisible scrollbar(macOs only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        setContent {
-            IntUiTheme {
-                val style = alwaysVisibleScrollbarStyle()
-                // Tag the Column: its width is what IntrinsicSize.Max resolves to. The container's
-                // own layout width may be smaller (content only) when canScroll = false, but the
-                // column must still reserve space for the scrollbar track.
-                Column(Modifier.width(IntrinsicSize.Max).testTag("column")) {
-                    VerticallyScrollableContainer(modifier = Modifier.height(300.dp), style = style) {
-                        Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+            setContent {
+                IntUiTheme {
+                    val style = alwaysVisibleScrollbarStyle()
+                    // Tag the Column: its width is what IntrinsicSize.Max resolves to. The container's
+                    // own layout width may be smaller (content only) when canScroll = false, but the
+                    // column must still reserve space for the scrollbar track.
+                    Column(Modifier.width(IntrinsicSize.Max).testTag("column")) {
+                        VerticallyScrollableContainer(modifier = Modifier.height(300.dp), style = style) {
+                            Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+                        }
                     }
                 }
             }
+            val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
         }
-        val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
     }
 
     @Test
@@ -1681,22 +1700,23 @@ class ScrollableContainerTest {
         }
 
     @Test
-    fun `IntrinsicSize Min column is wide enough to fit vertical container with AlwaysVisible scrollbar (macOs only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+    fun `IntrinsicSize Min column is wide enough to fit vertical container with AlwaysVisible scrollbar (macOs only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        setContent {
-            IntUiTheme {
-                val style = alwaysVisibleScrollbarStyle()
-                Column(Modifier.width(IntrinsicSize.Min).testTag("column")) {
-                    VerticallyScrollableContainer(modifier = Modifier.height(300.dp), style = style) {
-                        Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+            setContent {
+                IntUiTheme {
+                    val style = alwaysVisibleScrollbarStyle()
+                    Column(Modifier.width(IntrinsicSize.Min).testTag("column")) {
+                        VerticallyScrollableContainer(modifier = Modifier.height(300.dp), style = style) {
+                            Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+                        }
                     }
                 }
             }
+            val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
         }
-        val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
     }
 
     @Test
@@ -1760,26 +1780,27 @@ class ScrollableContainerTest {
     }
 
     @Test
-    fun `IntrinsicSize Min row is tall enough to fit horizontal container with AlwaysVisible scrollbar (macOs only)`():
-        Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+    fun `IntrinsicSize Min row is tall enough to fit horizontal container with AlwaysVisible scrollbar (macOs only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        setContent {
-            IntUiTheme {
-                val style = alwaysVisibleScrollbarStyle()
-                Row(Modifier.height(IntrinsicSize.Min).testTag("row")) {
-                    HorizontallyScrollableContainer(
-                        scrollState = rememberScrollState(),
-                        modifier = Modifier.width(300.dp),
-                        style = style,
-                    ) {
-                        Spacer(Modifier.width(1.dp).height(100.dp))
+            setContent {
+                IntUiTheme {
+                    val style = alwaysVisibleScrollbarStyle()
+                    Row(Modifier.height(IntrinsicSize.Min).testTag("row")) {
+                        HorizontallyScrollableContainer(
+                            scrollState = rememberScrollState(),
+                            modifier = Modifier.width(300.dp),
+                            style = style,
+                        ) {
+                            Spacer(Modifier.width(1.dp).height(100.dp))
+                        }
                     }
                 }
             }
+            val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("row").assertHeightIsEqualTo(100.dp + scrollbarHeight)
         }
-        val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        onNodeWithTag("row").assertHeightIsEqualTo(100.dp + scrollbarHeight)
     }
 
     @Test

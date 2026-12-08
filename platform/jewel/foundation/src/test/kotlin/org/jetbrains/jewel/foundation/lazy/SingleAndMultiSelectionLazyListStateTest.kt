@@ -122,33 +122,35 @@ internal class SingleAndMultiSelectionLazyListStateTest {
     }
 
     @Test
-    fun `rememberSelectableLazyListState with SelectionMode Multiple deduplicates while preserving insertion order`():
-        Unit = runComposeUiTest {
-        lateinit var state: SelectableLazyListState
+    fun `rememberSelectableLazyListState with SelectionMode Multiple deduplicates while preserving insertion order`() {
+        runComposeUiTest {
+            lateinit var state: SelectableLazyListState
 
-        setContent {
-            state =
-                rememberSelectableLazyListState(
-                    selectionMode = SelectionMode.Multiple,
-                    initialSelectedKeys = listOf("B", "A", "B", "C", "A"),
-                )
+            setContent {
+                state =
+                    rememberSelectableLazyListState(
+                        selectionMode = SelectionMode.Multiple,
+                        initialSelectedKeys = listOf("B", "A", "B", "C", "A"),
+                    )
+            }
+            waitForIdle()
+
+            assertEquals(listOf("B", "A", "C"), state.selectedKeys.toList())
         }
-        waitForIdle()
-
-        assertEquals(listOf("B", "A", "C"), state.selectedKeys.toList())
     }
 
     @Test
-    fun `rememberSelectableLazyListState legacy two-arg overload delegates to four-arg defaults with SelectionMode Multiple`():
-        Unit = runComposeUiTest {
-        lateinit var state: SelectableLazyListState
+    fun `rememberSelectableLazyListState legacy two-arg overload delegates to four-arg defaults with SelectionMode Multiple`() {
+        runComposeUiTest {
+            lateinit var state: SelectableLazyListState
 
-        setContent { state = rememberSelectableLazyListState(3, 7) }
-        waitForIdle()
+            setContent { state = rememberSelectableLazyListState(3, 7) }
+            waitForIdle()
 
-        assertEquals(SelectionMode.Multiple, state.selectionMode)
-        assertEquals(emptySet<Any>(), state.selectedKeys)
-        assertEquals(3, state.firstVisibleItemIndex)
-        assertEquals(7, state.firstVisibleItemScrollOffset)
+            assertEquals(SelectionMode.Multiple, state.selectionMode)
+            assertEquals(emptySet<Any>(), state.selectedKeys)
+            assertEquals(3, state.firstVisibleItemIndex)
+            assertEquals(7, state.firstVisibleItemScrollOffset)
+        }
     }
 }

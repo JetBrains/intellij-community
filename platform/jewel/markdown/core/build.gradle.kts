@@ -15,9 +15,14 @@ dependencies {
 
     testImplementation(testFixtures(project))
     testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.engine)
+    testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(projects.ui)
     testImplementation(projects.markdown.testing)
     testImplementation(compose.desktop.currentOs)
 }
 
 publicApiValidation { excludedClassRegexes = setOf("org.jetbrains.jewel.markdown.MarkdownBlock.*") }
+
+tasks.test { useJUnitPlatform() }

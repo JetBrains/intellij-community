@@ -1144,40 +1144,41 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `external selection is reconciled to mapped keys on popup close when changed programmatically while visible`():
-        Unit = runComposeUiTest {
-        val focusRequester = FocusRequester()
-        val items by mutableStateOf((1..5).map { "Item $it" })
-        var selectedIndex by mutableIntStateOf(2) // start at "Item 3"
+    fun `external selection is reconciled to mapped keys on popup close when changed programmatically while visible`() {
+        runComposeUiTest {
+            val focusRequester = FocusRequester()
+            val items by mutableStateOf((1..5).map { "Item $it" })
+            var selectedIndex by mutableIntStateOf(2) // start at "Item 3"
 
-        setContent {
-            IntUiTheme {
-                ListComboBox(
-                    items = items,
-                    selectedIndex = selectedIndex,
-                    onSelectedItemChange = { selectedIndex = it },
-                    modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
-                    itemKeys = { _: Int, item: String -> item },
-                )
+            setContent {
+                IntUiTheme {
+                    ListComboBox(
+                        items = items,
+                        selectedIndex = selectedIndex,
+                        onSelectedItemChange = { selectedIndex = it },
+                        modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
+                        itemKeys = { _: Int, item: String -> item },
+                    )
+                }
             }
+
+            // Focus and open popup
+            focusRequester.requestFocus()
+            comboBox.assertIsDisplayed().assertIsFocused().performClick()
+            popupMenu.assertIsDisplayed()
+
+            // Programmatic external change while popup is visible (should be gated by ListComboBoxImpl)
+            runOnUiThread { selectedIndex = 3 } // "Item 4"
+            waitForIdle()
+
+            // Close without selecting anything from the popup so that commit-on-close logic reconciles divergence
+            comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
+
+            // After close, external selection should be reconciled to mapped keys (back to index 2 -> "Item 3")
+            popupMenu.assertDoesNotExist()
+            assertEquals(2, selectedIndex)
+            onNode(hasTestTag("ComboBox")).assertTextEquals("Item 3", includeEditableText = false)
         }
-
-        // Focus and open popup
-        focusRequester.requestFocus()
-        comboBox.assertIsDisplayed().assertIsFocused().performClick()
-        popupMenu.assertIsDisplayed()
-
-        // Programmatic external change while popup is visible (should be gated by ListComboBoxImpl)
-        runOnUiThread { selectedIndex = 3 } // "Item 4"
-        waitForIdle()
-
-        // Close without selecting anything from the popup so that commit-on-close logic reconciles divergence
-        comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
-
-        // After close, external selection should be reconciled to mapped keys (back to index 2 -> "Item 3")
-        popupMenu.assertDoesNotExist()
-        assertEquals(2, selectedIndex)
-        onNode(hasTestTag("ComboBox")).assertTextEquals("Item 3", includeEditableText = false)
     }
 
     @Test
@@ -1218,50 +1219,51 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when ListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`():
-        Unit = runComposeUiTest {
-        var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
-        val focusRequester = FocusRequester()
+    fun `when ListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`() {
+        runComposeUiTest {
+            var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
+            val focusRequester = FocusRequester()
 
-        setContent {
-            IntUiTheme {
-                ListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = selectedIndex,
-                    onSelectedItemChange = { index -> selectedIndex = index },
-                    modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
-                    itemKeys = { _, item -> item },
-                )
+            setContent {
+                IntUiTheme {
+                    ListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedItemChange = { index -> selectedIndex = index },
+                        modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
+                        itemKeys = { _, item -> item },
+                    )
+                }
             }
+
+            focusRequester.requestFocus()
+
+            comboBox.assertTextEquals("Laughter", includeEditableText = false)
+            assertEquals(4, selectedIndex)
+
+            // Reset selectedIndex externally while popup is closed
+            runOnUiThread { selectedIndex = 0 }
+
+            // Verify combo box label updated
+            comboBox.assertTextEquals("Item 1", includeEditableText = false)
+
+            // Open popup and verify the correct item is selected
+            comboBox.performClick()
+            popupMenu.assertIsDisplayed()
+
+            comboBoxPopupList.performScrollToIndex(0)
+
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsSelected()
+
+            // Previously selected item should not be selected anymore
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsNotSelected()
         }
-
-        focusRequester.requestFocus()
-
-        comboBox.assertTextEquals("Laughter", includeEditableText = false)
-        assertEquals(4, selectedIndex)
-
-        // Reset selectedIndex externally while popup is closed
-        runOnUiThread { selectedIndex = 0 }
-
-        // Verify combo box label updated
-        comboBox.assertTextEquals("Item 1", includeEditableText = false)
-
-        // Open popup and verify the correct item is selected
-        comboBox.performClick()
-        popupMenu.assertIsDisplayed()
-
-        comboBoxPopupList.performScrollToIndex(0)
-
-        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsSelected()
-
-        // Previously selected item should not be selected anymore
-        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsNotSelected()
     }
 
     @Test
@@ -1317,106 +1319,108 @@ class ListComboBoxUiTest {
         }
 
     @Test
-    fun `when EditableListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`():
-        Unit = runComposeUiTest {
-        var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
-        val focusRequester = FocusRequester()
+    fun `when EditableListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`() {
+        runComposeUiTest {
+            var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
+            val focusRequester = FocusRequester()
 
-        setContent {
-            IntUiTheme {
-                EditableListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = selectedIndex,
-                    onSelectedItemChange = { index -> selectedIndex = index },
-                    modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
-                    itemKeys = { _, item -> item },
-                )
+            setContent {
+                IntUiTheme {
+                    EditableListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedItemChange = { index -> selectedIndex = index },
+                        modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
+                        itemKeys = { _, item -> item },
+                    )
+                }
             }
+
+            focusRequester.requestFocus()
+            waitForIdle()
+
+            textField.assertTextEquals("Laughter")
+            assertEquals(4, selectedIndex)
+
+            // Reset selectedIndex externally while popup is closed
+            runOnUiThread { selectedIndex = 0 }
+            waitForIdle()
+
+            // Verify text field updated
+            textField.assertTextEquals("Item 1")
+
+            // Open popup and verify the correct item is selected
+            chevronContainer.performClick()
+            popupMenu.assertIsDisplayed()
+
+            comboBoxPopupList.performScrollToIndex(0)
+
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsSelected()
+
+            // Previously selected item should not be selected anymore
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsNotSelected()
         }
-
-        focusRequester.requestFocus()
-        waitForIdle()
-
-        textField.assertTextEquals("Laughter")
-        assertEquals(4, selectedIndex)
-
-        // Reset selectedIndex externally while popup is closed
-        runOnUiThread { selectedIndex = 0 }
-        waitForIdle()
-
-        // Verify text field updated
-        textField.assertTextEquals("Item 1")
-
-        // Open popup and verify the correct item is selected
-        chevronContainer.performClick()
-        popupMenu.assertIsDisplayed()
-
-        comboBoxPopupList.performScrollToIndex(0)
-
-        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsSelected()
-
-        // Previously selected item should not be selected anymore
-        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsNotSelected()
     }
 
     @Test
-    fun `when EditableListComboBox selectedIndex is reset externally while popup is open, selection is not disrupted`():
-        Unit = runComposeUiTest {
-        var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
-        val focusRequester = FocusRequester()
+    fun `when EditableListComboBox selectedIndex is reset externally while popup is open, selection is not disrupted`() {
+        runComposeUiTest {
+            var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
+            val focusRequester = FocusRequester()
 
-        setContent {
-            IntUiTheme {
-                EditableListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = selectedIndex,
-                    onSelectedItemChange = { index -> selectedIndex = index },
-                    modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
-                    itemKeys = { _, item -> item },
-                )
+            setContent {
+                IntUiTheme {
+                    EditableListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedItemChange = { index -> selectedIndex = index },
+                        modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
+                        itemKeys = { _, item -> item },
+                    )
+                }
             }
+
+            focusRequester.requestFocus()
+            waitForIdle()
+
+            // Verify initial state
+            textField.assertTextEquals("Laughter")
+            assertEquals(4, selectedIndex)
+
+            // Open popup
+            chevronContainer.performClick()
+            popupMenu.assertIsDisplayed()
+
+            // Verify "Laughter" is selected in the popup
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsSelected()
+
+            // Reset selectedIndex externally while popup is open
+            runOnUiThread { selectedIndex = 0 }
+            waitForIdle()
+
+            // Verify popup still shows "Laughter" as selected (not disrupted by external change)
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsSelected()
+
+            // Press Enter to commit current selection (should reconcile to internal listState)
+            comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
+            popupMenu.assertDoesNotExist()
+
+            // After closing, selectedIndex should be reconciled back to "Laughter" (index 4)
+            assertEquals(4, selectedIndex)
+            textField.assertTextEquals("Laughter")
         }
-
-        focusRequester.requestFocus()
-        waitForIdle()
-
-        // Verify initial state
-        textField.assertTextEquals("Laughter")
-        assertEquals(4, selectedIndex)
-
-        // Open popup
-        chevronContainer.performClick()
-        popupMenu.assertIsDisplayed()
-
-        // Verify "Laughter" is selected in the popup
-        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsSelected()
-
-        // Reset selectedIndex externally while popup is open
-        runOnUiThread { selectedIndex = 0 }
-        waitForIdle()
-
-        // Verify popup still shows "Laughter" as selected (not disrupted by external change)
-        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsSelected()
-
-        // Press Enter to commit current selection (should reconcile to internal listState)
-        comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
-        popupMenu.assertDoesNotExist()
-
-        // After closing, selectedIndex should be reconciled back to "Laughter" (index 4)
-        assertEquals(4, selectedIndex)
-        textField.assertTextEquals("Laughter")
     }
 
     private fun ComposeUiTest.editableListComboBox(): SemanticsNodeInteraction {

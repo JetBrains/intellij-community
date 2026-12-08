@@ -20,6 +20,9 @@ dependencies {
     api(project(":jb-icons-impl"))
     implementation(compose.components.resources)
     testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.engine)
+    testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(compose.desktop.currentOs) { exclude(group = "org.jetbrains.compose.material") }
 }
 
@@ -78,3 +81,5 @@ intelliJColorPaletteGenerator {
         isIslands = true
     }
 }
+
+tasks.test { useJUnitPlatform() }

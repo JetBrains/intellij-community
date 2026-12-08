@@ -36,6 +36,7 @@ dependencies {
     intellijPlatform {
         intellijIdea(libs.versions.idea)
         testFramework(TestFrameworkType.Platform)
+        testFramework(TestFrameworkType.JUnit5)
 
         bundledPlugin("org.jetbrains.plugins.textmate")
         testBundledPlugin("com.intellij.xml")
@@ -45,6 +46,11 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(compose.desktop.uiTestJUnit4) { excludeCoroutines() }
+    // The IntelliJ test framework of the IDE build needs the JUnit 6 API.
+    testImplementation(platform(libs.junit6.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.engine)
+    testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.mockk) { excludeCoroutines() }
     testImplementation(compose.desktop.currentOs) {
         exclude(group = "org.jetbrains.compose.material")
@@ -80,6 +86,7 @@ fun Test.stripSkikoLibraryPath() {
 }
 
 tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     stripSkikoLibraryPath()
 }
