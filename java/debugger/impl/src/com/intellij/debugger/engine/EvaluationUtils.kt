@@ -45,19 +45,20 @@ suspend fun <R> suspendAllAndEvaluate(
   DebuggerManagerThreadImpl.assertIsManagerThread()
   val process = context.debugProcess!!
   val suspendContext = context.suspendContext
-  return if (suspendContext != null
-             && process.isEvaluationPossible(suspendContext)
-             && suspendContext.suspendPolicy == EventRequest.SUSPEND_ALL) {
-    // We are on a Suspend All breakpoint, we can evaluate right here.
-    withDebugContext(suspendContext) {
-      action(suspendContext)
+  val evaluationContext = suspendContext?.takeIf {
+    it.suspendPolicy == EventRequest.SUSPEND_ALL && process.isEvaluationPossible(it)
+  } ?: process.suspendManager.pausedContexts.firstOrNull {
+    it.suspendPolicy == EventRequest.SUSPEND_ALL && process.isEvaluationPossible(it)
+  }
+
+  if (evaluationContext != null) {
+    return withDebugContext(evaluationContext) {
+      action(evaluationContext)
     }
   }
-  else {
-    val pauseSuspendContext = suspendContext?.takeIf { !process.isEvaluationPossible(it) }
-    // The current context does not fit, try to evaluate on a breakpoint.
-    tryToBreakOnAnyMethodAndEvaluate(context, process, pauseSuspendContext, timeToSuspend, action)
-  }
+
+  val pauseSuspendContext = suspendContext?.takeIf { !process.isEvaluationPossible(it) }
+  return tryToBreakOnAnyMethodAndEvaluate(context, process, pauseSuspendContext, timeToSuspend, action)
 }
 
 private suspend fun <R> tryToBreakOnAnyMethodAndEvaluate(
