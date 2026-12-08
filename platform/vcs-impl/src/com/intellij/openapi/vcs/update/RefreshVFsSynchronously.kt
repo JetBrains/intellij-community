@@ -42,8 +42,7 @@ object RefreshVFsSynchronously {
   fun updateAllChanged(updatedFiles: UpdatedFiles) {
     val collector = FilesCollector()
     UpdateFilesHelper.iterateFileGroupFilesDeletedOnServerFirst(updatedFiles, collector)
-    refreshDeletedFiles(collector.deletedFiles)
-    refreshFiles(collector.files)
+    refreshFilesAndDeletedFiles(collector.files, collector.deletedFiles)
   }
 
   fun findVirtualFilesWithRefresh(files: List<File>): List<VirtualFile> {
@@ -81,13 +80,35 @@ object RefreshVFsSynchronously {
     markDirtyAndRefresh(isRecursive = true, files)
   }
 
-  private fun refreshDeletedFiles(files: Collection<Path>) {
-    if (files.isEmpty()) return
+  /**
+   * Refreshes [files] and the parents of [deletedFiles], with as few refreshes as possible.
+   *
+   * A deleted file that the VFS knows as a file needs only a refresh of its parent and of the file, without a subtree.
+   * A deleted directory and a path that the VFS does not know keep the recursive refresh of the parent.
+   */
+  private fun refreshFilesAndDeletedFiles(files: Collection<Path>, deletedFiles: Collection<Path>) {
+    if (files.isEmpty() && deletedFiles.isEmpty()) return
     if (TRACE_LOG.isDebugEnabled) {
-      TRACE_LOG.debug("RefreshVFsSynchronously#refreshDeletedFiles: $files", Throwable())
+      TRACE_LOG.debug("RefreshVFsSynchronously#refreshFilesAndDeletedFiles: $files, deleted: $deletedFiles", Throwable())
     }
-    val toRefresh = files.mapNotNullTo(LinkedHashSet()) { findValidParent(it.parent) }
-    markDirtyAndRefresh(isRecursive = true, toRefresh)
+    val fileSystem = LocalFileSystem.getInstance()
+    val toRefresh = files.mapNotNullTo(LinkedHashSet()) { findValidParent(it) }
+    val toRefreshRecursively = LinkedHashSet<VirtualFile>()
+    for (deletedFile in deletedFiles) {
+      val parent = findValidParent(deletedFile.parent) ?: continue
+      val cachedFile = fileSystem.findFileByPathIfCached(deletedFile.pathString)
+      if (cachedFile != null && !cachedFile.isDirectory) {
+        toRefresh.add(parent)
+        // the path can still exist, such as with another case of the name on a case-insensitive file system
+        toRefresh.add(cachedFile)
+      }
+      else {
+        toRefreshRecursively.add(parent)
+      }
+    }
+    toRefresh.removeAll(toRefreshRecursively)
+    if (toRefreshRecursively.isNotEmpty()) markDirtyAndRefresh(isRecursive = true, toRefreshRecursively)
+    if (toRefresh.isNotEmpty()) markDirtyAndRefresh(isRecursive = false, toRefresh)
   }
 
   private fun markDirtyAndRefresh(isRecursive: Boolean, files: Collection<VirtualFile>) {
@@ -135,8 +156,7 @@ object RefreshVFsSynchronously {
         }
       }
     }
-    refreshFiles(files)
-    refreshDeletedFiles(deletedFiles)
+    refreshFilesAndDeletedFiles(files, deletedFiles)
   }
 }
 
