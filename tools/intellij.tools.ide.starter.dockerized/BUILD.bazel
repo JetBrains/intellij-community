@@ -31,7 +31,6 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/testcontainers",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-launcher",
         "//libraries/kodein-di-jvm",

@@ -39,7 +39,6 @@ jvm_library(
     deps = [
         # do not sort,
         "//python/junit5Tests-framework:community-junit5Tests-testFramework",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//libraries/sshd-osgi",
