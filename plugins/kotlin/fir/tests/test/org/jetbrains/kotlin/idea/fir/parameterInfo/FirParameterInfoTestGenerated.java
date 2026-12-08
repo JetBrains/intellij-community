@@ -293,6 +293,11 @@ public abstract class FirParameterInfoTestGenerated extends AbstractFirParameter
             runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithContextAndReceiver.kt");
         }
 
+        @TestMetadata("FunctionalValueWithContextExplicitInvoke.kt")
+        public void testFunctionalValueWithContextExplicitInvoke() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithContextExplicitInvoke.kt");
+        }
+
         @TestMetadata("FunctionalValueWithImplicitReceiver.kt")
         public void testFunctionalValueWithImplicitReceiver() throws Exception {
             runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithImplicitReceiver.kt");
