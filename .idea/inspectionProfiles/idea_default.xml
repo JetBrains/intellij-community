@@ -1384,7 +1384,6 @@
             <module name="intellij.cidr.debugger.dap" />
             <module name="intellij.c" />
             <module name="intellij.cidr.cocoaCommon" />
-            <module name="intellij.cidr.xctest" />
             <module name="intellij.clion.webDeployment" />
             <module name="intellij.cidr.ide" />
           </modules-set>
@@ -1612,7 +1611,6 @@
           <module name="intellij.cidr.debugger.dap" />
           <module name="intellij.c" />
           <module name="intellij.cidr.cocoaCommon" />
-          <module name="intellij.cidr.xctest" />
           <module name="intellij.clion.webDeployment" />
           <module name="intellij.cidr.ide" />
         </modules-set>
