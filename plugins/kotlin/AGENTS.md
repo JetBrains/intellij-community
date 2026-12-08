@@ -57,6 +57,7 @@ Keep the body short, or leave it out:
 - Leave out the body when it only repeats the subject.
 - Do not put implementation details, test lists, test runs, or check results in the body. Give them in the report to the user.
 
+Commit the fix when its tests pass and each new positive test fails without the fix. Do not ask the user before the commit. Do not push.
 Commit the fix, its test data, and the generated test classes together.
 Put a follow-up change for the same ticket in a separate commit with the same ticket id.
 
