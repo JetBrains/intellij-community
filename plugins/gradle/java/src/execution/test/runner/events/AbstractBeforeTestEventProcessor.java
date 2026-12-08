@@ -6,11 +6,10 @@ import com.intellij.openapi.externalSystem.model.task.event.TestOperationDescrip
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsole;
 
 public abstract class AbstractBeforeTestEventProcessor extends AbstractTestEventProcessor {
-  public AbstractBeforeTestEventProcessor(GradleTestsExecutionConsole executionConsole) {
-    super(executionConsole);
+  public AbstractBeforeTestEventProcessor(GradleTestTree testTree) {
+    super(testTree);
   }
 
   @Override

@@ -4,6 +4,7 @@ package org.jetbrains.plugins.gradle.execution.test.runner.events;
 import com.intellij.openapi.externalSystem.model.task.event.ExternalSystemProgressEvent;
 import com.intellij.openapi.externalSystem.model.task.event.TestOperationDescriptor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.plugins.gradle.execution.test.runner.GradleConsoleProperties;
 import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsole;
 
 import java.io.File;
@@ -13,14 +14,17 @@ import java.io.File;
  */
 public class ReportLocationEventProcessor extends AbstractTestEventProcessor {
 
+  private final GradleTestsExecutionConsole myExecutionConsole;
+
   public ReportLocationEventProcessor(GradleTestsExecutionConsole consoleManager) {
-    super(consoleManager);
+    super(consoleManager.getTestTree());
+    myExecutionConsole = consoleManager;
   }
 
   @Override
   public void process(final @NotNull TestEventXmlView eventXml) throws TestEventXmlView.XmlParserException {
     final String testReport = eventXml.getEventTestReport();
-    getProperties().setGradleTestReport(new File(testReport));
+    ((GradleConsoleProperties)myExecutionConsole.getProperties()).setGradleTestReport(new File(testReport));
   }
 
   @Override

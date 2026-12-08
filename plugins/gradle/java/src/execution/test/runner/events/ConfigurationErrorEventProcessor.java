@@ -28,7 +28,7 @@ import javax.swing.event.HyperlinkEvent;
 
 public final class ConfigurationErrorEventProcessor extends AbstractTestEventProcessor {
   public ConfigurationErrorEventProcessor(GradleTestsExecutionConsole executionConsole) {
-    super(executionConsole);
+    super(executionConsole.getTestTree());
   }
 
   @Override

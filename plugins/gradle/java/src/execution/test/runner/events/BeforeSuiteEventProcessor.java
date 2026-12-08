@@ -5,18 +5,15 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.ObjectUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleSMTestProxy;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsole;
 
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
  * @author Vladislav.Soroka
  */
 public class BeforeSuiteEventProcessor extends AbstractBeforeTestEventProcessor {
-  public BeforeSuiteEventProcessor(GradleTestsExecutionConsole executionConsole) {
-    super(executionConsole);
+  public BeforeSuiteEventProcessor(GradleTestTree testTree) {
+    super(testTree);
   }
 
   @Override
@@ -47,34 +44,33 @@ public class BeforeSuiteEventProcessor extends AbstractBeforeTestEventProcessor 
     var isCombineSameTests = !showInternalTestNodes();
 
     if (isCombineSameTests && isHiddenTestNode(suiteName)) {
-      var parentTestProxy = findParentTestProxy(parentTestId);
-      registerTestProxy(testId, parentTestProxy);
+      var parent = findNode(parentTestId);
+      if (parent != null) {
+        registerNode(testId, parent);
+      }
       return;
     }
 
     if (isCombineSameTests) {
-      var testProxy = findSuiteTestProxy(suiteName, parentTestId);
-      if (testProxy != null) {
-        registerTestProxy(testId, testProxy);
+      var node = findStartedSuite(suiteName, parentTestId);
+      if (node != null) {
+        registerNode(testId, node);
         return;
       }
     }
 
-    var testProxy = createTestProxy(parentTestId, suiteName, fqClassName, methodName, displayName);
-    registerTestProxy(testId, testProxy);
+    var node = createNode(parentTestId, suiteName, fqClassName, methodName, displayName);
+    registerNode(testId, node);
 
     if (isCombineSameTests) {
-      registerTestProxy(fqClassName, testProxy);
+      registerNode(fqClassName, node);
     }
   }
 
-  private @Nullable GradleSMTestProxy findSuiteTestProxy(@NotNull String suiteId, @Nullable String parentTestId) {
-    var parentTestProxy = findParentTestProxy(parentTestId);
-    var testProxy = findTestProxy(suiteId);
-    if (testProxy instanceof GradleSMTestProxy) {
-      if (Objects.equals(testProxy.getParent(), parentTestProxy)) {
-        return (GradleSMTestProxy)testProxy;
-      }
+  private @Nullable GradleTestNode findStartedSuite(@NotNull String suiteId, @Nullable String parentTestId) {
+    var node = findNode(suiteId);
+    if (node != null && node.wasStarted && node.getParent() == findNode(parentTestId)) {
+      return node;
     }
     return null;
   }

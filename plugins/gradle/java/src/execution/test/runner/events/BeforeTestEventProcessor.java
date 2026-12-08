@@ -3,21 +3,16 @@ package org.jetbrains.plugins.gradle.execution.test.runner.events;
 
 import com.intellij.openapi.externalSystem.model.task.event.ExternalSystemProgressEvent;
 import com.intellij.openapi.externalSystem.model.task.event.TestOperationDescriptor;
-import com.intellij.util.ObjectUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleSMTestProxy;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsole;
-
-import java.util.function.Consumer;
 
 /**
  * @author Vladislav.Soroka
  */
 public class BeforeTestEventProcessor extends AbstractBeforeTestEventProcessor {
 
-  public BeforeTestEventProcessor(GradleTestsExecutionConsole executionConsole) {
-    super(executionConsole);
+  public BeforeTestEventProcessor(GradleTestTree testTree) {
+    super(testTree);
   }
 
   @Override
@@ -46,48 +41,33 @@ public class BeforeTestEventProcessor extends AbstractBeforeTestEventProcessor {
     @Nullable String methodName,
     @NotNull String displayName
   ) {
-    var testProxy = createTestProxy(parentTestId, suiteName, fqClassName, methodName, displayName);
-    registerTestProxy(testId, testProxy);
+    var node = createNode(parentTestId, suiteName, fqClassName, methodName, displayName);
+    registerNode(testId, node);
     // BeforeTestSuiteProcessor doesn't initialize suites (start and register in tree),
     // because Gradle generates empty events for suites with filtered tests.
     // But we can identify it only when we won't get any test events.
     // So we register and start test suites in tree only here.
-    traverseTestNodesFromChildToParent(testProxy, node -> {
-      setParentIfNeeded(node);
-      setStartedIfNeeded(node);
-    });
+    startIfNeeded(node);
   }
 
-  private void setParentIfNeeded(@NotNull GradleSMTestProxy testProxy) {
-    if (testProxy.getParent() == null) {
-      var parentId = testProxy.getParentId();
-      var parentNode = findParentTestProxy(parentId);
-      parentNode.addChild(testProxy);
+  /**
+   * Starts the suites of {@code node} that are not in progress, from the top, and then {@code node}.
+   */
+  private void startIfNeeded(@NotNull GradleTestNode node) {
+    var parent = node.getParent();
+    if (parent != null) {
+      startIfNeeded(parent);
     }
-  }
-
-  private void setStartedIfNeeded(@NotNull GradleSMTestProxy testProxy) {
-    if (!testProxy.isInProgress()) {
-      if (testProxy.isSuite()) {
-        testProxy.setStarted();
-        getResultsViewer().onSuiteStarted(testProxy);
-        getExecutionConsole().getEventPublisher().onSuiteStarted(testProxy);
-      }
-      else {
-        testProxy.setStarted();
-        getResultsViewer().onTestStarted(testProxy);
-        getExecutionConsole().getEventPublisher().onTestStarted(testProxy);
-      }
+    if (node.isInProgress) {
+      return;
     }
-  }
-
-  private static void traverseTestNodesFromChildToParent(
-    @NotNull GradleSMTestProxy node,
-    @NotNull Consumer<GradleSMTestProxy> process
-  ) {
-    while (node != null) {
-      process.accept(node);
-      node = ObjectUtils.tryCast(node.getParent(), GradleSMTestProxy.class);
+    node.wasStarted = true;
+    node.isInProgress = true;
+    if (node.isSuite()) {
+      getListener().suiteStarted(node);
+    }
+    else {
+      getListener().testStarted(node);
     }
   }
 }

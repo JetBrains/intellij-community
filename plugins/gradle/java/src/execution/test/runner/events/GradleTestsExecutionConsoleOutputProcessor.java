@@ -63,14 +63,15 @@ public final class GradleTestsExecutionConsoleOutputProcessor {
     @NotNull TestEventType eventType,
     @NotNull GradleTestsExecutionConsole executionConsole
   ) {
+    var testTree = executionConsole.getTestTree();
     return switch (eventType) {
       case CONFIGURATION_ERROR -> new ConfigurationErrorEventProcessor(executionConsole);
       case REPORT_LOCATION -> new ReportLocationEventProcessor(executionConsole);
-      case BEFORE_TEST -> new BeforeTestEventProcessor(executionConsole);
-      case ON_OUTPUT -> new OnOutputEventProcessor(executionConsole);
-      case AFTER_TEST -> new AfterTestEventProcessor(executionConsole);
-      case BEFORE_SUITE -> new BeforeSuiteEventProcessor(executionConsole);
-      case AFTER_SUITE -> new AfterSuiteEventProcessor(executionConsole);
+      case BEFORE_TEST -> new BeforeTestEventProcessor(testTree);
+      case ON_OUTPUT -> new OnOutputEventProcessor(testTree);
+      case AFTER_TEST -> new AfterTestEventProcessor(testTree);
+      case BEFORE_SUITE -> new BeforeSuiteEventProcessor(testTree);
+      case AFTER_SUITE -> new AfterSuiteEventProcessor(testTree);
       default -> null;
     };
   }

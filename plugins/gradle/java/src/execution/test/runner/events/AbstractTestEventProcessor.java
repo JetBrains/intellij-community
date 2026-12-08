@@ -2,72 +2,53 @@
 package org.jetbrains.plugins.gradle.execution.test.runner.events;
 
 import com.intellij.execution.testframework.JavaTestLocator;
-import com.intellij.execution.testframework.sm.runner.SMTestProxy;
-import com.intellij.execution.testframework.sm.runner.ui.SMTestRunnerResultsForm;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleConsoleProperties;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleSMTestProxy;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsole;
 
 /**
  * @author Vladislav.Soroka
  */
 public abstract class AbstractTestEventProcessor implements TestEventProcessor {
 
-  private final GradleTestsExecutionConsole myExecutionConsole;
+  private final GradleTestTree myTestTree;
 
-  public AbstractTestEventProcessor(GradleTestsExecutionConsole executionConsole) {
-    this.myExecutionConsole = executionConsole;
+  public AbstractTestEventProcessor(GradleTestTree testTree) {
+    this.myTestTree = testTree;
   }
 
-  public GradleTestsExecutionConsole getExecutionConsole() {
-    return myExecutionConsole;
+  public GradleTestTree getTestTree() {
+    return myTestTree;
   }
 
-  protected SMTestRunnerResultsForm getResultsViewer() {
-    return getExecutionConsole().getResultsViewer();
+  protected @NotNull GradleTestListener getListener() {
+    return getTestTree().getListener();
   }
 
   protected Project getProject() {
-    return getProperties().getProject();
-  }
-
-  protected GradleConsoleProperties getProperties() {
-    return (GradleConsoleProperties)getExecutionConsole().getProperties();
+    return getTestTree().getProject();
   }
 
   protected boolean isSuite() {
     return false;
   }
 
-  protected @Nullable SMTestProxy findTestProxy(@Nullable String testId) {
-    return getExecutionConsole().getTestsMap().get(testId);
+  /**
+   * The node of {@code testId}, or {@code null} for the top level and for an id without a node.
+   */
+  protected @Nullable GradleTestNode findNode(@Nullable String testId) {
+    return getTestTree().findNode(testId);
   }
 
-  protected @NotNull SMTestProxy findParentTestProxy(@Nullable String parentTestId) {
-    var rootNode = getResultsViewer().getTestsRootNode();
-    if (StringUtil.isEmpty(parentTestId)) {
-      return rootNode;
-    }
-    var node = findTestProxy(parentTestId);
-    if (node == null) {
-      return rootNode;
-    }
-    return node;
-  }
-
-  protected void registerTestProxy(final String proxyId, SMTestProxy testProxy) {
-    getExecutionConsole().getTestsMap().put(proxyId, testProxy);
+  protected void registerNode(@NotNull String testId, @NotNull GradleTestNode node) {
+    getTestTree().registerNode(testId, node);
   }
 
   protected boolean showInternalTestNodes() {
-    return GradleConsoleProperties.SHOW_INTERNAL_TEST_NODES.value(getProperties());
+    return getTestTree().isShowInternalTestNodes();
   }
 
-  protected @NotNull GradleSMTestProxy createTestProxy(
+  protected @NotNull GradleTestNode createNode(
     @Nullable String parentTestId,
     @NotNull String suiteName,
     @NotNull String className,
@@ -76,17 +57,14 @@ public abstract class AbstractTestEventProcessor implements TestEventProcessor {
   ) {
     var project = getProject();
     var isSuite = isSuite();
-    var parentTestProxy = findParentTestProxy(parentTestId);
-    var eventConverter = new GradleTestEventConverter(project, parentTestProxy, isSuite, suiteName, className, methodName, displayName);
+    var parent = findNode(parentTestId);
+    var eventConverter = new GradleTestEventConverter(project, parent, isSuite, suiteName, className, methodName, displayName);
     var aClassName = eventConverter.getConvertedClassName();
     var aMethodName = eventConverter.getConvertedMethodName();
     var aParamName = eventConverter.getConvertedParameterName();
     var aDisplayName = eventConverter.getConvertedDisplayName();
     var locationProtocol = isSuite ? JavaTestLocator.SUITE_PROTOCOL : JavaTestLocator.TEST_PROTOCOL;
     var locationUrl = JavaTestLocator.createLocationUrl(locationProtocol, aClassName, aMethodName, aParamName);
-    var testProxy = new GradleSMTestProxy(aDisplayName, isSuite, locationUrl);
-    testProxy.setLocator(getExecutionConsole().getUrlProvider());
-    testProxy.setParentId(parentTestId);
-    return testProxy;
+    return new GradleTestNode(parent, aDisplayName, locationUrl, isSuite);
   }
 }

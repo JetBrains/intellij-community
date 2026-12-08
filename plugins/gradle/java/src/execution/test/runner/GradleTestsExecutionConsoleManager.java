@@ -240,7 +240,7 @@ public final class GradleTestsExecutionConsoleManager
       if (progressEvent.getDescriptor() instanceof TestOperationDescriptor) {
         //noinspection unchecked
         var testProgressEvent = (ExternalSystemProgressEvent<TestOperationDescriptor>)progressEvent;
-        GradleTestEventsProcessor.onStatusChange(executionConsole, testProgressEvent);
+        GradleTestEventsProcessor.onStatusChange(executionConsole.getTestTree(), testProgressEvent);
       }
     }
   }

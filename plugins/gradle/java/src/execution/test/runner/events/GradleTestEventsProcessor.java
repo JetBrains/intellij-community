@@ -10,41 +10,40 @@ import com.intellij.openapi.externalSystem.model.task.event.TestOperationDescrip
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsole;
 
 public final class GradleTestEventsProcessor {
 
   private static final Logger LOG = Logger.getInstance("com.intellij.openapi.externalSystem.event-processing");
 
   public static void onStatusChange(
-    @NotNull GradleTestsExecutionConsole console,
+    @NotNull GradleTestTree testTree,
     @NotNull ExternalSystemProgressEvent<? extends TestOperationDescriptor> event
   ) {
-    var eventProcessor = createEventProcessor(console, event);
+    var eventProcessor = createEventProcessor(testTree, event);
     if (eventProcessor != null) {
       eventProcessor.process(event);
     }
   }
 
   private static @Nullable TestEventProcessor createEventProcessor(
-    @NotNull GradleTestsExecutionConsole console,
+    @NotNull GradleTestTree testTree,
     @NotNull ExternalSystemProgressEvent<? extends TestOperationDescriptor> event
   ) {
     var descriptor = event.getDescriptor();
     if (event instanceof ExternalSystemStartEvent) {
       if (StringUtil.isEmpty(descriptor.getMethodName()) || isNewParametrizedTest(descriptor)) {
-        return new BeforeSuiteEventProcessor(console);
+        return new BeforeSuiteEventProcessor(testTree);
       }
-      return new BeforeTestEventProcessor(console);
+      return new BeforeTestEventProcessor(testTree);
     }
     if (event instanceof ExternalSystemFinishEvent) {
       if (StringUtil.isEmpty(descriptor.getMethodName()) || isNewParametrizedTest(descriptor)) {
-        return new AfterSuiteEventProcessor(console);
+        return new AfterSuiteEventProcessor(testTree);
       }
-      return new AfterTestEventProcessor(console);
+      return new AfterTestEventProcessor(testTree);
     }
     if (event instanceof ExternalSystemMessageEvent) {
-      return new OnOutputEventProcessor(console);
+      return new OnOutputEventProcessor(testTree);
     }
     LOG.warn("Undefined progress event " + event.getClass().getSimpleName() + " " + event);
     return null;

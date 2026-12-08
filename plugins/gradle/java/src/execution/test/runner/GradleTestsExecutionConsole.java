@@ -8,16 +8,13 @@ import com.intellij.execution.process.ProcessOutputType;
 import com.intellij.execution.testframework.TestConsoleProperties;
 import com.intellij.execution.testframework.sm.runner.SMTRunnerEventsListener;
 import com.intellij.execution.testframework.sm.runner.SMTestLocator;
-import com.intellij.execution.testframework.sm.runner.SMTestProxy;
 import com.intellij.execution.testframework.sm.runner.ui.SMTRunnerConsoleView;
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.HashMap;
-import java.util.Map;
+import org.jetbrains.plugins.gradle.execution.test.runner.events.GradleTestTree;
 
 /**
  * @author Vladislav.Soroka
@@ -29,7 +26,8 @@ public class GradleTestsExecutionConsole extends SMTRunnerConsoleView {
   private final @NotNull SMTRunnerEventsListener myEventPublisher;
   private final @NotNull BuildViewManager myBuildViewManager;
 
-  private final @NotNull Map<String, SMTestProxy> testsMap = new HashMap<>();
+  private final @NotNull GradleConsoleTestListener myTestListener = new GradleConsoleTestListener(this);
+  private final @NotNull GradleTestTree myTestTree;
   private final @NotNull StringBuilder myBuffer = new StringBuilder();
 
   private boolean myLastOutputXmlEvent;
@@ -44,14 +42,20 @@ public class GradleTestsExecutionConsole extends SMTRunnerConsoleView {
     myTaskId = taskId;
     myEventPublisher = consoleProperties.getProject().getMessageBus().syncPublisher(SMTRunnerEventsListener.TEST_STATUS);
     myBuildViewManager = project.getService(BuildViewManager.class);
+    myTestTree = new GradleTestTree(
+      project, () -> GradleConsoleProperties.SHOW_INTERNAL_TEST_NODES.value(getProperties()), myTestListener
+    );
   }
 
   public @NotNull SMTRunnerEventsListener getEventPublisher() {
     return myEventPublisher;
   }
 
-  public @NotNull Map<String, SMTestProxy> getTestsMap() {
-    return testsMap;
+  /**
+   * The suites and the tests of the run. The test event processors change it, and the console shows each change.
+   */
+  public @NotNull GradleTestTree getTestTree() {
+    return myTestTree;
   }
 
   public @NotNull StringBuilder getBuffer() {
@@ -60,7 +64,7 @@ public class GradleTestsExecutionConsole extends SMTRunnerConsoleView {
 
   @Override
   public void dispose() {
-    testsMap.clear();
+    myTestListener.clear();
     super.dispose();
   }
 

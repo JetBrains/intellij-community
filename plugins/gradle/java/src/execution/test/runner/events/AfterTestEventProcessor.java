@@ -15,7 +15,6 @@
  */
 package org.jetbrains.plugins.gradle.execution.test.runner.events;
 
-import com.intellij.execution.testframework.sm.runner.SMTestProxy;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.externalSystem.model.task.event.ExternalSystemFinishEvent;
 import com.intellij.openapi.externalSystem.model.task.event.ExternalSystemProgressEvent;
@@ -23,19 +22,19 @@ import com.intellij.openapi.externalSystem.model.task.event.Failure;
 import com.intellij.openapi.externalSystem.model.task.event.FailureResult;
 import com.intellij.openapi.externalSystem.model.task.event.SkippedResult;
 import com.intellij.openapi.externalSystem.model.task.event.SuccessResult;
-import com.intellij.openapi.externalSystem.model.task.event.TestAssertionFailure;
 import com.intellij.openapi.externalSystem.model.task.event.TestFailure;
 import com.intellij.openapi.externalSystem.model.task.event.TestOperationDescriptor;
-import com.intellij.util.ObjectUtils;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsole;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class AfterTestEventProcessor extends AbstractTestEventProcessor {
 
   private static final Logger LOG = Logger.getInstance("com.intellij.openapi.externalSystem.event-processing");
 
-  public AfterTestEventProcessor(GradleTestsExecutionConsole executionConsole) {
-    super(executionConsole);
+  public AfterTestEventProcessor(GradleTestTree testTree) {
+    super(testTree);
   }
 
   @Override
@@ -61,70 +60,39 @@ public class AfterTestEventProcessor extends AbstractTestEventProcessor {
     var startTime = testResult.getStartTime();
     var endTime = testResult.getEndTime();
 
-    var testProxy = findTestProxy(testId);
-    if (testProxy == null) {
+    var node = findNode(testId);
+    if (node == null) {
       LOG.error("Cannot find test proxy for: " + testId);
       return;
     }
 
-    testProxy.setDuration(endTime - startTime);
-
-    if (testResult instanceof SuccessResult) {
-      testProxy.setFinished();
-      getResultsViewer().onTestFinished(testProxy);
-      getExecutionConsole().getEventPublisher().onTestFinished(testProxy);
-    }
-    else if (testResult instanceof SkippedResult) {
-      testProxy.setTestIgnored(null, null);
-      getResultsViewer().onTestIgnored(testProxy);
-      getExecutionConsole().getEventPublisher().onTestIgnored(testProxy);
-      getResultsViewer().onTestFinished(testProxy);
-      getExecutionConsole().getEventPublisher().onTestFinished(testProxy);
+    if (testResult instanceof SkippedResult) {
+      getListener().testIgnored(node);
     }
     else if (testResult instanceof FailureResult failureResult) {
+      var failures = new ArrayList<TestFailure>();
       for (var failure : failureResult.getFailures()) {
-        processFailureResult(testProxy, failure);
+        collectFailures(failures, failure);
       }
-      getResultsViewer().onTestFailed(testProxy);
-      getExecutionConsole().getEventPublisher().onTestFailed(testProxy);
-      getResultsViewer().onTestFinished(testProxy);
-      getExecutionConsole().getEventPublisher().onTestFinished(testProxy);
+      getListener().testFailed(node, failures);
     }
-    else {
+    else if (!(testResult instanceof SuccessResult)) {
       LOG.warn("Undefined test result: " + testResult.getClass().getName());
-      getResultsViewer().onTestFinished(testProxy);
-      getExecutionConsole().getEventPublisher().onTestFinished(testProxy);
     }
+    getListener().testFinished(node, endTime - startTime);
   }
 
-  private static void processFailureResult(@NotNull SMTestProxy testProxy, @NotNull Failure failure) {
+  private static void collectFailures(@NotNull List<TestFailure> result, @NotNull Failure failure) {
     if (failure instanceof TestFailure testFailure) {
-      processTestFailureResult(testProxy, testFailure);
+      result.add(GradleAssertionTestEventConverter.convertTestFailure(testFailure));
     }
     else {
       LOG.warn("Undefined test failure type: " + failure.getClass().getName());
-      var message = ObjectUtils.doIfNotNull(failure, it -> it.getMessage());
-      var description = ObjectUtils.doIfNotNull(failure, it -> it.getDescription());
-      testProxy.setTestFailed(message, description, true);
+      var description = failure.getDescription();
+      result.add(new TestFailure(null, failure.getMessage(), description, description, failure.getCauses(), true));
     }
     for (var cause : failure.getCauses()) {
-      processFailureResult(testProxy, cause);
-    }
-  }
-
-  private static void processTestFailureResult(@NotNull SMTestProxy testProxy, @NotNull TestFailure failure) {
-    var convertedFailure = GradleAssertionTestEventConverter.convertTestFailure(failure);
-    var message = convertedFailure.getMessage();
-    var stackTrace = convertedFailure.getStackTrace();
-    if (convertedFailure instanceof TestAssertionFailure assertionFailure) {
-      var actualText = assertionFailure.getActualText();
-      var expectedText = assertionFailure.getExpectedText();
-      var actualFile = assertionFailure.getActualFile();
-      var expectedFile = assertionFailure.getExpectedFile();
-      testProxy.setTestComparisonFailed(message, stackTrace, actualText, expectedText, actualFile, expectedFile, true);
-    }
-    else {
-      testProxy.setTestFailed(message, stackTrace, failure.isTestError());
+      collectFailures(result, cause);
     }
   }
 }

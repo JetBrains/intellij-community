@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.execution.test.runner.events
 
-import com.intellij.execution.testframework.sm.runner.SMTestProxy
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.serviceOrNull
@@ -33,7 +32,7 @@ import org.jetbrains.plugins.gradle.groovy.LegacyGroovyService
  */
 internal class GradleTestEventConverter(
   private val project: Project,
-  private val parent: SMTestProxy,
+  private val parent: GradleTestNode?,
   private val isSuite: Boolean,
   private val suiteName: String,
   private val className: String,
@@ -82,13 +81,13 @@ internal class GradleTestEventConverter(
   }
 
   private val parentClassName: String? by lazy {
-    val locationUrl = parent.locationUrl ?: return@lazy null
+    val locationUrl = parent?.locationUrl ?: return@lazy null
     val locationPath = URLUtil.extractPath(locationUrl)
     StringUtil.substringBefore(locationPath, "/") ?: locationPath
   }
 
   private val parentMethodName: String? by lazy {
-    val locationUrl = parent.locationUrl ?: return@lazy null
+    val locationUrl = parent?.locationUrl ?: return@lazy null
     val locationPath = URLUtil.extractPath(locationUrl)
     StringUtil.substringAfter(locationPath, "/")
   }
