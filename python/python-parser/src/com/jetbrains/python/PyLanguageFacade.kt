@@ -21,10 +21,6 @@ abstract class PyLanguageFacade {
   abstract fun setEffectiveLanguageLevel(virtualFile: VirtualFile, languageLevel: LanguageLevel?)
 
   companion object {
-    /**
-     * The facade of the stub-based Python PSI, or the default facade of `intellij.python.parser` when no stub-based Python
-     * PSI is loaded. The JetBrains Client frontend and JetBrains Light before the smart mode are such processes.
-     */
     @JvmStatic
     val INSTANCE: PyLanguageFacade
       get() = ApplicationManager.getApplication().service<PyLanguageFacade>()
@@ -44,11 +40,6 @@ abstract class PyLanguageFacade {
 
 private val LANGUAGE_LEVEL_KEY: Key<LanguageLevel> = Key.create("LANGUAGE_LEVEL_KEY")
 
-/**
- * Keeps the language level of a file in its user data. A frontend receives the level of each file from its backend through
- * [setEffectiveLanguageLevel]. A file without a stored level gets [LanguageLevel.getDefault], and a `.pyi` stub file gets
- * [LanguageLevel.getLatest].
- */
 internal class PyDefaultLanguageFacade : PyLanguageFacade() {
   override fun getEffectiveLanguageLevel(psiElement: PsiElement): LanguageLevel {
     if (psiElement is PsiDirectory) {

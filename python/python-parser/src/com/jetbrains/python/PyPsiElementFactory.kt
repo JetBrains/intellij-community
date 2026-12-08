@@ -126,32 +126,20 @@ abstract class PyPsiElementFactory {
   abstract val orPatternConstructor: Function<in ASTNode, out PsiElement>
   abstract val asPatternConstructor: Function<in ASTNode, out PsiElement>
 
-  /** The PSI file of a `.py` file. */
   abstract fun createPythonFile(viewProvider: FileViewProvider): PsiFile
 
-  /** The PSI file of a `.pyi` file. */
   abstract fun createPyiFile(viewProvider: FileViewProvider): PsiFile
 
-  /**
-   * The node of a statement list of [type]. With [text] the node is lazy-parseable. Without it the parser fills the node.
-   * The node is also the PSI element.
-   */
   abstract fun createStatementListNode(type: IElementType, text: CharSequence?): ASTNode
 
-  /** The leaf of a string token of [type]. */
   abstract fun createStringLeaf(type: IElementType, text: CharSequence): LeafElement
 
-  /**
-   * Parses the contents of a file node in a way that the default parse does not cover, for example a console file.
-   * Returns `null` when the default parse applies.
-   */
   open fun parseFileContents(node: ASTNode, languageLevel: LanguageLevel): ASTNode? = null
 
   open fun createExpressionCodeFragment(project: Project, name: String, text: String, isPhysical: Boolean): PsiFile =
     PsiFileFactory.getInstance(project).createFileFromText(name, PythonFileType.INSTANCE, text, LocalTimeCounter.currentTime(), isPhysical)
 
   companion object {
-    /** The registered factory: the stub-based one when `intellij.python.psi.impl` is loaded, else the AST-only default. */
     @JvmStatic
     fun current(): PyPsiElementFactory = ApplicationManager.getApplication().service<PyPsiElementFactory>()
   }
