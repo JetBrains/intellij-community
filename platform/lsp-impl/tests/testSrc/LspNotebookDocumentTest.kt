@@ -503,9 +503,12 @@ internal class LspNotebookDocumentTest {
     fun `textDocument codeLens -- request uses cell URI for notebook file`(): Unit = timeoutRunBlocking {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
+      // The bootstrap file starts the server before the notebook exists. The expectations below must be
+      // registered before the notebook opens, because the client pulls as soon as the file is opened.
       val content = "hello world\n---\ncell one"
-      val virtualFile = codeInsightFixture.configureByText("test.test-notebook", content).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val bootstrapFile = codeInsightFixture.configureByText("bootstrap.txt", "bootstrap").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(bootstrapFile)
+      val virtualFile = codeInsightFixture.addFileToProject("test.test-notebook", content).virtualFile
       val fileUri = serverSession.fileUri(virtualFile)
 
       serverSession.expectRequest(serverSession.CODE_LENS, { params ->
@@ -516,6 +519,12 @@ internal class LspNotebookDocumentTest {
         params.textDocument.uri == "$fileUri#cell-1"
       }) { emptyList() }
 
+      val earlyRequests = serverSession.receivedRequests(serverSession.CODE_LENS).filter { it.textDocument.uri.startsWith(fileUri) }
+      assertTrue(earlyRequests.isEmpty(), "Expected no code lens request for the notebook before it opens: $earlyRequests")
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.openFileInEditor(virtualFile)
+      }
       codeInsightFixture.doHighlighting()
       serverSession.awaitExpected()
     }
