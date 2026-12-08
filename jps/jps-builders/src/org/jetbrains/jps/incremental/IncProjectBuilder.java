@@ -1100,7 +1100,6 @@ public final class IncProjectBuilder {
   private static final class BuildChunkTask {
     private final BuildTargetChunk myChunk;
     private final AtomicInteger myNotBuildDependenciesCount = new AtomicInteger(0);
-    private Set<BuildChunkTask> myNotBuiltDependencies = new HashSet<>();
     private final List<BuildChunkTask> myTasksDependsOnThis = new ArrayList<>();
     private int mySelfScore = 0;
     private int myDepsScore = 0;
@@ -1122,10 +1121,13 @@ public final class IncProjectBuilder {
       return myNotBuildDependenciesCount.get() == 0;
     }
 
-    private void addDependency(BuildChunkTask dependency) {
-      if (myNotBuiltDependencies.add(dependency)) {
-        myNotBuildDependenciesCount.incrementAndGet();
-        dependency.myTasksDependsOnThis.add(this);
+    private void addDependency(@Nullable BuildChunkTask dependency) {
+      if (dependency != null && dependency != this) {
+        List<BuildChunkTask> dependants = dependency.myTasksDependsOnThis;
+        if (dependants.isEmpty() || dependants.get(dependants.size() - 1) != this /* not added yet */) {
+          dependants.add(this);
+          myNotBuildDependenciesCount.incrementAndGet();
+        }
       }
     }
 
@@ -1179,16 +1181,9 @@ public final class IncProjectBuilder {
         taskCounter++;
         for (BuildTarget<?> target : task.getChunk().getTargets()) {
           for (BuildTarget<?> dependency : targetIndex.getDependencies(target, myContext)) {
-            BuildChunkTask depTask = targetToTask.get(dependency);
-            if (depTask != null && depTask != task) {
-              task.addDependency(depTask);
-            }
+            task.addDependency(targetToTask.get(dependency));
           }
         }
-      }
-      for (BuildChunkTask task : myTasks) {
-        // set is used only for `addDependency` in the cycle above
-        task.myNotBuiltDependencies = null;
       }
       collectTaskDependantsSpan.complete();
 
