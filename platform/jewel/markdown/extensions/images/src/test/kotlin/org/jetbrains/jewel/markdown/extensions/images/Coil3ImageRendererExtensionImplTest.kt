@@ -15,13 +15,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
@@ -63,25 +64,22 @@ import org.jetbrains.jewel.markdown.rendering.MarkdownStyling
 import org.jetbrains.jewel.markdown.testing.createMarkdownTestStyling
 import org.jetbrains.jewel.markdown.testing.createMarkdownTestThemeDefinition
 import org.jetbrains.jewel.ui.component.Text as JewelText
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 private const val PARAGRAPH_WRAPPER_TAG = "paragraph-wrapper"
 
-@OptIn(ExperimentalJewelApi::class)
+@OptIn(ExperimentalJewelApi::class, ExperimentalTestApi::class)
 @Suppress("LargeClass")
 public class Coil3ImageRendererExtensionImplTest {
-    @get:Rule public val composeTestRule: ComposeContentTestRule = createComposeRule()
-
     private val platformContext: PlatformContext = PlatformContext.INSTANCE
     private val loadingImageUrl = "https://example.com/image.png"
     private val failingImageUrl = "https://example.com/nonexistent.png"
     private val loadingImageUrl2 = "https://example.com/image2.png"
 
     @Test
-    public fun `image renders with correct size on success`() {
+    public fun `image renders with correct size on success`(): Unit = runComposeUiTest {
         val fakeImageWidth = 150
         val fakeImageHeight = 100
         val fakeImage = ColorImage(Color.Red.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
@@ -95,8 +93,7 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setContent(imageLoaderWithFakeEngine, imageMarkdown)
 
-        composeTestRule
-            .onNodeWithContentDescription("Image loaded successfully")
+        this@runComposeUiTest.onNodeWithContentDescription("Image loaded successfully")
             .assertExists()
             .assertWidthIsEqualTo(fakeImageWidth.dp)
             .assertHeightIsEqualTo(fakeImageHeight.dp)
@@ -104,7 +101,7 @@ public class Coil3ImageRendererExtensionImplTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    public fun `loading indicator shows during loading state then image appears on success`() {
+    public fun `loading indicator shows during loading state then image appears on success`(): Unit = runComposeUiTest {
         val testDispatcher = StandardTestDispatcher()
 
         val fakeImageWidth = 50
@@ -134,11 +131,12 @@ public class Coil3ImageRendererExtensionImplTest {
         testDispatcher.scheduler.runCurrent()
 
         // The actual image with its content description doesn't exist yet
-        composeTestRule.onNodeWithContentDescription("A loading image").assertDoesNotExist()
+        onNodeWithContentDescription("A loading image").assertDoesNotExist()
 
         // Verify loading indicator is shown
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertExists()
 
         // fast forwarding coil's internal dispatcher
@@ -146,15 +144,16 @@ public class Coil3ImageRendererExtensionImplTest {
         testDispatcher.scheduler.runCurrent()
 
         // After loading completes, image should appear and loading indicator should disappear
-        composeTestRule.onNodeWithContentDescription("A loading image").assertExists()
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        onNodeWithContentDescription("A loading image").assertExists()
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertDoesNotExist()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    public fun `loading indicator shows during loading state then disappears on failure`() {
+    public fun `loading indicator shows during loading state then disappears on failure`(): Unit = runComposeUiTest {
         val testDispatcher = StandardTestDispatcher()
 
         val engine =
@@ -181,11 +180,12 @@ public class Coil3ImageRendererExtensionImplTest {
         testDispatcher.scheduler.runCurrent()
 
         // The actual image with its content description doesn't exist yet
-        composeTestRule.onNodeWithContentDescription(altText).assertDoesNotExist()
+        onNodeWithContentDescription(altText).assertDoesNotExist()
 
         // Verify loading indicator is shown
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertExists()
             .assertWidthIsEqualTo(1.dp)
             .assertHeightIsEqualTo(1.dp)
@@ -194,8 +194,9 @@ public class Coil3ImageRendererExtensionImplTest {
         testDispatcher.scheduler.advanceTimeBy(251)
         testDispatcher.scheduler.runCurrent()
 
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertDoesNotExist()
 
         // After loading completes, image should appear and loading indicator should disappear
@@ -203,7 +204,7 @@ public class Coil3ImageRendererExtensionImplTest {
     }
 
     @Test
-    public fun `failed image is rendered as link with alt text`() {
+    public fun `failed image is rendered as link with alt text`(): Unit = runComposeUiTest {
         val engine =
             FakeImageLoaderEngine.Builder()
                 .intercept(
@@ -219,8 +220,9 @@ public class Coil3ImageRendererExtensionImplTest {
         setContent(imageLoader, failingImageMarkdown)
 
         // Image should not be rendered
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertDoesNotExist()
 
         // Failed image should be rendered as a link with alt text
@@ -228,7 +230,7 @@ public class Coil3ImageRendererExtensionImplTest {
     }
 
     @Test
-    public fun `image renders with specified pixel width and height`() {
+    public fun `image renders with specified pixel width and height`(): Unit = runComposeUiTest {
         val fakeImageWidth = 200
         val fakeImageHeight = 100
         val fakeImage = ColorImage(Color.Blue.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
@@ -251,15 +253,14 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setContent(imageLoader, imageMarkdown)
 
-        composeTestRule
-            .onNodeWithContentDescription("Sized image")
+        this@runComposeUiTest.onNodeWithContentDescription("Sized image")
             .assertExists()
             .assertWidthIsEqualTo(specifiedWidth.dp)
             .assertHeightIsEqualTo(specifiedHeight.dp)
     }
 
     @Test
-    public fun `image with only pixel width specified scales height proportionally`() {
+    public fun `image with only pixel width specified scales height proportionally`(): Unit = runComposeUiTest {
         val fakeImageWidth = 200
         val fakeImageHeight = 100
         val fakeImage = ColorImage(Color.Green.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
@@ -283,15 +284,14 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setContent(imageLoader, imageMarkdown)
 
-        composeTestRule
-            .onNodeWithContentDescription("Width only image")
+        this@runComposeUiTest.onNodeWithContentDescription("Width only image")
             .assertExists()
             .assertWidthIsEqualTo(specifiedWidth.dp)
             .assertHeightIsEqualTo(expectedHeight.dp)
     }
 
     @Test
-    public fun `image with only pixel height specified scales width proportionally`() {
+    public fun `image with only pixel height specified scales width proportionally`(): Unit = runComposeUiTest {
         val fakeImageWidth = 200
         val fakeImageHeight = 100
         val fakeImage = ColorImage(Color.Yellow.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
@@ -315,8 +315,7 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setContent(imageLoader, imageMarkdown)
 
-        composeTestRule
-            .onNodeWithContentDescription("Height only image")
+        this@runComposeUiTest.onNodeWithContentDescription("Height only image")
             .assertExists()
             .assertWidthIsEqualTo(expectedWidth.dp)
             .assertHeightIsEqualTo(specifiedHeight.dp)
@@ -324,93 +323,92 @@ public class Coil3ImageRendererExtensionImplTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    public fun `placeholder with specified pixel dimensions shows correct size during loading`() {
-        val testDispatcher = StandardTestDispatcher()
+    public fun `placeholder with specified pixel dimensions shows correct size during loading`(): Unit =
+        runComposeUiTest {
+            val testDispatcher = StandardTestDispatcher()
 
-        val fakeImageWidth = 200
-        val fakeImageHeight = 100
-        val fakeImage = ColorImage(Color.Magenta.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
-        val engine =
-            FakeImageLoaderEngine.Builder()
-                .intercept(
-                    predicate = { it == loadingImageUrl },
-                    interceptor = {
-                        delay(500.milliseconds) // simulating network delay
+            val fakeImageWidth = 200
+            val fakeImageHeight = 100
+            val fakeImage = ColorImage(Color.Magenta.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
+            val engine =
+                FakeImageLoaderEngine.Builder()
+                    .intercept(
+                        predicate = { it == loadingImageUrl },
+                        interceptor = {
+                            delay(500.milliseconds) // simulating network delay
 
-                        SuccessResult(fakeImage, it.request, DataSource.MEMORY)
-                    },
+                            SuccessResult(fakeImage, it.request, DataSource.MEMORY)
+                        },
+                    )
+                    .build()
+
+            val imageLoader =
+                ImageLoader.Builder(platformContext).components { add(engine) }.coroutineContext(testDispatcher).build()
+
+            val specifiedWidth = 150
+            val specifiedHeight = 75
+            val imageMarkdown =
+                InlineMarkdown.Image(
+                    source = loadingImageUrl,
+                    alt = "Alt text",
+                    title = "Loading sized image",
+                    width = DimensionSize.Pixels(specifiedWidth),
+                    height = DimensionSize.Pixels(specifiedHeight),
+                    inlineContent = emptyList(),
                 )
-                .build()
 
-        val imageLoader =
-            ImageLoader.Builder(platformContext).components { add(engine) }.coroutineContext(testDispatcher).build()
+            setContent(imageLoader, imageMarkdown)
 
-        val specifiedWidth = 150
-        val specifiedHeight = 75
-        val imageMarkdown =
-            InlineMarkdown.Image(
-                source = loadingImageUrl,
-                alt = "Alt text",
-                title = "Loading sized image",
-                width = DimensionSize.Pixels(specifiedWidth),
-                height = DimensionSize.Pixels(specifiedHeight),
-                inlineContent = emptyList(),
-            )
+            // During loading, placeholder should have the specified dimensions
+            this@runComposeUiTest.onNodeWithContentDescription("Loading sized image")
+                .assertExists()
+                .assertWidthIsEqualTo(specifiedWidth.dp)
+                .assertHeightIsEqualTo(specifiedHeight.dp)
 
-        setContent(imageLoader, imageMarkdown)
+            // Fast-forward to complete loading
+            testDispatcher.scheduler.advanceTimeBy(501)
+            testDispatcher.scheduler.runCurrent()
 
-        // During loading, placeholder should have the specified dimensions
-        composeTestRule
-            .onNodeWithContentDescription("Loading sized image")
-            .assertExists()
-            .assertWidthIsEqualTo(specifiedWidth.dp)
-            .assertHeightIsEqualTo(specifiedHeight.dp)
-
-        // Fast-forward to complete loading
-        testDispatcher.scheduler.advanceTimeBy(501)
-        testDispatcher.scheduler.runCurrent()
-
-        // After loading, should still have the specified dimensions
-        composeTestRule
-            .onNodeWithContentDescription("Loading sized image")
-            .assertWidthIsEqualTo(specifiedWidth.dp)
-            .assertHeightIsEqualTo(specifiedHeight.dp)
-    }
+            // After loading, should still have the specified dimensions
+            this@runComposeUiTest.onNodeWithContentDescription("Loading sized image")
+                .assertWidthIsEqualTo(specifiedWidth.dp)
+                .assertHeightIsEqualTo(specifiedHeight.dp)
+        }
 
     @Test
-    public fun `image with both dimensions specified but different aspect ratio - stretched`() {
-        // Original image is 200x100 (2:1 aspect ratio)
-        val fakeImageWidth = 200
-        val fakeImageHeight = 100
-        val fakeImage = ColorImage(Color.Green.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
+    public fun `image with both dimensions specified but different aspect ratio - stretched`(): Unit =
+        runComposeUiTest {
+            // Original image is 200x100 (2:1 aspect ratio)
+            val fakeImageWidth = 200
+            val fakeImageHeight = 100
+            val fakeImage = ColorImage(Color.Green.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
 
-        val engine = FakeImageLoaderEngine.Builder().intercept({ it == loadingImageUrl }, fakeImage).build()
+            val engine = FakeImageLoaderEngine.Builder().intercept({ it == loadingImageUrl }, fakeImage).build()
 
-        val imageLoaderWithFakeEngine = ImageLoader.Builder(platformContext).components { add(engine) }.build()
+            val imageLoaderWithFakeEngine = ImageLoader.Builder(platformContext).components { add(engine) }.build()
 
-        // Specify 100x100 (1:1 aspect ratio) - image will be stretched/squished
-        val imageMarkdown =
-            InlineMarkdown.Image(
-                source = loadingImageUrl,
-                alt = "Alt text",
-                title = "Stretched square image",
-                width = DimensionSize.Pixels(100),
-                height = DimensionSize.Pixels(100),
-                inlineContent = emptyList(),
-            )
+            // Specify 100x100 (1:1 aspect ratio) - image will be stretched/squished
+            val imageMarkdown =
+                InlineMarkdown.Image(
+                    source = loadingImageUrl,
+                    alt = "Alt text",
+                    title = "Stretched square image",
+                    width = DimensionSize.Pixels(100),
+                    height = DimensionSize.Pixels(100),
+                    inlineContent = emptyList(),
+                )
 
-        setContent(imageLoaderWithFakeEngine, imageMarkdown)
+            setContent(imageLoaderWithFakeEngine, imageMarkdown)
 
-        // Both dimensions should be exactly as specified, even though aspect ratio differs
-        composeTestRule
-            .onNodeWithContentDescription("Stretched square image")
-            .assertExists()
-            .assertWidthIsEqualTo(100.dp)
-            .assertHeightIsEqualTo(100.dp)
-    }
+            // Both dimensions should be exactly as specified, even though aspect ratio differs
+            this@runComposeUiTest.onNodeWithContentDescription("Stretched square image")
+                .assertExists()
+                .assertWidthIsEqualTo(100.dp)
+                .assertHeightIsEqualTo(100.dp)
+        }
 
     @Test
-    public fun `image with both dimensions specified - taller than original aspect ratio`() {
+    public fun `image with both dimensions specified - taller than original aspect ratio`(): Unit = runComposeUiTest {
         // Original image is 200x100 (2:1 aspect ratio)
         val fakeImageWidth = 200
         val fakeImageHeight = 100
@@ -433,15 +431,14 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setContent(imageLoaderWithFakeEngine, imageMarkdown)
 
-        composeTestRule
-            .onNodeWithContentDescription("Tall stretched image")
+        this@runComposeUiTest.onNodeWithContentDescription("Tall stretched image")
             .assertExists()
             .assertWidthIsEqualTo(50.dp)
             .assertHeightIsEqualTo(200.dp)
     }
 
     @Test
-    public fun `image with both dimensions specified - wider than original aspect ratio`() {
+    public fun `image with both dimensions specified - wider than original aspect ratio`(): Unit = runComposeUiTest {
         // Original image is 200x100 (2:1 aspect ratio)
         val fakeImageWidth = 200
         val fakeImageHeight = 100
@@ -464,15 +461,14 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setContent(imageLoaderWithFakeEngine, imageMarkdown)
 
-        composeTestRule
-            .onNodeWithContentDescription("Wide stretched image")
+        this@runComposeUiTest.onNodeWithContentDescription("Wide stretched image")
             .assertExists()
             .assertWidthIsEqualTo(300.dp)
             .assertHeightIsEqualTo(50.dp)
     }
 
     @Test
-    public fun `single image wider than container is downscaled to fit available width`() {
+    public fun `single image wider than container is downscaled to fit available width`(): Unit = runComposeUiTest {
         val fakeImageWidth = 300
         val fakeImageHeight = 200
         val containerWidth = 100
@@ -490,38 +486,38 @@ public class Coil3ImageRendererExtensionImplTest {
         // Scale factor = 100 / 300 = 0.333...
         // Expected height = 200 * 0.333... = 66.67
         val expectedHeight = (fakeImageHeight * containerWidth / fakeImageWidth)
-        composeTestRule
-            .onNodeWithContentDescription("HUGE image")
+        this@runComposeUiTest.onNodeWithContentDescription("HUGE image")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(expectedHeight.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `paragraph height matches scaled image height, not original placeholder size`() {
-        val fakeImageWidth = 300
-        val fakeImageHeight = 200
-        val containerWidth = 100
-        val fakeImage = ColorImage(Color.Blue.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
+    public fun `paragraph height matches scaled image height, not original placeholder size`(): Unit =
+        runComposeUiTest {
+            val fakeImageWidth = 300
+            val fakeImageHeight = 200
+            val containerWidth = 100
+            val fakeImage = ColorImage(Color.Blue.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
 
-        val engine = FakeImageLoaderEngine.Builder().intercept({ it == loadingImageUrl }, fakeImage).build()
-        val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
+            val engine = FakeImageLoaderEngine.Builder().intercept({ it == loadingImageUrl }, fakeImage).build()
+            val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
 
-        val paragraph =
-            Paragraph(InlineMarkdown.Image(source = loadingImageUrl, alt = "Alt text", title = "HUGE image"))
+            val paragraph =
+                Paragraph(InlineMarkdown.Image(source = loadingImageUrl, alt = "Alt text", title = "HUGE image"))
 
-        setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
+            setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
-        // The outer Layout must use scaled intrinsics, not original image dimensions.
-        // A regression would show ~200dp here instead of the scaled ~67dp.
-        val scaledHeight = ceil(fakeImageHeight.toFloat() * containerWidth / fakeImageWidth).toInt()
-        composeTestRule.onNodeWithTag(PARAGRAPH_WRAPPER_TAG).assertHeightIsEqualTo(scaledHeight.dp)
-    }
+            // The outer Layout must use scaled intrinsics, not original image dimensions.
+            // A regression would show ~200dp here instead of the scaled ~67dp.
+            val scaledHeight = ceil(fakeImageHeight.toFloat() * containerWidth / fakeImageWidth).toInt()
+            onNodeWithTag(PARAGRAPH_WRAPPER_TAG).assertHeightIsEqualTo(scaledHeight.dp)
+        }
 
     @Test
-    public fun `single image narrower than container is not upscaled`() {
+    public fun `single image narrower than container is not upscaled`(): Unit = runComposeUiTest {
         val fakeImageWidth = 50
         val fakeImageHeight = 30
         val containerWidth = 200
@@ -536,17 +532,16 @@ public class Coil3ImageRendererExtensionImplTest {
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
         // The image should remain at its original size, not upscaled
-        composeTestRule
-            .onNodeWithContentDescription("smol image")
+        this@runComposeUiTest.onNodeWithContentDescription("smol image")
             .assertExists()
             .assertWidthIsEqualTo(fakeImageWidth.dp)
             .assertHeightIsEqualTo(fakeImageHeight.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `text with leading image is downscaled when container is narrow`() {
+    public fun `text with leading image is downscaled when container is narrow`(): Unit = runComposeUiTest {
         val fakeImageWidth = 200
         val fakeImageHeight = 100
         val containerWidth = 100
@@ -564,17 +559,16 @@ public class Coil3ImageRendererExtensionImplTest {
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
         val expectedHeight = (fakeImageHeight * containerWidth / fakeImageWidth)
-        composeTestRule
-            .onNodeWithContentDescription("HUGE image")
+        this@runComposeUiTest.onNodeWithContentDescription("HUGE image")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(expectedHeight.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `text with trailing image is downscaled when container is narrow`() {
+    public fun `text with trailing image is downscaled when container is narrow`(): Unit = runComposeUiTest {
         val fakeImageWidth = 200
         val fakeImageHeight = 100
         val containerWidth = 100
@@ -592,17 +586,16 @@ public class Coil3ImageRendererExtensionImplTest {
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
         val expectedHeight = (fakeImageHeight * containerWidth / fakeImageWidth)
-        composeTestRule
-            .onNodeWithContentDescription("HUGE image")
+        this@runComposeUiTest.onNodeWithContentDescription("HUGE image")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(expectedHeight.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `image between text is downscaled when container is narrow`() {
+    public fun `image between text is downscaled when container is narrow`(): Unit = runComposeUiTest {
         val fakeImageWidth = 200
         val fakeImageHeight = 100
         val containerWidth = 100
@@ -621,17 +614,16 @@ public class Coil3ImageRendererExtensionImplTest {
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
         val expectedHeight = (fakeImageHeight * containerWidth / fakeImageWidth)
-        composeTestRule
-            .onNodeWithContentDescription("HUGE image")
+        this@runComposeUiTest.onNodeWithContentDescription("HUGE image")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(expectedHeight.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `images don't affect the min intrinsic width of paragraph`() {
+    public fun `images don't affect the min intrinsic width of paragraph`(): Unit = runComposeUiTest {
         val fakeImageWidth = 200
         val fakeImageHeight = 100
         val fakeImage = ColorImage(Color.Yellow.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
@@ -648,7 +640,7 @@ public class Coil3ImageRendererExtensionImplTest {
         var paragraphMinWidth = -1
         var textMinWidth = -1
 
-        composeTestRule.setContent {
+        setContent {
             JewelTheme(createMarkdownTestThemeDefinition()) {
                 val imageExtension = Coil3ImageRendererExtension(imageLoader)
                 val markdownStyling = createMarkdownTestStyling()
@@ -689,14 +681,14 @@ public class Coil3ImageRendererExtensionImplTest {
             }
         }
 
-        composeTestRule.runOnIdle {
-            assertTrue("Expected the paragraph min intrinsic width to be positive.", paragraphMinWidth > 0)
+        runOnIdle {
+            assertTrue(paragraphMinWidth > 0, "Expected the paragraph min intrinsic width to be positive.")
             assertEquals(textMinWidth, paragraphMinWidth)
         }
     }
 
     @Test
-    public fun `two images in paragraph are both downscaled when container is narrow`() {
+    public fun `two images in paragraph are both downscaled when container is narrow`(): Unit = runComposeUiTest {
         val fakeImage1Width = 200
         val fakeImage1Height = 100
         val fakeImage2Width = 300
@@ -725,23 +717,21 @@ public class Coil3ImageRendererExtensionImplTest {
         val expectedHeight1 = (fakeImage1Height * containerWidth / fakeImage1Width)
         val expectedHeight2 = (fakeImage2Height * containerWidth / fakeImage2Width)
 
-        composeTestRule
-            .onNodeWithContentDescription("First image")
+        this@runComposeUiTest.onNodeWithContentDescription("First image")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(expectedHeight1.dp)
 
-        composeTestRule
-            .onNodeWithContentDescription("Second image")
+        this@runComposeUiTest.onNodeWithContentDescription("Second image")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(expectedHeight2.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `text only paragraph uses fast path without scaling logic`() {
+    public fun `text only paragraph uses fast path without scaling logic`(): Unit = runComposeUiTest {
         val containerWidth = 100
 
         // Create an empty engine since we don't expect any image loading
@@ -752,11 +742,11 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertDoesNotExist()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertDoesNotExist()
     }
 
     @Test
-    public fun `zero width image does not render and composition goes fast path`() {
+    public fun `zero width image does not render and composition goes fast path`(): Unit = runComposeUiTest {
         // Tests that zero-width images trigger the fast path: placeholderWidths.sum() <= 0.01f
         val fakeImageWidth = 0
         val fakeImageHeight = 100
@@ -775,11 +765,11 @@ public class Coil3ImageRendererExtensionImplTest {
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
         // Fast path: SubcomposeLayout is NOT used for zero-width images
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertDoesNotExist()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertDoesNotExist()
     }
 
     @Test
-    public fun `first image fits but second image needs downscaling`() {
+    public fun `first image fits but second image needs downscaling`(): Unit = runComposeUiTest {
         val fakeImage1Width = 80 // Fits in container
         val fakeImage1Height = 60
         val fakeImage2Width = 200 // Needs downscaling
@@ -806,25 +796,23 @@ public class Coil3ImageRendererExtensionImplTest {
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidth)
 
         // First image should keep original size (fits in container)
-        composeTestRule
-            .onNodeWithContentDescription("smol image")
+        this@runComposeUiTest.onNodeWithContentDescription("smol image")
             .assertExists()
             .assertWidthIsEqualTo(fakeImage1Width.dp)
             .assertHeightIsEqualTo(fakeImage1Height.dp)
 
         // Second image should be downscaled
         val downscaledImage2Height = (fakeImage2Height * containerWidth / fakeImage2Width)
-        composeTestRule
-            .onNodeWithContentDescription("beeg image")
+        this@runComposeUiTest.onNodeWithContentDescription("beeg image")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(downscaledImage2Height.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `image barely exceeding container width is scaled without rounding errors`() {
+    public fun `image barely exceeding container width is scaled without rounding errors`(): Unit = runComposeUiTest {
         val fakeImageWidth = 101
         val fakeImageHeight = 100
         val containerWidth = 100
@@ -844,17 +832,16 @@ public class Coil3ImageRendererExtensionImplTest {
         // Scale factor = 100 / 101 ≈ 0.99
         // Expected height = 100 * (100 / 101) ≈ 99
         val expectedHeightRounded = 99
-        composeTestRule
-            .onNodeWithContentDescription("Barely oversized")
+        this@runComposeUiTest.onNodeWithContentDescription("Barely oversized")
             .assertExists()
             .assertWidthIsEqualTo(containerWidth.dp)
             .assertHeightIsEqualTo(expectedHeightRounded.dp)
 
-        composeTestRule.onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
+        onNodeWithTag(DOWNSCALED_INLINE_CONTENT_TAG).assertExists()
     }
 
     @Test
-    public fun `failed image without alt text shows URL as link text`() {
+    public fun `failed image without alt text shows URL as link text`(): Unit = runComposeUiTest {
         val engine =
             FakeImageLoaderEngine.Builder()
                 .intercept(
@@ -874,7 +861,7 @@ public class Coil3ImageRendererExtensionImplTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    public fun `previously failed image shows link instead of loading indicator on retry`() {
+    public fun `previously failed image shows link instead of loading indicator on retry`(): Unit = runComposeUiTest {
         val testDispatcher = StandardTestDispatcher()
 
         val engine =
@@ -896,8 +883,9 @@ public class Coil3ImageRendererExtensionImplTest {
         setContent(imageLoader, failingImageMarkdown)
 
         // Initially loading indicator should be shown
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertExists()
 
         // Complete first request - should fail and show link
@@ -906,13 +894,14 @@ public class Coil3ImageRendererExtensionImplTest {
 
         // Wait for link to appear, then verify loading indicator is gone
         assertFailedLinkExists(altText)
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertDoesNotExist()
     }
 
     @Test
-    public fun `same source with different alt text renders each occurrence independently`() {
+    public fun `same source with different alt text renders each occurrence independently`(): Unit = runComposeUiTest {
         val fakeImage = ColorImage(Color.Green.toArgb(), width = 120, height = 80)
         val engine = FakeImageLoaderEngine.Builder().intercept({ it == loadingImageUrl }, fakeImage).build()
         val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
@@ -925,39 +914,40 @@ public class Coil3ImageRendererExtensionImplTest {
         )
 
         // Rendering the second occurrence must not break the first: both are present.
-        composeTestRule.onNodeWithContentDescription("Image A").assertExists()
-        composeTestRule.onNodeWithContentDescription("Image B").assertExists()
+        onNodeWithContentDescription("Image A").assertExists()
+        onNodeWithContentDescription("Image B").assertExists()
     }
 
     @Test
-    public fun `same source with different specified widths sizes each occurrence independently`() {
-        val fakeImage = ColorImage(Color.Red.toArgb(), width = 200, height = 100)
-        val engine = FakeImageLoaderEngine.Builder().intercept({ it == loadingImageUrl }, fakeImage).build()
-        val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
+    public fun `same source with different specified widths sizes each occurrence independently`(): Unit =
+        runComposeUiTest {
+            val fakeImage = ColorImage(Color.Red.toArgb(), width = 200, height = 100)
+            val engine = FakeImageLoaderEngine.Builder().intercept({ it == loadingImageUrl }, fakeImage).build()
+            val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
 
-        // Same URL and alt, different specified width: each occurrence keeps its own size.
-        setContent(
-            imageLoader,
-            InlineMarkdown.Image(
-                source = loadingImageUrl,
-                alt = "Alt",
-                title = "Narrow",
-                width = DimensionSize.Pixels(50),
-            ),
-            InlineMarkdown.Image(
-                source = loadingImageUrl,
-                alt = "Alt",
-                title = "Wide",
-                width = DimensionSize.Pixels(99),
-            ),
-        )
+            // Same URL and alt, different specified width: each occurrence keeps its own size.
+            setContent(
+                imageLoader,
+                InlineMarkdown.Image(
+                    source = loadingImageUrl,
+                    alt = "Alt",
+                    title = "Narrow",
+                    width = DimensionSize.Pixels(50),
+                ),
+                InlineMarkdown.Image(
+                    source = loadingImageUrl,
+                    alt = "Alt",
+                    title = "Wide",
+                    width = DimensionSize.Pixels(99),
+                ),
+            )
 
-        composeTestRule.onNodeWithContentDescription("Narrow").assertExists().assertWidthIsEqualTo(50.dp)
-        composeTestRule.onNodeWithContentDescription("Wide").assertExists().assertWidthIsEqualTo(99.dp)
-    }
+            onNodeWithContentDescription("Narrow").assertExists().assertWidthIsEqualTo(50.dp)
+            onNodeWithContentDescription("Wide").assertExists().assertWidthIsEqualTo(99.dp)
+        }
 
     @Test
-    public fun `identical images share the same fate when loading fails`() {
+    public fun `identical images share the same fate when loading fails`(): Unit = runComposeUiTest {
         val engine =
             FakeImageLoaderEngine.Builder()
                 .intercept(
@@ -978,12 +968,12 @@ public class Coil3ImageRendererExtensionImplTest {
         assertFailedLinkExists("Shared alt")
         // ...and neither occurrence rendered as an image: if either had succeeded, its content-description node
         // would exist. Its absence proves both share the failed fate.
-        composeTestRule.onNodeWithContentDescription("Shared image").assertDoesNotExist()
+        onNodeWithContentDescription("Shared image").assertDoesNotExist()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    public fun `rapid source changes are debounced so only the settled source is loaded`() {
+    public fun `rapid source changes are debounced so only the settled source is loaded`(): Unit = runComposeUiTest {
         val firstImage = ColorImage(Color.Green.toArgb(), width = 40, height = 40)
         val secondImage = ColorImage(Color.Blue.toArgb(), width = 80, height = 80)
 
@@ -1015,39 +1005,39 @@ public class Coil3ImageRendererExtensionImplTest {
 
         // Drive the debounce clock manually: the delay lives in a LaunchedEffect, so it advances with the
         // Compose mainClock, while the actual Coil load advances with testDispatcher.
-        composeTestRule.mainClock.autoAdvance = false
+        mainClock.autoAdvance = false
         setContentWithDynamicSource(imageLoader, source)
 
         // Initial composition: the first source is already settled, so it loads immediately (no debounce).
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         assertEquals(1, firstUrlLoads.get())
         assertEquals(0, secondUrlLoads.get())
 
         // "Type" a new URL; let the recomposition launch the debounce coroutine.
         source.value = loadingImageUrl2
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Still inside the 300ms window: the new URL must not have been requested yet.
-        composeTestRule.mainClock.advanceTimeBy(200)
+        mainClock.advanceTimeBy(200)
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals("new source must not load during the debounce window", 0, secondUrlLoads.get())
+        assertEquals(0, secondUrlLoads.get(), "new source must not load during the debounce window")
 
         // Cross the debounce threshold: now the settled source loads, exactly once.
-        composeTestRule.mainClock.advanceTimeBy(150)
+        mainClock.advanceTimeBy(150)
         testDispatcher.scheduler.advanceUntilIdle()
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals("settled source must load after the debounce window", 1, secondUrlLoads.get())
+        assertEquals(1, secondUrlLoads.get(), "settled source must load after the debounce window")
         // The first URL was never reloaded while the second was being typed.
         assertEquals(1, firstUrlLoads.get())
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    public fun `intermediate source values typed within the debounce window never load`() {
+    public fun `intermediate source values typed within the debounce window never load`(): Unit = runComposeUiTest {
         val intermediateUrl = "https://example.com/intermediate.png"
 
         val initialImage = ColorImage(Color.Green.toArgb(), width = 40, height = 40)
@@ -1088,46 +1078,46 @@ public class Coil3ImageRendererExtensionImplTest {
 
         val source = mutableStateOf(loadingImageUrl)
 
-        composeTestRule.mainClock.autoAdvance = false
+        mainClock.autoAdvance = false
         setContentWithDynamicSource(imageLoader, source)
 
         // Settle on the initial source.
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         assertEquals(1, initialLoads.get())
 
         // Type an intermediate value; its debounce coroutine starts and gets partway through the window...
         source.value = intermediateUrl
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
-        composeTestRule.mainClock.advanceTimeBy(100)
+        mainClock.advanceTimeBy(100)
 
         // ...then change again before the window elapses. The intermediate coroutine is cancelled mid-delay,
         // so its assignment (which happens after delay) never runs and its URL is never requested.
         source.value = loadingImageUrl2
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Still inside the final source's window: neither the intermediate nor the final value has loaded.
-        composeTestRule.mainClock.advanceTimeBy(200)
+        mainClock.advanceTimeBy(200)
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals("intermediate value must never load", 0, intermediateLoads.get())
+        assertEquals(0, intermediateLoads.get(), "intermediate value must never load")
         assertEquals(0, finalLoads.get())
 
         // After the final source settles, only it loads.
-        composeTestRule.mainClock.advanceTimeBy(150)
+        mainClock.advanceTimeBy(150)
         testDispatcher.scheduler.advanceUntilIdle()
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals("intermediate value must never load", 0, intermediateLoads.get())
-        assertEquals("only the settled final source loads", 1, finalLoads.get())
+        assertEquals(0, intermediateLoads.get(), "intermediate value must never load")
+        assertEquals(1, finalLoads.get(), "only the settled final source loads")
         assertEquals(1, initialLoads.get())
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    public fun `switching between two valid sources never flashes the loading indicator`() {
+    public fun `switching between two valid sources never flashes the loading indicator`(): Unit = runComposeUiTest {
         val firstImage = ColorImage(Color.Green.toArgb(), width = 40, height = 40)
         val secondImage = ColorImage(Color.Blue.toArgb(), width = 80, height = 80)
 
@@ -1154,170 +1144,174 @@ public class Coil3ImageRendererExtensionImplTest {
 
         val source = mutableStateOf(loadingImageUrl)
 
-        composeTestRule.mainClock.autoAdvance = false
+        mainClock.autoAdvance = false
         setContentWithDynamicSource(imageLoader, source)
 
         // Load the first source fully.
-        composeTestRule.mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(16)
         testDispatcher.scheduler.advanceUntilIdle()
-        composeTestRule.mainClock.advanceTimeBy(16)
-        composeTestRule.onNodeWithContentDescription("img").assertExists()
+        mainClock.advanceTimeBy(16)
+        onNodeWithContentDescription("img").assertExists()
 
         // Switch to the second (also valid) source and let the debounce settle, but do NOT complete its load yet.
         source.value = loadingImageUrl2
-        composeTestRule.mainClock.advanceTimeBy(16)
-        composeTestRule.mainClock.advanceTimeBy(320)
+        mainClock.advanceTimeBy(16)
+        mainClock.advanceTimeBy(320)
 
         // While the new source is loading, the previous image is kept (stale-while-revalidate): the image node
         // is still present and the loading indicator never appears.
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription("img").assertExists()
+        onNodeWithContentDescription("img").assertExists()
 
         // Once the new source finishes loading, it is shown at its own size, still without any spinner.
         testDispatcher.scheduler.advanceUntilIdle()
-        composeTestRule.mainClock.advanceTimeBy(16)
-        composeTestRule
-            .onNodeWithContentDescription(Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION)
+        mainClock.advanceTimeBy(16)
+        this@runComposeUiTest.onNodeWithContentDescription(
+                Coil3ImageRendererExtensionImpl.LOADING_INDICATOR_DESCRIPTION
+            )
             .assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription("img").assertExists().assertWidthIsEqualTo(80.dp)
+        onNodeWithContentDescription("img").assertExists().assertWidthIsEqualTo(80.dp)
     }
 
     @Test
-    public fun `failed image nested in emphasis keeps the emphasis style in the fallback link`() {
-        val engine =
-            FakeImageLoaderEngine.Builder()
-                .intercept(
-                    predicate = { it == failingImageUrl },
-                    interceptor = { ErrorResult(null, it.request, IllegalStateException("Not found")) },
-                )
-                .build()
-        val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
-
-        // Emphasis is the only source of italics here, so italic in the fallback link can only have come from the
-        // enclosing emphasis - not the base text style or the link style.
-        val inlinesStyling =
-            InlinesStyling(
-                textStyle = TextStyle.Default,
-                inlineCode = SpanStyle(Color.Black),
-                link = SpanStyle(Color.Blue),
-                linkDisabled = SpanStyle(Color.Gray),
-                linkFocused = SpanStyle(Color.Blue),
-                linkHovered = SpanStyle(Color.Blue),
-                linkPressed = SpanStyle(Color.Blue),
-                linkVisited = SpanStyle(Color.Blue),
-                emphasis = SpanStyle(fontStyle = FontStyle.Italic),
-                strongEmphasis = SpanStyle(fontWeight = FontWeight.Bold),
-                inlineHtml = SpanStyle(Color.Black),
-            )
-        val paragraphStyling = MarkdownStyling.Paragraph(inlinesStyling)
-
-        val paragraph =
-            Paragraph(
-                InlineMarkdown.Emphasis(
-                    "*",
-                    InlineMarkdown.Image(source = failingImageUrl, alt = "broken", title = null),
-                )
-            )
-
-        var rendered: AnnotatedString? = null
-        composeTestRule.setContent {
-            JewelTheme(createMarkdownTestThemeDefinition()) {
-                val imageExtension = Coil3ImageRendererExtension(imageLoader)
-                val renderer =
-                    DefaultMarkdownBlockRenderer(
-                        rootStyling = createMarkdownTestStyling(),
-                        rendererExtensions = listOf(imageExtension),
-                        inlineRenderer = DefaultInlineMarkdownRenderer(listOf(imageExtension)),
+    public fun `failed image nested in emphasis keeps the emphasis style in the fallback link`(): Unit =
+        runComposeUiTest {
+            val engine =
+                FakeImageLoaderEngine.Builder()
+                    .intercept(
+                        predicate = { it == failingImageUrl },
+                        interceptor = { ErrorResult(null, it.request, IllegalStateException("Not found")) },
                     )
-                Box(modifier = Modifier.width(Int.MAX_VALUE.dp)) {
-                    renderer.RenderParagraph(
-                        block = paragraph,
-                        styling = paragraphStyling,
-                        enabled = true,
-                        onUrlClick = {},
-                        onTextLayout = { rendered = it.layoutInput.text },
-                        modifier = Modifier,
-                        overflow = TextOverflow.Clip,
-                        softWrap = true,
-                        maxLines = Int.MAX_VALUE,
+                    .build()
+            val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
+
+            // Emphasis is the only source of italics here, so italic in the fallback link can only have come from the
+            // enclosing emphasis - not the base text style or the link style.
+            val inlinesStyling =
+                InlinesStyling(
+                    textStyle = TextStyle.Default,
+                    inlineCode = SpanStyle(Color.Black),
+                    link = SpanStyle(Color.Blue),
+                    linkDisabled = SpanStyle(Color.Gray),
+                    linkFocused = SpanStyle(Color.Blue),
+                    linkHovered = SpanStyle(Color.Blue),
+                    linkPressed = SpanStyle(Color.Blue),
+                    linkVisited = SpanStyle(Color.Blue),
+                    emphasis = SpanStyle(fontStyle = FontStyle.Italic),
+                    strongEmphasis = SpanStyle(fontWeight = FontWeight.Bold),
+                    inlineHtml = SpanStyle(Color.Black),
+                )
+            val paragraphStyling = MarkdownStyling.Paragraph(inlinesStyling)
+
+            val paragraph =
+                Paragraph(
+                    InlineMarkdown.Emphasis(
+                        "*",
+                        InlineMarkdown.Image(source = failingImageUrl, alt = "broken", title = null),
                     )
+                )
+
+            var rendered: AnnotatedString? = null
+            setContent {
+                JewelTheme(createMarkdownTestThemeDefinition()) {
+                    val imageExtension = Coil3ImageRendererExtension(imageLoader)
+                    val renderer =
+                        DefaultMarkdownBlockRenderer(
+                            rootStyling = createMarkdownTestStyling(),
+                            rendererExtensions = listOf(imageExtension),
+                            inlineRenderer = DefaultInlineMarkdownRenderer(listOf(imageExtension)),
+                        )
+                    Box(modifier = Modifier.width(Int.MAX_VALUE.dp)) {
+                        renderer.RenderParagraph(
+                            block = paragraph,
+                            styling = paragraphStyling,
+                            enabled = true,
+                            onUrlClick = {},
+                            onTextLayout = { rendered = it.layoutInput.text },
+                            modifier = Modifier,
+                            overflow = TextOverflow.Clip,
+                            softWrap = true,
+                            maxLines = Int.MAX_VALUE,
+                        )
+                    }
                 }
             }
-        }
 
-        // Wait until the failed image has been rebuilt into a fallback link.
-        composeTestRule.waitUntil(timeoutMillis = 5000) {
-            rendered?.let { it.getLinkAnnotations(0, it.length).isNotEmpty() } == true
-        }
+            // Wait until the failed image has been rebuilt into a fallback link.
+            waitUntil(timeoutMillis = 5000) {
+                rendered?.let { it.getLinkAnnotations(0, it.length).isNotEmpty() } == true
+            }
 
-        val text = rendered!!
-        val link = text.getLinkAnnotations(0, text.length).first().item as LinkAnnotation.Clickable
-        // The fallback link inherits the emphasis it was nested in, matching a real link in the same context.
-        assertEquals(FontStyle.Italic.value, link.styles?.style?.fontStyle?.value)
-    }
+            val text = rendered!!
+            val link = text.getLinkAnnotations(0, text.length).first().item as LinkAnnotation.Clickable
+            // The fallback link inherits the emphasis it was nested in, matching a real link in the same context.
+            assertEquals(FontStyle.Italic.value, link.styles?.style?.fontStyle?.value)
+        }
 
     @Test
-    public fun `failed image nested in a link points the fallback link at the outer destination`() {
-        val engine =
-            FakeImageLoaderEngine.Builder()
-                .intercept(
-                    predicate = { it == failingImageUrl },
-                    interceptor = { ErrorResult(null, it.request, IllegalStateException("Not found")) },
-                )
-                .build()
-        val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
-
-        val destination = "https://destination.example"
-        // Paragraph with the text: [![broken](failing)](destination)
-        val paragraph =
-            Paragraph(
-                InlineMarkdown.Link(
-                    destination,
-                    null,
-                    InlineMarkdown.Image(source = failingImageUrl, alt = "broken", title = null),
-                )
-            )
-
-        var rendered: AnnotatedString? = null
-        composeTestRule.setContent {
-            JewelTheme(createMarkdownTestThemeDefinition()) {
-                val imageExtension = Coil3ImageRendererExtension(imageLoader)
-                val renderer =
-                    DefaultMarkdownBlockRenderer(
-                        rootStyling = createMarkdownTestStyling(),
-                        rendererExtensions = listOf(imageExtension),
-                        inlineRenderer = DefaultInlineMarkdownRenderer(listOf(imageExtension)),
+    public fun `failed image nested in a link points the fallback link at the outer destination`(): Unit =
+        runComposeUiTest {
+            val engine =
+                FakeImageLoaderEngine.Builder()
+                    .intercept(
+                        predicate = { it == failingImageUrl },
+                        interceptor = { ErrorResult(null, it.request, IllegalStateException("Not found")) },
                     )
-                Box(modifier = Modifier.width(Int.MAX_VALUE.dp)) {
-                    renderer.RenderParagraph(
-                        block = paragraph,
-                        styling = createMarkdownTestStyling().paragraph,
-                        enabled = true,
-                        onUrlClick = {},
-                        onTextLayout = { rendered = it.layoutInput.text },
-                        modifier = Modifier,
-                        overflow = TextOverflow.Clip,
-                        softWrap = true,
-                        maxLines = Int.MAX_VALUE,
+                    .build()
+            val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
+
+            val destination = "https://destination.example"
+            // Paragraph with the text: [![broken](failing)](destination)
+            val paragraph =
+                Paragraph(
+                    InlineMarkdown.Link(
+                        destination,
+                        null,
+                        InlineMarkdown.Image(source = failingImageUrl, alt = "broken", title = null),
                     )
+                )
+
+            var rendered: AnnotatedString? = null
+            setContent {
+                JewelTheme(createMarkdownTestThemeDefinition()) {
+                    val imageExtension = Coil3ImageRendererExtension(imageLoader)
+                    val renderer =
+                        DefaultMarkdownBlockRenderer(
+                            rootStyling = createMarkdownTestStyling(),
+                            rendererExtensions = listOf(imageExtension),
+                            inlineRenderer = DefaultInlineMarkdownRenderer(listOf(imageExtension)),
+                        )
+                    Box(modifier = Modifier.width(Int.MAX_VALUE.dp)) {
+                        renderer.RenderParagraph(
+                            block = paragraph,
+                            styling = createMarkdownTestStyling().paragraph,
+                            enabled = true,
+                            onUrlClick = {},
+                            onTextLayout = { rendered = it.layoutInput.text },
+                            modifier = Modifier,
+                            overflow = TextOverflow.Clip,
+                            softWrap = true,
+                            maxLines = Int.MAX_VALUE,
+                        )
+                    }
                 }
             }
-        }
 
-        composeTestRule.waitUntil(timeoutMillis = 5000) {
-            rendered?.let { it.getLinkAnnotations(0, it.length).isNotEmpty() } == true
-        }
+            waitUntil(timeoutMillis = 5000) {
+                rendered?.let { it.getLinkAnnotations(0, it.length).isNotEmpty() } == true
+            }
 
-        val text = rendered!!
-        val link = text.getLinkAnnotations(0, text.length).first().item as LinkAnnotation.Clickable
-        // The fallback link targets the enclosing link's destination, not the (broken) image source.
-        assertEquals(destination, link.tag)
-    }
+            val text = rendered!!
+            val link = text.getLinkAnnotations(0, text.length).first().item as LinkAnnotation.Clickable
+            // The fallback link targets the enclosing link's destination, not the (broken) image source.
+            assertEquals(destination, link.tag)
+        }
 
     @Test
-    public fun `loading with null content drops a previously loaded image`() {
+    public fun `loading with null content drops a previously loaded image`(): Unit = runComposeUiTest {
         val loading = mutableStateOf(false)
         val successContent =
             InlineTextContent(Placeholder(10.sp, 10.sp, PlaceholderVerticalAlign.Bottom)) {
@@ -1340,7 +1334,7 @@ public class Coil3ImageRendererExtensionImplTest {
 
         val paragraph = Paragraph(InlineMarkdown.Image(source = loadingImageUrl, alt = "alt", title = null))
 
-        composeTestRule.setContent {
+        setContent {
             JewelTheme(createMarkdownTestThemeDefinition()) {
                 val styling = createMarkdownTestStyling()
                 val renderer =
@@ -1362,76 +1356,77 @@ public class Coil3ImageRendererExtensionImplTest {
         }
 
         // The loaded image content is shown.
-        composeTestRule.onNodeWithTag("loaded-image").assertExists()
+        onNodeWithTag("loaded-image").assertExists()
 
         // Refreshing into Loading(null) must drop the stale success content instead of keeping it on screen.
         loading.value = true
-        composeTestRule.onNodeWithTag("loaded-image").assertDoesNotExist()
+        onNodeWithTag("loaded-image").assertDoesNotExist()
     }
 
     @Test
-    public fun `failed image with no alt in a link shows the destination as the fallback text`() {
-        val engine =
-            FakeImageLoaderEngine.Builder()
-                .intercept(
-                    predicate = { it == failingImageUrl },
-                    interceptor = { ErrorResult(null, it.request, IllegalStateException("Not found")) },
-                )
-                .build()
-        val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
-
-        val destination = "https://destination.example"
-        // Paragraph with the text: [![](failing)](destination)
-        val paragraph =
-            Paragraph(
-                InlineMarkdown.Link(
-                    destination,
-                    null,
-                    InlineMarkdown.Image(source = failingImageUrl, alt = "", title = null),
-                )
-            )
-
-        var rendered: AnnotatedString? = null
-        composeTestRule.setContent {
-            JewelTheme(createMarkdownTestThemeDefinition()) {
-                val imageExtension = Coil3ImageRendererExtension(imageLoader)
-                val renderer =
-                    DefaultMarkdownBlockRenderer(
-                        rootStyling = createMarkdownTestStyling(),
-                        rendererExtensions = listOf(imageExtension),
-                        inlineRenderer = DefaultInlineMarkdownRenderer(listOf(imageExtension)),
+    public fun `failed image with no alt in a link shows the destination as the fallback text`(): Unit =
+        runComposeUiTest {
+            val engine =
+                FakeImageLoaderEngine.Builder()
+                    .intercept(
+                        predicate = { it == failingImageUrl },
+                        interceptor = { ErrorResult(null, it.request, IllegalStateException("Not found")) },
                     )
-                Box(modifier = Modifier.width(Int.MAX_VALUE.dp)) {
-                    renderer.RenderParagraph(
-                        block = paragraph,
-                        styling = createMarkdownTestStyling().paragraph,
-                        enabled = true,
-                        onUrlClick = {},
-                        onTextLayout = { rendered = it.layoutInput.text },
-                        modifier = Modifier,
-                        overflow = TextOverflow.Clip,
-                        softWrap = true,
-                        maxLines = Int.MAX_VALUE,
+                    .build()
+            val imageLoader = ImageLoader.Builder(platformContext).components { add(engine) }.build()
+
+            val destination = "https://destination.example"
+            // Paragraph with the text: [![](failing)](destination)
+            val paragraph =
+                Paragraph(
+                    InlineMarkdown.Link(
+                        destination,
+                        null,
+                        InlineMarkdown.Image(source = failingImageUrl, alt = "", title = null),
                     )
+                )
+
+            var rendered: AnnotatedString? = null
+            setContent {
+                JewelTheme(createMarkdownTestThemeDefinition()) {
+                    val imageExtension = Coil3ImageRendererExtension(imageLoader)
+                    val renderer =
+                        DefaultMarkdownBlockRenderer(
+                            rootStyling = createMarkdownTestStyling(),
+                            rendererExtensions = listOf(imageExtension),
+                            inlineRenderer = DefaultInlineMarkdownRenderer(listOf(imageExtension)),
+                        )
+                    Box(modifier = Modifier.width(Int.MAX_VALUE.dp)) {
+                        renderer.RenderParagraph(
+                            block = paragraph,
+                            styling = createMarkdownTestStyling().paragraph,
+                            enabled = true,
+                            onUrlClick = {},
+                            onTextLayout = { rendered = it.layoutInput.text },
+                            modifier = Modifier,
+                            overflow = TextOverflow.Clip,
+                            softWrap = true,
+                            maxLines = Int.MAX_VALUE,
+                        )
+                    }
                 }
             }
-        }
 
-        composeTestRule.waitUntil(timeoutMillis = 5000) {
-            rendered?.let { it.getLinkAnnotations(0, it.length).isNotEmpty() } == true
-        }
+            waitUntil(timeoutMillis = 5000) {
+                rendered?.let { it.getLinkAnnotations(0, it.length).isNotEmpty() } == true
+            }
 
-        val text = rendered!!
-        // With no alt, the visible text falls back to the destination (not the broken image source), so it
-        // matches the link's click target.
-        assertTrue(text.text.contains(destination))
-        assertTrue(!text.text.contains(failingImageUrl))
-        val link = text.getLinkAnnotations(0, text.length).first().item as LinkAnnotation.Clickable
-        assertEquals(destination, link.tag)
-    }
+            val text = rendered!!
+            // With no alt, the visible text falls back to the destination (not the broken image source), so it
+            // matches the link's click target.
+            assertTrue(text.text.contains(destination))
+            assertTrue(!text.text.contains(failingImageUrl))
+            val link = text.getLinkAnnotations(0, text.length).first().item as LinkAnnotation.Clickable
+            assertEquals(destination, link.tag)
+        }
 
     @Test
-    public fun `image should load successfully with custom overload`() {
+    public fun `image should load successfully with custom overload`(): Unit = runComposeUiTest {
         val fakeImageWidth = 150
         val fakeImageHeight = 100
         val fakeImage = ColorImage(Color.Red.toArgb(), width = fakeImageWidth, height = fakeImageHeight)
@@ -1446,30 +1441,32 @@ public class Coil3ImageRendererExtensionImplTest {
 
         setContent(imageRenderer, imageMarkdown)
 
-        composeTestRule
-            .onNodeWithContentDescription("Image loaded successfully")
+        this@runComposeUiTest.onNodeWithContentDescription("Image loaded successfully")
             .assertExists()
             .assertWidthIsEqualTo(fakeImageWidth.dp)
             .assertHeightIsEqualTo(fakeImageHeight.dp)
     }
 
-    private fun assertFailedLinkExists(altText: String) {
-        composeTestRule.waitUntil(timeoutMillis = 5000) {
-            composeTestRule.onAllNodes(hasText(altText, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.assertFailedLinkExists(altText: String) {
+        waitUntil(timeoutMillis = 5000) {
+            onAllNodes(hasText(altText, substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
-    private fun setContent(imageLoader: ImageLoader, vararg images: InlineMarkdown.Image) {
+    private fun ComposeUiTest.setContent(imageLoader: ImageLoader, vararg images: InlineMarkdown.Image) {
         val paragraph = Paragraph(*images)
         setConstrainedContentWithParagraph(imageLoader, paragraph, containerWidthDp = Int.MAX_VALUE)
     }
 
-    private fun setContent(imageRenderer: Coil3ImageRendererExtension, vararg images: InlineMarkdown.Image) {
+    private fun ComposeUiTest.setContent(
+        imageRenderer: Coil3ImageRendererExtension,
+        vararg images: InlineMarkdown.Image,
+    ) {
         val paragraph = Paragraph(*images)
         setConstrainedContentWithParagraph(imageRenderer, paragraph, containerWidthDp = Int.MAX_VALUE)
     }
 
-    private fun setConstrainedContentWithParagraph(
+    private fun ComposeUiTest.setConstrainedContentWithParagraph(
         imageLoader: ImageLoader,
         paragraph: Paragraph,
         containerWidthDp: Int,
@@ -1477,12 +1474,12 @@ public class Coil3ImageRendererExtensionImplTest {
         setConstrainedContentWithParagraph(Coil3ImageRendererExtension(imageLoader), paragraph, containerWidthDp)
     }
 
-    private fun setConstrainedContentWithParagraph(
+    private fun ComposeUiTest.setConstrainedContentWithParagraph(
         imageRenderer: Coil3ImageRendererExtension,
         paragraph: Paragraph,
         containerWidthDp: Int,
     ) {
-        composeTestRule.setContent {
+        setContent {
             JewelTheme(createMarkdownTestThemeDefinition()) {
                 val markdownStyling = createMarkdownTestStyling()
                 val blockRenderer =
@@ -1504,8 +1501,8 @@ public class Coil3ImageRendererExtensionImplTest {
         }
     }
 
-    private fun setContentWithDynamicSource(imageLoader: ImageLoader, source: State<String>) {
-        composeTestRule.setContent {
+    private fun ComposeUiTest.setContentWithDynamicSource(imageLoader: ImageLoader, source: State<String>) {
+        setContent {
             JewelTheme(createMarkdownTestThemeDefinition()) {
                 val imageExtension = Coil3ImageRendererExtension(imageLoader)
                 val markdownStyling = createMarkdownTestStyling()

@@ -111,7 +111,7 @@ jvm_library(
         "//platform/jewel/foundation",
         "//libraries/coil",
         "//libraries/coil/test",
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//libraries/kotlinx/coroutines/test",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
     ],
