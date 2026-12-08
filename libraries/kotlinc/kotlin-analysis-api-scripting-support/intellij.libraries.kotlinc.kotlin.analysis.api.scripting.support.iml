@@ -25,19 +25,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-analysis-api-scripting-support" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-scripting-support:2.5.20-dev-6958">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-scripting-support:2.5.20-dev-7429">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-6958/kotlin-analysis-api-scripting-support-2.5.20-dev-6958.jar">
-              <sha256sum>517b2fe2bdda88a2b9b12abb6d14beb2c993e2fe251b6fbfd8b8c2fd6437f00b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-7429/kotlin-analysis-api-scripting-support-2.5.20-dev-7429.jar">
+              <sha256sum>7af6f79d1c3249c35fe2ca8db0c9f6a65d63cfbeb00f94dbcce57ee443153489</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-6958/kotlin-analysis-api-scripting-support-2.5.20-dev-6958.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-7429/kotlin-analysis-api-scripting-support-2.5.20-dev-7429.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-6958/kotlin-analysis-api-scripting-support-2.5.20-dev-6958-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-7429/kotlin-analysis-api-scripting-support-2.5.20-dev-7429-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

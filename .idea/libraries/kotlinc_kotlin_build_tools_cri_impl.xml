@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="kotlinc.kotlin-build-tools-cri-impl" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-build-tools-cri-impl:2.5.20-dev-6958">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-build-tools-cri-impl:2.5.20-dev-7429">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-6958/kotlin-build-tools-cri-impl-2.5.20-dev-6958.jar">
-          <sha256sum>593725925e2e2c5e4c2d7caad30f8c7d21fd08e5c9244c2d05150dc4d5e8dfac</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-7429/kotlin-build-tools-cri-impl-2.5.20-dev-7429.jar">
+          <sha256sum>74d776f6f16319c783ea1826a262519525f82334242edcba9c535dfd15cad8f7</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-6958/kotlin-build-tools-cri-impl-2.5.20-dev-6958.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-7429/kotlin-build-tools-cri-impl-2.5.20-dev-7429.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-6958/kotlin-build-tools-cri-impl-2.5.20-dev-6958-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-7429/kotlin-build-tools-cri-impl-2.5.20-dev-7429-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

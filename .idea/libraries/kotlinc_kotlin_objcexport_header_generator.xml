@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="kotlinc.kotlin-objcexport-header-generator" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-objcexport-header-generator-for-ide:2.5.20-dev-6958">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-objcexport-header-generator-for-ide:2.5.20-dev-7429">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-6958/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-6958.jar">
-          <sha256sum>6f0114398a782c04ecc4254e5c788bfc813a6ab5c4a9c25a062ce785bb9d228b</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-7429/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-7429.jar">
+          <sha256sum>e8d6582d9be4286997bfea47811c4ceb5c296142d14277bae7048354bda47e0e</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-6958/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-6958.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-7429/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-7429.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-6958/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-6958-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-7429/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-7429-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

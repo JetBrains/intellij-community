@@ -9,7 +9,7 @@ def download_file(name, url, sha256):
 kotlincRepositoryUrl = "https://cache-redirector.jetbrains.com/maven/ultimate-public"
 jpsPluginRepositoryUrl = "https://cache-redirector.jetbrains.com/maven/ultimate-public"
 
-kotlinCompilerCliVersion = "2.5.20-dev-6958"
+kotlinCompilerCliVersion = "2.5.20-dev-7429"
 kotlincKotlinJpsPluginTestsVersion = "2.4.21"
 
 # The two pinned Build Tools API implementations of the Kotlin JPS builder tests; see KotlinJpsBuilderTestArtifacts
@@ -203,7 +203,7 @@ download_file(
 download_file(
     name = "compose-compiler-plugin-for-ide.jar",
     url = "{0}/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/{1}/compose-compiler-plugin-for-ide-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "092519e2a0b8d76252b876ab5c1218c3600b93e3ddb1b75097a760045f15c8af",
+    sha256 = "4e0f065cdc575ddcfb90f550bc8c86ca0805d2a70646d91c3736a07d9aff2e70",
 )
 
 download_file(
@@ -233,13 +233,13 @@ download_file(
 download_file(
     name = "kotlin-compiler.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-compiler/{1}/kotlin-compiler-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "9b225380294d9ed4845717f4ca158fb9aa7c4cb26990dcb79654f283d2d14c18",
+    sha256 = "675362c8cfd4a7ec5583064cca82aa3df09872eb2572e9963c0ad660d6af1368",
 )
 
 download_file(
     name = "kotlin-daemon.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-daemon/{1}/kotlin-daemon-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "39ec4620da1022540092818d5849550b8ad8a09a8d9c35da0c6481f2a5dabbce",
+    sha256 = "671c07641919b0285b6ffb92cc12365c487a5b6c98810b5402b2991aa5ff45bc",
 )
 
 download_file(
@@ -257,7 +257,7 @@ download_file(
 download_file(
     name = "kotlin-dist-for-ide-analyzer.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-dist-for-ide/{1}/kotlin-dist-for-ide-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "690c0e1aed311a2027719c801036a8f594633fb1ade3b95623439b3c4c518618",
+    sha256 = "b820062b925f26e90948bdac9a6a203f7f506ab4a0c33d2e495adeaca1d86fe6",
 )
 
 download_file(
@@ -281,43 +281,43 @@ download_file(
 download_file(
     name = "kotlin-reflect.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-reflect/{1}/kotlin-reflect-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "c90796ccb2de8782bf26006a853c44d9c6cf4f2a99dbe3fe1196fe508b6ac3ac",
+    sha256 = "04c25c1e914b5c7c2fc62721939f259bd310324853fb537bd9ed584604bc01d3",
 )
 
 download_file(
     name = "kotlin-reflect-sources.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-reflect/{1}/kotlin-reflect-{1}-sources.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "8c04eadff419fda8a4bee023570a31bdf0ae98dd3a54345cde626b6ca8278940",
+    sha256 = "65cd265eb0708deb7ff118c647300568a414da710e97dff08eebe6a4ed185758",
 )
 
 download_file(
     name = "kotlin-script-runtime.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-script-runtime/{1}/kotlin-script-runtime-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "3897ccdc6a4530bfedac1e97c922a846f4955575567fedfe7ca22cd40136fece",
+    sha256 = "7bf563316709ee17cfe6596134897c4ea78beb9ea5a09476404ef9673e402985",
 )
 
 download_file(
     name = "kotlin-scripting-common.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-scripting-common/{1}/kotlin-scripting-common-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "74598ed734f83240b1c7e804f97ce77f708574a329be3482a3f297c38f53b085",
+    sha256 = "e5b230f0549b3994bd9bb5b60deebc06037ff74a3167abfba764216849a8e150",
 )
 
 download_file(
     name = "kotlin-scripting-compiler.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-scripting-compiler/{1}/kotlin-scripting-compiler-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "8ec8e93ceae842cfdfa9500a3ff8bbf9d490ecc7b64ac9dfa36dc857c3363af9",
+    sha256 = "f803dc3ea1ecbb4c7c3b0a0b14e711defb40f3c0f057f5ed17a74882893f87ba",
 )
 
 download_file(
     name = "kotlin-scripting-compiler-impl.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-scripting-compiler-impl/{1}/kotlin-scripting-compiler-impl-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "0eebd6ab2d856e502217ef255bf0794f9a82b015508b15e7d98ceffdc9542b9a",
+    sha256 = "14a5991c8e0e10bf8944f98bd444f044da0487b6e7731ca91cc26e29ce23274f",
 )
 
 download_file(
     name = "kotlin-scripting-jvm.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-scripting-jvm/{1}/kotlin-scripting-jvm-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "75654708f0ebfaa415f907373a08a78ae354ba14b941f21f635256c5b642526f",
+    sha256 = "884b5047438d172db6257be37d112c2e66cb67aca9f5609ea94498bee53366be",
 )
 
 download_file(
@@ -329,7 +329,7 @@ download_file(
 download_file(
     name = "kotlin-stdlib.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib/{1}/kotlin-stdlib-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "69dde7bfa46f9bad09ed879a3e6d3572273c60d07af6c506c53139abaf6f6f14",
+    sha256 = "4da7034d1441970d7fb24a202c04f20de0851238097438641c443cea9249295c",
 )
 
 download_file(
@@ -347,7 +347,7 @@ download_file(
 download_file(
     name = "kotlin-stdlib-all.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib/{1}/kotlin-stdlib-{1}-all.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "632d52970b25bf8afde95a85e53e2086057b5a8c534717ec1cbabac476646b81",
+    sha256 = "b611c77032ae8c9d37709202c7574d96e25209b09ff45bcd3eeb707af63ef20e",
 )
 
 download_file(
@@ -365,13 +365,13 @@ download_file(
 download_file(
     name = "kotlin-stdlib-common-sources.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib/{1}/kotlin-stdlib-{1}-common-sources.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "4b0c45687a51bfd18bfb8116257de8f2dafc2552b2bfa9eee4e50a38155994cc",
+    sha256 = "a9170cee6ad5fbb86d870df7a7e068d8bac5aafdf99ad03dbaeb6dd055083cce",
 )
 
 download_file(
     name = "kotlin-stdlib-jdk7.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib-jdk7/{1}/kotlin-stdlib-jdk7-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "e0d846c8c8e7cebf5eaa0b49fc61aeb5ad21c8fbee9e0f193e509b8b19fcc2ba",
+    sha256 = "e22d5d898929481effee2fb60a800aa9f4b5db19ca184bbf3dc8c1c9e7f1f2d8",
 )
 
 download_file(
@@ -389,7 +389,7 @@ download_file(
 download_file(
     name = "kotlin-stdlib-jdk8.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib-jdk8/{1}/kotlin-stdlib-jdk8-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "40df83ec9d992c974ff5a5bc9975027a770e58faa2901d8cc3cff08d1413365a",
+    sha256 = "29a3ad7fc44dfa438360e385cd7bd4213a071d7cd1e757278e759dddfc7ae4bc",
 )
 
 download_file(
@@ -401,7 +401,7 @@ download_file(
 download_file(
     name = "kotlin-stdlib-js.klib",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib-js/{1}/kotlin-stdlib-js-{1}.klib".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "cfe1c7664e4baa4529a5f480bc3a92a238b380d01d3bda6a4ffe97774d29f0ef",
+    sha256 = "4baa7eb91b4d6dae7e2e1416febf2a9332117117628a149618a31c35e2d31617",
 )
 
 download_file(
@@ -425,43 +425,43 @@ download_file(
 download_file(
     name = "kotlin-stdlib-sources.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib/{1}/kotlin-stdlib-{1}-sources.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "a0d691e45e7e6e8be87ec84dce73bc9470db8e6700b530a03790eef6ed1f5f07",
+    sha256 = "2ba60daf02c5affbd2e5c87a9db91881ef02db7c3325e888ff3109692a251ac6",
 )
 
 download_file(
     name = "kotlin-stdlib-wasm-js.klib",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib-wasm-js/{1}/kotlin-stdlib-wasm-js-{1}.klib".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "023f7996032454acf4aada4ee8aab46dbb8ab719ce81b5d3a7cb59f23f3d574a",
+    sha256 = "192b5b481de01448be2f67f309eeccf5531fcd39d5b2bf6deb764c85742eb753",
 )
 
 download_file(
     name = "kotlin-stdlib-wasm-wasi.klib",
     url = "{0}/org/jetbrains/kotlin/kotlin-stdlib-wasm-wasi/{1}/kotlin-stdlib-wasm-wasi-{1}.klib".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "df993102c16cd5fa99c6310eb9b0b98614a013bbcc9bb1712557a84c88a57d2f",
+    sha256 = "29bdb7776e9f07a9feed3792f18a899aad18593d7bb14d0d656449e7a9741bac",
 )
 
 download_file(
     name = "kotlin-test.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-test/{1}/kotlin-test-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "2b8f62e7045e08a5fdd32bdc0e23ec285557bc31dce0b184d5dba1880ca08cd2",
+    sha256 = "3022bfcdc9b3694e8f4318986ba550e8d4b215566ceab47d14ea8d1be53d617f",
 )
 
 download_file(
     name = "kotlin-test-js.klib",
     url = "{0}/org/jetbrains/kotlin/kotlin-test-js/{1}/kotlin-test-js-{1}.klib".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "182cb79f02466e8a597b2c654c81328379bb08fb10f93886653f1e5206edec19",
+    sha256 = "c0dd46f858811177242f70bd136fd982242eba50065788ea7121ec2633725322",
 )
 
 download_file(
     name = "kotlin-test-junit.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-test-junit/{1}/kotlin-test-junit-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "60b185a6b8374645e55c6eb953fe88bba6a85cef65998bd1e8f1897a32457582",
+    sha256 = "6f27b4d2e1adef42c2a7932662926ec015c23f203d6bb9c9b5c95d77f944d27e",
 )
 
 download_file(
     name = "parcelize-compiler-plugin-for-ide.jar",
     url = "{0}/org/jetbrains/kotlin/parcelize-compiler-plugin-for-ide/{1}/parcelize-compiler-plugin-for-ide-{1}.jar".format(kotlincRepositoryUrl, kotlinCompilerCliVersion),
-    sha256 = "3a744753f79c6f24304b5600fd9f96dfd3f51e1b0641b93f7445ec7c6031899c",
+    sha256 = "6b5154d984f3bfbfcb7c94191b29e89ff7a84b86ae32cd0e29de3ede06a7d4ca",
 )
 
 # The artifacts of the Kotlin JPS builder tests; see KotlinJpsBuilderTestArtifacts. The names carry the bucket, not

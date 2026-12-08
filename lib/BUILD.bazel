@@ -5221,17 +5221,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/incremental-compilation-impl-tests-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/incremental-compilation-impl-tests-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/incremental-compilation-impl-tests-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/incremental-compilation-impl-tests-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-incremental-compilation-impl-tests",
-    jar = "@org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5243,17 +5243,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-common-tests-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-common-tests-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-build-common-tests-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-common-tests-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-build-common-tests",
-    jar = "@org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5265,17 +5265,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-build-tools-api",
-    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5287,17 +5287,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-build-tools-api-jps",
-    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5309,17 +5309,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-tools-cri-impl-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-tools-cri-impl-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-build-tools-cri-impl-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-tools-cri-impl-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-build-tools-cri-impl",
-    jar = "@org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5331,17 +5331,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-tools-impl-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-tools-impl-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-build-tools-impl-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-tools-impl-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-build-tools-impl",
-    jar = "@org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5353,17 +5353,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-compiler-tests-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-compiler-tests-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-compiler-tests-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-compiler-tests-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-compiler-tests",
-    jar = "@org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5397,17 +5397,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-gradle-statistics-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-gradle-statistics-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-gradle-statistics-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-gradle-statistics-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-gradle-statistics",
-    jar = "@org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5441,17 +5441,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-jps-plugin-classpath-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-jps-plugin-classpath-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-jps-plugin-classpath-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-jps-plugin-classpath-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-jps-plugin-classpath-bootstrap-for-tests",
-    jar = "@org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5485,17 +5485,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-objcexport-header-generator",
-    jar = "@org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5507,17 +5507,17 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-swift-export-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-swift-export-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-swift-export-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-swift-export-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlinc-kotlin-swift-export",
-    jar = "@org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -11206,422 +11206,422 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/allopen-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/allopen-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/allopen-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/allopen-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-allopen-compiler-plugin-kotlinc-allopen-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/assignment-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/assignment-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/assignment-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/assignment-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-assignment-compiler-plugin-kotlinc-assignment-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/compose-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/compose-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/compose-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/compose-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-compose-compiler-plugin-kotlinc-compose-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-js-plain-objects-compiler-plugin-kotlinc-js-plain-objects-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-fir-diagnostics-kotlinc-kotlin-analysis-api-fir-diagnostics",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-implementation-cli-options-kotlinc-kotlin-analysis-api-implementation-cli-options",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-implementation-light-classes-kotlinc-kotlin-analysis-api-implementation-light-classes",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-platform-interface-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-platform-interface-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-platform-interface-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-platform-interface-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-platform-interface-kotlinc-kotlin-analysis-api-platform-interface",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-scripting-support-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-scripting-support-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-scripting-support-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-scripting-support-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-scripting-support-kotlinc-kotlin-analysis-api-scripting-support",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-surface-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-surface-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-surface-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-surface-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-surface-kotlinc-kotlin-analysis-api-surface",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-implementation-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-implementation-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-implementation-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-implementation-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-surface-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-surface-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-surface-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-analysis-api-syntax-surface-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface",
-    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-common-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-common-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-build-common-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-common-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-build-common-kotlinc-kotlin-build-common",
-    jar = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-daemon-client-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-daemon-client-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-daemon-client-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-daemon-client-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-daemon-client-kotlinc-kotlin-daemon-client",
-    jar = "@org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-dataframe-compiler-plugin-kotlinc-kotlin-dataframe-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-main-kts-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-main-kts-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-main-kts-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-main-kts-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-main-kts-kotlinc-kotlin-main-kts",
-    jar = "@org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-script-runtime-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-script-runtime-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-script-runtime-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-script-runtime-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-script-runtime-kotlinc-kotlin-script-runtime",
-    jar = "@org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-scripting-common-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-scripting-common-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-scripting-common-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-scripting-common-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-scripting-common-kotlinc-kotlin-scripting-common",
-    jar = "@org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-scripting-compiler-impl-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-scripting-compiler-impl-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-scripting-compiler-impl-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-scripting-compiler-impl-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-scripting-compiler-impl-kotlinc-kotlin-scripting-compiler-impl",
-    jar = "@org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-scripting-dependencies-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-scripting-dependencies-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-scripting-dependencies-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-scripting-dependencies-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-scripting-dependencies-kotlinc-kotlin-scripting-dependencies",
-    jar = "@org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-scripting-jvm-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-scripting-jvm-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlin-scripting-jvm-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlin-scripting-jvm-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlin-scripting-jvm-kotlinc-kotlin-scripting-jvm",
-    jar = "@org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-kotlinx-serialization-compiler-plugin-kotlinc-kotlinx-serialization-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/lombok-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/lombok-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/lombok-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/lombok-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-lombok-compiler-plugin-kotlinc-lombok-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/noarg-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/noarg-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/noarg-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/noarg-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-noarg-compiler-plugin-kotlinc-noarg-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/parcelize-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/parcelize-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/parcelize-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/parcelize-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-parcelize-compiler-plugin-kotlinc-parcelize-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-sam-with-receiver-compiler-plugin-kotlinc-sam-with-receiver-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/scripting-compiler-plugin-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/scripting-compiler-plugin-for-ide-2.5.20-dev-6958.jar",
+    name = "org.jetbrains.kotlin/scripting-compiler-plugin-for-ide-2.5.20-dev-7429.jar_copy",
+    src = "@org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    out = "org.jetbrains.kotlin/scripting-compiler-plugin-for-ide-2.5.20-dev-7429.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinc-scripting-compiler-plugin-kotlinc-scripting-compiler-plugin",
-    jar = "@org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-6958-sources_http//file",
+    jar = "@org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-7429_http//file",
+    source_jar = "@org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-7429-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

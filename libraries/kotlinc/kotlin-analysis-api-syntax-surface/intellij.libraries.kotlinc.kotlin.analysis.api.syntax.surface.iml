@@ -25,19 +25,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-analysis-api-syntax-surface" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-syntax-surface:2.5.20-dev-6958">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-syntax-surface:2.5.20-dev-7429">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-6958/kotlin-analysis-api-syntax-surface-2.5.20-dev-6958.jar">
-              <sha256sum>cb011c6450c33b881034f5dedad9e43e1aa703b68cf8508a2ea8de6e4cd0f461</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-7429/kotlin-analysis-api-syntax-surface-2.5.20-dev-7429.jar">
+              <sha256sum>415601fd29b858839de463b462633b181aed27b9abed672cd20404486cb0a598</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-6958/kotlin-analysis-api-syntax-surface-2.5.20-dev-6958.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-7429/kotlin-analysis-api-syntax-surface-2.5.20-dev-7429.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-6958/kotlin-analysis-api-syntax-surface-2.5.20-dev-6958-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-7429/kotlin-analysis-api-syntax-surface-2.5.20-dev-7429-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
