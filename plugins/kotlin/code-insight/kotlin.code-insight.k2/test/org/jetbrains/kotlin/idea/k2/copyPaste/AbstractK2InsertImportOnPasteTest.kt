@@ -1,46 +1,40 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.copyPaste
 
-import com.intellij.testFramework.PlatformTestUtil
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.future.future
-import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
-import org.jetbrains.kotlin.idea.codeInsight.AbstractInsertImportOnPasteTest
-import org.jetbrains.kotlin.idea.codeInsight.copyPaste.KotlinCopyPasteCoroutineScopeService
-import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.test.util.trimTrailingWhitespacesAndRemoveRedundantEmptyLinesAtTheEnd
-import java.io.File
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
+import org.jetbrains.kotlin.idea.codeInsight.KotlinInsertImportOnPasteTester
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 
-abstract class AbstractK2InsertImportOnPasteTest : AbstractInsertImportOnPasteTest() {
-    override fun checkResults(expectedResultFile: File, resultFile: KtFile) {
-        assertEquals(
-            expectedResultFile.getTextWithoutErrorDirectives().trimTrailingWhitespacesAndRemoveRedundantEmptyLinesAtTheEnd(),
-            resultFile.text.trimTrailingWhitespacesAndRemoveRedundantEmptyLinesAtTheEnd()
-        )
+/**
+ * Runs the tests of [KotlinInsertImportOnPasteTester]. The directives of each test file select the descriptor.
+ */
+abstract class AbstractK2InsertImportOnPasteTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture)
+
+    /**
+     * Runs the copy test of the file [testDataFilePath].
+     */
+    protected fun doTestCopy(testDataFilePath: String) {
+        KotlinInsertImportOnPasteTester(fixture).doTestCopy(testDataFilePath)
     }
 
-    private fun File.getTextWithoutErrorDirectives(): String {
-        val directives = setOf("// ERROR:")
-
-        return readLines().filterNot { line -> directives.any { line.startsWith(it) } }.joinToString("\n")
+    /**
+     * Runs the cut test of the file [testDataFilePath].
+     */
+    protected fun doTestCut(testDataFilePath: String) {
+        KotlinInsertImportOnPasteTester(fixture).doTestCut(testDataFilePath)
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
-    override fun waitForAsyncPasteCompletion() {
-        val coroutineScope = KotlinCopyPasteCoroutineScopeService.Companion.getCoroutineScope(project)
-        val future = GlobalScope.future { coroutineScope.coroutineContext.job.children.toList().joinAll() }
+    /**
+     * Runs [test] on [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String, test: (String) -> Unit) {
+        KotlinTestUtils.runTest({ test(it) }, javaClass, testDataFilePath)
+    }
 
-        for (i in 0 until 60_000) {
-            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-            try {
-                future.get(1, TimeUnit.MILLISECONDS)
-            } catch (e: TimeoutException) {
-                continue
-            }
-        }
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

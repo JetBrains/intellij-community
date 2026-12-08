@@ -77,15 +77,15 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("gotoSuperDeclarationsHandler", pattern = KT_WITHOUT_DOTS, passTestDataPath = false)
         }
 
-        testClass<AbstractK2ExpressionSelectionTest> {
-            model("../../../idea/tests/testData/expressionSelection", testMethodName = "doTestExpressionSelection", pattern = KT_OR_KTS)
+        testClass<AbstractK2ExpressionSelectionTest>(junit5 = Junit5Suite()) {
+            model("../../../idea/tests/testData/expressionSelection", pattern = KT_OR_KTS)
         }
 
-        testClass<AbstractK2SmartSelectionTest> {
-            model("../../../idea/tests/testData/smartSelection", testMethodName = "doTestSmartSelection", pattern = KT_WITHOUT_DOTS)
+        testClass<AbstractK2SmartSelectionTest>(junit5 = Junit5Suite()) {
+            model("../../../idea/tests/testData/smartSelection", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractK2WordSelectionTest> {
+        testClass<AbstractK2WordSelectionTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/wordSelection", pattern = DIRECTORY)
         }
 
@@ -168,7 +168,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/slicer/mpp", isRecursive = false, pattern = DIRECTORY)
         }
 
-        testClass<AbstractK2ExpressionTypeTest> {
+        testClass<AbstractK2ExpressionTypeTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/expressionType", pattern = KT or TEST)
         }
 
@@ -282,7 +282,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
         testClass<AbstractKotlinFirJoinLinesTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/joinLines")
         }
-        testClass<AbstractK2InsertImportOnPasteTest> {
+        testClass<AbstractK2InsertImportOnPasteTest>(junit5 = Junit5Suite()) {
             model(
                 "../../../idea/tests/testData/copyPaste/imports",
                 pattern = KT_WITHOUT_DOTS,
@@ -298,7 +298,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
                 isRecursive = true,
             )
         }
-        testClass<AbstractK2PlainTextImportsCopyPastePostProcessorTest> {
+        testClass<AbstractK2PlainTextImportsCopyPastePostProcessorTest>(junit5 = Junit5Suite()) {
             model("copyPaste/plainTextImports", pattern = TEST)
         }
 

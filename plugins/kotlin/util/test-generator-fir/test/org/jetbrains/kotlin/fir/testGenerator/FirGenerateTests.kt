@@ -328,15 +328,15 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("resolve/referenceInJava/binaryAndSource", pattern = JAVA)
         }
 
-        testClass<AbstractFirLiteralTextToKotlinCopyPasteTest> {
+        testClass<AbstractFirLiteralTextToKotlinCopyPasteTest>(junit5 = Junit5Suite()) {
             model("copyPaste/plainTextLiteral", pattern = Patterns.forRegex("""^([^.]+)\.txt$"""))
         }
 
-        testClass<AbstractFirLiteralKotlinToKotlinCopyPasteTest> {
+        testClass<AbstractFirLiteralKotlinToKotlinCopyPasteTest>(junit5 = Junit5Suite()) {
             model("copyPaste/literal", pattern = Patterns.forRegex("""^([^.]+)\.kt$"""))
         }
 
-        testClass<AbstractFirKotlinToKotlinMultiDollarStringsCopyPasteTest> {
+        testClass<AbstractFirKotlinToKotlinMultiDollarStringsCopyPasteTest>(junit5 = Junit5Suite()) {
             model("copyPaste/multiDollar", pattern = Patterns.forRegex("""^([^.]+)\.kt$"""))
         }
 

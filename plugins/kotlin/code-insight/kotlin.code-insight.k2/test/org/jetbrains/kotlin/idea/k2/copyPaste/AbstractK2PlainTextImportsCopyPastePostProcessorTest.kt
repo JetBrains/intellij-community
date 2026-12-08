@@ -2,25 +2,50 @@
 package org.jetbrains.kotlin.idea.k2.copyPaste
 
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.util.io.FileUtil
-import org.jetbrains.kotlin.idea.AbstractCopyPasteTest
+import com.intellij.testFramework.runInEdtAndWait
+import org.jetbrains.kotlin.idea.KotlinCopyPasteTestUtil
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
 import java.io.File
 
-abstract class AbstractK2PlainTextImportsCopyPastePostProcessorTest : AbstractCopyPasteTest() {
-    override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+/**
+ * Runs the tests of the imports that a paste of plain text adds.
+ *
+ * The test file holds the target file name, the copied text, the target text and the expected text.
+ * The test copies the text as plain text, pastes it into the target file, and compares the result with the expected text.
+ * The copy and the paste run on the EDT.
+ */
+abstract class AbstractK2PlainTextImportsCopyPastePostProcessorTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    fun doTest(@Suppress("UNUSED_PARAMETER") unused: String) {
-        val testData = TestData.parse(dataFile())
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
 
-        myFixture.configureByText("Copied.txt", testData.copiedText)
-        myFixture.editor.selectionModel.setSelection(0, myFixture.editor.document.textLength)
-        myFixture.performEditorAction(IdeActions.ACTION_COPY)
+    private fun doTest(path: String) {
+        val testData = TestData.parse(File(path))
 
-        myFixture.configureByText(testData.targetFileName, testData.targetText)
-        myFixture.performEditorAction(IdeActions.ACTION_PASTE)
+        KotlinCopyPasteTestUtil.withImportsOnPaste {
+            fixture.configureByText("Copied.txt", testData.copiedText)
+            runInEdtAndWait {
+                fixture.editor.selectionModel.setSelection(0, fixture.editor.document.textLength)
+                fixture.performEditorAction(IdeActions.ACTION_COPY)
+            }
 
-        assertEquals(testData.expectedText, myFixture.file.text)
+            fixture.configureByText(testData.targetFileName, testData.targetText)
+            runInEdtAndWait { fixture.performEditorAction(IdeActions.ACTION_PASTE) }
+
+            assertEquals(testData.expectedText, runReadAction { fixture.file.text })
+        }
     }
 
     private data class TestData(
@@ -64,5 +89,10 @@ abstract class AbstractK2PlainTextImportsCopyPastePostProcessorTest : AbstractCo
 
             private fun String.trimLineBreaks(): String = trim('\n', '\r')
         }
+    }
+
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

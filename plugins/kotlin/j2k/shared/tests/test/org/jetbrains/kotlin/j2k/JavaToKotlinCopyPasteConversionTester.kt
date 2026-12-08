@@ -6,14 +6,13 @@ import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.ide.CopyPasteManager
-import com.intellij.openapi.util.io.FileUtil
-import com.intellij.psi.PsiFile
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.kotlin.idea.KotlinCopyPasteTestUtil
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.editor.KotlinEditorOptions
@@ -22,12 +21,9 @@ import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.j2k.copyPaste.ConvertJavaCopyPasteProcessor
 import org.jetbrains.kotlin.j2k.copyPaste.ConvertTextJavaCopyPasteProcessor
-import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import java.awt.datatransfer.StringSelection
 import java.io.File
-
-private const val DEFAULT_TO_FILE_TEXT = "package to\n\n<caret>"
 
 /**
  * Creates a [JavaToKotlinCopyPasteConversionTester] on [codeInsightFixture] for one test.
@@ -98,10 +94,10 @@ class JavaToKotlinCopyPasteConversionTester internal constructor(private val fix
 
         runInEdtAndWait { fixture.performEditorAction(IdeActions.ACTION_COPY) }
 
-        configureByDependencyIfExists(testFile, "$baseName.dependency.kt")
-        configureByDependencyIfExists(testFile, "$baseName.dependency.java")
+        KotlinCopyPasteTestUtil.configureByDependencyIfExists(fixture, testFile.parentFile, "$baseName.dependency.kt")
+        KotlinCopyPasteTestUtil.configureByDependencyIfExists(fixture, testFile.parentFile, "$baseName.dependency.java")
 
-        configureTargetFile(testFile, "$baseName.to.kt")
+        KotlinCopyPasteTestUtil.configureTargetFile(fixture, testFile.parentFile, "$baseName.to.kt")
 
         ConvertJavaCopyPasteProcessor.Util.conversionPerformed = false
 
@@ -132,10 +128,10 @@ class JavaToKotlinCopyPasteConversionTester internal constructor(private val fix
         // TODO remove `getTextWithoutDirectives` call after we drop IGNORE_K2 directives in copy-paste tests (see KTIJ-15711)
         runInEdtAndWait { CopyPasteManager.getInstance().setContents(StringSelection(fileText.getTextWithoutDirectives())) }
 
-        configureByDependencyIfExists(testFile, "$baseName.dependency.kt")
-        configureByDependencyIfExists(testFile, "$baseName.dependency.java")
+        KotlinCopyPasteTestUtil.configureByDependencyIfExists(fixture, testFile.parentFile, "$baseName.dependency.kt")
+        KotlinCopyPasteTestUtil.configureByDependencyIfExists(fixture, testFile.parentFile, "$baseName.dependency.java")
 
-        configureTargetFile(testFile, "$baseName.to.kt")
+        KotlinCopyPasteTestUtil.configureTargetFile(fixture, testFile.parentFile, "$baseName.to.kt")
 
         ConvertTextJavaCopyPasteProcessor.Util.conversionPerformed = false
         runInEdtAndWait { fixture.performEditorAction(IdeActions.ACTION_PASTE) }
@@ -148,24 +144,5 @@ class JavaToKotlinCopyPasteConversionTester internal constructor(private val fix
         val expectedFile = getExpectedFile(testFile, isCopyPaste = true)
         val actualText = runReadAction { fixture.file.text }
         KotlinTestUtils.assertEqualsToFile(expectedFile, actualText)
-    }
-
-    private fun configureByDependencyIfExists(testFile: File, dependencyFileName: String): PsiFile? {
-        val file = File(testFile.parentFile, dependencyFileName)
-        if (!file.exists()) return null
-        return if (dependencyFileName.endsWith(".java")) {
-            //allow test framework to put it under right directory
-            fixture.addClass(FileUtil.loadFile(file, true)).containingFile
-        } else {
-            fixture.configureByFile(dependencyFileName)
-        }
-    }
-
-    private fun configureTargetFile(testFile: File, fileName: String): KtFile {
-        return if (File(testFile.parentFile, fileName).exists()) {
-            fixture.configureByFile(fileName) as KtFile
-        } else {
-            fixture.configureByText(fileName, DEFAULT_TO_FILE_TEXT) as KtFile
-        }
     }
 }
