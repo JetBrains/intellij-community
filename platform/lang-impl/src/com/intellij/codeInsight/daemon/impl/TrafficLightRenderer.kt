@@ -90,7 +90,7 @@ open class TrafficLightRenderer private constructor(
 ) : ErrorStripeRenderer, Disposable {
   private val daemonCodeAnalyzer: DaemonCodeAnalyzerImpl
   private val severityRegistrar: SeverityRegistrar
-  private val errorCount = ErrorCountStorage()
+  private val errorCount: ErrorCountStorage = ErrorCountStorage()
   @Volatile
   private var isDisposed: Boolean = false
 

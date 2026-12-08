@@ -24,9 +24,9 @@ public class MarkupModelWindow extends UserDataHolderBase implements MarkupModel
   private final DocumentWindow myDocument;
   private final MarkupModelEx myHostModel;
 
-  public MarkupModelWindow(@NotNull MarkupModelEx editorMarkupModel, @NotNull DocumentWindow document) {
+  public MarkupModelWindow(@NotNull MarkupModelEx hostModel, @NotNull DocumentWindow document) {
     myDocument = document;
-    myHostModel = editorMarkupModel;
+    myHostModel = hostModel;
   }
 
   @Override
