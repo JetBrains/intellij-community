@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.junit
 
 import com.intellij.execution.junit.JUnit4Framework
@@ -51,7 +51,9 @@ class KotlinJUnit4Framework : JUnit4Framework(), KotlinPsiBasedTestFramework {
         }
 
         public override fun isFrameworkAvailable(element: KtElement): Boolean {
-            return super.isFrameworkAvailable(element) || isFrameworkAvailable(element, KotlinPsiBasedTestFramework.KOTLIN_TEST_TEST, false)
+            if (super.isFrameworkAvailable(element)) return true
+            return !isFrameworkAvailable(element, JUnitUtil.TEST5_ANNOTATION, true) &&
+                   isFrameworkAvailable(element, KotlinPsiBasedTestFramework.KOTLIN_TEST_TEST, false)
         }
 
         fun isPotentialTestClass(element: PsiElement): Boolean {

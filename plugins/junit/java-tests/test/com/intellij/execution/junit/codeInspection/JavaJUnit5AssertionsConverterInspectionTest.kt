@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.junit.codeInspection
 
 import com.intellij.junit.testFramework.MavenTestLib.HAMCREST
@@ -236,5 +236,26 @@ class JavaJUnit5AssertionsConverterInspectionTest {
         }
       }
     """.trimIndent(), "Replace with 'org.junit.jupiter.api.Assumptions' method call")
+  }
+
+  @Test
+  fun `test no warning in a JUnit 4 class with a JUnit 5 extension`() {
+    myFixture.testHighlighting(JvmLanguage.JAVA, """
+      import org.junit.Assert;
+      import org.junit.Test;
+      import org.junit.jupiter.api.extension.ExtendWith;
+      import org.junit.jupiter.api.extension.Extension;
+      import org.junit.runner.RunWith;
+      import org.junit.runners.JUnit4;
+
+      @RunWith(JUnit4.class)
+      @ExtendWith(Extension.class)
+      class JUnit4Test {
+        @Test
+        public void testFirst() {
+          Assert.assertEquals(1, 1);
+        }
+      }
+    """.trimIndent())
   }
 }
