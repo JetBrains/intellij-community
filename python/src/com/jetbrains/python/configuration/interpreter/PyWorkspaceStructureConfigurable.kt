@@ -107,6 +107,16 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
 
   private val modulePanes: MutableMap<Module, PyModuleDetailsPane> = LinkedHashMap()
 
+  /**
+   * The tab the user last clicked in any module pane. Shared across panes so switching module keeps the pick.
+   * `null` until the user makes a pick — panes then default to their first visible tab.
+   *
+   * Read and written on the EDT only: the writer is a Swing `ChangeListener` on the per-pane tab strip, and the
+   * readers run from [showModulePane] (an EDT card-switch callback) and from the pane's `rebuildTabs` chain, which
+   * originates in the EDT constructor and the Swing visibility listener. No `@Volatile` for this reason.
+   */
+  private var preferredTab: PyModuleTab? = null
+
   /** Owns the auto-configure checkbox. */
   private lateinit var dialogPanel: DialogPanel
 
@@ -356,6 +366,7 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
     val cardName = moduleCardKey(module)
     val existing = modulePanes[module]
     if (existing != null) {
+      existing.applyPreferredTab()
       detailsCards.show(detailsHolder, cardName)
       return
     }
@@ -376,6 +387,8 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
           initialProjectLinkCandidates = projectLinkCandidates,
           initialProjectLinks = initialProjectLinks,
           parentDisposable = sessionDisposable,
+          preferredTabProvider = { preferredTab },
+          onTabSelected = { preferredTab = it },
         )
         modulePanes[module] = pane
         detailsHolder.add(pane.component, cardName)

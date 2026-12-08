@@ -53,12 +53,14 @@ class PipRepositoryManager(override val project: Project) : PythonRepositoryMana
   }
 
   override suspend fun initCaches(): Result<Unit, PythonRepositoryIOError> {
-    service<PyPiPackageCache>()
-      .reload()
-      .mapError { PythonRepositoryIOError(it.message) }
-      .getOr {
-        return it
-      }
+    if (PyPiPackageRepository.enabled) {
+      service<PyPiPackageCache>()
+        .reload()
+        .mapError { PythonRepositoryIOError(it.message) }
+        .getOr {
+          return it
+        }
+    }
 
     val repositoryService = service<PyPackageRepositories>()
     val repositoryCache = service<PythonSimpleRepositoryCacheService>()
@@ -71,18 +73,20 @@ class PipRepositoryManager(override val project: Project) : PythonRepositoryMana
     }
 
     logger.debug {
-      "Pip repository cache initialized with ${service<PyPiPackageCache>().size} packages" +
-      "and ${repositoryCache.repositories.size} repositories"
+      val pypiSummary = if (PyPiPackageRepository.enabled) "${service<PyPiPackageCache>().size} packages" else "PyPI disabled"
+      "Pip repository cache initialized with $pypiSummary and ${repositoryCache.repositories.size} repositories"
     }
 
     return Result.Success(Unit)
   }
 
   override suspend fun refreshCaches(): Result<Unit, PythonRepositoryIOError> {
-    service<PyPiPackageCache>()
-      .reload()
-      .mapError { PythonRepositoryIOError(it.message) }
-      .getOr { return it }
+    if (PyPiPackageRepository.enabled) {
+      service<PyPiPackageCache>()
+        .reload()
+        .mapError { PythonRepositoryIOError(it.message) }
+        .getOr { return it }
+    }
 
     return refreshAddedCaches()
   }

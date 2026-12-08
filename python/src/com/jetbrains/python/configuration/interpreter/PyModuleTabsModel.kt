@@ -44,3 +44,13 @@ class PyModuleTabsModel(
     return tabs
   }
 }
+
+/**
+ * The tab the per-module editor should select after a rebuild of its tab strip, picked from the
+ * shared user preference, else the tab shown before the rebuild, else the first [visible] tab.
+ * A choice not in [visible] falls through. [visible] is never empty.
+ */
+internal fun pickTabToShow(preferred: PyModuleTab?, previouslySelected: PyModuleTab?, visible: EnumSet<PyModuleTab>): PyModuleTab =
+  preferred?.takeIf { it in visible }
+  ?: previouslySelected?.takeIf { it in visible }
+  ?: visible.first()

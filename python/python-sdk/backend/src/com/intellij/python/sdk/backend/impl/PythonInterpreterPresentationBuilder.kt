@@ -5,12 +5,11 @@ import com.intellij.ide.ui.icons.IconId
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.rpcId
-import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.python.sdk.backend.PySdkBundle.message
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.execution.target.getTargetType
-import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -24,6 +23,9 @@ import com.intellij.python.sdk.backend.resolvePythonHome
 import com.intellij.python.sdk.backend.targetAdditionalData
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.jetbrains.python.sdk.add.v2.PathHolder
+import java.nio.file.FileSystems
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 import kotlin.io.path.pathString
 import com.intellij.python.sdk.backend.getPythonInfo
 import com.intellij.python.sdk.common.PyInterpreterItem
@@ -72,11 +74,44 @@ fun PythonInterpreter.presentation(): PythonInterpreterPresentation {
   return PythonInterpreterPresentation(
     name = listOfNotNull(envName(), whereItRuns()).joinToString(" · "),
     suffix = secondary,
-    description = FileUtil.getLocationRelativeToUserHome(environmentRoot(), false),
+    description = displayPath(environmentRoot(), isOnLocalMachine()),
     problem = problem,
     icon = icon(problem).rpcId(),
     isPathDerivedName = false,
   )
+}
+
+/**
+ * The path a row shows, shortened against the user home. A local path is normalized to the OS separator via
+ * [Path.toString] so the user-home prefix match works on Windows where the environment root may be stored with
+ * forward slashes. The user-home match is case-insensitive on a case-insensitive filesystem, so `c:\users\me\…` on
+ * Windows still gets `~`, see [isNameDerivedFromHomePath]. A path on a remote target is returned verbatim: the user
+ * reads it as a path on that machine, and the local user home does not describe a remote root even when an OS-level
+ * mount (e.g. WSL) would make the two strings share a prefix. A path that fails to parse as a local [Path] is also
+ * returned verbatim.
+ */
+internal fun displayPath(root: String, local: Boolean): @NlsSafe String {
+  if (!local) return root
+  val normalized = try {
+    Path.of(root).toString()
+  }
+  catch (_: InvalidPathException) {
+    return root
+  }
+  val home = SystemProperties.getUserHome()
+  val sep = FileSystems.getDefault().separator
+  val ignoreCase = !SystemInfoRt.isFileSystemCaseSensitive
+  return when {
+    normalized.equals(home, ignoreCase) -> "~"
+    normalized.startsWith(home + sep, ignoreCase) -> "~" + normalized.substring(home.length)
+    else -> normalized
+  }
+}
+
+/** Whether this interpreter runs on the same machine as the IDE; a target or a non-local Eel runs elsewhere. */
+private fun PythonInterpreter.isOnLocalMachine(): Boolean = when (this) {
+  is NativePythonInterpreter -> pythonBinary.getEelDescriptor() == LocalEelDescriptor
+  is TargetPythonInterpreter -> false
 }
 
 /**
@@ -86,7 +121,7 @@ fun PythonInterpreter.presentation(): PythonInterpreterPresentation {
 private fun PythonInterpreter.envName(): @NlsSafe String {
   val envRef = ref.envRef.value
   val isAbsolute = envRef.startsWith("/") || envRef.toNioPathOrNull()?.isAbsolute == true
-  return if (isAbsolute) FileUtil.getLocationRelativeToUserHome(environmentRoot(), false) else envRef
+  return if (isAbsolute) displayPath(environmentRoot(), isOnLocalMachine()) else envRef
 }
 
 /**

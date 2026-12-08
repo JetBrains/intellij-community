@@ -10,6 +10,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.python.pyproject.PyDependencyGroup
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.DocumentAdapter
@@ -304,6 +305,12 @@ class PyPackagesTreePane(
    * both flavours read as "another module" rather than "installed pip package".
    */
   private var moduleDepNames: Set<ModuleDepName> = emptySet()
+  /**
+   * The workspace member whose header was dropped so its packages sit at the top level, per
+   * [convertDisplayableToTreeNodes]. Owns the fallback that [workspaceMemberNameForRow] uses when a
+   * top-level row has no parent to walk up to.
+   */
+  private var surfacedMemberName: WorkspaceMemberName? = null
   private var searchQuery: String = ""
   private var currentInterpreter: PythonInterpreter? = null
 
@@ -340,12 +347,16 @@ class PyPackagesTreePane(
   }
 
   /**
-   * Returns the workspace-member name the row's package belongs to, or `null` if it lives directly
-   * at the tree root or is itself a workspace-member header. Used to route inline uninstall /
-   * change-version calls through the right `--package <member>` scope for uv / poetry workspaces.
+   * The workspace-member name the row's package belongs to, or `null` when the row is a workspace-member header
+   * or lives in a non-workspace project. Used to route inline uninstall / change-version calls through
+   * `--package <member>` for uv / poetry workspaces. A top-level row with no parent to walk up to falls back to
+   * [surfacedMemberName] in the multi-module view, where the builder drops the current member's header.
    */
   private fun workspaceMemberNameForRow(row: Int): String? {
-    val parentPkg = navigator.parentPackageOf(row) ?: return null
+    val parentPkg = navigator.parentPackageOf(row)
+    if (parentPkg == null) {
+      return if (isMultiModuleProvider()) surfacedMemberName?.value else null
+    }
     val name = parentPkg.name.name
     return if (WorkspaceMemberName(name) in workspaceMemberNames) name else null
   }
@@ -391,6 +402,7 @@ class PyPackagesTreePane(
     loadedNodes = state.loadedNodes
     workspaceMemberNames = state.workspaceMemberNames
     moduleDepNames = state.moduleDepNames
+    surfacedMemberName = state.surfacedMemberName
     rebuildTreeModel()
   }
 
@@ -428,7 +440,7 @@ class PyPackagesTreePane(
       PackageTreeUiState.loaded(emptyList())
     }
     else {
-      val (nodes, memberNames) = convertDisplayableToTreeNodes(result.packages)
+      val (nodes, memberNames, surfacedMember) = convertDisplayableToTreeNodes(result.packages)
       val allMemberNames = memberNames + result.moduleAliasNames
       val topLevelNames = nodes.mapTo(HashSet()) { it.name.name }
       val depNames = result.jpsModuleDependencyNames
@@ -440,7 +452,7 @@ class PyPackagesTreePane(
         nodes + depNames.map { PackageTreeNode(name = PyPackageName.from(it.value), version = null) }
       }
       else nodes
-      PackageTreeUiState.loaded(finalNodes, allMemberNames, depNames)
+      PackageTreeUiState.loaded(finalNodes, allMemberNames, depNames, surfacedMember)
     }
   }
   catch (_: ExecutionException) {
@@ -461,15 +473,17 @@ class PyPackagesTreePane(
    * loop no longer squelches a `null`. The recursive [convertChildOrNull] helper stays nullable because
    * `getRequirements()` may hand back a non-convertible variant per the sealed contract.
    */
-  private fun convertDisplayableToTreeNodes(packages: List<DisplayablePackage>): Pair<List<PackageTreeNode>, Set<WorkspaceMemberName>> {
+  private fun convertDisplayableToTreeNodes(packages: List<DisplayablePackage>): TreeConversionResult {
     val memberNames = HashSet<WorkspaceMemberName>()
     val nodes = mutableListOf<PackageTreeNode>()
+    var surfacedMember: WorkspaceMemberName? = null
     for (pkg in packages) {
       when (pkg) {
         is WorkspaceMember -> {
           memberNames.add(WorkspaceMemberName(pkg.name))
           if (pkg.name == moduleContext.name) {
             // Selected member — surface its own packages as top-level rows (no member header row).
+            surfacedMember = WorkspaceMemberName(pkg.name)
             appendConvertedChildren(pkg, memberNames, nodes)
           }
           else {
@@ -487,8 +501,16 @@ class PyPackagesTreePane(
         is InstallablePackage, is LoadingNode, -> Unit
       }
     }
-    return nodes to memberNames
+    return TreeConversionResult(nodes, memberNames, surfacedMember)
   }
+
+  /** Builder output: the top-level [nodes], every [memberNames] the builder saw, and the member whose header was dropped
+   *  so its packages sit at the top level ([surfacedMember]) — `null` when no member was surfaced. */
+  private data class TreeConversionResult(
+    val nodes: List<PackageTreeNode>,
+    val memberNames: Set<WorkspaceMemberName>,
+    val surfacedMember: WorkspaceMemberName?,
+  )
 
   private fun installedNode(pkg: InstalledPackage, memberNames: MutableSet<WorkspaceMemberName>): PackageTreeNode =
     PackageTreeNode(
@@ -559,6 +581,8 @@ class PyPackagesTreePane(
     val loadedNodes: List<PackageTreeNode>,
     val workspaceMemberNames: Set<WorkspaceMemberName>,
     val moduleDepNames: Set<ModuleDepName>,
+    /** The workspace member whose header was dropped so its packages sit at the top level, or `null` when none was. */
+    val surfacedMemberName: WorkspaceMemberName?,
   ) {
     companion object {
       fun noSdk(): PackageTreeUiState = PackageTreeUiState(
@@ -566,6 +590,7 @@ class PyPackagesTreePane(
         loadedNodes = emptyList(),
         workspaceMemberNames = emptySet(),
         moduleDepNames = emptySet(),
+        surfacedMemberName = null,
       )
 
       fun loading(): PackageTreeUiState = PackageTreeUiState(
@@ -573,6 +598,7 @@ class PyPackagesTreePane(
         loadedNodes = emptyList(),
         workspaceMemberNames = emptySet(),
         moduleDepNames = emptySet(),
+        surfacedMemberName = null,
       )
 
       fun loadError(): PackageTreeUiState = PackageTreeUiState(
@@ -580,17 +606,20 @@ class PyPackagesTreePane(
         loadedNodes = emptyList(),
         workspaceMemberNames = emptySet(),
         moduleDepNames = emptySet(),
+        surfacedMemberName = null,
       )
 
       fun loaded(
         nodes: List<PackageTreeNode>,
         workspaceMembers: Set<WorkspaceMemberName> = emptySet(),
         moduleDeps: Set<ModuleDepName> = emptySet(),
+        surfacedMember: WorkspaceMemberName? = null,
       ): PackageTreeUiState = PackageTreeUiState(
         emptyText = PyBundle.message("configurable.PyWorkspaceStructureConfigurable.packages.empty"),
         loadedNodes = nodes,
         workspaceMemberNames = workspaceMembers,
         moduleDepNames = moduleDeps,
+        surfacedMemberName = surfacedMember,
       )
     }
   }
@@ -703,19 +732,21 @@ class PyPackagesTreePane(
   }
 
   /**
-   * Uninstalls the package in a background coroutine via [PythonPackageManagerUI]. The
-   * `workspaceMember` argument routes uv / poetry through `uv remove --package <member> <pkg>` (or
-   * the equivalent) so a package declared inside a workspace member is removed from that member's
-   * pyproject.toml rather than from the workspace root. The tree is refreshed via
-   * [PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC] once the manager publishes the change; the explicit bounce is a
-   * safety net for the case where the SDK is deactivated between commit and event.
+   * Uninstalls the package in a background coroutine via [PythonPackageManagerUI]. [workspaceMemberName] routes
+   * uv / poetry through `uv remove --package <member> <pkg>` so a package declared inside a workspace member is
+   * removed from that member's pyproject.toml rather than from the workspace root. [PackageTreeNode.group] on the
+   * clicked node is forwarded as the dependency group so a `[dependency-groups]` entry is removed from its group
+   * instead of being left untouched. The tree refreshes via [PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC]; the
+   * explicit bounce catches the case where the SDK is deactivated between commit and event.
    */
   private fun triggerDeletePackage(pkg: PackageTreeNode, workspaceMemberName: String?) {
     val interpreter = currentInterpreter ?: return
     val pkgName = pkg.name.name
     val member = workspaceMemberName?.let { PyWorkspaceMember(it) }
+    val dependencyGroup = pkg.group?.let { PyDependencyGroup(it) }
     PyPackageCoroutine.launch(project) {
-      PythonPackageManagerUI.forPythonInterpreter(interpreter).uninstallPackagesBackground(listOf(pkgName), workspaceMember = member)
+      PythonPackageManagerUI.forPythonInterpreter(interpreter)
+        .uninstallPackagesBackground(listOf(pkgName), workspaceMember = member, dependencyGroup = dependencyGroup)
       withContext(Dispatchers.EDT) {
         if (currentInterpreter == interpreter) reloadCurrentInterpreter()
       }

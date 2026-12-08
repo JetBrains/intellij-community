@@ -3,11 +3,12 @@ package com.jetbrains.python.configuration.interpreter
 
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.options.Configurable
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.project.PyProject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.BorderLayout
@@ -24,6 +25,10 @@ internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
   @Volatile
   private var session: PySourcesModel.Session? = null
 
+  /** The in-flight editor attach — cancelled in [disposeUIResources] so a session created after dispose does not leak. */
+  @Volatile
+  private var attachJob: Job? = null
+
   /** Lazy — platform may call `createComponent` twice per open (PY-92513). */
   private val panel: JPanel by lazy {
     launchEditorAttach()
@@ -37,19 +42,15 @@ internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
 
   override fun isModified(): Boolean = session?.isModified == true
 
-  /** Sync via modal progress — avoids race with OK dispose chain. */
+  /** Commits the active session synchronously on the EDT, detaches the Swing editor, and launches a fresh one. */
   @RequiresEdt
   override fun apply() {
     val active = session ?: return
-    val committed = runWithModalProgressBlocking(model.project(), PyBundle.message("configurable.PyWorkspaceStructureConfigurable.tab.sources")) {
-      active.applyAndCommit()
-    }
-    if (committed) {
-      session = null
-      detachEditor()
-      moduleScope.launch { active.disposeAsync() }
-      launchEditorAttach()
-    }
+    if (!active.applyAndCommit()) return
+    session = null
+    detachEditor()
+    moduleScope.launch { active.disposeAsync() }
+    launchEditorAttach()
   }
 
   /** Detaches the editor at once, so that no editor on the screen holds the model that this reset disposes. */
@@ -58,13 +59,16 @@ internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
     val previous = session ?: return
     session = null
     detachEditor()
-    moduleScope.launch {
+    attachJob?.cancel()
+    attachJob = moduleScope.launch {
       previous.disposeAsync()
-      launchEditorAttach()
+      attachFreshSession()
     }
   }
 
   override fun disposeUIResources() {
+    attachJob?.cancel()
+    attachJob = null
     val active = session ?: return
     session = null
     topPanel.removeAll()
@@ -73,6 +77,8 @@ internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
 
   /** Teardown from any dispatcher. */
   suspend fun disposeAsync() {
+    attachJob?.cancel()
+    attachJob = null
     val active = session ?: return
     session = null
     withContext(Dispatchers.EDT) { topPanel.removeAll() }
@@ -80,22 +86,39 @@ internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
   }
 
   private fun launchEditorAttach() {
-    moduleScope.launch {
-      val fresh = model.createSession()
+    attachJob?.cancel()
+    attachJob = moduleScope.launch { attachFreshSession() }
+  }
+
+  private suspend fun attachFreshSession() {
+    val fresh = model.createSession()
+    // `handled` is set once the EDT block either disposes `fresh` itself or hands it over to [session]. The
+    // `finally` must not run `fresh.disposeAsync()` again after either — a second dispose tears the same model
+    // down twice, and the handover-to-[session] case lets [disposeUIResources] own the teardown.
+    var handled = false
+    try {
       withContext(Dispatchers.EDT) {
         if (topPanel.componentCount > 0 || session != null) {
-          fresh.disposeAsync()
+          handled = true
+          withContext(NonCancellable) { fresh.disposeAsync() }
           return@withContext
         }
         val component = fresh.createComponent()
         if (component == null) {
-          fresh.disposeAsync()
+          handled = true
+          withContext(NonCancellable) { fresh.disposeAsync() }
           return@withContext
         }
         session = fresh
+        handled = true
         topPanel.add(component, BorderLayout.CENTER)
         topPanel.revalidate()
         topPanel.repaint()
+      }
+    }
+    finally {
+      if (!handled) {
+        withContext(NonCancellable) { fresh.disposeAsync() }
       }
     }
   }

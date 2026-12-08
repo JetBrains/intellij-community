@@ -83,4 +83,29 @@ class PyModuleTabsModelTest {
 
   private fun model(isMultiModule: Boolean, usePyprojectToml: Boolean): PyModuleTabsModel =
     PyModuleTabsModel(isMultiModule = { isMultiModule }, usePyprojectToml = { usePyprojectToml })
+
+  /** [pickTabToShow] picks the shared preferred tab when visible, else the previously selected tab, else the first visible tab. */
+  @Test
+  fun `preferred tab wins when visible -- keeps module switches on the same tab`() {
+    val visible = EnumSet.of(PyModuleTab.Sources, PyModuleTab.Dependencies)
+    assertEquals(PyModuleTab.Dependencies, pickTabToShow(preferred = PyModuleTab.Dependencies, previouslySelected = PyModuleTab.Sources, visible = visible))
+  }
+
+  @Test
+  fun `preferred tab hidden -- falls back to previously selected tab when visible`() {
+    val visible = EnumSet.of(PyModuleTab.Sources, PyModuleTab.Dependencies)
+    assertEquals(PyModuleTab.Dependencies, pickTabToShow(preferred = PyModuleTab.ProjectLinks, previouslySelected = PyModuleTab.Dependencies, visible = visible))
+  }
+
+  @Test
+  fun `preferred and previous both hidden -- falls back to first visible tab (Sources)`() {
+    val visible = EnumSet.of(PyModuleTab.Sources, PyModuleTab.Dependencies)
+    assertEquals(PyModuleTab.Sources, pickTabToShow(preferred = PyModuleTab.ProjectLinks, previouslySelected = PyModuleTab.ProjectLinks, visible = visible))
+  }
+
+  @Test
+  fun `no preferred and no previous -- first visible tab (Sources)`() {
+    val visible = EnumSet.of(PyModuleTab.Sources, PyModuleTab.Dependencies)
+    assertEquals(PyModuleTab.Sources, pickTabToShow(preferred = null, previouslySelected = null, visible = visible))
+  }
 }

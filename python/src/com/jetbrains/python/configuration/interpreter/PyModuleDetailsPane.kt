@@ -39,6 +39,13 @@ internal class PyModuleDetailsPane(
   initialProjectLinkCandidates: List<PyProject>,
   initialProjectLinks: Set<PyProject>,
   parentDisposable: Disposable,
+  /**
+   * The tab the user last selected across the Workspace Structure page, shared across panes so switching module
+   * keeps the pick. `null` falls back to the first visible tab.
+   */
+  private val preferredTabProvider: () -> PyModuleTab? = { null },
+  /** Reports a user-driven tab change up to the owner, so sibling panes pick it up. */
+  private val onTabSelected: (PyModuleTab) -> Unit = {},
 ) {
   private val project = pyProject.project
   private val moduleOrProject: ModuleOrProject.ModuleAndProject = ModuleOrProject.ModuleAndProject(pyProject)
@@ -78,6 +85,13 @@ internal class PyModuleDetailsPane(
     tabComponentInsets = null
   }
 
+  /**
+   * Suppresses the tab-change listener while [rebuildTabs] programmatically restores the previously
+   * selected tab — otherwise a cross-pane switch would be reported back as a user change and the
+   * fallback would overwrite the shared selection.
+   */
+  private var suppressTabSelectionEvents: Boolean = false
+
   private val model: PyModuleDetailsModel<PythonInterpreter> = PyModuleDetailsModel(initialSdkName = null)
 
   val component: JComponent
@@ -90,6 +104,10 @@ internal class PyModuleDetailsPane(
       Settings.KEY.getData(DataManager.getInstance().getDataContext(component))?.checkModified(PY_WORKSPACE_CONFIGURABLE_ID)
     }
     component = buildLayout()
+    tabs.addChangeListener {
+      if (suppressTabSelectionEvents) return@addChangeListener
+      selectedTab()?.let(onTabSelected)
+    }
     sdkCombo.reload(model::selectionFor)
   }
 
@@ -121,7 +139,18 @@ internal class PyModuleDetailsPane(
     sdkCombo.reloadKeepingSelection()
   }
 
-  /** Sync. Sources: modal progress. Links: runWriteAction. SDK: runWithSdkConfigurationLock → modal. */
+  /**
+   * Switches to the shared preferred tab, if it is visible in this pane. Emits no [onTabSelected] callback: the
+   * shared state is already set.
+   */
+  fun applyPreferredTab() {
+    val target = preferredTabProvider() ?: return
+    val index = tabs.indexOfTab(target.componentAndTitle.first)
+    if (index < 0 || index == tabs.selectedIndex) return
+    withoutTabSelectionEvents { tabs.selectedIndex = index }
+  }
+
+  /** Sync. Sources: EDT write action. Links: runWriteAction. SDK: runWithSdkConfigurationLock → modal. */
   @Throws(ConfigurationException::class)
   fun apply() {
     val sourcesDirty = sourcesConfigurable.isModified()
@@ -179,23 +208,40 @@ internal class PyModuleDetailsPane(
     }
 
   /**
-   * Rebuild the tab strip from [tabsModel]. Preserves the user-selected tab across the rebuild
-   * when possible — only the Project Links tab can come and go, and switching to Sources is the
-   * safe fallback when the previously selected tab is dropped. Idempotent — safe to call from
-   * init, from the apply-side toggle, and from reset.
+   * Rebuilds the tab strip from [tabsModel] and restores the tab to show via [pickTabToShow] (shared preferred ->
+   * previously selected -> first visible). Idempotent. Suppresses the user-change listener while restoring the
+   * selection so the restore does not round-trip back as a user pick.
    */
   private fun rebuildTabs() {
     val visible = tabsModel.visibleTabs()
-    val previouslySelectedTitle = tabs.selectedIndex.takeIf { it >= 0 }?.let { tabs.getTitleAt(it) }
-    tabs.removeAll()
-    for (tab in visible) {
-      val (title, component) = tab.componentAndTitle
-      tabs.addTab(title, component)
+    val previouslySelected = selectedTab()
+    withoutTabSelectionEvents {
+      tabs.removeAll()
+      for (tab in visible) {
+        val (title, component) = tab.componentAndTitle
+        tabs.addTab(title, component)
+      }
+      val toShow = pickTabToShow(preferredTabProvider(), previouslySelected, visible)
+      tabs.selectedIndex = tabs.indexOfTab(toShow.componentAndTitle.first)
     }
-    previouslySelectedTitle
-      ?.let { tabs.indexOfTab(it) }
-      ?.takeIf { it >= 0 }
-      ?.let { tabs.selectedIndex = it }
+  }
+
+  /** Runs [block] with the tab-change listener gated off so programmatic selection does not round-trip as a user pick. */
+  private inline fun withoutTabSelectionEvents(block: () -> Unit) {
+    suppressTabSelectionEvents = true
+    try {
+      block()
+    }
+    finally {
+      suppressTabSelectionEvents = false
+    }
+  }
+
+  /** The tab the user currently sees, by its enum identity. `null` for an empty strip. */
+  private fun selectedTab(): PyModuleTab? {
+    val index = tabs.selectedIndex.takeIf { it >= 0 } ?: return null
+    val title = tabs.getTitleAt(index)
+    return PyModuleTab.entries.firstOrNull { it.componentAndTitle.first == title }
   }
 
   @Throws(ConfigurationException::class)
