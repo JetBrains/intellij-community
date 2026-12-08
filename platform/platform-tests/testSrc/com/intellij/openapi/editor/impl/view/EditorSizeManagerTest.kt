@@ -41,6 +41,12 @@ private const val ESTIMATED_WIDTH = NARROW_LETTERS * TEST_CHAR_WIDTH
  */
 private const val EXACT_WIDTH = ESTIMATED_WIDTH / 2
 
+/**
+ * The width of a letter `w`. The editor estimates a line from the width of the letter `W`.
+ * A letter `w` is wider than `W`, so the editor estimates a line of letters `w` too small.
+ */
+private const val WIDE_LETTER_WIDTH = 2 * TEST_CHAR_WIDTH
+
 @TestApplication
 internal class EditorSizeManagerTest {
   companion object {
@@ -100,6 +106,24 @@ internal class EditorSizeManagerTest {
     layOutAllLines()
 
     assertEquals(newLastLine.length * TEST_CHAR_WIDTH / 2, preferredWidth())
+    (editor as EditorImpl).validateState()
+  }
+
+  /**
+   * The caret is on the first line. The editor estimates the width of the line of letters `w` too small, and the last line is the
+   * widest line. The removal of the second line makes the editor measure only the caret line, and the line of letters `w` then
+   * follows the caret line. During this size query, the caret updates its state and lays out the line after the caret line.
+   */
+  @Test
+  fun `a layout during a size query replaces an estimated width`(): Unit = fixture.runTest {
+    initNarrowLettersText("<caret>aaaa\nbbbb\nwwww\ncccccc")
+    assertEquals(6 * TEST_CHAR_WIDTH, preferredWidth())
+
+    WriteCommandAction.runWriteCommandAction(project) {
+      editor.document.deleteString(4, 9)
+    }
+
+    assertEquals(4 * WIDE_LETTER_WIDTH, preferredWidth())
     (editor as EditorImpl).validateState()
   }
 
@@ -164,13 +188,15 @@ internal class EditorSizeManagerTest {
     assertEquals(widestLineLetters * TEST_CHAR_WIDTH / 2, preferredWidth())
   }
 
+  /**
+   * Sets [text] with a font where a letter `i` is half as wide as the other letters, and a letter `w` has [WIDE_LETTER_WIDTH].
+   */
   private fun EditorModelFixture.initNarrowLettersText(text: String) {
     val charWidth = IntToDoubleFunction { codePoint ->
-      if (codePoint == 'i'.code) {
-        TEST_CHAR_WIDTH / 2.0
-      }
-      else {
-        TEST_CHAR_WIDTH.toDouble()
+      when (codePoint) {
+        'i'.code -> TEST_CHAR_WIDTH / 2.0
+        'w'.code -> WIDE_LETTER_WIDTH.toDouble()
+        else -> TEST_CHAR_WIDTH.toDouble()
       }
     }
     FontLayoutService.setInstance(MockFontLayoutService(charWidth, TEST_LINE_HEIGHT, TEST_DESCENT))
