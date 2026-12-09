@@ -95,7 +95,7 @@ internal class MockRemoteCommunicator(override val userId: String) : AbstractSer
 
   override fun deleteFileInternal(filePath: String) {
     checkConnected()
-    filesAndVersions - filePath
+    filesAndVersions.remove(filePath)
     versionIdStorage.remove(filePath)
     LOG.warn("Removed version for file $filePath")
   }

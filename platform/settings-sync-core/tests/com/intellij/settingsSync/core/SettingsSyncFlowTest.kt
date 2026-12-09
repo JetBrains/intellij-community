@@ -77,6 +77,42 @@ internal class SettingsSyncFlowTest : SettingsSyncTestBase() {
   }
 
   @Test
+  @TestFor(issues = ["IJPL-264538"])
+  fun `startup keeps the cross-IDE state from the server`() = timeoutRunBlockingAndStopBridge {
+    remoteCommunicator.createFile(CROSS_IDE_SYNC_MARKER_FILE, "")
+    SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled = false
+
+    initSettingsSync()
+    syncSettingsAndWait()
+
+    Assertions.assertTrue(remoteCommunicator.isFileExists(CROSS_IDE_SYNC_MARKER_FILE))
+    Assertions.assertTrue(SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled)
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-264538"])
+  fun `startup ignores stale local cross-IDE state`() = timeoutRunBlockingAndStopBridge {
+    SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled = true
+
+    initSettingsSync()
+    syncSettingsAndWait()
+
+    Assertions.assertFalse(remoteCommunicator.isFileExists(CROSS_IDE_SYNC_MARKER_FILE))
+    Assertions.assertFalse(SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled)
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-264538"])
+  fun `push to server initialization applies the local cross-IDE state`() = timeoutRunBlockingAndStopBridge {
+    SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled = true
+
+    initSettingsSync(SettingsSyncBridge.InitMode.PushToServer)
+
+    Assertions.assertTrue(remoteCommunicator.isFileExists(CROSS_IDE_SYNC_MARKER_FILE))
+    Assertions.assertTrue(SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled)
+  }
+
+  @Test
   fun `existing settings should be copied on initialization`() = timeoutRunBlockingAndStopBridge {
     writeToConfig {
       fileState("options/laf.xml", "LaF Initial")
@@ -549,9 +585,9 @@ internal class SettingsSyncFlowTest : SettingsSyncTestBase() {
       Assertions.assertTrue(SettingsSyncSettings.getInstance().syncEnabled)
       bridge.isInitialized
     }
-    Assertions.assertEquals(MockRemoteCommunicator.DISCONNECTED_ERROR,
-                            (SettingsSyncStatusTracker.getInstance().currentStatus as? SettingsSyncStatusTracker.SyncStatus.Error)?.errorMessage
-    )
+    syncSettingsAndWait()
+    val errorMessage = (SettingsSyncStatusTracker.getInstance().currentStatus as? SettingsSyncStatusTracker.SyncStatus.Error)?.errorMessage
+    Assertions.assertEquals("Couldn't synchronize settings: ${MockRemoteCommunicator.DISCONNECTED_ERROR}", errorMessage)
   }
 
   private suspend fun syncSettingsAndWait(event: SyncSettingsEvent = SyncSettingsEvent.SyncRequest) {
