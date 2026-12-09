@@ -1,31 +1,43 @@
 package com.intellij.searchEverywhereMl.ranking.core
 
 import com.intellij.ide.actions.searcheverywhere.SearchEverywhereSpellCheckResult
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.platform.searchEverywhere.SeItem
 import com.intellij.platform.searchEverywhere.SeProviderIdUtils
 import com.intellij.platform.searchEverywhere.testFramework.SeProvidersTestFixture
-import com.intellij.searchEverywhereMl.SearchEverywhereTab
 import com.intellij.searchEverywhereMl.ranking.core.features.FeaturesProviderCache
-import com.intellij.searchEverywhereMl.ranking.core.features.HeavyFeaturesProviderTestCase
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereElementFeaturesProvider
-import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereFileFeaturesProvider
-import com.intellij.searchEverywhereMl.ranking.core.model.SearchEverywhereModelProvider
+import com.intellij.searchEverywhereMl.ranking.core.model.SearchEverywhereRankingModel
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 
-internal abstract class SearchEverywhereRankingModelTest
-  : HeavyFeaturesProviderTestCase<SearchEverywhereFileFeaturesProvider>(SearchEverywhereFileFeaturesProvider::class.java) {
-  abstract val tab: SearchEverywhereTab.TabWithMlRanking
+/**
+ * Searches for files in [project] with the files provider of Search Everywhere, and ranks the found items with [createModel].
+ *
+ * The fixture creates the model and the providers at the first use.
+ * So a test can create its files before the first search.
+ */
+internal class RankingModelFixture(
+  private val project: Project,
+  private val parentDisposable: Disposable,
+  createModel: () -> SearchEverywhereRankingModel,
+) {
   private val featuresProviders by lazy { SearchEverywhereElementFeaturesProvider.getFeatureProviders() }
-  protected open val model by lazy { SearchEverywhereModelProvider().getModel(tab) }
-  private val seProviders by lazy { SeProvidersTestFixture.createBlocking(project, testRootDisposable) }
+  private val model by lazy(createModel)
+  private val seProviders by lazy { SeProvidersTestFixture.createBlocking(project, parentDisposable) }
 
   /** Searches for [searchQuery] in the files provider of Search Everywhere. */
-  protected fun filterElements(searchQuery: String): List<SeItem> {
+  fun filterElements(searchQuery: String): List<SeItem> {
     return seProviders.searchBlocking(SeProviderIdUtils.FILES_ID, searchQuery)
   }
 
-  protected fun performSearchFor(searchQuery: String, featuresProviderCache: FeaturesProviderCache? = null): RankingAssertion {
+  fun performSearchFor(searchQuery: String, featuresProviderCache: FeaturesProviderCache? = null): RankingAssertion {
     VfsTestUtil.syncRefresh()
     val foundItems = filterElements(searchQuery)
 
@@ -43,9 +55,9 @@ internal abstract class SearchEverywhereRankingModelTest
     return RankingAssertion(rankedElements)
   }
 
-  protected fun getMlWeight(item: SeItem,
-                            searchQuery: String,
-                            featuresProviderCache: FeaturesProviderCache?): Double {
+  fun getMlWeight(item: SeItem,
+                  searchQuery: String,
+                  featuresProviderCache: FeaturesProviderCache?): Double {
     return model.predict(getElementFeatures(item, searchQuery, featuresProviderCache))
   }
 
@@ -64,7 +76,7 @@ internal abstract class SearchEverywhereRankingModelTest
   }
 
   @Suppress("unused")
-  protected class RankingAssertion(private val results: List<SeItem>) {
+  class RankingAssertion(private val results: List<SeItem>) {
     fun thenAssertElement(element: SeItem) = ElementAssertion(element)
 
     @Suppress("unused")
@@ -72,12 +84,12 @@ internal abstract class SearchEverywhereRankingModelTest
       fun isWithinTop(n: Int) {
         val errorMessage = "The index of the element is actually ${results.indexOf(element)}, it's not within the top $n."
         val top = n.coerceAtMost(results.size)
-        assertTrue(errorMessage, results.subList(0, top).contains(element))
+        assertTrue(results.subList(0, top).contains(element), errorMessage)
       }
 
       fun isAtIndex(index: Int) {
         val errorMessage = "The index of the element is actually ${results.indexOf(element)}, not ${index} as expected."
-        assertEquals(errorMessage, element, results[index])
+        assertEquals(element, results[index], errorMessage)
       }
     }
 
@@ -85,3 +97,13 @@ internal abstract class SearchEverywhereRankingModelTest
     fun findElementAndAssert(predicate: (Any) -> Boolean) = ElementAssertion(results.find { predicate(SeProvidersTestFixture.elementOf(it)) }!!)
   }
 }
+
+/** Creates a [RankingModelFixture] for the project of this fixture. The fixture ranks with the model of [createModel]. */
+internal fun TestFixture<Project>.rankingModelFixture(createModel: () -> SearchEverywhereRankingModel): TestFixture<RankingModelFixture> =
+  testFixture {
+    val project = this@rankingModelFixture.init()
+    val disposable = Disposer.newDisposable("RankingModelFixture")
+    initialized(RankingModelFixture(project, disposable, createModel)) {
+      Disposer.dispose(disposable)
+    }
+  }

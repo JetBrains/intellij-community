@@ -27,21 +27,32 @@ import com.intellij.searchEverywhereMl.ranking.core.SearchEverywhereMLStatistics
 import com.intellij.searchEverywhereMl.ranking.core.SearchEverywhereMLStatisticsCollector.STATE_CHANGED
 import com.intellij.searchEverywhereMl.ranking.core.adapters.SearchStateChangeReason
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereStateFeaturesProvider
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 
-@RunWith(JUnit4::class)
-class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCase() {
+@TestApplication
+class SearchEverywhereMlStatisticsCollectorTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
   val actionSelectionEvents by lazy {
-    MockSearchEverywhereProvider.SingleActionSearchEverywhere.runSearchAndCollectLogEvents {
+    MockSearchEverywhereProvider.SingleActionSearchEverywhere.runSearchAndCollectLogEvents(project) {
       type("reg")
       selectFirstItem()
     }
   }
 
   val immediatelyCancelledSessionEvents by lazy {
-    MockSearchEverywhereProvider.SingleActionSearchEverywhere.runSearchAndCollectLogEvents {
+    MockSearchEverywhereProvider.SingleActionSearchEverywhere.runSearchAndCollectLogEvents(project) {
       closePopup()
     }
   }
@@ -81,14 +92,14 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
   fun `first search restarted event has search started restart reason`() {
     val searchRestartedEvent = immediatelyCancelledSessionEvents.first { it.event.id == STATE_CHANGED.eventId }
 
-    assertTrue("${STATE_CHANGED.eventId} event should contain ${REBUILD_REASON_KEY.name} in its data",
-               REBUILD_REASON_KEY.name in searchRestartedEvent.event.data)
+    assertTrue(REBUILD_REASON_KEY.name in searchRestartedEvent.event.data,
+               "${STATE_CHANGED.eventId} event should contain ${REBUILD_REASON_KEY.name} in its data")
 
     val reportedRestartRestored = searchRestartedEvent.event.data[REBUILD_REASON_KEY.name]
 
-    assertTrue("First ${STATE_CHANGED.eventId} event's ${REBUILD_REASON_KEY.name} should be ${SearchStateChangeReason.SEARCH_START} " +
-               "Got $reportedRestartRestored",
-               reportedRestartRestored == SearchStateChangeReason.SEARCH_START.toString())
+    assertTrue(reportedRestartRestored == SearchStateChangeReason.SEARCH_START.toString(),
+               "First ${STATE_CHANGED.eventId} event's ${REBUILD_REASON_KEY.name} should be ${SearchStateChangeReason.SEARCH_START} " +
+               "Got $reportedRestartRestored")
   }
 
   @Test
@@ -97,32 +108,32 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
 
     assertEquals(SearchStateChangeReason.SEARCH_START.toString(), reasons.first())
     reasons.drop(1).forEach { reason ->
-      assertEquals("${STATE_CHANGED.eventId} event after typing should have ${SearchStateChangeReason.QUERY_CHANGE}",
-                   SearchStateChangeReason.QUERY_CHANGE.toString(), reason)
+      assertEquals(SearchStateChangeReason.QUERY_CHANGE.toString(), reason,
+                   "${STATE_CHANGED.eventId} event after typing should have ${SearchStateChangeReason.QUERY_CHANGE}")
     }
   }
 
   @Test
   fun `all events are reported`() {
-    assertEquals("Expected 1 SESSION_STARTED event",
-                 1, actionSelectionEvents.count { it.event.id == SESSION_STARTED.eventId })
+    assertEquals(1, actionSelectionEvents.count { it.event.id == SESSION_STARTED.eventId },
+                 "Expected 1 SESSION_STARTED event")
 
-    assertEquals("Expected 3 STATE_CHANGED events",
-                 4, actionSelectionEvents.count { it.event.id == STATE_CHANGED.eventId })
+    assertEquals(4, actionSelectionEvents.count { it.event.id == STATE_CHANGED.eventId },
+                 "Expected 3 STATE_CHANGED events")
 
-    assertEquals("Expected 1 ITEM_SELECTED event",
-                 1, actionSelectionEvents.count { it.event.id == ITEM_SELECTED.eventId })
+    assertEquals(1, actionSelectionEvents.count { it.event.id == ITEM_SELECTED.eventId },
+                 "Expected 1 ITEM_SELECTED event")
 
-    assertEquals("Expected 1 SESSION_FINISHED event",
-                 1, actionSelectionEvents.count { it.event.id == SESSION_FINISHED.eventId })
+    assertEquals(1, actionSelectionEvents.count { it.event.id == SESSION_FINISHED.eventId },
+                 "Expected 1 SESSION_FINISHED event")
   }
 
   @Test
   fun `session duration is reported in session finished event`() {
     val sessionFinishedEvent = actionSelectionEvents.first { it.event.id == SESSION_FINISHED.eventId }
 
-    assertTrue("SESSION_FINISHED event that closes a popup should have Search Everywhere session duration",
-               SESSION_DURATION.name in sessionFinishedEvent.event.data)
+    assertTrue(SESSION_DURATION.name in sessionFinishedEvent.event.data,
+               "SESSION_FINISHED event that closes a popup should have Search Everywhere session duration")
   }
 
   @Test
@@ -135,10 +146,10 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
   @Test
   fun `item has a contributor info`() {
     val lastEventData = actionSelectionEvents.last { it.event.id == STATE_CHANGED.eventId }.event.data
-    val collectedItems = assertInstanceOf(lastEventData[COLLECTED_RESULTS_DATA_KEY.name], List::class.java)
-    val firstItem = assertInstanceOf(collectedItems.first(), Map::class.java)
+    val collectedItems = assertInstanceOf(List::class.java, lastEventData[COLLECTED_RESULTS_DATA_KEY.name])
+    val firstItem = assertInstanceOf(Map::class.java, collectedItems.first())
     assertTrue(ELEMENT_CONTRIBUTOR.name in firstItem)
-    assertInstanceOf(firstItem[ELEMENT_CONTRIBUTOR.name], String::class.java)
+    assertInstanceOf(String::class.java, firstItem[ELEMENT_CONTRIBUTOR.name])
   }
 
   @Test
@@ -147,8 +158,8 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
 
     assertTrue(CONTRIBUTOR_FEATURES_LIST.name in lastEventData)
 
-    val contributorFeatures = assertInstanceOf(lastEventData[CONTRIBUTOR_FEATURES_LIST.name], List::class.java)
-    assertInstanceOf(contributorFeatures.first(), Map::class.java)
+    val contributorFeatures = assertInstanceOf(List::class.java, lastEventData[CONTRIBUTOR_FEATURES_LIST.name])
+    assertInstanceOf(Map::class.java, contributorFeatures.first())
   }
 
   @Test
@@ -164,20 +175,20 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
   fun `search with no results is properly reported`() {
     val provider = MockSearchEverywhereProvider(SeProviderIdUtils.ACTIONS_ID) { emptyList() }
 
-    val events = provider.runSearchAndCollectLogEvents {
+    val events = provider.runSearchAndCollectLogEvents(project) {
       type("nonexistent")
       closePopup()
     }
 
     val searchRestartedEvents = events.filter { it.event.id == STATE_CHANGED.eventId }
-    assertNotEmpty(searchRestartedEvents)
+    assertTrue(searchRestartedEvents.isNotEmpty())
 
     val lastSearchRestartedEvent = searchRestartedEvents.last()
-    val collectedItems = assertInstanceOf(lastSearchRestartedEvent.event.data[COLLECTED_RESULTS_DATA_KEY.name], List::class.java)
-    assertTrue("Expected empty list of collected items for non-existent search", collectedItems.isEmpty())
+    val collectedItems = assertInstanceOf(List::class.java, lastSearchRestartedEvent.event.data[COLLECTED_RESULTS_DATA_KEY.name])
+    assertTrue(collectedItems.isEmpty(), "Expected empty list of collected items for non-existent search")
 
-    assertEquals("Total number of items should be 0 for no results",
-                 0, collectedItems.size)
+    assertEquals(0, collectedItems.size,
+                 "Total number of items should be 0 for no results")
   }
 
   @Test
@@ -188,7 +199,7 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
     val requiredEvents = SESSION_STARTED.getFields() - SearchEverywhereStateFeaturesProvider.allFields.toSet()
 
     requiredEvents.forEach { field ->
-      assertTrue("${SESSION_STARTED.eventId} event should contain ${field.name}", field.name in data)
+      assertTrue(field.name in data, "${SESSION_STARTED.eventId} event should contain ${field.name}")
     }
   }
 
@@ -199,7 +210,7 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
         val data = event.event.data
 
         STATE_CHANGED.getFields().forEach { field ->
-          assertTrue("${STATE_CHANGED.eventId} event should contain ${field.name}", field.name in data)
+          assertTrue(field.name in data, "${STATE_CHANGED.eventId} event should contain ${field.name}")
         }
       }
   }
@@ -211,13 +222,13 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
 
     val requiredFields = ITEM_SELECTED.getFields() - SELECTED_RESULT_ID
     requiredFields.forEach { field ->
-      assertTrue("${ITEM_SELECTED.eventId} event should contain ${field.name}", field.name in data)
+      assertTrue(field.name in data, "${ITEM_SELECTED.eventId} event should contain ${field.name}")
     }
   }
 
   @Test
   fun `search index is properly incremented in search restarted events`() {
-    val events = MockSearchEverywhereProvider.SingleActionSearchEverywhere.runSearchAndCollectLogEvents {
+    val events = MockSearchEverywhereProvider.SingleActionSearchEverywhere.runSearchAndCollectLogEvents(project) {
       type("a")
       type("b")
       type("c")
@@ -225,13 +236,13 @@ class SearchEverywhereMlStatisticsCollectorTest : SearchEverywhereLoggingTestCas
     }
 
     val searchRestartedEvents = events.filter { it.event.id == STATE_CHANGED.eventId }
-    assertNotEmpty(searchRestartedEvents)
+    assertTrue(searchRestartedEvents.isNotEmpty())
 
     // Check that search index is incremented for each search restart
     var previousIndex = -1
     for (event in searchRestartedEvents) {
       val currentIndex = event.event.data[SEARCH_INDEX_DATA_KEY.name] as Int
-      assertTrue("Search index should be incremented", currentIndex > previousIndex)
+      assertTrue(currentIndex > previousIndex, "Search index should be incremented")
       previousIndex = currentIndex
     }
   }

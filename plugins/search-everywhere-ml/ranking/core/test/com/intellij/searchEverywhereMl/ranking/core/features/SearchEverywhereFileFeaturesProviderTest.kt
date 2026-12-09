@@ -12,31 +12,47 @@ import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereFil
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereFileFeaturesProvider.Fields.IS_EXACT_MATCH_DATA_KEY
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereFileFeaturesProvider.Fields.IS_EXACT_MATCH_WITH_REL_PATH_DATA_KEY
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereFileFeaturesProvider.Fields.REL_PATH_NAME_FEATURE_TO_FIELD
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Test
 
 
-internal class SearchEverywhereFileFeaturesProviderTest
-  : SearchEverywhereBaseFileFeaturesProviderTest<SearchEverywhereFileFeaturesProvider>(SearchEverywhereFileFeaturesProvider::class.java) {
+@TestApplication
+internal class SearchEverywhereFileFeaturesProviderTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
+  private val project get() = projectFixture.get()
+  private val testFilesFixture = projectFixture.testFilesFixture()
+  private val testFiles by testFilesFixture
+  private val featuresProvider by projectFixture.featuresProviderFixture(SearchEverywhereFileFeaturesProvider::class.java)
+  private val fileFeatures by projectFixture.fileFeaturesFixture(testFilesFixture)
+
+  @Test
   fun testIsDirectory() {
-    val directory = createTempDirectory().toPsi()
+    val directory = with(testFiles) { createTempDirectory().toPsi() }
 
-    checkThatFeature(IS_DIRECTORY_DATA_KEY)
+    featuresProvider.checkThatFeature(IS_DIRECTORY_DATA_KEY)
       .ofElement(directory)
       .isEqualTo(true)
   }
 
+  @Test
   fun testFileIsNotDirectory() {
-    checkThatFeature(IS_DIRECTORY_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_DIRECTORY_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .isEqualTo(false)
   }
 
+  @Test
   fun testFileType() {
-    checkThatFeature(FILETYPE_DATA_KEY)
-      .ofElement(testFile)
-      .isEqualTo(testFile.virtualFile.fileType.name)
+    featuresProvider.checkThatFeature(FILETYPE_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
+      .isEqualTo(fileFeatures.testFile.virtualFile.fileType.name)
   }
 
+  @Test
   fun testIsInFavorites() {
     val addFileToBookmarks = { file: PsiFileSystemItem ->
       val manager = BookmarksManager.getInstance(project)
@@ -45,97 +61,109 @@ internal class SearchEverywhereFileFeaturesProviderTest
         manager.add(bookmark, com.intellij.ide.bookmark.BookmarkType.DEFAULT)
     }
 
-    checkThatFeature(IS_BOOKMARK_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_BOOKMARK_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .changes(false, true)
       .after { addFileToBookmarks(it) }
   }
 
 
+  @Test
   fun `test exact match is true when priority is exactly exact match degree`() {
-    checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withPriority(DefaultChooseByNameItemProvider.EXACT_MATCH_DEGREE)
       .isEqualTo(true)
   }
 
+  @Test
   fun `test exact match is false when only slash is first character of query`() {
-    checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withPriority(DefaultChooseByNameItemProvider.EXACT_MATCH_DEGREE + 1)
-      .withQuery("/${testFile.virtualFile.name}")
+      .withQuery("/${fileFeatures.testFile.virtualFile.name}")
       .isEqualTo(false)
   }
 
+  @Test
   fun `test exact match is true when query starts with slash`() {
-    checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withPriority(DefaultChooseByNameItemProvider.EXACT_MATCH_DEGREE + 1)
-      .withQuery("/${testFile.virtualFile.parent.name}/${testFile.virtualFile.name}")
+      .withQuery("/${fileFeatures.testFile.virtualFile.parent.name}/${fileFeatures.testFile.virtualFile.name}")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test exact match is true when last slash is not first character of query`() {
-    checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withPriority(DefaultChooseByNameItemProvider.EXACT_MATCH_DEGREE + 1)
-      .withQuery("${testFile.virtualFile.parent.name.last()}/${testFile.virtualFile.name}")
+      .withQuery("${fileFeatures.testFile.virtualFile.parent.name.last()}/${fileFeatures.testFile.virtualFile.name}")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test exact match is true when using backslash`() {
-    checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withPriority(DefaultChooseByNameItemProvider.EXACT_MATCH_DEGREE + 1)
-      .withQuery("${testFile.virtualFile.parent.name.last()}\\${testFile.virtualFile.name}")
+      .withQuery("${fileFeatures.testFile.virtualFile.parent.name.last()}\\${fileFeatures.testFile.virtualFile.name}")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test file type extension matches`() {
-    checkThatFeature(FILETYPE_MATCHES_QUERY_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(FILETYPE_MATCHES_QUERY_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withQuery("unrelated.txt")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test file type extension matches case insensitive`() {
-    checkThatFeature(FILETYPE_MATCHES_QUERY_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(FILETYPE_MATCHES_QUERY_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withQuery("UNRELATED.TXT")
       .isEqualTo(true)
   }
+  @Test
   fun `test file type extension doesnt match double extension`() {
-    checkThatFeature(FILETYPE_MATCHES_QUERY_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(FILETYPE_MATCHES_QUERY_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .withQuery("test.File")
       .isEqualTo(false)
   }
 
+  @Test
   fun `test exact relative path is true with slash`() {
-    checkThatFeature(IS_EXACT_MATCH_WITH_REL_PATH_DATA_KEY)
-      .ofElement(testFile)
-      .withQuery("${testFile.virtualFile.parent.name}/${testFile.virtualFile.name}")
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_WITH_REL_PATH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
+      .withQuery("${fileFeatures.testFile.virtualFile.parent.name}/${fileFeatures.testFile.virtualFile.name}")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test exact relative path is true with back slash`() {
-    checkThatFeature(IS_EXACT_MATCH_WITH_REL_PATH_DATA_KEY)
-      .ofElement(testFile)
-      .withQuery("${testFile.virtualFile.parent.name}\\${testFile.virtualFile.name}")
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_WITH_REL_PATH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
+      .withQuery("${fileFeatures.testFile.virtualFile.parent.name}\\${fileFeatures.testFile.virtualFile.name}")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test exact relative path is false for just file`() {
-    checkThatFeature(IS_EXACT_MATCH_WITH_REL_PATH_DATA_KEY)
-      .ofElement(testFile)
-      .withQuery(testFile.virtualFile.name)
+    featuresProvider.checkThatFeature(IS_EXACT_MATCH_WITH_REL_PATH_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
+      .withQuery(fileFeatures.testFile.virtualFile.name)
       .isEqualTo(false)
   }
 
+  @Test
   fun `test relPathPrefixMatchedWordsRelative`() {
-    val relativePath = "${testFile.virtualFile.parent.name}\\${testFile.virtualFile.name}"
-    checkThatFeature(REL_PATH_NAME_FEATURE_TO_FIELD["prefix_matched_words_relative"]!! as EventField<Double>)
-      .ofElement(testFile)
+    val relativePath = "${fileFeatures.testFile.virtualFile.parent.name}\\${fileFeatures.testFile.virtualFile.name}"
+    featuresProvider.checkThatFeature(REL_PATH_NAME_FEATURE_TO_FIELD["prefix_matched_words_relative"]!! as EventField<Double>)
+      .ofElement(fileFeatures.testFile)
       .withQuery(relativePath)
       .isEqualTo(1.0)
   }

@@ -2,6 +2,7 @@ package com.intellij.searchEverywhereMl.ranking.core.features
 
 import com.intellij.internal.statistic.local.FileTypeUsageSummary
 import com.intellij.mock.MockPsiFile
+import com.intellij.openapi.application.EDT
 import com.intellij.mock.MockVirtualFile
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
@@ -26,19 +27,31 @@ import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereCla
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereClassOrFileFeaturesProvider.Fields.WAS_MODIFIED_IN_LAST_HOUR_DATA_KEY
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereClassOrFileFeaturesProvider.Fields.WAS_MODIFIED_IN_LAST_MINUTE_DATA_KEY
 import com.intellij.searchEverywhereMl.ranking.core.features.SearchEverywhereClassOrFileFeaturesProvider.Fields.WAS_MODIFIED_IN_LAST_MONTH_DATA_KEY
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.Time
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets
 
 
-internal class SearchEverywhereClassOrFileFeaturesProviderTest
-  : SearchEverywhereBaseFileFeaturesProviderTest<SearchEverywhereClassOrFileFeaturesProvider>(
-  SearchEverywhereClassOrFileFeaturesProvider::class.java) {
+@TestApplication
+internal class SearchEverywhereClassOrFileFeaturesProviderTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val project get() = projectFixture.get()
+  private val testFilesFixture = projectFixture.testFilesFixture()
+  private val testFiles by testFilesFixture
+  private val featuresProvider by projectFixture.featuresProviderFixture(SearchEverywhereClassOrFileFeaturesProvider::class.java)
+  private val fileFeatures by projectFixture.fileFeaturesFixture(testFilesFixture)
 
+  @Test
   fun `test file type usage ratio for the most popular file type`() {
-    mockedFileStatsProvider
-      .setStats(testFile.virtualFile.fileType.name, FileTypeUsageSummary(7, lastDay))
-      .setStats("Python", FileTypeUsageSummary(2, lastDay))
-      .setStats("XML", FileTypeUsageSummary(1, lastMinute))
+    fileFeatures.mockedFileStatsProvider
+      .setStats(fileFeatures.testFile.virtualFile.fileType.name, FileTypeUsageSummary(7, fileFeatures.lastDay))
+      .setStats("Python", FileTypeUsageSummary(2, fileFeatures.lastDay))
+      .setStats("XML", FileTypeUsageSummary(1, fileFeatures.lastMinute))
 
     val expectedValues = listOf(
       FILETYPE_USAGE_RATIO_DATA_KEY.with(0.7),
@@ -46,34 +59,36 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       FILETYPE_USAGE_RATIO_TO_MIN_DATA_KEY.with(7.0),
     )
 
-    checkThatFeatures()
-      .ofElement(testFile)
+    featuresProvider.checkThatFeatures()
+      .ofElement(fileFeatures.testFile)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun `test file type usage ratio for the least popular file type`() {
-    mockedFileStatsProvider
-      .setStats(testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, lastDay))
-      .setStats("Python", FileTypeUsageSummary(2, lastDay))
-      .setStats("XML", FileTypeUsageSummary(7, lastMinute))
+    fileFeatures.mockedFileStatsProvider
+      .setStats(fileFeatures.testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, fileFeatures.lastDay))
+      .setStats("Python", FileTypeUsageSummary(2, fileFeatures.lastDay))
+      .setStats("XML", FileTypeUsageSummary(7, fileFeatures.lastMinute))
 
     val expectedValues = listOf(
       FILETYPE_USAGE_RATIO_DATA_KEY.with(0.1),
-      FILETYPE_USAGE_RATIO_TO_MAX_DATA_KEY.with(roundDouble(1.0 / 7.0)),
+      FILETYPE_USAGE_RATIO_TO_MAX_DATA_KEY.with(featuresProvider.roundDouble(1.0 / 7.0)),
       FILETYPE_USAGE_RATIO_TO_MIN_DATA_KEY.with(1.0),
     )
 
-    checkThatFeatures()
-      .ofElement(testFile)
+    featuresProvider.checkThatFeatures()
+      .ofElement(fileFeatures.testFile)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun testFileTypeUsedInLastMinute() {
-    mockedFileStatsProvider.setStats(testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, lastMinute))
+    fileFeatures.mockedFileStatsProvider.setStats(fileFeatures.testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, fileFeatures.lastMinute))
 
     val expectedValues = listOf(
       FILETYPE_USAGE_RATIO_DATA_KEY.with(1.0),
-      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(currentTime - lastMinute),
+      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastMinute),
 
       FILETYPE_USED_IN_LAST_MINUTE_DATA_KEY.with(true),
       FILETYPE_USED_IN_LAST_HOUR_DATA_KEY.with(true),
@@ -81,18 +96,19 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       FILETYPE_USED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
-      .ofElement(testFile)
-      .withCurrentTime(currentTime)
+    featuresProvider.checkThatFeatures()
+      .ofElement(fileFeatures.testFile)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun testFileTypeUsedInLastHour() {
-    mockedFileStatsProvider.setStats(testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, lastHour))
+    fileFeatures.mockedFileStatsProvider.setStats(fileFeatures.testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, fileFeatures.lastHour))
 
     val expectedValues = listOf(
       FILETYPE_USAGE_RATIO_DATA_KEY.with(1.0),
-      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(currentTime - lastHour),
+      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastHour),
 
       FILETYPE_USED_IN_LAST_MINUTE_DATA_KEY.with(false),
       FILETYPE_USED_IN_LAST_HOUR_DATA_KEY.with(true),
@@ -100,18 +116,19 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       FILETYPE_USED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
-      .ofElement(testFile)
-      .withCurrentTime(currentTime)
+    featuresProvider.checkThatFeatures()
+      .ofElement(fileFeatures.testFile)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun testFileTypeUsedInLastDay() {
-    mockedFileStatsProvider.setStats(testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, lastDay))
+    fileFeatures.mockedFileStatsProvider.setStats(fileFeatures.testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, fileFeatures.lastDay))
 
     val expectedValues = listOf(
       FILETYPE_USAGE_RATIO_DATA_KEY.with(1.0),
-      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(currentTime - lastDay),
+      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastDay),
 
       FILETYPE_USED_IN_LAST_MINUTE_DATA_KEY.with(false),
       FILETYPE_USED_IN_LAST_HOUR_DATA_KEY.with(false),
@@ -119,18 +136,19 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       FILETYPE_USED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
-      .ofElement(testFile)
-      .withCurrentTime(currentTime)
+    featuresProvider.checkThatFeatures()
+      .ofElement(fileFeatures.testFile)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun testFileTypeUsedInLastMonth() {
-    mockedFileStatsProvider.setStats(testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, lastMonth))
+    fileFeatures.mockedFileStatsProvider.setStats(fileFeatures.testFile.virtualFile.fileType.name, FileTypeUsageSummary(1, fileFeatures.lastMonth))
 
     val expectedValues = listOf(
       FILETYPE_USAGE_RATIO_DATA_KEY.with(1.0),
-      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(currentTime - lastMonth),
+      TIME_SINCE_LAST_FILETYPE_USAGE_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastMonth),
 
       FILETYPE_USED_IN_LAST_MINUTE_DATA_KEY.with(false),
       FILETYPE_USED_IN_LAST_HOUR_DATA_KEY.with(false),
@@ -138,14 +156,15 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       FILETYPE_USED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
-      .ofElement(testFile)
-      .withCurrentTime(currentTime)
+    featuresProvider.checkThatFeatures()
+      .ofElement(fileFeatures.testFile)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun testFileTypeNeverUsed() {
-    mockedFileStatsProvider.clearStats()
+    fileFeatures.mockedFileStatsProvider.clearStats()
 
     // We expect these features will not be reported
     val features = listOf(
@@ -158,78 +177,82 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       FILETYPE_USED_IN_LAST_MONTH_DATA_KEY,
     )
 
-    checkThatFeatures()
-      .ofElement(testFile)
+    featuresProvider.checkThatFeatures()
+      .ofElement(fileFeatures.testFile)
       .withoutFeatures(features)
   }
 
+  @Test
   fun testFileInDifferentModule() {
     var openedFile: VirtualFile? = null
     var foundFile: VirtualFile? = null
 
-    module("testModuleA") {
+    testFiles.module("testModuleA") {
       source {
         file("fileA.java") { openedFile = it }
       }
     }
 
-    module("testModuleB") {
+    testFiles.module("testModuleB") {
       source {
         file("fileB.java") { foundFile = it }
       }
     }
 
-    FileEditorManager.getInstance(project).openFile(openedFile!!, true)
+    timeoutRunBlocking { withContext(Dispatchers.EDT) { FileEditorManager.getInstance(project).openFile(openedFile!!, true) } }
 
-    val psiFile = foundFile!!.toPsi()
-    checkThatFeature(IS_SAME_MODULE_DATA_KEY)
+    val psiFile = with(testFiles) { foundFile!!.toPsi() }
+    featuresProvider.checkThatFeature(IS_SAME_MODULE_DATA_KEY)
       .ofElement(psiFile)
       .isEqualTo(false)
   }
 
+  @Test
   fun testFileInTheSameModule() {
     var openedFile: VirtualFile? = null
     var foundFile: VirtualFile? = null
 
-    module {
+    testFiles.module {
       source {
         file("fileA.java") { openedFile = it }
         file("fileB.java") { foundFile = it }
       }
     }
 
-    FileEditorManager.getInstance(project).openFile(openedFile!!, true)
+    timeoutRunBlocking { withContext(Dispatchers.EDT) { FileEditorManager.getInstance(project).openFile(openedFile!!, true) } }
 
-    val psiFile = foundFile!!.toPsi()
-    checkThatFeature(IS_SAME_MODULE_DATA_KEY)
+    val psiFile = with(testFiles) { foundFile!!.toPsi() }
+    featuresProvider.checkThatFeature(IS_SAME_MODULE_DATA_KEY)
       .ofElement(psiFile)
       .isEqualTo(true)
   }
 
+  @Test
   fun `test if same module is reported for directories`() {
     var openedFile: VirtualFile? = null
     var foundDirectory: VirtualFile? = null
 
-    module {
+    testFiles.module {
       source {
         file("fileA.java") { openedFile = it }
         directory("directory") { foundDirectory = it }
       }
     }
 
-    FileEditorManager.getInstance(project).openFile(openedFile!!, true)
+    timeoutRunBlocking { withContext(Dispatchers.EDT) { FileEditorManager.getInstance(project).openFile(openedFile!!, true) } }
 
-    val psiFile = foundDirectory!!.toPsi()
-    checkThatFeature(IS_SAME_MODULE_DATA_KEY)
+    val psiFile = with(testFiles) { foundDirectory!!.toPsi() }
+    featuresProvider.checkThatFeature(IS_SAME_MODULE_DATA_KEY)
       .ofElement(psiFile)
       .isEqualTo(true)
 
   }
 
+  @Test
   fun `test root distance for file in package`() {
     var foundFile: VirtualFile? = null
 
-    module {
+    testFiles.module {
       source {
         createPackage("a.b.c.d") {
           file("file.txt") { foundFile = it }
@@ -241,16 +264,17 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       DIRECTORY_DEPTH_DATA_KEY.with(4)
     )
 
-    val psiFile = foundFile!!.toPsi()
-    checkThatFeatures()
+    val psiFile = with(testFiles) { foundFile!!.toPsi() }
+    featuresProvider.checkThatFeatures()
       .ofElement(psiFile)
       .isEqualTo(expected)
   }
 
+  @Test
   fun `test root distance is 0 for root files`() {
     var foundFile: VirtualFile? = null
 
-    module {
+    testFiles.module {
       source {
         file("file.txt") { foundFile = it }
       }
@@ -260,16 +284,17 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       DIRECTORY_DEPTH_DATA_KEY.with(0)
     )
 
-    val psiFile = foundFile!!.toPsi()
-    checkThatFeatures()
+    val psiFile = with(testFiles) { foundFile!!.toPsi() }
+    featuresProvider.checkThatFeatures()
       .ofElement(psiFile)
       .isEqualTo(expected)
   }
 
+  @Test
   fun `test root distance is reported for directories`() {
     var foundFile: VirtualFile? = null
 
-    module {
+    testFiles.module {
       source {
         createPackage("a.b.c") {
           directory("dir") { foundFile = it }
@@ -281,17 +306,18 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       DIRECTORY_DEPTH_DATA_KEY.with(3)
     )
 
-    val psiFile = foundFile!!.toPsi()
-    checkThatFeatures()
+    val psiFile = with(testFiles) { foundFile!!.toPsi() }
+    featuresProvider.checkThatFeatures()
       .ofElement(psiFile)
       .isEqualTo(expected)
   }
 
+  @Test
   fun `test modified in last minute`() {
-    val file = createFileWithModTimestamp(lastMinute)
+    val file = createFileWithModTimestamp(fileFeatures.lastMinute)
 
     val expectedValues = listOf(
-      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(currentTime - lastMinute),
+      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastMinute),
 
       WAS_MODIFIED_IN_LAST_MINUTE_DATA_KEY.with(true),
       WAS_MODIFIED_IN_LAST_HOUR_DATA_KEY.with(true),
@@ -299,17 +325,18 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       WAS_MODIFIED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
+    featuresProvider.checkThatFeatures()
       .ofElement(file)
-      .withCurrentTime(currentTime)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun `test modified in last hour`() {
-    val file = createFileWithModTimestamp(lastHour)
+    val file = createFileWithModTimestamp(fileFeatures.lastHour)
 
     val expectedValues = listOf(
-      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(currentTime - lastHour),
+      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastHour),
 
       WAS_MODIFIED_IN_LAST_MINUTE_DATA_KEY.with(false),
       WAS_MODIFIED_IN_LAST_HOUR_DATA_KEY.with(true),
@@ -317,17 +344,18 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       WAS_MODIFIED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
+    featuresProvider.checkThatFeatures()
       .ofElement(file)
-      .withCurrentTime(currentTime)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun `test modified in last day`() {
-    val file = createFileWithModTimestamp(lastDay)
+    val file = createFileWithModTimestamp(fileFeatures.lastDay)
 
     val expectedValues = listOf(
-      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(currentTime - lastDay),
+      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastDay),
 
       WAS_MODIFIED_IN_LAST_MINUTE_DATA_KEY.with(false),
       WAS_MODIFIED_IN_LAST_HOUR_DATA_KEY.with(false),
@@ -335,17 +363,18 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       WAS_MODIFIED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
+    featuresProvider.checkThatFeatures()
       .ofElement(file)
-      .withCurrentTime(currentTime)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun `test modified in last month`() {
-    val file = createFileWithModTimestamp(lastMonth)
+    val file = createFileWithModTimestamp(fileFeatures.lastMonth)
 
     val expectedValues = listOf(
-      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(currentTime - lastMonth),
+      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(fileFeatures.currentTime - fileFeatures.lastMonth),
 
       WAS_MODIFIED_IN_LAST_MINUTE_DATA_KEY.with(false),
       WAS_MODIFIED_IN_LAST_HOUR_DATA_KEY.with(false),
@@ -353,18 +382,19 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       WAS_MODIFIED_IN_LAST_MONTH_DATA_KEY.with(true),
     )
 
-    checkThatFeatures()
+    featuresProvider.checkThatFeatures()
       .ofElement(file)
-      .withCurrentTime(currentTime)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun `test modified later than month`() {
-    val modTime = lastMonth - Time.DAY
+    val modTime = fileFeatures.lastMonth - Time.DAY
     val file = createFileWithModTimestamp(modTime)
 
     val expectedValues = listOf(
-      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(currentTime - modTime),
+      TIME_SINCE_LAST_MODIFICATION_DATA_KEY.with(fileFeatures.currentTime - modTime),
 
       WAS_MODIFIED_IN_LAST_MINUTE_DATA_KEY.with(false),
       WAS_MODIFIED_IN_LAST_HOUR_DATA_KEY.with(false),
@@ -372,63 +402,70 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       WAS_MODIFIED_IN_LAST_MONTH_DATA_KEY.with(false),
     )
 
-    checkThatFeatures()
+    featuresProvider.checkThatFeatures()
       .ofElement(file)
-      .withCurrentTime(currentTime)
+      .withCurrentTime(fileFeatures.currentTime)
       .isEqualTo(expectedValues)
   }
 
+  @Test
   fun `test recent index of never opened file is -1`() {
     prepareForRecentIndexTest()
 
-    checkThatFeature(RECENT_INDEX_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(RECENT_INDEX_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .isEqualTo(-1)
   }
 
+  @Test
   fun `test most recent file index is 1`() {
     val openedFiles = prepareForRecentIndexTest()
 
-    checkThatFeature(RECENT_INDEX_DATA_KEY)
+    featuresProvider.checkThatFeature(RECENT_INDEX_DATA_KEY)
       .ofElement(openedFiles.last()) // last opened file (i.e., the most recent)
       .isEqualTo(1)
   }
 
+  @Test
   fun `test oldest file index is equal to index length`() {
     val openedFiles = prepareForRecentIndexTest()
     val expectedIndex = openedFiles.size
 
-    checkThatFeature(RECENT_INDEX_DATA_KEY)
+    featuresProvider.checkThatFeature(RECENT_INDEX_DATA_KEY)
       .ofElement(openedFiles.first()) // First opened file (i.e. the oldest)
       .isEqualTo(expectedIndex)
   }
 
+  @Test
   fun `test is opened`() {
-    checkThatFeature(IS_OPENED_DATA_KEY)
-      .ofElement(testFile)
+    featuresProvider.checkThatFeature(IS_OPENED_DATA_KEY)
+      .ofElement(fileFeatures.testFile)
       .changes(false, true)
-      .after { FileEditorManager.getInstance(project).openFile(it.virtualFile, false) }
+      .after { timeoutRunBlocking { withContext(Dispatchers.EDT) { FileEditorManager.getInstance(project).openFile(it.virtualFile, false) } } }
   }
 
+  @Test
   fun `test all initial letters match is true on PascalCase`() {
-    val file = MockPsiFile(MockVirtualFile("PascalCaseFile.kt"), psiManager)
-    checkThatFeature(ALL_INITIAL_LETTERS_MATCH_DATA_KEY)
+    val file = MockPsiFile(MockVirtualFile("PascalCaseFile.kt"), testFiles.psiManager)
+    featuresProvider.checkThatFeature(ALL_INITIAL_LETTERS_MATCH_DATA_KEY)
       .ofElement(file)
       .withQuery("PCF")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test all initial letters match is true on camelCase`() {
-    val file = MockPsiFile(MockVirtualFile("camelCaseFile.kt"), psiManager)
-    checkThatFeature(ALL_INITIAL_LETTERS_MATCH_DATA_KEY)
+    val file = MockPsiFile(MockVirtualFile("camelCaseFile.kt"), testFiles.psiManager)
+    featuresProvider.checkThatFeature(ALL_INITIAL_LETTERS_MATCH_DATA_KEY)
       .ofElement(file)
       .withQuery("CCF")
       .isEqualTo(true)
   }
 
+  @Test
   fun `test all initial letters match is true on snake_case`() {
-    val file = MockPsiFile(MockVirtualFile("snake_case_file.py"), psiManager)
-    checkThatFeature(ALL_INITIAL_LETTERS_MATCH_DATA_KEY)
+    val file = MockPsiFile(MockVirtualFile("snake_case_file.py"), testFiles.psiManager)
+    featuresProvider.checkThatFeature(ALL_INITIAL_LETTERS_MATCH_DATA_KEY)
       .ofElement(file)
       .withQuery("SCF")
       .isEqualTo(true)
@@ -441,7 +478,7 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
       }
     }
 
-    return MockPsiFile(mockVirtualFile, psiManager)
+    return MockPsiFile(mockVirtualFile, testFiles.psiManager)
   }
 
   private fun prepareForRecentIndexTest(numberOfFiles: Int = 3): List<PsiFileSystemItem> {
@@ -450,17 +487,17 @@ internal class SearchEverywhereClassOrFileFeaturesProviderTest
 
     val fileEditorManager = FileEditorManager.getInstance(project)
     val files = (1..numberOfFiles).map {
-      val file = createTempVirtualFile("file$it.txt", null, "", StandardCharsets.UTF_8)
+      val file = testFiles.createTempVirtualFile("file$it.txt", null, "", StandardCharsets.UTF_8)
       MockPsiFile(file, PsiManager.getInstance(project))
     }
     for (file in files) {
-      fileEditorManager.openFile(file.virtualFile, true)
+      timeoutRunBlocking { withContext(Dispatchers.EDT) { fileEditorManager.openFile(file.virtualFile, true) } }
     }
     return files
   }
 
   private fun closeAllOpenedFiles() {
     val editor = FileEditorManager.getInstance(project)
-    editor.openFiles.forEach { editor.closeFile(it) }
+    timeoutRunBlocking { withContext(Dispatchers.EDT) { editor.openFiles.forEach { editor.closeFile(it) } } }
   }
 }

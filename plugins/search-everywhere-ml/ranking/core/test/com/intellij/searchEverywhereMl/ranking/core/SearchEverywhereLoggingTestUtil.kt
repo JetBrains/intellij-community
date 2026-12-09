@@ -12,34 +12,32 @@ import com.intellij.platform.searchEverywhere.SeParams
 import com.intellij.platform.searchEverywhere.SeProviderIdUtils
 import com.intellij.searchEverywhereMl.MLSE_RECORDER_ID
 import com.intellij.searchEverywhereMl.SearchEverywhereTab
-import com.intellij.testFramework.LightPlatformTestCase
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import kotlinx.coroutines.runBlocking
 
-abstract class SearchEverywhereLoggingTestCase : LightPlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+/**
+ * Opens a [MockSearchSession] in [project] with this provider, runs [testProcedure] in it, and returns the events that the session logs.
+ */
+internal fun MockSearchEverywhereProvider.runSearchAndCollectLogEvents(
+  project: Project,
+  testProcedure: suspend MockSearchSession.() -> Unit,
+): List<LogEvent> {
+  val disposable = Disposer.newDisposable()
+  val itemDataFactory = TestItemDataFactory()
 
-  /**
-   * Opens a [MockSearchSession] with this provider, runs [testProcedure] in it, and returns the events that the session logs.
-   */
-  fun MockSearchEverywhereProvider.runSearchAndCollectLogEvents(testProcedure: suspend MockSearchSession.() -> Unit): List<LogEvent> {
-    val disposable = Disposer.newDisposable()
-    val itemDataFactory = TestItemDataFactory()
-
-    try {
-      return FUCollectorTestCase.collectLogEvents(MLSE_RECORDER_ID, disposable, true) {
-        runBlocking {
-          val searchSession = MockSearchSession(project, this@runSearchAndCollectLogEvents, itemDataFactory)
-          searchSession.open()
-          testProcedure(searchSession)
-        }
+  try {
+    return FUCollectorTestCase.collectLogEvents(MLSE_RECORDER_ID, disposable, true) {
+      runBlocking {
+        val searchSession = MockSearchSession(project, this@runSearchAndCollectLogEvents, itemDataFactory)
+        searchSession.open()
+        testProcedure(searchSession)
       }
     }
-    finally {
-      SearchEverywhereMlFacade.onSessionFinished()
-      itemDataFactory.close()
-      Disposer.dispose(disposable)
-    }
+  }
+  finally {
+    SearchEverywhereMlFacade.onSessionFinished()
+    itemDataFactory.close()
+    Disposer.dispose(disposable)
   }
 }
 

@@ -7,7 +7,7 @@ import com.intellij.internal.statistic.eventLog.events.EventPair
 import com.intellij.internal.statistic.eventLog.events.ObjectEventField
 import com.intellij.internal.statistic.eventLog.events.ObjectListEventField
 import com.intellij.internal.statistic.eventLog.events.PrimitiveEventField
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 
 internal inline fun <reified T> List<EventPair<*>>.findFeature(field: EventField<T>): EventPair<T>? = find {
   it.field.name == field.name
@@ -23,4 +23,4 @@ internal operator fun Map<String, Any>.get(key: ObjectListEventField): List<Map<
 
 internal operator fun Map<String, Any>.get(key: ObjectEventField): Map<String, Any> = this[key.name] as Map<String, Any>
 
-internal inline fun <reified T> Map<String, Any>.assert(key: PrimitiveEventField<T>, expected: T) = also { Assert.assertEquals(expected, this[key.name] as T) }
+internal inline fun <reified T> Map<String, Any>.assert(key: PrimitiveEventField<T>, expected: T) = also { Assertions.assertEquals(expected, this[key.name] as T) }

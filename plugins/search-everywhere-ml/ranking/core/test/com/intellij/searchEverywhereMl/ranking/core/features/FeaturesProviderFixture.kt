@@ -4,13 +4,13 @@ import com.intellij.ide.actions.searcheverywhere.SearchEverywhereSpellCheckResul
 import com.intellij.internal.statistic.eventLog.events.EventField
 import com.intellij.internal.statistic.eventLog.events.EventPair
 import com.intellij.openapi.project.Project
-import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.fail
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.fail
 
-internal interface FeaturesProviderTestCase {
-  val provider: SearchEverywhereElementFeaturesProvider
-  val testProject: Project
-
+/** Checks the features that [provider] reports for an element in [project]. */
+internal class FeaturesProviderFixture(val provider: SearchEverywhereElementFeaturesProvider, val project: Project) {
   fun roundDouble(value: Double) = SearchEverywhereElementFeaturesProvider.roundDouble(value)
 
   fun <T> checkThatFeature(feature: EventField<T>) = AssertionElementSelector(this, feature)
@@ -33,7 +33,7 @@ internal interface FeaturesProviderTestCase {
    *   - [AssertionSpecifier.withQuery]
    *   - [AssertionSpecifier.withPriority]
    */
-  class AssertionElementSelector<T>(private val testCase: FeaturesProviderTestCase, private val feature: EventField<T>?) {
+  class AssertionElementSelector<T>(private val testCase: FeaturesProviderFixture, private val feature: EventField<T>?) {
     fun <E : Any> ofElement(element: E) = AssertionSpecifier(element)
 
     inner class AssertionSpecifier<E : Any>(private val element: E) {
@@ -41,7 +41,7 @@ internal interface FeaturesProviderTestCase {
       private var currentTime = 0L
       private var query = ""
       private var elementPriority = 0
-      private val cache = FeaturesProviderCacheDataProvider().getDataToCache(testCase.testProject)
+      private val cache = FeaturesProviderCacheDataProvider().getDataToCache(testCase.project)
       private var correction = SearchEverywhereSpellCheckResult.NoCorrection
 
       /**
@@ -115,7 +115,6 @@ internal interface FeaturesProviderTestCase {
         if (features.isEmpty()) {
           val providerClass = testCase.provider::class.java.simpleName
           fail("The provider $providerClass has returned empty map of features. Maybe element type is incorrect?")
-          return
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -127,7 +126,7 @@ internal interface FeaturesProviderTestCase {
 
       private fun assertSingleFeature(feature: EventField<*>, expectedValue: Any?) {
         val actualValue = features.find { it.field == feature }
-        assertEquals("Assertion of the feature ${feature.name} has failed", expectedValue, actualValue?.data)
+        assertEquals(expectedValue, actualValue?.data, "Assertion of the feature ${feature.name} has failed")
       }
 
       private fun assertMultipleFeatures(expectedValue: List<EventPair<*>>) {
@@ -150,3 +149,11 @@ internal interface FeaturesProviderTestCase {
   }
 }
 
+/** Creates a [FeaturesProviderFixture] for the registered provider of [providerClass] in the project of this fixture. */
+internal fun TestFixture<Project>.featuresProviderFixture(
+  providerClass: Class<out SearchEverywhereElementFeaturesProvider>,
+): TestFixture<FeaturesProviderFixture> = testFixture {
+  val project = this@featuresProviderFixture.init()
+  val provider = SearchEverywhereElementFeaturesProvider.EP_NAME.findExtensionOrFail(providerClass)
+  initialized(FeaturesProviderFixture(provider, project)) {}
+}

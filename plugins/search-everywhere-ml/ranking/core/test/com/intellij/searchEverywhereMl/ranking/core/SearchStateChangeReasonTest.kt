@@ -2,8 +2,8 @@ package com.intellij.searchEverywhereMl.ranking.core
 
 import com.intellij.ide.actions.searcheverywhere.SearchRestartReason
 import com.intellij.searchEverywhereMl.ranking.core.adapters.SearchStateChangeReason
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Tests for [com.intellij.searchEverywhereMl.ranking.core.adapters.SearchStateChangeReason.Companion] class.

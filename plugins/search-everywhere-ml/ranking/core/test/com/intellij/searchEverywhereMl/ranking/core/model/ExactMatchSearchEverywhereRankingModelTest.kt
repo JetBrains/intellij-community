@@ -6,20 +6,25 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.platform.searchEverywhere.SeItem
 import com.intellij.platform.searchEverywhere.testFramework.SeProvidersTestFixture
 import com.intellij.psi.PsiFile
-import com.intellij.searchEverywhereMl.SearchEverywhereTab
-import com.intellij.searchEverywhereMl.ranking.core.SearchEverywhereRankingModelTest
+import com.intellij.searchEverywhereMl.ranking.core.features.testFilesFixture
+import com.intellij.searchEverywhereMl.ranking.core.rankingModelFixture
 import com.intellij.testFramework.VfsTestUtil
-import org.junit.Assert
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRankingModelTest() {
+@TestApplication
+internal class ExactMatchSearchEverywhereRankingModelTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val testFiles by projectFixture.testFilesFixture()
+  private val ranking by projectFixture.rankingModelFixture { model }
+
   private val nonExactMatchValue = 0.9
   private val exactMatchValue = 0.99
   private val exactMatchWithExtensionValue = 1.0
 
-  override val tab: SearchEverywhereTab.TabWithMlRanking
-    get() = throw NotImplementedError() // Not needed.
-
-  override val model = ExactMatchSearchEverywhereRankingModel(
+  private val model = ExactMatchSearchEverywhereRankingModel(
     object : DecisionFunction {
       override fun getFeaturesOrder(): Array<FeatureMapper> {
         return emptyArray()
@@ -44,26 +49,26 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
 
   private fun assertPredictionEquals(expected: MutableMap<String, Double>, searchQuery: String) {
     VfsTestUtil.syncRefresh()
-    val foundItems = filterElements(searchQuery)
+    val foundItems = ranking.filterElements(searchQuery)
     lateinit var rankedElements: Map<SeItem, Double>
     ProgressManager.getInstance().executeNonCancelableSection {
-      rankedElements = foundItems.associateWith { getMlWeight(it, searchQuery, null) }
+      rankedElements = foundItems.associateWith { ranking.getMlWeight(it, searchQuery, null) }
     }
 
-    assertEquals("Not all created items were found", rankedElements.size, expected.size)
+    assertEquals(rankedElements.size, expected.size, "Not all created items were found")
 
     // Now let's check the predictions for each file.
     rankedElements.entries.forEach {
       val fileName = (SeProvidersTestFixture.elementOf(it.key) as PsiFile).name
-      Assert.assertEquals("Prediction for $fileName doesn't match expected value for query $searchQuery.",
-                          expected[fileName]!!,
-                          it.value,
-                          1e-4)
+      assertEquals(expected[fileName]!!,
+                   it.value,
+                   1e-4,
+                   "Prediction for $fileName doesn't match expected value for query $searchQuery.")
     }
   }
 
   fun createFiles(fileNames: Collection<String>) {
-    module {
+    testFiles.module {
       source {
         createPackage("psi.codeStyle") {
           fileNames.forEach { file(it) }
@@ -72,6 +77,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     }
   }
 
+  @Test
   fun `test exact match works case-insensitive when it should`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "MinusculeMatcher.java" to exactMatchWithExtensionValue,
@@ -82,6 +88,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "MINUSCULEMATCHER.JAVA")
   }
 
+  @Test
   fun `test exact match works case-sensitive when it should`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "Minuscules.java" to nonExactMatchValue,
@@ -90,6 +97,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "MinusculeS.java")
   }
 
+  @Test
   fun `test exact match without extension works`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "MinusculeMatcher.java" to exactMatchValue,
@@ -100,6 +108,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "MinusculeMatcher.")
   }
 
+  @Test
   fun `test exact match doesn't fire when it shouldn't`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "MinusculeMatcher.java" to nonExactMatchValue,
@@ -112,6 +121,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "MM")
   }
 
+  @Test
   fun `test example from IJPL-61971`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "Pet.java" to exactMatchWithExtensionValue,
@@ -122,6 +132,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "PET.JAVA")
   }
 
+  @Test
   fun `test examples from documentation1`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "filter.java" to exactMatchValue,
@@ -131,6 +142,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "Filter")
   }
 
+  @Test
   fun `test examples from documentation2`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "Filter.java" to exactMatchValue,
@@ -139,6 +151,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "filter")
   }
 
+  @Test
   fun `test examples from documentation3`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "FilterSearch.java" to exactMatchValue,
@@ -148,6 +161,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     // assertPredictionEquals(files, "filter_search") // - Is not found by the files tab search filter.
   }
 
+  @Test
   fun `test examples from documentation4`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "Filters.java" to exactMatchValue,
@@ -156,6 +170,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "Filters")
   }
 
+  @Test
   fun `test examples from documentation5`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "FilterS.java" to exactMatchValue,
@@ -164,6 +179,7 @@ internal class ExactMatchSearchEverywhereRankingModelTest : SearchEverywhereRank
     assertPredictionEquals(files, "Filters")
   }
 
+  @Test
   fun `test examples from documentation6`() {
     val files: MutableMap<String, Double> = mutableMapOf(
       "filters.java" to nonExactMatchValue,
