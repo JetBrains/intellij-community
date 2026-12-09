@@ -480,7 +480,9 @@ intellij.kotlin.base.scripting.main.kts.tests
 intellij.kotlin.codeInsight.structuralSearch.tests
 intellij.kotlin.gradle.codeInsight.groovy.tests
 intellij.tasks.tests.integration
+intellij.junit.rt.tests
 intellij.junit.rt.tests.integration
+intellij.testng.rt.tests.ideaTestFrameworks
 intellij.javaee.appServers.tomcat.tests
 intellij.kotlin.compilerReferenceIndex.tests.gradle
 intellij.kotlin.gradle.java.tests

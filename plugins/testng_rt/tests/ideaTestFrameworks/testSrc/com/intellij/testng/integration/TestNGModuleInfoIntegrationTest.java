@@ -12,13 +12,11 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.roots.ContentEntry;
 import com.intellij.openapi.roots.LanguageLevelModuleExtension;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
-import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiPackage;
 import com.intellij.testFramework.MapDataContext;
-import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
@@ -41,6 +39,7 @@ import static com.intellij.java.execution.ConfigurationTestFixture.configuration
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static com.intellij.testng.integration.TestNGTestData.getTestDataUrl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,8 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestApplication
 public class TestNGModuleInfoIntegrationTest {
   private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
-    ConfigurationTestFixture.Options.compiling(_ -> VfsUtilCore
-        .pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/testng_rt/tests/testData/integration/forkProjectWithModuleInfoTestNG"))
+    ConfigurationTestFixture.Options.compiling(_ -> getTestDataUrl("forkProjectWithModuleInfoTestNG"))
       .withLanguageLevel(LanguageLevel.JDK_11)
       .withSetUpModule(f -> setupModule(f)));
   private ConfigurationTestFixture myFixture;

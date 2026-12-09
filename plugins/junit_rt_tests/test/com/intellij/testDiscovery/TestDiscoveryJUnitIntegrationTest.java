@@ -16,12 +16,10 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.util.Couple;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.registry.Registry;
-import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.MapDataContext;
-import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
@@ -44,6 +42,7 @@ import static com.intellij.java.execution.ConfigurationTestFixture.configuration
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static com.intellij.junit4.JUnitRtTestData.getTestDataUrl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -69,8 +68,7 @@ public class TestDiscoveryJUnitIntegrationTest {
 
   private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
     ConfigurationTestFixture.Options.compiling(
-        testName -> VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/junit_rt_tests/testData/integration/testDiscovery/" +
-                                          testName))
+        testName -> getTestDataUrl("testDiscovery/" + testName))
       .withSetUpModule(f -> setupModule(f)));
   private ConfigurationTestFixture myFixture;
 

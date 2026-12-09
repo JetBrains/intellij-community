@@ -6,7 +6,10 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 jps_test(
     name = "integration_test",
     data = ["//plugins/junit_rt_tests:testData"],
-    tags = ["junit-integration-tests"],
+    tags = [
+        "IdeaTestFrameworksTests",
+        "junit-integration-tests",
+    ],
     runtime_deps = [":integration_test_lib"],
 )
 

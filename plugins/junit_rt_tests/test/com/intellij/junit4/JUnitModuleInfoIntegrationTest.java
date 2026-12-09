@@ -9,12 +9,10 @@ import com.intellij.java.execution.TestFrameworkIntegrationUtil.ProcessOutput;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.roots.LanguageLevelModuleExtension;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
-import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
@@ -32,6 +30,7 @@ import static com.intellij.java.execution.ConfigurationTestFixture.configuration
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static com.intellij.junit4.JUnitRtTestData.getTestDataUrl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -41,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class JUnitModuleInfoIntegrationTest {
   private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
     ConfigurationTestFixture.Options.compiling(
-        _ -> VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/junit_rt_tests/testData/integration/splitModulePath"))
+        _ -> getTestDataUrl("splitModulePath"))
       .withSetUpModule(f -> setupModule(f)));
   private ConfigurationTestFixture myFixture;
 

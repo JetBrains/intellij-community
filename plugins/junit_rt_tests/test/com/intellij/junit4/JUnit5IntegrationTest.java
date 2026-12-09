@@ -17,7 +17,6 @@ import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDirectory;
@@ -26,7 +25,6 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.rt.execution.junit.RepeatCount;
-import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestApplicationManager;
 import com.intellij.testFramework.TestDataProvider;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -52,6 +50,7 @@ import static com.intellij.java.execution.ConfigurationTestFixture.configuration
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static com.intellij.junit4.JUnitRtTestData.getTestDataUrl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -62,7 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class JUnit5IntegrationTest {
   private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
     ConfigurationTestFixture.Options.compiling(
-        _ -> VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/junit_rt_tests/testData/integration/mixed45Project"))
+        _ -> getTestDataUrl("mixed45Project"))
       .withSetUpModule(f -> setupModule(f)));
   private ConfigurationTestFixture myFixture;
 

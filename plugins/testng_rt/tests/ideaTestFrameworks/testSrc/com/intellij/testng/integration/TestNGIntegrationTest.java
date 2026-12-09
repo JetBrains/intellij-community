@@ -17,11 +17,9 @@ import com.intellij.java.execution.ConfigurationTestFixture;
 import com.intellij.java.execution.TestFrameworkIntegrationUtil.ProcessOutput;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
@@ -59,8 +57,7 @@ public class TestNGIntegrationTest {
   public String myTestNGVersion;
 
   private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
-    ConfigurationTestFixture.Options.compiling(
-        testName -> VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/testng_rt/tests/testData/integration/" + testName))
+    ConfigurationTestFixture.Options.compiling(TestNGTestData::getTestDataUrl)
       .withSetUpModule(f -> setupModule(f)));
   private ConfigurationTestFixture myFixture;
 

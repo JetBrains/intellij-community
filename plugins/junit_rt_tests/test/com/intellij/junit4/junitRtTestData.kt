@@ -1,0 +1,19 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:JvmName("JUnitRtTestData")
+
+package com.intellij.junit4
+
+import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.BazelTestUtil
+import java.nio.file.Path
+
+internal fun getTestDataUrl(relativePath: String): String {
+  val root = if (BazelTestUtil.isUnderBazelTest) {
+    BazelTestUtil.getFileFromBazelRuntime("@community//plugins/junit_rt_tests:testData/integration")
+  }
+  else {
+    Path.of(PlatformTestUtil.getCommunityPath(), "plugins/junit_rt_tests/testData/integration")
+  }
+  return VfsUtilCore.pathToUrl(root.resolve(relativePath).toString())
+}
