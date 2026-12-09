@@ -7,6 +7,7 @@ import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.components.serviceIfCreated
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.startup.StartupActivity
 import com.intellij.openapi.util.Disposer
@@ -48,21 +49,36 @@ internal class LspClientManagerCreationTest {
   @Test
   fun `a document change creates no client manager`() = timeoutRunBlocking {
     assertNoClientManager("before the test")
-    val dir = projectDir()
-    val file = edtWriteAction { dir.createChildData(this, "changed.txt") }
-    val document = readAction { FileDocumentManager.getInstance().getDocument(file)!! }
 
-    edtWriteAction {
-      CommandProcessor.getInstance().executeCommand(project, { document.setText("changed") }, "test", null)
-    }
+    createChangedDocument("changed.txt")
     // the document listener also checks the clients in a non-blocking read action after the change
     withContext(Dispatchers.EDT) { NonBlockingReadActionImpl.waitForAsyncTaskCompletion() }
 
     assertNoClientManager("after the document change")
   }
 
+  @Test
+  fun `saving a document creates no client manager`() = timeoutRunBlocking {
+    assertNoClientManager("before the test")
+    val document = createChangedDocument("saved.txt")
+
+    withContext(Dispatchers.EDT) { FileDocumentManager.getInstance().saveDocument(document) }
+
+    assertNoClientManager("after the save")
+  }
+
   private fun projectDir(): VirtualFile =
     LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir)!!
+
+  private suspend fun createChangedDocument(fileName: String): Document {
+    val dir = projectDir()
+    val file = edtWriteAction { dir.createChildData(this, fileName) }
+    val document = readAction { FileDocumentManager.getInstance().getDocument(file)!! }
+    edtWriteAction {
+      CommandProcessor.getInstance().executeCommand(project, { document.setText("changed") }, "test", null)
+    }
+    return document
+  }
 
   private fun assertNoClientManager(moment: String) {
     assertNull(project.serviceIfCreated<LspClientManager>(), "the client manager exists $moment")

@@ -16,7 +16,8 @@ internal class LspFileDocumentManagerListener : FileDocumentManagerListener {
     val file = FileDocumentManager.getInstance().getFile(document) ?: return
 
     for (project in ProjectManager.getInstance().openProjects) {
-      for (lspClient in LspClientManagerImpl.getInstanceImpl(project).getClientsWithThisFileOpen(file)) {
+      val lspClientManager = LspClientManagerImpl.getInstanceIfCreated(project) ?: continue
+      for (lspClient in lspClientManager.getClientsWithThisFileOpen(file)) {
         lspClient.documentSyncManager.scheduleSave(file, document)
       }
 
