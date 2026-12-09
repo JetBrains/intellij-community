@@ -225,101 +225,101 @@ http_file(
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-codecs-10_5_0_http",
-    downloaded_file_path = "lucene-codecs-10.5.0.jar",
-    sha256 = "9ecc0c7cbe4e8adb9ad29efdf082cf331afa91582badcc6fcc7bbbdf814621ce",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-codecs/10.5.0/lucene-codecs-10.5.0.jar",
+    name = "org_apache_lucene-lucene-codecs-10_6_1_http",
+    downloaded_file_path = "lucene-codecs-10.6.1.jar",
+    sha256 = "b8755decd05992519967633ed9bc05bbdcf720dc0fe5c90d6561d38e8c2dab78",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-codecs/10.6.1/lucene-codecs-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-codecs-10_5_0-sources_http",
-    downloaded_file_path = "lucene-codecs-10.5.0-sources.jar",
-    sha256 = "0cc05f14e7f6f041e36141b77fffd6576fcdbd60c94a3ec2a2a7c754e659a095",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-codecs/10.5.0/lucene-codecs-10.5.0-sources.jar",
+    name = "org_apache_lucene-lucene-codecs-10_6_1-sources_http",
+    downloaded_file_path = "lucene-codecs-10.6.1-sources.jar",
+    sha256 = "c5dcd1b1bc7a8972bc0bc8283cc9e5975128a677593151e546f320ca63979584",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-codecs/10.6.1/lucene-codecs-10.6.1-sources.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-highlighter-10_5_0_http",
-    downloaded_file_path = "lucene-highlighter-10.5.0.jar",
-    sha256 = "40b1edc9b66beff2b840ae14b0abcccd3e517cb7bc3c00c617982cfc85232294",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-highlighter/10.5.0/lucene-highlighter-10.5.0.jar",
+    name = "org_apache_lucene-lucene-highlighter-10_6_1_http",
+    downloaded_file_path = "lucene-highlighter-10.6.1.jar",
+    sha256 = "69a9242ef74ca43893557bf7c23208c566f888b6c5e186cdaaec6dae5d10e3eb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-highlighter/10.6.1/lucene-highlighter-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-highlighter-10_5_0-sources_http",
-    downloaded_file_path = "lucene-highlighter-10.5.0-sources.jar",
-    sha256 = "6e4699232277901f6469300cda6023b373ed342d2e52c207ddb3a9ad5bd3b817",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-highlighter/10.5.0/lucene-highlighter-10.5.0-sources.jar",
+    name = "org_apache_lucene-lucene-highlighter-10_6_1-sources_http",
+    downloaded_file_path = "lucene-highlighter-10.6.1-sources.jar",
+    sha256 = "572fddb81a2dcbeb0853d8be8701ed7621074c034f65dbc34f72b0bf701d407b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-highlighter/10.6.1/lucene-highlighter-10.6.1-sources.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-memory-10_5_0_http",
-    downloaded_file_path = "lucene-memory-10.5.0.jar",
-    sha256 = "e8c7a566b1f21e859272831cc5cfc738f59287ee1457f600754690cb24855807",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-memory/10.5.0/lucene-memory-10.5.0.jar",
+    name = "org_apache_lucene-lucene-memory-10_6_1_http",
+    downloaded_file_path = "lucene-memory-10.6.1.jar",
+    sha256 = "e80d8b8c2ba72de30199dd575bde29793cc70d622a30ee70670fd29a2ef661bd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-memory/10.6.1/lucene-memory-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-memory-10_5_0-sources_http",
-    downloaded_file_path = "lucene-memory-10.5.0-sources.jar",
-    sha256 = "58a401f8ef67ffacc43ea68cbf7a6c054642fbcd5e08148ebb11145928ba0602",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-memory/10.5.0/lucene-memory-10.5.0-sources.jar",
+    name = "org_apache_lucene-lucene-memory-10_6_1-sources_http",
+    downloaded_file_path = "lucene-memory-10.6.1-sources.jar",
+    sha256 = "9e3413bb230c1bf9bb85ecc242cef57aa81676ff8ec28d50298672bab04c0758",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-memory/10.6.1/lucene-memory-10.6.1-sources.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-queries-10_5_0_http",
-    downloaded_file_path = "lucene-queries-10.5.0.jar",
-    sha256 = "8775e15d84923ae1bcfef6ff7000a695bacd7b6c1c3b2674aad66bf1d37404f6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queries/10.5.0/lucene-queries-10.5.0.jar",
+    name = "org_apache_lucene-lucene-queries-10_6_1_http",
+    downloaded_file_path = "lucene-queries-10.6.1.jar",
+    sha256 = "f3bd02a29eacbf7d1653faf9751c8b95841fe4b3e2eb95c92d2a6799df31e051",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queries/10.6.1/lucene-queries-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-queries-10_5_0-sources_http",
-    downloaded_file_path = "lucene-queries-10.5.0-sources.jar",
-    sha256 = "65112508d044b2ef238a2d57ae1b276e99c0b25d99122dc7286c4ca40c58fdb9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queries/10.5.0/lucene-queries-10.5.0-sources.jar",
+    name = "org_apache_lucene-lucene-queries-10_6_1-sources_http",
+    downloaded_file_path = "lucene-queries-10.6.1-sources.jar",
+    sha256 = "4cb2c6e3e28ea87134cb2d9661e6653a99ee01efc1006411f235a945beef36fb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queries/10.6.1/lucene-queries-10.6.1-sources.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-queryparser-10_5_0_http",
-    downloaded_file_path = "lucene-queryparser-10.5.0.jar",
-    sha256 = "2bdfae278b36d6874377ae00a7d47e69909702db0e602a5a1884783a64595e97",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queryparser/10.5.0/lucene-queryparser-10.5.0.jar",
+    name = "org_apache_lucene-lucene-queryparser-10_6_1_http",
+    downloaded_file_path = "lucene-queryparser-10.6.1.jar",
+    sha256 = "dd1aa580ed5a31d6d03694fcaef8f8ae89814ca750d6a0c90cab870582111e80",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queryparser/10.6.1/lucene-queryparser-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-queryparser-10_5_0-sources_http",
-    downloaded_file_path = "lucene-queryparser-10.5.0-sources.jar",
-    sha256 = "afc652920e69c1074f5a8f27cd787b22ecfaa188c82bb297ef24002948b17745",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queryparser/10.5.0/lucene-queryparser-10.5.0-sources.jar",
+    name = "org_apache_lucene-lucene-queryparser-10_6_1-sources_http",
+    downloaded_file_path = "lucene-queryparser-10.6.1-sources.jar",
+    sha256 = "3349e7d063235a75941b7276a69f4a66677e2269f4db544b6ecc59ade36f3a96",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-queryparser/10.6.1/lucene-queryparser-10.6.1-sources.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-sandbox-10_5_0_http",
-    downloaded_file_path = "lucene-sandbox-10.5.0.jar",
-    sha256 = "5bd7ae7477f19274a5c720f5f1fa0830ff9d9a00290c65b823d0d9605409c324",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-sandbox/10.5.0/lucene-sandbox-10.5.0.jar",
+    name = "org_apache_lucene-lucene-sandbox-10_6_1_http",
+    downloaded_file_path = "lucene-sandbox-10.6.1.jar",
+    sha256 = "7fe949a4db53cb190c7c26be50a2b3ee401446069b4c12973c016893494aab56",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-sandbox/10.6.1/lucene-sandbox-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-sandbox-10_5_0-sources_http",
-    downloaded_file_path = "lucene-sandbox-10.5.0-sources.jar",
-    sha256 = "b173a192b04b7a1afb01cfc1e0fbfef0150121bc0b8cefff74303680f93109fb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-sandbox/10.5.0/lucene-sandbox-10.5.0-sources.jar",
+    name = "org_apache_lucene-lucene-sandbox-10_6_1-sources_http",
+    downloaded_file_path = "lucene-sandbox-10.6.1-sources.jar",
+    sha256 = "3024d2c2a8d755f21ad79224123d26896e4f4c8bcaca5fba804d8a4b32c85f0c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-sandbox/10.6.1/lucene-sandbox-10.6.1-sources.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-suggest-10_5_0_http",
-    downloaded_file_path = "lucene-suggest-10.5.0.jar",
-    sha256 = "e96044cc2df062d9f3ed6141562dbecbf6314312423dd5fd14501094d83ff634",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-suggest/10.5.0/lucene-suggest-10.5.0.jar",
+    name = "org_apache_lucene-lucene-suggest-10_6_1_http",
+    downloaded_file_path = "lucene-suggest-10.6.1.jar",
+    sha256 = "ca8974db37359e93ca0c4c6d3af929007ae433c923dcdfba65008d039f547460",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-suggest/10.6.1/lucene-suggest-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-suggest-10_5_0-sources_http",
-    downloaded_file_path = "lucene-suggest-10.5.0-sources.jar",
-    sha256 = "c7b8360bdc6569b1df5a6010805d407730c8ef213acc0fb99f8e358038dd5983",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-suggest/10.5.0/lucene-suggest-10.5.0-sources.jar",
+    name = "org_apache_lucene-lucene-suggest-10_6_1-sources_http",
+    downloaded_file_path = "lucene-suggest-10.6.1-sources.jar",
+    sha256 = "91777cca5faaeb47ae3908ee0916de72c4e5c17058d19728bbabdabbfaf71048",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-suggest/10.6.1/lucene-suggest-10.6.1-sources.jar",
 )
 
 http_file(
@@ -10053,31 +10053,31 @@ http_file(
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-analysis-common-10_5_1_http",
-    downloaded_file_path = "lucene-analysis-common-10.5.1.jar",
-    sha256 = "f710afd91a820987a48f3a215e076715b9237b324cf5458281109ef0d2a17b73",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-analysis-common/10.5.1/lucene-analysis-common-10.5.1.jar",
+    name = "org_apache_lucene-lucene-analysis-common-10_6_1_http",
+    downloaded_file_path = "lucene-analysis-common-10.6.1.jar",
+    sha256 = "5da88c28ec641d7262c18a76f45b8c0f65aefd524549168a5c0795de9098b185",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-analysis-common/10.6.1/lucene-analysis-common-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-analysis-common-10_5_1-sources_http",
-    downloaded_file_path = "lucene-analysis-common-10.5.1-sources.jar",
-    sha256 = "e3fef65eabb8c8c23d82ce8c8a73b1cff34e595fbfa97cb5fbfc14997a1ff9d0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-analysis-common/10.5.1/lucene-analysis-common-10.5.1-sources.jar",
+    name = "org_apache_lucene-lucene-analysis-common-10_6_1-sources_http",
+    downloaded_file_path = "lucene-analysis-common-10.6.1-sources.jar",
+    sha256 = "6eb109408ee68487220fc5af7604752c0ceedd9d2d1c585a9966125340941c25",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-analysis-common/10.6.1/lucene-analysis-common-10.6.1-sources.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-core-10_5_1_http",
-    downloaded_file_path = "lucene-core-10.5.1.jar",
-    sha256 = "2b4912cc792f462e8e7b350f7c958f538ee7ec42da4cf4b65902fb9d546bba53",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-core/10.5.1/lucene-core-10.5.1.jar",
+    name = "org_apache_lucene-lucene-core-10_6_1_http",
+    downloaded_file_path = "lucene-core-10.6.1.jar",
+    sha256 = "13a83b0285b887009bc9f5c02bef91638bf762dc43a74b612cb0cbcc8fe9606c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-core/10.6.1/lucene-core-10.6.1.jar",
 )
 
 http_file(
-    name = "org_apache_lucene-lucene-core-10_5_1-sources_http",
-    downloaded_file_path = "lucene-core-10.5.1-sources.jar",
-    sha256 = "04941f26f1bb4b6ca95a4738bceeecb30919611f7cb5d844eddb19da94495373",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-core/10.5.1/lucene-core-10.5.1-sources.jar",
+    name = "org_apache_lucene-lucene-core-10_6_1-sources_http",
+    downloaded_file_path = "lucene-core-10.6.1-sources.jar",
+    sha256 = "806e2a9674ee407007aeac28f207211785e9e0a983557c2e2a6cabae7f481253",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/lucene/lucene-core/10.6.1/lucene-core-10.6.1-sources.jar",
 )
 
 http_file(
