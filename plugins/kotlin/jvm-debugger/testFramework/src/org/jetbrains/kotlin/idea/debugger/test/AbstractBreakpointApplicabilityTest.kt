@@ -2,9 +2,9 @@
 
 package org.jetbrains.kotlin.idea.debugger.test
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
-import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.xdebugger.XDebuggerManager
 import com.intellij.xdebugger.impl.XDebuggerUtilImpl
 import org.jetbrains.kotlin.idea.base.psi.getLineCount
@@ -13,30 +13,40 @@ import org.jetbrains.kotlin.idea.base.psi.getLineStartOffset
 import org.jetbrains.kotlin.idea.debugger.breakpoints.KotlinLineBreakpointType
 import org.jetbrains.kotlin.idea.debugger.core.breakpoints.BreakpointChecker
 import org.jetbrains.kotlin.idea.debugger.core.breakpoints.BreakpointChecker.Companion.BREAKPOINT_TYPES
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 
-abstract class AbstractBreakpointApplicabilityTest : KotlinLightCodeInsightFixtureTestCase() {
+abstract class AbstractBreakpointApplicabilityTest {
     private companion object {
         private const val COMMENT = "///"
+
+        private val projectFixture = kotlinProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
     protected open fun doTest(unused: String) {
-        val ktFile = myFixture.configureByFile(fileName()) as KtFile
+        val dataFile = File(myFixture.testDataPath, File(unused).name)
+        val ktFile = myFixture.configureByFile(dataFile.name) as KtFile
 
-        val actualContents = checkBreakpoints(ktFile, BreakpointChecker())
-        KotlinTestUtils.assertEqualsToFile(dataFile(), actualContents)
+        val actualContents = runReadActionBlocking { checkBreakpoints(ktFile, BreakpointChecker()) }
+        KotlinTestUtils.assertEqualsToFile(dataFile, actualContents)
 
-        val outputFile = File(testDataDirectory, getTestName(true) + ".out")
+        val outputFile = File(myFixture.testDataPath, myFixture.getTestName(true) + ".out")
 
-        val actualHighlighting = checkHighlighting(ktFile, BreakpointChecker())
+        val actualHighlighting = runReadActionBlocking { checkHighlighting(ktFile, BreakpointChecker()) }
         KotlinTestUtils.assertEqualsToFile(outputFile, actualHighlighting)
     }
 
@@ -76,7 +86,7 @@ abstract class AbstractBreakpointApplicabilityTest : KotlinLightCodeInsightFixtu
             val breakpoints = KotlinLineBreakpointType().computeVariants(file.project, sourcePosition)
 
             if (breakpoints.isEmpty()) return@checkFile null
-            val breakpointManager = XDebuggerManager.getInstance(project).getBreakpointManager()
+            val breakpointManager = XDebuggerManager.getInstance(myFixture.project).getBreakpointManager()
             breakpoints.mapNotNull { variant ->
                 val type = BREAKPOINT_TYPES[variant::class.java]!!
                 val breakpoint = XDebuggerUtilImpl.addLineBreakpoint(breakpointManager, variant, file.virtualFile, line)

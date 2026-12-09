@@ -17,6 +17,9 @@ jvm_library(
     deps = [
         # do not sort,
         "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/common",
         "//java/debugger/jb-jdi:java-debugger-libraries-jb-jdi",
         "@lib//:kotlin-stdlib",
         "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",

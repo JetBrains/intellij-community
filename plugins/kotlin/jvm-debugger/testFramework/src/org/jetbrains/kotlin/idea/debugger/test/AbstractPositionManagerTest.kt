@@ -13,7 +13,6 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.RunAll.Companion.runAll
 import com.sun.jdi.Location
 import com.sun.jdi.ReferenceType
@@ -25,28 +24,42 @@ import org.jetbrains.kotlin.idea.debugger.test.mock.MockLocation
 import org.jetbrains.kotlin.idea.debugger.test.mock.MockVirtualMachine
 import org.jetbrains.kotlin.idea.debugger.test.mock.SmartMockReferenceTypeContext
 import org.jetbrains.kotlin.idea.test.KotlinCompilerStandalone
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.allKotlinFiles
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files.createTempDirectory
 import java.util.regex.Pattern
 import java.util.zip.ZipFile
 
-abstract class AbstractPositionManagerTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun runInDispatchThread(): Boolean = false
+abstract class AbstractPositionManagerTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
 
-    public override fun setUp() {
-        super.setUp()
+    private val project
+        get() = myFixture.project
+
+    @BeforeEach
+    fun setUpTestDataPath() {
         myFixture.testDataPath = DEBUGGER_TESTDATA_PATH_BASE
     }
 
     private var debugProcess: DebugProcessImpl? = null
 
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
     protected fun doTest(fileName: String) {
@@ -106,7 +119,8 @@ abstract class AbstractPositionManagerTest : KotlinLightCodeInsightFixtureTestCa
 
     }
 
-    public override fun tearDown() {
+    @AfterEach
+    fun stopDebugProcess() {
         runAll({
                    debugProcess?.apply {
                        stop(true)
@@ -118,8 +132,7 @@ abstract class AbstractPositionManagerTest : KotlinLightCodeInsightFixtureTestCa
                        debugProcess!!.dispose()
                        debugProcess = null
                    }
-               },
-               { super.tearDown() }
+               }
         )
     }
 
@@ -173,8 +186,8 @@ abstract class AbstractPositionManagerTest : KotlinLightCodeInsightFixtureTestCa
         }
         assertNotNull(classes)
         assertFalse(
-            "Classes not found for line " + (breakpoint.lineNumber + 1) + ", expected " + breakpoint.classNameRegexp,
-            classes.isEmpty()
+            classes.isEmpty(),
+            "Classes not found for line " + (breakpoint.lineNumber + 1) + ", expected " + breakpoint.classNameRegexp
         )
 
         if (classes.none { clazz: ReferenceType -> clazz.name().matches(breakpoint.classNameRegexp.toRegex()) }) {
@@ -197,6 +210,8 @@ abstract class AbstractPositionManagerTest : KotlinLightCodeInsightFixtureTestCa
     }
 
     companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+
         // Breakpoint is given as a line comment on a specific line, containing the regexp to match the name of the class where that line
         // can be found. This pattern matches against these line comments and saves the class name in the first group
         private val BREAKPOINT_PATTERN: Pattern = Pattern.compile("^.*//\\s*(.+)\\s*$")

@@ -34,6 +34,7 @@ import org.jetbrains.kotlin.test.TargetBackend
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.CODE_INSIGHT
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.COMPLETION
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.DEBUGGER
+import org.jetbrains.kotlin.testGenerator.model.Junit5Suite
 import org.jetbrains.kotlin.testGenerator.model.MutableTWorkspace
 import org.jetbrains.kotlin.testGenerator.model.Patterns
 import org.jetbrains.kotlin.testGenerator.model.Patterns.KT
@@ -74,12 +75,12 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
             model("evaluation/multipleBreakpoints", testMethodName = "doMultipleBreakpointsTest", targetBackend = TargetBackend.JVM)
         }
 
-        testClass<AbstractK2SelectExpressionForDebuggerTest> {
+        testClass<AbstractK2SelectExpressionForDebuggerTest>(junit5 = Junit5Suite()) {
             model("selectExpression")
         }
 
 
-        testClass<AbstractK2PositionManagerTest> {
+        testClass<AbstractK2PositionManagerTest>(junit5 = Junit5Suite()) {
             model("positionManager", isRecursive = false, pattern = Patterns.KT, testClassName = "SingleFile")
             model("positionManager", isRecursive = false, pattern = Patterns.DIRECTORY, testClassName = "MultiFile")
         }
@@ -90,11 +91,11 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
             }
         }
 
-        testClass<AbstractK2SmartStepIntoTest> {
+        testClass<AbstractK2SmartStepIntoTest>(junit5 = Junit5Suite()) {
             model("smartStepInto")
         }
 
-        testClass<AbstractK2BreakpointApplicabilityTest> {
+        testClass<AbstractK2BreakpointApplicabilityTest>(junit5 = Junit5Suite()) {
             model("breakpointApplicability")
         }
 
@@ -168,11 +169,11 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
             }
         }
 
-        testClass<AbstractK2ClassNameCalculatorTest> {
+        testClass<AbstractK2ClassNameCalculatorTest>(junit5 = Junit5Suite()) {
             model("classNameCalculator")
         }
 
-        testClass<AbstractK2KotlinExceptionFilterTest> {
+        testClass<AbstractK2KotlinExceptionFilterTest>(junit5 = Junit5Suite()) {
             model("exceptionFilter", pattern = Patterns.forRegex("""^([^.]+)$"""), isRecursive = false)
         }
 

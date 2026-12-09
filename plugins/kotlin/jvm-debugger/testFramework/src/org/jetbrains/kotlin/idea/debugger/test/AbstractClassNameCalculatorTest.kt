@@ -2,44 +2,65 @@
 @file:Suppress("DEPRECATION_ERROR") // ClassNameCalculator will become an implementation detail of ClassNameProvider
 package org.jetbrains.kotlin.idea.debugger.test
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiRecursiveElementVisitor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.debugger.base.util.ClassNameCalculator
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.junit.jupiter.api.BeforeEach
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractClassNameCalculatorTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+abstract class AbstractClassNameCalculatorTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
 
-    override fun setUp() {
-        super.setUp()
-        VfsRootAccess.allowRootAccess(testRootDisposable, testDataDirectory.path)
+    @BeforeEach
+    fun allowTestDataRootAccess() {
+        VfsRootAccess.allowRootAccess(myFixture.testRootDisposable, myFixture.testDataPath)
     }
 
-    protected fun doTest(unused: String) {
-        val testFile = dataFile()
-        myFixture.configureByFile(testFile)
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
 
-        project.executeWriteCommand("Add class name information") {
-            deleteExistingComments(file)
+    protected fun doTest(unused: String): Unit = timeoutRunBlocking(1.minutes) {
+        val testFileName = File(unused).name
+        myFixture.configureByFile(testFileName)
 
-            val ktFile = file as KtFile
-            val allNames = ClassNameCalculator.getClassNames(ktFile)
+        val project = myFixture.project
+        withContext(Dispatchers.EDT) {
+            project.executeWriteCommand("Add class name information") {
+                val file = myFixture.file
+                deleteExistingComments(file)
 
-            val ktPsiFactory = KtPsiFactory(project)
+                val ktFile = file as KtFile
+                val allNames = ClassNameCalculator.getClassNames(ktFile)
 
-            for ((element, name) in allNames) {
-                val comment = ktPsiFactory.createComment("/* $name */")
-                element.addBefore(comment, element.firstChild)
+                val ktPsiFactory = KtPsiFactory(project)
+
+                for ((element, name) in allNames) {
+                    val comment = ktPsiFactory.createComment("/* $name */")
+                    element.addBefore(comment, element.firstChild)
+                }
             }
         }
 
-        myFixture.checkResultByFile(testFile)
+        myFixture.checkResultByFile(testFileName)
     }
 
     private fun deleteExistingComments(file: PsiFile) {
@@ -52,5 +73,9 @@ abstract class AbstractClassNameCalculatorTest : KotlinLightCodeInsightFixtureTe
         })
 
         comments.forEach { it.delete() }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
     }
 }

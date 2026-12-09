@@ -3,40 +3,66 @@
 package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.execution.filters.FileHyperlinkInfo
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.util.ThrowableRunnable
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.idea.core.util.toVirtualFile
 import org.jetbrains.kotlin.idea.debugger.core.InlineFunctionHyperLinkInfo
 import org.jetbrains.kotlin.idea.debugger.core.KotlinExceptionFilterFactory
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.MockLibraryFacility
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectDescriptorFromFileDirective
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
 
-abstract class AbstractKotlinExceptionFilterTest : KotlinLightCodeInsightFixtureTestCase() {
+abstract class AbstractKotlinExceptionFilterTest {
     private companion object {
         val MOCK_LIBRARY_SOURCES = IDEA_TEST_DATA_DIR.resolve("debugger/mockLibraryForExceptionFilter")
+
+        val projectFixture = kotlinProjectFixture()
     }
+
+    // The test data of a test is a directory. The main file of the test is the file with the directory name in it.
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptorForMainFile = { testDir ->
+        kotlinProjectDescriptorFromFileDirective(File(testDir, "${testDir.name}.kt"), KotlinLightProjectDescriptor.INSTANCE)
+    })
+
+    private val project
+        get() = myFixture.project
+
+    private val module
+        get() = myFixture.module
 
     private lateinit var mockLibraryFacility: MockLibraryFacility
 
-    override fun fileName(): String {
-        val testName = getTestName(true)
-        return "$testName/$testName.kt"
+    private fun dataFile(): File {
+        val testName = myFixture.getTestName(true)
+        return File(myFixture.testDataPath, "$testName/$testName.kt")
     }
 
-    override fun setUp() {
-        super.setUp()
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
 
+    @BeforeEach
+    fun setUpMockLibrary() {
         val mainFile = dataFile()
         val testDir = mainFile.parentFile ?: error("Invalid test directory")
 
@@ -51,11 +77,11 @@ abstract class AbstractKotlinExceptionFilterTest : KotlinLightCodeInsightFixture
         mockLibraryFacility.setUp(module)
     }
 
-    override fun tearDown() {
-        runAll(
-            ThrowableRunnable { mockLibraryFacility.tearDown(module) },
-            ThrowableRunnable { super.tearDown() }
-        )
+    @AfterEach
+    fun tearDownMockLibrary() {
+        if (::mockLibraryFacility.isInitialized) {
+            mockLibraryFacility.tearDown(module)
+        }
     }
 
     protected fun doTest(unused: String) {
@@ -72,11 +98,11 @@ abstract class AbstractKotlinExceptionFilterTest : KotlinLightCodeInsightFixture
         val text = "$prefix $stackTraceString"
 
         val filter = KotlinExceptionFilterFactory().create(GlobalSearchScope.allScope(project))
-        var result = filter.applyFilter(text, text.length) ?: throw AssertionError("Couldn't apply filter to $stackTraceElement")
+        var result = runReadActionBlocking { filter.applyFilter(text, text.length) } ?: throw AssertionError("Couldn't apply filter to $stackTraceElement")
 
         if (InTextDirectivesUtils.isDirectiveDefined(fileText, "SMAP_APPLIED")) {
             val info = result.firstHyperlinkInfo as FileHyperlinkInfo
-            val descriptor = info.descriptor!!
+            val descriptor = runReadActionBlocking { info.descriptor!! }
 
             val file = descriptor.file
             val line = descriptor.line + 1
@@ -86,15 +112,17 @@ abstract class AbstractKotlinExceptionFilterTest : KotlinLightCodeInsightFixture
                 .replace(Regex(":\\d+\\)"), ":$line)")
 
             val newText = "$prefix $newStackString"
-            result = filter.applyFilter(newText, newText.length) ?: throw AssertionError("Couldn't apply filter to $stackTraceElement")
+            result = runReadActionBlocking { filter.applyFilter(newText, newText.length) } ?: throw AssertionError("Couldn't apply filter to $stackTraceElement")
         }
 
         val info = result.firstHyperlinkInfo as FileHyperlinkInfo
 
-        val descriptor = if (InTextDirectivesUtils.isDirectiveDefined(fileText, "NAVIGATE_TO_CALL_SITE")) {
-          (info as? InlineFunctionHyperLinkInfo)?.callSiteDescriptor
-        } else {
-            info.descriptor
+        val descriptor = runReadActionBlocking {
+            if (InTextDirectivesUtils.isDirectiveDefined(fileText, "NAVIGATE_TO_CALL_SITE")) {
+                (info as? InlineFunctionHyperLinkInfo)?.callSiteDescriptor
+            } else {
+                info.descriptor
+            }
         }
 
         if (descriptor == null) {
@@ -107,12 +135,14 @@ abstract class AbstractKotlinExceptionFilterTest : KotlinLightCodeInsightFixture
             ?: throw AssertionError("Couldn't find file: name = $expectedFileName")
         val expectedLineNumber = InTextDirectivesUtils.getPrefixedInt(fileText, "// LINE: ") ?: error("Line directive not found")
 
-        val document = FileDocumentManager.getInstance().getDocument(expectedVirtualFile)!!
-        val expectedOffset = document.getLineStartOffset(expectedLineNumber - 1)
+        val expectedOffset = runReadActionBlocking {
+            val document = FileDocumentManager.getInstance().getDocument(expectedVirtualFile)!!
+            document.getLineStartOffset(expectedLineNumber - 1)
+        }
 
         val expectedLocation = "$expectedFileName:$expectedOffset"
         val actualLocation = descriptor.file.name + ":" + descriptor.offset
-        assertEquals("Wrong result for line $stackTraceElement", expectedLocation, actualLocation)
+        assertEquals(expectedLocation, actualLocation, "Wrong result for line $stackTraceElement")
     }
 
     private fun getStackTraceElement(mainClass: String): StackTraceElement {

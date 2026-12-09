@@ -3,7 +3,6 @@
 package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.openapi.application.readAction
-import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -13,29 +12,42 @@ import org.jetbrains.kotlin.idea.debugger.stepping.smartStepInto.KotlinMethodSma
 import org.jetbrains.kotlin.idea.debugger.stepping.smartStepInto.KotlinSmartStepIntoHandler
 import org.jetbrains.kotlin.idea.debugger.stepping.smartStepInto.targetsWithDeclaration
 import org.jetbrains.kotlin.idea.debugger.test.mock.MockSourcePosition
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import java.io.File
 
-abstract class AbstractSmartStepIntoTest : KotlinLightCodeInsightFixtureTestCase() {
-    private val fixture: JavaCodeInsightTestFixture
-        get() = myFixture
+abstract class AbstractSmartStepIntoTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
 
     protected open fun doTest(path: String) = runBlocking {
-        fixture.configureByFile(fileName())
+        fixture.configureByFile(File(path).name)
 
-        val offset = fixture.caretOffset
-        val line = fixture.getDocument(fixture.file!!)!!.getLineNumber(offset)
+        val position = readAction {
+            val file = fixture.file
+            val offset = fixture.caretOffset
+            val line = fixture.getDocument(fixture.file!!)!!.getLineNumber(offset)
 
-        val lineStart = getStartLineOffset(file, line)!!
-        val elementAtOffset = file.findElementAt(lineStart)
+            val lineStart = getStartLineOffset(file, line)!!
+            val elementAtOffset = file.findElementAt(lineStart)
 
-        val position = MockSourcePosition(
-            myFile = fixture.file,
-            myLine = line,
-            myOffset = offset,
-            myEditor = fixture.editor,
-            myElementAt = elementAtOffset
-        )
+            MockSourcePosition(
+                myFile = fixture.file,
+                myLine = line,
+                myOffset = offset,
+                myEditor = fixture.editor,
+                myElementAt = elementAtOffset
+            )
+        }
 
         val actual = withContext(Dispatchers.Default) {
             val targets = KotlinSmartStepIntoHandler().findSmartStepTargets(position)
@@ -49,7 +61,7 @@ abstract class AbstractSmartStepIntoTest : KotlinLightCodeInsightFixtureTestCase
             }
         }
 
-        val expected = InTextDirectivesUtils.findListWithPrefixes(fixture.file?.text!!.replace("\\,", "+++"), "// EXISTS: ")
+        val expected = InTextDirectivesUtils.findListWithPrefixes(readAction { fixture.file?.text!! }.replace("\\,", "+++"), "// EXISTS: ")
             .map { it.replace("+++", ",") }
 
         assert(expected == actual) {
@@ -82,5 +94,7 @@ abstract class AbstractSmartStepIntoTest : KotlinLightCodeInsightFixtureTestCase
 
     private fun String.singleLine(): String = lineSequence().joinToString(" ") { it.trim() }
 
-    override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+    }
 }
