@@ -5,8 +5,11 @@ package org.jetbrains.kotlin.idea.k2.quickDoc
 import com.intellij.codeInsight.documentation.DocumentationManagerProtocol
 import com.intellij.lang.documentation.ide.impl.DocumentationManager
 import com.intellij.lang.documentation.psi.psiDocumentationTargets
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.editor.event.CaretEvent
+import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.impl.resolveLinkToTarget
 import com.intellij.psi.JavaPsiFacade
@@ -14,6 +17,9 @@ import com.intellij.psi.PsiElement
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
@@ -102,8 +108,17 @@ class JavadocNavigationTest {
             resolveLinkToTarget(readAction { target.createPointer() }, url)
         } ?: return null
 
-        runInEdtAndWait {
-            DocumentationManager.getInstance(myFixture.project).navigateInlineLink(url) { target }
+        timeoutRunBlocking {
+            val navigation = CompletableDeferred<Unit>()
+            withContext(Dispatchers.EDT) {
+                myFixture.editor.caretModel.addCaretListener(object : CaretListener {
+                    override fun caretPositionChanged(event: CaretEvent) {
+                        navigation.complete(Unit)
+                    }
+                }, myFixture.testRootDisposable)
+                DocumentationManager.getInstance(myFixture.project).navigateInlineLink(url) { target }
+            }
+            navigation.await()
         }
 
         val navigatable = runReadAction { resolvedPointer.dereference()?.navigatable } ?: return null
