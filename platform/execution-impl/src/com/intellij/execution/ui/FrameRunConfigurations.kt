@@ -149,6 +149,19 @@ object FrameRunConfigurations {
   }
 
   /**
+   * Tells if the frame that shows [project] has run projects, and no run project has a run configuration.
+   *
+   * A frame without a run project gives `false`.
+   * The result is also `false` while the run manager of a run project has not read its configurations, for example while the project opens.
+   */
+  internal fun hasNoRunConfigurations(project: Project): Boolean {
+    val runProjects = runProjectsOf(project)
+    return runProjects.isNotEmpty() && runProjects.all {
+      RunManager.IS_RUN_MANAGER_INITIALIZED.get(it) == true && RunManager.getInstance(it).allSettings.isEmpty()
+    }
+  }
+
+  /**
    * [context] with the current run project of its frame as the project, for the actions of the run toolbar.
    * These actions read the run manager of the project of their event.
    */

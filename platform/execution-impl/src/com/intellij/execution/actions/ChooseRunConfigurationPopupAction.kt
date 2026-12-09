@@ -4,6 +4,7 @@ package com.intellij.execution.actions
 import com.intellij.execution.Executor
 import com.intellij.execution.ExecutorRegistry
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.impl.EditConfigurationsDialogCustomizer
 import com.intellij.execution.ui.FrameRunConfigurations
 import com.intellij.ide.ui.IdeUiService
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -19,7 +20,13 @@ import kotlinx.coroutines.withContext
 
 open class ChooseRunConfigurationPopupAction : AnAction(), DumbAware {
   override fun actionPerformed(e: AnActionEvent) {
-    val popup = ChooseRunConfigurationPopup(e.project!!, adKey, defaultExecutor!!, alternativeExecutor)
+    val executor = defaultExecutor!!
+    // ResumeAction calls the method without update()
+    if (EditConfigurationsDialogCustomizer.hidesExecutor(executor)) {
+      return
+    }
+    val alternative = alternativeExecutor?.takeUnless { EditConfigurationsDialogCustomizer.hidesExecutor(it) }
+    val popup = ChooseRunConfigurationPopup(e.project!!, adKey, executor, alternative)
     val asyncDataContext = IdeUiService.getInstance().createAsyncDataContext(e.dataContext)
     val step = computeWithProgressIcon(e.dataContext, e.place) {
       withContext(Dispatchers.Default) {
@@ -33,7 +40,8 @@ open class ChooseRunConfigurationPopupAction : AnAction(), DumbAware {
 
   override fun update(e: AnActionEvent) {
     val project = e.getData(CommonDataKeys.PROJECT)?.takeIf { !it.isDisposed }
-    e.presentation.isEnabledAndVisible = project != null && defaultExecutor != null
+    val executor = defaultExecutor
+    e.presentation.isEnabledAndVisible = project != null && executor != null && !EditConfigurationsDialogCustomizer.hidesExecutor(executor)
     if (project != null && FrameRunConfigurations.runProjectsOf(project).isEmpty()) {
       // a frame without a run project has only the configurations of its frame owner, and they are not for the user
       e.presentation.isEnabled = false

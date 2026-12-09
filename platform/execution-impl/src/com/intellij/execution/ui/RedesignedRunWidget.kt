@@ -13,6 +13,9 @@ import com.intellij.execution.actions.ExecutorAction
 import com.intellij.execution.actions.RunConfigurationsComboBoxAction
 import com.intellij.execution.actions.StopAction
 import com.intellij.execution.compound.CompoundRunConfiguration
+import com.intellij.execution.configurations.ConfigurationFactory
+import com.intellij.execution.impl.EditConfigurationsDialog
+import com.intellij.execution.impl.EditConfigurationsDialogCustomizer
 import com.intellij.execution.impl.ExecutionManagerImpl
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl
 import com.intellij.execution.impl.isOfSameType
@@ -48,6 +51,7 @@ import com.intellij.openapi.actionSystem.toolbarLayout.ToolbarLayoutStrategy
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
@@ -242,10 +246,78 @@ class RunToolbarTopLevelExecutorActionGroup : ActionGroup() {
 
   override fun getChildren(e: AnActionEvent?): Array<AnAction> {
     e ?: return emptyArray()
+    val project = e.project
+    if (project != null && newConfigurationFactoryOf(project) != null) {
+      // the frame has no configuration to run or to debug
+      return listOfNotNull(e.actionManager.getAction(RUN_NEW_CONFIGURATION_ACTION_ID)).toTypedArray()
+    }
     return listOfNotNull(
       e.actionManager.getAction(IdeActions.ACTION_DEFAULT_RUNNER),
       e.actionManager.getAction(IdeActions.ACTION_DEFAULT_DEBUGGER)
     ).toTypedArray()
+  }
+}
+
+private const val RUN_NEW_CONFIGURATION_ACTION_ID = "RunNewConfiguration"
+
+/**
+ * Returns the factory of the configuration that [RunNewConfigurationAction] creates, or `null`.
+ *
+ * The factory comes from [EditConfigurationsDialogCustomizer.getNewConfigurationFactory].
+ * The function gives it only when the frame that shows [project] has no run configuration.
+ * See [FrameRunConfigurations.hasNoRunConfigurations].
+ * The run widget then shows only the button of [RunNewConfigurationAction].
+ */
+internal fun newConfigurationFactoryOf(project: Project): ConfigurationFactory? {
+  val factory = EditConfigurationsDialogCustomizer.getInstance()?.getNewConfigurationFactory() ?: return null
+  return factory.takeIf { FrameRunConfigurations.hasNoRunConfigurations(project) }
+}
+
+/**
+ * The Run button of a run widget whose frame has no run configuration, see [newConfigurationFactoryOf].
+ *
+ * The button opens the dialog with a new configuration. The Run button of the dialog applies the changes and starts the configuration.
+ */
+internal class RunNewConfigurationAction : DumbAwareAction(), CustomComponentAction {
+  override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+
+  override fun update(e: AnActionEvent) {
+    val project = e.project
+    e.presentation.isEnabledAndVisible = e.place != ActionPlaces.ACTION_SEARCH && project != null && newConfigurationFactoryOf(project) != null
+    // the look of the run widget paints the icon of an executor button in the color of the Run button
+    e.presentation.putClientProperty(ExecutorActionStatus.KEY, ExecutorActionStatus.NORMAL)
+  }
+
+  override fun actionPerformed(e: AnActionEvent) {
+    val project = e.project ?: return
+    val factory = newConfigurationFactoryOf(project) ?: return
+    EditConfigurationsDialog(project, factory, e.dataContext).show()
+  }
+
+  override fun createCustomComponent(presentation: Presentation, place: String): JComponent {
+    return RunNewConfigurationButton(this, presentation, place)
+  }
+}
+
+/** The button of [RunNewConfigurationAction]. It shows the icon and the text in the font and the color of the configuration selector. */
+private class RunNewConfigurationButton(
+  action: AnAction,
+  presentation: Presentation,
+  place: String,
+) : ActionButtonWithText(action, presentation, place, {
+  JBUI.size(16, JBUI.CurrentTheme.RunWidget.toolbarHeight())
+}) {
+
+  init {
+    foreground = JBUI.CurrentTheme.RunWidget.FOREGROUND
+    font = JBUI.CurrentTheme.RunWidget.configurationSelectorFont()
+  }
+
+  override fun iconTextSpace(): Int = ToolbarComboWidgetUiSizes.gapAfterLeftIcons
+
+  override fun updateUI() {
+    super.updateUI()
+    font = JBUI.CurrentTheme.RunWidget.configurationSelectorFont()
   }
 }
 
@@ -478,7 +550,9 @@ internal class MoreRunToolbarActions : TogglePopupAction(
   override fun update(e: AnActionEvent) {
     super.update(e)
 
-    if (e.place == ActionPlaces.ACTION_SEARCH) {
+    val project = e.project
+    // the run widget of a frame without run configurations shows only the Run button for a new configuration
+    if (e.place == ActionPlaces.ACTION_SEARCH || project != null && newConfigurationFactoryOf(project) != null) {
       e.presentation.isEnabledAndVisible = false
     }
   }
@@ -545,6 +619,12 @@ open class RedesignedRunConfigurationSelector : TogglePopupAction(), CustomCompo
   override fun update(e: AnActionEvent) {
     super.update(e)
 
+    val project = e.project
+    if (project != null && newConfigurationFactoryOf(project) != null) {
+      // the run widget of a frame without run configurations shows only the Run button for a new configuration
+      e.presentation.isEnabledAndVisible = false
+      return
+    }
     val delegate = e.actionManager.getAction("RunConfiguration") as? RunConfigurationsComboBoxAction ?: return
     delegate.update(e)
     val configurationName = e.project?.let { RunManager.getInstanceIfCreated(it) }?.selectedConfiguration?.name

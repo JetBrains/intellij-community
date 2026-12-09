@@ -3,6 +3,7 @@ package com.intellij.execution.actions;
 
 import com.intellij.execution.Executor;
 import com.intellij.execution.executors.ExecutorGroup;
+import com.intellij.execution.impl.EditConfigurationsDialogCustomizer;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
@@ -63,7 +64,7 @@ public class ExecutorGroupActionGroup extends ActionGroup implements DumbAware {
       e.getPresentation().setEnabled(false);
       return;
     }
-    if (!myExecutorGroup.isApplicable(project)) {
+    if (!myExecutorGroup.isApplicable(project) || EditConfigurationsDialogCustomizer.hidesExecutor(myExecutorGroup)) {
       e.getPresentation().setEnabledAndVisible(false);
       return;
     }

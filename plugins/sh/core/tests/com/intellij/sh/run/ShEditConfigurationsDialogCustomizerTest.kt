@@ -1,9 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.EditConfigurationsDialogCustomizer
+import com.intellij.execution.runners.ProgramRunner
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.platform.productMode.ProductMode
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
@@ -24,17 +28,49 @@ internal class ShEditConfigurationsDialogCustomizerTest {
 
   @Test
   @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "true")
-  fun `the Run button takes the place of OK and is the default button`() {
+  fun `in the dialog of a new configuration, the Run button takes the place of OK and is the default button`() {
     setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
     val ok = ButtonAction("OK")
     val cancel = ButtonAction("Cancel")
     val apply = ButtonAction("Apply")
     val run = ButtonAction("Run")
 
-    val actions = ShEditConfigurationsDialogCustomizer().createActions(arrayOf<Action>(ok, cancel, apply), ok, run)
+    val actions = ShEditConfigurationsDialogCustomizer().createNewConfigurationActions(arrayOf<Action>(ok, cancel, apply), ok, run)
 
     assertThat(actions).containsExactly(cancel, apply, run)
     assertThat(run.getValue(DialogWrapper.DEFAULT_ACTION)).isEqualTo(true)
+  }
+
+  @Test
+  @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "true")
+  fun `the run widget creates a Shell Script configuration`() {
+    setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
+
+    assertThat(ShEditConfigurationsDialogCustomizer().getNewConfigurationFactory()).isSameAs(ShConfigurationType.getInstance())
+  }
+
+  @Test
+  @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "true")
+  fun `in the light mode, a Shell Script configuration starts only with the Run executor`() {
+    setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
+
+    assertThat(executorsOfShellScript()).containsExactly(DefaultRunExecutor.EXECUTOR_ID)
+  }
+
+  @Test
+  @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "true")
+  fun `outside the light mode, a Shell Script configuration starts also with the Debug executor`() {
+    setProductMode(ProductMode.MONOLITH, disposable)
+
+    assertThat(executorsOfShellScript()).containsExactly(DefaultRunExecutor.EXECUTOR_ID, ToolWindowId.DEBUG)
+  }
+
+  @Test
+  @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "false")
+  fun `without the registry key, a Shell Script configuration starts also with the Debug executor`() {
+    setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
+
+    assertThat(executorsOfShellScript()).containsExactly(DefaultRunExecutor.EXECUTOR_ID, ToolWindowId.DEBUG)
   }
 
   @Test
@@ -72,6 +108,13 @@ internal class ShEditConfigurationsDialogCustomizerTest {
 
     assertThat(ShEditConfigurationsDialogCustomizer().isAvailable()).isFalse()
   }
+}
+
+/** The ids of the Run and the Debug executors that the program runner of Shell Script can start a configuration with. */
+private fun executorsOfShellScript(): List<String> {
+  val configuration = ShConfigurationType.getInstance().createTemplateConfiguration(ProjectManager.getInstance().defaultProject)
+  val runner = ProgramRunner.findRunnerById("shRunRunner")!!
+  return listOf(DefaultRunExecutor.EXECUTOR_ID, ToolWindowId.DEBUG).filter { runner.canRun(it, configuration) }
 }
 
 private class ButtonAction(name: String) : AbstractAction(name) {

@@ -10,6 +10,7 @@ import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.configurations.ConfigurationType;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.executors.DefaultRunExecutor;
+import com.intellij.execution.impl.EditConfigurationsDialogCustomizer;
 import com.intellij.execution.impl.statistics.RunConfigurationOptionUsagesCollector;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ExecutionUtil;
@@ -117,6 +118,10 @@ public class RunContextAction extends BaseRunConfigurationAction {
   }
 
   private Pair<Boolean, Boolean> isEnabledAndVisible(@NotNull ConfigurationContext context) {
+    if (EditConfigurationsDialogCustomizer.hidesExecutor(myExecutor)) {
+      return Pair.create(false, false);
+    }
+
     RunnerAndConfigurationSettings configuration = findExisting(context);
     if (configuration == null) {
       configuration = context.getConfiguration();

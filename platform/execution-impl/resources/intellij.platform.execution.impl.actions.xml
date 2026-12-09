@@ -25,6 +25,7 @@
     <action id="ShowLiveRunConfigurations" class="com.intellij.execution.actions.ShowRunningListAction"/>
     <action id="NewUiRunWidget" class="com.intellij.execution.ui.RedesignedRunToolbarWrapper"/>
     <action class="com.intellij.execution.ui.RedesignedRunConfigurationSelector" id="RedesignedRunConfigurationSelector"/>
+    <action id="RunNewConfiguration" class="com.intellij.execution.ui.RunNewConfigurationAction" icon="AllIcons.Actions.Execute"/>
     <group id="RunToolbarTopLevelExecutorActionGroup" class="com.intellij.execution.ui.RunToolbarTopLevelExecutorActionGroup" popup="false"/>
     <action id="MoreRunToolbarActions" class="com.intellij.execution.ui.MoreRunToolbarActions" />
     <action id="InactiveStopActionPlaceholder" class="com.intellij.execution.ui.InactiveStopActionPlaceholder" />

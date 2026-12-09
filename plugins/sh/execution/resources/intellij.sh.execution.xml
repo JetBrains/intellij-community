@@ -33,6 +33,6 @@
     <registryKey key="sh.run.configuration.new.editor" defaultValue="false" restartRequired="false"
                  description="Shows the new editor of the Shell Script run configuration"/>
     <registryKey key="sh.run.configuration.light.dialog" defaultValue="false" restartRequired="false"
-                 description="Shows the simplified run configuration dialog for Shell Script in a light product mode"/>
+                 description="Shows the simplified run configuration dialog and run widget for Shell Script in a light product mode"/>
   </extensions>
 </idea-plugin>

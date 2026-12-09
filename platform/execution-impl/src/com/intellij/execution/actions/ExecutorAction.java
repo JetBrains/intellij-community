@@ -13,6 +13,7 @@ import com.intellij.execution.compound.CompoundRunConfiguration;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.configurations.RunnerSettings;
 import com.intellij.execution.executors.DefaultRunExecutor;
+import com.intellij.execution.impl.EditConfigurationsDialogCustomizer;
 import com.intellij.execution.impl.ExecutionManagerImpl;
 import com.intellij.execution.impl.ExecutionManagerImplKt;
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl;
@@ -98,7 +99,7 @@ public class ExecutorAction extends AnAction implements DumbAware, ActionIdProvi
 
   @Override
   public void update(@NotNull AnActionEvent e) {
-    if (ActionPlaces.ACTION_SEARCH.equals(e.getPlace())) {
+    if (ActionPlaces.ACTION_SEARCH.equals(e.getPlace()) || EditConfigurationsDialogCustomizer.hidesExecutor(myExecutor)) {
       e.getPresentation().setEnabledAndVisible(false);
       return;
     }

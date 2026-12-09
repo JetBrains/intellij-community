@@ -347,19 +347,61 @@ internal class FrameRunConfigurableTest {
   }
 
   @Test
-  fun `a Run button for the Run executor only has no icon and no options`(): Unit = timeoutRunBlocking {
+  fun `a Run button for the Run executor only has the icon and no options, and the dialog keeps OK`(): Unit = timeoutRunBlocking {
     val alone = openOwner("alone")
     addEditableConfiguration(alone, "alone-app")
     addOtherExecutor()
     makeRunOnly()
 
     withDialog({ RunButtonDialog(alone) }) { dialog ->
-      val state = edt { runButtonStateForOnlyConfiguration(dialog) }
+      val (state, hasOk) = edt { runButtonStateForOnlyConfiguration(dialog) to dialog.hasOkButton() }
 
-      assertThat(state.text).isEqualTo(DefaultRunExecutor.getRunExecutorInstance().actionName)
-      assertThat(state.icon).isNull()
+      val runExecutor = DefaultRunExecutor.getRunExecutorInstance()
+      assertThat(state.text).isEqualTo(runExecutor.actionName)
+      assertThat(state.icon).isSameAs(runExecutor.icon)
       assertThat(state.options).isEmpty()
+      assertThat(hasOk).describedAs("the customizer makes the buttons only for a new configuration").isTrue()
     }
+  }
+
+  @Test
+  fun `the dialog of a new configuration has the buttons of the customizer, and its default Run button has no icon`(): Unit =
+    timeoutRunBlocking {
+      val alone = openOwner("alone")
+      addOtherExecutor()
+      makeRunOnly()
+
+      withDialog({ RunButtonDialog(alone, EditableConfigurationType.factory) }) { dialog ->
+        val (state, hasOk) = edt { runButtonState(dialog.runButton) to dialog.hasOkButton() }
+        val isEnabled = edt { dialog.runButton.isEnabled }
+
+        assertThat(state.text).isEqualTo(DefaultRunExecutor.getRunExecutorInstance().actionName)
+        assertThat(state.icon).isNull()
+        assertThat(state.options).isEmpty()
+        assertThat(isEnabled).describedAs("the Run button for the new configuration").isTrue()
+        assertThat(hasOk).describedAs("the Run button takes the place of OK").isFalse()
+      }
+    }
+
+  @Test
+  fun `the Run button of the dialog of a new configuration adds the configuration and starts it`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    makeRunOnly()
+
+    val starts = withRecordedStarts(alone) {
+      withDialog({ RunButtonDialog(alone, EditableConfigurationType.factory) }) { dialog ->
+        val isOk = edt {
+          dialog.runButton.doClick(0)
+          dialog.isOK
+        }
+
+        assertThat(isOk).describedAs("the dialog is closed with OK").isTrue()
+      }
+    }
+
+    val added = RunManager.getInstance(alone).allSettings.map { it.name }
+    assertThat(added).describedAs("the configurations of the project").hasSize(1)
+    assertThat(starts).describedAs("the names of the started configurations").isEqualTo(added)
   }
 
   @Test
@@ -590,7 +632,7 @@ internal class FrameRunConfigurableTest {
     val customizer = object : EditConfigurationsDialogCustomizer {
       override fun getTitle(): String = "Run Configuration"
 
-      override fun createActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> = actions
+      override fun createNewConfigurationActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> = actions
 
       override fun getConfigurationType(): ConfigurationType = type
     }
@@ -598,16 +640,16 @@ internal class FrameRunConfigurableTest {
   }
 
   /**
-   * Makes the Run button of the dialog the default button, and makes it start only the Run executor.
-   * The Shell Script customizer of JetBrains Light does the same.
+   * Makes the Run button start only the Run executor. The Run button of the dialog of a new configuration takes the place of OK,
+   * and it is the default button. The Shell Script customizer of JetBrains Light does the same.
    */
   private fun makeRunOnly() {
     val customizer = object : EditConfigurationsDialogCustomizer {
       override fun getTitle(): String = "Run Configuration"
 
-      override fun createActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> {
+      override fun createNewConfigurationActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> {
         runAction.putValue(DialogWrapper.DEFAULT_ACTION, true)
-        return actions + runAction
+        return actions.filter { it !== okAction }.toTypedArray() + runAction
       }
 
       override fun isRunOnly(): Boolean = true
@@ -623,7 +665,10 @@ internal class FrameRunConfigurableTest {
   /** Selects the only configuration of the dialog, and gives the state of the Run button for it. */
   private fun runButtonStateForOnlyConfiguration(dialog: RunButtonDialog): RunButtonState {
     select(dialog.configurable, configurationNodes(dialog.configurable.root).single())
-    val button = dialog.runButton
+    return runButtonState(dialog.runButton)
+  }
+
+  private fun runButtonState(button: JBOptionButton): RunButtonState {
     val options = button.options.orEmpty().map { (it.getValue(OptionAction.AN_ACTION) as AnAction).templateText }
     return RunButtonState(button.text, button.icon, options)
   }
@@ -797,18 +842,21 @@ internal class FrameRunConfigurableTest {
 }
 
 /**
- * The "Run/Debug Configurations" dialog for [project] that gives its Run button.
+ * The "Run/Debug Configurations" dialog for a project that gives its Run button. With a factory, the dialog opens with a new configuration.
  * The super constructor creates the buttons, so the properties have no initializer.
+ * The dialog shows the Run button only with a data context.
  */
-private class RunButtonDialog(project: Project) : EditConfigurationsDialog(
-  project,
-  // the dialog shows the Run button only with a data context
-  SimpleDataContext.getProjectContext(project),
-) {
+private class RunButtonDialog : EditConfigurationsDialog {
+  constructor(project: Project) : super(project, SimpleDataContext.getProjectContext(project))
+
+  constructor(project: Project, factory: ConfigurationFactory) : super(project, factory, SimpleDataContext.getProjectContext(project))
+
   lateinit var runButton: JBOptionButton
     private set
 
   private lateinit var shortcutPanel: JComponent
+
+  fun hasOkButton(): Boolean = getButton(okAction) != null
 
   override fun createJButtonForAction(action: Action): JButton {
     val button = super.createJButtonForAction(action)

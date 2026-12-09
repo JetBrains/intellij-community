@@ -28,6 +28,7 @@ import com.intellij.util.ArrayUtil;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -54,6 +55,8 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
   private @Nullable Action myRunAction;
   private final List<AnAction> myExecutorActions = new ArrayList<>();
   private final @Nullable DataContext myDataContext;
+  /** Tells if the dialog opens with a new configuration. */
+  private final boolean myForNewConfiguration;
 
   public EditConfigurationsDialog(@NotNull Project project) {
     this(project, (DataContext)null);
@@ -71,9 +74,19 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     this(project, RunConfigurableKt.createRunConfigurationConfigurable(project), factory, null);
   }
 
+  /**
+   * Opens the dialog with a new configuration of {@code factory}.
+   * The Run button applies the changes and starts the new configuration, see {@link EditConfigurationsDialogCustomizer}.
+   */
+  @ApiStatus.Internal
+  public EditConfigurationsDialog(@NotNull Project project, @NotNull ConfigurationFactory factory, @NotNull DataContext dataContext) {
+    this(project, RunConfigurableKt.createRunConfigurationConfigurable(project), factory, dataContext);
+  }
+
   private EditConfigurationsDialog(@NotNull Project project, @NotNull RunConfigurable runConfigurable, @Nullable ConfigurationFactory factory, @Nullable DataContext dataContext) {
-    // the super constructor calls createActions(), and the buttons depend on the data context
+    // the super constructor calls createActions(), and the buttons depend on the data context and the new configuration
     myDataContext = dataContext;
+    myForNewConfiguration = factory != null;
     super(project, runConfigurable, "#com.intellij.execution.impl.EditConfigurationsDialog", IdeModalityType.IDE);
 
     myProject = project;
@@ -86,9 +99,10 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     getConfigurable().initTreeSelectionListener(getDisposable());
     setTitle(getDialogTitle());
     setHorizontalStretch(1.3F);
-    RunnerAndConfigurationSettings initial = null;
+    RunnerAndConfigurationSettings initial;
     if (factory != null) {
-      addRunConfiguration(factory);
+      // the tree selects the new configuration
+      initial = addRunConfiguration(factory).getSettings();
     } else {
       getConfigurable().selectConfigurableOnShow();
       initial = getConfigurable().getInitialSelectedConfiguration();
@@ -101,7 +115,7 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     return (RunConfigurable)super.getConfigurable();
   }
 
-  private void addRunConfiguration(final @NotNull ConfigurationFactory factory) {
+  private @NotNull SingleConfigurationConfigurable<RunConfiguration> addRunConfiguration(final @NotNull ConfigurationFactory factory) {
     final RunConfigurable configurable = getConfigurable();
     final SingleConfigurationConfigurable<RunConfiguration> configuration = configurable.createNewConfiguration(factory);
 
@@ -114,6 +128,7 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
          }
        });
     }
+    return configuration;
   }
 
   @Override
@@ -157,8 +172,8 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     };
 
     EditConfigurationsDialogCustomizer customizer = EditConfigurationsDialogCustomizer.getInstance();
-    if (customizer != null && myDataContext != null) {
-      return customizer.createActions(actions, getOKAction(), myRunAction);
+    if (customizer != null && myDataContext != null && myForNewConfiguration) {
+      return customizer.createNewConfigurationActions(actions, getOKAction(), myRunAction);
     }
     myRunAction.putValue(MAC_ACTION_ORDER, -100);
     return ArrayUtil.prepend(myRunAction, actions);
@@ -233,7 +248,8 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
       boolean runOnly = isRunOnly();
       myRunAction.putValue(Action.NAME, executor.getActionName());
       button.setText(executor.getActionName());
-      button.setIcon(runOnly ? null : executor.getIcon());
+      // a default Run button has no icon, as OK has none
+      button.setIcon(myRunAction.getValue(DEFAULT_ACTION) != null ? null : executor.getIcon());
       myExecutorActions.forEach(action -> action.unregisterCustomShortcutSet(getContentPanel()));
       myExecutorActions.clear();
       if (selected == null) {

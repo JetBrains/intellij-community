@@ -11,20 +11,34 @@ import javax.swing.Action
 private const val LIGHT_DIALOG_REGISTRY_KEY = "sh.run.configuration.light.dialog"
 
 /**
- * Shows the "Run Configuration" title, and the Cancel, Apply and Run buttons in the run configuration dialog.
- * The Run button is the default button, and it takes the place of the OK button.
- * The Run button has no icon and no options of the other executors.
+ * Shows the "Run Configuration" title in the run configuration dialog.
  * The dialog shows the Shell Script configurations as a list, and it has no link to the configuration templates.
+ * The IDE starts a configuration of any type only with the Run executor, so the IDE has no Debug actions.
  *
- * The extension is available only in a light product mode when the registry key `sh.run.configuration.light.dialog` is on.
+ * The run widget of a frame without run configurations shows only the button "Run…".
+ * The button opens the dialog with a new Shell Script configuration.
+ * This dialog shows the Cancel, Apply and Run buttons. The Run button is the default button, and it takes the place of the OK button.
+ *
+ * The extension is available only when [isLightRunOnly] is `true`.
  */
 internal class ShEditConfigurationsDialogCustomizer : EditConfigurationsDialogCustomizer {
 
-  override fun isAvailable(): Boolean = IdeProductMode.isLight && RegistryManager.getInstance().`is`(LIGHT_DIALOG_REGISTRY_KEY)
+  companion object {
+    /**
+     * Tells if the IDE starts a Shell Script configuration only with the Run executor.
+     *
+     * The result is `true` only in a light product mode when the registry key `sh.run.configuration.light.dialog` is on.
+     * Then [ShRunProgramRunner] does not start a Shell Script configuration with the Debug executor.
+     */
+    @JvmStatic
+    fun isLightRunOnly(): Boolean = IdeProductMode.isLight && RegistryManager.getInstance().`is`(LIGHT_DIALOG_REGISTRY_KEY)
+  }
+
+  override fun isAvailable(): Boolean = isLightRunOnly()
 
   override fun getTitle(): String = ShBundle.message("sh.run.light.dialog.title")
 
-  override fun createActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> {
+  override fun createNewConfigurationActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> {
     runAction.putValue(DialogWrapper.DEFAULT_ACTION, true)
     return (actions.filter { it !== okAction } + runAction).toTypedArray()
   }
@@ -34,4 +48,6 @@ internal class ShEditConfigurationsDialogCustomizer : EditConfigurationsDialogCu
   override fun hasTemplatesLink(): Boolean = false
 
   override fun isRunOnly(): Boolean = true
+
+  override fun getNewConfigurationFactory(): ShConfigurationType = ShConfigurationType.getInstance()
 }

@@ -26,7 +26,8 @@ final class ShRunProgramRunner implements ProgramRunner<RunnerSettings> {
   @Override
   public boolean canRun(@NotNull String executorId, @NotNull RunProfile profile) {
     // ToolWindowId.DEBUG is the id of DefaultDebugExecutor, whose class needs the debugger module, absent in Light
-    return (DefaultRunExecutor.EXECUTOR_ID.equals(executorId) || ToolWindowId.DEBUG.equals(executorId))
+    return (DefaultRunExecutor.EXECUTOR_ID.equals(executorId) ||
+            ToolWindowId.DEBUG.equals(executorId) && !ShEditConfigurationsDialogCustomizer.isLightRunOnly())
            && profile instanceof ShRunConfiguration;
   }
 

@@ -1,7 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.impl
 
+import com.intellij.execution.Executor
+import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.ConfigurationType
+import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.NlsContexts
 import org.jetbrains.annotations.ApiStatus
@@ -21,6 +24,20 @@ interface EditConfigurationsDialogCustomizer {
      */
     @JvmStatic
     fun getInstance(): EditConfigurationsDialogCustomizer? = EP_NAME.extensionList.firstOrNull { it.isAvailable() }
+
+    /**
+     * Tells if the IDE hides the actions that start a configuration with [executor].
+     *
+     * The result is `true` when the available extension starts a configuration only with the Run executor, see [isRunOnly],
+     * and [executor] is another executor.
+     * Then the run widget, its popup, the Run menu and the context menus have no actions of [executor], for any configuration type.
+     * The popup that chooses a configuration also has no [executor].
+     * See [com.intellij.execution.actions.ChooseRunConfigurationPopupAction].
+     */
+    @JvmStatic
+    fun hidesExecutor(executor: Executor): Boolean {
+      return executor.id != DefaultRunExecutor.EXECUTOR_ID && getInstance()?.isRunOnly() == true
+    }
   }
 
   /**
@@ -36,16 +53,17 @@ interface EditConfigurationsDialogCustomizer {
   fun getTitle(): @NlsContexts.DialogTitle String
 
   /**
-   * Returns the button actions of the dialog in their order.
+   * Returns the button actions of the dialog that opens with a new configuration, in their order.
    *
    * [actions] holds the default button actions of the dialog. [okAction] is one of them.
    * [runAction] applies the changes and closes the dialog as [okAction] does, and then it starts the selected configuration.
    * [actions] does not hold [runAction].
    *
-   * The dialog calls the method only when it has a data context. Without the data context, the dialog has no Run button,
-   * and it keeps its default button actions.
+   * The dialog calls the method only when it opens with a new configuration and a data context.
+   * Otherwise, the dialog shows the Run button before its default button actions.
+   * Without the data context, the dialog has no Run button.
    */
-  fun createActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action>
+  fun createNewConfigurationActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action>
 
   /**
    * Returns the only configuration type that the dialog shows, or `null` to show all types.
@@ -61,10 +79,19 @@ interface EditConfigurationsDialogCustomizer {
   fun hasTemplatesLink(): Boolean = true
 
   /**
-   * Tells if the Run button starts the selected configuration only with the Run executor.
+   * Tells if the IDE starts a configuration only with the Run executor.
    *
-   * Such a Run button has no icon and no options of the other executors.
+   * The Run button of the dialog then has no options of the other executors.
+   * The IDE also hides the actions of the other executors, see [hidesExecutor].
    */
   fun isRunOnly(): Boolean = false
+
+  /**
+   * Returns the factory of the configuration that the run widget creates, or `null`.
+   *
+   * With a factory, the run widget of a frame without run configurations shows only the button "Run…".
+   * The button opens the dialog with a new configuration of the factory, see [createNewConfigurationActions].
+   */
+  fun getNewConfigurationFactory(): ConfigurationFactory? = null
 
 }
