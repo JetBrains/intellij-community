@@ -5,18 +5,26 @@
 //!
 //! The test runs `accio check` over the directory of the system. Each file and rule with violations is a failed case
 //! named `<path> <rule>`, and each file with marker faults is a failed case named `<path> marker-fault`. A name holds no
-//! line, so a case keeps its history and its mute on CI while the code above it moves. The case of the answer fails
-//! when accio gives no answer, an answer that is not complete, or an answer from an index that is not full, see
-//! [`answer_failure`]. A site that the type index did not decide fails no case: the test prints the count of each rule.
+//! line, so a case keeps its history and its mute on CI while the code above it moves. The case of the answer,
+//! [`ANSWER_CASE`], fails when accio gives no answer, an answer that is not complete, or an answer from an index that is
+//! not full, see [`answer_failure`]. A site that the type index did not decide fails no case: the test prints the count
+//! of each rule.
+//!
+//! The report has the form of a Rust test: the suite is the Bazel label of the target, and every case has the class
+//! [`CLASS`].
 //!
 //! The test reads the checkout as the unused test does, see the `unused` module: the anchor file finds the checkout,
-//! the `community/tools/accio.cmd` of that checkout runs accio, and the index home of the user holds the index.
+//! and the `community/tools/accio.cmd` of that checkout runs accio. By default the index home of the user holds the
+//! index. On CI, `code-gates.cmd <system> --index` builds the index first, and the test reads it with
+//! `ACCIO_GATE_INDEX=prebuilt`, see the `accio` and `index` modules. The test then builds no index: an answer without an
+//! index fails the case of the answer. The test needs the `CARGO_HOME` and the `RUST_SRC_PATH` of the index build too.
 
-use crate::accio::{self, RuleInput};
+use crate::accio::{Accio, RuleInput};
 use crate::unused::failed_case;
 use crate::{Case, finish};
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::env;
 use std::error::Error;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -25,14 +33,29 @@ use std::path::Path;
 /// the runner of the test.
 pub(crate) const ACCIO_ENV_VAR: &str = "ACCIO_CHECK_TEST_ACCIO";
 
-/// The prefix of the variables of the rule, see [`RuleInput`]. The facts file gives the check guide.
+/// The prefix of the variables of the rule, see [`RuleInput`]. The facts file gives the check guide and the closure of
+/// the prebuilt index.
 const PREFIX: &str = "ACCIO_CHECK_TEST_";
+
+/// The class of every case of the report, as a Rust test names the module of its cases.
+pub(crate) const CLASS: &str = "code_rules";
+
+/// The name of the case that fails when accio gives no complete answer on a full index.
+pub(crate) const ANSWER_CASE: &str = "answer_is_complete";
+
+/// The variable of Bazel that holds the label of the test target, which names the suite of the report.
+const TARGET_ENV_VAR: &str = "TEST_TARGET";
 
 /// A limit above the violations and the undecided sites of any scope of the repository, so the answer lists each one.
 const LIMIT: usize = 100_000;
 
 /// The exit code of `accio check` when the check fails. The answer is on the standard output, as with exit 0.
 const FAILED_CHECK_EXIT: i32 = 4;
+
+/// The exit code of `accio check` when it finds no violation and no marker fault, but gives no verdict: the index
+/// lacks a library tier, or it still builds one. The answer is on the standard output, and its `coverage.missing`
+/// names each tier that the index lacks.
+const NO_VERDICT_EXIT: i32 = 5;
 
 /// The first line of the failure of a marker fault.
 const MARKER_ADVICE: &str = "A marker `accio: allow(rule-id) reason` must keep out a hit, name a rule of the file and state a reason.";
@@ -92,6 +115,54 @@ struct MarkerFault {
 struct Coverage {
     project: String,
     libraries: String,
+    /// The library tiers that the files of the answer need and the index lacks, one for each build.
+    #[serde(default)]
+    missing: Vec<MissingTier>,
+}
+
+/// What the library tier of one build lacks.
+#[derive(Debug, Deserialize)]
+struct MissingTier {
+    /// The language of the files of the build, such as `rust`.
+    lang: String,
+    /// The root of the build, relative to the checkout root. It is empty for the checkout root.
+    build: String,
+    /// The index lacks the library of the language itself, such as the sources of the Rust standard library.
+    #[serde(default)]
+    stdlib: bool,
+    /// The count of the libraries of the build that the machine does not hold.
+    #[serde(default)]
+    libraries: usize,
+    /// The first of these libraries, by name and version.
+    #[serde(default)]
+    named: Vec<String>,
+}
+
+impl MissingTier {
+    /// The tier as one phrase, such as `rust of plugins/air/native: the standard library and 2 libraries (a-1.0, b-2.0)`.
+    fn describe(&self) -> String {
+        let build = if self.build.is_empty() {
+            "the checkout root"
+        } else {
+            self.build.as_str()
+        };
+        let mut parts = Vec::new();
+        if self.stdlib {
+            parts.push("the standard library".to_owned());
+        }
+        if self.libraries > 0 {
+            let noun = if self.libraries == 1 { "library" } else { "libraries" };
+            let mut libraries = format!("{} {noun}", self.libraries);
+            if !self.named.is_empty() {
+                let _ = write!(libraries, " ({})", self.named.join(", "));
+            }
+            parts.push(libraries);
+        }
+        if parts.is_empty() {
+            parts.push("no library that it names".to_owned());
+        }
+        format!("{} of {build}: {}", self.lang, parts.join(" and "))
+    }
 }
 
 /// The outcome of a check: the cases, and the line that counts the undecided sites of each rule, if there are any.
@@ -103,13 +174,17 @@ pub(crate) struct Checked {
 /// Runs the cases, prints the undecided sites and the failures, writes the report, and answers whether all passed.
 pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
     let input = RuleInput::read(PREFIX)?;
-    let cases = check_cases(&input.accio, &input.root, &input.system, &input.case, &input.facts.check_guide);
-    Ok(finish(&input.class, &cases)?)
+    let cases = check_cases(&input.accio()?, &input.system, &input.facts.check_guide);
+    Ok(finish(&suite_name(env::var(TARGET_ENV_VAR).ok()), CLASS, &cases)?)
 }
 
-/// The cases of the check of the directory `system`: `accio` is the wrapper `accio.cmd`, and `root` the checkout. The
-/// line of the undecided sites goes to the standard output.
-pub(crate) fn check_cases(accio: &Path, root: &Path, system: &Path, case: &str, guide: &str) -> Vec<Case> {
+/// The suite of the report: the label of the test target, or [`CLASS`] when Bazel names no target.
+pub(crate) fn suite_name(target: Option<String>) -> String {
+    target.filter(|target| !target.is_empty()).unwrap_or_else(|| CLASS.to_owned())
+}
+
+/// The cases of the check of the directory `system`. The line of the undecided sites goes to the standard output.
+pub(crate) fn check_cases(accio: &Accio, system: &Path, guide: &str) -> Vec<Case> {
     let args = [
         "check".to_owned(),
         "--scope".to_owned(),
@@ -119,9 +194,9 @@ pub(crate) fn check_cases(accio: &Path, root: &Path, system: &Path, case: &str, 
         "--format".to_owned(),
         "json".to_owned(),
     ];
-    let checked = match accio::ask(accio, root, &args, &[FAILED_CHECK_EXIT]) {
-        Ok(json) => cases_of(&json, case, guide),
-        Err(error) => return vec![failed_case(case, error.to_string())],
+    let checked = match accio.ask(&args, &[FAILED_CHECK_EXIT, NO_VERDICT_EXIT]) {
+        Ok(json) => cases_of(&json, guide),
+        Err(error) => return vec![failed_case(ANSWER_CASE, error.to_string())],
     };
     if let Some(undecided) = checked.undecided {
         println!("{undecided}\n");
@@ -129,21 +204,24 @@ pub(crate) fn check_cases(accio: &Path, root: &Path, system: &Path, case: &str, 
     checked.cases
 }
 
-/// The cases of an answer of `accio check --format json`. The case `case` fails as [`answer_failure`] says. Each file
-/// and rule with violations is a failed case named `<path> <rule>`, which lists each violation with its line. Each file
-/// with marker faults is a failed case named `<path> marker-fault`.
-pub(crate) fn cases_of(json: &str, case: &str, guide: &str) -> Checked {
+/// The cases of an answer of `accio check --format json`. The case [`ANSWER_CASE`] fails as [`answer_failure`] says.
+/// Each file and rule with violations is a failed case named `<path> <rule>`, which lists each violation with its line.
+/// Each file with marker faults is a failed case named `<path> marker-fault`.
+pub(crate) fn cases_of(json: &str, guide: &str) -> Checked {
     let answer: Answer = match serde_json::from_str(json) {
         Ok(answer) => answer,
         Err(error) => {
             return Checked {
-                cases: vec![failed_case(case, format!("accio check printed no answer ({error}):\n{json}"))],
+                cases: vec![failed_case(
+                    ANSWER_CASE,
+                    format!("accio check printed no answer ({error}):\n{json}"),
+                )],
                 undecided: None,
             };
         }
     };
     let mut cases = vec![Case {
-        name: case.to_owned(),
+        name: ANSWER_CASE.to_owned(),
         failure: answer_failure(&answer),
     }];
     let messages: BTreeMap<&str, &str> = answer.rules.iter().map(|rule| (rule.id.as_str(), rule.message.as_str())).collect();
@@ -185,8 +263,8 @@ pub(crate) fn cases_of(json: &str, case: &str, guide: &str) -> Checked {
 /// The case fails when accio has no answer, or the answer is not complete for a reason other than the limit. It also
 /// fails when the coverage of the index is not full: a project index that is not ready, or libraries that are not
 /// loaded. Without the libraries, the type index cannot decide a call into a library, so a violation becomes an
-/// undecided site and fails no case. An answer that fails the check and lists no violation and no marker fault fails
-/// too.
+/// undecided site and fails no case. The failure then names each library tier that the index lacks. An answer that
+/// fails the check for no other reason and lists no violation and no marker fault fails too.
 fn answer_failure(answer: &Answer) -> Option<String> {
     let note = answer.note.as_deref().unwrap_or_default();
     if answer.available == Some(false) {
@@ -213,9 +291,13 @@ fn answer_failure(answer: &Answer) -> Option<String> {
                     coverage.libraries
                 ));
             }
+            if !coverage.missing.is_empty() {
+                let tiers: Vec<String> = coverage.missing.iter().map(MissingTier::describe).collect();
+                reasons.push(format!("The accio index lacks the library tier of {}.", tiers.join("; ")));
+            }
         }
     }
-    if answer.passed == Some(false) && answer.hits.is_empty() && answer.marker_faults.is_empty() {
+    if reasons.is_empty() && answer.passed == Some(false) && answer.hits.is_empty() && answer.marker_faults.is_empty() {
         reasons.push(format!("accio check failed and lists no violation and no marker fault: {note}"));
     }
     (!reasons.is_empty()).then(|| reasons.join("\n"))

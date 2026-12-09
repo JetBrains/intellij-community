@@ -2,19 +2,39 @@
 
 //! The input of an accio test, and a query of `community/tools/accio.cmd` in the checkout, which the accio checks of the
 //! runner share.
+//!
+//! A query reads one of two indexes, see [`IndexSource`]. By default it reads the index home of the user, and a query
+//! without an answer builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, it reads the index that
+//! `code-gates.cmd <system> --index` built before, see the `index` module, and it never builds an index.
 
 use crate::facts::Facts;
 use crate::{env_var, resolve, root_of, rule_facts, wrapper_command};
 use runfiles::Runfiles;
+use std::env;
 use std::error::Error;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::process::{Command, Output};
+
+/// The variable that selects the index of a query, see [`IndexSource::parse`].
+pub(crate) const GATE_INDEX_ENV_VAR: &str = "ACCIO_GATE_INDEX";
+
+/// The value of [`GATE_INDEX_ENV_VAR`] that selects [`IndexSource::Prebuilt`].
+const PREBUILT: &str = "prebuilt";
+
+/// The variable of accio that names the directories of a partial index, see `accio index --help`.
+const CLOSURE_ENV_VAR: &str = "ACCIO_CLOSURE";
+
+/// The variable of accio that stops a query from a build, a wait for a build, or a refresh of the index.
+const NO_BUILD_ENV_VAR: &str = "ACCIO_NO_BUILD";
+
+/// The exit code of a query without a usable index. The answer is on the standard output: `available` is false, and
+/// `note` gives the reason.
+const NO_INDEX_EXIT: i32 = 3;
 
 /// The input that the rule of an accio test gives in its variables. Each variable is the prefix of the rule and a
 /// suffix: `ACCIO`, the runfiles path of `community/tools/accio.cmd`; `ANCHOR` and `ANCHOR_PATH`, the runfiles path of
-/// the anchor file and its path inside its repository; `FACTS`, the runfiles path of the facts file; `CLASS` and
-/// `CASE`, the class name and the name of the case of the answer.
+/// the anchor file and its path inside its repository; `FACTS`, the runfiles path of the facts file.
 pub(crate) struct RuleInput {
     /// The wrapper `accio.cmd` of the checkout.
     pub(crate) accio: PathBuf,
@@ -23,8 +43,6 @@ pub(crate) struct RuleInput {
     /// The directory of the anchor file, which is the directory of the system.
     pub(crate) system: PathBuf,
     pub(crate) facts: Facts,
-    pub(crate) class: String,
-    pub(crate) case: String,
 }
 
 impl RuleInput {
@@ -40,33 +58,112 @@ impl RuleInput {
         Ok(Self {
             accio,
             facts: rule_facts(&runfiles, &format!("{prefix}FACTS"))?,
-            class: variable("CLASS")?,
-            case: variable("CASE")?,
             root,
             system,
         })
     }
+
+    /// The accio of the checkout of the test, with the index that [`GATE_INDEX_ENV_VAR`] selects.
+    pub(crate) fn accio(&self) -> Result<Accio, Box<dyn Error>> {
+        let index = IndexSource::parse(env::var(GATE_INDEX_ENV_VAR).ok().as_deref()).map_err(io::Error::other)?;
+        Ok(Accio {
+            wrapper: self.accio.clone(),
+            root: self.root.clone(),
+            index,
+            closure: self.facts.index.closure.clone(),
+        })
+    }
 }
 
-/// Runs the query `args` of the wrapper `accio` in `root` and answers its standard output. An exit code of `answered`
-/// gives an answer, and 0 always does. A query without an answer, such as one without an index, builds the index and
-/// runs again.
-pub(crate) fn ask(accio: &Path, root: &Path, args: &[String], answered: &[i32]) -> Result<String, Box<dyn Error>> {
-    let query = args.first().map_or("accio", String::as_str);
-    let gives_answer = |output: &Output| output.status.success() || output.status.code().is_some_and(|code| answered.contains(&code));
-    let first = wrapper_command(accio, root).args(args).output()?;
-    if gives_answer(&first) {
-        return Ok(String::from_utf8(first.stdout)?);
+/// The index that a query reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum IndexSource {
+    /// The index of the checkout in the index home of the user. A query without an answer builds the index and asks
+    /// again.
+    Shared,
+    /// The index that `code-gates.cmd <system> --index` built in `ACCIO_HOME`, with the closure of the facts. A query
+    /// never builds, waits for or refreshes an index, and an answer without an index is an answer.
+    Prebuilt,
+}
+
+impl IndexSource {
+    /// The index that the value of [`GATE_INDEX_ENV_VAR`] selects: [`Self::Prebuilt`] for `prebuilt`, and
+    /// [`Self::Shared`] without a value.
+    pub(crate) fn parse(value: Option<&str>) -> Result<Self, String> {
+        match value {
+            None | Some("") => Ok(Self::Shared),
+            Some(PREBUILT) => Ok(Self::Prebuilt),
+            Some(other) => Err(format!("{GATE_INDEX_ENV_VAR} is {other}, and only {PREBUILT} or no value is known")),
+        }
     }
-    let index = wrapper_command(accio, root).arg("index").output()?;
-    if !index.status.success() {
-        return Err(failed("accio index", &index).into());
+}
+
+/// The wrapper `accio.cmd` of a checkout, and the index that its queries read.
+pub(crate) struct Accio {
+    pub(crate) wrapper: PathBuf,
+    /// The checkout root, where each command runs.
+    pub(crate) root: PathBuf,
+    pub(crate) index: IndexSource,
+    /// The closure of the prebuilt index, see `IndexFacts::closure`.
+    pub(crate) closure: String,
+}
+
+impl Accio {
+    /// The accio of the checkout `root` with the index home of the user.
+    pub(crate) fn shared(wrapper: &Path, root: &Path) -> Self {
+        Self {
+            wrapper: wrapper.to_path_buf(),
+            root: root.to_path_buf(),
+            index: IndexSource::Shared,
+            closure: String::new(),
+        }
     }
-    let second = wrapper_command(accio, root).args(args).output()?;
-    if !gives_answer(&second) {
-        return Err(failed(&format!("accio {query}"), &second).into());
+
+    /// A command of the wrapper, without arguments. A command of the prebuilt index names its closure, or no closure
+    /// for the index of the whole checkout, and it builds nothing unless it is `accio index`. The command keeps every
+    /// other variable of the process: accio opens an index with the library environment of its process, such as
+    /// `CARGO_HOME` and `RUST_SRC_PATH`, so a query must see the environment that built the index.
+    pub(crate) fn command(&self) -> Command {
+        let mut command = wrapper_command(&self.wrapper, &self.root);
+        if self.index == IndexSource::Prebuilt {
+            command.env(NO_BUILD_ENV_VAR, "1");
+            if self.closure.is_empty() {
+                command.env_remove(CLOSURE_ENV_VAR);
+            } else {
+                command.env(CLOSURE_ENV_VAR, &self.closure);
+            }
+        }
+        command
     }
-    Ok(String::from_utf8(second.stdout)?)
+
+    /// Runs the query `args` and answers its standard output. An exit code of `answered` gives an answer, and 0 always
+    /// does. With the shared index, a query without an answer builds the index and runs again. With the prebuilt
+    /// index, the answer of a query without an index is an answer too, and a query runs once.
+    pub(crate) fn ask(&self, args: &[String], answered: &[i32]) -> Result<String, Box<dyn Error>> {
+        let query = args.first().map_or("accio", String::as_str);
+        let gives_answer = |output: &Output| {
+            let code = output.status.code();
+            output.status.success()
+                || code.is_some_and(|code| answered.contains(&code))
+                || (self.index == IndexSource::Prebuilt && code == Some(NO_INDEX_EXIT))
+        };
+        let first = self.command().args(args).output()?;
+        if gives_answer(&first) {
+            return Ok(String::from_utf8(first.stdout)?);
+        }
+        if self.index == IndexSource::Prebuilt {
+            return Err(failed(&format!("accio {query}"), &first).into());
+        }
+        let index = self.command().arg("index").output()?;
+        if !index.status.success() {
+            return Err(failed("accio index", &index).into());
+        }
+        let second = self.command().args(args).output()?;
+        if !gives_answer(&second) {
+            return Err(failed(&format!("accio {query}"), &second).into());
+        }
+        Ok(String::from_utf8(second.stdout)?)
+    }
 }
 
 fn failed(what: &str, output: &Output) -> io::Error {
@@ -77,3 +174,6 @@ fn failed(what: &str, output: &Output) -> io::Error {
         String::from_utf8_lossy(&output.stderr)
     ))
 }
+
+#[cfg(test)]
+mod tests;

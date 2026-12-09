@@ -6,7 +6,7 @@
 //!
 //! ```json
 //! {"guide": "See …", "unusedGuide": "See …", "unusedScopes": [".", "!**/generated/**"], "unusedLanguages": ["kotlin"],
-//!  "checkGuide": "See …"}
+//!  "checkGuide": "See …", "index": {"closure": "plugins/air/"}}
 //! ```
 
 use serde::Deserialize;
@@ -33,6 +33,19 @@ pub(crate) struct Facts {
     pub(crate) unused_languages: Vec<String>,
     /// One sentence that a failure of the accio check prints, such as the guide to the rules of `.accio/rules.toml`.
     pub(crate) check_guide: String,
+    /// The accio index that CI builds for the system, see the `index` module.
+    pub(crate) index: IndexFacts,
+}
+
+/// The accio index of a system on CI: `code-gates.cmd <system> --index` builds it, and a test with
+/// `ACCIO_GATE_INDEX=prebuilt` reads it.
+#[derive(Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct IndexFacts {
+    /// The value of `ACCIO_CLOSURE`: the directories of the index, relative to the checkout root and separated by a
+    /// comma, such as `plugins/air/`. accio then indexes those directories, the modules that they compile against and
+    /// the modules that use them. Empty: the index of the whole checkout.
+    pub(crate) closure: String,
 }
 
 impl Default for Facts {
@@ -43,6 +56,7 @@ impl Default for Facts {
             unused_scopes: vec![".".to_owned()],
             unused_languages: Vec::new(),
             check_guide: String::new(),
+            index: IndexFacts::default(),
         }
     }
 }

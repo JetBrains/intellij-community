@@ -1,13 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use super::{LIMIT, cases_of};
+use super::{ANSWER_CASE as CASE, CLASS, LIMIT, cases_of, suite_name};
 use crate::tests::{failed, pairs, passed};
-
-const CASE: &str = "everyRuleIsCheckedOnAFullIndex";
 const GUIDE: &str = "See the guide.";
 
 fn cases(json: &str) -> Vec<(String, Option<String>)> {
-    pairs(cases_of(json, CASE, GUIDE).cases)
+    pairs(cases_of(json, GUIDE).cases)
 }
 
 /// An answer of a full index: the fields of the object `fields` replace those of a passed check with no site.
@@ -25,7 +23,7 @@ fn answer(fields: &str) -> String {
 
 #[test]
 fn a_passed_check_on_a_full_index_passes_its_one_case() {
-    let checked = cases_of(&answer(""), CASE, GUIDE);
+    let checked = cases_of(&answer(""), GUIDE);
     assert!(checked.undecided.is_none());
     assert_eq!(pairs(checked.cases), [passed(CASE)]);
 }
@@ -111,7 +109,7 @@ fn an_answer_that_is_not_complete_fails_unless_the_limit_cut_it() {
         )]
     );
     let cut = answer(&format!(r#""complete": false, "undecided": {}"#, LIMIT + 1));
-    assert_eq!(cases_of(&cut, CASE, GUIDE).cases[0].failure, None);
+    assert_eq!(cases_of(&cut, GUIDE).cases[0].failure, None);
 }
 
 #[test]
@@ -145,10 +143,49 @@ fn the_undecided_sites_are_counted_per_rule_and_fail_no_case() {
         {"id": "value-get", "message": "m", "undecided": 5},
         {"id": "mutex-lock", "message": "m", "undecided": 2}
     ], "complete": true, "coverage": {"project": "ready", "libraries": "loaded"}}"#;
-    let checked = cases_of(json, CASE, GUIDE);
+    let checked = cases_of(json, GUIDE);
     assert_eq!(
         checked.undecided.as_deref(),
         Some("accio check did not decide 7 sites, and they fail no case: value-get 5, mutex-lock 2")
     );
     assert!(checked.cases.iter().all(|case| case.failure.is_none()));
+}
+
+/// The answer of exit code 5: no violation, but no verdict, because the index lacks the library tier of a build.
+#[test]
+fn an_answer_without_a_verdict_names_each_library_tier_that_the_index_lacks() {
+    let json = answer(
+        r#""passed": false, "complete": false,
+        "note": "incomplete, no verdict (exit code 5): a typed rule's site that leads into a missing library is undecided",
+        "coverage": {"project": "ready", "libraries": "partial", "missing": [
+            {"lang": "rust", "build": "", "stdlib": true, "libraries": 1, "named": ["itoa-1.0.15"]},
+            {"lang": "rust", "build": "plugins/air/native", "libraries": 3, "named": ["a-1.0", "b-2.0"]}
+        ]}"#,
+    );
+    assert_eq!(
+        cases(&json),
+        [failed(
+            CASE,
+            "The answer of accio check is not complete: incomplete, no verdict (exit code 5): a typed rule's site that leads \
+             into a missing library is undecided\n\
+             The libraries of the accio index are partial, not loaded, so a call into a library is an undecided site, not a \
+             violation.\n\
+             The accio index lacks the library tier of rust of the checkout root: the standard library and 1 library \
+             (itoa-1.0.15); rust of plugins/air/native: 3 libraries (a-1.0, b-2.0)."
+        )]
+    );
+}
+
+/// The report has the form of a Rust test: the suite is the label of the target, and the class is the same for each
+/// case.
+#[test]
+fn the_suite_is_the_label_of_the_target() {
+    assert_eq!(CLASS, "code_rules");
+    assert_eq!(CASE, "answer_is_complete");
+    assert_eq!(
+        suite_name(Some("//plugins/air:air-code-rules_test".to_owned())),
+        "//plugins/air:air-code-rules_test"
+    );
+    assert_eq!(suite_name(None), CLASS);
+    assert_eq!(suite_name(Some(String::new())), CLASS);
 }

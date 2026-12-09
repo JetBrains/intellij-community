@@ -1,14 +1,16 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 //! The command line of the runner, which `community/tools/code-gates.cmd` starts:
-//! `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check]`. `<system>` is the directory of a
-//! `.jscpd.json`, relative to the checkout root.
+//! `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check | --index]`. `<system>` is the directory
+//! of a `.jscpd.json`, relative to the checkout root.
 //!
 //! The command runs the same cases as the Bazel tests, with no Bazel: the copy-paste check by default, the unused check
 //! with `--unused`, and the accio check with `--check`. `--changed` limits the copy-paste check to the change of the
 //! checkout, see the `change` module: a clone fails it only when a line of the change is in one of its places. So the
 //! check of a change stays green when only the clones of other work are in the checkout. `--base` names the commit that
-//! the change starts from. It always reads the checkout. It starts jscpd through
+//! the change starts from. The accio checks read the index that `ACCIO_GATE_INDEX` selects, as the tests do, see the
+//! `accio` module. `--index` runs no check: it builds the accio index of the system for CI and prints its measures, see
+//! the `index` module. It always reads the checkout. It starts jscpd through
 //! `jscpd.cmd` and accio through `accio.cmd`, so neither tool needs Bazel once its path is in the cache of the user. It prints the failure of each
 //! case, as the test does, and writes no JUnit report. The exit code is 0 when every case passes, 1 when a case fails,
 //! and [`INFRA_EXIT`] when the command could not run.
@@ -16,9 +18,11 @@
 //! The wrapper sets `BUILD_WORKSPACE_DIRECTORY` to the checkout root, as `bt.cmd` does: the path of the binary is in a
 //! cache and says nothing about the checkout.
 
+use crate::accio::{Accio, GATE_INDEX_ENV_VAR, IndexSource};
 use crate::change::Change;
 use crate::check::check_cases;
 use crate::facts::Facts;
+use crate::index;
 use crate::unused::unused_cases;
 use crate::{Case, CaseNames, Scan, copy_paste_cases, finish, wrapper_command};
 use std::env;
@@ -42,10 +46,9 @@ const CLONE_CASE: &str = "noCopyPasteClone";
 const MARKER_CASE: &str = "everyCloneMarkerStatesItsReasonAndEnds";
 const TEST_FILE_CASE: &str = "everyRustTestFileHasAtMost1000Lines";
 const UNUSED_CASE: &str = "noUnusedDeclaration";
-const CHECK_CASE: &str = "everyRuleIsCheckedOnAFullIndex";
 
 const USAGE: &str = "usage: code-gates.cmd <directory of a .jscpd.json, relative to the checkout root> \
-                     [--changed [--base <commit>] | --unused | --check]";
+                     [--changed [--base <commit>] | --unused | --check | --index]";
 
 /// The check that a run does.
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -58,6 +61,8 @@ pub(crate) enum Gate {
     Unused,
     /// The accio check, `--check`.
     Check,
+    /// The build of the accio index for CI, `--index`.
+    Index,
 }
 
 /// What the command line asks for.
@@ -68,8 +73,8 @@ pub(crate) struct Request {
     pub(crate) gate: Gate,
 }
 
-/// Reads the arguments: one system directory, and at most one of the flags `--changed`, `--unused` and `--check`
-/// before or after it. `--base <commit>` goes with `--changed`.
+/// Reads the arguments: one system directory, and at most one of the flags `--changed`, `--unused`, `--check` and
+/// `--index` before or after it. `--base <commit>` goes with `--changed`.
 pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
     let mut system = None;
     let mut gate = Gate::CopyPaste;
@@ -77,12 +82,13 @@ pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            flag @ ("--changed" | "--unused" | "--check") if gate != Gate::CopyPaste => {
+            flag @ ("--changed" | "--unused" | "--check" | "--index") if gate != Gate::CopyPaste => {
                 return Err(format!("one check only, got also {flag}\n{USAGE}"));
             }
             "--changed" => gate = Gate::CopyPasteOfChange { base: None },
             "--unused" => gate = Gate::Unused,
             "--check" => gate = Gate::Check,
+            "--index" => gate = Gate::Index,
             "--base" => match args.next() {
                 Some(commit) if base.is_none() && !commit.starts_with('-') => base = Some(commit.clone()),
                 _ => return Err(format!("--base takes one commit\n{USAGE}")),
@@ -118,18 +124,27 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
     }
     let facts = Facts::of_system(&system)?;
     let tools = tools_dir(&root);
-    let accio = tools.join("accio.cmd");
+    let wrapper = tools.join("accio.cmd");
     let jscpd = tools.join("jscpd.cmd");
+    let accio = || -> Result<Accio, Box<dyn Error>> {
+        let index = IndexSource::parse(env::var(GATE_INDEX_ENV_VAR).ok().as_deref()).map_err(io::Error::other)?;
+        Ok(Accio {
+            index,
+            closure: facts.index.closure.clone(),
+            ..Accio::shared(&wrapper, &root)
+        })
+    };
     let cases = match &request.gate {
         Gate::CopyPaste => copy_paste(&jscpd, &root, &config_file, &facts.guide, None)?,
         Gate::CopyPasteOfChange { base } => {
             let change = Change::of_checkout(&root, &request.system, base.as_deref())?;
             copy_paste(&jscpd, &root, &config_file, &facts.guide, Some(&change))?
         }
-        Gate::Unused => unused_cases(&accio, &root, &system, &facts, UNUSED_CASE),
-        Gate::Check => check_cases(&accio, &root, &system, CHECK_CASE, &facts.check_guide),
+        Gate::Unused => unused_cases(&accio()?, &system, &facts, UNUSED_CASE),
+        Gate::Check => check_cases(&accio()?, &system, &facts.check_guide),
+        Gate::Index => return index::run(&wrapper, &root, &request.system, &facts),
     };
-    let passed = finish(&request.system, &cases)?;
+    let passed = finish(&request.system, &request.system, &cases)?;
     if passed {
         println!("{}: {} checks passed", request.system, cases.len());
     }

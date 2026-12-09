@@ -52,7 +52,23 @@ a.rs:1-5 ~ b.rs:2-6</failure>
   </testsuite>
 </testsuites>
 "#;
-    assert_eq!(junit_report("a.B", &cases), expected);
+    assert_eq!(junit_report("a.B", "a.B", &cases), expected);
+}
+
+#[test]
+fn the_report_can_name_the_suite_apart_from_the_class() {
+    let cases = [Case {
+        name: "answer_is_complete".to_owned(),
+        failure: None,
+    }];
+    let report = junit_report("//plugins/air:air-code-rules_test", "code_rules", &cases);
+    assert!(
+        report.contains(
+            "  <testsuite name=\"//plugins/air:air-code-rules_test\" tests=\"1\" failures=\"0\">\n    \
+             <testcase classname=\"code_rules\" name=\"answer_is_complete\"/>\n"
+        ),
+        "{report}"
+    );
 }
 
 #[test]

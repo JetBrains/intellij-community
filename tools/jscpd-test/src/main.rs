@@ -19,7 +19,8 @@
 //! The same binary runs `accio_unused_test`, see the `unused` module, and `accio_check_test`, see the `check` module.
 //! The rule of each sets its own variable, `ACCIO_UNUSED_TEST_ACCIO` or `ACCIO_CHECK_TEST_ACCIO`, and the tests share
 //! the report and the resolution of the root. Without the variables of a rule, the binary runs its command line, see
-//! the `cli` module.
+//! the `cli` module. The command line also builds the accio index that CI gives to the accio tests, see the `index`
+//! module.
 
 mod accio;
 mod change;
@@ -28,6 +29,7 @@ mod cli;
 mod clones;
 mod config;
 mod facts;
+mod index;
 mod markers;
 mod test_files;
 mod unused;
@@ -144,7 +146,8 @@ fn run() -> Result<bool, Box<dyn Error>> {
         change: None,
     };
     let cases = copy_paste_cases(Command::new(jscpd), &scan, names)?;
-    Ok(finish(&env_var(CLASS_ENV_VAR)?, &cases)?)
+    let class = env_var(CLASS_ENV_VAR)?;
+    Ok(finish(&class, &class, &cases)?)
 }
 
 /// The facts of the system that the rule names in `variable`, or the defaults when the rule names no facts file.
@@ -210,15 +213,16 @@ pub(crate) fn wrapper_command(wrapper: &Path, root: &Path) -> Command {
     command
 }
 
-/// Prints the failures of `cases`, writes their report under `class`, and answers whether all of them passed.
-fn finish(class: &str, cases: &[Case]) -> io::Result<bool> {
+/// Prints the failures of `cases`, writes their report with the suite `suite` and the class `class`, and answers whether
+/// all of them passed.
+fn finish(suite: &str, class: &str, cases: &[Case]) -> io::Result<bool> {
     for case in cases {
         if let Some(failure) = &case.failure {
             println!("{}: {failure}\n", case.name);
         }
     }
     if let Some(path) = env::var_os(REPORT_ENV_VAR) {
-        fs::write(path, junit_report(class, cases))?;
+        fs::write(path, junit_report(suite, class, cases))?;
     }
     Ok(cases.iter().all(|case| case.failure.is_none()))
 }
@@ -385,15 +389,17 @@ fn env_var(name: &str) -> io::Result<String> {
     env::var(name).map_err(|error| io::Error::other(format!("the rule sets {name}: {error}")))
 }
 
-/// The JUnit report of the cases, all under one class.
-fn junit_report(class: &str, cases: &[Case]) -> String {
+/// The JUnit report of the cases: one suite named `suite`, and all cases under one class. A copy-paste test and an unused
+/// test name the suite by the class, as the JUnit test that each replaces did. The accio check names it by the label of
+/// the target, as a Rust test does.
+fn junit_report(suite: &str, class: &str, cases: &[Case]) -> String {
     let failures = cases.iter().filter(|case| case.failure.is_some()).count();
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let _ = writeln!(xml, "<testsuites tests=\"{}\" failures=\"{failures}\">", cases.len());
     let _ = writeln!(
         xml,
         "  <testsuite name=\"{}\" tests=\"{}\" failures=\"{failures}\">",
-        xml_text(class),
+        xml_text(suite),
         cases.len()
     );
     for case in cases {

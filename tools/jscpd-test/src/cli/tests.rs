@@ -20,6 +20,8 @@ fn the_system_and_the_flag_are_read_in_either_order() {
     assert_eq!(parse(&args(&["--unused", "plugins/air"])), Ok(request(Gate::Unused)));
     assert_eq!(parse(&args(&["plugins/air", "--check"])), Ok(request(Gate::Check)));
     assert_eq!(parse(&args(&["--check", "plugins/air/"])), Ok(request(Gate::Check)));
+    assert_eq!(parse(&args(&["plugins/air", "--index"])), Ok(request(Gate::Index)));
+    assert_eq!(parse(&args(&["--index", "plugins/air"])), Ok(request(Gate::Index)));
     assert_eq!(parse(&args(&["plugins/air"])), Ok(request(Gate::CopyPaste)));
 }
 
@@ -39,7 +41,7 @@ fn the_check_of_a_change_takes_an_optional_base() {
 
 #[test]
 fn a_wrong_command_line_answers_the_usage() {
-    let wrong_lines: [&[&str]; 12] = [
+    let wrong_lines: [&[&str]; 14] = [
         &[],
         &["--unused"],
         &["a", "b"],
@@ -52,6 +54,8 @@ fn a_wrong_command_line_answers_the_usage() {
         &["a", "--changed", "--base"],
         &["a", "--changed", "--base", "--check"],
         &["a", "--changed", "--base", "x", "--base", "y"],
+        &["a", "--index", "--check"],
+        &["--index"],
     ];
     for wrong in wrong_lines {
         let error = parse(&args(wrong)).expect_err("a wrong command line");

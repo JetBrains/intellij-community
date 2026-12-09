@@ -12,11 +12,12 @@
 //! resolves the link of the anchor in the runfiles to the checkout. It runs the `community/tools/accio.cmd` of that
 //! checkout, which runs the pinned accio or a newer one on the PATH. The test inherits the index home of the user, so a
 //! checkout with a ready index answers in seconds. A checkout without an index fails the first query, and the runner
-//! then builds the index and asks again.
+//! then builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, the test reads a prebuilt index instead, as
+//! the accio check does, see the `accio` module.
 
-use crate::accio::{self, RuleInput};
+use crate::accio::{Accio, RuleInput};
 use crate::facts::Facts;
-use crate::{Case, finish};
+use crate::{Case, env_var, finish};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::error::Error;
@@ -27,7 +28,8 @@ use std::path::Path;
 /// picks the runner of the test.
 pub(crate) const ACCIO_ENV_VAR: &str = "ACCIO_UNUSED_TEST_ACCIO";
 
-/// The prefix of the variables of the rule, see [`RuleInput`]. The facts file gives the guide and the scope entries.
+/// The prefix of the variables of the rule, see [`RuleInput`]. The facts file gives the guide and the scope entries. The
+/// rule also gives `CLASS` and `CASE`, the class of the cases and the name of the case of the answer.
 const PREFIX: &str = "ACCIO_UNUSED_TEST_";
 
 /// A limit above any scope of the repository, so the answer is complete.
@@ -55,16 +57,17 @@ struct Hit {
 /// Runs the case, prints its failure, writes the report, and answers whether it passed.
 pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
     let input = RuleInput::read(PREFIX)?;
-    let cases = unused_cases(&input.accio, &input.root, &input.system, &input.facts, &input.case);
-    Ok(finish(&input.class, &cases)?)
+    let class = env_var(&format!("{PREFIX}CLASS"))?;
+    let case = env_var(&format!("{PREFIX}CASE"))?;
+    let cases = unused_cases(&input.accio()?, &input.system, &input.facts, &case);
+    Ok(finish(&class, &class, &cases)?)
 }
 
-/// The cases of the unused check: `accio` is the wrapper `accio.cmd`, `root` the checkout, and `base` the directory
-/// that the scope entries of `facts` are relative to.
-pub(crate) fn unused_cases(accio: &Path, root: &Path, base: &Path, facts: &Facts, case: &str) -> Vec<Case> {
+/// The cases of the unused check: `base` is the directory that the scope entries of `facts` are relative to.
+pub(crate) fn unused_cases(accio: &Accio, base: &Path, facts: &Facts, case: &str) -> Vec<Case> {
     let mut args = scope_args(base, &facts.unused_scopes);
     args.extend(language_args(&facts.unused_languages));
-    match ask(accio, root, &args) {
+    match ask(accio, &args) {
         Ok(json) => cases_of(&json, case, &facts.unused_guide),
         Err(error) => vec![failed_case(case, error.to_string())],
     }
@@ -94,12 +97,12 @@ pub(crate) fn scope_args(base: &Path, entries: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Runs `accio unused` with `args` in `root`.
-fn ask(accio: &Path, root: &Path, args: &[String]) -> Result<String, Box<dyn Error>> {
+/// Runs `accio unused` with `args`.
+fn ask(accio: &Accio, args: &[String]) -> Result<String, Box<dyn Error>> {
     let mut unused = vec!["unused".to_owned()];
     unused.extend_from_slice(args);
     unused.extend(["--limit", LIMIT, "--format", "json"].map(str::to_owned));
-    accio::ask(accio, root, &unused, &[])
+    accio.ask(&unused, &[])
 }
 
 /// The cases of an answer of `accio unused --format json`. The case `case` fails on an answer that is not available
