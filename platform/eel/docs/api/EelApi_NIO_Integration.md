@@ -136,11 +136,16 @@ fun transferLocalContentToRemote(
 Synchronizes (transfers) local content from source to a remote environment. If the source is already non-local, no transfer is performed and the original source is returned.
 
 **Target Types**:
-- `TransferTarget.Temporary(descriptor, resyncOnEachCall = false)`: Create a temporary location in the remote environment (returns `source` immediately when `descriptor` is `LocalEelDescriptor`)
-- `TransferTarget.Explicit(descriptor, resyncOnEachCall = false) { source -> targetPath }`: Resolve the target path on `descriptor` and transfer the content to it. When the resolver returns the source path, no transfer happens. Use `EelSystemFolderUtils.createTransferTarget(descriptor, relativeDirectory, resyncOnEachCall = false)` to stage under the IDE system folder. For a local descriptor, it returns `source`.
-- `TransferTarget.Explicit(path, resyncOnEachCall = false)`: Transfer to a specific path
+- `TransferTarget.Temporary(descriptor)`: creates a temporary location in the remote environment. It returns `source` immediately when `descriptor` is `LocalEelDescriptor`.
+- `TransferTarget.Explicit(descriptor) { source -> targetPath }`: resolves the target path on `descriptor` and transfers the content to it. When the resolver returns the source path, no transfer happens.
+- `TransferTarget.Explicit(path)`: transfers to a specific path.
+- `EelSystemFolderUtils.createTransferTarget(descriptor, relativeDirectory)`: stages the content under `<system folder>/<relativeDirectory>/<file name>` of the remote IDE. For a local descriptor it returns `source`.
 
-By default (`resyncOnEachCall = false`), repeated calls within the same `EelApi` session reuse the already-transferred remote `Path` as long as it still exists. Pass `resyncOnEachCall = true` to run incremental content-hash synchronization on every call.
+**Re-synchronization**:
+
+Every target carries a `resyncOnEachCall` flag. Every form that lets you omit the flag uses `TransferTarget.DEFAULT_RESYNC_ON_EACH_CALL`, which is `true`. Each call then walks the source content and repairs the target, so a target that another process edited or deleted becomes correct again.
+
+Pass `resyncOnEachCall = false` when the transferred content never changes. Repeated calls in the same `EelApi` session then reuse the target of an earlier call while it still exists, and skip that content walk.
 
 **Example:**
 ```kotlin
@@ -158,6 +163,12 @@ val remoteJar = EelPathUtils.transferLocalContentToRemote(
 val stagedJar = EelPathUtils.transferLocalContentToRemote(
     source = localJar,
     target = EelSystemFolderUtils.createTransferTarget(dockerDescriptor, Path.of("my-tool/v1"))
+)
+
+// A JAR that never changes: reuse the staged copy instead of walking it on every call
+val stableJar = EelPathUtils.transferLocalContentToRemote(
+    source = localJar,
+    target = EelSystemFolderUtils.createTransferTarget(dockerDescriptor, Path.of("my-tool/v1"), resyncOnEachCall = false)
 )
 
 // Or transfer to a specific location

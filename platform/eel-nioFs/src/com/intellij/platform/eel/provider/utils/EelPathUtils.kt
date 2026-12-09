@@ -132,11 +132,26 @@ object EelPathUtils {
   /**
    * Represents a target location for transferring content.
    *
+   * Every target carries `resyncOnEachCall`. The forms that omit it use [TransferTarget.DEFAULT_RESYNC_ON_EACH_CALL],
+   * so no form chooses its own default.
+   *
    * Implementations:
    * - [TransferTarget.Explicit]: A target defined by an explicit [Path].
    * - [TransferTarget.Temporary]: A target that is generated as a temporary location based on an [EelDescriptor].
    */
   sealed interface TransferTarget {
+    companion object {
+      /**
+       * The value of `resyncOnEachCall` in every form that lets the caller omit it.
+       *
+       * `true` re-synchronizes content into the same target path on every call. Re-synchronization is the default,
+       * because a transferred copy can be edited or deleted while the `EelApi` session lives, and a re-synchronized
+       * target repairs it. A caller that transfers content which never changes passes `false` to skip the per-call
+       * content walk. Change this value only together with every caller that omits the flag.
+       */
+      const val DEFAULT_RESYNC_ON_EACH_CALL: Boolean = true
+    }
+
     /**
      * Represents an explicit target for content transfer.
      *
@@ -146,7 +161,8 @@ object EelPathUtils {
      * are created automatically before transferring.
      *
      * @property descriptor The target [EelDescriptor].
-     * @property resyncOnEachCall Whether to re-synchronize content on every call within the same session (default is `false`).
+     * @property resyncOnEachCall Whether to re-synchronize content on every call within the same session.
+     * The forms that omit it use [DEFAULT_RESYNC_ON_EACH_CALL].
      * @property pathResolver Resolves the target [Path] on [descriptor] for the given local source [Path].
      */
     class Explicit(
@@ -154,14 +170,14 @@ object EelPathUtils {
       val resyncOnEachCall: Boolean,
       val pathResolver: (source: Path) -> Path,
     ) : TransferTarget {
-      constructor(descriptor: EelDescriptor, pathResolver: (source: Path) -> Path) : this(descriptor, false, pathResolver)
+      constructor(descriptor: EelDescriptor, pathResolver: (source: Path) -> Path) : this(descriptor, DEFAULT_RESYNC_ON_EACH_CALL, pathResolver)
 
       /**
        * @param path The explicit [Path] where the content should be transferred.
-       * @param resyncOnEachCall Whether to re-synchronize content on every call within the same session (default is `false`).
+       * @param resyncOnEachCall Whether to re-synchronize content on every call within the same session.
        */
       constructor(path: Path, resyncOnEachCall: Boolean) : this(path.getEelDescriptor(), resyncOnEachCall, { path })
-      constructor(path: Path) : this(path, false)
+      constructor(path: Path) : this(path, DEFAULT_RESYNC_ON_EACH_CALL)
     }
 
     /**
@@ -171,13 +187,14 @@ object EelPathUtils {
      * in the remote environment using the descriptor information.
      *
      * @property descriptor The [EelDescriptor] to be used for creating a temporary target.
-     * @property resyncOnEachCall Whether to re-synchronize content on every call within the same session (default is `false`).
+     * @property resyncOnEachCall Whether to re-synchronize content on every call within the same session.
+     * The forms that omit it use [DEFAULT_RESYNC_ON_EACH_CALL].
      */
     class Temporary(
       val descriptor: EelDescriptor,
       val resyncOnEachCall: Boolean,
     ) : TransferTarget {
-      constructor(descriptor: EelDescriptor) : this(descriptor, false)
+      constructor(descriptor: EelDescriptor) : this(descriptor, DEFAULT_RESYNC_ON_EACH_CALL)
     }
   }
 
@@ -209,6 +226,9 @@ object EelPathUtils {
    * - If [target] is [TransferTarget.Temporary], a temporary location is created in the remote environment.
    * - If [target] is [TransferTarget.Explicit], [TransferTarget.Explicit.pathResolver] resolves the target [Path] on the descriptor.
    *   The content is transferred unless the resolved path is the [source] itself.
+   *
+   * A target re-synchronizes its content on every call, unless it was built with `resyncOnEachCall = false`.
+   * Such a target reuses the copy of an earlier call in the same [EelApi] session, while that copy still exists.
    *
    * The file attributes are managed according to [fileAttributesStrategy].
    *

@@ -113,6 +113,10 @@ f:com.intellij.platform.eel.provider.EelPathDescriptorKt
 - sf:transferLocalContentToRemote(java.nio.file.Path,com.intellij.platform.eel.provider.utils.EelPathUtils$TransferTarget,com.intellij.platform.eel.provider.utils.EelFileTransferAttributesStrategy):java.nio.file.Path
 - bs:transferLocalContentToRemote$default(java.nio.file.Path,com.intellij.platform.eel.provider.utils.EelPathUtils$TransferTarget,com.intellij.platform.eel.provider.utils.EelFileTransferAttributesStrategy,I,java.lang.Object):java.nio.file.Path
 *:com.intellij.platform.eel.provider.utils.EelPathUtils$TransferTarget
+- *sf:Companion:com.intellij.platform.eel.provider.utils.EelPathUtils$TransferTarget$Companion
+- *sf:DEFAULT_RESYNC_ON_EACH_CALL:Z
+*f:com.intellij.platform.eel.provider.utils.EelPathUtils$TransferTarget$Companion
+- sf:DEFAULT_RESYNC_ON_EACH_CALL:Z
 *f:com.intellij.platform.eel.provider.utils.EelPathUtils$TransferTarget$Explicit
 - com.intellij.platform.eel.provider.utils.EelPathUtils$TransferTarget
 - <init>(com.intellij.platform.eel.EelDescriptor,kotlin.jvm.functions.Function1):V
