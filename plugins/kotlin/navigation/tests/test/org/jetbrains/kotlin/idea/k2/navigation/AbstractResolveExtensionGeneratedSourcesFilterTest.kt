@@ -6,20 +6,34 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.xml.XmlFile
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
-import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.resolve.extensions.KaResolveExtensionProvider
 import org.jetbrains.kotlin.idea.fir.extensions.KtResolveExtensionProviderForTests
 import org.jetbrains.kotlin.idea.navigation.KotlinResolveExtensionGeneratedSourcesFilter
-import org.jetbrains.kotlin.idea.resolve.AbstractReferenceResolveTest
+import org.jetbrains.kotlin.idea.resolve.ExpectedResolveData
+import org.jetbrains.kotlin.idea.resolve.KotlinReferenceResolveTester
+import org.jetbrains.kotlin.idea.resolve.checkIsReferenceTo
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import java.io.File
 
-abstract class AbstractResolveExtensionGeneratedSourcesFilterTest : AbstractReferenceResolveTest() {
+/**
+ * Runs the reference resolve tests of [KotlinReferenceResolveTester] for declarations of [KtResolveExtensionProviderForTests].
+ * The tests check that [KotlinResolveExtensionGeneratedSourcesFilter] maps each resolved element to the `data.xml` file of the test.
+ */
+abstract class AbstractResolveExtensionGeneratedSourcesFilterTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
     private lateinit var xmlFile: XmlFile
     private val filter = KotlinResolveExtensionGeneratedSourcesFilter()
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUpResolveExtension() {
         @Language("xml")
         val xmlFile = myFixture.addFileToProject("data.xml", """
             <xml>
@@ -33,21 +47,33 @@ abstract class AbstractResolveExtensionGeneratedSourcesFilterTest : AbstractRefe
         this.xmlFile = xmlFile
 
         @OptIn(KaExperimentalApi::class)
-        project.extensionArea.getExtensionPoint(KaResolveExtensionProvider.EP_NAME)
-            .registerExtension(KtResolveExtensionProviderForTests(), testRootDisposable)
+        myFixture.project.extensionArea.getExtensionPoint(KaResolveExtensionProvider.EP_NAME)
+            .registerExtension(KtResolveExtensionProviderForTests(), myFixture.testRootDisposable)
     }
 
-    @OptIn(KaAllowAnalysisOnEdt::class)
-    override fun checkResolvedTo(resolveData: ExpectedResolveData, reference: PsiReference, element: PsiElement) {
-        super.checkResolvedTo(resolveData, reference, element)
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({
+            KotlinReferenceResolveTester(myFixture, checkResolvedTo = ::checkResolvedToGeneratedSource).doTest(File(it))
+        }, javaClass, testDataFilePath)
+    }
 
-        assertTrue(filter.isGeneratedSource(element.containingFile.virtualFile, project))
-        // This method is usually called from a background thread, but we need to call it inline here
-        // from the test's thread, which is registered as the EDT.
-        val navTargets = allowAnalysisOnEdt { filter.getOriginalElements(element) }
-        assertNotEmpty(navTargets)
+    private fun checkResolvedToGeneratedSource(resolveData: ExpectedResolveData, reference: PsiReference, element: PsiElement) {
+        checkIsReferenceTo(resolveData, reference, element)
+
+        assertTrue(filter.isGeneratedSource(element.containingFile.virtualFile, myFixture.project))
+        val navTargets = filter.getOriginalElements(element)
+        assertFalse(navTargets.isEmpty())
         navTargets.forEach {
             assertSame(xmlFile, it.containingFile)
         }
+    }
+
+    private companion object {
+        val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithStdlibJdk8()
+        val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

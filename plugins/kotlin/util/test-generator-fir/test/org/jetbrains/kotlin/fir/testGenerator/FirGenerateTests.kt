@@ -261,7 +261,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("lombok/tests", category = CODE_INSIGHT) {
-        testClass<AbstractLombokReferenceResolveWithCompilerPluginWithoutIdePluginTest> {
+        testClass<AbstractLombokReferenceResolveWithCompilerPluginWithoutIdePluginTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithCompilerPluginsInSource", pattern = DIRECTORY, isRecursive = false)
         }
     }
@@ -283,48 +283,48 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("addImportAlias", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractFirReferenceResolveTest> {
+        testClass<AbstractFirReferenceResolveTest>(junit5 = Junit5Suite()) {
             model("resolve/references", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractFirReferenceResolveWithLibTest> {
+        testClass<AbstractFirReferenceResolveWithLibTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithLib", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractFirReferenceResolveWithCompiledLibTest> {
+        testClass<AbstractFirReferenceResolveWithCompiledLibTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithLib", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractFirReferenceResolveWithCrossLibTest> {
+        testClass<AbstractFirReferenceResolveWithCrossLibTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithLib", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractFirReferenceResolveWithCompilerPluginsWithLibTest> {
+        testClass<AbstractFirReferenceResolveWithCompilerPluginsWithLibTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithCompilerPluginsWithLib", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractFirReferenceResolveWithCompilerPluginsWithCompiledLibTest> {
+        testClass<AbstractFirReferenceResolveWithCompilerPluginsWithCompiledLibTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithCompilerPluginsWithLib", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractFirReferenceResolveWithCompilerPluginsWithCrossLibTest> {
+        testClass<AbstractFirReferenceResolveWithCompilerPluginsWithCrossLibTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithCompilerPluginsWithLib", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractFirReferenceResolveWithCompilerPluginsInSourceTest> {
+        testClass<AbstractFirReferenceResolveWithCompilerPluginsInSourceTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceWithCompilerPluginsInSource", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractReferenceResolveInLibrarySourcesFirTest> {
+        testClass<AbstractReferenceResolveInLibrarySourcesFirTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceInLib", isRecursive = false)
         }
 
-        testClass<AbstractFirReferenceResolveInJavaTest> {
+        testClass<AbstractFirReferenceResolveInJavaTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceInJava/binaryAndSource", pattern = JAVA)
             model("resolve/referenceInJava/sourceOnly", pattern = JAVA)
         }
 
-        testClass<AbstractFirReferenceToCompiledKotlinResolveInJavaTest> {
+        testClass<AbstractFirReferenceToCompiledKotlinResolveInJavaTest>(junit5 = Junit5Suite()) {
             model("resolve/referenceInJava/binaryAndSource", pattern = JAVA)
         }
 
@@ -773,10 +773,10 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests") {
-        testClass<AbstractK2ReferenceResolveWithResolveExtensionTest> {
+        testClass<AbstractK2ReferenceResolveWithResolveExtensionTest>(junit5 = Junit5Suite()) {
             model("extensions/references", pattern = KT_WITHOUT_DOTS)
         }
-        testClass<AbstractAdditionalKDocResolutionProviderTest> {
+        testClass<AbstractAdditionalKDocResolutionProviderTest>(junit5 = Junit5Suite()) {
             model("resolve/additionalKDocReference", pattern = KT_WITHOUT_DOTS)
         }
     }

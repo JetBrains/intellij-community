@@ -7,10 +7,23 @@ import org.jetbrains.kotlin.analysis.api.KaSpiExtensionPoint
 import org.jetbrains.kotlin.analysis.api.symbols.KaAdditionalKDocResolutionProvider
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
+import org.jetbrains.kotlin.idea.resolve.KotlinReferenceResolveTester
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtElement
+import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import java.io.File
 
-abstract class AbstractAdditionalKDocResolutionProviderTest : AbstractFirReferenceResolveTest() {
+/**
+ * Runs the reference resolve tests of [KotlinReferenceResolveTester] for KDoc references with a test [KaAdditionalKDocResolutionProvider].
+ */
+abstract class AbstractAdditionalKDocResolutionProviderTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = FIR_REFERENCE_RESOLVE_PROJECT_DESCRIPTOR)
+
     private object AdditionalKDocResolutionProviderForTest: KaAdditionalKDocResolutionProvider {
         /**
          * This function returns symbols whose name is the same as `fqName.shortName().asString()` among declarations
@@ -31,9 +44,26 @@ abstract class AbstractAdditionalKDocResolutionProviderTest : AbstractFirReferen
         }
     }
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun registerKDocResolutionProvider() {
         ApplicationManager.getApplication().extensionArea.getExtensionPoint<KaAdditionalKDocResolutionProvider>("org.jetbrains.kotlin.kaAdditionalKDocResolutionProvider")
-            .registerExtension(AdditionalKDocResolutionProviderForTest, testRootDisposable)
+            .registerExtension(AdditionalKDocResolutionProviderForTest, myFixture.testRootDisposable)
+    }
+
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ KotlinReferenceResolveTester(myFixture).doTest(File(it)) }, javaClass, testDataFilePath)
+    }
+
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
+    }
+
+    private companion object {
+        val projectFixture = kotlinProjectFixture(FIR_REFERENCE_RESOLVE_PROJECT_DESCRIPTOR)
     }
 }

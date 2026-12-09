@@ -63,6 +63,8 @@ jvm_library(
         "//plugins/kotlin/base/project-structure",
         "//plugins/kotlin/intellij.kotlin.base.test:base-test_test_lib",
         "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

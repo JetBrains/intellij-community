@@ -1,4 +1,4 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.navigation
 
 import com.intellij.openapi.vfs.JarFileSystem
@@ -8,13 +8,13 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.endOffset
 import com.intellij.psi.util.startOffset
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.common.runAll
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibrarySourceModule
 import org.jetbrains.kotlin.idea.base.projectStructure.getKaModule
-import org.jetbrains.kotlin.idea.resolve.AbstractReferenceResolveTest
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.resolve.KotlinReferenceResolveTester
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -23,35 +23,52 @@ import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getPrevSiblingIgnoringWhitespace
 import org.jetbrains.kotlin.test.util.invalidateCaches
 import org.jetbrains.kotlin.test.util.renderAsGotoImplementation
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertTrue
+import java.io.File
 
-abstract class AbstractKotlinNavigationToLibrarySourceTest : AbstractReferenceResolveTest() {
+/**
+ * Runs the reference resolve tests of [KotlinReferenceResolveTester] for references to the Kotlin standard library.
+ * Each reference must resolve to an element of a library source module, see [renderNavigationElement].
+ */
+abstract class AbstractKotlinNavigationToLibrarySourceTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    override fun getProjectDescriptor(): KotlinLightProjectDescriptor =
-        KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({
+            KotlinReferenceResolveTester(
+                myFixture,
+                render = ::renderNavigationElement,
+                replacePlaceholders = false,
+                performAdditionalResolveChecks = ::checkResolvedToLibrarySource,
+            ).doTest(File(it))
+        }, javaClass, testDataFilePath)
+    }
 
-    override fun performAdditionalResolveChecks(results: List<PsiElement>) {
+    private fun checkResolvedToLibrarySource(results: List<PsiElement>) {
         for (result in results) {
             val navigationElement = result.navigationElement
-            val module = navigationElement.getKaModule(project, useSiteModule = null)
-            UsefulTestCase.assertTrue(
+            val module = navigationElement.getKaModule(myFixture.project, useSiteModule = null)
+            assertTrue(
+                module is KaLibrarySourceModule,
                 "reference should be resolved to the psi element from ${KaLibrarySourceModule::class} but was resolved to ${module::class}",
-                module is KaLibrarySourceModule
             )
         }
     }
 
-    override val replacePlaceholders: Boolean = false
-
-    override fun render(element: PsiElement): String = renderNavigationElement(element)
-
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
     }
 
     companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+
         fun KtNamedDeclaration.signatureText(): String {
             val firstElement = children.firstOrNull { it !is PsiComment && it !is PsiWhiteSpace } ?: return nameAsSafeName.asString()
             val endOffset = when (this) {

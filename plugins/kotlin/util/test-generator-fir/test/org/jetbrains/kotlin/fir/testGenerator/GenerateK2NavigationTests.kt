@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.idea.k2.navigation.AbstractKotlinNavigationToLibrary
 import org.jetbrains.kotlin.idea.k2.navigation.AbstractMultiModuleNavigationTest
 import org.jetbrains.kotlin.idea.k2.navigation.AbstractResolveExtensionGeneratedSourcesFilterTest
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.NAVIGATION
+import org.jetbrains.kotlin.testGenerator.model.Junit5Suite
 import org.jetbrains.kotlin.testGenerator.model.MutableTWorkspace
 import org.jetbrains.kotlin.testGenerator.model.Patterns.DIRECTORY
 import org.jetbrains.kotlin.testGenerator.model.model
@@ -14,15 +15,15 @@ import org.jetbrains.kotlin.testGenerator.model.testGroup
 
 internal fun MutableTWorkspace.generateK2NavigationTests() {
     testGroup("navigation/tests", category = NAVIGATION, testDataPath = "testData") {
-        testClass<AbstractKotlinNavigationToLibrarySourceTest> {
+        testClass<AbstractKotlinNavigationToLibrarySourceTest>(junit5 = Junit5Suite()) {
             model("navigationToLibrarySourcePolicy")
         }
 
-        testClass<AbstractResolveExtensionGeneratedSourcesFilterTest> {
+        testClass<AbstractResolveExtensionGeneratedSourcesFilterTest>(junit5 = Junit5Suite()) {
             model("resolveExtensionGeneratedSourcesFilter")
         }
 
-        testClass<AbstractKotlinMultifileNavigationTest> {
+        testClass<AbstractKotlinMultifileNavigationTest>(junit5 = Junit5Suite()) {
             model("multifile", pattern = DIRECTORY, isRecursive = false)
         }
 

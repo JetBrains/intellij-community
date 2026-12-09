@@ -8,9 +8,9 @@ import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.KotlinTestHelpers
 import org.jetbrains.kotlin.idea.k2.navigation.AbstractKotlinNavigationToLibrarySourceTest.Companion.renderNavigationElement
 import org.jetbrains.kotlin.idea.multiplatform.setupMppProjectFromDirStructure
-import org.jetbrains.kotlin.idea.resolve.AbstractReferenceResolveTest
-import org.jetbrains.kotlin.idea.resolve.AbstractReferenceResolveTest.Companion.checkReferenceResolve
-import org.jetbrains.kotlin.idea.resolve.AbstractReferenceResolveTest.Companion.readResolveData
+import org.jetbrains.kotlin.idea.resolve.checkReferenceResolve
+import org.jetbrains.kotlin.idea.resolve.getExpectedReferences as getExpectedReferencesWithMarker
+import org.jetbrains.kotlin.idea.resolve.readResolveData
 import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TestMetadataUtil
@@ -82,8 +82,8 @@ abstract class AbstractMultiModuleNavigationTest : AbstractMultiModuleTest() {
     protected open fun getExpectedReferences(text: String, index: Int): List<String> {
         val additionalPrefix = "_K2"
         val prefix = "REF"
-        return AbstractReferenceResolveTest.Companion.getExpectedReferences(text, index, prefix + additionalPrefix).ifEmpty {
-            AbstractReferenceResolveTest.Companion.getExpectedReferences(text, index, prefix)
+        return getExpectedReferencesWithMarker(text, index, prefix + additionalPrefix).ifEmpty {
+            getExpectedReferencesWithMarker(text, index, prefix)
         }
     }
 
