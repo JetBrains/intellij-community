@@ -31,6 +31,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.move.AbstractK2MoveTopLevelTest
 import org.jetbrains.kotlin.idea.k2.refactoring.move.AbstractK2MoveTopLevelToInnerTest
 import org.jetbrains.kotlin.idea.k2.refactoring.move.AbstractK2MultiModuleMoveTest
 import org.jetbrains.kotlin.idea.k2.refactoring.move.ui.AbstractK2MoveToClassWithConversionTest
+import org.jetbrains.kotlin.idea.k2.refactoring.pullUp.AbstractK2PullUpOnModPlanTest
 import org.jetbrains.kotlin.idea.k2.refactoring.pullUp.AbstractK2PullUpTest
 import org.jetbrains.kotlin.idea.k2.refactoring.pushDown.AbstractK2PushDownTest
 import org.jetbrains.kotlin.idea.k2.refactoring.safeDelete.AbstractFirMultiModuleSafeDeleteOnModPlanTest
@@ -283,6 +284,10 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("../../../idea/tests/testData/unifier")
         }
         testClass<AbstractK2PullUpTest>(junit5 = Junit5Suite()) {
+            model("pullUp/k2k", pattern = KT_WITHOUT_DOTS, flatten = true, testClassName = "K2K")
+            model("pullUp/k2j", pattern = KT, flatten = true, testClassName = "K2J")
+        }
+        testClass<AbstractK2PullUpOnModPlanTest>(junit5 = Junit5Suite()) {
             model("pullUp/k2k", pattern = KT_WITHOUT_DOTS, flatten = true, testClassName = "K2K")
             model("pullUp/k2j", pattern = KT, flatten = true, testClassName = "K2J")
         }

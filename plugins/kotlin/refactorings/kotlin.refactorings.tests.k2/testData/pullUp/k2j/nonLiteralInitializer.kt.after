@@ -1,0 +1,11 @@
+class B: A() {
+    // INFO: {"checked": "true"}
+    val y = compute()
+    // INFO: {"checked": "true"}
+    val unsigned = 1u
+
+    // INFO: {"checked": "true"}
+    val char = 'c'
+
+    fun compute() = 3
+}

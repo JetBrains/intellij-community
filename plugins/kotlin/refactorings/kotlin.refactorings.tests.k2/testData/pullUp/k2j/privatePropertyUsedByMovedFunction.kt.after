@@ -1,0 +1,5 @@
+abstract class B: A() {
+
+    // INFO: {"checked": "true"}
+    override fun f() = p
+}

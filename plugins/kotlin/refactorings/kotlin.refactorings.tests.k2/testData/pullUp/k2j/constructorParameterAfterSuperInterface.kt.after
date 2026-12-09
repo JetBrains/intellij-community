@@ -1,0 +1,7 @@
+// INFO: {"checked": "true"}
+interface I
+
+class B(
+    // INFO: {"checked": "true"}
+    n: Int
+) : A(n)

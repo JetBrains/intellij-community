@@ -1,0 +1,14 @@
+package base
+
+import helper.Helper
+
+open class Base {
+    // INFO: {"checked": "true"}
+    val items: Map<String, Helper> = emptyMap()
+
+    // INFO: {"checked": "true"}
+    fun create(): Helper {
+        val local: Helper = Helper()
+        return local
+    }
+}

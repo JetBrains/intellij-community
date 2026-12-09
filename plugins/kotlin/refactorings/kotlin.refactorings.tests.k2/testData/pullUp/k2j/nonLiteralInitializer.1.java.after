@@ -1,0 +1,12 @@
+import org.jetbrains.annotations.NotNull;
+
+class A {
+
+    public final int x = 1;
+    public final long big = 3000000000L;
+    @NotNull
+    public final String lineEscape = "a\nb";
+    public final int hex = 16;
+    @NotNull
+    public final String escape = "a\tb";
+}

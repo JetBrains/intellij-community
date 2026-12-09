@@ -1,0 +1,1 @@
+The constructor of A gets the parameter 'n'. Its other calls get no argument for it.

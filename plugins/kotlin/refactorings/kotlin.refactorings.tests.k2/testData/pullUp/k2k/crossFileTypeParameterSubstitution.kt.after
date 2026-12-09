@@ -1,0 +1,7 @@
+package sub
+
+import base.Base
+
+class Child<X> : Base<X>() {
+
+}

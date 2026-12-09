@@ -36,7 +36,7 @@ import java.awt.event.ItemEvent
 import javax.swing.JComboBox
 
 @ApiStatus.Internal
-class KotlinPullUpDialog(
+open class KotlinPullUpDialog(
   project: Project,
   classOrObject: KtClassOrObject,
   superClasses: List<PsiNamedElement>,
@@ -110,12 +110,13 @@ class KotlinPullUpDialog(
 
         override fun isMemberEnabled(memberInfo: KotlinMemberInfo): Boolean {
             val superClass = superClass ?: return false
-            val member = when (memberInfo) {
+            val declarationInfo = when (memberInfo) {
                 is KotlinMemberInfo.SuperType -> {
                     return memberInfo.canPullUpTo(superClass, memberInfoStorage)
                 }
-                is KotlinMemberInfo.Declaration -> memberInfo.declaration
+                is KotlinMemberInfo.Declaration -> memberInfo
             }
+            val member = declarationInfo.declaration
             if (member.hasModifier(KtTokens.CONST_KEYWORD)) return false
 
             if (superClass is KtClass && superClass.isInterface() &&
@@ -123,7 +124,12 @@ class KotlinPullUpDialog(
             ) return false
 
             if (superClass is PsiClass) {
-                if (!member.canMoveMemberToJavaClass(superClass)) return false
+                if (!member.canMoveMemberToJavaClass(
+                        superClass,
+                        declarationInfo.javaLiteralInitializerText,
+                        declarationInfo.hasJavaGetter,
+                    )
+                ) return false
                 if (member.isCompanionMemberOf(sourceClass)) return false
             }
             if (memberInfo in memberInfoStorage.getDuplicatedMemberInfos(superClass)) return false

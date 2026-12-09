@@ -1,0 +1,7 @@
+class A {
+    public final int n;
+
+    A(int a, int n, String... rest) {
+        this.n = n;
+    }
+}

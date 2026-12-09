@@ -1,0 +1,17 @@
+open class A {
+    // INFO: {"checked": "true"}
+    fun foo(): Int = bar() + B.limit
+
+    companion object {
+        // INFO: {"checked": "true"}
+        fun bar() = 1
+    }
+}
+
+class B: A() {
+
+    companion object {
+
+        const val limit = 10
+    }
+}

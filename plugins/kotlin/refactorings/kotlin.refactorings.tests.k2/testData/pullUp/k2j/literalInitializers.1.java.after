@@ -1,0 +1,14 @@
+import org.jetbrains.annotations.NotNull;
+
+class A {
+
+    public final int a = 1;
+    public final int b = -2;
+    public final long c = 3L;
+    public final double d = 1.5;
+    public final float e = 2.5f;
+    public final boolean f = true;
+    @NotNull
+    public final String g = "a b";
+    public final int h = 123456789;
+}

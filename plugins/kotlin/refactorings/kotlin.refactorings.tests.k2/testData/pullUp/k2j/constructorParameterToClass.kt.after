@@ -1,6 +1,8 @@
 // WITH_STDLIB
 abstract class B(
     // INFO: {"checked": "true"}
+    n: Int,
     // INFO: {"checked": "true"}
+    s: String,
     val b: Boolean
-): A()
+): A(n, s)

@@ -1,0 +1,9 @@
+package base
+
+open class Base<T> {
+    // INFO: {"checked": "true"}
+    val first: T? = null
+
+    // INFO: {"checked": "true"}
+    fun f(x: T): List<T> = listOf(x)
+}

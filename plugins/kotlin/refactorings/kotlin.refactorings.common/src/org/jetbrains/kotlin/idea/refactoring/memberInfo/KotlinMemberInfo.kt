@@ -12,20 +12,22 @@ import com.intellij.psi.PsiReferenceList
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.classMembers.MemberInfoBase
 import com.intellij.refactoring.util.classMembers.MemberInfo
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
+import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.asJava.LightClassUtil
+import org.jetbrains.kotlin.asJava.getAccessorLightMethods
 import org.jetbrains.kotlin.asJava.getRepresentativeLightMethod
 import org.jetbrains.kotlin.asJava.toLightClass
 import org.jetbrains.kotlin.asJava.toLightElements
 import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.refactoring.isInterfaceClass
+import org.jetbrains.kotlin.idea.refactoring.pullUp.findJavaLiteralInitializerText
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
@@ -53,6 +55,26 @@ sealed class KotlinMemberInfo private constructor(
         isCompanionMember: Boolean = false
     ) : KotlinMemberInfo(declaration, isSuperClass, isCompanionMember) {
         val declaration: KtNamedDeclaration get() = member as KtNamedDeclaration
+
+        /**
+         * The initializer of a property as a Java literal, see [findJavaLiteralInitializerText]; null for another member. Only the pull up
+         * to a Java class reads it, so it is read on the first use. The pull up question reads it in the background before its dialog.
+         */
+        val javaLiteralInitializerText: String? by lazy {
+            (declaration as? KtProperty)?.let { property ->
+                allowAnalysisOnEdt { analyze(property) { property.findJavaLiteralInitializerText() } }
+            }
+        }
+
+        /**
+         * Whether a property or a constructor property has a getter light method; false for another member. The light class is built for it,
+         * so it is read on the first use, as [javaLiteralInitializerText]. The pull up question reads it in the background before its dialog.
+         */
+        val hasJavaGetter: Boolean by lazy {
+            val declaration = declaration
+            (declaration is KtProperty || declaration is KtParameter) &&
+            allowAnalysisOnEdt { declaration.getAccessorLightMethods().getter != null }
+        }
     }
 
     class SuperType(superTypeEntry: KtSuperTypeListEntry) : KotlinMemberInfo(superTypeEntry, true, false) {

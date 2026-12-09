@@ -1,0 +1,8 @@
+package base
+
+import sub.Child
+
+open class Base {
+    // INFO: {"checked": "true"}
+    fun make(): Child.Inner = Inner()
+}

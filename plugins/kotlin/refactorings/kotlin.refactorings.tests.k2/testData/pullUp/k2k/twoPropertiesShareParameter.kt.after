@@ -1,0 +1,18 @@
+open class A(a: Int) {
+    // INFO: {"checked": "true"}
+    val n: Int
+
+    // INFO: {"checked": "true"}
+    val m: Int
+
+    init {
+        n = a + 1
+        m = a * 2
+    }
+}
+
+class B: A {
+
+    constructor(a: Int) : super(a) {
+    }
+}

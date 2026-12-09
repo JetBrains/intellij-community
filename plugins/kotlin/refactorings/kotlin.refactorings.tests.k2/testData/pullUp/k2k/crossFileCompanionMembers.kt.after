@@ -1,0 +1,11 @@
+package sub
+
+import base.Base
+
+class Child : Base() {
+
+    companion object {
+
+        const val limit = 2
+    }
+}

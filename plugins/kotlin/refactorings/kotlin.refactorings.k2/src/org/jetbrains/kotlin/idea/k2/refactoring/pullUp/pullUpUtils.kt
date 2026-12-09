@@ -1,11 +1,14 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.pullUp
 
+import com.intellij.psi.PsiClass
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.javaInterop.asPsiClass
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.classSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.isDirectSubClassOf
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaErrorType
@@ -15,8 +18,14 @@ import org.jetbrains.kotlin.analysis.api.types.builtinTypes
 import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.type
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.allowAnalysisFromWriteActionInEdt
 import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
+import org.jetbrains.kotlin.idea.base.psi.removeModifierKeyword
+import org.jetbrains.kotlin.idea.refactoring.deleteWithCompanion
+import org.jetbrains.kotlin.idea.refactoring.isAbstract
+import org.jetbrains.kotlin.idea.refactoring.rename.dropDefaultValue
 import org.jetbrains.kotlin.idea.util.withQualifiedNames
+import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClass
@@ -88,5 +97,22 @@ internal fun makeAbstract(
 
     if (deleteFrom != null) {
         member.deleteChildRange(deleteFrom, member.lastChild)
+    }
+}
+
+/**
+ * The Java class of a Kotlin class, in place of the deprecated `toLightClass` (KT-85385). Call it on PSI that the run did not change yet.
+ *
+ * @return null for a class of a script or of a module that is not JVM
+ */
+internal fun KtClassOrObject.findPsiClass(): PsiClass? = allowAnalysisFromWriteActionInEdt(this) { classSymbol?.asPsiClass() }
+
+internal fun removeOriginalMemberOrAddOverride(member: KtCallableDeclaration) {
+    if (member.isAbstract()) {
+        member.deleteWithCompanion()
+    } else {
+        member.addModifierKeyword(KtTokens.OVERRIDE_KEYWORD)
+        KtTokens.VISIBILITY_MODIFIERS.types.forEach { member.removeModifierKeyword(it as KtModifierKeywordToken) }
+        (member as? KtNamedFunction)?.valueParameters?.forEach { it.dropDefaultValue() }
     }
 }

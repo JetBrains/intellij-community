@@ -1,0 +1,4 @@
+class B: A() {
+
+    fun bar() = s + "b"
+}

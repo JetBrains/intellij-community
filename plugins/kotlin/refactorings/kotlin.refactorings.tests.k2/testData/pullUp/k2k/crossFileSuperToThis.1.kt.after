@@ -1,0 +1,8 @@
+package base
+
+open class Base {
+    open fun bar(): Int = 1
+
+    // INFO: {"checked": "true"}
+    fun foo(): Int = this@base.Base.bar()
+}

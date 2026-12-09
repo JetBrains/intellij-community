@@ -1,0 +1,6 @@
+abstract class A {
+
+    protected final int p = 1;
+
+    public abstract int f();
+}

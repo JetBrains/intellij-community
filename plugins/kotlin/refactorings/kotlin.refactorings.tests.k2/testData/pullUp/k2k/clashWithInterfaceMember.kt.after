@@ -1,0 +1,25 @@
+// TARGET_CLASS: X
+interface Z
+
+// INFO: {"checked": "true"}
+interface Y
+
+interface X : Z, Y {
+    // INFO: {"checked": "true"}
+    val p: Int
+
+    // INFO: {"checked": "true", "toAbstract": "false"}
+    fun foo() = 1
+
+    // INFO: {"checked": "true", "toAbstract": "true"}
+    fun bar(): Int
+}
+
+class B : X, Z {
+
+    // INFO: {"checked": "true", "toAbstract": "true"}
+    override fun bar() = 2
+
+    // INFO: {"checked": "true"}
+    override val p = 5
+}

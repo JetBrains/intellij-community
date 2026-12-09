@@ -1,0 +1,11 @@
+open class A(val n: Int) : I {
+
+}
+
+// INFO: {"checked": "true"}
+interface I
+
+class B(
+        // INFO: {"checked": "true"}
+        n: Int
+) : A(n)

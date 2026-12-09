@@ -1,0 +1,1 @@
+The private property 'x' stays in B, because B does not use it.

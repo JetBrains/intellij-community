@@ -56,9 +56,27 @@ abstract class K2PullUpTestGenerated {
         }
 
         @Test
+        @TestMetadata("clashWithInterfaceMember.kt")
+        fun testClashWithInterfaceMember() {
+            runTest("testData/pullUp/k2k/clashWithInterfaceMember.kt")
+        }
+
+        @Test
         @TestMetadata("clashWithSuper.kt")
         fun testClashWithSuper() {
             runTest("testData/pullUp/k2k/clashWithSuper.kt")
+        }
+
+        @Test
+        @TestMetadata("companionMemberUsedByMovedMember.kt")
+        fun testCompanionMemberUsedByMovedMember() {
+            runTest("testData/pullUp/k2k/companionMemberUsedByMovedMember.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterAfterSuperInterface.kt")
+        fun testConstructorParameterAfterSuperInterface() {
+            runTest("testData/pullUp/k2k/constructorParameterAfterSuperInterface.kt")
         }
 
         @Test
@@ -107,6 +125,48 @@ abstract class K2PullUpTestGenerated {
         @TestMetadata("constructorParametersWithVararg.kt")
         fun testConstructorParametersWithVararg() {
             runTest("testData/pullUp/k2k/constructorParametersWithVararg.kt")
+        }
+
+        @Test
+        @TestMetadata("crossFileCompanionMembers.kt")
+        fun testCrossFileCompanionMembers() {
+            runTest("testData/pullUp/k2k/crossFileCompanionMembers.kt")
+        }
+
+        @Test
+        @TestMetadata("crossFileMovedMembersUseEachOther.kt")
+        fun testCrossFileMovedMembersUseEachOther() {
+            runTest("testData/pullUp/k2k/crossFileMovedMembersUseEachOther.kt")
+        }
+
+        @Test
+        @TestMetadata("crossFileNestedClassOfSourceStays.kt")
+        fun testCrossFileNestedClassOfSourceStays() {
+            runTest("testData/pullUp/k2k/crossFileNestedClassOfSourceStays.kt")
+        }
+
+        @Test
+        @TestMetadata("crossFileSuperToThis.kt")
+        fun testCrossFileSuperToThis() {
+            runTest("testData/pullUp/k2k/crossFileSuperToThis.kt")
+        }
+
+        @Test
+        @TestMetadata("crossFileTopLevelOfSourceStays.kt")
+        fun testCrossFileTopLevelOfSourceStays() {
+            runTest("testData/pullUp/k2k/crossFileTopLevelOfSourceStays.kt")
+        }
+
+        @Test
+        @TestMetadata("crossFileTypeInBodyAndGenerics.kt")
+        fun testCrossFileTypeInBodyAndGenerics() {
+            runTest("testData/pullUp/k2k/crossFileTypeInBodyAndGenerics.kt")
+        }
+
+        @Test
+        @TestMetadata("crossFileTypeParameterSubstitution.kt")
+        fun testCrossFileTypeParameterSubstitution() {
+            runTest("testData/pullUp/k2k/crossFileTypeParameterSubstitution.kt")
         }
 
         @Test
@@ -236,6 +296,12 @@ abstract class K2PullUpTestGenerated {
         }
 
         @Test
+        @TestMetadata("initializerInPrimaryInitBlock.kt")
+        fun testInitializerInPrimaryInitBlock() {
+            runTest("testData/pullUp/k2k/initializerInPrimaryInitBlock.kt")
+        }
+
+        @Test
         @TestMetadata("innerClassToInterface.kt")
         fun testInnerClassToInterface() {
             runTest("testData/pullUp/k2k/innerClassToInterface.kt")
@@ -287,6 +353,12 @@ abstract class K2PullUpTestGenerated {
         @TestMetadata("moveSuperInterfacesToEmptySpecifierList.kt")
         fun testMoveSuperInterfacesToEmptySpecifierList() {
             runTest("testData/pullUp/k2k/moveSuperInterfacesToEmptySpecifierList.kt")
+        }
+
+        @Test
+        @TestMetadata("movedNestedClassUsedByType.kt")
+        fun testMovedNestedClassUsedByType() {
+            runTest("testData/pullUp/k2k/movedNestedClassUsedByType.kt")
         }
 
         @Test
@@ -446,6 +518,12 @@ abstract class K2PullUpTestGenerated {
         }
 
         @Test
+        @TestMetadata("twoPropertiesShareParameter.kt")
+        fun testTwoPropertiesShareParameter() {
+            runTest("testData/pullUp/k2k/twoPropertiesShareParameter.kt")
+        }
+
+        @Test
         @TestMetadata("typeAliasAcrossFiles.kt")
         fun testTypeAliasAcrossFiles() {
             runTest("testData/pullUp/k2k/typeAliasAcrossFiles.kt")
@@ -469,9 +547,57 @@ abstract class K2PullUpTestGenerated {
     @TestMetadata("testData/pullUp/k2j")
     class K2J : AbstractK2PullUpTest() {
         @Test
+        @TestMetadata("constructorParameterAfterSuperInterface.kt")
+        fun testConstructorParameterAfterSuperInterface() {
+            runTest("testData/pullUp/k2j/constructorParameterAfterSuperInterface.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterNameClash.kt")
+        fun testConstructorParameterNameClash() {
+            runTest("testData/pullUp/k2j/constructorParameterNameClash.kt")
+        }
+
+        @Test
         @TestMetadata("constructorParameterToClass.kt")
         fun testConstructorParameterToClass() {
             runTest("testData/pullUp/k2j/constructorParameterToClass.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterToClassOtherSubclass.kt")
+        fun testConstructorParameterToClassOtherSubclass() {
+            runTest("testData/pullUp/k2j/constructorParameterToClassOtherSubclass.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterToClassTwoConstructors.kt")
+        fun testConstructorParameterToClassTwoConstructors() {
+            runTest("testData/pullUp/k2j/constructorParameterToClassTwoConstructors.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterToClassVarargOnly.kt")
+        fun testConstructorParameterToClassVarargOnly() {
+            runTest("testData/pullUp/k2j/constructorParameterToClassVarargOnly.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterToClassWithConstructor.kt")
+        fun testConstructorParameterToClassWithConstructor() {
+            runTest("testData/pullUp/k2j/constructorParameterToClassWithConstructor.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterToClassWithConstructorOtherCall.kt")
+        fun testConstructorParameterToClassWithConstructorOtherCall() {
+            runTest("testData/pullUp/k2j/constructorParameterToClassWithConstructorOtherCall.kt")
+        }
+
+        @Test
+        @TestMetadata("constructorParameterToClassWithVararg.kt")
+        fun testConstructorParameterToClassWithVararg() {
+            runTest("testData/pullUp/k2j/constructorParameterToClassWithVararg.kt")
         }
 
         @Test
@@ -511,6 +637,30 @@ abstract class K2PullUpTestGenerated {
         }
 
         @Test
+        @TestMetadata("functionAndSuperInterfaceToClass.kt")
+        fun testFunctionAndSuperInterfaceToClass() {
+            runTest("testData/pullUp/k2j/functionAndSuperInterfaceToClass.kt")
+        }
+
+        @Test
+        @TestMetadata("importOrderOfAddedImport.kt")
+        fun testImportOrderOfAddedImport() {
+            runTest("testData/pullUp/k2j/importOrderOfAddedImport.kt")
+        }
+
+        @Test
+        @TestMetadata("literalForNullableLong.kt")
+        fun testLiteralForNullableLong() {
+            runTest("testData/pullUp/k2j/literalForNullableLong.kt")
+        }
+
+        @Test
+        @TestMetadata("literalInitializers.kt")
+        fun testLiteralInitializers() {
+            runTest("testData/pullUp/k2j/literalInitializers.kt")
+        }
+
+        @Test
         @TestMetadata("moveSuperInterfacesFromInterfaceToInterface.kt")
         fun testMoveSuperInterfacesFromInterfaceToInterface() {
             runTest("testData/pullUp/k2j/moveSuperInterfacesFromInterfaceToInterface.kt")
@@ -535,9 +685,45 @@ abstract class K2PullUpTestGenerated {
         }
 
         @Test
+        @TestMetadata("nonLiteralInitializer.kt")
+        fun testNonLiteralInitializer() {
+            runTest("testData/pullUp/k2j/nonLiteralInitializer.kt")
+        }
+
+        @Test
+        @TestMetadata("privatePropertyUsedByMovedFunction.kt")
+        fun testPrivatePropertyUsedByMovedFunction() {
+            runTest("testData/pullUp/k2j/privatePropertyUsedByMovedFunction.kt")
+        }
+
+        @Test
         @TestMetadata("publicToInterface.kt")
         fun testPublicToInterface() {
             runTest("testData/pullUp/k2j/publicToInterface.kt")
+        }
+
+        @Test
+        @TestMetadata("stringTemplateInitializer.kt")
+        fun testStringTemplateInitializer() {
+            runTest("testData/pullUp/k2j/stringTemplateInitializer.kt")
+        }
+
+        @Test
+        @TestMetadata("unusedPrivateProperty.kt")
+        fun testUnusedPrivateProperty() {
+            runTest("testData/pullUp/k2j/unusedPrivateProperty.kt")
+        }
+
+        @Test
+        @TestMetadata("usedPrivateProperty.kt")
+        fun testUsedPrivateProperty() {
+            runTest("testData/pullUp/k2j/usedPrivateProperty.kt")
+        }
+
+        @Test
+        @TestMetadata("usedPrivateReferenceProperty.kt")
+        fun testUsedPrivateReferenceProperty() {
+            runTest("testData/pullUp/k2j/usedPrivateReferenceProperty.kt")
         }
 
         @Test

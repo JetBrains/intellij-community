@@ -1,0 +1,7 @@
+class A {
+    public final int n;
+
+    A(int n, int n2) {
+        this.n = n2;
+    }
+}

@@ -20,6 +20,8 @@ internal class K2PullUpConflictSearcher : KotlinPullUpConflictSearcher {
         analyze(sourceClass) {
             collectConflicts(sourceClass, targetClass, memberInfos, result)
         }
+        checkOtherJavaConstructorCalls(sourceClass, targetClass, memberInfos, result)
+        checkMembersThatStayInSource(sourceClass, targetClass, memberInfos, result)
 
         return result
     }

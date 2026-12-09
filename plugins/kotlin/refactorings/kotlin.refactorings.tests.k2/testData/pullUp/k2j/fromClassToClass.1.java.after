@@ -2,8 +2,8 @@ import org.jetbrains.annotations.NotNull;
 
 abstract class A {
 
-    public final int x;
-    public static final int _x;
+    public final int x = 1;
+    public static final int _x = 1;
 
     public abstract boolean foo(int n);
 

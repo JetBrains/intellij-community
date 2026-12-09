@@ -1,0 +1,4 @@
+abstract class A implements X {
+
+    public abstract boolean foo(int n);
+}

@@ -1,0 +1,7 @@
+// INFO: {"checked": "true"}
+interface X
+
+abstract class B: A() {
+    // INFO: {"checked": "true"}
+    override fun foo(n: Int): Boolean = n > 0
+}

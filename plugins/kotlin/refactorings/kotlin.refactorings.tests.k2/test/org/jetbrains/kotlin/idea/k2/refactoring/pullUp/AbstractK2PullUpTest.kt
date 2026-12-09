@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.pullUp
 
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.runReadAction
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNamedElement
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import com.intellij.testFramework.runInEdtAndWait
@@ -26,7 +28,12 @@ abstract class AbstractK2PullUpTest {
      * The generated `@Test` methods call it.
      */
     protected fun runTest(testDataFilePath: String) {
-        KotlinTestUtils.runTest({ doKotlinPullUpTest(fixture, it) }, javaClass, testDataFilePath)
+        KotlinTestUtils.runTest({ doKotlinPullUpTest(fixture, it, ::invokePullUp) }, javaClass, testDataFilePath)
+    }
+
+    /** Runs the pull up on the file of the test, on the EDT. A twin test overrides it to run another implementation. */
+    protected open fun invokePullUp(file: PsiFile, dataContext: DataContext, helper: KotlinPullUpHandler.TestHelper) {
+        KotlinPullUpHandler().invoke(fixture.project, fixture.editor, file, dataContext)
     }
 
     companion object {
@@ -37,9 +44,14 @@ abstract class AbstractK2PullUpTest {
 /**
  * Pulls up the marked members of the class at the caret in the Kotlin file [path], and compares the result with the `.after` files.
  * The `// TARGET_CLASS:` directive names the target class. Without it, the first super class is the target.
- * See [doMemberPullPushTest] for the files of the test. A `.messages.k2` or a `.dialog.k2` file replaces the file without the suffix.
+ * [invokePullUp] runs the pull up. See [doMemberPullPushTest] for the files of the test. A `.messages.k2` or a `.dialog.k2` file
+ * replaces the file without the suffix.
  */
-private fun doKotlinPullUpTest(fixture: JavaCodeInsightTestFixture, path: String) {
+private fun doKotlinPullUpTest(
+    fixture: JavaCodeInsightTestFixture,
+    path: String,
+    invokePullUp: (PsiFile, DataContext, KotlinPullUpHandler.TestHelper) -> Unit,
+) {
     IgnoreTests.runTestIfNotDisabledByFileDirective(Path(path), IgnoreTests.DIRECTIVES.IGNORE_K2) {
         doMemberPullPushTest(fixture, path, suffix = "k2") { file ->
             val targetClassName = InTextDirectivesUtils.findStringWithPrefixes(runReadAction { file.text }, "// TARGET_CLASS: ")
@@ -55,7 +67,7 @@ private fun doKotlinPullUpTest(fixture: JavaCodeInsightTestFixture, path: String
             }
             val dataContext = SimpleDataContext.getSimpleContext(KotlinPullUpHandler.PULL_UP_TEST_HELPER_KEY, helper)
             runInEdtAndWait {
-                KotlinPullUpHandler().invoke(fixture.project, fixture.editor, file, dataContext)
+                invokePullUp(file, dataContext, helper)
             }
         }
     }

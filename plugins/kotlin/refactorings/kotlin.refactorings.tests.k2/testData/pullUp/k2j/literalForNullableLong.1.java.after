@@ -1,0 +1,10 @@
+import org.jetbrains.annotations.Nullable;
+
+class A {
+
+    @Nullable
+    public final Long l = 1L;
+    @Nullable
+    public final Long m = 2L;
+    public final long n = 3L;
+}

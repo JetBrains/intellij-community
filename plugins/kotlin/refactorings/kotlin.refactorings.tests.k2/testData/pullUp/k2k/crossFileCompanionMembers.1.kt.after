@@ -1,0 +1,13 @@
+package base
+
+import sub.Child
+
+open class Base {
+    // INFO: {"checked": "true"}
+    fun foo(): Int = bar() + Child.limit
+
+    companion object {
+        // INFO: {"checked": "true"}
+        fun bar(): Int = 1
+    }
+}

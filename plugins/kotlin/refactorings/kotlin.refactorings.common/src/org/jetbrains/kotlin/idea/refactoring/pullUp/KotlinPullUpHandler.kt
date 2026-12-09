@@ -9,6 +9,7 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiNamedElement
 import com.intellij.refactoring.HelpID
+import com.intellij.refactoring.memberPullUp.modplan.ModPlanPullUpFlow
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.util.CommonRefactoringUtil
 import org.jetbrains.annotations.ApiStatus
@@ -41,6 +42,19 @@ class KotlinPullUpHandler : AbstractPullPushMembersHandler(
     interface TestHelper {
         fun adjustMembers(members: List<KotlinMemberInfo>): List<KotlinMemberInfo>
         fun chooseSuperClass(superClasses: List<PsiNamedElement>): PsiNamedElement
+
+        /**
+         * The helper stands for the user. A helper of a test of the ModPlan flow runs the flow with the answers of the user, and the
+         * question is not asked.
+         *
+         * @return whether the flow handled the pull up
+         */
+        fun runModPlanFlow(
+            project: Project,
+            classOrObject: KtClassOrObject,
+            targetClass: PsiNamedElement,
+            selectedMembers: List<KotlinMemberInfo>,
+        ): Boolean = false
     }
 
     private fun reportNoSuperClasses(project: Project, editor: Editor?, classOrObject: KtClassOrObject) {
@@ -66,14 +80,7 @@ class KotlinPullUpHandler : AbstractPullPushMembersHandler(
             return
         }
 
-        val superClasses = classOrObject
-            .resolveAllSupertypes()
-            .mapNotNull { declaration ->
-                if ((declaration is KtClass || declaration is PsiClass)
-                    && declaration.canRefactorElement()
-                ) declaration as PsiNamedElement else null
-            }
-            .sortedBy { it.qualifiedClassNameForRendering() }
+        val superClasses = findPullUpSuperClasses(classOrObject)
 
         if (superClasses.isEmpty()) {
             val containingClass = classOrObject.getStrictParentOfType<KtClassOrObject>()
@@ -85,6 +92,8 @@ class KotlinPullUpHandler : AbstractPullPushMembersHandler(
             return
         }
 
+        if (!isUnitTestMode() && ModPlanPullUpFlow.run(project, classOrObject, listOfNotNull(member))) return
+
         val memberInfoStorage = KotlinMemberInfoStorage(classOrObject)
         val members = allowAnalysisOnEdt { memberInfoStorage.getClassMemberInfos(classOrObject) }
 
@@ -92,6 +101,8 @@ class KotlinPullUpHandler : AbstractPullPushMembersHandler(
             val helper = requireNotNull(dataContext?.getData(PULL_UP_TEST_HELPER_KEY))
             val selectedMembers = helper.adjustMembers(members)
             val targetClass = helper.chooseSuperClass(superClasses)
+            if (helper.runModPlanFlow(project, classOrObject, targetClass, selectedMembers)) return
+            ModPlanPullUpFlow.failIfLegacyRunsInTests(classOrObject)
             checkPullUpConflicts(project, classOrObject, targetClass, selectedMembers) {
                 KotlinPullUpDialog.createProcessor(classOrObject, targetClass, selectedMembers).run()
             }
@@ -103,6 +114,16 @@ class KotlinPullUpHandler : AbstractPullPushMembersHandler(
         }
     }
 }
+
+/** @return the base classes of [classOrObject] that the pull up lists, sorted by name */
+internal fun findPullUpSuperClasses(classOrObject: KtClassOrObject): List<PsiNamedElement> = classOrObject
+    .resolveAllSupertypes()
+    .mapNotNull { declaration ->
+        if ((declaration is KtClass || declaration is PsiClass)
+            && declaration.canRefactorElement()
+        ) declaration as PsiNamedElement else null
+    }
+    .sortedBy { it.qualifiedClassNameForRendering() }
 
 @get:NlsContexts.DialogTitle
 @get:ApiStatus.Internal

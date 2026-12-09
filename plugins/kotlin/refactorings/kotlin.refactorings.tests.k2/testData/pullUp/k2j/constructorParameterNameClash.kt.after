@@ -1,0 +1,4 @@
+class B(
+    // INFO: {"checked": "true"}
+    n: Int
+) : A(n, n)

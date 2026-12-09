@@ -1,0 +1,8 @@
+package sub
+
+import base.Base
+
+class Child : Base() {
+
+    class Inner
+}

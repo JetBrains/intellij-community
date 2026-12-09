@@ -1,0 +1,11 @@
+import org.jetbrains.annotations.NotNull;
+
+class A {
+
+    @NotNull
+    public final String plain = "p";
+    @NotNull
+    public final String withTemplate = "a2b";
+    @NotNull
+    public final String rawText = "r";
+}

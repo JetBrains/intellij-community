@@ -1,0 +1,12 @@
+import org.jetbrains.annotations.NotNull;
+
+class A {
+    public final int n;
+    @NotNull
+    public final String s;
+
+    A(int a, int n, @NotNull String s) {
+        this.n = n;
+        this.s = s;
+    }
+}

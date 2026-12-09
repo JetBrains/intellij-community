@@ -1,0 +1,8 @@
+package base
+
+import sub.Id
+
+open class Base {
+    // INFO: {"checked": "true"}
+    fun f(id: Id): Int = id + helper()
+}

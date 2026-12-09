@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.resolution.simple
+import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.importableFqName
@@ -55,6 +56,8 @@ internal fun markElements(
     sourceClass: KtClassOrObject,
     targetClass: KtClassOrObject,
     substitutor: KaSubstitutor,
+    markTarget: (KtElement) -> KtElement = { it },
+    movedMembers: Collection<KtElement> = emptyList(),
 ): List<KtElement> {
     val affectedElements = ArrayList<KtElement>()
 
@@ -68,8 +71,9 @@ internal fun markElements(
                 val callee = expression.getQualifiedExpressionForReceiver()?.selectorExpression?.getCalleeExpressionIfAny() ?: return
                 val calleeTarget = callee.resolveSuccessfulExpressionSymbol() ?: return
                 if (calleeTarget.containingDeclaration == targetClass.symbol) {
-                    expression.replaceWithTargetThis = true
-                    affectedElements.add(expression)
+                    val markedExpression = markTarget(expression)
+                    markedExpression.replaceWithTargetThis = true
+                    affectedElements.add(markedExpression)
                 }
             }
 
@@ -78,8 +82,9 @@ internal fun markElements(
                     expression.resolveSuccessfulExpressionSymbol() == sourceClass.symbol &&
                     expression.getQualifiedExpressionForReceiver() != null
                 ) {
-                    expression.newFqName = targetClass.fqName ?: return
-                    affectedElements.add(expression)
+                    val markedExpression = markTarget(expression)
+                    markedExpression.newFqName = targetClass.fqName ?: return
+                    affectedElements.add(markedExpression)
                     return
                 }
 
@@ -89,15 +94,18 @@ internal fun markElements(
                 val implicitThis = receiverValue.type.expandedSymbol ?: return
                 val implicitThisElement = implicitThis.psi ?: return
 
+                // A companion member that moves too goes to the companion of the target, so the call stays unqualified there.
                 if (
                     implicitThis.classKind == KaClassKind.COMPANION_OBJECT &&
                     sourceClass.isAncestor(implicitThisElement, strict = true) &&
-                    !declaration.isAncestor(implicitThisElement, strict = false)
+                    !declaration.isAncestor(implicitThisElement, strict = false) &&
+                    resolvedCall.symbol.psi !in movedMembers
                 ) {
                     val qualifierFqName = implicitThis.importableFqName ?: return
 
-                    expression.newFqName = FqName("${qualifierFqName.asString()}.${expression.getReferencedName()}")
-                    affectedElements.add(expression)
+                    val markedExpression = markTarget(expression)
+                    markedExpression.newFqName = FqName("${qualifierFqName.asString()}.${expression.getReferencedName()}")
+                    affectedElements.add(markedExpression)
                 }
             }
 
@@ -108,12 +116,13 @@ internal fun markElements(
                 val rendered = KaRenderer.withQualifiedNames.renderToString(substituted)
 
                 val targetFqName = targetClass.fqName ?: return
-                val map = typeReference.newTypeTextByTargetClass ?: mutableMapOf<FqName, () -> String?>().also {
-                    typeReference.newTypeTextByTargetClass = it
+                val markedTypeReference = markTarget(typeReference)
+                val map = markedTypeReference.newTypeTextByTargetClass ?: mutableMapOf<FqName, () -> String?>().also {
+                    markedTypeReference.newTypeTextByTargetClass = it
                 }
 
                 map[targetFqName] = { rendered }
-                affectedElements.add(typeReference)
+                affectedElements.add(markedTypeReference)
             }
         }
     )
@@ -124,15 +133,16 @@ internal fun markElements(
 private var KtElement.originalClassifier: PsiElement? by CopyablePsiUserDataProperty(Key.create("ORIGINAL_CLASSIFIER"))
 
 context(_: KaSession)
-internal fun markTypeReferences(declaration: KtElement): List<KtElement> {
+internal fun markTypeReferences(declaration: KtElement, markTarget: (KtElement) -> KtElement = { it }): List<KtElement> {
     val marked = ArrayList<KtElement>()
 
     declaration.forEachDescendantOfType<KtTypeReference> { typeReference ->
         val type = typeReference.type
         val classifier = (type.abbreviation?.symbol ?: type.expandedSymbol)?.psi ?: return@forEachDescendantOfType
         if (declaration.isAncestor(classifier, strict = false)) return@forEachDescendantOfType
-        typeReference.originalClassifier = classifier
-        marked += typeReference
+        val markedTypeReference = markTarget(typeReference)
+        markedTypeReference.originalClassifier = classifier
+        marked += markedTypeReference
     }
 
     return marked

@@ -1,0 +1,8 @@
+class A implements I {
+
+    public final int n;
+
+    A(int n) {
+        this.n = n;
+    }
+}
