@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.service.syncAction.impl.bridge
 
 import com.intellij.openapi.externalSystem.model.project.ProjectData
@@ -9,13 +9,11 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.exModuleOptions
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
-import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.entities
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.plugins.gradle.model.projectModel.GradleModuleEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntity
-import org.jetbrains.plugins.gradle.model.projectModel.gradleModuleEntity
+import org.jetbrains.plugins.gradle.model.projectModel.modifyGradleProjectEntity
 
 @ApiStatus.Internal
 class ModuleToGradleProjectConnector : ProjectDataManager.ProjectDataImportExtension {
@@ -34,10 +32,10 @@ class ModuleToGradleProjectConnector : ProjectDataManager.ProjectDataImportExten
     for (gradleProjectEntity in mutableStorage.entities(GradleProjectEntity::class.java)) {
       val moduleEntity = linkedProjectIdToModule[gradleProjectEntity.linkedProjectId] ?: continue
       mutableStorage.modifyModuleEntity(moduleEntity) {
-        gradleModuleEntity = GradleModuleEntity(gradleProjectEntity.symbolicId, GradleBridgeModuleEntitySource())
+        mutableStorage.modifyGradleProjectEntity(gradleProjectEntity) {
+          this@modifyGradleProjectEntity.module = this@modifyModuleEntity
+        }
       }
     }
   }
-
-  private class GradleBridgeModuleEntitySource : EntitySource
 }

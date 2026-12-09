@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gradle.importing.syncAction
 
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.assertions.assertVersionCatalogEntities
 import com.intellij.gradle.testFramework.util.createBuildFile
 import com.intellij.gradle.testFramework.util.createSettingsFile
 import com.intellij.openapi.util.Disposer
@@ -16,6 +15,7 @@ import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntityId
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncPhase
+import org.jetbrains.plugins.gradle.testFramework.assertions.assertVersionCatalogEntities
 import org.junit.Ignore
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicBoolean

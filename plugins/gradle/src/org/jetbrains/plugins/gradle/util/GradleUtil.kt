@@ -2,13 +2,12 @@
 package org.jetbrains.plugins.gradle.util
 
 import com.intellij.openapi.module.Module
-import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import com.intellij.workspaceModel.ide.toPath
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
 import org.jetbrains.plugins.gradle.model.projectModel.gradleInfo
-import org.jetbrains.plugins.gradle.model.projectModel.gradleModuleEntity
+import org.jetbrains.plugins.gradle.model.projectModel.gradleProject
 import java.nio.file.Path
 
 /**
@@ -23,8 +22,5 @@ fun Module.getGradleVersion(): GradleVersion? {
 fun Module.getRelatedGradleBuildPath(): Path? = getRelatedGradleBuild()?.url?.toPath()
 
 fun Module.getRelatedGradleBuild(): GradleBuildEntity? {
-  val moduleEntity = findModuleEntity() ?: return null
-  val gradleModuleEntity = moduleEntity.gradleModuleEntity ?: return null
-  val storage = project.workspaceModel.currentSnapshot
-  return storage.resolve(gradleModuleEntity.gradleProjectId.buildId)
+  return findModuleEntity()?.gradleProject?.build
 }

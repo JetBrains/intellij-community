@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.service.syncAction.impl.contributors
 
-import com.intellij.openapi.progress.checkCanceled
 import com.intellij.platform.externalSystem.impl.workspaceModel.ExternalProjectEntity
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.ExternalSystemModuleOptionsEntity
@@ -13,7 +12,6 @@ import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.jps.entities.exModuleOptions
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
-import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.toBuilder
 import org.jetbrains.plugins.gradle.model.ExternalProject
 import org.jetbrains.plugins.gradle.model.GradleLightBuild
@@ -22,22 +20,17 @@ import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntityBuilder
 import org.jetbrains.plugins.gradle.model.projectModel.GradleExternalProjectEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleExternalProjectEntityBuilder
-import org.jetbrains.plugins.gradle.model.projectModel.GradleModuleEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntityBuilder
 import org.jetbrains.plugins.gradle.model.projectModel.gradleBuilds
 import org.jetbrains.plugins.gradle.model.projectModel.gradleInfo
-import org.jetbrains.plugins.gradle.model.projectModel.gradleModuleEntity
 import org.jetbrains.plugins.gradle.service.project.GradleProjectResolverUtil
 import org.jetbrains.plugins.gradle.service.project.ProjectResolverContext
 import org.jetbrains.plugins.gradle.service.syncAction.GradleEntitySource
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncContributor
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncPhase
-import org.jetbrains.plugins.gradle.service.syncAction.buildEntityId
 import org.jetbrains.plugins.gradle.service.syncAction.buildUrl
-import org.jetbrains.plugins.gradle.service.syncAction.externalProjectEntityId
 import org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.GradleBridgeEntitySource
-import org.jetbrains.plugins.gradle.service.syncAction.projectEntityId
 import org.jetbrains.plugins.gradle.service.syncAction.projectUrl
 import org.jetbrains.plugins.gradle.service.syncAction.virtualFileUrl
 import org.jetbrains.plugins.gradle.util.GradleConstants
@@ -54,24 +47,20 @@ internal class GradleContentRootSyncContributor : GradleSyncContributor {
   ): ImmutableEntityStorage {
     val builder = storage.toBuilder()
 
-    addGradleProjectModelEntities(builder, context)
+    val entitySource = GradleProjectModelEntitySource(context.projectPath, phase)
+    // for entities that will be replaced in Data Services (e.g., ModuleEntity)
+    val bridgeEntitySource = GradleContentRootEntitySource(context.projectPath, phase)
 
-    val entitySource = GradleContentRootEntitySource(context.projectPath, phase)
-
-    for (buildModel in context.allBuilds) {
-      for (projectModel in buildModel.projects) {
-
-        checkCanceled()
-
-        val externalProject = context.getProjectModel(projectModel, ExternalProject::class.java) ?: continue
-        val contentRootData = GradleContentRootData(projectModel, externalProject, entitySource)
-        builder addEntity createModuleEntity(context, contentRootData)
+    builder addEntity ExternalProjectEntity(context.externalProjectPath, entitySource) {
+      gradleBuilds = context.allBuilds.map { buildModel ->
+        createGradleBuildEntity(buildModel, context, entitySource, bridgeEntitySource)
       }
+      gradleInfo = createGradleExternalProjectEntity(context, entitySource)
     }
 
     return builder.toSnapshot()
   }
-
+  
   private fun createGradleExternalProjectEntity(
     context: ProjectResolverContext,
     entitySource: EntitySource,
@@ -81,42 +70,37 @@ internal class GradleContentRootSyncContributor : GradleSyncContributor {
   )
 
   private fun createModuleEntity(
+    projectModel: GradleLightProject,
     context: ProjectResolverContext,
-    contentRootData: GradleContentRootData,
-  ): ModuleEntityBuilder {
-    val projectModel = contentRootData.projectModel
-    val externalProject = contentRootData.externalProject
-    val entitySource = contentRootData.entitySource
+    bridgeEntitySource: GradleContentRootEntitySource
+  ): ModuleEntityBuilder? {
+    val externalProject = context.getProjectModel(projectModel, ExternalProject::class.java) ?: return null
     return ModuleEntity(
       name = GradleProjectResolverUtil.getHolderModuleName(context, projectModel, externalProject),
-      entitySource = entitySource,
+      entitySource = bridgeEntitySource,
       dependencies = listOf(
         InheritedSdkDependency,
         ModuleSourceDependency
       )
-    ).apply {
-      exModuleOptions = createModuleOptionsEntity(context, contentRootData)
+    ) {
+      exModuleOptions = createModuleOptionsEntity(context, externalProject, bridgeEntitySource)
       contentRoots = listOf(
         ContentRootEntity(
           url = context.virtualFileUrl(projectModel.projectDirectory),
-          entitySource = entitySource,
+          entitySource = bridgeEntitySource,
           excludedPatterns = emptyList()
         )
-      )
-      gradleModuleEntity = GradleModuleEntity(
-        gradleProjectId = projectModel.projectEntityId(context),
-        entitySource = entitySource
       )
     }
   }
 
   private fun createModuleOptionsEntity(
     context: ProjectResolverContext,
-    sourceRootData: GradleContentRootData,
+    externalProject: ExternalProject,
+    entitySource: EntitySource,
   ): ExternalSystemModuleOptionsEntityBuilder {
-    val externalProject = sourceRootData.externalProject
     return ExternalSystemModuleOptionsEntity(
-      entitySource = sourceRootData.entitySource
+      entitySource = entitySource
     ) {
       externalSystem = GradleConstants.SYSTEM_ID.id
       linkedProjectId = GradleProjectResolverUtil.getModuleId(context, externalProject)
@@ -129,41 +113,23 @@ internal class GradleContentRootSyncContributor : GradleSyncContributor {
     }
   }
 
-  private class GradleContentRootData(
-    val projectModel: GradleLightProject,
-    val externalProject: ExternalProject,
-    val entitySource: EntitySource,
-  )
-
   private data class GradleContentRootEntitySource(
     override val projectPath: String,
     override val phase: GradleSyncPhase,
   ) : GradleBridgeEntitySource
 
-  private fun addGradleProjectModelEntities(
-    storage: MutableEntityStorage,
-    context: ProjectResolverContext,
-  ) {
-    val entitySource = GradleProjectModelEntitySource(context.projectPath, phase)
-    storage addEntity ExternalProjectEntity(context.externalProjectPath, entitySource) {
-      gradleBuilds = context.allBuilds.map { buildModel ->
-        createGradleBuildEntity(buildModel, context, entitySource)
-      }
-      gradleInfo = createGradleExternalProjectEntity(context, entitySource)
-    }
-  }
-
   private fun createGradleBuildEntity(
     buildModel: GradleLightBuild,
     context: ProjectResolverContext,
     entitySource: GradleProjectModelEntitySource,
+    bridgeEntitySource: GradleContentRootEntitySource,
   ): GradleBuildEntityBuilder = GradleBuildEntity(
     name = buildModel.name,
     url = buildModel.buildUrl(context),
     entitySource = entitySource
   ) {
     projects = buildModel.projects.map { projectModel ->
-      createGradleProjectEntity(projectModel, context, entitySource)
+      createGradleProjectEntity(projectModel, context, entitySource, bridgeEntitySource)
     }
   }
 
@@ -171,6 +137,7 @@ internal class GradleContentRootSyncContributor : GradleSyncContributor {
     projectModel: GradleLightProject,
     context: ProjectResolverContext,
     entitySource: GradleProjectModelEntitySource,
+    bridgeEntitySource: GradleContentRootEntitySource,
   ): GradleProjectEntityBuilder = GradleProjectEntity(
     name = projectModel.name,
     path = projectModel.path,
@@ -178,7 +145,9 @@ internal class GradleContentRootSyncContributor : GradleSyncContributor {
     url = projectModel.projectUrl(context),
     linkedProjectId = GradleProjectResolverUtil.getModuleId(context, projectModel),
     entitySource = entitySource
-  )
+  ) {
+    module = createModuleEntity(projectModel, context, bridgeEntitySource)
+  }
 
   private data class GradleProjectModelEntitySource(
     override val projectPath: String,

@@ -1,13 +1,16 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:JvmName("GradleProjectEntityModifications")
 
 package org.jetbrains.plugins.gradle.model.projectModel
 
+import com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.EntityType
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.MutableEntityStorage
+import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
+import com.intellij.platform.workspace.storage.annotations.Parent
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.plugins.gradle.model.projectModel.impl.GradleProjectEntityImpl
 
@@ -19,6 +22,7 @@ interface GradleProjectEntityBuilder : WorkspaceEntityBuilder<GradleProjectEntit
   var identityPath: String
   var url: VirtualFileUrl
   var linkedProjectId: String
+  var module: ModuleEntityBuilder?
   val symbolicId: GradleProjectEntityId
     get() = GradleProjectEntityId(build.symbolicId, identityPath)
 }
@@ -51,6 +55,10 @@ fun MutableEntityStorage.modifyGradleProjectEntity(
   entity: GradleProjectEntity,
   modification: GradleProjectEntityBuilder.() -> Unit,
 ): GradleProjectEntity = modifyEntity(GradleProjectEntityBuilder::class.java, entity, modification)
+
+@Parent
+var ModuleEntityBuilder.gradleProject: GradleProjectEntityBuilder?
+  by WorkspaceEntity.extensionBuilder(GradleProjectEntity::class.java)
 
 @JvmOverloads
 @JvmName("createGradleProjectEntity")

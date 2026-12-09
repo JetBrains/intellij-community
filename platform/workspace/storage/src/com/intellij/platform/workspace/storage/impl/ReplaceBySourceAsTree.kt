@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.impl
 
 import com.google.common.collect.HashBiMap
@@ -73,7 +73,7 @@ internal class ReplaceBySourceAsTree {
 
   private lateinit var targetStorage: MutableEntityStorageImpl
   private lateinit var replaceWithStorage: AbstractEntityStorage
-  private lateinit var entityFilter: (EntitySource) -> Boolean
+  private lateinit var entitySourceFilter: (EntitySource) -> Boolean
 
   internal val replaceOperations = ArrayList<RelabelElement>()
   internal val removeOperations = ArrayList<RemoveElement>()
@@ -82,6 +82,12 @@ internal class ReplaceBySourceAsTree {
   internal val replaceWithState = Long2ObjectOpenHashMap<ReplaceWithState>()
 
   private val listOfParentsWithPotentiallyBrokenChildrenOrder = HashSet<ParentsRef>()
+
+  /**
+   * Children wil nullable @Parent that have a parent in replaceWithStorage (connectionId.isParentNullable == true)
+   */
+  private val linkOperations = ArrayList<LinkElement>()
+  private val linkedTargetToReplace = Long2ObjectOpenHashMap<EntityId>()
 
   @set:TestOnly
   internal var shuffleEntities: Long = -1L
@@ -98,7 +104,7 @@ internal class ReplaceBySourceAsTree {
   ) {
     this.targetStorage = targetStorage
     this.replaceWithStorage = replaceWithStorage
-    this.entityFilter = entityFilter
+    this.entitySourceFilter = entityFilter
 
     // Process entities from the target storage
     val targetEntitiesToReplace = targetStorage.entitiesBySource(entityFilter).toList()
@@ -155,42 +161,63 @@ internal class ReplaceBySourceAsTree {
                                                                replaceWithStorage.indexes)
       }
 
+      for (linkOperation in linkOperations) {
+        val targetChildId = linkOperation.targetChildId
+        if (targetState[targetChildId] == ReplaceState.Remove) continue
+        val targetParentId = when (val parent = linkOperation.parent) {
+          is ParentsRef.AddedElement -> replaceToTarget[parent.replaceWithEntityId] ?: continue
+          is ParentsRef.TargetRef -> parent.targetEntityId
+        }
+        val targetParentData = targetStorage.entityDataById(targetParentId) ?: continue
+        val targetChildData = targetStorage.entityDataById(targetChildId) ?: continue
+        if (targetStorage.refs.getParentRefsOfChild(targetChildId.asChild())[linkOperation.connectionId]?.id == targetParentId) {
+          continue
+        }
+        val parentBuilder = targetParentData.wrapAsModifiable(targetStorage)
+        val childBuilder = targetChildData.wrapAsModifiable(targetStorage)
+        targetStorage.addChild(linkOperation.connectionId, parentBuilder, childBuilder)
+      }
+
       for (removeOperation in removeOperations) {
         targetStorage.removeEntityByEntityId(removeOperation.targetEntityId)
       }
 
       listOfParentsWithPotentiallyBrokenChildrenOrder.forEach { parentsRef ->
+        val targetParent: EntityId
+        val replaceWithParent: EntityId
         when (parentsRef) {
           is ParentsRef.AddedElement -> {
-            // todo this case should also be processed. Not necessary in this place
+            targetParent = replaceToTarget[parentsRef.replaceWithEntityId] ?: return@forEach
+            replaceWithParent = parentsRef.replaceWithEntityId
           }
           is ParentsRef.TargetRef -> {
-            val targetParent = parentsRef.targetEntityId
-            val replaceWithParent = replaceWithEntityFromState(targetParent) ?: return@forEach
-            val children = targetStorage.refs.getChildrenRefsOfParentBy(targetParent.asParent())
-            children.forEach inner@{ connectionId, childEntityIds ->
-              if (childEntityIds.size < 2) return@inner
+            targetParent = parentsRef.targetEntityId
+            replaceWithParent = replaceWithEntityFromState(targetParent) ?: return@forEach
+          }
+        }
+        val children = targetStorage.refs.getChildrenRefsOfParentBy(targetParent.asParent())
+        children.forEach inner@{ connectionId, childEntityIds ->
+          if (childEntityIds.size < 2) return@inner
 
-              // Here we use the following approach to fix ordering:
-              // - Associate children with its indexes
-              // - For the children we can find an associated entity in replaceWith storage, change index to the index of child in replaceWith
-              // - Sort children by index
-              // This gives more-or-less sensible order of children
-              val replaceWithChildren = childrenInReplaceForOrdering(replaceWithParent, childEntityIds.first().id.clazz)
-                .mapIndexed { index, childEntityId -> childEntityId.id to index }
-                .toMap()
-              val sortedChildren = childEntityIds.mapIndexed { index, childEntityId ->
-                val replaceWithChildAssociatedWithCurrentElement = replaceToTarget.inverse()[childEntityId.id]
-                                                                   ?: replaceWithEntityFromState(childEntityId.id)
-                val myIndex = replaceWithChildAssociatedWithCurrentElement?.let { replaceWithChildren[it] } ?: index
-                childEntityId to myIndex
-              }.sortedBy { it.second }.map { it.first }
-              val existingChildren = targetStorage.refs.getChildrenByParent(connectionId, targetParent.asParent())
-              if (existingChildren != sortedChildren) {
-                val modifications = targetStorage.refs.replaceChildrenOfParent(connectionId, targetParent.asParent(), sortedChildren)
-                targetStorage.createReplaceEventsForUpdates(modifications, connectionId)
-              }
-            }
+          // Here we use the following approach to fix ordering:
+          // - Associate children with its indexes
+          // - For the children we can find an associated entity in replaceWith storage, change index to the index of child in replaceWith
+          // - Sort children by index
+          // This gives more-or-less sensible order of children
+          val replaceWithChildren = childrenInReplaceForOrdering(replaceWithParent, childEntityIds.first().id.clazz)
+            .mapIndexed { index, childEntityId -> childEntityId.id to index }
+            .toMap()
+          val sortedChildren = childEntityIds.mapIndexed { index, childEntityId ->
+            val replaceWithChildAssociatedWithCurrentElement = replaceToTarget.inverse()[childEntityId.id]
+                                                               ?: replaceWithEntityFromState(childEntityId.id)
+                                                               ?: linkedTargetToReplace[childEntityId.id]
+            val myIndex = replaceWithChildAssociatedWithCurrentElement?.let { replaceWithChildren[it] } ?: index
+            childEntityId to myIndex
+          }.sortedBy { it.second }.map { it.first }
+          val existingChildren = targetStorage.refs.getChildrenByParent(connectionId, targetParent.asParent())
+          if (existingChildren != sortedChildren) {
+            val modifications = targetStorage.refs.replaceChildrenOfParent(connectionId, targetParent.asParent(), sortedChildren)
+            targetStorage.createReplaceEventsForUpdates(modifications, connectionId)
           }
         }
       }
@@ -201,7 +228,7 @@ internal class ReplaceBySourceAsTree {
       return when (replaceWithState) {
         is ReplaceState.NoChange -> replaceWithState.replaceWithEntityId ?: return null
         is ReplaceState.Relabel -> replaceWithState.replaceWithEntityId
-        is ReplaceState.Remove -> return null
+        is ReplaceState.Remove -> null
       }
     }
 
@@ -212,7 +239,7 @@ internal class ReplaceBySourceAsTree {
       }
 
       val modifiableEntity = replaceWithStorage.entityDataByIdOrDie(replaceWithDataSource).createDetachedEntity(targetParentBuilders)
-      modifiableEntity as ModifiableWorkspaceEntityBase<out WorkspaceEntity, out WorkspaceEntityData<*>>
+      modifiableEntity as ModifiableWorkspaceEntityBase<*, *>
 
       // We actually bind parents in [createDetachedEntity], but we can't do it for external entities (that are defined in a separate module)
       // Here we bind them again, so I guess we can remove "parents binding" from [createDetachedEntity], but let's do it twice for now.
@@ -284,6 +311,31 @@ internal class ReplaceBySourceAsTree {
         }
 
         appendLine("---- No More Replaces -------")
+        appendLine()
+        appendLine("---- Links -------")
+
+        linkOperations.forEach { operation ->
+          val parentInfo = when (val parent = operation.parent) {
+            is ParentsRef.AddedElement -> {
+              replaceWithEntities += parent.replaceWithEntityId
+              "${infoOf(parent.replaceWithEntityId, replaceWithStorage, true)} <--- New Added Entity"
+            }
+            is ParentsRef.TargetRef -> {
+              targetEntities += parent.targetEntityId
+              "${infoOf(parent.targetEntityId, targetStorage, true)} <--- Existing Entity"
+            }
+          }
+          appendLine(
+            parentInfo
+            + " -> "
+            + infoOf(operation.targetChildId, targetStorage, true)
+            + " | connectionId: ${operation.connectionId}"
+            + " | msg: ${operation.debugMsg}"
+          )
+          targetEntities += operation.targetChildId
+        }
+
+        appendLine("---- No More Links -------")
         appendLine()
         appendLine("---- Entities -------")
         appendLine()
@@ -379,7 +431,7 @@ internal class ReplaceBySourceAsTree {
                                    parents: Set<ParentsRef>?): ParentsRef? {
       val replaceWithEntityId = replaceWithEntity.id
       if (targetEntity == null) {
-        return if (entityFilter(replaceWithEntity.entitySource)) {
+        return if (entitySourceFilter(replaceWithEntity.entitySource)) {
           addSubtree(parents, replaceWithEntityId)
           ParentsRef.AddedElement(replaceWithEntityId)
         }
@@ -402,7 +454,7 @@ internal class ReplaceBySourceAsTree {
         }
 
         when {
-          entityFilter(targetEntity.entitySource) && entityFilter(replaceWithEntity.entitySource) -> {
+          entitySourceFilter(targetEntity.entitySource) && entitySourceFilter(replaceWithEntity.entitySource) -> {
             if (replaceWithEntity.entitySource !is DummyParentEntitySource) {
               replaceWorkspaceData(targetEntity.id, replaceWithEntity.id, parents,
                                    "ReplaceWithProcessor, process exact entity, both entities match filter")
@@ -412,12 +464,12 @@ internal class ReplaceBySourceAsTree {
             }
             return ParentsRef.TargetRef(targetEntityId)
           }
-          entityFilter(targetEntity.entitySource) && !entityFilter(replaceWithEntity.entitySource) -> {
+          entitySourceFilter(targetEntity.entitySource) && !entitySourceFilter(replaceWithEntity.entitySource) -> {
             removeWorkspaceData(targetEntity.id, replaceWithEntity.id,
                                 "ReplaceWithProcessor, Process exact entity, replaceWith entity doesn't match filter")
             return null
           }
-          !entityFilter(targetEntity.entitySource) && entityFilter(replaceWithEntity.entitySource) -> {
+          !entitySourceFilter(targetEntity.entitySource) && entitySourceFilter(replaceWithEntity.entitySource) -> {
             return if (targetEntity is WorkspaceEntityWithSymbolicId) {
               if (replaceWithEntity.entitySource !is DummyParentEntitySource) {
                 replaceWorkspaceData(targetEntityId, replaceWithEntityId, parents,
@@ -433,7 +485,7 @@ internal class ReplaceBySourceAsTree {
               ParentsRef.AddedElement(replaceWithEntityId)
             }
           }
-          !entityFilter(targetEntity.entitySource) && !entityFilter(replaceWithEntity.entitySource) -> {
+          !entitySourceFilter(targetEntity.entitySource) && !entitySourceFilter(replaceWithEntity.entitySource) -> {
             doNothingOn(targetEntity.id, replaceWithEntityId)
             return ParentsRef.TargetRef(targetEntityId)
           }
@@ -523,10 +575,11 @@ internal class ReplaceBySourceAsTree {
       }
 
       addElementOperation(parents, replaceWithEntityId, "Adding a subtree for ${replaceWithEntityId.asString()}")
+      linkExtensionChildren(ParentsRef.AddedElement(replaceWithEntityId), replaceWithEntityId)
 
       replaceWithStorage.refs.getChildrenRefsOfParentBy(replaceWithEntityId.asParent()).values.flatten().forEach { childEntityId ->
         val replaceWithChildEntityData = replaceWithStorage.entityDataByIdOrDie(childEntityId.id)
-        if (!entityFilter(replaceWithChildEntityData.entitySource)) return@forEach
+        if (!entitySourceFilter(replaceWithChildEntityData.entitySource)) return@forEach
         val trackToParents = TrackToParents(childEntityId.id, replaceWithStorage)
         val sameEntity = findSameEntityInTargetStore(trackToParents)
         if (sameEntity is ParentsRef.TargetRef) {
@@ -609,7 +662,7 @@ internal class ReplaceBySourceAsTree {
 
       if (replaceWithEntity == null || requiredParentMissing) {
         // Here we don't have an associated entity in the replaceWith storage. Decide if we remove our entity or just keep it
-        return when (entityFilter(targetEntity.entitySource)) {
+        return when (entitySourceFilter(targetEntity.entitySource)) {
           true -> {
             removeWorkspaceData(targetEntity.id, null, "Remove entity, can't find entity in replaceWith")
             null
@@ -622,7 +675,7 @@ internal class ReplaceBySourceAsTree {
       }
       else {
         when {
-          entityFilter(targetEntity.entitySource) && entityFilter(replaceWithEntity.entitySource) -> {
+          entitySourceFilter(targetEntity.entitySource) && entitySourceFilter(replaceWithEntity.entitySource) -> {
             if (replaceWithEntity.entitySource !is DummyParentEntitySource) {
               replaceWorkspaceData(targetEntity.id, replaceWithEntity.id, targetParents,
                                    "TargetProcessor, process exact entity, both entities match filter")
@@ -632,12 +685,12 @@ internal class ReplaceBySourceAsTree {
             }
             return replaceWithEntity.id
           }
-          entityFilter(targetEntity.entitySource) && !entityFilter(replaceWithEntity.entitySource) -> {
+          entitySourceFilter(targetEntity.entitySource) && !entitySourceFilter(replaceWithEntity.entitySource) -> {
             removeWorkspaceData(targetEntity.id, replaceWithEntity.id,
                                 "TargetProcessor, process exact entity, replaceWith entity doesn't match filter")
             return null
           }
-          !entityFilter(targetEntity.entitySource) && entityFilter(replaceWithEntity.entitySource) -> {
+          !entitySourceFilter(targetEntity.entitySource) && entitySourceFilter(replaceWithEntity.entitySource) -> {
             if (replaceWithEntity.entitySource !is DummyParentEntitySource) {
               replaceWorkspaceData(targetEntity.id, replaceWithEntity.id, targetParents,
                                    "TargetProcessor, process exact entity, target entity doesn't match filter")
@@ -647,7 +700,7 @@ internal class ReplaceBySourceAsTree {
             }
             return replaceWithEntity.id
           }
-          !entityFilter(targetEntity.entitySource) && !entityFilter(replaceWithEntity.entitySource) -> {
+          !entitySourceFilter(targetEntity.entitySource) && !entitySourceFilter(replaceWithEntity.entitySource) -> {
             doNothingOn(targetEntity.id, replaceWithEntity.id)
             return replaceWithEntity.id
           }
@@ -765,9 +818,128 @@ internal class ReplaceBySourceAsTree {
 
   private fun replaceWorkspaceData(targetEntityId: EntityId, replaceWithEntityId: EntityId, parents: Set<ParentsRef>?, debugMsg: String) {
     parents?.let { listOfParentsWithPotentiallyBrokenChildrenOrder += it }
-    replaceOperations.add(RelabelElement(targetEntityId, replaceWithEntityId, parents, debugMsg))
-    targetEntityId.addState(ReplaceState.Relabel(replaceWithEntityId, parents))
+    val effectiveParents = preserveUnmatchedNullableParents(targetEntityId, replaceWithEntityId, parents)
+    replaceOperations.add(RelabelElement(targetEntityId, replaceWithEntityId, effectiveParents, debugMsg))
+    targetEntityId.addState(ReplaceState.Relabel(replaceWithEntityId, effectiveParents))
     replaceWithEntityId.addState(ReplaceWithState.Relabel(targetEntityId))
+    linkExtensionChildren(ParentsRef.TargetRef(targetEntityId), replaceWithEntityId)
+  }
+
+  private fun preserveUnmatchedNullableParents(
+    targetEntityId: EntityId,
+    replaceWithEntityId: EntityId,
+    parents: Set<ParentsRef>?,
+  ): Set<ParentsRef>? {
+    val targetParentRefs = targetStorage.refs.getParentRefsOfChild(targetEntityId.asChild())
+    if (targetParentRefs.isEmpty()) return parents
+
+    var replaceWithParentRefs: Map<ConnectionId, ParentEntityId>? = null
+    var result: MutableSet<ParentsRef>? = null
+    for ([connectionId, existingParent] in targetParentRefs) {
+      if (!connectionId.isParentNullable) continue
+      val existingParentId = existingParent.id
+      if (isParentPresentInReplaceWithOrRemoved(existingParentId)) continue
+      if (entitySourceFilter(targetStorage.entityDataByIdOrDie(existingParentId).entitySource)) continue
+      val rwParents = replaceWithParentRefs
+                      ?: replaceWithStorage.refs.getParentRefsOfChild(replaceWithEntityId.asChild()).also { replaceWithParentRefs = it }
+      if (rwParents[connectionId] != null) continue
+      if (result == null) {
+        result = parents?.toMutableSet() ?: HashSet()
+      }
+      result += ParentsRef.TargetRef(existingParentId)
+    }
+    return result ?: parents
+  }
+
+  private fun isParentPresentInReplaceWithOrRemoved(targetParentId: EntityId): Boolean {
+    return when (val state = targetState[targetParentId]) {
+      ReplaceState.Remove -> true
+      is ReplaceState.Relabel -> true
+      is ReplaceState.NoChange -> state.replaceWithEntityId != null
+      null -> {
+        val parentEntity = targetStorage.entityDataByIdOrDie(targetParentId).createEntity(targetStorage)
+        parentEntity is WorkspaceEntityWithSymbolicId && replaceWithStorage.resolve(parentEntity.symbolicId) != null
+      }
+    }
+  }
+
+  private fun linkExtensionChildren(parentRef: ParentsRef, replaceWithParentId: EntityId) {
+    for ([connectionId, childEntityIds] in replaceWithStorage.refs.getChildrenRefsOfParentBy(replaceWithParentId.asParent())) {
+      if (!connectionId.isParentNullable) continue
+
+      val claimedTargetChildIds = HashSet<EntityId>()
+      for (childEntityId in childEntityIds) {
+        val replaceWithChildData = replaceWithStorage.entityDataByIdOrDie(childEntityId.id)
+
+        val targetChildId = findExistingTargetChild(replaceWithChildData, replaceWithParentId, claimedTargetChildIds)
+        if (targetChildId != null && targetState[targetChildId] != ReplaceState.Remove) {
+          claimedTargetChildIds += targetChildId
+          linkedTargetToReplace[targetChildId] = childEntityId.id
+          linkOperations += LinkElement(
+            parent = parentRef,
+            targetChildId = targetChildId,
+            connectionId = connectionId,
+            debugMsg = "Linking existing child ${targetChildId.asString()} to optional parent $parentRef",
+          )
+          if (connectionId.connectionType == ConnectionId.ConnectionType.ONE_TO_MANY ||
+              connectionId.connectionType == ConnectionId.ConnectionType.ONE_TO_ABSTRACT_MANY) {
+            listOfParentsWithPotentiallyBrokenChildrenOrder += parentRef
+          }
+        }
+      }
+    }
+  }
+
+  private fun findExistingTargetChild(
+    replaceWithChildData: WorkspaceEntityData<out WorkspaceEntity>,
+    replaceWithParentId: EntityId,
+    claimedTargetChildIds: Set<EntityId>,
+  ): EntityId? {
+    val replaceWithChildId = replaceWithChildData.createEntityId()
+    when (val existingState = replaceWithState[replaceWithChildId]) {
+      is ReplaceWithState.NoChange -> return existingState.targetEntityId.takeIf { it !in claimedTargetChildIds }
+      is ReplaceWithState.Relabel -> return existingState.targetEntityId.takeIf { it !in claimedTargetChildIds }
+      ReplaceWithState.ElementMoved, ReplaceWithState.NoChangeTraceLost -> return null
+      null -> Unit
+    }
+
+    val replaceWithChild = replaceWithChildData.createEntity(replaceWithStorage) as WorkspaceEntityBase
+    if (replaceWithChild is WorkspaceEntityWithSymbolicId) {
+      val targetChild = targetStorage.resolve(replaceWithChild.symbolicId) as? WorkspaceEntityBase
+      return targetChild?.id?.takeIf { it !in claimedTargetChildIds }
+    }
+
+    if (entitySourceFilter(replaceWithChildData.entitySource)) return null
+
+    val otherReplaceWithParents = replaceWithStorage.refs.getParentRefsOfChild(replaceWithChildId.asChild()).values
+      .map { it.id }.filter { it != replaceWithParentId }
+
+    if (otherReplaceWithParents.isNotEmpty()) {
+      for (otherParentId in otherReplaceWithParents) {
+        val otherParentRef = ReplaceWithProcessor().findSameEntityInTargetStore(TrackToParents(otherParentId, replaceWithStorage))
+        if (otherParentRef is ParentsRef.TargetRef) {
+          val targetChildData = findEntityInTargetStore(
+            replaceWithChildData,
+            otherParentRef.targetEntityId,
+            replaceWithChildId.clazz,
+            claimedTargetChildIds,
+          )
+          if (targetChildData != null) {
+            return targetChildData.createEntityId()
+          }
+        }
+      }
+      return null
+    }
+
+    val targetRootEntity = findRootEntityInStorage(
+      replaceWithChild,
+      targetStorage,
+      replaceWithStorage,
+      targetState,
+      claimedTargetChildIds,
+    ) as? WorkspaceEntityBase
+    return targetRootEntity?.id
   }
 
   private fun removeWorkspaceData(targetEntityId: EntityId, replaceWithEntityId: EntityId?, debugMsg: String) {
@@ -907,7 +1079,8 @@ internal class ReplaceBySourceAsTree {
     private fun findRootEntityInStorage(rootEntity: WorkspaceEntityBase,
                                         goalStorage: AbstractEntityStorage,
                                         oppositeStorage: AbstractEntityStorage,
-                                        goalState: Long2ObjectMap<out Any>): WorkspaceEntity? {
+                                        goalState: Long2ObjectMap<out Any>,
+                                        exceptGoalIds: Set<EntityId> = emptySet()): WorkspaceEntity? {
       return if (rootEntity is WorkspaceEntityWithSymbolicId) {
         val symbolicId = rootEntity.symbolicId
         goalStorage.resolve(symbolicId)
@@ -918,7 +1091,7 @@ internal class ReplaceBySourceAsTree {
         val data = goalStorage.entitiesByType[entityClass.toClassId()]?.all()?.firstOrNull { entityData ->
           if (!entityData.equalsByKey(oppositeEntityData)) return@firstOrNull false
           val itId = entityData.createEntityId()
-          goalState[itId] == null && goalStorage.refs.getParentRefsOfChild(itId.asChild()).isEmpty()
+          itId !in exceptGoalIds && goalState[itId] == null && goalStorage.refs.getParentRefsOfChild(itId.asChild()).isEmpty()
         }
         data?.createEntity(goalStorage)
       }
@@ -960,6 +1133,17 @@ internal data class RemoveElement(val targetEntityId: EntityId, val debugMsg: St
 internal data class AddElement(val parents: Set<ParentsRef>?, val replaceWithSource: EntityId, val debugMsg: String) {
   override fun toString(): String {
     return "AddElement(parents=$parents, replaceWithSource=${replaceWithSource.asString()}, debugMsg=$debugMsg)"
+  }
+}
+
+internal data class LinkElement(
+  val parent: ParentsRef,
+  val targetChildId: EntityId,
+  val connectionId: ConnectionId,
+  val debugMsg: String,
+) {
+  override fun toString(): String {
+    return "LinkElement(parent=$parent, targetChildId=${targetChildId.asString()}, connectionId=$connectionId, debugMsg=$debugMsg)"
   }
 }
 

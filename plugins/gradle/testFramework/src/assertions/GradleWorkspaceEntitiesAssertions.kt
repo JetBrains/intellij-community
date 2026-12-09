@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.gradle.testFramework.assertions
+package org.jetbrains.plugins.gradle.testFramework.assertions
 
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.workspace.workspaceModel
@@ -9,7 +9,6 @@ import com.intellij.platform.testFramework.assertion.collectionAssertion.Collect
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.workspaceModel.ide.toPath
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntityId
-import org.jetbrains.plugins.gradle.model.projectModel.GradleModuleEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntityId
 import org.jetbrains.plugins.gradle.model.versionCatalogs.GradleVersionCatalogEntity
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -50,6 +49,7 @@ fun assertGradleProjectEntity(
   linkedProjectId: String,
   identityPath: String,
   projectName: String = projectUrl.fileName,
+  moduleName: String
 ) {
   val projectId = GradleProjectEntityId(buildId, identityPath)
   val projectEntity = project.workspaceModel.currentSnapshot.resolve(projectId)
@@ -74,29 +74,9 @@ fun assertGradleProjectEntity(
   assertEquals(path, projectEntity.path) {
     "GradleProjectEntity with `url` = $projectUrl should have expected `path`."
   }
-}
 
-fun assertGradleModuleEntities(
-  project: Project,
-  vararg moduleNameToProjectIdPairs: Pair<String, GradleProjectEntityId>,
-) {
-  val storage = project.workspaceModel.currentSnapshot
-  val gradleModuleEntities = storage.entities(GradleModuleEntity::class.java)
-
-  val expectedModuleNames = moduleNameToProjectIdPairs.map { it.first }
-  val actualModuleNames = gradleModuleEntities.toList().map { it.module.name }
-  CollectionAssertions.assertEqualsUnordered(expectedModuleNames, actualModuleNames) {
-    "The each expected module name there should exist a GradleModuleEntity, connected with the corresponding ModuleEntity."
-  }
-
-  moduleNameToProjectIdPairs.forEach { (moduleName, projectId) ->
-    val gradleModuleEntity = gradleModuleEntities.find { it.module.name == moduleName }
-    assertNotNull(gradleModuleEntity) {
-      "GradleModuleEntity should exist for the module with name = `$moduleName`."
-    }
-    assertEquals(projectId, gradleModuleEntity!!.gradleProjectId) {
-      "GradleModuleEntity for the module with name = `$moduleName` should contain an expected symbolic ID of GradleProjectEntity."
-    }
+  assertEquals(moduleName, projectEntity.module?.name) {
+    "GradleProjectEntity with `url` = $projectUrl should have attached a ModuleEntity with expected `name`."
   }
 }
 

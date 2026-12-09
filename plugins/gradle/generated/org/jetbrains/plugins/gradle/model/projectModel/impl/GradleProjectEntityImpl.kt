@@ -1,8 +1,10 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:OptIn(EntityStorageInstrumentationApi::class)
 
 package org.jetbrains.plugins.gradle.model.projectModel.impl
 
+import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
@@ -34,7 +36,9 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
   private companion object {
     internal val BUILD_CONNECTION_ID: ConnectionId =
       ConnectionId.create(GradleBuildEntity::class.java, GradleProjectEntity::class.java, ConnectionId.ConnectionType.ONE_TO_MANY, false)
-    private val connections = listOf<ConnectionId>(BUILD_CONNECTION_ID)
+    internal val MODULE_CONNECTION_ID: ConnectionId =
+      ConnectionId.create(GradleProjectEntity::class.java, ModuleEntity::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, true)
+    private val connections = listOf<ConnectionId>(BUILD_CONNECTION_ID, MODULE_CONNECTION_ID)
   }
 
   override val symbolicId: GradleProjectEntityId = GradleProjectEntityId(dataSource.buildSymbolicId_Synthetic, dataSource.identityPath)
@@ -65,6 +69,8 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
       readField("linkedProjectId")
       return dataSource.linkedProjectId
     }
+  override val module: ModuleEntity?
+    get() = getChild(MODULE_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -161,6 +167,12 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
         checkModificationAllowed()
         getEntityData(true).linkedProjectId = value
         addChangedProperty("linkedProjectId")
+      }
+    override var module: ModuleEntityBuilder?
+      get() = getChild(MODULE_CONNECTION_ID) as? ModuleEntityBuilder?
+      set(value) {
+        changeChild(value, MODULE_CONNECTION_ID)
+        addChangedProperty("module")
       }
 
     override fun getEntityClass(): Class<GradleProjectEntity> = GradleProjectEntity::class.java

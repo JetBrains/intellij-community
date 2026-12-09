@@ -163,18 +163,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                     supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.ModuleToGradleProjectConnector\$GradleBridgeModuleEntitySource",
-                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "virtualFileUrl",
-                                                                               valueType = ValueTypeMetadata.SimpleType.CustomType(
-                                                                                 isNullable = true,
-                                                                                 typeMetadata = FinalClassMetadata.KnownClass(fqName = "com.intellij.platform.workspace.storage.url.VirtualFileUrl")),
-                                                                               withDefault = false)),
-                                       supertypes = listOf("com.intellij.platform.workspace.storage.EntitySource"))
-    addMetadata(typeMetadata)
-    typeMetadata =
       FinalClassMetadata.ClassMetadata(fqName = "org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.SyntheticEntitySourceMarker\$DataServiceEntitySource",
                                        properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                                isKey = false,
@@ -1087,140 +1075,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                              withDefault = false)),
                                   isAbstract = false)
     addMetadata(typeMetadata)
-    typeMetadata = EntityMetadata(fqName = "org.jetbrains.plugins.gradle.model.projectModel.GradleModuleEntity",
-                                  entityDataFqName = "org.jetbrains.plugins.gradle.model.projectModel.impl.GradleModuleEntityData",
-                                  supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity"),
-                                  properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                          isKey = false,
-                                                                          isOpen = false,
-                                                                          name = "entitySource",
-                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
-                                                                                                                              typeMetadata = FinalClassMetadata.KnownClass(
-                                                                                                                                fqName = "com.intellij.platform.workspace.storage.EntitySource")),
-                                                                          withDefault = false),
-                                                      OwnPropertyMetadata(isComputable = false,
-                                                                          isKey = false,
-                                                                          isOpen = false,
-                                                                          name = "module",
-                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
-                                                                                                                        entityFqName = "com.intellij.platform.workspace.jps.entities.ModuleEntity",
-                                                                                                                        isChild = false,
-                                                                                                                        isNullable = false),
-                                                                          withDefault = false),
-                                                      OwnPropertyMetadata(isComputable = false,
-                                                                          isKey = false,
-                                                                          isOpen = false,
-                                                                          name = "gradleProjectId",
-                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
-                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
-                                                                                                                                fqName = "org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntityId",
-                                                                                                                                properties = listOf(
-                                                                                                                                  OwnPropertyMetadata(
-                                                                                                                                    isComputable = false,
-                                                                                                                                    isKey = false,
-                                                                                                                                    isOpen = false,
-                                                                                                                                    name = "buildId",
-                                                                                                                                    valueType = ValueTypeMetadata.SimpleType.CustomType(
-                                                                                                                                      isNullable = false,
-                                                                                                                                      typeMetadata = FinalClassMetadata.ClassMetadata(
-                                                                                                                                        fqName = "org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntityId",
-                                                                                                                                        properties = listOf(
-                                                                                                                                          OwnPropertyMetadata(
-                                                                                                                                            isComputable = false,
-                                                                                                                                            isKey = false,
-                                                                                                                                            isOpen = false,
-                                                                                                                                            name = "codeCache",
-                                                                                                                                            valueType = primitiveTypeIntNotNullable,
-                                                                                                                                            withDefault = false),
-                                                                                                                                          OwnPropertyMetadata(
-                                                                                                                                            isComputable = false,
-                                                                                                                                            isKey = false,
-                                                                                                                                            isOpen = false,
-                                                                                                                                            name = "externalProjectId",
-                                                                                                                                            valueType = ValueTypeMetadata.SimpleType.CustomType(
-                                                                                                                                              isNullable = false,
-                                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
-                                                                                                                                                fqName = "com.intellij.platform.externalSystem.impl.workspaceModel.ExternalProjectEntityId",
-                                                                                                                                                properties = listOf(
-                                                                                                                                                  OwnPropertyMetadata(
-                                                                                                                                                    isComputable = false,
-                                                                                                                                                    isKey = false,
-                                                                                                                                                    isOpen = false,
-                                                                                                                                                    name = "codeCache",
-                                                                                                                                                    valueType = primitiveTypeIntNotNullable,
-                                                                                                                                                    withDefault = false),
-                                                                                                                                                  OwnPropertyMetadata(
-                                                                                                                                                    isComputable = false,
-                                                                                                                                                    isKey = false,
-                                                                                                                                                    isOpen = false,
-                                                                                                                                                    name = "externalProjectPath",
-                                                                                                                                                    valueType = primitiveTypeStringNotNullable,
-                                                                                                                                                    withDefault = false),
-                                                                                                                                                  OwnPropertyMetadata(
-                                                                                                                                                    isComputable = false,
-                                                                                                                                                    isKey = false,
-                                                                                                                                                    isOpen = false,
-                                                                                                                                                    name = "presentableName",
-                                                                                                                                                    valueType = primitiveTypeStringNotNullable,
-                                                                                                                                                    withDefault = false)),
-                                                                                                                                                supertypes = listOf(
-                                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
-                                                                                                                                            withDefault = false),
-                                                                                                                                          OwnPropertyMetadata(
-                                                                                                                                            isComputable = false,
-                                                                                                                                            isKey = false,
-                                                                                                                                            isOpen = false,
-                                                                                                                                            name = "presentableName",
-                                                                                                                                            valueType = primitiveTypeStringNotNullable,
-                                                                                                                                            withDefault = false),
-                                                                                                                                          OwnPropertyMetadata(
-                                                                                                                                            isComputable = false,
-                                                                                                                                            isKey = false,
-                                                                                                                                            isOpen = false,
-                                                                                                                                            name = "url",
-                                                                                                                                            valueType = ValueTypeMetadata.SimpleType.CustomType(
-                                                                                                                                              isNullable = false,
-                                                                                                                                              typeMetadata = FinalClassMetadata.KnownClass(
-                                                                                                                                                fqName = "com.intellij.platform.workspace.storage.url.VirtualFileUrl")),
-                                                                                                                                            withDefault = false)),
-                                                                                                                                        supertypes = listOf(
-                                                                                                                                          "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
-                                                                                                                                    withDefault = false),
-                                                                                                                                  OwnPropertyMetadata(
-                                                                                                                                    isComputable = false,
-                                                                                                                                    isKey = false,
-                                                                                                                                    isOpen = false,
-                                                                                                                                    name = "codeCache",
-                                                                                                                                    valueType = primitiveTypeIntNotNullable,
-                                                                                                                                    withDefault = false),
-                                                                                                                                  OwnPropertyMetadata(
-                                                                                                                                    isComputable = false,
-                                                                                                                                    isKey = false,
-                                                                                                                                    isOpen = false,
-                                                                                                                                    name = "identityPath",
-                                                                                                                                    valueType = primitiveTypeStringNotNullable,
-                                                                                                                                    withDefault = false),
-                                                                                                                                  OwnPropertyMetadata(
-                                                                                                                                    isComputable = false,
-                                                                                                                                    isKey = false,
-                                                                                                                                    isOpen = false,
-                                                                                                                                    name = "presentableName",
-                                                                                                                                    valueType = primitiveTypeStringNotNullable,
-                                                                                                                                    withDefault = false)),
-                                                                                                                                supertypes = listOf(
-                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
-                                                                          withDefault = false)),
-                                  extProperties = listOf(ExtPropertyMetadata(isComputable = false,
-                                                                             isOpen = false,
-                                                                             name = "gradleModuleEntity",
-                                                                             receiverFqn = "com.intellij.platform.workspace.jps.entities.ModuleEntity",
-                                                                             valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
-                                                                                                                           entityFqName = "org.jetbrains.plugins.gradle.model.projectModel.GradleModuleEntity",
-                                                                                                                           isChild = true,
-                                                                                                                           isNullable = true),
-                                                                             withDefault = false)),
-                                  isAbstract = false)
-    addMetadata(typeMetadata)
     typeMetadata = EntityMetadata(fqName = "org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntity",
                                   entityDataFqName = "org.jetbrains.plugins.gradle.model.projectModel.impl.GradleProjectEntityData",
                                   supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity",
@@ -1273,6 +1127,15 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                           isOpen = false,
                                                                           name = "linkedProjectId",
                                                                           valueType = primitiveTypeStringNotNullable,
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "module",
+                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
+                                                                                                                        entityFqName = "com.intellij.platform.workspace.jps.entities.ModuleEntity",
+                                                                                                                        isChild = true,
+                                                                                                                        isNullable = true),
                                                                           withDefault = false),
                                                       OwnPropertyMetadata(isComputable = true,
                                                                           isKey = false,
@@ -1377,7 +1240,15 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                                                                 supertypes = listOf(
                                                                                                                                   "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
                                                                           withDefault = false)),
-                                  extProperties = listOf(),
+                                  extProperties = listOf(ExtPropertyMetadata(isComputable = false,
+                                                                             isOpen = false,
+                                                                             name = "gradleProject",
+                                                                             receiverFqn = "com.intellij.platform.workspace.jps.entities.ModuleEntity",
+                                                                             valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
+                                                                                                                           entityFqName = "org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntity",
+                                                                                                                           isChild = false,
+                                                                                                                           isNullable = true),
+                                                                             withDefault = false)),
                                   isAbstract = false)
     addMetadata(typeMetadata)
     typeMetadata = EntityMetadata(fqName = "org.jetbrains.plugins.gradle.model.versionCatalogs.GradleVersionCatalogEntity",
@@ -1433,17 +1304,14 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     addMetadataHash(typeFqn = "com.intellij.platform.externalSystem.impl.workspaceModel.ExternalProjectEntityId",
                     metadataHash = -1650256201)
     addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.model.projectModel.GradleExternalProjectEntity", metadataHash = -2026182677)
-    addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.model.projectModel.GradleModuleEntity", metadataHash = 418255750)
+    addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntity", metadataHash = 1888965771)
     addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntityId", metadataHash = -443877510)
-    addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntity", metadataHash = -1014778943)
     addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.model.versionCatalogs.GradleVersionCatalogEntity", metadataHash = -1616609179)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.SymbolicEntityId", metadataHash = -1894859879)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.EntitySource", metadataHash = 1637225356)
     addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.service.syncAction.GradleEntitySource", metadataHash = -565169080)
     addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.GradleBridgeEntitySource",
                     metadataHash = 1645182578)
-    addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.ModuleToGradleProjectConnector\$GradleBridgeModuleEntitySource",
-                    metadataHash = 1224198223)
     addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.SyntheticEntitySourceMarker\$DataServiceEntitySource",
                     metadataHash = 1669065438)
     addMetadataHash(typeFqn = "org.jetbrains.plugins.gradle.service.syncAction.GradleSyncPhase", metadataHash = 1187401489)

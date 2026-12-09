@@ -1,9 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing.syncAction
 
-import com.intellij.gradle.testFramework.assertions.assertGradleBuildEntity
-import com.intellij.gradle.testFramework.assertions.assertGradleModuleEntities
-import com.intellij.gradle.testFramework.assertions.assertGradleProjectEntity
 import com.intellij.gradle.testFramework.util.createBuildFile
 import com.intellij.gradle.testFramework.util.createGradleWrapper
 import com.intellij.gradle.testFramework.util.createSettingsFile
@@ -27,6 +24,8 @@ import org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntityId
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncPhase
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.jetbrains.plugins.gradle.settings.GradleSettings
+import org.jetbrains.plugins.gradle.testFramework.assertions.assertGradleBuildEntity
+import org.jetbrains.plugins.gradle.testFramework.assertions.assertGradleProjectEntity
 import org.junit.Test
 import org.junit.jupiter.api.Assertions
 import java.util.concurrent.atomic.AtomicBoolean
@@ -55,13 +54,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
           assertEntities<GradleBuildEntity>(myProject, rootBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId)
-          assertGradleModuleEntities(myProject, "project" to rootProjectId)
 
           assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
             myProject, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
+            moduleName = "project"
           )
 
           assertContentRoots(myProject, "project", projectRoot)
@@ -82,13 +81,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId)
-      assertGradleModuleEntities(myProject, "project" to rootProjectId)
 
       assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
@@ -116,22 +115,18 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities<GradleBuildEntity>(myProject, rootBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId, rootSubprojectId)
 
-          assertGradleModuleEntities(
-            myProject,
-            "project" to rootProjectId,
-            "project.module" to rootSubprojectId
-          )
-
           assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId, rootSubprojectId))
           assertGradleProjectEntity(
             myProject, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
+            moduleName = "project"
           )
           assertGradleProjectEntity(
             myProject, projectUrl = rootSubprojectUrl,
             buildId = rootBuildId, path = ":module",
             linkedProjectId = ":module", identityPath = ":module",
+            moduleName = "project.module"
           )
 
           assertContentRoots(myProject, "project", projectRoot)
@@ -163,22 +158,19 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId, rootSubprojectId)
-      assertGradleModuleEntities(
-        myProject,
-        "project" to rootProjectId,
-        "project.module" to rootSubprojectId
-      )
 
       assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId, rootSubprojectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
       assertGradleProjectEntity(
         myProject, projectUrl = rootSubprojectUrl,
         buildId = rootBuildId, path = ":module",
         linkedProjectId = ":module", identityPath = ":module",
+        moduleName = "project.module"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
@@ -220,17 +212,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
           assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId)
-          assertGradleModuleEntities(
-            myProject,
-            "project" to rootProjectId,
-            "includedProject1" to firstIncludedProjectId
-          )
 
           assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
             myProject, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
+            moduleName = "project"
           )
 
           assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
@@ -238,6 +226,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
             myProject, projectUrl = firstIncludedBuildUrl,
             buildId = firstIncludedBuildId, path = ":",
             linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
+            moduleName = "includedProject1"
           )
 
           assertContentRoots(myProject, "project", projectRoot)
@@ -270,17 +259,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId)
-      assertGradleModuleEntities(
-        myProject,
-        "project" to rootProjectId,
-        "includedProject1" to firstIncludedProjectId
-      )
 
       assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
 
       assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
@@ -288,6 +273,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
         myProject, projectUrl = firstIncludedBuildUrl,
         buildId = firstIncludedBuildId, path = ":",
         linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
+        moduleName = "includedProject1"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
@@ -324,18 +310,12 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId, secondIncludedBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId, secondIncludedProjectId)
 
-          assertGradleModuleEntities(
-            myProject,
-            "project" to rootProjectId,
-            "includedProject1" to firstIncludedProjectId,
-            "includedProject2" to secondIncludedProjectId
-          )
-
           assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
             myProject, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
+            moduleName = "project"
           )
 
           assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
@@ -343,6 +323,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
             myProject, projectUrl = firstIncludedBuildUrl,
             buildId = firstIncludedBuildId, path = ":",
             linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
+            moduleName = "includedProject1"
           )
 
           assertGradleBuildEntity(myProject, secondIncludedBuildUrl, externalProjectId, listOf(secondIncludedProjectId))
@@ -350,6 +331,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
             myProject, projectUrl = secondIncludedBuildUrl,
             buildId = secondIncludedBuildId, path = ":",
             linkedProjectId = ":includedProject2", identityPath = ":includedProject2",
+            moduleName = "includedProject2"
           )
 
           assertContentRoots(myProject, "project", projectRoot)
@@ -395,18 +377,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId, secondIncludedBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId, secondIncludedProjectId)
-      assertGradleModuleEntities(
-        myProject,
-        "project" to rootProjectId,
-        "includedProject1" to firstIncludedProjectId,
-        "includedProject2" to secondIncludedProjectId
-      )
 
       assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
 
       assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
@@ -414,6 +391,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
         myProject, projectUrl = firstIncludedBuildUrl,
         buildId = firstIncludedBuildId, path = ":",
         linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
+        moduleName = "includedProject1"
       )
 
       assertGradleBuildEntity(myProject, secondIncludedBuildUrl, externalProjectId, listOf(secondIncludedProjectId))
@@ -421,6 +399,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
         myProject, projectUrl = secondIncludedBuildUrl,
         buildId = secondIncludedBuildId, path = ":",
         linkedProjectId = ":includedProject2", identityPath = ":includedProject2",
+        moduleName = "includedProject2"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
@@ -476,13 +455,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
               assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
               assertEntities<GradleBuildEntity>(myProject, rootBuildId)
               assertEntities<GradleProjectEntity>(myProject, rootProjectId)
-              assertGradleModuleEntities(myProject, "project" to rootProjectId)
 
               assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
               assertGradleProjectEntity(
                 myProject, projectUrl = rootBuildUrl,
                 buildId = rootBuildId, path = ":",
                 linkedProjectId = "project", identityPath = ":",
+                moduleName = "project"
               )
 
               assertContentRoots(myProject, "project", projectRoot)
@@ -493,17 +472,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
               assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
               assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
               assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
-              assertGradleModuleEntities(
-                myProject,
-                "project" to rootProjectId,
-                "project.buildSrc" to buildSrcProjectId
-              )
 
               assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
               assertGradleProjectEntity(
                 myProject, projectUrl = rootBuildUrl,
                 buildId = rootBuildId, path = ":",
                 linkedProjectId = "project", identityPath = ":",
+                moduleName = "project"
               )
 
               assertGradleBuildEntity(myProject, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
@@ -513,6 +488,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
                 buildId = buildSrcBuildId, path = ":",
                 // for Gradle < 8.0, linkedProjectId and identityPath are calculated incorrectly because buildSrc is synced separately
                 linkedProjectId = "project:buildSrc", identityPath = ":",
+                moduleName = "project.buildSrc"
               )
 
               assertContentRoots(myProject, "project", projectRoot)
@@ -526,24 +502,21 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
               assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
               assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
               assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
-              assertGradleModuleEntities(
-                myProject,
-                "project" to rootProjectId,
-                "project.buildSrc" to buildSrcProjectId
-              )
 
               assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
               assertGradleProjectEntity(
                 myProject, projectUrl = rootBuildUrl,
                 buildId = rootBuildId, path = ":",
-                linkedProjectId = "project", identityPath = ":"
+                linkedProjectId = "project", identityPath = ":",
+                moduleName = "project"
               )
 
               assertGradleBuildEntity(myProject, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
               assertGradleProjectEntity(
                 myProject, projectUrl = buildSrcBuildUrl,
                 buildId = buildSrcBuildId, path = ":",
-                linkedProjectId = ":buildSrc", identityPath = ":buildSrc"
+                linkedProjectId = ":buildSrc", identityPath = ":buildSrc",
+                moduleName = "project.buildSrc"
               )
 
               assertContentRoots(myProject, "project", projectRoot)
@@ -577,17 +550,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
-      assertGradleModuleEntities(
-        myProject,
-        "project" to rootProjectId,
-        "project.buildSrc" to buildSrcProjectId
-      )
 
       assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
 
       assertGradleBuildEntity(myProject, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
@@ -603,6 +572,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           true -> ":"
           else -> ":buildSrc" // correct value
         },
+        moduleName = "project.buildSrc"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
@@ -640,11 +610,6 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
           assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
-          assertGradleModuleEntities(
-            myProject,
-            "project" to rootProjectId,
-            "project.buildSrc" to buildSrcProjectId
-          )
 
           assertContentRoots(myProject, "project", projectRoot)
           assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
@@ -676,11 +641,6 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
-      assertGradleModuleEntities(
-        myProject,
-        "project" to rootProjectId,
-        "project.buildSrc" to buildSrcProjectId
-      )
 
       assertContentRoots(myProject, "project", projectRoot)
       assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
@@ -734,13 +694,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
           assertEntities<GradleBuildEntity>(myProject, rootBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId)
-          assertGradleModuleEntities(myProject, "project" to rootProjectId)
 
           assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
             myProject, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
+            moduleName = "project"
           )
 
           assertContentRoots(myProject, "project", projectRoot)
@@ -766,13 +726,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId)
-      assertGradleModuleEntities(myProject, "project" to rootProjectId)
 
       assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
@@ -807,13 +767,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
           assertEntities<GradleBuildEntity>(myProject, rootBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId)
-          assertGradleModuleEntities(myProject, "project" to rootProjectId)
 
           assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
             myProject, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
+            moduleName = "project"
           )
 
           assertContentRoots(myProject, "project", projectRoot)
@@ -842,13 +802,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId)
-      assertGradleModuleEntities(myProject, "project" to rootProjectId)
 
       assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
@@ -894,17 +854,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
           assertEntities(myProject, rootExternalProjectId, linkedExternalProjectId)
           assertEntities<GradleBuildEntity>(myProject, rootBuildId, linkedBuildId)
           assertEntities<GradleProjectEntity>(myProject, rootProjectId, linkedProjectId)
-          assertGradleModuleEntities(
-            myProject,
-            "project" to rootProjectId,
-            "linked-project" to linkedProjectId
-          )
 
           assertGradleBuildEntity(myProject, rootBuildUrl, rootExternalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
             myProject, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
+            moduleName = "project"
           )
 
           assertGradleBuildEntity(myProject, linkedBuildUrl, linkedExternalProjectId, listOf(linkedProjectId))
@@ -912,6 +868,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
             myProject, projectUrl = linkedBuildUrl,
             buildId = linkedBuildId, path = ":",
             linkedProjectId = "linked-project", identityPath = ":",
+            moduleName = "linked-project"
           )
 
           assertContentRoots(myProject, "project", projectRoot)
@@ -938,17 +895,13 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       assertEntities(myProject, rootExternalProjectId, linkedExternalProjectId)
       assertEntities<GradleBuildEntity>(myProject, rootBuildId, linkedBuildId)
       assertEntities<GradleProjectEntity>(myProject, rootProjectId, linkedProjectId)
-      assertGradleModuleEntities(
-        myProject,
-        "project" to rootProjectId,
-        "linked-project" to linkedProjectId
-      )
 
       assertGradleBuildEntity(myProject, rootBuildUrl, rootExternalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
         myProject, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
+        moduleName = "project"
       )
 
       assertGradleBuildEntity(myProject, linkedBuildUrl, linkedExternalProjectId, listOf(linkedProjectId))
@@ -956,6 +909,7 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
         myProject, projectUrl = linkedBuildUrl,
         buildId = linkedBuildId, path = ":",
         linkedProjectId = "linked-project", identityPath = ":",
+        moduleName = "linked-project"
       )
 
       assertContentRoots(myProject, "project", projectRoot)
