@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -100,12 +101,12 @@ internal interface GitLabMergeRequestCreateViewModel : CodeReviewTitleDescriptio
   fun openExistingReview()
 
   /**
-   * Reads the push state of the head branch for the current [branchState] from the repository.
-   * It runs no git command.
-   *
-   * @return null when [branchState] is null
+   * The push state of the head branch for [branchState], re-emitted when the repository changes.
+   * It is null when [branchState] is null.
+   * After a change of [branchState], the value keeps the previous branch state until the new push state arrives.
+   * Thus a reader compares [HeadPushState.branchState] with [branchState] before it uses the value.
    */
-  fun findHeadPushState(): HeadPushState?
+  val headPushState: StateFlow<HeadPushState?>
 
   /**
    * Creates the merge request for the branches of [headPushState], and first pushes the head branch when it needs a push.
@@ -211,6 +212,33 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private val localRepository: GitLabLocalRepository = projectData.localRepository
+
+  override val headPushState: StateFlow<HeadPushState?> = branchState.transformLatest { state ->
+    if (state == null) {
+      emit(null)
+      return@transformLatest
+    }
+    val headBranch = when (val branch = state.headBranch) {
+      is GitRemoteBranch -> {
+        emit(HeadPushState.Pushed(state, branch))
+        return@transformLatest
+      }
+      is GitStandardLocalBranch -> branch
+      else -> error("No more inheritances")
+    }
+    val repository = localRepositoryProvider.getLocalRepository(state.headRepo)
+    if (repository == null) {
+      emit(HeadPushState.NoRepository(state))
+      return@transformLatest
+    }
+    repository.pushTarget(headBranch).collect { pushTarget ->
+      emit(when {
+        pushTarget == null -> HeadPushState.NoRemoteBranch(state, headBranch)
+        pushTarget.isInSync -> HeadPushState.Pushed(state, pushTarget.remoteBranch)
+        else -> HeadPushState.NotInSync(state, headBranch, pushTarget.remoteBranch)
+      })
+    }
+  }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private val branchHashesFlow: Flow<GitLabLocalRepository.BranchHashes?> =
     combine(localRepository.changes.withInitial(Unit), branchState) { _, state -> state }
@@ -429,28 +457,11 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }
 
-  override fun findHeadPushState(): HeadPushState? {
-    val state = _branchState.value ?: return null
-    val headBranch = when (val branch = state.headBranch) {
-      is GitRemoteBranch -> return HeadPushState.Pushed(state, branch)
-      is GitStandardLocalBranch -> branch
-      else -> error("No more inheritances")
-    }
-    val repository = localRepositoryProvider.getLocalRepository(state.headRepo) ?: return HeadPushState.NoRepository(state)
-    val pushTarget = repository.findPushTarget(headBranch)
-                     ?: return HeadPushState.NoRemoteBranch(state, headBranch)
-    return if (pushTarget.isInSync) HeadPushState.Pushed(state, pushTarget.remoteBranch)
-    else HeadPushState.NotInSync(state, headBranch, pushTarget.remoteBranch)
-  }
-
   private suspend fun findOrPushRemoteBranch(headPushState: HeadPushState, newRemoteBranchName: String?): GitRemoteBranch {
     val headRepo = headPushState.branchState.headRepo
     return when (headPushState) {
-      is HeadPushState.Pushed -> headPushState.remoteBranch
-      is HeadPushState.NotInSync -> withPushing {
-        getLocalRepository(headRepo).pushBranch(headPushState.headBranch, headPushState.remoteBranch)
-        headPushState.remoteBranch
-      }
+      is HeadPushState.Pushed -> pushIfNotInSync(headPushState.branchState, headPushState.remoteBranch)
+      is HeadPushState.NotInSync -> pushIfNotInSync(headPushState.branchState, headPushState.remoteBranch)
       is HeadPushState.NoRemoteBranch -> {
         val remoteBranchName = requireNotNull(newRemoteBranchName) { "The name of the new remote branch is missing" }
         withPushing {
@@ -459,6 +470,27 @@ internal class GitLabMergeRequestCreateViewModelImpl(
       }
       is HeadPushState.NoRepository -> throw missingRepositoryException(headRepo)
     }
+  }
+
+  /**
+   * Reads the push target of the local head branch of [branchState] again, because [headPushState] can lag behind the
+   * repository. Pushes the head branch to [remoteBranch] when their commits are not the same now.
+   *
+   * @throws IllegalStateException when the push target of the head branch is not [remoteBranch] now
+   */
+  private suspend fun pushIfNotInSync(branchState: BranchState, remoteBranch: GitRemoteBranch): GitRemoteBranch {
+    val headBranch = branchState.headBranch as? GitStandardLocalBranch ?: return remoteBranch
+    val repository = getLocalRepository(branchState.headRepo)
+    val pushTarget = repository.pushTarget(headBranch).first()
+    check(pushTarget != null && pushTarget.remoteBranch == remoteBranch) {
+      "The push target of the branch ${headBranch.name} is not ${remoteBranch.name} now"
+    }
+    if (!pushTarget.isInSync) {
+      withPushing {
+        repository.pushBranch(headBranch, remoteBranch)
+      }
+    }
+    return remoteBranch
   }
 
   private fun getLocalRepository(headRepo: GitLabRemoteMapping): GitLabLocalRepository =
@@ -529,7 +561,7 @@ private fun checkChanges(loadingCommits: Result<List<CodeReviewCommit>>): MergeR
   )
 }
 
-private fun checkProtectedBranch(branchState: BranchState, localRepository: GitLabLocalRepository): MergeRequestRequirementsErrorType? {
+private suspend fun checkProtectedBranch(branchState: BranchState, localRepository: GitLabLocalRepository): MergeRequestRequirementsErrorType? {
   val localBranchName = if (branchState.headBranch is GitRemoteBranch)
     branchState.headBranch.nameForRemoteOperations
   else

@@ -162,14 +162,15 @@ interface GitLabLocalRepository {
 
   /**
    * The remote branch on the git remote of the GitLab project that the local [branch] pushes to.
+   * The flow emits the current push target at once, and emits again when the push target or its sync state changes.
+   * It emits `null` when [branch] has no remote branch on the git remote of the GitLab project.
+   * A change of the push refspec alone shows only at the next repository change, because git sends no event for it.
    * It reads the repository state. It runs no git command.
-   *
-   * @return null when [branch] has no remote branch on the git remote of the GitLab project
    */
-  fun findPushTarget(branch: GitStandardLocalBranch): PushTarget?
+  fun pushTarget(branch: GitStandardLocalBranch): Flow<PushTarget?>
 
   /**
-   * Pushes the local [branch] to [remoteBranch], which is the push target of [branch] that [findPushTarget] gives.
+   * Pushes the local [branch] to [remoteBranch], which is the push target of [branch] that [pushTarget] gives.
    * The cancellation of the coroutine stops `git push`.
    *
    * @throws IllegalStateException when the push target of [branch] is not [remoteBranch] now, or git fails to push
@@ -190,7 +191,7 @@ interface GitLabLocalRepository {
    * Whether the git settings of the project protect the branch [branchName] from a force push.
    * It reads the settings. It runs no git command.
    */
-  fun isBranchProtected(branchName: String): Boolean
+  suspend fun isBranchProtected(branchName: String): Boolean
 
   /**
    * Whether the commit [sha] is an ancestor of the head, re-emitted when the head changes.

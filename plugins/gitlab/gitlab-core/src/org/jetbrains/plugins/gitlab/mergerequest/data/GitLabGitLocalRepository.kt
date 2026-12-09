@@ -167,12 +167,14 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
         .map { it.toCodeReviewCommit() }
     }
 
-  override fun findPushTarget(branch: GitStandardLocalBranch): GitLabLocalRepository.PushTarget? {
+  override fun pushTarget(branch: GitStandardLocalBranch): Flow<GitLabLocalRepository.PushTarget?> {
     val localBranch = branch.toGitLocalBranch()
-    val pushTarget = GitPushUtil.findPushTarget(repository, remote.remote, localBranch) ?: return null
-    val branches = repository.branches
-    val isInSync = branches.getHash(localBranch) == branches.getHash(pushTarget.branch)
-    return GitLabLocalRepository.PushTarget(pushTarget.branch, isInSync)
+    return repository.infoFlow().map { info ->
+      val currentRemote = info.remotes.find { it.name == remote.remote.name } ?: return@map null
+      val pushTarget = GitPushUtil.findPushTarget(repository, currentRemote, localBranch) ?: return@map null
+      val isInSync = info.localBranchesWithHashes[localBranch] == info.remoteBranchesWithHashes[pushTarget.branch]
+      GitLabLocalRepository.PushTarget(pushTarget.branch, isInSync)
+    }.distinctUntilChanged()
   }
 
   override suspend fun pushBranch(branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch) {
@@ -193,7 +195,7 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
 
   private fun GitStandardLocalBranch.toGitLocalBranch(): GitLocalBranch = this as? GitLocalBranch ?: GitLocalBranch(fullName)
 
-  override fun isBranchProtected(branchName: String): Boolean =
+  override suspend fun isBranchProtected(branchName: String): Boolean =
     GitSharedSettings.getInstance(repository.project).isBranchProtected(branchName)
 
   override fun isInCurrentHistory(sha: String): Flow<Boolean?> = repository.isInCurrentHistory(flowOf(sha))
