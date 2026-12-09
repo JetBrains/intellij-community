@@ -1711,6 +1711,21 @@ abstract class HighLevelQuickFixMultiFileTestGenerated {
         }
     }
 
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/quickfix/willBecomeValue")
+    abstract class WillBecomeValue {
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/willBecomeValue/multiFile")
+        class MultiFile : AbstractHighLevelQuickFixMultiFileTest() {
+            @Test
+            @TestMetadata("otherFile.before.Main.kt")
+            fun testOtherFile() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/multiFile/otherFile.before.Main.kt")
+            }
+        }
+    }
+
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/specifySuperExplicitly")

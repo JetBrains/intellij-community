@@ -22766,6 +22766,71 @@ abstract class HighLevelQuickFixTestGenerated {
     abstract class WillBecomeValue {
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses")
+        class CannotExtendIdentityClasses : AbstractHighLevelQuickFixTest() {
+            @Test
+            @TestMetadata("abstractSuperclass.kt")
+            fun testAbstractSuperclass() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/abstractSuperclass.kt")
+            }
+
+            @Test
+            @TestMetadata("addOptIn.kt")
+            fun testAddOptIn() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/addOptIn.kt")
+            }
+
+            @Test
+            @TestMetadata("backticks.kt")
+            fun testBackticks() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/backticks.kt")
+            }
+
+            @Test
+            @TestMetadata("fixAll.kt")
+            fun testFixAll() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/fixAll.kt")
+            }
+
+            @Test
+            @TestMetadata("hierarchy.kt")
+            fun testHierarchy() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/hierarchy.kt")
+            }
+
+            @Test
+            @TestMetadata("hierarchyStopsAtWillBecomeValue.kt")
+            fun testHierarchyStopsAtWillBecomeValue() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/hierarchyStopsAtWillBecomeValue.kt")
+            }
+
+            @Test
+            @TestMetadata("librarySuperclass.kt")
+            fun testLibrarySuperclass() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/librarySuperclass.kt")
+            }
+
+            @Test
+            @TestMetadata("openClassInHierarchy.kt")
+            fun testOpenClassInHierarchy() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/openClassInHierarchy.kt")
+            }
+
+            @Test
+            @TestMetadata("openSuperclass.kt")
+            fun testOpenSuperclass() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/openSuperclass.kt")
+            }
+
+            @Test
+            @TestMetadata("sealedSuperclass.kt")
+            fun testSealedSuperclass() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/sealedSuperclass.kt")
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
         @TestMetadata("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember")
         class IdentityBasedMember : AbstractHighLevelQuickFixTest() {
             @Test

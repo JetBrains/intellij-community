@@ -254,6 +254,10 @@ internal fun MutableTWorkspace.generateK2FixTests() {
                 pattern = pattern,
             )
             model(
+                "$idea/quickfix/willBecomeValue",
+                pattern = pattern,
+            )
+            model(
                 "$idea/quickfix/specifySuperExplicitly",
                 pattern = pattern,
             )

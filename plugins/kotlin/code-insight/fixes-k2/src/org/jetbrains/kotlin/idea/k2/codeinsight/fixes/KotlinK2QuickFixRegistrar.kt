@@ -187,6 +187,7 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
         registerFactory(IdentityOperationOnValueClassFixFactories.synchronizedBlockOnValueClassOrPrimitiveWarningFactory)
         registerFactory(IdentityOperationOnValueClassFixFactories.identitySensitiveOperationsWithValueTypeFactory)
         registerFactory(WillBecomeValueFixFactories.identityBasedMemberFactory)
+        registerFactory(WillBecomeValueFixFactories.cannotExtendIdentityClassesFactory)
         registerFactory(NumberConversionFixFactory.numberConversionFixFactory)
         registerFactory(ChangeToUseSpreadOperatorFixFactory.changeToUseSpreadOperatorFixFactory)
         registerFactory(ReplacePrimitiveCastWithNumberConversionFixFactory.replaceIncompatibleNumberCastWithNumberConversionFixFactory)

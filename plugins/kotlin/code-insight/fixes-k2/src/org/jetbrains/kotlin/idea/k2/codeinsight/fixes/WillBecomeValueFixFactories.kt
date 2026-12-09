@@ -8,12 +8,19 @@ import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModCommandAction
 import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.Presentation
+import com.intellij.psi.SmartPsiElementPointer
+import com.intellij.psi.createSmartPointer
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
+import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.fakeOverrideOriginal
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
+import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.shortenReferences
 import org.jetbrains.kotlin.idea.base.psi.addMemberDeclaration
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
@@ -23,18 +30,25 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringS
 import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringSymbolUtils.findHashCodeMethodForClass
 import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringSymbolUtils.findToStringMethodForClass
 import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringSymbolUtils.getPropertiesToUseInGeneratedMember
+import org.jetbrains.kotlin.idea.codeinsights.impl.base.isOptInAllowed
 import org.jetbrains.kotlin.idea.k2.codeinsight.generate.GenerateEqualsAndHashCodeUtils
 import org.jetbrains.kotlin.idea.k2.codeinsight.generate.KotlinToStringTemplatesManager
 import org.jetbrains.kotlin.idea.quickfix.AddModifierFix
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
+import org.jetbrains.kotlin.idea.search.ExpectActualUtils.collectAllExpectAndActualDeclaration
+import org.jetbrains.kotlin.idea.util.addAnnotation
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.CallableId
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
+import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
+import org.jetbrains.kotlin.resolve.checkers.OptInNames
 import org.jetbrains.kotlin.util.OperatorNameConventions.EQUALS
 import org.jetbrains.kotlin.util.OperatorNameConventions.HASH_CODE
 import org.jetbrains.kotlin.util.OperatorNameConventions.TO_STRING
@@ -50,7 +64,72 @@ internal object WillBecomeValueFixFactories {
             createIdentityBasedMemberFixes(declaration, Name.identifier(diagnostic.memberName))
         }
 
+    val cannotExtendIdentityClassesFactory =
+        KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.WillBecomeValueClassCannotExtendIdentityClasses ->
+            val entry = diagnostic.psi.getNonStrictParentOfType<KtSuperTypeListEntry>() ?: return@ModCommandBased emptyList()
+            listOfNotNull(createMarkSuperclassesFix(entry))
+        }
+
     private val identityBasedMemberNames: List<Name> = listOf(EQUALS, HASH_CODE, TO_STRING)
+
+    private val experimentalValueClassesApiClassId: ClassId =
+        ClassId(StandardClassIds.BASE_KOTLIN_PACKAGE, Name.identifier("ExperimentalValueClassesApi"))
+
+    private val jdkValueBasedClassId: ClassId = ClassId.fromString("jdk/internal/ValueBased")
+
+    private val javaRecordClassId: ClassId = ClassId.fromString("java/lang/Record")
+
+    /**
+     * Marks the superclass and each of its superclasses up to the first allowed supertype.
+     * The fix is not available when a class of this hierarchy cannot become a value class,
+     * or when it is not in the project sources.
+     */
+    context(_: KaSession)
+    private fun createMarkSuperclassesFix(entry: KtSuperTypeListEntry): MarkSuperclassesFix? {
+        val superclass = (entry.typeReference?.type as? KaClassType)?.symbol as? KaNamedClassSymbol ?: return null
+        val classesToMark = collectClassesToMark(superclass) ?: return null
+        val firstClass = classesToMark.firstOrNull() ?: return null
+        val annotationName = StandardClassIds.Annotations.WillBecomeValue.shortClassName.asString()
+        val className = firstClass.nameAsSafeName.asString()
+        val text = if (classesToMark.size == 1) {
+            KotlinBundle.message("fix.add.annotation.text.declaration", annotationName, className)
+        } else {
+            KotlinBundle.message("fix.add.annotation.text.declaration.and.superclasses", annotationName, className)
+        }
+        val targets = classesToMark
+            .flatMap { declaration -> declaration.collectAllExpectAndActualDeclaration(withSelf = true).filterIsInstance<KtClass>() }
+            .distinct()
+            .map { declaration ->
+                val addOptIn = analyze(declaration) { !declaration.isOptInAllowed(experimentalValueClassesApiClassId) }
+                MarkSuperclassesFix.Target(declaration.createSmartPointer(), addOptIn)
+            }
+        return MarkSuperclassesFix(entry, MarkSuperclassesFix.Context(targets, text))
+    }
+
+    /**
+     * Gives `null` when the hierarchy has a class that cannot get `@WillBecomeValue`: an `open` class, or a class outside the project sources.
+     */
+    private fun collectClassesToMark(superclass: KaNamedClassSymbol): List<KtClass>? {
+        val classesToMark = mutableListOf<KtClass>()
+        var current: KaNamedClassSymbol? = superclass
+        while (current != null && current.classId != StandardClassIds.Any && !current.isAllowedValueClassSupertype()) {
+            if (current.classKind != KaClassKind.CLASS) return null
+            if (current.modality != KaSymbolModality.ABSTRACT && current.modality != KaSymbolModality.SEALED) return null
+            val declaration = current.psi as? KtClass ?: return null
+            if (!declaration.canRefactorElement() || declaration in classesToMark) return null
+            classesToMark += declaration
+            current = current.superTypes.firstNotNullOfOrNull { superType ->
+                ((superType as? KaClassType)?.symbol as? KaNamedClassSymbol)?.takeIf { it.classKind == KaClassKind.CLASS }
+            }
+        }
+        return classesToMark
+    }
+
+    private fun KaNamedClassSymbol.isAllowedValueClassSupertype(): Boolean =
+        isValue ||
+                classId == javaRecordClassId ||
+                StandardClassIds.Annotations.WillBecomeValue in annotations ||
+                jdkValueBasedClassId in annotations
 
     /**
      * The compiler reports one diagnostic for each member that the class inherits from `Any`.
@@ -147,6 +226,59 @@ internal object WillBecomeValueFixFactories {
         val template = KotlinToStringTemplatesManager.getInstance().defaultTemplate.template ?: return null
         val properties = getPropertiesToUseInGeneratedMember(declaration)
         return GenerateEqualsAndHashCodeUtils.generateToString(declaration, properties, template)?.text
+    }
+
+    /**
+     * Adds `@WillBecomeValue` to each class of [Context.targets], and `@OptIn(ExperimentalValueClassesApi::class)` where it is necessary.
+     */
+    private class MarkSuperclassesFix(
+        element: KtSuperTypeListEntry,
+        elementContext: Context,
+    ) : KotlinPsiUpdateModCommandAction.ElementBased<KtSuperTypeListEntry, MarkSuperclassesFix.Context>(element, elementContext) {
+
+        class Target(
+            val declaration: SmartPsiElementPointer<KtClass>,
+            val addOptIn: Boolean,
+        )
+
+        class Context(
+            val targets: List<Target>,
+            val text: @IntentionName String,
+        )
+
+        private val text: @IntentionName String = elementContext.text
+
+        override fun getFamilyName(): @IntentionFamilyName String = KotlinBundle.message("fix.add.annotation.family")
+
+        override fun getActionPresentation(context: ActionContext, element: KtSuperTypeListEntry): Presentation =
+            Presentation.of(text)
+
+        /**
+         * Two subclasses of one superclass give two fixes for the same superclass.
+         */
+        override fun addFixAllOption(context: ActionContext, element: KtSuperTypeListEntry): Boolean = false
+
+        override fun invoke(
+            actionContext: ActionContext,
+            element: KtSuperTypeListEntry,
+            elementContext: Context,
+            updater: ModPsiUpdater,
+        ) {
+            // The updater gives a writable copy only before the first change
+            val declarations = elementContext.targets.mapNotNull { target ->
+                target.declaration.element?.let { updater.getWritable(it) to target.addOptIn }
+            }
+            for ((declaration, addOptIn) in declarations) {
+                declaration.addAnnotation(StandardClassIds.Annotations.WillBecomeValue.asSingleFqName(), searchForExistingEntry = false)
+                if (addOptIn) {
+                    declaration.addAnnotation(
+                        OptInNames.OPT_IN_FQ_NAME,
+                        "${experimentalValueClassesApiClassId.asFqNameString()}::class",
+                        searchForExistingEntry = false,
+                    )
+                }
+            }
+        }
     }
 
     private class GenerateMembersFix(
