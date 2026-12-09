@@ -2,23 +2,41 @@
 package org.jetbrains.kotlin.idea.fir.completion.handlers
 
 import com.intellij.codeInsight.completion.CompletionType
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.TestRoot
-import org.jetbrains.kotlin.idea.completion.test.handlers.CompletionHandlerTestBase
+import org.jetbrains.kotlin.idea.completion.test.handlers.KotlinCompletionHandlerTester
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
 @Deprecated("All tests from here to be moved to the generated test")
+@TestApplication
 @TestRoot("completion/testData")
 @TestMetadata("handlers")
-@RunWith(JUnit38ClassRunner::class)
-class BasicCompletionHandlerTest12 : CompletionHandlerTestBase() {
+class BasicCompletionHandlerTest12 {
+    private val fixture: LightJavaCodeInsightTestFixture by kotlinLightCodeInsightFixture(projectFixture)
+
+    private lateinit var fileName: String
+
+    @BeforeEach
+    fun setUpFileName(testInfo: TestInfo) {
+        fileName = testInfo.testMethod.get().name.removePrefix("test") + ".kt"
+    }
 
     private fun checkResult() {
-        fixture.checkResultByFile(getTestName(false) + ".kt.after")
+        fixture.checkResultByFile("$fileName.after")
     }
 
     private fun doTest() {
@@ -29,146 +47,212 @@ class BasicCompletionHandlerTest12 : CompletionHandlerTestBase() {
         doTest(time, lookupString, null, tailText, completionChar)
     }
 
-    private fun doTest(time: Int, lookupString: String?, itemText: String?, tailText: String?, completionChar: Char) {
-        val fileName = fileName()
-        val fileText = FileUtil.loadFile(File(dataFilePath(fileName)), true)
+    private fun doTest(time: Int, lookupString: String?, itemText: String?, tailText: String?, completionChar: Char): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val fileText = FileUtil.loadFile(File(fixture.testDataPath, fileName), true)
 
-        fixture.configureByFile(fileName)
-        doTestWithTextLoaded(
-            fileText,
-            CompletionType.BASIC,
-            time,
-            lookupString,
-            itemText,
-            tailText,
-            completionChar.toString(),
-            fileName() + ".after"
-        )
-    }
+            fixture.configureByFile(fileName)
+            withContext(Dispatchers.EDT) {
+                KotlinCompletionHandlerTester(fixture, CompletionType.BASIC).completeAndCheck(
+                    fileText,
+                    CompletionType.BASIC,
+                    time,
+                    lookupString,
+                    itemText,
+                    tailText,
+                    completionChar.toString(),
+                    "$fileName.after"
+                )
+            }
+        }
 
-    fun testClassCompletionImport() = doTest(2, "SortedSet", null, '\n')
+    @Test
+    fun testClassCompletionImport(): Unit = doTest(2, "SortedSet", null, '\n')
 
-    fun testClassCompletionInMiddle() = doTest(1, "TimeZone", " (java.util)", '\t')
+    @Test
+    fun testClassCompletionInMiddle(): Unit = doTest(1, "TimeZone", " (java.util)", '\t')
 
-    fun testClassCompletionInImport() = doTest(1, "TimeZone", " (java.util)", '\t')
+    @Test
+    fun testClassCompletionInImport(): Unit = doTest(1, "TimeZone", " (java.util)", '\t')
 
     // IGNORE_K2
     fun _testClassCompletionInLambda() = doTest(1, "String", " (kotlin)", '\n')
 
-    fun testClassCompletionBeforeName() = doTest(1, "StringBuilder", " (kotlin.text)", '\n')
+    @Test
+    fun testClassCompletionBeforeName(): Unit = doTest(1, "StringBuilder", " (kotlin.text)", '\n')
 
-    fun testDoNotInsertImportForAlreadyImported() = doTest()
+    @Test
+    fun testDoNotInsertImportForAlreadyImported(): Unit = doTest()
 
-    fun testDoNotInsertDefaultJsImports() = doTest()
+    @Test
+    fun testDoNotInsertDefaultJsImports(): Unit = doTest()
 
-    fun testDoNotInsertImportIfResolvedIntoJavaConstructor() = doTest()
+    @Test
+    fun testDoNotInsertImportIfResolvedIntoJavaConstructor(): Unit = doTest()
 
-    fun testNonStandardArray() = doTest(2, "Array", " (java.lang.reflect)", '\n')
+    @Test
+    fun testNonStandardArray(): Unit = doTest(2, "Array", " (java.lang.reflect)", '\n')
 
-    fun testNoParamsFunction() = doTest()
+    @Test
+    fun testNoParamsFunction(): Unit = doTest()
 
-    fun testParamsFunction() = doTest()
+    @Test
+    fun testParamsFunction(): Unit = doTest()
 
-    fun testNamedParametersCompletion() = doTest()
+    @Test
+    fun testNamedParametersCompletion(): Unit = doTest()
 
-    fun testNamedParametersAreNotProperlyOrdered() = doTest()
+    @Test
+    fun testNamedParametersAreNotProperlyOrdered(): Unit = doTest()
 
-    fun testAddNameToExistingArgument() = doTest()
+    @Test
+    fun testAddNameToExistingArgument(): Unit = doTest()
 
-    fun testBasicCompletionWorksAfterLastAllowedArgument() = doTest()
+    @Test
+    fun testBasicCompletionWorksAfterLastAllowedArgument(): Unit = doTest()
 
-    fun testNamedParameterBeforeAnotherNamedParameter() = doTest() // The test checks parsing error
+    @Test
+    fun testNamedParameterBeforeAnotherNamedParameter(): Unit = doTest() // The test checks parsing error
 
-    fun testNamedParameterCompletionWithLeadingSpace() = doTest()
+    @Test
+    fun testNamedParameterCompletionWithLeadingSpace(): Unit = doTest()
 
-    fun testNamedParameterWithExistingComma() = doTest()
+    @Test
+    fun testNamedParameterWithExistingComma(): Unit = doTest()
 
-    fun testNamedParameterManualRenameCompletion() = doTest()
+    @Test
+    fun testNamedParameterManualRenameCompletion(): Unit = doTest()
 
-    fun testNamedParameterCompletionWithTrailingCommaAndSpace() = doTest()
+    @Test
+    fun testNamedParameterCompletionWithTrailingCommaAndSpace(): Unit = doTest()
 
-    fun testNamedParametersCompletionOnEqual() = doTest(0, "paramTest =", "paramTest =", null, '=')
+    @Test
+    fun testNamedParametersCompletionOnEqual(): Unit = doTest(0, "paramTest =", "paramTest =", null, '=')
 
-    fun testNamedParameterKeywordName() = doTest(1, "class =", "class =", null, '\n')
+    @Test
+    fun testNamedParameterKeywordName(): Unit = doTest(1, "class =", "class =", null, '\n')
 
-    fun testInsertJavaClassImport() = doTest()
+    @Test
+    fun testInsertJavaClassImport(): Unit = doTest()
 
-    fun testInsertVoidJavaMethod() = doTest()
+    @Test
+    fun testInsertVoidJavaMethod(): Unit = doTest()
 
-    fun testPropertiesGetter() = doTest()
+    @Test
+    fun testPropertiesGetter(): Unit = doTest()
 
-    fun testExistingSingleBrackets() = doTest()
+    @Test
+    fun testExistingSingleBrackets(): Unit = doTest()
 
-    fun testExtFunction() = doTest()
+    @Test
+    fun testExtFunction(): Unit = doTest()
 
-    fun testInsertImportOnTab() = doTest(2, "ArrayList", null, '\t')
+    @Test
+    fun testInsertImportOnTab(): Unit = doTest(2, "ArrayList", null, '\t')
 
-    fun testInsertFqnForJavaClass() = doTest(2, "SortedSet", "<E> (java.util)", '\n')
+    @Test
+    fun testInsertFqnForJavaClass(): Unit = doTest(2, "SortedSet", "<E> (java.util)", '\n')
 
-    fun testTabInsertAtTheFileEnd() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertAtTheFileEnd(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertBeforeBraces() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertBeforeBraces(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertBeforeBrackets() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertBeforeBrackets(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertBeforeOperator() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertBeforeOperator(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertBeforeParentheses() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertBeforeParentheses(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertInsideBraces() = doTest(1, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertInsideBraces(): Unit = doTest(1, "vvvvv", null, '\t')
 
-    fun testTabInsertInsideBrackets() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertInsideBrackets(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertInsideEmptyParentheses() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertInsideEmptyParentheses(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertInsideParentheses() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertInsideParentheses(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabInsertInSimpleName() = doTest(0, "vvvvv", null, '\t')
+    @Test
+    fun testTabInsertInSimpleName(): Unit = doTest(0, "vvvvv", null, '\t')
 
-    fun testTabReplaceIdentifier() = doTest(1, "sss", null, '\t')
-    fun testTabReplaceIdentifier2() = doTest(1, "sss", null, '\t')
-    fun testTabReplaceThis() = doTest(1, "sss", null, '\t')
-    fun testTabReplaceNull() = doTest(1, "sss", null, '\t')
-    fun testTabReplaceTrue() = doTest(1, "sss", null, '\t')
-    fun testTabReplaceNumber() = doTest(1, "sss", null, '\t')
+    @Test
+    fun testTabReplaceIdentifier(): Unit = doTest(1, "sss", null, '\t')
+    @Test
+    fun testTabReplaceIdentifier2(): Unit = doTest(1, "sss", null, '\t')
+    @Test
+    fun testTabReplaceThis(): Unit = doTest(1, "sss", null, '\t')
+    @Test
+    fun testTabReplaceNull(): Unit = doTest(1, "sss", null, '\t')
+    @Test
+    fun testTabReplaceTrue(): Unit = doTest(1, "sss", null, '\t')
+    @Test
+    fun testTabReplaceNumber(): Unit = doTest(1, "sss", null, '\t')
 
-    fun testSingleBrackets() {
-        fixture.configureByFile(fileName())
-        fixture.type('(')
+    @Test
+    fun testSingleBrackets(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        fixture.configureByFile(fileName)
+        withContext(Dispatchers.EDT) {
+            fixture.type('(')
+        }
         checkResult()
     }
 
-    fun testInsertFunctionWithBothParentheses() {
-        fixture.configureByFile(fileName())
-        fixture.type("test()")
+    @Test
+    fun testInsertFunctionWithBothParentheses(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        fixture.configureByFile(fileName)
+        withContext(Dispatchers.EDT) {
+            fixture.type("test()")
+        }
         checkResult()
     }
 
-    fun testObject() = doTest()
+    @Test
+    fun testObject(): Unit = doTest()
 
-    fun testEnumMember() = doTest(1, "A", null, '\n')
-    fun testEnumMember1() = doTest(1, "A", null, '\n')
-    fun testClassFromClassObject() = doTest(1, "Some", null, '\n')
-    fun testClassFromClassObjectInPackage() = doTest(1, "Some", null, '\n')
+    @Test
+    fun testEnumMember(): Unit = doTest(1, "A", null, '\n')
+    @Test
+    fun testEnumMember1(): Unit = doTest(1, "A", null, '\n')
+    @Test
+    fun testClassFromClassObject(): Unit = doTest(1, "Some", null, '\n')
+    @Test
+    fun testClassFromClassObjectInPackage(): Unit = doTest(1, "Some", null, '\n')
 
-    fun testParameterType() = doTest(1, "StringBuilder", " (kotlin.text)", '\n')
+    @Test
+    fun testParameterType(): Unit = doTest(1, "StringBuilder", " (kotlin.text)", '\n')
 
-    fun testLocalClassCompletion() = doTest(1, "LocalClass", null, '\n')
-    fun testNestedLocalClassCompletion() = doTest(1, "Nested", null, '\n')
+    @Test
+    fun testLocalClassCompletion(): Unit = doTest(1, "LocalClass", null, '\n')
+    @Test
+    fun testNestedLocalClassCompletion(): Unit = doTest(1, "Nested", null, '\n')
 
     // IGNORE_K2
     fun  _testTypeArgOfSuper() = doTest(1, "X", null, '\n')
 
-    fun testKeywordClassName() = doTest(1, "class", null, '\n')
-    fun testKeywordFunctionName() = doTest(1, "fun", "fun", "() (test)", '\n')
+    @Test
+    fun testKeywordClassName(): Unit = doTest(1, "class", null, '\n')
+    @Test
+    fun testKeywordFunctionName(): Unit = doTest(1, "fun", "fun", "() (test)", '\n')
 
-    fun testInfixCall() = doTest(1, "to", null, null, '\n')
-    fun testInfixCallOnSpace() = doTest(1, "to", null, null, ' ')
+    @Test
+    fun testInfixCall(): Unit = doTest(1, "to", null, null, '\n')
+    @Test
+    fun testInfixCallOnSpace(): Unit = doTest(1, "to", null, null, ' ')
 
+    @Test
     fun testImportedEnumMember() {
         doTest(1, "AAA", null, null, '\n')
     }
 
+    @Test
     fun testInnerClass() {
         doTest(1, "Inner", null, null, '\n')
     }
@@ -187,4 +271,7 @@ class BasicCompletionHandlerTest12 : CompletionHandlerTestBase() {
         }
     }
 
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
 }

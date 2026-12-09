@@ -180,7 +180,7 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
     }
 
     testGroup("fir/tests", testDataPath = "../../completion/testData", category = COMPLETION) {
-        testClass<AbstractK2CodeFragmentCompletionHandlerTest> {
+        testClass<AbstractK2CodeFragmentCompletionHandlerTest>(junit5 = Junit5Suite()) {
             model("handlers/runtimeCast")
         }
 

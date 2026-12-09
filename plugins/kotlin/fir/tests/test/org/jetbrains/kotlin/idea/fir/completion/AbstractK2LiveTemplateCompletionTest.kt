@@ -15,7 +15,7 @@ import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
-import org.jetbrains.kotlin.idea.completion.test.handlers.CompletionHandlerTestBase
+import org.jetbrains.kotlin.idea.completion.test.handlers.getExistentLookupElement
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
@@ -53,7 +53,7 @@ abstract class AbstractK2LiveTemplateCompletionTest {
         withContext(Dispatchers.EDT) {
             myFixture.complete(CompletionType.BASIC)
 
-            val item = CompletionHandlerTestBase.getExistentLookupElement(myFixture.project, lookupString, itemText, tailText)
+            val item = getExistentLookupElement(myFixture.project, lookupString, itemText, tailText)
             val lookup = myFixture.lookup as? LookupImpl
             if (item != null && lookup != null) {
                 lookup.currentItem = item

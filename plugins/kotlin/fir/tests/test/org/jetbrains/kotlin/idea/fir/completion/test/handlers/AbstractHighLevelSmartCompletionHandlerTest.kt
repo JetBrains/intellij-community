@@ -2,36 +2,41 @@
 
 package org.jetbrains.kotlin.idea.fir.completion.test.handlers
 
-import com.intellij.testFramework.common.runAll
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
-import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
-import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
-import org.jetbrains.kotlin.idea.base.test.IgnoreTests
-import org.jetbrains.kotlin.idea.base.test.k2FileName
-import org.jetbrains.kotlin.idea.completion.test.handlers.AbstractSmartCompletionHandlerTest
+import com.intellij.codeInsight.completion.CompletionType
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
+import org.jetbrains.kotlin.idea.completion.test.handlers.KotlinCompletionHandlerTester
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
 
-abstract class AbstractHighLevelSmartCompletionHandlerTest : AbstractSmartCompletionHandlerTest() {
-    override val captureExceptions: Boolean = false
+/**
+ * Runs the K2 smart completion handler tests of [KotlinCompletionHandlerTester] on the JVM with the Kotlin runtime.
+ * A test reads the `.fir` file of the test when it exists. A test file with `IGNORE_K2` must fail.
+ */
+abstract class AbstractHighLevelSmartCompletionHandlerTest {
+    private val myFixture: LightJavaCodeInsightTestFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    @OptIn(KaAllowAnalysisOnEdt::class, KaAllowAnalysisFromWriteAction::class)
-    override fun type(s: String) {
-        // This is necessary because typing might cause completion to be invoked, which will be
-        // run on EDT and using a write action from unit tests (and only unit tests).
-        allowAnalysisOnEdt {
-            allowAnalysisFromWriteAction {
-               fixture.type(s)
-            }
-        }
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ path ->
+            val tester = KotlinCompletionHandlerTester(myFixture, CompletionType.SMART, type = { typeWithAnalysisAllowed(myFixture, it) })
+            tester.doTest(k2CompletionHandlerTestFile(myFixture, path))
+        }, javaClass, testDataFilePath)
     }
 
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
     }
 
-    override fun fileName(): String = k2FileName(super.fileName(), testDataDirectory, IgnoreTests.FileExtension.FIR, ".after")
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
 }

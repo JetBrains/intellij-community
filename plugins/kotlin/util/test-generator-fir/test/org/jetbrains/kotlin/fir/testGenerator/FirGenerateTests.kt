@@ -532,17 +532,17 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("../../idea-fir/testData/completion/basic/common", testClassName = "CommonFir")
         }
 
-        testClass<AbstractHighLevelBasicCompletionHandlerTest> {
+        testClass<AbstractHighLevelBasicCompletionHandlerTest>(junit5 = Junit5Suite()) {
             model("handlers/basic", pattern = KT_WITHOUT_DOT_AND_FIR_PREFIX)
             model("handlers/basic/enum", pattern = KT_WITHOUT_DOT_AND_FIR_PREFIX)
             model("handlers", pattern = KT_WITHOUT_DOT_AND_FIR_PREFIX, isRecursive = false)
         }
 
-        testClass<AbstractHighLevelSmartCompletionHandlerTest> {
+        testClass<AbstractHighLevelSmartCompletionHandlerTest>(junit5 = Junit5Suite()) {
             model("handlers/smart", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractHighLevelJavaCompletionHandlerTest> {
+        testClass<AbstractHighLevelJavaCompletionHandlerTest>(junit5 = Junit5Suite()) {
             model("handlers/injava", pattern = JAVA)
         }
 
@@ -565,7 +565,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("inJava", pattern = JAVA, isRecursive = true)
         }
 
-        testClass<AbstractFirKeywordCompletionHandlerTest> {
+        testClass<AbstractFirKeywordCompletionHandlerTest>(junit5 = Junit5Suite()) {
             model("handlers/keywords", pattern = KT_WITHOUT_DOT_AND_FIR_PREFIX)
         }
 
@@ -595,7 +595,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("multiPlatform/functionDeclaration", isRecursive = false, pattern = DIRECTORY)
         }
 
-        testClass<AbstractK2CompletionCharFilterTest> {
+        testClass<AbstractK2CompletionCharFilterTest>(junit5 = Junit5Suite()) {
             model("handlers/charFilter", pattern = KT_WITHOUT_DOT_AND_FIR_PREFIX)
         }
 

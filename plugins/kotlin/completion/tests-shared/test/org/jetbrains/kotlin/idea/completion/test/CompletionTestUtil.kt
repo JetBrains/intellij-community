@@ -8,7 +8,8 @@ import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.platform.TargetPlatform
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 
 @JvmField
 val COMPLETION_TEST_DATA_BASE = KotlinRoot.DIR.resolve("completion/testData")
@@ -33,16 +34,16 @@ fun testCompletion(
         val itemsNumber = ExpectedCompletionUtils.getExpectedNumber(fileText, platform)
         val nothingElse = ExpectedCompletionUtils.isNothingElseExpected(fileText)
 
-        Assert.assertTrue(
-            "Should be some assertions about completion",
-            expected.size != 0 || unexpected.size != 0 || itemsNumber != null || nothingElse
+        assertTrue(
+            expected.size != 0 || unexpected.size != 0 || itemsNumber != null || nothingElse,
+            "Should be some assertions about completion"
         )
         ExpectedCompletionUtils.assertContainsRenderedItems(expected, items, ExpectedCompletionUtils.isWithOrder(fileText), nothingElse)
         ExpectedCompletionUtils.assertNotContainsRenderedItems(unexpected, items)
 
         if (itemsNumber != null) {
             val expectedItems = ExpectedCompletionUtils.listToString(ExpectedCompletionUtils.getItemsInformation(items))
-            Assert.assertEquals("Invalid number of completion items: ${expectedItems}", itemsNumber, items.size)
+            assertEquals(itemsNumber, items.size, "Invalid number of completion items: ${expectedItems}")
         }
     }
 }

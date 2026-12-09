@@ -25,7 +25,9 @@ import org.jetbrains.kotlin.platform.js.JsPlatforms
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
 import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.platform.konan.isNative
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import javax.swing.Icon
 
 /**
@@ -306,9 +308,9 @@ object ExpectedCompletionUtils {
                 if (proposal.matches(expectedProposal)) {
                     isFound = true
 
-                    Assert.assertTrue(
-                        "Invalid order of existent elements in $allItemsString",
-                        !checkOrder || index > indexOfPrevious
+                    assertTrue(
+                        !checkOrder || index > indexOfPrevious,
+                        "Invalid order of existent elements in $allItemsString"
                     )
                     indexOfPrevious = index
 
@@ -320,7 +322,7 @@ object ExpectedCompletionUtils {
 
             if (!isFound) {
                 if (allItemsString.isEmpty()) {
-                    Assert.fail("Completion is empty but $expectedProposal is expected")
+                    throw AssertionError("Completion is empty but $expectedProposal is expected")
                 } else {
                     var closeMatchWithoutIcon: CompletionProposal? = null
                     for (index in itemsInformation.indices) {
@@ -334,25 +336,25 @@ object ExpectedCompletionUtils {
                     }
 
                     if (closeMatchWithoutIcon == null) {
-                        Assert.fail("Expected $expectedProposal not found in:\n$allItemsString")
+                        throw AssertionError("Expected $expectedProposal not found in:\n$allItemsString")
                     } else {
-                        Assert.fail("Missed ${CompletionProposal.PRESENTATION_ICON}:\"${closeMatchWithoutIcon[CompletionProposal.PRESENTATION_ICON]}\" in $expectedProposal")
+                        throw AssertionError("Missed ${CompletionProposal.PRESENTATION_ICON}:\"${closeMatchWithoutIcon[CompletionProposal.PRESENTATION_ICON]}\" in $expectedProposal")
                     }
                 }
             }
         }
 
         if (!leftItems.isNullOrEmpty()) {
-            Assert.fail("No items not mentioned in EXIST directives expected but some found:\n" + listToString(leftItems))
+            throw AssertionError("No items not mentioned in EXIST directives expected but some found:\n" + listToString(leftItems))
         }
     }
 
     private fun getPlatformExpectedNumber(fileText: String, platformNumberPrefix: String): Int? {
         val prefixedInt = InTextDirectivesUtils.getPrefixedInt(fileText, platformNumberPrefix)
         if (prefixedInt != null) {
-            Assert.assertNull(
-                "There shouldn't be $NUMBER_LINE_PREFIX and $platformNumberPrefix prefixes set in same time",
-                InTextDirectivesUtils.getPrefixedInt(fileText, NUMBER_LINE_PREFIX)
+            assertNull(
+                InTextDirectivesUtils.getPrefixedInt(fileText, NUMBER_LINE_PREFIX),
+                "There shouldn't be $NUMBER_LINE_PREFIX and $platformNumberPrefix prefixes set in same time"
             )
             return prefixedInt
         }
@@ -366,9 +368,9 @@ object ExpectedCompletionUtils {
 
         for (unexpectedProposal in unexpected) {
             for (proposal in itemsInformation) {
-                Assert.assertFalse(
-                    "Unexpected '$unexpectedProposal' presented in\n$allItemsString",
-                    proposal.matches(unexpectedProposal)
+                assertFalse(
+                    proposal.matches(unexpectedProposal),
+                    "Unexpected '$unexpectedProposal' presented in\n$allItemsString"
                 )
             }
         }
