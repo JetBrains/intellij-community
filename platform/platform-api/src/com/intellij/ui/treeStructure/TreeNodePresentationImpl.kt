@@ -7,11 +7,6 @@ import org.jetbrains.annotations.ApiStatus
 import java.awt.Color
 import javax.swing.Icon
 
-@ApiStatus.Experimental
-interface TreeNodeWithPresentation {
-  val presentation: TreeNodePresentation
-}
-
 @ApiStatus.Internal
 data class TreeNodePresentationImpl(
   val isLeaf: Boolean,

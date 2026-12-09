@@ -67,14 +67,14 @@ public class NodeRenderer extends ColoredTreeCellRenderer {
   @Override
   public void customizeCellRenderer(@NotNull JTree tree, @NlsSafe Object value, boolean selected, boolean expanded, boolean leaf, int row, boolean hasFocus) {
     if (value instanceof TreeNodeWithPresentation withPresentation) {
-      customizeViewModelRenderer((TreeNodePresentationImpl)withPresentation.getPresentation(), selected, hasFocus);
+      customizePresentationRenderer((TreeNodePresentationImpl)withPresentation.getPresentation(), selected, hasFocus);
     }
     else {
       customizeLegacyRenderer(tree, value, selected, expanded, leaf, row, hasFocus);
     }
   }
 
-  private void customizeViewModelRenderer(TreeNodePresentationImpl presentation, boolean selected, boolean hasFocus) {
+  private void customizePresentationRenderer(TreeNodePresentationImpl presentation, boolean selected, boolean hasFocus) {
     setIcon(fixIconIfNeeded(presentation.getIcon(), selected, hasFocus));
 
     var isMain = true;

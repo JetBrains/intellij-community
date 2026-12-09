@@ -14,7 +14,7 @@
 - setDefaultRenderer(java.lang.Class,javax.swing.table.TableCellRenderer):V
 - setModel(com.intellij.ui.treeStructure.treetable.TreeTableModel):V
 - setRowSorter(javax.swing.RowSorter):V
-*f:com.intellij.ui.tree.TreeStructureDomainModelAdapterKt
+*f:com.intellij.ui.tree.TreeNodeDescriptorPresentationKt
 - *sf:buildTreeNodeDescriptorPresentation(com.intellij.ide.util.treeView.PresentableNodeDescriptor,com.intellij.ui.treeStructure.TreeNodePresentationBuilder):com.intellij.ui.treeStructure.TreeNodePresentation
 *:com.intellij.ui.tree.ui.TreeRowHeightEstimateProvider
 - a:getRowHeightEstimate():I

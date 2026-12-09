@@ -11,6 +11,11 @@ import javax.swing.Icon
 sealed interface TreeNodePresentation
 
 @ApiStatus.Experimental
+interface TreeNodeWithPresentation {
+  val presentation: TreeNodePresentation
+}
+
+@ApiStatus.Experimental
 @ApiStatus.NonExtendable
 interface TreeNodePresentationBuilder {
   fun setPresentation(presentation: TreeNodePresentation)
