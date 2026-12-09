@@ -707,16 +707,10 @@ public final class FileTypeDetectionService {
     }
   });
 
-  private @NotNull ByteArraySequence readFirstBytesFromFile(@NotNull VirtualFile file, int bufferLength) throws IOException {
-    try (InputStream inputStream = ((FileSystemInterface)file.getFileSystem()).getInputStream(file)) {
-      if (LOG_ACCESSED_FILES || toLog()) {
-        log("F: detectFromContentAndCache(" + file.getName() + "):" + " inputStream=" + streamInfo(inputStream));
-      }
-      int fileLength = (int)Math.min(file.getLength(), bufferLength);
-      byte[] content = ArrayUtil.newByteArray(fileLength);
-      int n = readSafely(inputStream, content, content.length);
-      return n > 0 ? new ByteArraySequence(content, 0, n) : ByteArraySequence.EMPTY;
-    }
+  private static @NotNull ByteArraySequence readFirstBytesFromFile(@NotNull VirtualFile file, int bufferLength) throws IOException {
+    int fileLength = (int)Math.min(file.getLength(), bufferLength);
+    byte[] firstBytes = ((FileSystemInterface)file.getFileSystem()).contentPrefixToByteArray(file, fileLength);
+    return ByteArraySequence.create(firstBytes);
   }
 
   private @NotNull ByteArraySequence getFirstBytes(@NotNull VirtualFile file, byte @Nullable [] content) throws IOException {
