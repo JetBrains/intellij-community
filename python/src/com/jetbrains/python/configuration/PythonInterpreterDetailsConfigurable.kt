@@ -19,10 +19,15 @@ internal class PythonInterpreterDetailsConfigurable(
   project: Project,
   module: Module?,
   val sdk: Sdk,
-  /** What the tree row draws. Built off the EDT, because deciding whether to flag the interpreter runs it. */
-  val item: PyInterpreterItem,
+  /**
+   * What the tree row draws. Built off the EDT, because deciding whether to flag the interpreter runs it. A rename builds
+   * it again, because it holds the name.
+   */
+  item: PyInterpreterItem,
   parentConfigurable: Configurable,
 ) : NamedConfigurable<Sdk>() {
+
+  var item: PyInterpreterItem = item
 
   private val underlyingConfigurable: Configurable = createPythonInterpreterConfigurable(project, module, sdk, item, parentConfigurable)
 

@@ -43,6 +43,7 @@ import com.jetbrains.python.sdk.isAssociatedWithAnotherModule
 import com.jetbrains.python.sdk.legacy.PythonSdkUtil
 import com.jetbrains.python.sdk.noInterpreterMarker
 import com.jetbrains.python.sdk.renameSdk
+import org.jetbrains.annotations.VisibleForTesting
 import javax.swing.JTree
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
@@ -260,25 +261,7 @@ internal class PythonInterpreterMasterDetails(private val moduleOrProject: Modul
       )
       // Skip changing the name if either the dialog is cancelled or the name is not changed
       if (name == null || name == initialName) return
-      ApplicationManager.getApplication().runWriteAction {
-        // Rename the registered SDK in the project JDK table and re-point the project/module references to it.
-        project.renameSdk(initialName, name).onFailure {
-          // The rename dialog already rejects duplicate names, so this is only a defensive fallback.
-          thisLogger().warn("Cannot rename interpreter '$initialName' to '$name': $it")
-          return@runWriteAction
-        }
-
-        // `renameSdk` renamed the registered SDK. For an existing interpreter the tree shows a separate editable copy from
-        // `ProjectSdksModel`; rename it too so that `ProjectSdksModel.apply()` does not revert the change.
-        if (selectedSdk.name == initialName) {
-          selectedSdk.sdkModificator.let {
-            it.name = name
-            it.commitChanges()
-          }
-        }
-      }
-      (myTree.model as? DefaultTreeModel)?.nodeChanged(selectedNode)
-      myTree.revalidate()
+      renameSelectedSdk(selectedSdk, name)
     }
 
     override fun update(e: AnActionEvent) {
@@ -288,6 +271,34 @@ internal class PythonInterpreterMasterDetails(private val moduleOrProject: Modul
     override fun getActionUpdateThread(): ActionUpdateThread {
       return ActionUpdateThread.EDT
     }
+  }
+
+  /** Renames [sdk], the interpreter of the selected node, to [name], and draws its row again. */
+  @VisibleForTesting
+  internal fun renameSelectedSdk(sdk: Sdk, name: String) {
+    val initialName = sdk.name
+    ApplicationManager.getApplication().runWriteAction {
+      // Rename the registered SDK in the project JDK table and re-point the project/module references to it.
+      project.renameSdk(initialName, name).onFailure {
+        // The rename dialog already rejects duplicate names, so this is only a defensive fallback.
+        thisLogger().warn("Cannot rename interpreter '$initialName' to '$name': $it")
+        return@runWriteAction
+      }
+
+      // `renameSdk` renamed the registered SDK. For an existing interpreter the tree shows a separate editable copy from
+      // `ProjectSdksModel`; rename it too so that `ProjectSdksModel.apply()` does not revert the change.
+      if (sdk.name == initialName) {
+        sdk.sdkModificator.let {
+          it.name = name
+          it.commitChanges()
+        }
+      }
+    }
+    val node = selectedNode ?: return
+    // The row draws the item of its configurable, and the item holds the old name.
+    (node.configurable as? PythonInterpreterDetailsConfigurable)?.item = interpreterItems(listOf(sdk)).single()
+    treeModel.nodeChanged(node)
+    myTree.revalidate()
   }
 
   private inner class ToggleVirtualEnvFilterButton
