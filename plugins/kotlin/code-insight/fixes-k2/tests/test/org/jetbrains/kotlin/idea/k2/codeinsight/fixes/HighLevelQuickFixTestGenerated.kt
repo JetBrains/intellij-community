@@ -22781,6 +22781,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("fixAll.kt")
+            fun testFixAll() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/fixAll.kt")
+            }
+
+            @Test
             @TestMetadata("generateAll.kt")
             fun testGenerateAll() {
                 runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/generateAll.kt")

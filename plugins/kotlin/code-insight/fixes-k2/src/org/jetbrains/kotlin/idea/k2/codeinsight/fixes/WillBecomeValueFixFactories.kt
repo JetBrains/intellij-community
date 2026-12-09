@@ -107,7 +107,6 @@ internal object WillBecomeValueFixFactories {
         }
     }
 
-    context(_: KaSession)
     private fun createGenerateEqualsAndHashCodeFix(declaration: KtClass, inheritedMembers: List<Name>): GenerateMembersFix? {
         val generateEquals = EQUALS in inheritedMembers
         val generateHashCode = HASH_CODE in inheritedMembers
@@ -161,6 +160,11 @@ internal object WillBecomeValueFixFactories {
 
         override fun getActionPresentation(context: ActionContext, element: KtClassOrObject): Presentation =
             Presentation.of(text).withPriority(priority)
+
+        /**
+         * The fixes of one class have different texts, so the text of Fix All names only a part of the change.
+         */
+        override fun addFixAllOption(context: ActionContext, element: KtClassOrObject): Boolean = false
 
         override fun invoke(context: ActionContext, element: KtClassOrObject, updater: ModPsiUpdater) {
             val psiFactory = KtPsiFactory.contextual(element)
