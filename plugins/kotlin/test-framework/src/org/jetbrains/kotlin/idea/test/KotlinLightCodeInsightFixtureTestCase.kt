@@ -454,6 +454,10 @@ private fun rollbackCompilerOptions(project: Project, module: Module, removeFace
     facetSettings.updateMergedArguments()
 }
 
+/**
+ * Runs [body] with the [languageVersion] and the [apiVersion] in the Kotlin facet of [module], and restores the settings after it.
+ * The facet changes run on the EDT, so a test can call it from any thread.
+ */
 fun withCustomLanguageAndApiVersion(
     project: Project,
     module: Module,
@@ -462,18 +466,22 @@ fun withCustomLanguageAndApiVersion(
     body: () -> Unit
 ) {
     val removeFacet = !module.hasKotlinFacet()
-    configureLanguageAndApiVersion(project, module, IdeKotlinVersion.fromLanguageVersion(languageVersion), apiVersion = apiVersion)
+    runInEdtAndWait {
+        configureLanguageAndApiVersion(project, module, IdeKotlinVersion.fromLanguageVersion(languageVersion), apiVersion = apiVersion)
+    }
     try {
         body()
     } finally {
         val bundledCompilerVersion = KotlinPluginLayout.standaloneCompilerVersion
 
-        if (removeFacet) {
-            KotlinCommonCompilerArgumentsHolder.getInstance(project)
-                .update { this.languageVersion = bundledCompilerVersion.languageVersion.versionString }
-            module.removeKotlinFacet(ProjectDataManager.getInstance().createModifiableModelsProvider(project), commitModel = true)
-        } else {
-            configureLanguageAndApiVersion(project, module, bundledCompilerVersion)
+        runInEdtAndWait {
+            if (removeFacet) {
+                KotlinCommonCompilerArgumentsHolder.getInstance(project)
+                    .update { this.languageVersion = bundledCompilerVersion.languageVersion.versionString }
+                module.removeKotlinFacet(ProjectDataManager.getInstance().createModifiableModelsProvider(project), commitModel = true)
+            } else {
+                configureLanguageAndApiVersion(project, module, bundledCompilerVersion)
+            }
         }
     }
 }

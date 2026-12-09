@@ -1,4 +1,4 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.fir.codeInsight
 
@@ -15,7 +15,11 @@ import org.jetbrains.kotlin.idea.core.overrideImplement.KtOverrideMembersHandler
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClassOrObject
 
-internal interface FirOverrideImplementTestMixIn : OverrideImplementTestMixIn<KtClassMember> {
+/**
+ * The K2 handlers and member names of [org.jetbrains.kotlin.idea.codeInsight.KotlinOverrideImplementTester].
+ * Call the member name functions in a read action.
+ */
+internal object FirOverrideImplementTestMixIn : OverrideImplementTestMixIn<KtClassMember> {
     override fun createImplementMembersHandler(): AbstractGenerateMembersHandler<KtClassMember> = KtImplementMembersHandler()
 
     override fun createOverrideMembersHandler(): AbstractGenerateMembersHandler<KtClassMember> = KtOverrideMembersHandler()

@@ -152,6 +152,7 @@ jvm_library(
         "//plugins/kotlin/base/psi",
         "//plugins/kotlin/formatter",
         "//platform/ide-core",
+        "//platform/platform-util-io:ide-util-io",
         "//plugins/kotlin/kotlin.ide",
         "//platform/vcs-impl/shared",
         "//plugins/kotlin/base/compiler-configuration",

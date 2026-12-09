@@ -1,8 +1,10 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.run
 
+import com.intellij.codeInsight.HeavyJavaCodeInsightFixture
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
@@ -14,27 +16,51 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.IdeaTestUtil
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import org.jetbrains.annotations.TestOnly
+import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.base.util.allScope
 import org.jetbrains.kotlin.idea.base.util.sdk
 import org.jetbrains.kotlin.idea.stubindex.KotlinFullClassNameIndex
 import org.jetbrains.kotlin.idea.stubindex.KotlinTopLevelFunctionFqnNameIndex
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
-import org.jetbrains.kotlin.idea.test.KotlinCodeInsightTestCase
 import org.jetbrains.kotlin.idea.test.PluginTestCaseBase.addJdk
 import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractRunConfigurationBaseTest : KotlinCodeInsightTestCase() {
+/**
+ * The project of a run configuration test on a heavy [fixture].
+ *
+ * [configureProject] copies the test data directory `<test name>` of [testDataDirectory] to the project directory.
+ * The directory `module` holds the sources of the main module. Each other directory becomes a new Java module.
+ * A module gets the source root `src`, the test source root `test`, the output directories in `out`, and the libraries of a [Platform].
+ * [tearDown] clears the main module and disposes the other modules. Call it after each test.
+ *
+ * It is the JUnit 6 form of the JUnit 3 run configuration base, which extended `KotlinCodeInsightTestCase`.
+ */
+@TestOnly
+class RunConfigurationTestProject(private val fixture: HeavyJavaCodeInsightFixture, private val testDataDirectory: File) {
+    private val project: Project
+        get() = fixture.project
 
-    private companion object {
-        const val DEFAULT_MODULE_NAME = "module"
+    private val module: Module
+        get() = fixture.module
+
+    init {
+        VfsRootAccess.allowRootAccess(fixture.testRootDisposable, KotlinRoot.REPO.absolutePath)
     }
 
-    protected sealed class Platform {
+    /**
+     * The JDK and the Kotlin libraries of a configured module.
+     */
+    sealed class Platform {
         abstract fun configure(module: Module)
         abstract fun addJdk(testRootDisposable: Disposable)
 
@@ -61,16 +87,27 @@ abstract class AbstractRunConfigurationBaseTest : KotlinCodeInsightTestCase() {
         }
     }
 
-    protected var configuredModules: List<ConfiguredModule> = emptyList()
+    /**
+     * A module of [configureProject] with its source roots and output directories.
+     */
+    class ConfiguredModule(
+        val module: Module,
+        val srcDir: VirtualFile?,
+        val testDir: VirtualFile?,
+        val srcOutputDir: VirtualFile,
+        val testOutputDir: VirtualFile
+    )
+
+    var configuredModules: List<ConfiguredModule> = emptyList()
         private set
 
-    protected val defaultConfiguredModule: ConfiguredModule
+    val defaultConfiguredModule: ConfiguredModule
         get() = getConfiguredModule(DEFAULT_MODULE_NAME)
 
-    protected fun getConfiguredModule(name: String): ConfiguredModule {
+    fun getConfiguredModule(name: String): ConfiguredModule {
         for (configuredModule in configuredModules) {
             val matches =
-                (configuredModule.module == this.module && name == DEFAULT_MODULE_NAME)
+                (configuredModule.module == module && name == DEFAULT_MODULE_NAME)
                         || configuredModule.module.name == name
 
             if (matches) {
@@ -81,27 +118,52 @@ abstract class AbstractRunConfigurationBaseTest : KotlinCodeInsightTestCase() {
         error("Configured module with name $name not found")
     }
 
-    
+    /**
+     * Configures the modules of the test data directory [testDirectory] with [platform]. The setup runs in a write action on the EDT.
+     * Then the function waits for the indexes.
+     */
+    fun configureProject(platform: Platform = Platform.Jvm(), testDirectory: String = fixture.getTestName(false)) {
+        timeoutRunBlocking(timeout = 1.minutes) {
+            edtWriteAction {
+                val projectBaseDir = testDataDirectory.resolve(testDirectory)
+                val projectDir = PlatformTestUtil.getOrCreateProjectBaseDir(project)
 
-    override fun tearDown() {
+                val projectBaseVirtualFile = StandardFileSystems.local().refreshAndFindFileByPath(projectBaseDir.absolutePath)
+                    ?: error("Can't find VirtualFile for $projectBaseDir")
+
+                projectBaseVirtualFile.refresh(false, true)
+
+                VfsUtil.copyDirectory(this, projectBaseVirtualFile, projectDir, null)
+
+                platform.addJdk(fixture.testRootDisposable)
+                configuredModules = configureModules(projectDir, projectBaseDir, platform)
+            }
+            IndexingTestUtil.suspendUntilIndexesAreReady(project)
+        }
+    }
+
+    /**
+     * Clears the main module and disposes the other modules of [configureProject].
+     */
+    fun tearDown() {
         runAll(
             { unconfigureDefaultModule() },
-            { unconfigureOtherModules() },
+            { timeoutRunBlocking { edtWriteAction { unconfigureOtherModules() } } },
             { configuredModules = emptyList() },
-            { super.tearDown() },
         )
     }
 
     private fun unconfigureOtherModules() {
         val moduleManager = ModuleManager.getInstance(project)
 
-        val otherConfiguredModules = configuredModules.filter { it.module != this.module }
+        val otherConfiguredModules = configuredModules.filter { it.module != module }
         for (configuredModule in otherConfiguredModules) {
             moduleManager.disposeModule(configuredModule.module)
         }
     }
 
     private fun unconfigureDefaultModule() {
+        val module = module
         ModuleRootModificationUtil.updateModel(module) { model ->
             model.clear()
             model.sdk = module.sdk
@@ -110,24 +172,6 @@ abstract class AbstractRunConfigurationBaseTest : KotlinCodeInsightTestCase() {
             compilerModuleExtension.inheritCompilerOutputPath(true)
             compilerModuleExtension.setCompilerOutputPath(null as String?)
             compilerModuleExtension.setCompilerOutputPathForTests(null as String?)
-        }
-    }
-
-    protected fun configureProject(platform: Platform = Platform.Jvm(), 
-                                   testDirectory: String = getTestName(false)) {
-        runWriteAction {
-            val projectBaseDir = testDataDirectory.resolve(testDirectory)
-            val projectDir = PlatformTestUtil.getOrCreateProjectBaseDir(project)
-
-            val projectBaseVirtualFile = StandardFileSystems.local().refreshAndFindFileByPath(projectBaseDir.absolutePath)
-                ?: error("Can't find VirtualFile for $projectBaseDir")
-
-            projectBaseVirtualFile.refresh(false, true)
-
-            VfsUtil.copyDirectory(this, projectBaseVirtualFile, projectDir, null)
-
-            platform.addJdk(testRootDisposable)
-            configuredModules = configureModules(projectDir, projectBaseDir, platform)
         }
     }
 
@@ -187,23 +231,20 @@ abstract class AbstractRunConfigurationBaseTest : KotlinCodeInsightTestCase() {
         return ConfiguredModule(module, srcDir, testDir, srcOutputDir, testOutputDir)
     }
 
-    protected class ConfiguredModule(
-        val module: Module,
-        val srcDir: VirtualFile?,
-        val testDir: VirtualFile?,
-        val srcOutputDir: VirtualFile,
-        val testOutputDir: VirtualFile
-    )
-
-    protected fun createConfigurationFromMain(project: Project, mainFqn: String, save: Boolean = false): KotlinRunConfiguration {
-        val mainFunction = findMainFunction(project, mainFqn)
-        return createConfigurationFromElement(mainFunction, save) as KotlinRunConfiguration
+    /**
+     * Creates the run configuration of the main function [mainFqn] from its context, and saves it as a temporary one when [save] is `true`.
+     * It runs in a read action.
+     */
+    fun createConfigurationFromMain(mainFqn: String, save: Boolean = false): KotlinRunConfiguration = runReadAction {
+        val mainFunction = findMainFunction(mainFqn)
+        createConfigurationFromElement(mainFunction, save) as KotlinRunConfiguration
     }
 
-    protected fun findMainFunction(
-        project: Project,
-        mainFqn: String
-    ): KtNamedFunction {
+    /**
+     * Finds the top-level function [mainFqn], or the function with the short name of [mainFqn] in the class of its package part.
+     * Call it in a read action.
+     */
+    fun findMainFunction(mainFqn: String): KtNamedFunction {
         val scope = project.allScope()
         val mainFunction =
             KotlinTopLevelFunctionFqnNameIndex[mainFqn, project, scope].firstOrNull()
@@ -216,5 +257,9 @@ abstract class AbstractRunConfigurationBaseTest : KotlinCodeInsightTestCase() {
                         .firstOrNull { it.name == shortName }
                 } ?: error("unable to look up main function by fqName: $mainFqn")
         return mainFunction
+    }
+
+    private companion object {
+        const val DEFAULT_MODULE_NAME = "module"
     }
 }

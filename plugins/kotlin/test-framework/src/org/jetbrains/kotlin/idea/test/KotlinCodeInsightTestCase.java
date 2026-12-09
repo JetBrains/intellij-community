@@ -13,6 +13,7 @@ import static com.intellij.testFramework.RunAll.runAll;
 
 /**
  * Please use KotlinLightCodeInsightFixtureTestCase as the base class for all new tests.
+ * For a JUnit 6 heavy test, use {@code HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture}.
  */
 @Deprecated
 public abstract class KotlinCodeInsightTestCase extends JavaCodeInsightTestCase {

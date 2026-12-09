@@ -194,12 +194,12 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
     }
 
     testGroup("fir/tests", testDataPath = "../../idea/tests/testData", category = CODE_INSIGHT) {
-        testClass<AbstractK2CodeFragmentHighlightingTest> {
+        testClass<AbstractK2CodeFragmentHighlightingTest>(junit5 = Junit5Suite()) {
             model("checker/codeFragments", pattern = KT, isRecursive = false)
-            model("checker/codeFragments/imports", testMethodName = "doTestWithImport", pattern = KT)
+            model("checker/codeFragments/imports", pattern = KT)
         }
 
-        testClass<AbstractK2CodeFragmentAutoImportTest> {
+        testClass<AbstractK2CodeFragmentAutoImportTest>(junit5 = Junit5Suite()) {
             model("quickfix.special/codeFragmentAutoImport", pattern = KT, isRecursive = false)
         }
     }

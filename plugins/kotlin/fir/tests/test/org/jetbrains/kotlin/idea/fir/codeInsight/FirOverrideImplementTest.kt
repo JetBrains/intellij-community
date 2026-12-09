@@ -1,29 +1,50 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.fir.codeInsight
 
+import com.intellij.codeInsight.generation.OverrideImplementsAnnotationsFilter
+import com.intellij.psi.PsiFile
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.config.ApiVersion
+import org.jetbrains.kotlin.config.LanguageVersion
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.allowAnalysisFromWriteActionInEdt
-import org.jetbrains.kotlin.idea.codeInsight.OverrideImplementTest
-import org.jetbrains.kotlin.idea.core.overrideImplement.AbstractGenerateMembersHandler
-import org.jetbrains.kotlin.idea.core.overrideImplement.KtClassMember
+import org.jetbrains.kotlin.idea.codeInsight.KotlinOverrideImplementTester
 import org.jetbrains.kotlin.idea.refactoring.isAbstract
 import org.jetbrains.kotlin.idea.searching.inheritors.DirectKotlinClassInheritorsSearch
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.jetbrains.kotlin.idea.test.util.slashedPath
+import org.jetbrains.kotlin.idea.test.withCustomLanguageAndApiVersion
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.test.util.invalidateCaches
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@Suppress("RedundantOverride") // overrides are for easier test debugging
-@RunWith(JUnit38ClassRunner::class)
-internal class FirOverrideImplementTest : OverrideImplementTest<KtClassMember>(), FirOverrideImplementTestMixIn {
+/**
+ * Runs the override and implement members tests of [KotlinOverrideImplementTester] with the K2 handlers.
+ * The members of an abstract class go to its first direct inheritor, when it has one.
+ */
+@TestApplication
+internal class FirOverrideImplementTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    override fun collectAndCheckChooserObjectsByClasses(
-        fileNameWithoutExtension: String,
-        handler: AbstractGenerateMembersHandler<KtClassMember>,
-        classOrObject: KtClassOrObject
-    ): Map<KtClassOrObject, Collection<KtClassMember>> {
+    private val tester by lazy { KotlinOverrideImplementTester(myFixture, FirOverrideImplementTestMixIn, ::findInheritor) }
+
+    @BeforeEach
+    fun setUpTestDataPath() {
+        myFixture.testDataPath = IDEA_TEST_DATA_DIR.resolve("codeInsight/overrideImplement").slashedPath
+    }
+
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
+    }
+
+    private fun findInheritor(classOrObject: KtClassOrObject): KtClassOrObject {
         val inheritor = if (classOrObject is KtClass && classOrObject.isAbstract()) {
             allowAnalysisFromWriteActionInEdt(classOrObject) {
                 DirectKotlinClassInheritorsSearch.search(classOrObject).firstOrNull() as? KtClass
@@ -32,468 +53,583 @@ internal class FirOverrideImplementTest : OverrideImplementTest<KtClassMember>()
             null
         }
 
-        val klass = inheritor ?: classOrObject
-
-        return mapOf(klass to collectAndCheckChooserObjects(fileNameWithoutExtension, handler, klass))
-    }
-
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+        return inheritor ?: classOrObject
     }
 
     // K2 only tests
 
+    @Test
     fun testImplementFromInterface() {
-        doImplementDirectoryTest(memberToOverride = "foo")
+        tester.doImplementDirectoryTest(memberToOverride = "foo")
     }
 
+    @Test
     fun testContextParameters() {
-        doImplementFileTest()
+        tester.doImplementFileTest()
     }
 
+    @Test
     fun testImplementContextFunction() {
-        doImplementFileTest()
+        tester.doImplementFileTest()
     }
 
+    @Test
     fun testAnnotatedContextFunction() {
-        doImplementFileTest()
+        tester.doImplementFileTest()
     }
 
+    @Test
     fun testImplementDeprecatedFunction() {
-        doImplementFileTest()
+        tester.doImplementFileTest()
     }
 
+    @Test
     fun testSubstitutionOverrideOutProjection() {
-        doImplementFileTest()
+        tester.doImplementFileTest()
     }
 
+    @Test
     fun testImplementFromMultipleSupers() {
-        doMultiImplementFileTest()
+        tester.doMultiImplementFileTest()
     }
 
+    @Test
     fun testOverrideLateinitVal() {
-        doOverrideFileTest("name")
+        tester.doOverrideFileTest("name")
     }
 
     // Shared with K1
 
-    override fun testNoCallToAbstractSuper() {
-        super.testNoCallToAbstractSuper()
+    @Test
+    fun testNoCallToAbstractSuper() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testNoCallToAbstractSuper2() {
-        super.testNoCallToAbstractSuper2()
+    @Test
+    fun testNoCallToAbstractSuper2() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testAndroidxNotNull() {
-        super.testAndroidxNotNull()
+    @Test
+    fun testAndroidxNotNull() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testEmptyClassBodyFunctionMethod() {
-        super.testEmptyClassBodyFunctionMethod()
+    @Test
+    fun testEmptyClassBodyFunctionMethod() {
+        tester.doImplementFileTest()
     }
 
-    override fun testFunctionMethod() {
-        super.testFunctionMethod()
+    @Test
+    fun testFunctionMethod() {
+        tester.doImplementFileTest()
     }
 
-    override fun testFunctionProperty() {
-        super.testFunctionProperty()
+    @Test
+    fun testFunctionProperty() {
+        tester.doImplementFileTest()
     }
 
-    override fun testFunctionWithTypeParameters() {
-        super.testFunctionWithTypeParameters()
+    @Test
+    fun testFunctionWithTypeParameters() {
+        tester.doImplementFileTest()
     }
 
-    override fun testGenericTypesSeveralMethods() {
-        super.testGenericTypesSeveralMethods()
+    @Test
+    fun testGenericTypesSeveralMethods() {
+        tester.doImplementFileTest()
     }
 
-    override fun testSuspendOverride() {
-        super.testSuspendOverride()
+    @Test
+    fun testSuspendOverride() {
+        tester.doImplementFileTest()
     }
 
-    override fun testJavaInterfaceMethod() {
-        super.testJavaInterfaceMethod()
+    @Test
+    fun testJavaInterfaceMethod() {
+        tester.doImplementDirectoryTest()
     }
 
-    override fun testJavaClassWithField() {
-        super.testJavaClassWithField()
+    @Test
+    fun testJavaClassWithField() {
+        tester.doOverrideDirectoryTest()
     }
 
-    override fun testJavaInterfaceMethodInCorrectOrder() {
-        super.testJavaInterfaceMethodInCorrectOrder()
+    @Test
+    fun testJavaInterfaceMethodInCorrectOrder() {
+        tester.doMultiImplementDirectoryTest()
     }
 
-    override fun testJavaInterfaceMethodWithTypeParameters() {
-        super.testJavaInterfaceMethodWithTypeParameters()
+    @Test
+    fun testJavaInterfaceMethodWithTypeParameters() {
+        tester.doMultiImplementDirectoryTest()
     }
 
-    override fun testJavaParameters() {
-        super.testJavaParameters()
+    @Test
+    fun testJavaParameters() {
+        tester.doImplementDirectoryTest()
     }
 
-    override fun testFunctionFromInterfaceInJava() {
-        super.testFunctionFromInterfaceInJava()
+    @Test
+    fun testFunctionFromInterfaceInJava() {
+        tester.doImplementJavaDirectoryTest("foo.KotlinInterface", "bar")
     }
 
-    override fun testGenericMethod() {
-        super.testGenericMethod()
+    @Test
+    fun testGenericMethod() {
+        tester.doImplementFileTest()
     }
 
-    override fun testImplementJavaRawSubclass() {
-        super.testImplementJavaRawSubclass()
+    @Test
+    fun testImplementJavaRawSubclass() {
+        tester.doImplementDirectoryTest()
     }
 
-    override fun testProperty() {
-        super.testProperty()
+    @Test
+    fun testProperty() {
+        tester.doImplementFileTest()
     }
 
-    override fun testPropertyWithGetter() {
-        super.testPropertyWithGetter()
+    @Test
+    fun testPropertyWithGetter() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testInterfaceGenericImplement() {
-        super.testInterfaceGenericImplement()
+    @Test
+    fun testInterfaceGenericImplement() {
+        tester.doImplementFileTest()
     }
 
-    override fun testDefaultValues() {
-        super.testDefaultValues()
+    @Test
+    fun testDefaultValues() {
+        tester.doImplementFileTest()
     }
 
-    override fun testRespectCaretPosition() {
-        super.testRespectCaretPosition()
+    @Test
+    fun testRespectCaretPosition() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testGenerateMulti() {
-        super.testGenerateMulti()
+    @Test
+    fun testGenerateMulti() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testInterfaceNullableFunction() {
-        super.testInterfaceNullableFunction()
+    @Test
+    fun testInterfaceNullableFunction() {
+        tester.doImplementFileTest()
     }
 
-    override fun testKtij16175() {
-        super.testKtij16175()
+    @Test
+    fun testKtij16175() {
+        tester.doImplementFileTest()
     }
 
-    override fun testOverrideUnitFunction() {
-        super.testOverrideUnitFunction()
+    @Test
+    fun testOverrideUnitFunction() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverrideNonUnitFunction() {
-        super.testOverrideNonUnitFunction()
+    @Test
+    fun testOverrideNonUnitFunction() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverrideFunctionProperty() {
-        super.testOverrideFunctionProperty()
+    @Test
+    fun testOverrideFunctionProperty() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverrideFunctionPropertyWithoutBody() {
-        super.testOverrideFunctionPropertyWithoutBody()
+    @Test
+    fun testOverrideFunctionPropertyWithoutBody() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverridePrimitiveProperty() {
-        super.testOverridePrimitiveProperty()
+    @Test
+    fun testOverridePrimitiveProperty() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testOverrideGenericFunction() {
-        super.testOverrideGenericFunction()
+    @Test
+    fun testOverrideGenericFunction() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testMultiOverride() {
-        super.testMultiOverride()
+    @Test
+    fun testMultiOverride() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testDelegatedMembers() {
-        super.testDelegatedMembers()
+    @Test
+    fun testDelegatedMembers() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testOverrideExplicitFunction() {
-        super.testOverrideExplicitFunction()
+    @Test
+    fun testOverrideExplicitFunction() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverrideExtensionFunction() {
-        super.testOverrideExtensionFunction()
+    @Test
+    fun testOverrideExtensionFunction() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverrideExtensionProperty() {
-        super.testOverrideExtensionProperty()
+    @Test
+    fun testOverrideExtensionProperty() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverrideMutableExtensionProperty() {
-        super.testOverrideMutableExtensionProperty()
+    @Test
+    fun testOverrideMutableExtensionProperty() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testComplexMultiOverride() {
-        super.testComplexMultiOverride()
+    @Test
+    fun testComplexMultiOverride() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testOverrideRespectCaretPosition() {
-        super.testOverrideRespectCaretPosition()
+    @Test
+    fun testOverrideRespectCaretPosition() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testOverrideJavaMethod() {
-        super.testOverrideJavaMethod()
+    @Test
+    fun testOverrideJavaMethod() {
+        tester.doOverrideDirectoryTest("getAnswer")
     }
 
-    override fun testJavaMethodWithPackageVisibility() {
-        super.testJavaMethodWithPackageVisibility()
+    @Test
+    fun testJavaMethodWithPackageVisibility() {
+        tester.doOverrideDirectoryTest("getFooBar")
     }
 
-    override fun testJavaMethodWithPackageVisibilityFromOtherPackage() {
-        super.testJavaMethodWithPackageVisibilityFromOtherPackage()
+    @Test
+    fun testJavaMethodWithPackageVisibilityFromOtherPackage() {
+        tester.doMultiOverrideDirectoryTest()
     }
 
-    override fun testJavaMethodWithPackageProtectedVisibility() {
-        super.testJavaMethodWithPackageProtectedVisibility()
+    @Test
+    fun testJavaMethodWithPackageProtectedVisibility() {
+        tester.doOverrideDirectoryTest("getFooBar")
     }
 
-    override fun testPrivateJavaMethod() {
-        super.testPrivateJavaMethod()
+    @Test
+    fun testPrivateJavaMethod() {
+        tester.doMultiOverrideDirectoryTest()
     }
 
-    override fun testImplementSamAdapters() {
-        super.testImplementSamAdapters()
+    @Test
+    fun testImplementSamAdapters() {
+        tester.doImplementDirectoryTest()
     }
 
-    override fun testOverrideFromFunctionPosition() {
-        super.testOverrideFromFunctionPosition()
+    @Test
+    fun testOverrideFromFunctionPosition() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testOverrideFromClassName() {
-        super.testOverrideFromClassName()
+    @Test
+    fun testOverrideFromClassName() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testOverrideFromLBrace() {
-        super.testOverrideFromLBrace()
+    @Test
+    fun testOverrideFromLBrace() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testOverrideSamAdapters() {
-        super.testOverrideSamAdapters()
+    @Test
+    fun testOverrideSamAdapters() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testSameTypeName() {
-        super.testSameTypeName()
+    @Test
+    fun testSameTypeName() {
+        tester.doOverrideDirectoryTest()
     }
 
-    override fun testPropagationKJK() {
-        super.testPropagationKJK()
+    @Test
+    fun testPropagationKJK() {
+        tester.doOverrideDirectoryTest()
     }
 
-    override fun testMultipleSupers() {
-        super.testMultipleSupers()
+    @Test
+    fun testMultipleSupers() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testNoAnyMembersInInterface() {
-        super.testNoAnyMembersInInterface()
+    @Test
+    fun testNoAnyMembersInInterface() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testNoAnyMembersInAnnotation() {
-        super.testNoAnyMembersInAnnotation()
+    @Test
+    fun testNoAnyMembersInAnnotation() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testNoAnyMembersInValueClass() {
-        super.testNoAnyMembersInValueClass()
+    @Test
+    fun testNoAnyMembersInValueClass() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testNoAnyMembersInValueClassWithGenerics() {
-        super.testNoAnyMembersInValueClassWithGenerics()
+    @Test
+    fun testNoAnyMembersInValueClassWithGenerics() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testLocalClass() {
-        super.testLocalClass()
+    @Test
+    fun testLocalClass() {
+        tester.doImplementFileTest()
     }
 
-    override fun testStarProjections() {
-        super.testStarProjections()
+    @Test
+    fun testStarProjections() {
+        tester.doImplementFileTest()
     }
 
-    override fun testEscapeIdentifiers() {
-        super.testEscapeIdentifiers()
+    @Test
+    fun testEscapeIdentifiers() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testValueClass() {
-        super.testValueClass()
+    @Test
+    fun testValueClass() {
+        tester.doImplementFileTest()
     }
 
-    override fun testLongPackageName() {
-        super.testLongPackageName()
+    @Test
+    fun testLongPackageName() {
+        tester.doImplementFileTest()
     }
 
-    override fun testVarArgs() {
-        super.testVarArgs()
+    @Test
+    fun testVarArgs() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testSuspendFun() {
-        super.testSuspendFun()
+    @Test
+    fun testSuspendFun() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testDoNotOverrideFinal() {
-        super.testDoNotOverrideFinal()
+    @Test
+    fun testDoNotOverrideFinal() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testSuperPreference() {
-        super.testSuperPreference()
+    @Test
+    fun testSuperPreference() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testAmbiguousSuper() {
-        super.testAmbiguousSuper()
+    @Test
+    fun testAmbiguousSuper() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testImplementFunctionType() {
-        super.testImplementFunctionType()
+    @Test
+    fun testImplementFunctionType() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testQualifySuperType() {
-        super.testQualifySuperType()
+    @Test
+    fun testQualifySuperType() {
+        tester.doOverrideFileTest("f")
     }
 
-    override fun testGenericSuperClass() {
-        super.testGenericSuperClass()
+    @Test
+    fun testGenericSuperClass() {
+        tester.doOverrideFileTest("iterator")
     }
 
-    override fun testDuplicatedAnyMembersBug() {
-        super.testDuplicatedAnyMembersBug()
+    @Test
+    fun testDuplicatedAnyMembersBug() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testEqualsInInterface() {
-        super.testEqualsInInterface()
+    @Test
+    fun testEqualsInInterface() {
+        tester.doOverrideFileTest("equals")
     }
 
-    override fun testCopyKDoc() {
-        super.testCopyKDoc()
+    @Test
+    fun testCopyKDoc() {
+        tester.doOverrideFileTest("foo")
     }
 
-    override fun testConvertJavaDoc() {
-        super.testConvertJavaDoc()
+    @Test
+    fun testConvertJavaDoc() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testPlatformTypes() {
-        super.testPlatformTypes()
+    @Test
+    fun testPlatformTypes() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testPlatformCollectionTypes() {
-        super.testPlatformCollectionTypes()
+    @Test
+    fun testPlatformCollectionTypes() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testNullableJavaType() {
-        super.testNullableJavaType()
+    @Test
+    fun testNullableJavaType() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testJavaxNonnullJavaType() {
-        super.testJavaxNonnullJavaType()
+    @Test
+    fun testJavaxNonnullJavaType() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testNullableKotlinType() {
-        super.testNullableKotlinType()
+    @Test
+    fun testNullableKotlinType() {
+        tester.doOverrideDirectoryTest("foo")
     }
 
-    override fun testAbstractAndNonAbstractInheritedFromInterface() {
-        super.testAbstractAndNonAbstractInheritedFromInterface()
+    @Test
+    fun testAbstractAndNonAbstractInheritedFromInterface() {
+        tester.doImplementFileTest("getFoo")
     }
 
-    override fun testTypeAliasNotExpanded() {
-        super.testTypeAliasNotExpanded()
+    @Test
+    fun testTypeAliasNotExpanded() {
+        tester.doOverrideFileTest("test")
     }
 
-    override fun testDataClassEquals() {
-        super.testDataClassEquals()
+    @Test
+    fun testDataClassEquals() {
+        tester.doOverrideFileTest("equals")
     }
 
-    override fun testCopyExperimental() {
-        super.testCopyExperimental()
+    @Test
+    fun testCopyExperimental() {
+        withCustomLanguageAndApiVersion(myFixture.project, myFixture.module, LanguageVersion.KOTLIN_1_3, ApiVersion.KOTLIN_1_3) {
+            tester.doOverrideFileTest("targetFun")
+        }
     }
 
-    override fun testDropAnnotations() {
-        super.testDropAnnotations()
+    @Test
+    fun testDropAnnotations() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testCopyAnnotationsAllowedByExtension() {
-        super.testCopyAnnotationsAllowedByExtension()
+    @Test
+    fun testCopyAnnotationsAllowedByExtension() {
+        val filterExtension = object : OverrideImplementsAnnotationsFilter {
+            override fun getAnnotations(file: PsiFile) = arrayOf("AllowedAnnotation")
+        }
+
+        OverrideImplementsAnnotationsFilter.EP_NAME.point.registerExtension(filterExtension, myFixture.testRootDisposable)
+
+        tester.doOverrideFileTest()
+    }
+
+    @Test
+    fun testUnresolvedType() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testUnresolvedType() {
-        super.testUnresolvedType()
+    @Test
+    fun testUnresolvedType2() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testUnresolvedType2() {
-        super.testUnresolvedType()
+    @Test
+    fun testImplementFromClassName() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementFromClassName() {
-        super.testImplementFromClassName()
+    @Test
+    fun testImplementFromClassName2() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementFromClassName2() {
-        super.testImplementFromClassName2()
+    @Test
+    fun testImplementFromClassName3() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementFromClassName3() {
-        super.testImplementFromClassName3()
+    @Test
+    fun testImplementFromClassName4() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementFromClassName4() {
-        super.testImplementFromClassName4()
+    @Test
+    fun testImplementFromClassName5() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementFromClassName5() {
-        super.testImplementFromClassName5()
+    @Test
+    fun testImplementFromClassName6() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementFromClassName6() {
-        super.testImplementFromClassName6()
+    @Test
+    fun testEnumClass() {
+        tester.doOverrideFileTest("toString")
     }
 
-    override fun testEnumClass() {
-        super.testEnumClass()
+    @Test
+    fun testEnumClass2() {
+        tester.doOverrideFileTest("toString")
     }
 
-    override fun testEnumClass2() {
-        super.testEnumClass2()
+    @Test
+    fun testEnumClass3() {
+        tester.doOverrideFileTest("toString")
     }
 
-    override fun testEnumClass3() {
-        super.testEnumClass3()
+    @Test
+    fun testEnumClass4() {
+        tester.doOverrideFileTest("toString")
     }
 
-    override fun testEnumClass4() {
-        super.testEnumClass4()
+    @Test
+    fun testEnumEntry() {
+        tester.doOverrideFileTest("foo")
     }
 
-    override fun testEnumEntry() {
-        super.testEnumEntry()
+    @Test
+    fun testOverrideExternalFunction() {
+        tester.doOverrideFileTest()
     }
 
-    override fun testOverrideExternalFunction() {
-        super.testOverrideExternalFunction()
+    @Test
+    fun testImplementWithComment() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementWithComment() {
-        super.testImplementWithComment()
+    @Test
+    fun testImplementWithComment2() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementWithComment2() {
-        super.testImplementWithComment2()
+    @Test
+    fun testImplementWithComment3() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementWithComment3() {
-        super.testImplementWithComment3()
+    @Test
+    fun testImplementWithComment4() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testImplementWithComment4() {
-        super.testImplementWithComment4()
+    @Test
+    fun testGenericClass() {
+        tester.doMultiImplementFileTest()
     }
 
-    override fun testGenericClass() {
-        super.testGenericClass()
+    @Test
+    fun testDoNotRenderRedundantModifiers() {
+        tester.doMultiOverrideFileTest()
     }
 
-    override fun testDoNotRenderRedundantModifiers() {
-        super.testDoNotRenderRedundantModifiers()
+    private companion object {
+        val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }
-

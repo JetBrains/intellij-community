@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.codeMetaInfo
 
 import com.intellij.codeInsight.daemon.DaemonAnalyzerTestCase
@@ -8,6 +8,8 @@ import com.intellij.codeInsight.daemon.impl.LineMarkersPass.getDisplayedLineMark
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.DumbService
@@ -23,14 +25,16 @@ import com.intellij.psi.impl.source.tree.TreeUtil
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.testFramework.DumbModeTestUtils
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.LineSeparator
-import com.intellij.util.ThrowableRunnable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.codeMetaInfo.model.CodeMetaInfo
 import org.jetbrains.kotlin.codeMetaInfo.renderConfigurations.AbstractCodeMetaInfoRenderConfiguration
 import org.jetbrains.kotlin.daemon.common.OSKind
-import org.jetbrains.kotlin.idea.base.projectStructure.compositeAnalysis.KotlinMultiplatformAnalysisModeComponent
 import org.jetbrains.kotlin.idea.codeMetaInfo.models.FileLevelHighlightingCodeMetaInfo
 import org.jetbrains.kotlin.idea.codeMetaInfo.models.HighlightingCodeMetaInfo
 import org.jetbrains.kotlin.idea.codeMetaInfo.models.LineMarkerCodeMetaInfo
@@ -40,16 +44,15 @@ import org.jetbrains.kotlin.idea.codeMetaInfo.renderConfigurations.HighlightingC
 import org.jetbrains.kotlin.idea.codeMetaInfo.renderConfigurations.LineMarkerConfiguration
 import org.jetbrains.kotlin.idea.multiplatform.setupMppProjectFromDirStructure
 import org.jetbrains.kotlin.idea.multiplatform.setupMppProjectFromTextFile
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
-import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
+import org.jetbrains.kotlin.idea.test.KotlinMultiModuleTestFixture
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
-import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.idea.util.sourceRoots
 import org.junit.Ignore
 import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.exists
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * @property focusMode should be cleared explicitly by caller
@@ -215,78 +218,57 @@ abstract class CodeMetaInfoTestCase(
 }
 
 
-abstract class AbstractLineMarkerCodeMetaInfoTest : AbstractCodeMetaInfoTest() {
-    override fun getConfigurations(): List<AbstractCodeMetaInfoRenderConfiguration> = listOf(
-        LineMarkerConfiguration(renderTargetIcons = true)
-    )
-}
-
-abstract class AbstractMultiModuleLineMarkerCodeMetaInfoTest: AbstractLineMarkerCodeMetaInfoTest() {
-    override fun getTestDataDirectory(): File = IDEA_TEST_DATA_DIR.resolve("multiplatform")
-
-    override fun setUp() {
-        super.setUp()
-        KotlinMultiplatformAnalysisModeComponent.setMode(project, KotlinMultiplatformAnalysisModeComponent.Mode.COMPOSITE)
-    }
-
-    override fun tearDown() {
-        runAll(
-            ThrowableRunnable {
-                KotlinMultiplatformAnalysisModeComponent.setMode(
-                    project,
-                    KotlinMultiplatformAnalysisModeComponent.Mode.SEPARATE
-                )
-            },
-            ThrowableRunnable { super.tearDown() }
-        )
-    }
-}
-
-abstract class AbstractHighlightingCodeMetaInfoTest : AbstractCodeMetaInfoTest() {
-    override fun getConfigurations() = listOf(
-        HighlightingConfiguration()
-    )
-}
-
-abstract class AbstractCodeMetaInfoTest : AbstractMultiModuleTest() {
-
-    open val checkNoDiagnosticError: Boolean get() = false
-
-    open fun getConfigurations(): List<AbstractCodeMetaInfoRenderConfiguration> = listOf(
-        LineMarkerConfiguration(),
-        HighlightingConfiguration(),
-        FileLevelHighlightingConfiguration(),
-    )
-
-    protected open fun setupProject(testDataRoot: File) {
-        val dependenciesTxt = testDataRoot.resolve("dependencies.txt")
-        if (dependenciesTxt.exists()) {
-            setupMppProjectFromTextFile(testDataRoot)
-        } else {
-            setupMppProjectFromDirStructure(testDataRoot)
+/**
+ * Runs the code meta info test of the directory [testDataPath] on [fixture] with [configurations].
+ *
+ * The directory holds a directory for each module. With a `dependencies.txt` file, the file gives the modules and their dependencies.
+ * The test checks each file of each source root against the file with the same relative path in the directory.
+ * The project setup and the checks run on the EDT.
+ */
+@TestOnly
+fun doCodeMetaInfoTest(
+    fixture: KotlinMultiModuleTestFixture,
+    testDataPath: String,
+    configurations: List<AbstractCodeMetaInfoRenderConfiguration>,
+) {
+    val testRoot = File(testDataPath)
+    val checker = CodeMetaInfoChecker(configurations, false)
+    timeoutRunBlocking(timeout = 2.minutes) {
+        withContext(Dispatchers.EDT) {
+            val dependenciesTxt = testRoot.resolve("dependencies.txt")
+            if (dependenciesTxt.exists()) {
+                fixture.setupMppProjectFromTextFile(testRoot)
+            } else {
+                fixture.setupMppProjectFromDirStructure(testRoot)
+            }
         }
-    }
 
-    fun doTest(testDataPath: String) {
-        val testRoot = File(testDataPath)
-        val checker = createChecker()
-        setupProject(testRoot)
-
-        for (module in ModuleManager.Companion.getInstance(project).modules) {
-            for (sourceRoot in module.sourceRoots) {
+        val project = fixture.project
+        for (module in ModuleManager.getInstance(project).modules) {
+            for (sourceRoot in readAction { module.sourceRoots }) {
+                val files = mutableListOf<VirtualFile>()
                 VfsUtilCore.processFilesRecursively(sourceRoot) { file ->
-                    if (file.isDirectory) return@processFilesRecursively true
-                    runInEdtAndWait {
-                        checker.checkFile(file, file.findCorrespondingFileInTestDir(sourceRoot, testRoot), project)
+                    if (!file.isDirectory) {
+                        files += file
                     }
                     true
+                }
+                for (file in files) {
+                    withContext(Dispatchers.EDT) {
+                        checker.checkFile(file, file.findCorrespondingFileInTestDir(sourceRoot, testRoot), project)
+                    }
                 }
             }
         }
     }
-
-    open fun createChecker(): CodeMetaInfoTestCase = CodeMetaInfoChecker(getConfigurations(), checkNoDiagnosticError)
 }
+
+/**
+ * The configurations of a line marker test of [doCodeMetaInfoTest]: the line markers with the target icons.
+ */
+@TestOnly
+val LINE_MARKER_CODE_META_INFO_CONFIGURATIONS: List<AbstractCodeMetaInfoRenderConfiguration> =
+    listOf(LineMarkerConfiguration(renderTargetIcons = true))
 
 private class CodeMetaInfoChecker(codeMetaInfoTypes: Collection<AbstractCodeMetaInfoRenderConfiguration>, dumbMode: Boolean) :
     CodeMetaInfoTestCase(codeMetaInfoTypes, dumbMode)

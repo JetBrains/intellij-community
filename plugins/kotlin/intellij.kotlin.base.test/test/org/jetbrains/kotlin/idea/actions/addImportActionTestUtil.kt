@@ -1,42 +1,62 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.actions
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.psi.statistics.StatisticsInfo
 import com.intellij.psi.statistics.StatisticsManager
 import com.intellij.psi.statistics.impl.StatisticsManagerImpl
 import com.intellij.psi.util.parentOfType
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
+import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.codeinsight.api.classic.quickfixes.KotlinAutoImportCallableWeigher
 import org.jetbrains.kotlin.idea.formatter.kotlinCustomSettings
 import org.jetbrains.kotlin.idea.quickfix.AutoImportVariant
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.util.ClassImportFilter
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractAddImportActionTestBase : KotlinLightCodeInsightFixtureTestCase() {
-
-    protected open fun doTest(unused: String) {
-        val fixture = myFixture
+/**
+ * Runs the add import action test of [testPath] on [fixture].
+ *
+ * The test configures the `.dependency.kt`, `.dependency1.kt` and `.dependency2.kt` files next to the test file, and then the test file.
+ * It invokes each available "Import" fix, and compares the file with the `.after` file.
+ * The `// EXPECT_VARIANT_IN_ORDER` and `// EXPECT_VARIANT_NOT_PRESENT` directives check the import variants.
+ * The `// INCREASE_USE_COUNT`, `// ENABLE_CALL_EXTENSIONS`, `// IMPORT_NESTED_CLASSES:` and `// CLASS_IMPORT_FILTER_VETO_REGEX:` directives
+ * set up the test. A test file with `IGNORE_K2` must fail.
+ */
+@TestOnly
+fun doAddImportActionTest(fixture: JavaCodeInsightTestFixture, testPath: String) {
+    val mainFile = File(testPath)
+    IgnoreTests.runTestIfNotDisabledByFileDirective(mainFile.toPath(), IgnoreTests.DIRECTIVES.IGNORE_K2) {
+        val fileName = mainFile.name
+        val testRootDisposable = fixture.testRootDisposable
 
         val dependencySuffixes = listOf(".dependency.kt", ".dependency1.kt", ".dependency2.kt")
         for (suffix in dependencySuffixes) {
-            val depFilePath = fileName().replace(".kt", suffix)
-            if (File(testDataDirectory, depFilePath).exists()) {
+            val depFilePath = fileName.replace(".kt", suffix)
+            if (File(fixture.testDataPath, depFilePath).exists()) {
                 fixture.configureByFile(depFilePath)
             }
         }
 
-        val mainFile = dataFile()
         val fileText = FileUtil.loadFile(mainFile, true)
-        assertTrue("\"<caret>\" is missing in file \"$mainFile\"", fileText.contains("<caret>"))
+        assertTrue(fileText.contains("<caret>"), "\"<caret>\" is missing in file \"$mainFile\"")
 
         // enable extensions if there is a corresponding directive in the test.
         if (InTextDirectivesUtils.isDirectiveDefined(fileText, ENABLE_CALL_EXTENSIONS_DIRECTIVE)) {
@@ -46,8 +66,8 @@ abstract class AbstractAddImportActionTestBase : KotlinLightCodeInsightFixtureTe
             )
         }
 
-        fixture.configureByFile(fileName())
-        (fixture.file as? KtFile)?.kotlinCustomSettings?.let { settings ->
+        val file = fixture.configureByFile(fileName)
+        runReadAction { (file as? KtFile)?.kotlinCustomSettings }?.let { settings ->
             InTextDirectivesUtils.getPrefixedBoolean(fileText, "// IMPORT_NESTED_CLASSES:")?.let { settings.IMPORT_NESTED_CLASSES = it }
         }
 
@@ -65,55 +85,56 @@ abstract class AbstractAddImportActionTestBase : KotlinLightCodeInsightFixtureTe
         }
         KotlinAddImportActionInfo.setExecuteListener(file, testRootDisposable, executeListener)
 
-        (StatisticsManager.getInstance() as StatisticsManagerImpl).enableStatistics(myFixture.testRootDisposable)
-        increaseUseCountOf(InTextDirectivesUtils.findListWithPrefixes(fixture.file.text, INCREASE_USE_COUNT_DIRECTIVE))
+        val currentFileText = runReadAction { file.text }
+        (StatisticsManager.getInstance() as StatisticsManagerImpl).enableStatistics(testRootDisposable)
+        increaseUseCountOf(InTextDirectivesUtils.findListWithPrefixes(currentFileText, INCREASE_USE_COUNT_DIRECTIVE))
 
-        val importFixes = myFixture.availableIntentions
+        val importFixes = fixture.availableIntentions
             .filter { it.familyName == "Import" }
-
-        importFixes
             .ifEmpty { error("No import fix available") }
-            .forEach { importFix -> importFix.invoke(project, editor, file) }
+        timeoutRunBlocking(timeout = 1.minutes) {
+            withContext(Dispatchers.EDT) {
+                importFixes.forEach { importFix -> importFix.invoke(fixture.project, fixture.editor, fixture.file) }
+            }
+        }
 
         assertNotNull(actualVariants)
 
-        val expectedVariantNames = InTextDirectivesUtils.findListWithPrefixes(fixture.file.text, EXPECT_VARIANT_IN_ORDER_DIRECTIVE)
-        val expectedAbsentVariantNames = InTextDirectivesUtils.findListWithPrefixes(fixture.file.text, EXPECT_VARIANT_NOT_PRESENT_DIRECTIVE)
+        val resultText = runReadAction { fixture.file.text }
+        val expectedVariantNames = InTextDirectivesUtils.findListWithPrefixes(resultText, EXPECT_VARIANT_IN_ORDER_DIRECTIVE)
+        val expectedAbsentVariantNames = InTextDirectivesUtils.findListWithPrefixes(resultText, EXPECT_VARIANT_NOT_PRESENT_DIRECTIVE)
 
         if (expectedVariantNames.isNotEmpty() || expectedAbsentVariantNames.isNotEmpty()) {
             val actualVariantNames = actualVariants.orEmpty().map { it.debugRepresentation }
 
             for (i in expectedVariantNames.indices) {
                 assertTrue(
+                    actualVariantNames[i].contains(expectedVariantNames[i]),
                     "mismatch at #$i: '${actualVariantNames[i]}' should start with '${expectedVariantNames[i]}'\nactual:\n${
                         actualVariantNames.joinToString("\n") { "// ${EXPECT_VARIANT_IN_ORDER_DIRECTIVE} \"$it\"" }
                     }",
-                    actualVariantNames[i].contains(expectedVariantNames[i])
                 )
             }
 
             for (expectedAbsentVariant in expectedAbsentVariantNames) {
-                assertTrue("$expectedAbsentVariant should not be present",
-                           actualVariantNames.none { it.contains(expectedAbsentVariant) })
+                assertTrue(actualVariantNames.none { it.contains(expectedAbsentVariant) }, "$expectedAbsentVariant should not be present")
             }
         }
 
-        myFixture.checkResultByFile("${fileName()}.after")
-    }
-
-    private fun increaseUseCountOf(statisticsInfoValues: List<String>) {
-        statisticsInfoValues.forEach { value ->
-            StatisticsManager.getInstance().incUseCount(StatisticsInfo("", value))
-        }
-    }
-
-    companion object {
-        private const val EXPECT_VARIANT_IN_ORDER_DIRECTIVE: String = "EXPECT_VARIANT_IN_ORDER"
-        private const val EXPECT_VARIANT_NOT_PRESENT_DIRECTIVE: String = "EXPECT_VARIANT_NOT_PRESENT"
-        private const val INCREASE_USE_COUNT_DIRECTIVE: String = "INCREASE_USE_COUNT"
-        private const val ENABLE_CALL_EXTENSIONS_DIRECTIVE: String = "ENABLE_CALL_EXTENSIONS"
+        fixture.checkResultByFile("$fileName.after")
     }
 }
+
+private fun increaseUseCountOf(statisticsInfoValues: List<String>) {
+    statisticsInfoValues.forEach { value ->
+        StatisticsManager.getInstance().incUseCount(StatisticsInfo("", value))
+    }
+}
+
+private const val EXPECT_VARIANT_IN_ORDER_DIRECTIVE: String = "EXPECT_VARIANT_IN_ORDER"
+private const val EXPECT_VARIANT_NOT_PRESENT_DIRECTIVE: String = "EXPECT_VARIANT_NOT_PRESENT"
+private const val INCREASE_USE_COUNT_DIRECTIVE: String = "INCREASE_USE_COUNT"
+private const val ENABLE_CALL_EXTENSIONS_DIRECTIVE: String = "ENABLE_CALL_EXTENSIONS"
 
 /**
  * This class mocks the [KotlinAutoImportCallableWeigher] in tests.

@@ -1,33 +1,41 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.imports
 
-import org.jetbrains.kotlin.AbstractImportsTest
-import org.jetbrains.kotlin.idea.base.test.IgnoreTests
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import org.jetbrains.kotlin.ImportsTestResult
+import org.jetbrains.kotlin.doImportsTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduceImportAlias.KotlinIntroduceImportAliasHandler
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
-abstract class AbstractK2AddImportAliasTest53 : AbstractImportsTest() {
+/**
+ * Runs the import tests of [doImportsTest]: the test introduces an import alias for the reference at the caret.
+ */
+abstract class AbstractK2AddImportAliasTest53 {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    override val runTestInWriteCommand: Boolean = false
-
-    override fun doTest(unused: String) {
-        IgnoreTests.runTestIfNotDisabledByFileDirective(
-            dataFile().toPath(),
-            IgnoreTests.DIRECTIVES.IGNORE_K2,
-            ".after",
-            test = { super.doTest(unused) }
-        )
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
-    override fun doTest(file: KtFile): String? {
-        val element = findNameReferenceExpression()
-        KotlinIntroduceImportAliasHandler.doRefactoring(project, editor, element)
-        return null
+    private fun doTest(path: String) {
+        doImportsTest(myFixture, path, runInWriteCommand = false) { file ->
+            val element = findNameReferenceExpression(myFixture, file)
+            KotlinIntroduceImportAliasHandler.doRefactoring(myFixture.project, myFixture.editor, element)
+            ImportsTestResult()
+        }
     }
 
-    private fun findNameReferenceExpression(): KtNameReferenceExpression {
-        val offset = myFixture.caretOffset
+    private fun findNameReferenceExpression(fixture: JavaCodeInsightTestFixture, file: KtFile): KtNameReferenceExpression {
+        val offset = fixture.caretOffset
         var element = file.findElementAt(offset)
         while (element != null) {
             if (element is KtNameReferenceExpression || element is KtFile) break
@@ -36,5 +44,10 @@ abstract class AbstractK2AddImportAliasTest53 : AbstractImportsTest() {
         }
         return element as? KtNameReferenceExpression
             ?: throw AssertionError("caret has to be placed at KtNameReferenceExpression, current position at $offset")
+    }
+
+    private companion object {
+        val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

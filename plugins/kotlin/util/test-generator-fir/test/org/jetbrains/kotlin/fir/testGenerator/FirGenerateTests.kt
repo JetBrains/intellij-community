@@ -270,15 +270,15 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("navigation/navigateToTestFromView", pattern = Patterns.forRegex("^([^.]+)\\.(kt|java)$"))
         }
 
-        testClass<AbstractK2AddImportActionTest> {
+        testClass<AbstractK2AddImportActionTest>(junit5 = Junit5Suite()) {
             model("idea/actions/kotlinAddImportAction", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractK2AddImportTest> {
+        testClass<AbstractK2AddImportTest>(junit5 = Junit5Suite()) {
             model("addImport", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractK2AddImportAliasTest53> {
+        testClass<AbstractK2AddImportAliasTest53>(junit5 = Junit5Suite()) {
             model("addImportAlias", pattern = KT_WITHOUT_DOTS)
         }
 
@@ -339,10 +339,10 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("copyPaste/multiDollar", pattern = Patterns.forRegex("""^([^.]+)\.kt$"""))
         }
 
-        testClass<AbstractFirShortenRefsTest> {
-            model("shortenRefsFir", pattern = KT_WITHOUT_DOTS, testMethodName = "doTestWithMuting")
-            model("shortenRefs/this", pattern = KT_WITHOUT_DOTS, testMethodName = "doTestWithMuting")
-            model("shortenRefs/java", pattern = KT_WITHOUT_DOTS, testMethodName = "doTestWithMuting")
+        testClass<AbstractFirShortenRefsTest>(junit5 = Junit5Suite()) {
+            model("shortenRefsFir", pattern = KT_WITHOUT_DOTS)
+            model("shortenRefs/this", pattern = KT_WITHOUT_DOTS)
+            model("shortenRefs/java", pattern = KT_WITHOUT_DOTS)
         }
 
         testClass<AbstractK2EnterHandlerTest>(junit5 = Junit5Suite()) {
@@ -406,35 +406,35 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
         }
 
 
-        testClass<AbstractK2AutoImportTest> {
+        testClass<AbstractK2AutoImportTest>(junit5 = Junit5Suite()) {
             model(
-                "editor/autoImport", testMethodName = "doTest", testClassName = "WithAutoImport",
+                "editor/autoImport", testClassName = "WithAutoImport",
                 pattern = DIRECTORY, isRecursive = false
             )
         }
 
-        testClass<AbstractK2FilteringAutoImportTest> {
+        testClass<AbstractK2FilteringAutoImportTest>(junit5 = Junit5Suite()) {
             model(
-                "editor/autoImportExtension", testMethodName = "doTest", testClassName = "WithAutoImport",
+                "editor/autoImportExtension", testClassName = "WithAutoImport",
                 pattern = DIRECTORY, isRecursive = false
             )
         }
 
-        testClass<AbstractK2JvmOptimizeImportsTest> {
+        testClass<AbstractK2JvmOptimizeImportsTest>(junit5 = Junit5Suite()) {
             model("editor/optimizeImports/jvm", pattern = KT_WITHOUT_DOTS)
             model("editor/optimizeImports/common", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractK2JsOptimizeImportsTest> {
+        testClass<AbstractK2JsOptimizeImportsTest>(junit5 = Junit5Suite()) {
             model("editor/optimizeImports/js", pattern = KT_WITHOUT_DOTS)
             model("editor/optimizeImports/common", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractK2BytecodeToolWindowTest> {
+        testClass<AbstractK2BytecodeToolWindowTest>(junit5 = Junit5Suite()) {
             model("internal/toolWindow", isRecursive = false, pattern = DIRECTORY)
         }
 
-        testClass<AbstractK2ExternalAnnotationTest> {
+        testClass<AbstractK2ExternalAnnotationTest>(junit5 = Junit5Suite()) {
             model("externalAnnotations", pattern = KT_WITHOUT_DOTS)
         }
     }
@@ -620,7 +620,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", category = HIGHLIGHTING, testDataPath = "../../code-insight/testData") {
-        testClass<AbstractK2MultiModuleLineMarkerTest> {
+        testClass<AbstractK2MultiModuleLineMarkerTest>(junit5 = Junit5Suite()) {
             model("linemarkers", isRecursive = false, pattern = DIRECTORY)
         }
     }
