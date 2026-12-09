@@ -232,7 +232,7 @@ internal sealed interface PluginBundleChange {
 
   data class Install(
     val file: PluginBundleDescriptorFile,
-    val source: String,
+    val source: String?,
     val selected: List<PluginUiModel>,
     val plugins: List<PluginUiModel>,
   ) : PluginBundleChange {

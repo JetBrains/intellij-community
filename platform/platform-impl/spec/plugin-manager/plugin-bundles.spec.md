@@ -14,13 +14,16 @@ targets:
   - ../../src/com/intellij/ide/plugins/UnifiedPluginsPageFeature.kt
   - ../../src/com/intellij/ide/plugins/UnifiedPluginsPageSession.kt
   - ../../src/com/intellij/ide/plugins/RepositoryHelper.java
+  - ../../src/com/intellij/ide/plugins/marketplace/BundleSearchResult.kt
   - ../../src/com/intellij/ide/plugins/marketplace/MarketplaceRequests.kt
   - ../../src/com/intellij/ide/plugins/marketplace/RepositoryContentHandler.java
+  - ../../src/com/intellij/ide/plugins/marketplace/utils/MarketplaceUrls.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleInstallDialog.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleReviewUi.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleUninstallDialog.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleActions.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleView.kt
+  - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginMarketplaceDataProvider.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginsPageView.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt
@@ -130,6 +133,16 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
     `rejects invalid descriptors and mismatches with repository records`
   )
 
+## Marketplace
+
+- Request bundles for the IDE's compatible build. Read the string bundle ID, version, descriptor URL, and plugin XML IDs from the response.
+- Use the downloaded descriptor for the vendor, build bounds, and icon. Check its ID, version, and ordered plugin lists against the catalog.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt (`reads Marketplace results with string bundle and plugin IDs`)
+
+- Show a bundle only after its descriptor passes validation and the build check.
+- Log a descriptor failure with the bundle ID. Continue loading the other bundles.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`shows Marketplace bundles alongside configured repository bundles`)
+
 ## Installed Bundles
 
 - Store the downloaded descriptor as `{config}/plugin-bundles/<bundle-id>.json`. Preserve the original bytes.
@@ -149,7 +162,7 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
     `lists valid records when a write is interrupted or a record is damaged`
   )
 
-- Store the configured repository URL, including its query, in local IDE settings by bundle ID.
+- Store the bundle update source in local IDE settings by bundle ID. For a custom repository, keep the configured URL and its query.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt (`restores update sources by bundle ID`)
 
 ## Browse Bundles
@@ -157,11 +170,14 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 - Show bundle rows when the product loads the standalone unified IDE alias. In split mode, hide the section until both sides support bundles.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageFeatureTest.kt (`bundles require the standalone unified product`)
 
-- Show installed bundles and compatible custom repository bundles in the Bundles section. Sort the section after Bundled and before Suggested or Marketplace.
+- Show installed bundles and compatible bundles from Marketplace and custom repositories. Sort the Bundles section after Bundled and before Suggested or Marketplace.
 - Use the plugin list's section header, count, expansion controls, and row spacing for Bundles.
 - Use the plugin list's row height, text spacing, and icon size for the current density.
 - Use the bundle ID for selection. Selecting a bundle opens its details and clears the plugin selection.
-- Show one bundle per ID. The installed bundle takes precedence over repository entries with the same ID.
+- Show installed bundles first, then Marketplace bundles, then custom repository bundles.
+- Show one bundle per ID and give priority to the first source in this order. Use the custom repository entry if its Marketplace counterpart fails.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`shows Marketplace bundles alongside configured repository bundles`)
+- Include Marketplace bundles in the current text search. Keep installed and custom repository bundles available if the Marketplace request fails.
 - Share the custom repository response with the plugin list. Fetch linked bundle descriptors in the background and update bundle rows when the data arrives.
 - Show up to three included plugin icons in descriptor order. Request Marketplace icons by ID for entries without a local plugin descriptor.
 - Show the plugin names in a tooltip only when the pointer is over one of those icons.
@@ -182,7 +198,10 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Limit each plugin row to 360 pixels at the default UI scale. Fit more columns as the pane widens.
   [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt (`bundle member grids wrap on resize and cap row widths`)
 - Load missing plugin models for the selected bundle from Marketplace. Keep catalog rows available as the request runs.
-  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`custom bundle descriptors load before selection and keep plugin rows available`)
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (
+    `custom bundle descriptors load before selection and keep plugin rows available`;
+    `shows Marketplace bundles alongside configured repository bundles`
+  )
 
 - Click an included or recommended plugin row, or press Enter on it, to show standard plugin details in the same pane.
 - Keep the bundle selected in the list. Use the selected member's plugin model and source for the plugin details and actions.
@@ -201,6 +220,7 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Report installed, disabled, available, or unavailable for each entry. Preserve descriptor order.
 - Select available included entries by default.
 - Use the bundle repository when it offers an eligible version. Otherwise, offer compatible candidates from the other configured sources.
+- Prefer Marketplace for members of a Marketplace bundle. Save Marketplace as the bundle source after registration.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (
     `shows inventory and selects missing included plugins from eligible sources`;
     `loads candidates and dependencies from a configured custom repository`

@@ -43,6 +43,7 @@ internal class UnifiedPluginBundleSource(
   private val scope: CoroutineScope,
   private val registry: PluginBundleRegistry,
   private val catalog: Flow<List<PluginBundleRepositoryEntry>>,
+  private val loadMarketplaceBundles: suspend () -> List<PluginBundleRepositoryEntry>,
   private val loadMarketplaceMembers: suspend (Set<PluginId>) -> List<PluginItemState>,
 ) {
   private val descriptorDispatcher = Dispatchers.IO.limitedParallelism(4)
@@ -54,6 +55,16 @@ internal class UnifiedPluginBundleSource(
   val marketplaceMembers = mutableMarketplaceMembers.asStateFlow()
 
   fun start() {
+    val marketplaceCatalog = MutableStateFlow<List<PluginBundleRepositoryEntry>>(emptyList())
+    scope.launch {
+      try {
+        marketplaceCatalog.value = loadMarketplaceBundles()
+      }
+      catch (e: Exception) {
+        rethrowControlFlowException(e)
+        LOG.info("Cannot load plugin bundles from Marketplace", e)
+      }
+    }
     scope.launch {
       val checked = HashSet<PluginId>()
       requestedMemberIds.collectLatest { ids ->
@@ -74,31 +85,42 @@ internal class UnifiedPluginBundleSource(
     }
     scope.launch {
       val requests = HashMap<PluginBundleRepositoryEntry, Job>()
+      val loadedBundles = MutableStateFlow<Map<PluginBundleRepositoryEntry, UnifiedPluginBundleItem>>(emptyMap())
       var revision = -1L
       var installed = emptyList<UnifiedPluginBundleItem>()
-      combine(catalog.distinctUntilChanged(), installedRevision, ::Pair).collect { (records, newRevision) ->
+      combine(
+        catalog.distinctUntilChanged(), marketplaceCatalog, installedRevision, loadedBundles,
+      ) { custom, marketplace, newRevision, loaded ->
         if (revision != newRevision) {
           installed = readInstalled()
           revision = newRevision
         }
         val installedIds = installed.mapTo(HashSet(), UnifiedPluginBundleItem::id)
-        val entries = records.filterNot { it.id in installedIds }.distinctBy { it.id }
+        val marketplaceEntries = marketplace.filterNot { it.id in installedIds }.distinctBy { it.id }
+        val customEntries = custom.filterNot { it.id in installedIds }.distinctBy { it.id }
+        val entries = marketplaceEntries + customEntries
         val entrySet = entries.toHashSet()
         requests.keys.filterNot(entrySet::contains).forEach { requests.remove(it)?.cancel() }
-        mutableState.update { previous ->
-          val previousByRecord = previous.associateBy(UnifiedPluginBundleItem::repositoryEntry)
-          installed + entries.map { record -> previousByRecord[record] ?: UnifiedPluginBundleItem(repositoryEntry = record) }
+        if (loaded.keys.any { it !in entrySet }) {
+          loadedBundles.update { it.filterKeys(entrySet::contains) }
         }
         for (entry in entries) {
           requests.getOrPut(entry) {
             launch(descriptorDispatcher) {
               val item = readCatalogEntry(entry)
-              ensureActive()
-              mutableState.update { current -> current.map { if (it.repositoryEntry == entry) item else it } }
+              if (item != null) {
+                loadedBundles.update { current ->
+                  ensureActive()
+                  current + (entry to item)
+                }
+              }
             }
           }
         }
-      }
+        val marketplaceItems = marketplaceEntries.mapNotNull(loaded::get)
+        val customItems = customEntries.map { loaded[it] ?: UnifiedPluginBundleItem(repositoryEntry = it) }
+        installed + (marketplaceItems + customItems).distinctBy(UnifiedPluginBundleItem::id)
+      }.collect { mutableState.value = it }
     }
   }
 
@@ -118,14 +140,21 @@ internal class UnifiedPluginBundleSource(
     emptyList()
   }
 
-  private suspend fun readCatalogEntry(entry: PluginBundleRepositoryEntry): UnifiedPluginBundleItem {
+  private suspend fun readCatalogEntry(entry: PluginBundleRepositoryEntry): UnifiedPluginBundleItem? {
     return try {
       val descriptor = coroutineToIndicator { PluginBundleRepository.loadDescriptorFile(entry, it).descriptor }
+      require(!entry.isMarketplace || descriptor.isCompatibleWith(PluginManagerCore.buildNumber)) {
+        "Bundle '${entry.id.value}' does not support this build"
+      }
       UnifiedPluginBundleItem(entry, descriptor, loadBundleArtwork(descriptor.icon))
     }
     catch (e: Exception) {
       rethrowControlFlowException(e)
-      LOG.info("Cannot load plugin bundle '${entry.id}' from '${entry.repositoryUrl}'", e)
+      if (entry.isMarketplace) {
+        LOG.warn("Cannot load Marketplace bundle '${entry.id.value}'", e)
+        return null
+      }
+      LOG.info("Cannot load plugin bundle '${entry.id.value}' from '${entry.repositoryUrl}'", e)
       UnifiedPluginBundleItem(repositoryEntry = entry, descriptorFailed = true)
     }
   }
@@ -139,7 +168,7 @@ internal data class UnifiedPluginBundleItem(
 ) {
   val id: PluginBundleId = descriptor?.id ?: requireNotNull(repositoryEntry).id
   val name: String = descriptor?.name ?: requireNotNull(repositoryEntry).name
-  val vendor: String = descriptor?.vendor ?: requireNotNull(repositoryEntry).vendor
+  val vendor: String? = descriptor?.vendor ?: repositoryEntry?.vendor
   val included = descriptor?.included ?: requireNotNull(repositoryEntry).included
   val recommended = descriptor?.recommended ?: requireNotNull(repositoryEntry).recommended
   val replaces = descriptor?.replaces ?: repositoryEntry?.replaces

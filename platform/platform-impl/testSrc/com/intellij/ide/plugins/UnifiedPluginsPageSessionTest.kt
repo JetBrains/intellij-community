@@ -5,6 +5,8 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.CopyPasteManagerEx
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.api.PluginDto
+import com.intellij.ide.plugins.marketplace.BundlePlugin
+import com.intellij.ide.plugins.marketplace.BundleSearchResult
 import com.intellij.ide.plugins.marketplace.statistics.UnifiedPluginSearchStatistics
 import com.intellij.ide.plugins.marketplace.statistics.enums.PluginManagerOpenSourceEnum
 import com.intellij.ide.plugins.marketplace.statistics.enums.UnifiedPluginSearchFilterKind
@@ -91,6 +93,7 @@ import com.intellij.platform.testFramework.plugins.buildZip
 import com.intellij.platform.testFramework.plugins.depends
 import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
@@ -1732,10 +1735,18 @@ internal class UnifiedPluginsPageSessionTest {
     val installed = inventoryItem("sample.two", "Installed Member")
     val suggested = PluginDto("Suggested Plugin", PluginId.getId("sample.suggested"))
     val marketplaceMember = PluginDto("Marketplace Member", PluginId.getId("sample.three"))
+    val marketplaceLoads = AtomicInteger()
     val session = createSession(
       null,
       provider = FixedLocalDataProvider(UnifiedPluginInventory(listOf(bundled, installed), emptyList())),
-      marketplaceProvider = FixedMarketplaceDataProvider(suggested = listOf(suggested), bundleMembers = listOf(marketplaceMember)),
+      marketplaceProvider = FixedMarketplaceDataProvider(
+        suggested = listOf(suggested),
+        bundleMembers = listOf(marketplaceMember),
+        marketplaceBundleCatalog = {
+          marketplaceLoads.incrementAndGet()
+          throw java.io.IOException("Marketplace unavailable")
+        },
+      ),
       repositoryProvider = dataProvider,
       bundleRegistry = PluginBundleRegistry(directory),
     )
@@ -1838,6 +1849,104 @@ internal class UnifiedPluginsPageSessionTest {
         assertThat(memberRows.single().myInstallButton?.isEnabled).isTrue()
       }
       assertThat(loads).hasValue(1)
+      assertThat(marketplaceLoads).hasValue(1)
+    }
+    finally {
+      Disposer.dispose(session)
+    }
+  }
+
+  // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
+  @Test
+  fun `shows Marketplace bundles alongside configured repository bundles`(
+    @TempDir directory: Path,
+    @TestDisposable disposable: Disposable,
+  ): Unit = uiTest {
+    val index = directory.resolve("repo.xml")
+    val goDescriptor = directory.resolve("marketplace-go.json")
+    val duplicateDescriptor = directory.resolve("marketplace-duplicate.json")
+    val rustDescriptor = directory.resolve("marketplace-rust.json")
+    val memberId = "sample.marketplace.go"
+    withContext(Dispatchers.IO) {
+      index.writeText("""
+        <plugin-repository>
+          <idea-plugin><id>$memberId</id><name>Go from Custom Repository</name><version>1.0</version><download-url>go.zip</download-url></idea-plugin>
+          <bundle id="shared" name="Custom Bundle" vendor="Team" version="1.0" download-url="custom.json"/>
+          <bundle id="rust" name="Custom Rust" vendor="Team" version="1.0" download-url="custom-rust.json"/>
+        </plugin-repository>
+      """.trimIndent())
+      directory.resolve("custom.json").writeText("""
+        {"id":"shared","name":"Custom Bundle","vendor":"Team","version":"1.0","description":""}
+      """.trimIndent())
+      directory.resolve("custom-rust.json").writeText("""
+        {"id":"rust","name":"Custom Rust","vendor":"Team","version":"1.0","description":""}
+      """.trimIndent())
+      goDescriptor.writeText("""
+        {"id":"go","name":"Marketplace Go","vendor":"JetBrains","version":"1.0","description":"Go tools","included":["$memberId"]}
+      """.trimIndent())
+      duplicateDescriptor.writeText("""
+        {"id":"shared","name":"Marketplace Copy","vendor":"JetBrains","version":"1.0","description":""}
+      """.trimIndent())
+      rustDescriptor.writeText("""
+        {"id":"rust","name":"Marketplace Rust","version":"1.0","description":"Rust tools"}
+      """.trimIndent())
+    }
+    val repository = CustomPluginRepository(index.toUri().toString(), PluginSource.LOCAL)
+    val repositoryProvider = object : UnifiedPluginRepositoryDataProvider {
+      override suspend fun loadCatalog() = UnifiedPluginRepositoryCatalogResult(listOf(repository))
+      override suspend fun loadRepository(repository: CustomPluginRepository): CustomPluginRepositoryLoadResult =
+        loadLocalRepositoryContent(repository).pluginResult
+      override suspend fun loadRepositoryContent(repository: CustomPluginRepository) = loadLocalRepositoryContent(repository)
+    }
+    val go = BundleSearchResult("go", "Marketplace Go", "1.0", "https://example.com/go.json", listOf(BundlePlugin(memberId)), emptyList())
+    val duplicate = BundleSearchResult("shared", "Marketplace Copy", "1.0", "https://example.com/duplicate.json", emptyList(), emptyList())
+    val rust = BundleSearchResult("rust", "Marketplace Rust", "1.0", "https://example.com/rust.json", emptyList(), emptyList())
+    val rustWarning = CompletableDeferred<Throwable?>()
+    val logProcessor = LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
+      override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+        if (category == "#${UnifiedPluginBundleSource::class.java.name}" && message == "Cannot load Marketplace bundle 'rust'") {
+          rustWarning.complete(t)
+          return false
+        }
+        return true
+      }
+    })
+    Disposer.register(disposable) { logProcessor.finish() }
+    val session = createSession(
+      null,
+      marketplaceProvider = FixedMarketplaceDataProvider(
+        bundleMembers = listOf(PluginDto("Go from Marketplace", PluginId.getId(memberId))),
+        marketplaceBundleCatalog = {
+          listOf(
+            PluginBundleRepository.fromMarketplace(rust).copy(descriptorUri = rustDescriptor.toUri()),
+            PluginBundleRepository.fromMarketplace(go).copy(descriptorUri = goDescriptor.toUri()),
+            PluginBundleRepository.fromMarketplace(duplicate).copy(descriptorUri = duplicateDescriptor.toUri()),
+          )
+        },
+      ),
+      repositoryProvider = repositoryProvider,
+      bundleRegistry = PluginBundleRegistry(directory),
+    )
+    try {
+      val content = session.getComponent()
+      fun rows() = componentsOfType(content, JToggleButton::class.java)
+      fun row(prefix: String) = rows().firstOrNull { it.accessibleContext.accessibleName?.startsWith(prefix) == true }
+      assertThat(rustWarning.await()).hasRootCauseMessage("Missing bundle field 'vendor'")
+      waitUntilAssertSucceeds {
+        val names = rows().mapNotNull { it.accessibleContext.accessibleName?.substringBefore(',') }
+        assertThat(names).containsSubsequence("Marketplace Go", "Marketplace Copy", "Custom Rust")
+        assertThat(names).doesNotContain("Marketplace Rust", "Custom Bundle")
+      }
+      session.enableSearch("Marketplace Go")!!.run()
+      waitUntilAssertSucceeds {
+        assertThat(row("Marketplace Go, JetBrains")).isNotNull()
+        assertThat(row("Custom Rust, Team")).isNull()
+      }
+      checkNotNull(row("Marketplace Go, JetBrains")).doClick()
+      waitUntilAssertSucceeds {
+        assertThat(componentsOfType(content, ListPluginComponent::class.java).map { it.getPluginModel().name })
+          .contains("Go from Marketplace")
+      }
     }
     finally {
       Disposer.dispose(session)
@@ -1996,7 +2105,7 @@ internal class UnifiedPluginsPageSessionTest {
         waitUntilAssertSucceeds {
           assertThat(installedFile).exists()
           assertThat(PluginManagerCore.isPluginInstalled(pluginId)).isTrue()
-          assertThat(sources[bundleId]).isEqualTo(repository.id)
+          assertThat(sources[bundleId]?.repositoryUrl).isEqualTo(repository.id)
           assertThat(bundleAction("Uninstall Bundle")?.isEnabled).isTrue()
         }
         assertThat(withContext(Dispatchers.IO) { installedFile.readText() }).isEqualTo(descriptorText)
@@ -2414,6 +2523,7 @@ internal class UnifiedPluginsPageSessionTest {
     private val onSearch: (String) -> Unit = {},
     private val onEnrich: () -> Unit = {},
     private val bundleMembers: List<PluginUiModel> = emptyList(),
+    private val marketplaceBundleCatalog: suspend () -> List<PluginBundleRepositoryEntry> = { emptyList() },
   ) : UnifiedPluginMarketplaceDataProvider {
     val searchQueries = mutableListOf<String>()
     var suggestedLoadCount = 0
@@ -2431,6 +2541,8 @@ internal class UnifiedPluginsPageSessionTest {
 
     override suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> =
       enrich(bundleMembers.filter { it.pluginId in ids }, updates = null, contentRevision = 0).items
+
+    override suspend fun loadMarketplaceBundles(): List<PluginBundleRepositoryEntry> = marketplaceBundleCatalog()
 
     override suspend fun enrich(
       models: List<PluginUiModel>,

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins
 
+import com.intellij.ide.plugins.marketplace.parseMarketplaceBundleSearch
 import com.intellij.ide.plugins.newui.PluginNodeModelBuilderFactory
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.util.BuildNumber
@@ -26,6 +27,34 @@ internal class PluginBundleRepositoryTest {
   lateinit var directory: Path
 
   private val build = BuildNumber.fromString("271.100")!!
+
+  @Test
+  fun `reads Marketplace results with string bundle and plugin IDs`() {
+    val response = """
+      [
+        {
+          "bundleId":"go","name":"Go","version":"1.0",
+          "downloadUrl":"https://example.com/go-1.0.json",
+          "corePlugins":[{"id":9568,"xmlId":"example.go","name":"Go"},{"id":10,"xmlId":"example.templates"}],
+          "recommendedPlugins":[{"id":11,"xmlId":"example.extra"}],
+          "replaces":null
+        }
+      ]
+    """.trimIndent()
+    val results = response.byteInputStream().use(::parseMarketplaceBundleSearch)
+    val entry = PluginBundleRepository.fromMarketplace(results.single())
+    assertThat(entry.isMarketplace).isTrue()
+    assertThat(entry.id).isEqualTo(PluginBundleId("go"))
+    assertThat(entry.included.map { it.idString }).containsExactly("example.go", "example.templates")
+    assertThat(entry.recommended.map { it.idString }).containsExactly("example.extra")
+    assertThat(entry.descriptorUri).isEqualTo(URI("https://example.com/go-1.0.json"))
+
+    val descriptorFile = directory.resolve("go-1.0.json")
+    descriptorFile.writeText(bundleJson())
+    val downloaded = PluginBundleRepository.loadDescriptorFile(entry.copy(descriptorUri = descriptorFile.toUri()))
+    assertThat(downloaded.descriptor.buildRange.since).isEqualTo(BuildNumber.fromString("271.0"))
+    assertThat(downloaded.descriptor.vendor).isEqualTo("JetBrains")
+  }
 
   @Test
   fun `returns plugins and bundles from a mixed repository`() {

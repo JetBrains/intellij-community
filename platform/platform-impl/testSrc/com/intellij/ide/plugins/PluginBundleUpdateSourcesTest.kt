@@ -11,20 +11,25 @@ internal class PluginBundleUpdateSourcesTest {
   fun `restores update sources by bundle ID`() {
     val go = PluginBundleId("go")
     val ruby = PluginBundleId("ruby")
+    val rust = PluginBundleId("rust")
     val sources = PluginBundleUpdateSources()
     assertThat(sources[go]).isNull()
-    sources[go] = "https://repo.example.com/index.xml?channel=stable&region=eu"
+    val goRepository = "https://repo.example.com/index.xml?channel=stable&region=eu"
+    sources[go] = goRepository
     sources[ruby] = "https://repo.example.com/index.xml?channel=nightly"
+    sources[rust] = null
 
     val saved = XmlSerializer.serialize(sources.getState())
     val restored = PluginBundleUpdateSources()
     restored.loadState(XmlSerializer.deserialize(saved, PluginBundleUpdateSources.State::class.java))
-    assertThat(restored[go]).isEqualTo(sources[go])
+    assertThat(restored[go]?.repositoryUrl).isEqualTo(goRepository)
     assertThat(restored[ruby]).isEqualTo(sources[ruby])
+    assertThat(restored[rust]).isNotNull()
+    assertThat(restored[rust]?.repositoryUrl).isNull()
 
     restored[go] = "https://other.example.com/index.xml"
     restored.remove(ruby)
-    assertThat(restored[go]).isEqualTo("https://other.example.com/index.xml")
+    assertThat(restored[go]?.repositoryUrl).isEqualTo("https://other.example.com/index.xml")
     assertThat(restored[ruby]).isNull()
   }
 }

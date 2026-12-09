@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins.unified
 
+import com.intellij.ide.plugins.PluginBundleRepository
+import com.intellij.ide.plugins.PluginBundleRepositoryEntry
 import com.intellij.ide.plugins.PluginManagerUiEvent
 import com.intellij.ide.plugins.PluginManagerUiMetric
 import com.intellij.ide.plugins.PluginManagerUiTracker
@@ -24,6 +26,8 @@ import org.jetbrains.annotations.Nls
 import com.intellij.util.io.URLUtil
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
@@ -65,6 +69,8 @@ internal interface UnifiedPluginMarketplaceDataProvider : UnifiedPluginRemoteDat
 
   suspend fun searchMarketplace(query: String): UnifiedPluginMarketplaceFetchResult
 
+  suspend fun loadMarketplaceBundles(): List<PluginBundleRepositoryEntry> = emptyList()
+
   suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> = emptyList()
 
   suspend fun loadPopularTags(): List<String> = emptyList()
@@ -80,6 +86,8 @@ internal fun UnifiedPluginMarketplaceDataProvider.withEnrichmentReadiness(
     override fun loadSuggested(): Flow<UnifiedPluginMarketplaceFetchResult> = delegate.loadSuggested()
 
     override suspend fun searchMarketplace(query: String): UnifiedPluginMarketplaceFetchResult = delegate.searchMarketplace(query)
+
+    override suspend fun loadMarketplaceBundles(): List<PluginBundleRepositoryEntry> = delegate.loadMarketplaceBundles()
 
     override suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> = delegate.loadBundleMembers(ids)
 
@@ -139,6 +147,26 @@ internal class DefaultUnifiedPluginMarketplaceDataProvider(
   private val pluginManager: UiPluginManager = UiPluginManager.getInstance(),
 ) : UnifiedPluginMarketplaceDataProvider {
   private val tracker = PluginManagerUiTracker()
+
+  override suspend fun loadMarketplaceBundles(): List<PluginBundleRepositoryEntry> = buildList {
+    val marketplace = MarketplaceRequests.getInstance()
+    val pageSize = 20
+    var offset = 0
+    do {
+      currentCoroutineContext().ensureActive()
+      val page = marketplace.searchBundles(offset = offset, count = pageSize)
+      for (node in page) {
+        try {
+          add(PluginBundleRepository.fromMarketplace(node))
+        }
+        catch (e: IllegalArgumentException) {
+          LOG.info("Ignoring invalid Marketplace bundle '${node.bundleId}'", e)
+        }
+      }
+      offset += page.size
+    }
+    while (page.size == pageSize)
+  }
 
   override suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> {
     val models = MarketplaceRequests.loadLastCompatiblePluginModels(ids, throwExceptions = true)

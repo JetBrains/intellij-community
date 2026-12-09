@@ -278,9 +278,13 @@ internal class UnifiedPluginBundleSectionView @RequiresEdt constructor(
         JBInsets.addTo(size, inset.getBorderInsets(button))
         button.preferredSize = size
         button.minimumSize = Dimension(0, size.height)
-        button.accessibleContext.accessibleName = IdeBundle.message(
-          "plugin.bundles.row.accessible.name", item.name, vendor.text, item.included.size,
-        )
+        val vendorText = vendor.text
+        button.accessibleContext.accessibleName = if (vendorText.isNullOrBlank()) {
+          item.name
+        }
+        else {
+          IdeBundle.message("plugin.bundles.row.accessible.name", item.name, vendorText, item.included.size)
+        }
         button.toolTipText = item.included.take(THUMBNAIL_LIMIT).joinToString(", ") { members[it]?.name ?: it.idString }.ifEmpty { null }
       }
       renderSelection()

@@ -229,7 +229,8 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     loadErrorMessage = IdeBundle.message("plugins.configurable.repository.plugins.not.loaded"),
   )
   private val bundleSource = bundleRegistry?.let { registry ->
-    UnifiedPluginBundleSource(pageScope, registry, repositorySource.state.map { it.bundles }, marketplaceDataProvider::loadBundleMembers)
+    UnifiedPluginBundleSource(pageScope, registry, repositorySource.state.map { it.bundles },
+                              marketplaceDataProvider::loadMarketplaceBundles, marketplaceDataProvider::loadBundleMembers)
   }
   private val pageSource = UnifiedPluginsPageSourceCoordinator(
     pageScope,
@@ -919,12 +920,18 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     val bundles = source.state.value
     val knownIds = bundles.flatMapTo(HashSet()) { it.included + it.recommended }
     val selected = bundles.firstOrNull { it.id == controller.state.value.selectedBundle }
-    val preferredRepository = selected?.repositoryEntry?.repositoryUrl
+    val preferredSource = selected?.repositoryEntry
     val marketplace = source.marketplaceMembers.value
     val data = state.listModelData
     val installed = data.installedModels.filterKeys(knownIds::contains)
+    val preferredPlugins = if (preferredSource?.isMarketplace == true) {
+      marketplace.values.mapNotNull { it.modelHandle?.model }
+    }
+    else {
+      preferredSource?.repositoryUrl?.let(state.settledRepositoryPlugins::get).orEmpty()
+    }
     val available = buildMap {
-      for (plugin in preferredRepository?.let(state.settledRepositoryPlugins::get).orEmpty()) {
+      for (plugin in preferredPlugins) {
         if (plugin.pluginId in knownIds) put(plugin.pluginId, plugin)
       }
       for (plugins in state.settledRepositoryPlugins.values) {
@@ -1037,8 +1044,13 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     val selectionApplied = applyPendingSelection()
     val state = controller.state.value
     val bundle = state.bundles.firstOrNull { it.id == state.selectedBundle }
-    val missing = bundle?.let { (it.included + it.recommended).filterTo(LinkedHashSet()) { id -> state.bundleMembers[id] == null } }
-    bundleSource?.requestMarketplaceMembers(missing.orEmpty())
+    val marketplaceIds = bundle?.let {
+      val preferMarketplace = it.repositoryEntry?.isMarketplace == true
+      (it.included + it.recommended).filterTo(LinkedHashSet()) { id ->
+        if (preferMarketplace) id !in state.bundleMembers.installed else state.bundleMembers[id] == null
+      }
+    }
+    bundleSource?.requestMarketplaceMembers(marketplaceIds.orEmpty())
     uiTracker.measure(PluginManagerUiMetric.UNIFIED_PAGE_RENDER) {
       view.render(state, showMarketplaceLink, revealSelection = fromDisk && selectionApplied)
     }

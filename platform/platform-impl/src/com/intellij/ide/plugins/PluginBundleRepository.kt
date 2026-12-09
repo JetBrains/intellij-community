@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins
 
+import com.intellij.ide.plugins.marketplace.BundleSearchResult
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.progress.ProgressIndicator
@@ -33,7 +34,7 @@ internal object PluginBundleRepository {
         errors.add("Bundle record ${index + 1}: ${e.message}")
         return@forEachIndexed
       }
-      if (build !in entry.buildRange) return@forEachIndexed
+      if (entry.buildRange?.let { build !in it } == true) return@forEachIndexed
 
       val previous = bundles[entry.id]
       if (previous == null || VersionComparatorUtil.compare(entry.version, previous.version) > 0) {
@@ -41,6 +42,29 @@ internal object PluginBundleRepository {
       }
     }
     return PluginBundleRepositoryResult(bundles.values.toList(), errors)
+  }
+
+  fun fromMarketplace(node: BundleSearchResult): PluginBundleRepositoryEntry {
+    val descriptorUri = URI.create(node.downloadUrl)
+    require(descriptorUri.scheme.equals("https", ignoreCase = true) && descriptorUri.host != null && descriptorUri.rawUserInfo == null) {
+      "Bundle downloadUrl must be an HTTPS URL"
+    }
+    require(node.name.isNotBlank()) { "Bundle name must contain text" }
+    require(node.version.isNotBlank()) { "Bundle version must contain text" }
+
+    val pluginIds = HashSet<PluginId>()
+    return PluginBundleRepositoryEntry(
+      id = PluginBundleId(node.bundleId),
+      name = node.name,
+      vendor = null,
+      version = node.version,
+      buildRange = null,
+      included = node.corePlugins.mapIndexed { index, plugin -> readBundlePluginId(plugin.xmlId, "corePlugins", index, pluginIds) },
+      recommended = node.recommendedPlugins.mapIndexed { index, plugin -> readBundlePluginId(plugin.xmlId, "recommendedPlugins", index, pluginIds) },
+      replaces = node.replaces,
+      repositoryUrl = null,
+      descriptorUri = descriptorUri,
+    )
   }
 
   @RequiresBackgroundThread
@@ -58,7 +82,7 @@ internal object PluginBundleRepository {
       val mismatch = when {
         descriptor.id != entry.id -> "id"
         descriptor.version != entry.version -> "version"
-        descriptor.buildRange != entry.buildRange -> "build range"
+        entry.buildRange != null && descriptor.buildRange != entry.buildRange -> "build range"
         descriptor.included != entry.included -> "included"
         descriptor.recommended != entry.recommended -> "recommended"
         else -> null
@@ -73,15 +97,17 @@ internal data class PluginBundleRepositoryResult(val bundles: List<PluginBundleR
 internal data class PluginBundleRepositoryEntry(
   val id: PluginBundleId,
   val name: String,
-  val vendor: String,
+  val vendor: String?,
   val version: String,
-  val buildRange: PluginBundleBuildRange,
+  val buildRange: PluginBundleBuildRange?,
   val included: List<PluginId>,
   val recommended: List<PluginId>,
   val replaces: String?,
-  val repositoryUrl: String,
+  val repositoryUrl: String?,
   val descriptorUri: URI,
-)
+) {
+  val isMarketplace: Boolean get() = repositoryUrl == null
+}
 
 internal class PluginBundleRepositoryRecord(attributes: Attributes) {
   private val attributes = AttributesImpl(attributes)

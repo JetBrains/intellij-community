@@ -14,10 +14,10 @@ import com.intellij.util.xmlb.annotations.XCollection
 @Service(Service.Level.APP)
 @State(name = "PluginBundleUpdateSources", storages = [Storage("pluginBundleUpdateSources.xml", roamingType = RoamingType.DISABLED)])
 internal class PluginBundleUpdateSources : SerializablePersistentStateComponent<PluginBundleUpdateSources.State>(State()) {
-  operator fun get(id: PluginBundleId): String? = state.sources.firstOrNull { it.id == id.value }?.repositoryUrl
+  operator fun get(id: PluginBundleId): Entry? = state.sources.firstOrNull { it.id == id.value }
 
-  operator fun set(id: PluginBundleId, repositoryUrl: String) {
-    require(repositoryUrl.isNotBlank()) { "The repository URL must contain text" }
+  operator fun set(id: PluginBundleId, repositoryUrl: String?) {
+    require(repositoryUrl == null || repositoryUrl.isNotBlank()) { "The repository URL must contain text" }
     val entry = Entry(id.value, repositoryUrl)
     updateState { current -> current.copy(sources = current.sources.filterNot { it.id == id.value } + entry) }
   }
@@ -34,6 +34,7 @@ internal class PluginBundleUpdateSources : SerializablePersistentStateComponent<
   @Tag("source")
   internal data class Entry(
     @JvmField @Attribute val id: String = "",
-    @JvmField @Attribute val repositoryUrl: String = "",
+    /** A null repository URL identifies Marketplace. */
+    @JvmField @Attribute val repositoryUrl: String? = null,
   )
 }
