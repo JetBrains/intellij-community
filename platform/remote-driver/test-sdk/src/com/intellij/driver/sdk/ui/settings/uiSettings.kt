@@ -18,6 +18,7 @@ import com.intellij.driver.sdk.ui.components.common.waitForIdeFrameReady
 @Remote("com.intellij.ide.ui.UISettings")
 interface UiSettings {
   var state: UiSettingsState
+  val currentIdeScale: Float
   fun fireUISettingsChanged()
 }
 
