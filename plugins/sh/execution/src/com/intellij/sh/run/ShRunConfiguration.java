@@ -59,6 +59,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   private static final @NonNls String EXECUTE_IN_TERMINAL_TAG = "EXECUTE_IN_TERMINAL";
   private static final @NonNls String EXECUTE_SCRIPT_FILE_TAG = "EXECUTE_SCRIPT_FILE";
   private static final @NonNls String SCRIPT_TEXT_SHELL_TAG = "SCRIPT_TEXT_SHELL";
+  private static final @NonNls String MARKDOWN_CODE_BLOCK_TAG = "MARKDOWN_CODE_BLOCK";
 
   private String myScriptText = "";
   private String myScriptTextShell = "";
@@ -70,6 +71,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   private String myScriptWorkingDirectory = "";
   private boolean myExecuteInTerminal = true;
   private boolean myExecuteScriptFile = true;
+  private boolean myMarkdownCodeBlock = false;
   private EnvironmentVariablesData myEnvData = EnvironmentVariablesData.DEFAULT;
 
   ShRunConfiguration(@NotNull Project project, @NotNull ConfigurationFactory factory, @NotNull String name) {
@@ -257,6 +259,9 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     if (!myScriptTextShell.isEmpty()) {
       JDOMExternalizerUtil.writeField(element, SCRIPT_TEXT_SHELL_TAG, myScriptTextShell);
     }
+    if (myMarkdownCodeBlock) {
+      JDOMExternalizerUtil.writeField(element, MARKDOWN_CODE_BLOCK_TAG, Boolean.TRUE.toString());
+    }
     myEnvData.writeExternal(element);
   }
 
@@ -273,6 +278,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     myInterpreterFromFile = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, INTERPRETER_FROM_FILE_TAG));
     myExecuteInTerminal = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, EXECUTE_IN_TERMINAL_TAG, Boolean.TRUE.toString()));
     myExecuteScriptFile = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, EXECUTE_SCRIPT_FILE_TAG, Boolean.TRUE.toString()));
+    myMarkdownCodeBlock = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, MARKDOWN_CODE_BLOCK_TAG));
     myEnvData = EnvironmentVariablesData.readExternal(element);
   }
 
@@ -345,6 +351,18 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
 
   public void setScriptTextShell(@NotNull String scriptTextShell) {
     myScriptTextShell = scriptTextShell.trim();
+  }
+
+  /**
+   * Tells if the run of a Markdown code block created this configuration.
+   * The run of a code block reuses only such a configuration. The run configuration editors do not show it.
+   */
+  public boolean isMarkdownCodeBlock() {
+    return myMarkdownCodeBlock;
+  }
+
+  public void setMarkdownCodeBlock(boolean markdownCodeBlock) {
+    myMarkdownCodeBlock = markdownCodeBlock;
   }
 
   public String getScriptPath() {

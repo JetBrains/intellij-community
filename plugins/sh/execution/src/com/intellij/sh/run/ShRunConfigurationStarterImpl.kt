@@ -3,8 +3,11 @@ package com.intellij.sh.run
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.asContextElement
+import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
+import com.intellij.execution.configuration.EnvironmentVariablesData
+import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.runners.ExecutionUtil
 import com.intellij.execution.ui.FrameRunConfigurations
@@ -133,6 +136,9 @@ internal class ShRunConfigurationStarterImpl(
   /**
    * Finds or creates a command configuration for the given [command], [workingDirectory], and [shell].
    *
+   * A Markdown code block runs its command in the terminal with no environment variables and no before-run tasks.
+   * The configuration repeats this run, so a found configuration must have these settings.
+   * A new configuration gets them in place of the settings of the configuration template.
    * Newly created configurations are temporary and receive a unique name based on [name].
    * Follows the same selection policy as [prepare].
    *
@@ -166,10 +172,12 @@ internal class ShRunConfigurationStarterImpl(
   ): RunnerAndConfigurationSettings? =
     runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
       val configuration = it.configuration as ShRunConfiguration
-      configuration.scriptText == command &&
+      configuration.isMarkdownCodeBlock &&
       !configuration.isExecuteScriptFile &&
+      configuration.scriptText == command &&
       configuration.scriptTextShell == shell &&
-      FileUtil.pathsEqual(configuration.scriptWorkingDirectory, workingDirectory)
+      FileUtil.pathsEqual(configuration.scriptWorkingDirectory, workingDirectory) &&
+      runsLikeMarkdownCodeBlock(configuration)
     }
 
   private fun createMarkdownConfiguration(
@@ -181,12 +189,25 @@ internal class ShRunConfigurationStarterImpl(
   ): RunnerAndConfigurationSettings =
     runManager.createConfiguration(name, ShConfigurationType.getInstance()).also {
       val configuration = it.configuration as ShRunConfiguration
+      configuration.isMarkdownCodeBlock = true
       configuration.isExecuteScriptFile = false
+      configuration.isExecuteInTerminal = true
+      configuration.envData = EnvironmentVariablesData.DEFAULT
+      configuration.beforeRunTasks = emptyList<BeforeRunTask<*>>()
       configuration.scriptText = command
       configuration.scriptTextShell = shell
       configuration.scriptWorkingDirectory = workingDirectory
       runManager.setUniqueNameIfNeeded(it)
     }
+
+  private fun runsLikeMarkdownCodeBlock(configuration: ShRunConfiguration): Boolean =
+    configuration.isExecuteInTerminal &&
+    configuration.envData == EnvironmentVariablesData.DEFAULT &&
+    !hasEnabledBeforeRunTask(configuration)
+
+  /** Takes a [RunConfiguration], because [ShRunConfiguration] extends a raw type and gives an untyped task list. */
+  private fun hasEnabledBeforeRunTask(configuration: RunConfiguration): Boolean =
+    configuration.beforeRunTasks.any { it.isEnabled }
 
   private suspend fun registerAndSelectIfNeeded(settings: RunnerAndConfigurationSettings) {
     withContext(Dispatchers.EDT) {

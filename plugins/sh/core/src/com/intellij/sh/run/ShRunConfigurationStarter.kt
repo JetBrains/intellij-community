@@ -21,9 +21,10 @@ interface ShRunConfigurationStarter {
 
   /**
    * Finds the run configuration with the script text [command], the [workingDirectory] and the [shell], or adds a temporary one
-   * with the [name]. Then it selects the configuration. The call does not run the configuration: the caller runs [command] itself.
-   * The call returns at once, and the configuration appears later. The [shell] is a shell name, such as `bash`.
-   * A `null` shell means the default shell. The call keeps the [com.intellij.codeWithMe.ClientId] of the caller.
+   * with the [name]. It reuses only a configuration that an earlier call created. Then it selects the configuration.
+   * The call does not run the configuration: the caller runs [command] itself. The call returns at once,
+   * and the configuration appears later. The [shell] is a shell name, such as `bash`. A `null` shell means the default shell.
+   * The call keeps the [com.intellij.codeWithMe.ClientId] of the caller.
    */
   fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?)
 }
