@@ -55,6 +55,8 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
 
   @Override
   public boolean isConfigurationFromContext(@NotNull ShRunConfiguration configuration, @NotNull ConfigurationContext context) {
+    if (!configuration.isExecuteScriptFile()) return false;
+
     PsiElement psiLocation = context.getPsiLocation();
     if (psiLocation == null) return false;
     PsiFile psiFile = psiLocation.getContainingFile();
