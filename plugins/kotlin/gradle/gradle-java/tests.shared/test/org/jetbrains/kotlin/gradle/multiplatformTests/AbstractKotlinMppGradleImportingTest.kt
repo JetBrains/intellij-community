@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.gradle.multiplatformTests
 
 import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.externalSystem.importing.ImportSpec
 import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder
@@ -9,6 +10,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.toCanonicalPath
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
@@ -187,6 +189,7 @@ abstract class AbstractKotlinMppGradleImportingTest : GradleImportingTestCase(),
                         testDataDirectory = testDataDirectory.toPath(),
                         gradleJdkHome = gradleJdkPath.path,
                         testProperties = testProperties,
+                        testDisposable = testRootDisposable,
                     )
                 }
                 configureByFiles()
@@ -358,7 +361,13 @@ abstract class AbstractKotlinMppGradleImportingTest : GradleImportingTestCase(),
         """.trimIndent()
 
         fun KotlinMppTestsContext.createLocalPropertiesFiles() = WriteAction.runAndWait<Throwable> {
-            createLocalPropertiesFiles(testProjectRoot.toPath(), testDataDirectory.toPath(), gradleJdkPath.path, testProperties)
+            createLocalPropertiesFiles(
+                testProjectRoot.toPath(),
+                testDataDirectory.toPath(),
+                gradleJdkPath.path,
+                testProperties,
+                codeInsightTestFixture.testRootDisposable
+            )
         }
 
         fun createLocalPropertiesFiles(
@@ -366,8 +375,9 @@ abstract class AbstractKotlinMppGradleImportingTest : GradleImportingTestCase(),
             testDataDirectory: Path,
             gradleJdkHome: String,
             testProperties: KotlinMppTestProperties,
+            testDisposable: Disposable,
         ) {
-            val content = localPropertiesContent(gradleJdkHome, testProperties)
+            val content = localPropertiesContent(gradleJdkHome, testProperties, testDisposable)
             for (buildRoot in collectBuildRoots(testProjectRoot, testDataDirectory)) {
                 val target = buildRoot.resolve("local.properties")
                 target.parent.createDirectories()
@@ -405,7 +415,11 @@ abstract class AbstractKotlinMppGradleImportingTest : GradleImportingTestCase(),
             }
         }
 
-        private fun localPropertiesContent(gradleJdkHome: String, testProperties: KotlinMppTestProperties): String = buildString {
+        private fun localPropertiesContent(
+            gradleJdkHome: String,
+            testProperties: KotlinMppTestProperties,
+            testDisposable: Disposable,
+        ): String = buildString {
             appendLine("sdk.dir=${KotlinTestUtils.getAndroidSdkSystemIndependentPath()}")
             appendLine("org.gradle.java.home=$gradleJdkHome")
             val agpVersion = testProperties.agpVersion
@@ -429,6 +443,7 @@ abstract class AbstractKotlinMppGradleImportingTest : GradleImportingTestCase(),
                         "$env points to a non-existing directory: $kotlinNativeHome"
                     }
 
+                    VfsRootAccess.allowRootAccess(testDisposable, kotlinNativeHome)
                     appendLine("kotlin.native.home=$kotlinNativeHome")
                 }
             }

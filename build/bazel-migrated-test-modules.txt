@@ -193,6 +193,7 @@ intellij.jvm.analysis.java.tests.refactoring
 intellij.kotlin.builder.jps.tests
 intellij.kotlin.gradle.gradle.tests
 intellij.kotlin.gradle.multiplatform.tests
+intellij.kotlin.gradle.multiplatform.tests.k2
 intellij.kotlin.gradle.tooling.impl.tests
 intellij.kotlin.gradle.tooling.tests
 intellij.kotlin.jvm.debugger.eval4j.tests

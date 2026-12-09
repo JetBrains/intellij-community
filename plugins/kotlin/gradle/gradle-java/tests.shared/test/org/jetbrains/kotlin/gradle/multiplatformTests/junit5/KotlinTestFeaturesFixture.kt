@@ -7,6 +7,7 @@ import com.intellij.gradle.testFramework.util.createGradleWrapper
 import com.intellij.openapi.application.writeAction
 import com.intellij.openapi.project.Project
 import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest.Companion.configureByFiles
@@ -185,6 +186,7 @@ fun TestFixture<KotlinTestFeatures>.projectRootFixture(
     testRootFixture: TestFixture<Path> = tempPathFixture(),
 ): TestFixture<Path> = testFixture {
     val features = this@projectRootFixture.init() as KotlinTestFeaturesInternal
+    val testDisposable = disposableFixture().init()
     val testRoot = testRootFixture.init()
     val projectRoot = testRoot.resolve(features.testDataDir.name)
     projectRoot.createDirectory()
@@ -196,6 +198,7 @@ fun TestFixture<KotlinTestFeatures>.projectRootFixture(
             features.testDataDir,
             GradleJvmResolver.resolveGradleJvmHomePath(versions.gradle.version, JavaVersionRestriction.DEFAULT),
             features.testProperties,
+            testDisposable,
         )
         configureByFiles(
             projectRoot,

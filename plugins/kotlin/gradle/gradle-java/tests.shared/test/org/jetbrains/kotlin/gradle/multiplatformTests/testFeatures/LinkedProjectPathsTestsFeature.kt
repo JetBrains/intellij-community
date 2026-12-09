@@ -1,8 +1,10 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures
 
+import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.JAVA_HOME
 import com.intellij.openapi.externalSystem.service.execution.ProgressExecutionMode
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
+import com.intellij.openapi.externalSystem.util.environment.TestEnvironment.Companion.useEnvironmentVariables
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.StandardFileSystems
 import org.jetbrains.kotlin.gradle.multiplatformTests.KotlinSyncTestsContext
@@ -18,7 +20,9 @@ object LinkedProjectPathsTestsFeature : TestFeature<LinkedProjectPaths> {
 
     override fun KotlinSyncTestsContext.beforeImport() {
         testConfiguration.getConfiguration(LinkedProjectPathsTestsFeature).linkedProjectPaths.forEach {
-            GradleProjectsLinker.linkGradleProject(it, testProjectRoot, testProject)
+            useEnvironmentVariables(JAVA_HOME to gradleJdkPath.path) {
+                GradleProjectsLinker.linkGradleProject(it, testProjectRoot, testProject)
+            }
         }
     }
 }

@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.gradle.multiplatformTests
 
 import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.util.text.nullize
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.base.util.decapitalizeAsciiOnly
@@ -97,7 +98,15 @@ private fun getTestDataPathAnnotationValueWithOwner(description: Description): P
                 $$"Please, use $PROJECT_ROOT instead"
     }
 
-    return result.first.replace($$"$PROJECT_ROOT", KotlinRoot.REPO.canonicalPath) to result.second
+    val testDataPath = if (BazelTestUtil.isUnderBazelTest) {
+        val root = $$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/"
+        require(result.first.startsWith(root)) { "Unsupported test data root: ${result.first}" }
+        BazelTestUtil.getFileFromBazelRuntime("@community//plugins/kotlin/idea/tests:testData")
+            .resolve(result.first.removePrefix(root)).toString()
+    } else {
+        result.first.replace($$"$PROJECT_ROOT", KotlinRoot.REPO.canonicalPath)
+    }
+    return testDataPath to result.second
 }
 
 fun getTestFolderName(description: Description): String =

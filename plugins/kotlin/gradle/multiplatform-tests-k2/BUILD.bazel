@@ -5,7 +5,10 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 jps_test(
     name = "kotlin-gradle-multiplatform-tests_test",
     sandbox = True,
-    tags = ["kotlin-mpp-smoke"],
+    tags = [
+        "kotlin-mpp-importing-tests",
+        "kotlin-mpp-smoke",
+    ],
     runtime_deps = [":kotlin-gradle-multiplatform-tests_test_lib"],
 )
 ### skip generation section `test intellij.kotlin.gradle.multiplatform.tests`
