@@ -4,10 +4,12 @@ package org.jetbrains.kotlin.idea.fir.search.refIndex
 import com.intellij.jarRepository.RemoteRepositoriesConfiguration
 import com.intellij.jarRepository.RemoteRepositoryDescription
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.progress.EmptyProgressIndicator
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.testFramework.SkipSlowTestLocally
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.artifacts.KotlinJpsBuilderTestArtifacts
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinArtifactsDownloader
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCompilerWorkspaceSettings
@@ -17,7 +19,11 @@ import org.jetbrains.kotlin.idea.search.refIndex.KotlinCompilerReferenceIndexSto
 import org.jetbrains.kotlin.idea.search.refIndex.jps.isJpsBtaCriProvider
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
-import java.util.concurrent.TimeUnit
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.io.path.isDirectory
 
 /**
@@ -27,11 +33,12 @@ import kotlin.io.path.isDirectory
  * the index from each module target's data root.
  */
 @SkipSlowTestLocally
+@TestApplication
+@RegistryKey(key = "kotlin.jps.use.build.tools.api", value = "true")
 class KotlinCompilerReferenceMultiModuleBtaFirTest : AbstractKotlinCompilerReferenceMultiModuleTest() {
 
-    override fun setUp() {
-        super.setUp()
-        Registry.get("kotlin.jps.use.build.tools.api").setValue(true, testRootDisposable)
+    @BeforeEach
+    fun setUp() {
         // The daemon execution policy compiles through the daemon, which writes no compiler reference index
         KotlinCompilerWorkspaceSettings.getInstance(project).enableDaemon = false
         ApplicationManager.getApplication().invokeAndWait {
@@ -45,11 +52,12 @@ class KotlinCompilerReferenceMultiModuleBtaFirTest : AbstractKotlinCompilerRefer
         super.rebuildProject()
         // The old JPS provider passes the inherited assertions too, so pin the provider that served the build
         assertTrue(
+            KotlinCompilerReferenceIndexStorageProvider.getApplicableProvider(project).isJpsBtaCriProvider(),
             "Expected the JPS BTA provider after a BTA build",
-            KotlinCompilerReferenceIndexStorageProvider.getApplicableProvider(project).isJpsBtaCriProvider()
         )
     }
 
+    @Test
     fun `test a usage comes from the JPS cri data`() {
         val utilFile = myFixture.addFileToProject("util.kt", "package one\nopen class Util")
         myFixture.addFileToProject("usage.kt", "package two\nimport one.Util\nfun usage() = Util()")
@@ -58,10 +66,10 @@ class KotlinCompilerReferenceMultiModuleBtaFirTest : AbstractKotlinCompilerRefer
         installCompiler()
         rebuildProject()
 
-        val utilClass = (utilFile as KtFile).declarations.filterIsInstance<KtClass>().single()
+        val utilClass = runReadActionBlocking { (utilFile as KtFile).declarations.filterIsInstance<KtClass>().single() }
         val usageFileNames = getReferentFiles(utilClass, false) ?: error("no usages found for one.Util")
-        assertTrue("Expected usage.kt among $usageFileNames", "usage.kt" in usageFileNames)
-        assertFalse("Expected no unrelated.kt among $usageFileNames", "unrelated.kt" in usageFileNames)
+        assertTrue("usage.kt" in usageFileNames, "Expected usage.kt among $usageFileNames")
+        assertFalse("unrelated.kt" in usageFileNames, "Expected no unrelated.kt among $usageFileNames")
     }
 
     private fun setUpExperimentalKotlinRepository() {
@@ -79,21 +87,18 @@ class KotlinCompilerReferenceMultiModuleBtaFirTest : AbstractKotlinCompilerRefer
     }
 
     private fun ensureJpsPluginDependencies() {
-        // The artifact resolution must not run on the EDT
-        ApplicationManager.getApplication().executeOnPooledThread<Unit> {
-            val prepared = KotlinArtifactsDownloader.lazyDownloadMissingJpsPluginDependencies(
-                project = project,
-                jpsVersion = PINNED_KOTLIN_VERSION,
-                indicator = EmptyProgressIndicator(),
-                onError = { fail("Cannot prepare Kotlin $PINNED_KOTLIN_VERSION for the test: $it") }
-            )
-            assertTrue("Cannot prepare Kotlin $PINNED_KOTLIN_VERSION for the test", prepared)
-            // The version gate treats the implementation as optional, but the BTA runner requires it
-            assertTrue(
-                "The Build Tools API implementation for Kotlin $PINNED_KOTLIN_VERSION is missing",
-                KotlinArtifactsDownloader.getBuildToolsImplDirectory(PINNED_KOTLIN_VERSION).isDirectory()
-            )
-        }.get(5, TimeUnit.MINUTES)
+        val prepared = KotlinArtifactsDownloader.lazyDownloadMissingJpsPluginDependencies(
+            project = project,
+            jpsVersion = PINNED_KOTLIN_VERSION,
+            indicator = EmptyProgressIndicator(),
+            onError = { fail("Cannot prepare Kotlin $PINNED_KOTLIN_VERSION for the test: $it") }
+        )
+        assertTrue(prepared, "Cannot prepare Kotlin $PINNED_KOTLIN_VERSION for the test")
+        // The version gate treats the implementation as optional, but the BTA runner requires it
+        assertTrue(
+            KotlinArtifactsDownloader.getBuildToolsImplDirectory(PINNED_KOTLIN_VERSION).isDirectory(),
+            "The Build Tools API implementation for Kotlin $PINNED_KOTLIN_VERSION is missing",
+        )
     }
 
     companion object {

@@ -1,19 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.search.refIndex
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.psi.CommonClassNames
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.SearchScope
 import com.intellij.testFramework.PsiTestUtil
-import junit.framework.TestCase
 import org.jetbrains.kotlin.idea.search.toHumanReadableString
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 abstract class AbstractSearchScopeHumanReadableStringTest : KotlinCompilerReferenceTestBase() {
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUpSearchScopeHumanReadableStringTest() {
         myFixture.addFileToProject(
             "one/JavaClass.java",
             """
@@ -91,11 +94,13 @@ abstract class AbstractSearchScopeHumanReadableStringTest : KotlinCompilerRefere
         rebuildProject()
     }
 
+    @Test
     fun `test array list with code usage scope`() {
         if (!isCompatibleVersions) return
-        PsiSearchHelper.getInstance(project)
-            .getCodeUsageScope(myFixture.findClass(CommonClassNames.JAVA_UTIL_ARRAY_LIST))
-            .assertWithExpected(
+        runReadActionBlocking {
+            PsiSearchHelper.getInstance(project)
+                .getCodeUsageScope(myFixture.findClass(CommonClassNames.JAVA_UTIL_ARRAY_LIST))
+        }.assertWithExpected(
                 """
                     Intersection:
                       Union:
@@ -121,9 +126,12 @@ abstract class AbstractSearchScopeHumanReadableStringTest : KotlinCompilerRefere
             )
     }
 
+    @Test
     fun `test array list with use scope`() {
         if (!isCompatibleVersions) return
-        PsiSearchHelper.getInstance(project).getUseScope(myFixture.findClass(CommonClassNames.JAVA_UTIL_ARRAY_LIST)).assertWithExpected(
+        runReadActionBlocking {
+            PsiSearchHelper.getInstance(project).getUseScope(myFixture.findClass(CommonClassNames.JAVA_UTIL_ARRAY_LIST))
+        }.assertWithExpected(
             """
                Union:
                  Project and Libraries
@@ -133,11 +141,13 @@ abstract class AbstractSearchScopeHumanReadableStringTest : KotlinCompilerRefere
         )
     }
 
+    @Test
     fun `test java class with code usage scope`() {
         if (!isCompatibleVersions) return
-        PsiSearchHelper.getInstance(project)
-            .getCodeUsageScope(myFixture.findClass("one.JavaClass"))
-            .assertWithExpected(
+        runReadActionBlocking {
+            PsiSearchHelper.getInstance(project)
+                .getCodeUsageScope(myFixture.findClass("one.JavaClass"))
+        }.assertWithExpected(
                 """
                     Intersection:
                       Union:
@@ -163,9 +173,12 @@ abstract class AbstractSearchScopeHumanReadableStringTest : KotlinCompilerRefere
             )
     }
 
+    @Test
     fun `test java class with use scope`() {
         if (!isCompatibleVersions) return
-        PsiSearchHelper.getInstance(project).getUseScope(myFixture.findClass("one.JavaClass")).assertWithExpected(
+        runReadActionBlocking {
+            PsiSearchHelper.getInstance(project).getUseScope(myFixture.findClass("one.JavaClass"))
+        }.assertWithExpected(
             """
                Union:
                  Modules with dependents:
@@ -181,22 +194,22 @@ abstract class AbstractSearchScopeHumanReadableStringTest : KotlinCompilerRefere
 }
 
 private fun assertWithExpectedScope(actual: SearchScope, expected: String) {
-    val actualText = actual.toHumanReadableString()
+    val actualText = runReadActionBlocking { actual.toHumanReadableString() }
     val expectedLines = expected.lines()
     val actualLines = actualText.lines()
     try {
-        TestCase.assertEquals(expectedLines.size, actualLines.size)
+        assertEquals(expectedLines.size, actualLines.size)
         for ((index, expectedLine) in expectedLines.withIndex()) {
             val actualLine = actualLines[index]
             val firstExpectedWord = stablePartOfLineRegex.find(expectedLine)
                 ?: error("stable part is not found in expected '$expectedLine'")
 
             val firstActualWord = stablePartOfLineRegex.find(actualLine) ?: error("stable part is not found in actual '$actualLine'")
-            TestCase.assertEquals(firstExpectedWord.value, firstActualWord.value)
+            assertEquals(firstExpectedWord.value, firstActualWord.value)
         }
     } catch (e: AssertionError) {
         System.err.println(e.message)
-        TestCase.assertEquals(expected, actualText)
+        assertEquals(expected, actualText)
     }
 }
 

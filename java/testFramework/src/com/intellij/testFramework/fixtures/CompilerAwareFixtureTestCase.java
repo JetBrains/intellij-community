@@ -15,6 +15,10 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 
+/**
+ * @deprecated Use the JUnit 6 fixture {@link CompilerAwareCodeInsightFixtureKt#compilerAwareCodeInsightFixture}.
+ */
+@Deprecated
 public abstract class CompilerAwareFixtureTestCase extends JavaCodeInsightFixtureTestCase {
   private CompilerTester myCompilerTester;
 

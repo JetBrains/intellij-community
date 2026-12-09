@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.search.refIndex
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ModuleRootManager
@@ -10,12 +12,21 @@ import com.intellij.psi.CommonClassNames
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
 abstract class AbstractKotlinCompilerReferenceMultiModuleTest : KotlinCompilerReferenceTestBase() {
 
-    fun `test sub and super types`() {
-        if (!isCompatibleVersions) return
+    @Test
+    fun `test sub and super types`(): Unit = timeoutRunBlocking(timeout = 10.minutes) {
+        if (!isCompatibleVersions) return@timeoutRunBlocking
 
         val m1 = createModule("m1")
         myFixture.addFileToProject("m1/k.kt", "package one\nopen class K")
@@ -101,8 +112,9 @@ abstract class AbstractKotlinCompilerReferenceMultiModuleTest : KotlinCompilerRe
     /**
      * [KotlinCompilerReferenceIndexService.buildScopeWithReferences]
      */
-    fun `test dirty scope`() {
-        if (!isCompatibleVersions) return
+    @Test
+    fun `test dirty scope`(): Unit = timeoutRunBlocking(timeout = 10.minutes) {
+        if (!isCompatibleVersions) return@timeoutRunBlocking
 
         val m1 = createModule("m1")
         val f1 = myFixture.addFileToProject("m1/f1.java", "package one;\nclass JavaClass {}")
@@ -126,39 +138,46 @@ abstract class AbstractKotlinCompilerReferenceMultiModuleTest : KotlinCompilerRe
         installCompiler()
         rebuildProject()
 
-        fun fullCompiledProjectCheck() = files.assertFilesInScope { it.name.endsWith(".kt") }
+        suspend fun fullCompiledProjectCheck() = files.assertFilesInScope { it.name.endsWith(".kt") }
         fullCompiledProjectCheck()
-        myFixture.renameElement(f3, "ff3.txt")
+        withContext(Dispatchers.EDT) {
+            myFixture.renameElement(f3, "ff3.txt")
+        }
         fullCompiledProjectCheck()
 
-        myFixture.renameElement(f2, "ff2.kt")
+        withContext(Dispatchers.EDT) {
+            myFixture.renameElement(f2, "ff2.kt")
+        }
         files.assertFilesInScope { it == f6 }
     }
 
-    private fun createModule(moduleName: String): Module {
+    private suspend fun createModule(moduleName: String): Module {
         val moduleDir = myFixture.tempDirFixture.findOrCreateDir(moduleName)
         val module = PsiTestUtil.addModule(project, JavaModuleType.getModuleType(), moduleName, moduleDir)
-        ModuleRootManager.getInstance(module)!!.modifiableModel.apply {
-            if (withK2Compiler) {
-                ConfigLibraryUtil.configureKotlinRuntime(module)
+        withContext(Dispatchers.EDT) {
+            ModuleRootManager.getInstance(module)!!.modifiableModel.apply {
+                if (withK2Compiler) {
+                    ConfigLibraryUtil.configureKotlinRuntime(module)
+                }
             }
         }
         IdeaTestUtil.setModuleLanguageLevel(module, LanguageLevel.JDK_11)
         return module
     }
 
-    private fun List<PsiFile>.assertFilesInScope(isFileNotInScope: (PsiFile) -> Boolean) =
+    private suspend fun List<PsiFile>.assertFilesInScope(isFileNotInScope: (PsiFile) -> Boolean) = readAction {
         partition(isFileNotInScope).let { (ktFiles, otherFiles) ->
             val searchScope = KotlinCompilerReferenceIndexService[project]
                 .scopeWithCodeReferences(myFixture.findClass(CommonClassNames.JAVA_UTIL_ARRAY_LIST))
                 ?: error("scope not found")
 
             for (ktFile in ktFiles) {
-                assertFalse(ktFile.name, ktFile.virtualFile in searchScope)
+                assertFalse(ktFile.virtualFile in searchScope, ktFile.name)
             }
 
             for (anotherFile in otherFiles) {
-                assertTrue(anotherFile.name, anotherFile.virtualFile in searchScope)
+                assertTrue(anotherFile.virtualFile in searchScope, anotherFile.name)
             }
         }
+    }
 }

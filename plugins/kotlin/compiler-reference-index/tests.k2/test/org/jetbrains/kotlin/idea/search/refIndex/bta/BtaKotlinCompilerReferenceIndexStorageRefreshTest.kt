@@ -1,23 +1,29 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.search.refIndex.bta
 
-import com.intellij.testFramework.rules.TempDirectory
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.io.path.createDirectories
+import kotlin.io.path.div
 
 class BtaKotlinCompilerReferenceIndexStorageRefreshTest {
-    @Rule
-    @JvmField
-    val tempDir = TempDirectory()
+    @TempDir
+    lateinit var tempDir: Path
+
+    @BeforeEach
+    fun setUp() {
+        tempDir = tempDir.toRealPath()
+    }
 
     @Test
     fun `test refresh rebuilds changed roots and reuses unchanged roots`() {
@@ -170,8 +176,8 @@ class BtaKotlinCompilerReferenceIndexStorageRefreshTest {
             startedDeserializations.countDown()
             try {
                 assertTrue(
+                    startedDeserializations.await(1, TimeUnit.SECONDS),
                     "Expected both CRI roots to start deserialization concurrently",
-                    startedDeserializations.await(1, TimeUnit.SECONDS)
                 )
                 createLookupStorage(criRoot)
             } finally {
@@ -189,11 +195,11 @@ class BtaKotlinCompilerReferenceIndexStorageRefreshTest {
         assertTrue(maxActiveDeserializations.get() > 1)
     }
 
-    private fun createCriRoot(name: String): Path = tempDir.newDirectoryPath(name)
+    private fun createCriRoot(name: String): Path = (tempDir / name).createDirectories()
         .also(BtaTestFixtureSupport::copyFixtureInto)
 
     private fun createLookupStorage(criRoot: Path): BtaLookupInMemoryStorage {
-        val storage = BtaLookupInMemoryStorage.create(criRoot, projectPath = tempDir.rootPath.toString())
+        val storage = BtaLookupInMemoryStorage.create(criRoot, projectPath = tempDir.toString())
         assertNotNull(storage)
         return storage as BtaLookupInMemoryStorage
     }

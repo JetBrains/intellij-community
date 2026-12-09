@@ -2,9 +2,11 @@
 package org.jetbrains.kotlin.idea.fir.search.refIndex
 
 import com.intellij.testFramework.SkipSlowTestLocally
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.search.refIndex.AbstractKotlinCompilerReferenceMultiModuleTest
 
 @SkipSlowTestLocally
+@TestApplication
 class KotlinCompilerReferenceMultiModuleFirTest : AbstractKotlinCompilerReferenceMultiModuleTest() {
 
 }

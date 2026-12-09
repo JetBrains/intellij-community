@@ -71,7 +71,6 @@ jvm_library(
         "//java/java-psi-api:psi",
         "//java/testFramework",
         "//platform/testFramework",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/testFramework/junit5",

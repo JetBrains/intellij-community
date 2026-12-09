@@ -1,26 +1,31 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.search.refIndex.bta
 
-import com.intellij.testFramework.rules.TempDirectory
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.cri.CriToolchain
 import org.jetbrains.kotlin.name.FqName
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.div
 
 @OptIn(ExperimentalBuildToolsApi::class)
 class BtaSubtypeInMemoryStorageTest {
-    @Rule
-    @JvmField
-    val tempDir = TempDirectory()
+    @TempDir
+    lateinit var tempDir: Path
+
+    @BeforeEach
+    fun setUp() {
+        tempDir = tempDir.toRealPath()
+    }
 
     @Test
     fun `test hasSubtypeData returns true when subtypes file exists`() {
@@ -90,5 +95,5 @@ class BtaSubtypeInMemoryStorageTest {
         return storage as BtaSubtypeInMemoryStorage
     }
 
-    private fun createCriRoot(): Path = tempDir.newDirectoryPath(CriToolchain.DATA_PATH)
+    private fun createCriRoot(): Path = (tempDir / CriToolchain.DATA_PATH).createDirectories()
 }

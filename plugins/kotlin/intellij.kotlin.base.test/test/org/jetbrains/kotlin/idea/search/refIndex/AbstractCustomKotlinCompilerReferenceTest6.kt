@@ -9,8 +9,6 @@ import com.intellij.psi.CommonClassNames
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.searches.ClassInheritorsSearch
 import com.intellij.util.Function
-import junit.framework.AssertionFailedError
-import junit.framework.TestCase
 import org.jetbrains.jps.backwardRefs.CompilerRef
 import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
@@ -18,6 +16,13 @@ import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
@@ -27,15 +32,15 @@ import kotlin.reflect.KVisibility
 import kotlin.reflect.full.declaredMemberFunctions
 
 abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerReferenceTestBase() {
-    override fun getTestDataPath(): String = KotlinRoot.DIR
+    private val testDataPath: String = KotlinRoot.DIR
         .resolve("compiler-reference-index/tests/testData/")
         .resolve("customCompilerIndexData")
         .path + "/"
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUpCustomKotlinCompilerReferenceTest(testInfo: TestInfo) {
         installCompiler()
-        myFixture.testDataPath = testDataPath + name
+        myFixture.testDataPath = testDataPath + testInfo.testMethod.get().name
     }
 
     private fun assertIndexUnavailable() = assertNull(getReferentFilesForElementUnderCaret())
@@ -45,8 +50,10 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         assertIndexUnavailable()
     }
 
+    @Test
     abstract fun testTooltips()
 
+    @Test
     fun `test match testData with tests`() {
         if (!isCompatibleVersions) return
 
@@ -56,10 +63,11 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
             if (!testDirectory.isDirectory() || testDirectory.listDirectoryEntries().isEmpty()) continue
 
             val testDirectoryName = testDirectory.name
-            assertTrue("Test not found for '$testDirectoryName' directory", testDirectoryName in testNames)
+            assertTrue(testDirectoryName in testNames, "Test not found for '$testDirectoryName' directory")
         }
     }
 
+    @Test
     fun testIsNotReady() {
         if (!isCompatibleVersions) return
 
@@ -67,6 +75,7 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         assertIndexUnavailable()
     }
 
+    @Test
     fun testFindItself() {
         if (!isCompatibleVersions) return
 
@@ -85,32 +94,36 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         addFileAndAssertIndexNotReady("JavaClass.java")
     }
 
+    @Test
     fun testSimpleJavaLibraryClass() {
         if (!isCompatibleVersions) return
 
         myFixture.configureByFiles("Main.kt", "Boo.kt")
         rebuildProject()
-        TestCase.assertEquals(setOf("Main.kt"), getReferentFiles(myFixture.findClass(CommonClassNames.JAVA_UTIL_ARRAY_LIST), true))
+        assertEquals(setOf("Main.kt"), getReferentFiles(runReadActionBlocking { myFixture.findClass(CommonClassNames.JAVA_UTIL_ARRAY_LIST) }, true))
     }
 
+    @Test
     fun testHierarchyJavaLibraryClass() {
         if (!isCompatibleVersions) return
 
         myFixture.configureByFiles("Main.kt", "Boo.kt", "Doo.kt", "Foo.kt")
         rebuildProject()
-        TestCase.assertEquals(setOf("Foo.kt"), getReferentFiles(myFixture.findClass("java.util.AbstractList"), true))
+        assertEquals(setOf("Foo.kt"), getReferentFiles(runReadActionBlocking { myFixture.findClass("java.util.AbstractList") }, true))
         myFixture.addFileToProject("Another.kt", "")
-        TestCase.assertEquals(setOf("Foo.kt"), getReferentFiles(myFixture.findClass("java.util.AbstractList"), true))
+        assertEquals(setOf("Foo.kt"), getReferentFiles(runReadActionBlocking { myFixture.findClass("java.util.AbstractList") }, true))
     }
 
+    @Test
     fun testTopLevelConstantWithJvmName() {
         if (!isCompatibleVersions) return
 
         myFixture.configureByFiles("Main.kt", "Bar.kt", "Foo.kt", "Doo.kt", "Empty.java", "JavaRead.java")
         // JvmName for constants isn't supported
-        assertThrows(AssertionFailedError::class.java) { rebuildProject() }
+        assertThrows(AssertionError::class.java) { rebuildProject() }
     }
 
+    @Test
     fun `test sub and super types`() {
         if (!isCompatibleVersions) return
 
@@ -149,6 +162,7 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         //assertEquals(listOf("one.two.K", "one.two.KK"), findSubOrSuperTypes("one.two.KKK", deep = true, subtypes = false))
     }
 
+    @Test
     open fun testMixedSubtypes() {
         if (!isCompatibleVersions) return
 
@@ -179,10 +193,11 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         rebuildProject()
         assertEquals(
             subtypes,
-            findHierarchy(myFixture.findClass(className)),
+            findHierarchy(runReadActionBlocking { myFixture.findClass(className) }),
         )
     }
 
+    @Test
     fun testObjects() {
         if (!isCompatibleVersions) return
 
@@ -249,11 +264,11 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         )
     }
 
-    private fun doObjectUsagesTest(objectName: String, classFiles: List<String>, instanceFiles: List<String>) {
+    private fun doObjectUsagesTest(objectName: String, classFiles: List<String>, instanceFiles: List<String>): Unit = runReadActionBlocking {
         val javaService = CompilerReferenceService.getInstance(project) as CompilerReferenceServiceBase<*>
         val myObject = myFixture.findClass(objectName)
         val compilerRefs = javaService.getCompilerRefsForTests(myObject) ?: error("$objectName: compiler refs is not found")
-        assertEquals(objectName, 2, compilerRefs.size)
+        assertEquals(2, compilerRefs.size, objectName)
         val classRef = compilerRefs.firstNotNullOfOrNull { it as? CompilerRef.CompilerClassHierarchyElementDef }
             ?: error("$objectName: class ref is not found")
 
@@ -282,9 +297,9 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         files: List<String>,
     ) {
         assertEquals(
-            errorMessage,
             files,
             service.getReferentFilesForTests(compilerRef, true)?.map(VirtualFile::getName)?.sorted().orEmpty(),
+            errorMessage,
         )
     }
 
@@ -307,9 +322,9 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
             "SubSubSub.kt",
         )
 
-        val kInterface = myFixture.findClass("KInterface")
+        val kInterface = runReadActionBlocking { myFixture.findClass("KInterface") }
 
-        val kInterfaceMethod = kInterface.findMethodsByName("foo", false).single()
+        val kInterfaceMethod = runReadActionBlocking { kInterface.findMethodsByName("foo", false).single() }
 
         testTooltips(
             subclassTooltip to kInterface,
@@ -318,12 +333,12 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
     }
 
     private fun testTooltips(vararg tooltips: Pair<Function<in PsiElement, String>, PsiElement>) {
-        val expected = tooltips.map { it.first.`fun`(it.second) }
+        val expected = runReadActionBlocking { tooltips.map { it.first.`fun`(it.second) } }
         rebuildProject()
         tooltips.zip(expected).forEach { (pair, before) ->
             val marker = pair.first
             val element = pair.second
-            assertEquals(marker.toString(), before, marker.`fun`(element))
+            assertEquals(before, runReadActionBlocking { marker.`fun`(element) }, marker.toString())
         }
     }
 
@@ -332,8 +347,10 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         .map { it.kotlinFqName.toString() }
         .sorted() }
 
+    @Test
     fun testNonPresentedClass(): Unit = doTestNonPresentedClass(7)
 
+    @Test
     fun testNonPresentedClassWithCompanion(): Unit = doTestNonPresentedClass(13)
 
     private fun doTestNonPresentedClass(declarationsCount: Int) {
@@ -345,18 +362,21 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
             "Parameter.java",
         )
 
-        val kotlinOnlyClass = myFixture.findClass("one.KotlinOnlyClass").unwrapped as KtClass
-        val declarations = kotlinOnlyClass.declarations.fold(mutableListOf<KtDeclaration>()) { list, declaration ->
-            if (declaration is KtObjectDeclaration) list += declaration.declarations else list += declaration
-            list
+        val declarations = runReadActionBlocking {
+            val kotlinOnlyClass = myFixture.findClass("one.KotlinOnlyClass").unwrapped as KtClass
+            kotlinOnlyClass.declarations.fold(mutableListOf<KtDeclaration>()) { list, declaration ->
+                if (declaration is KtObjectDeclaration) list += declaration.declarations else list += declaration
+                list
+            }
         }
 
         assertEquals(declarationsCount, declarations.size)
         rebuildProject()
         for (declaration in declarations) {
-            val referentFiles = getReferentFiles(declaration, withJavaIndex = true) ?: error("${declaration.name}: file is not found")
-            assertTrue(declaration.name, "Hierarchy.java" in referentFiles)
-            assertTrue(declaration.name, "Parameter.java" in referentFiles)
+            val declarationName = runReadActionBlocking { declaration.name }
+            val referentFiles = getReferentFiles(declaration, withJavaIndex = true) ?: error("$declarationName: file is not found")
+            assertTrue("Hierarchy.java" in referentFiles, declarationName)
+            assertTrue("Parameter.java" in referentFiles, declarationName)
         }
     }
 }

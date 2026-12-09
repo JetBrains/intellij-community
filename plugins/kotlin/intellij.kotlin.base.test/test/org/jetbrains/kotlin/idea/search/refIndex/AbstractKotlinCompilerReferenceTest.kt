@@ -5,6 +5,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.compiler.impl.CompileDriver
 import com.intellij.testFramework.assertEqualsToFile
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.junit.jupiter.api.BeforeEach
 import kotlin.io.path.Path
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
@@ -14,9 +16,13 @@ import kotlin.io.path.readText
 import kotlin.io.path.reader
 
 abstract class AbstractKotlinCompilerReferenceTest : KotlinCompilerReferenceTestBase() {
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUpKotlinCompilerReferenceTest() {
         installCompiler()
+    }
+
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
     protected fun doTest(testDataFilePath: String) {

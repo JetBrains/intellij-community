@@ -1,26 +1,33 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.search.refIndex.bta
 
-import com.intellij.testFramework.rules.TempDirectory
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.cri.CriToolchain
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
+import kotlin.io.path.createParentDirectories
 import kotlin.io.path.div
 import kotlin.io.path.setLastModifiedTime
 
 @OptIn(ExperimentalBuildToolsApi::class)
 class BtaFileWatcherTest {
-    @Rule
-    @JvmField
-    val tempDir = TempDirectory()
+    @TempDir
+    lateinit var tempDir: Path
+
+    @BeforeEach
+    fun setUp() {
+        tempDir = tempDir.toRealPath()
+    }
 
     @Test
     fun `test CRI artifact timestamp uses newest relevant file`() {
@@ -52,7 +59,7 @@ class BtaFileWatcherTest {
 
     @Test
     fun `test CRI artifact timestamp returns null for nonexistent directory`() {
-        val nonexistentPath = tempDir.newDirectoryPath("parent") / "nonexistent"
+        val nonexistentPath = (tempDir / "parent").createDirectories() / "nonexistent"
 
         assertNull(getCriArtifactTimestamp(nonexistentPath))
     }
@@ -100,10 +107,10 @@ class BtaFileWatcherTest {
         kotlinVersion?.let(IdeKotlinVersion::get)
     )
 
-    private fun createCriPath(): Path = tempDir.newDirectoryPath(CriToolchain.DATA_PATH)
+    private fun createCriPath(): Path = (tempDir / CriToolchain.DATA_PATH).createDirectories()
 
     private fun createCriArtifact(fileName: String, timestamp: Long) {
-        val artifactPath = tempDir.newFileNio("${CriToolchain.DATA_PATH}/$fileName")
+        val artifactPath = (tempDir / "${CriToolchain.DATA_PATH}/$fileName").createParentDirectories().createFile()
         artifactPath.setLastModifiedTime(FileTime.fromMillis(timestamp))
     }
 }
