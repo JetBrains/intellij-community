@@ -10,7 +10,6 @@ import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.modelFlow
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
-import com.intellij.collaboration.ui.ListenableProgressIndicator
 import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.ui.codereview.create.CodeReviewTitleDescriptionViewModel
 import com.intellij.collaboration.ui.icon.IconsProvider
@@ -22,21 +21,18 @@ import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
 import git4idea.GitBranch
 import git4idea.GitRemoteBranch
 import git4idea.GitStandardLocalBranch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
@@ -66,7 +62,11 @@ internal interface GitLabMergeRequestCreateViewModel : CodeReviewTitleDescriptio
   val branchState: StateFlow<BranchState?>
 
   val existingMergeRequest: StateFlow<String?>
-  val creatingProgressText: StateFlow<String?>
+
+  /**
+   * Whether the creation pushes the head branch to the remote now.
+   */
+  val isPushing: StateFlow<Boolean>
   val commits: StateFlow<Result<List<CodeReviewCommit>>?>
 
   val reviewRequirementsErrorState: StateFlow<MergeRequestRequirementsErrorType?>
@@ -99,7 +99,55 @@ internal interface GitLabMergeRequestCreateViewModel : CodeReviewTitleDescriptio
 
   fun openExistingReview()
 
-  fun createMergeRequest()
+  /**
+   * Reads the push state of the head branch for the current [branchState] from the repository.
+   * It runs no git command.
+   *
+   * @return null when [branchState] is null
+   */
+  fun findHeadPushState(): HeadPushState?
+
+  /**
+   * Creates the merge request for the branches of [headPushState], and first pushes the head branch when it needs a push.
+   * [newRemoteBranchName] is the name of the new remote branch for [HeadPushState.NoRemoteBranch].
+   * The creation ignores it for the other states.
+   */
+  fun createMergeRequest(headPushState: HeadPushState, newRemoteBranchName: String?)
+}
+
+/**
+ * The push state of the head branch, read together with the [branchState] that it belongs to.
+ * The creation uses the [branchState] of this object, so the push and the merge request use the same branches.
+ */
+internal sealed interface HeadPushState {
+  val branchState: BranchState
+
+  /**
+   * The head branch is a remote branch, or a local branch with the same commit as its push target.
+   * The creation pushes nothing.
+   */
+  class Pushed(override val branchState: BranchState, val remoteBranch: GitRemoteBranch) : HeadPushState
+
+  /**
+   * The local head branch has the push target [remoteBranch], and the commits of the two branches are not the same.
+   * The creation pushes the head branch to [remoteBranch].
+   */
+  class NotInSync(
+    override val branchState: BranchState,
+    val headBranch: GitStandardLocalBranch,
+    val remoteBranch: GitRemoteBranch,
+  ) : HeadPushState
+
+  /**
+   * The local head branch has no push target on the head remote.
+   * The UI asks the user for the name of a new remote branch, and the creation pushes the head branch to it.
+   */
+  class NoRemoteBranch(override val branchState: BranchState, val headBranch: GitStandardLocalBranch) : HeadPushState
+
+  /**
+   * The project has no git repository for the head remote. The creation fails.
+   */
+  class NoRepository(override val branchState: BranchState) : HeadPushState
 }
 
 private val LOG = logger<GitLabMergeRequestCreateViewModelImpl>()
@@ -139,16 +187,8 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }.asFlow().stateIn(cs, SharingStarted.Eagerly, false)
 
-  private val listenableProgressIndicator = ListenableProgressIndicator()
-  override val creatingProgressText: StateFlow<String?> = callbackFlow {
-    val listenerDisposable = Disposer.newDisposable()
-    listenableProgressIndicator.addAndInvokeListener(listenerDisposable) {
-      trySend(listenableProgressIndicator.text)
-    }
-    awaitClose {
-      Disposer.dispose(listenerDisposable)
-    }
-  }.stateIn(cs, SharingStarted.Eagerly, null)
+  private val _isPushing: MutableStateFlow<Boolean> = MutableStateFlow(false)
+  override val isPushing: StateFlow<Boolean> = _isPushing.asStateFlow()
 
   private val _branchState: MutableStateFlow<BranchState?> = MutableStateFlow(null)
   override val branchState: StateFlow<BranchState?> = _branchState.asStateFlow()
@@ -353,13 +393,13 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }
 
-  override fun createMergeRequest() {
+  override fun createMergeRequest(headPushState: HeadPushState, newRemoteBranchName: String?) {
     taskLauncher.launch {
       GitLabStatistics.logMrCreationStarted(project)
-      val (_, baseBranch, headRepo, headBranch) = _branchState.value ?: return@launch
+      val baseBranch = headPushState.branchState.baseBranch
       _reviewCreatingError.value = null
       try {
-        val gitRemoteBranch = findGitRemoteBranch(headRepo, headBranch)
+        val gitRemoteBranch = findOrPushRemoteBranch(headPushState, newRemoteBranchName)
         val mergeRequest = projectData.createMergeRequestAndAwaitCompletion(
           sourceBranch = gitRemoteBranch.nameForRemoteOperations,
           targetBranch = baseBranch.nameForRemoteOperations,
@@ -389,19 +429,56 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }
 
-  private suspend fun findGitRemoteBranch(headRepo: GitLabRemoteMapping, headBranch: GitBranch): GitRemoteBranch =
-    when (headBranch) {
-      is GitRemoteBranch -> headBranch
-      is GitStandardLocalBranch -> {
-        val headRepository = localRepositoryProvider.getLocalRepository(headRepo)
-                             ?: throw IllegalStateException(
-                               "Git repository of the remote ${headRepo.remoteUrl.remote.name} " +
-                               "for ${headRepo.repository.projectPath.fullPath()} is missing"
-                             )
-        headRepository.findOrPushRemoteBranch(headRepo.remoteUrl.remote, headBranch, listenableProgressIndicator)
-      }
+  override fun findHeadPushState(): HeadPushState? {
+    val state = _branchState.value ?: return null
+    val headBranch = when (val branch = state.headBranch) {
+      is GitRemoteBranch -> return HeadPushState.Pushed(state, branch)
+      is GitStandardLocalBranch -> branch
       else -> error("No more inheritances")
     }
+    val repository = localRepositoryProvider.getLocalRepository(state.headRepo) ?: return HeadPushState.NoRepository(state)
+    val pushTarget = repository.findPushTarget(state.headRepo.remoteUrl.remote, headBranch)
+                     ?: return HeadPushState.NoRemoteBranch(state, headBranch)
+    return if (pushTarget.isInSync) HeadPushState.Pushed(state, pushTarget.remoteBranch)
+    else HeadPushState.NotInSync(state, headBranch, pushTarget.remoteBranch)
+  }
+
+  private suspend fun findOrPushRemoteBranch(headPushState: HeadPushState, newRemoteBranchName: String?): GitRemoteBranch {
+    val headRepo = headPushState.branchState.headRepo
+    val remote = headRepo.remoteUrl.remote
+    return when (headPushState) {
+      is HeadPushState.Pushed -> headPushState.remoteBranch
+      is HeadPushState.NotInSync -> withPushing {
+        getLocalRepository(headRepo).pushBranch(remote, headPushState.headBranch, headPushState.remoteBranch)
+        headPushState.remoteBranch
+      }
+      is HeadPushState.NoRemoteBranch -> {
+        val remoteBranchName = requireNotNull(newRemoteBranchName) { "The name of the new remote branch is missing" }
+        withPushing {
+          getLocalRepository(headRepo).pushToNewBranch(remote, headPushState.headBranch, remoteBranchName)
+        }
+      }
+      is HeadPushState.NoRepository -> throw missingRepositoryException(headRepo)
+    }
+  }
+
+  private fun getLocalRepository(headRepo: GitLabRemoteMapping): GitLabLocalRepository =
+    localRepositoryProvider.getLocalRepository(headRepo) ?: throw missingRepositoryException(headRepo)
+
+  private fun missingRepositoryException(headRepo: GitLabRemoteMapping): IllegalStateException =
+    IllegalStateException(
+      "Git repository of the remote ${headRepo.remoteUrl.remote.name} for ${headRepo.repository.projectPath.fullPath()} is missing"
+    )
+
+  private suspend fun <T> withPushing(push: suspend () -> T): T {
+    _isPushing.value = true
+    try {
+      return push()
+    }
+    finally {
+      _isPushing.value = false
+    }
+  }
 }
 
 private data class TitleState(

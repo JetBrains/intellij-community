@@ -9,10 +9,8 @@ import com.intellij.collaboration.util.map
 import com.intellij.diff.requests.DiffRequest
 import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.dvcs.repo.Repository
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.openapi.progress.EmptyProgressIndicator
-import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.util.UserDataHolderBase
@@ -38,6 +36,8 @@ import git4idea.changes.createVcsChange
 import git4idea.changes.getDiffComputer
 import git4idea.config.GitSharedSettings
 import git4idea.history.GitLogUtil
+import git4idea.push.GitPushTarget
+import git4idea.push.GitPushTargetType
 import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.hosting.GitCodeReviewUtils
 import git4idea.remote.hosting.GitRemoteBranchesUtil
@@ -52,18 +52,17 @@ import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
 import git4idea.remote.hosting.ui.ResolveConflictsMethod
 import git4idea.repo.GitRemote
+import git4idea.validators.GitRefNameValidator
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestBranchUtil
-import org.jetbrains.plugins.gitlab.util.GitLabBundle
 
 /**
  * The git repository of [remote].
@@ -172,22 +171,31 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
         .map { it.toCodeReviewCommit() }
     }
 
-  override suspend fun findOrPushRemoteBranch(
-    remote: GitRemote,
-    branch: GitStandardLocalBranch,
-    progressIndicator: ProgressIndicator,
-  ): GitRemoteBranch = withContext(Dispatchers.EDT) {
-    val dialogMessages = GitPushUtil.BranchNameInputDialogMessages(
-      GitLabBundle.message("merge.request.create.branch.dialog.title"),
-      GitLabBundle.message("merge.request.create.branch.dialog.message"),
-      GitLabBundle.message("merge.request.create.branch.dialog.comment")
-    )
-    GitPushUtil.findOrPushRemoteBranch(
-      repository.project, progressIndicator,
-      repository, remote, branch as? GitLocalBranch ?: GitLocalBranch(branch.fullName),
-      dialogMessages
-    ).await()
+  override fun findPushTarget(remote: GitRemote, branch: GitStandardLocalBranch): GitLabLocalRepository.PushTarget? {
+    val localBranch = branch.toGitLocalBranch()
+    val pushTarget = GitPushUtil.findPushTarget(repository, remote, localBranch) ?: return null
+    val branches = repository.branches
+    val isInSync = branches.getHash(localBranch) == branches.getHash(pushTarget.branch)
+    return GitLabLocalRepository.PushTarget(pushTarget.branch, isInSync)
   }
+
+  override suspend fun pushBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch) {
+    val localBranch = branch.toGitLocalBranch()
+    val pushTarget = GitPushUtil.findPushTarget(repository, remote, localBranch)
+    check(pushTarget != null && pushTarget.branch == remoteBranch) {
+      "The push target of the branch ${branch.name} on the remote ${remote.name} is not ${remoteBranch.name} now"
+    }
+    GitPushUtil.pushBranch(repository, localBranch, pushTarget)
+  }
+
+  override suspend fun pushToNewBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranchName: String): GitRemoteBranch {
+    val cleanBranchName = GitRefNameValidator.getInstance().cleanUpBranchName(remoteBranchName)
+    val pushTarget = GitPushTarget(GitStandardRemoteBranch(remote, cleanBranchName), true, GitPushTargetType.TRACKING_BRANCH)
+    GitPushUtil.pushBranch(repository, branch.toGitLocalBranch(), pushTarget)
+    return pushTarget.branch
+  }
+
+  private fun GitStandardLocalBranch.toGitLocalBranch(): GitLocalBranch = this as? GitLocalBranch ?: GitLocalBranch(fullName)
 
   override fun isBranchProtected(branchName: String): Boolean =
     GitSharedSettings.getInstance(repository.project).isBranchProtected(branchName)

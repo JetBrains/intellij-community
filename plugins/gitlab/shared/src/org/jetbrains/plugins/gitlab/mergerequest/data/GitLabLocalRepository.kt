@@ -6,7 +6,6 @@ import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.diff.requests.DiffRequest
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
-import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.history.ShortVcsRevisionNumber
 import com.intellij.openapi.vfs.VirtualFile
@@ -164,18 +163,30 @@ interface GitLabLocalRepository {
   suspend fun loadCommits(baseRevision: Hash, headRevision: Hash): List<CodeReviewCommit>
 
   /**
-   * The remote branch of the local [branch] on [remote], after a push when necessary.
-   * When the remote branch has the same commit as [branch], it returns the remote branch with no push.
-   * When [branch] has no remote branch on [remote], it asks the user for the name of the new remote branch.
-   * The push shows its progress in [progressIndicator].
+   * The remote branch on [remote] that the local [branch] pushes to.
+   * It reads the repository state. It runs no git command.
    *
-   * @throws com.intellij.openapi.progress.ProcessCanceledException when the user cancels the name dialog
+   * @return null when [branch] has no remote branch on [remote]
    */
-  suspend fun findOrPushRemoteBranch(
-    remote: GitRemote,
-    branch: GitStandardLocalBranch,
-    progressIndicator: ProgressIndicator,
-  ): GitRemoteBranch
+  fun findPushTarget(remote: GitRemote, branch: GitStandardLocalBranch): PushTarget?
+
+  /**
+   * Pushes the local [branch] to [remoteBranch], which is the push target of [branch] on [remote].
+   * The cancellation of the coroutine stops `git push`.
+   *
+   * @throws IllegalStateException when the push target of [branch] on [remote] is not [remoteBranch] now, or git fails to push
+   */
+  suspend fun pushBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch)
+
+  /**
+   * Pushes the local [branch] to a new branch on [remote], sets the new branch as the upstream of [branch],
+   * and returns the new branch.
+   * The function first changes [remoteBranchName], which the user enters, to a valid git branch name.
+   * The cancellation of the coroutine stops `git push`.
+   *
+   * @throws IllegalStateException when git fails to push
+   */
+  suspend fun pushToNewBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranchName: String): GitRemoteBranch
 
   /**
    * Whether the git settings of the project protect the branch [branchName] from a force push.
@@ -227,4 +238,11 @@ interface GitLabLocalRepository {
    * A hash is `null` when the repository does not know the branch.
    */
   data class BranchHashes(val headHash: Hash?, val baseHash: Hash?)
+
+  /**
+   * The remote branch that a local branch pushes to.
+   *
+   * @property isInSync true when [remoteBranch] has the same commit as the local branch
+   */
+  data class PushTarget(val remoteBranch: GitRemoteBranch, val isInSync: Boolean)
 }

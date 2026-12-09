@@ -16,7 +16,7 @@ internal object GitLabMergeRequestCreateActionsComponentFactory {
   private const val BUTTONS_GAP = 10
 
   fun create(project: Project, cs: CoroutineScope, createVm: GitLabMergeRequestCreateViewModel): JComponent {
-    val createAction = GitLabMergeRequestCreateAction(cs, createVm)
+    val createAction = GitLabMergeRequestCreateAction(project, cs, createVm)
     val closeAction = GitLabMergeRequestCloseCreateTabAction(project)
 
     return HorizontalListPanel(BUTTONS_GAP).apply {

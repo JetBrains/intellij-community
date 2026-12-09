@@ -109,9 +109,9 @@ internal object GitLabMergeRequestCreateStatusComponentFactory {
   private fun creatingStatusLabel(cs: CoroutineScope, createVm: GitLabMergeRequestCreateViewModel): JComponent {
     return LoadingLabel().apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
-      val text = combineStates(createVm.isBusy, createVm.creatingProgressText) { isBusy, progressText ->
-        if (!isBusy || progressText == null) return@combineStates GitLabBundle.message("merge.request.create.progress.text")
-        progressText
+      val text = combineStates(createVm.isBusy, createVm.isPushing) { isBusy, isPushing ->
+        if (isBusy && isPushing) GitLabBundle.message("merge.request.create.progress.pushing.text")
+        else GitLabBundle.message("merge.request.create.progress.text")
       }
       bindVisibilityIn(cs, createVm.isBusy)
       bindTextIn(cs, text)
