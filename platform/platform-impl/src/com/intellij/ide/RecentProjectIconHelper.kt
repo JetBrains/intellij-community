@@ -235,6 +235,14 @@ private data class NonLocalProjectIconKey(
 private class CustomIconFiles(val file: Path, val darkFile: Path?, val timestamp: Long)
 
 private fun getCustomIconFiles(path: Path): CustomIconFiles? {
+  // IJPL-194035
+  // Avoid greedy I/O under non-local projects. For example, in the case of WSL:
+  //	1.	it may trigger Ijent initialization for each recent project
+  //	2.	with Ijent disabled, performance may degrade further — 9P is very slow and could lead to UI freezes
+  if (path.getEelDescriptor() != LocalEelDescriptor) {
+    return null
+  }
+
   val dotIdea = RecentProjectIconHelper.getDotIdeaPath(path) ?: return null
   val lightFile = findIconFile(dotIdea, "icon.svg", "icon.png")
   val darkFile = findIconFile(dotIdea, "icon_dark.svg", "icon_dark.png")
@@ -253,14 +261,6 @@ private fun findIconFile(dotIdea: Path, vararg names: String): Pair<Path, Long>?
 }
 
 private fun getCustomIcon(path: Path, isProjectValid: Boolean, iconSize: Int): Icon? {
-  // IJPL-194035
-  // Avoid greedy I/O under non-local projects. For example, in the case of WSL:
-  //	1.	it may trigger Ijent initialization for each recent project
-  //	2.	with Ijent disabled, performance may degrade further — 9P is very slow and could lead to UI freezes
-  if (path.getEelDescriptor() != LocalEelDescriptor) {
-    return null
-  }
-
   val files = getCustomIconFiles(path) ?: return null
 
   var iconWrapper = projectIconCache.get(Pair(path, iconSize))
