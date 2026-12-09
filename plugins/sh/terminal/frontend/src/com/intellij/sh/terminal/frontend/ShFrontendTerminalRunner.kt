@@ -84,20 +84,23 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   }
 
   /**
-   * Runs [request]: a shell tab that sits idle at its prompt in the requested directory is reused, otherwise a new tab named
-   * [ShTerminalRunRequest.title] is created. The request's working directory arrives either in the project environment's
-   * spelling, which is mapped to the nio path the terminal starts in, or already as a nio path the terminal routes on its own.
+   * Runs [request]. The function reuses a tab of the requested shell that is idle at its prompt in the requested directory.
+   * Otherwise it creates a new tab named [ShTerminalRunRequest.title].
+   * The working directory of the request is in the spelling of the project environment.
+   * The function maps it to the nio path where the terminal starts. A nio path that the terminal routes on its own stays as it is.
    */
   suspend fun run(project: Project, request: ShTerminalRunRequest) {
     val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(TerminalToolWindowFactory.TOOL_WINDOW_ID) ?: return
     val workingDirectory = toTerminalWorkingDirectory(project, request.workingDirectory)
     withContext(Dispatchers.EDT) {
-      val idleTab = findIdleReworkedTab(project, toolWindow, workingDirectory)
+      val idleTab = findIdleReworkedTab(project, toolWindow, workingDirectory, request.shell)
       if (idleTab != null && sendCommand(idleTab.content, request.command, request.title)) {
         showContent(toolWindow, idleTab.content, request.activateToolWindow)
       }
       else {
-        createReworkedTab(project, request.command, workingDirectory, request.title, request.activateToolWindow, sourceFileUrl = null)
+        val shellStart = request.shell?.let { resolveShellStart(project, workingDirectory, it) }
+        createReworkedTab(project, request.command, shellStart?.workingDirectory ?: workingDirectory, request.title,
+                          request.activateToolWindow, sourceFileUrl = null, shellStart?.command)
       }
     }
   }
@@ -184,14 +187,22 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
       return
     }
     terminalProjectScope(project).launch(Dispatchers.IO) {
+      val shellStart = resolveShellStart(project, workingDirectory, shell)
+      if (!project.isDisposed) {
+        createReworkedTab(project, command, shellStart.workingDirectory, title, true, sourceFileUrl, shellStart.command,
+                          markdownWorkingDirectory = workingDirectory)
+      }
+    }
+  }
+
+  /** The start of a tab of [shell] in [workingDirectory]: the default command of the terminal when it starts [shell]. */
+  private suspend fun resolveShellStart(project: Project, workingDirectory: String, shell: String): ShellStart {
+    return withContext(Dispatchers.IO) {
       val options = ShellStartupOptions.Builder().workingDirectory(workingDirectory).build()
       val context = LocalOptionsConfigurer.configureStartupOptions(options, project).toExecOptions()
       val shellCommand = if (context.execCommand.shellName.value == shell) context.execCommand.command
                          else LocalTerminalStartCommandBuilder.convertShellPathToCommand(shell, context.eelDescriptor)
-      if (!project.isDisposed) {
-        createReworkedTab(project, command, context.workingDirectory.asNioPath().toString(), title, true, sourceFileUrl, shellCommand,
-                          markdownWorkingDirectory = workingDirectory)
-      }
+      ShellStart(context.workingDirectory.asNioPath().toString(), shellCommand)
     }
   }
 
@@ -262,20 +273,31 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   }
 
   @RequiresEdt(generateAssertion = false)
-  private fun findIdleReworkedTab(project: Project, toolWindow: ToolWindow, workingDirectory: String): TerminalToolWindowTab? {
+  private fun findIdleReworkedTab(
+    project: Project,
+    toolWindow: ToolWindow,
+    workingDirectory: String,
+    shell: String?,
+  ): TerminalToolWindowTab? {
     val selectedTab = toolWindow.contentManager.selectedContent?.getTerminalTab()
-    if (selectedTab != null && isIdleIn(project, toolWindow, selectedTab, workingDirectory)) return selectedTab
+    if (selectedTab != null && isIdleIn(project, toolWindow, selectedTab, workingDirectory, shell)) return selectedTab
     return TerminalToolWindowTabsManager.getInstance(project).tabs.firstOrNull {
-      it !== selectedTab && isIdleIn(project, toolWindow, it, workingDirectory)
+      it !== selectedTab && isIdleIn(project, toolWindow, it, workingDirectory, shell)
     }
   }
 
   /**
-   * A shell tab standing at its prompt in [workingDirectory] with nothing typed. Without shell integration the state of the shell
-   * is unknown, so such a tab is never reused.
+   * A tab of [shell] standing at its prompt in [workingDirectory] with nothing typed. A `null` [shell] accepts any shell.
+   * Without shell integration the state of the shell is unknown, so such a tab is never reused.
    */
-  private fun isIdleIn(project: Project, toolWindow: ToolWindow, tab: TerminalToolWindowTab, workingDirectory: String): Boolean {
-    if (!isProjectTerminal(project, toolWindow, tab.content)) return false
+  private fun isIdleIn(
+    project: Project,
+    toolWindow: ToolWindow,
+    tab: TerminalToolWindowTab,
+    workingDirectory: String,
+    shell: String?,
+  ): Boolean {
+    if (!isMarkdownTerminal(project, toolWindow, tab.content, shell)) return false
     if (tab.processOptions.processType != TerminalProcessType.SHELL) return false
     val currentDirectory = tab.view.workingDirectoryFlow.value ?: return false
     if (!FileUtil.pathsEqual(workingDirectory, currentDirectory.toString())) return false
@@ -344,6 +366,8 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   }
 
   private class TerminalOrigin(val project: Project, val eelDescriptor: EelDescriptor)
+
+  private class ShellStart(val workingDirectory: String, val command: List<String>)
 
   companion object {
     private val LOG = logger<ShFrontendTerminalRunner>()

@@ -22,7 +22,18 @@ class ShTerminalRunner : ShRunner {
     title: String,
     activateToolWindow: Boolean,
   ) {
-    ShTerminalRunTopic.TOPIC.sendToClient(project, ShTerminalRunRequest(command, workingDirectory, title, activateToolWindow))
+    run(project, command, workingDirectory, title, activateToolWindow, shell = null)
+  }
+
+  override fun run(
+    project: Project,
+    command: String,
+    workingDirectory: String,
+    title: String,
+    activateToolWindow: Boolean,
+    shell: String?,
+  ) {
+    ShTerminalRunTopic.TOPIC.sendToClient(project, ShTerminalRunRequest(command, workingDirectory, title, activateToolWindow, shell))
   }
 
   override fun isAvailable(project: Project): Boolean {

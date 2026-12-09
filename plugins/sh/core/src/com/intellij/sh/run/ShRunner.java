@@ -5,6 +5,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public interface ShRunner {
   /**
@@ -26,6 +27,20 @@ public interface ShRunner {
            @NotNull String workingDirectory,
            @NotNull @NlsContexts.TabTitle String title,
            boolean activateToolWindow);
+
+  /**
+   * Runs {@code command} like {@link #run(Project, String, String, String, boolean)}, in a terminal tab of the {@code shell}.
+   * The {@code shell} is a shell name, such as {@code bash}. A {@code null} shell means the default shell of the terminal.
+   * An implementation without the support of a shell ignores it.
+   */
+  default void run(@NotNull Project project,
+                   @NotNull String command,
+                   @NotNull String workingDirectory,
+                   @NotNull @NlsContexts.TabTitle String title,
+                   boolean activateToolWindow,
+                   @Nullable String shell) {
+    run(project, command, workingDirectory, title, activateToolWindow);
+  }
 
   @RequiresEdt(generateAssertion = false)
   boolean isAvailable(@NotNull Project project);

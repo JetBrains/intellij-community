@@ -26,6 +26,7 @@ object ShTerminalRunTopic {
  *                         accepted as well
  * @param title            the tab title
  * @param activateToolWindow whether to bring the Terminal tool window to the front
+ * @param shell            the name of the shell of the tab, such as `bash`; `null` means the default shell of the terminal
  */
 @ApiStatus.Internal
 @Serializable
@@ -34,4 +35,5 @@ data class ShTerminalRunRequest(
   val workingDirectory: String,
   val title: @NlsContexts.TabTitle String,
   val activateToolWindow: Boolean,
+  val shell: String? = null,
 )

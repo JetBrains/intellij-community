@@ -55,7 +55,7 @@ final class ShRunConfigurationProfileState implements RunProfileState {
       ShRunner shRunner = ApplicationManager.getApplication().getService(ShRunner.class);
       if (shRunner != null && shRunner.isAvailable(myProject)) {
         shRunner.run(myProject, buildCommand(eelDescriptor), terminalWorkingDirectory(eelDescriptor), myRunConfiguration.getName(),
-                     isActivateToolWindow());
+                     isActivateToolWindow(), scriptTextShell());
         return null;
       }
     }
@@ -97,7 +97,8 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     commandLine.withInitialColumns(120);
     commandLine.withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE);
     commandLine.withWorkingDirectory(Path.of(myRunConfiguration.getScriptWorkingDirectory()));
-    commandLine.withExePath(convertPathUsingEel(ShShellDetection.getDefaultShell(myProject), eelDescriptor));
+    String shell = scriptTextShell();
+    commandLine.withExePath(shell != null ? shell : convertPathUsingEel(ShShellDetection.getDefaultShell(myProject), eelDescriptor));
     commandLine.withParameters("-c");
     commandLine.withParameters(myRunConfiguration.getScriptText());
     return commandLine;
@@ -126,6 +127,12 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     }
 
     return commandLine;
+  }
+
+  /** The shell of the script text, or {@code null} for the default shell. A script file runs by its own interpreter. */
+  private @Nullable String scriptTextShell() {
+    String shell = myRunConfiguration.getScriptTextShell();
+    return myRunConfiguration.isExecuteScriptFile() || shell.isEmpty() ? null : shell;
   }
 
   private boolean isRunBeforeConfig() {

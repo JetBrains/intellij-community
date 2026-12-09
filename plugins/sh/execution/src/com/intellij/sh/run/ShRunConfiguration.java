@@ -57,8 +57,10 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   private static final @NonNls String INTERPRETER_OPTIONS_TAG = "INTERPRETER_OPTIONS";
   private static final @NonNls String EXECUTE_IN_TERMINAL_TAG = "EXECUTE_IN_TERMINAL";
   private static final @NonNls String EXECUTE_SCRIPT_FILE_TAG = "EXECUTE_SCRIPT_FILE";
+  private static final @NonNls String SCRIPT_TEXT_SHELL_TAG = "SCRIPT_TEXT_SHELL";
 
   private String myScriptText = "";
+  private String myScriptTextShell = "";
   private String myScriptPath = "";
   private String myScriptOptions = "";
   private String myInterpreterPath = "";
@@ -247,6 +249,9 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     JDOMExternalizerUtil.writeField(element, INTERPRETER_OPTIONS_TAG, myInterpreterOptions);
     JDOMExternalizerUtil.writeField(element, EXECUTE_IN_TERMINAL_TAG, String.valueOf(myExecuteInTerminal));
     JDOMExternalizerUtil.writeField(element, EXECUTE_SCRIPT_FILE_TAG, String.valueOf(myExecuteScriptFile));
+    if (!myScriptTextShell.isEmpty()) {
+      JDOMExternalizerUtil.writeField(element, SCRIPT_TEXT_SHELL_TAG, myScriptTextShell);
+    }
     myEnvData.writeExternal(element);
   }
 
@@ -254,6 +259,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   public void readExternal(@NotNull Element element) throws InvalidDataException {
     super.readExternal(element);
     myScriptText = readStringTagValue(element, SCRIPT_TEXT_TAG);
+    myScriptTextShell = readStringTagValue(element, SCRIPT_TEXT_SHELL_TAG);
     myScriptPath = readPathWithMetadata(element, SCRIPT_PATH_TAG);
     myScriptOptions = readStringTagValue(element, SCRIPT_OPTIONS_TAG);
     myScriptWorkingDirectory = readPathWithMetadata(element, SCRIPT_WORKING_DIRECTORY_TAG);
@@ -312,6 +318,18 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
 
   public void setScriptText(String scriptText) {
     myScriptText = scriptText;
+  }
+
+  /**
+   * The name of the shell that runs the script text, such as {@code bash}. An empty name means the default shell.
+   * The run configuration editors do not show it. A Markdown code block sets it from its language.
+   */
+  public @NotNull String getScriptTextShell() {
+    return myScriptTextShell;
+  }
+
+  public void setScriptTextShell(@NotNull String scriptTextShell) {
+    myScriptTextShell = scriptTextShell.trim();
   }
 
   public String getScriptPath() {
