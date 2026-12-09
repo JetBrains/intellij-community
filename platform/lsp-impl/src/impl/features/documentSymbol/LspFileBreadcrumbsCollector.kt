@@ -63,6 +63,8 @@ internal class LspFileBreadcrumbsCollector(private val project: Project) : FileB
                        ?: return@mapNotNull null
       val endOffset = getOffsetInDocument(document, symbol.range.end)
                       ?: return@mapNotNull null
+      // Servers send a name at or after the range end for an empty range or an incomplete declaration; StickyLineInfo rejects it
+      if (textOffset >= endOffset) return@mapNotNull null
       StickyLineInfo(textOffset, endOffset, null)
     }
   }

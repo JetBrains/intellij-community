@@ -379,12 +379,39 @@ internal class LspDocumentSymbolTest {
     }
 
     @Test
-    @Disabled("StickyLineInfo throws IllegalArgumentException when the name starts at or after the symbol range end, e.g. an empty range")
     fun `a symbol with an empty range gives no sticky line and no exception`() = timeoutRunBlocking {
       val file = configure("sticky2.txt")
       val empty = DocumentSymbol("empty", SymbolKind.Variable, range(1, 14, 1, 14), range(1, 14, 1, 14))
       val clazz = DocumentSymbol("C", SymbolKind.Class, range(0, 0, 3, 1), range(0, 6, 0, 7)).apply {
         children = mutableListOf(empty)
+      }
+      fakeLspIntegration.expectDocumentSymbols(file, listOf(Either.forRight(clazz)))
+
+      val stickyLines = stickyLines(file)
+
+      assertEquals(listOf(6 to 41), stickyLines)
+    }
+
+    @Test
+    fun `a symbol whose name starts at its range end gives no sticky line and no exception`() = timeoutRunBlocking {
+      val file = configure("sticky3.txt")
+      val incomplete = DocumentSymbol("foo", SymbolKind.Method, range(1, 2, 1, 14), range(1, 14, 1, 14))
+      val clazz = DocumentSymbol("C", SymbolKind.Class, range(0, 0, 3, 1), range(0, 6, 0, 7)).apply {
+        children = mutableListOf(incomplete)
+      }
+      fakeLspIntegration.expectDocumentSymbols(file, listOf(Either.forRight(clazz)))
+
+      val stickyLines = stickyLines(file)
+
+      assertEquals(listOf(6 to 41), stickyLines)
+    }
+
+    @Test
+    fun `a symbol whose name starts after its range end gives no sticky line and no exception`() = timeoutRunBlocking {
+      val file = configure("sticky4.txt")
+      val misplaced = DocumentSymbol("foo", SymbolKind.Method, range(1, 2, 1, 14), range(2, 6, 2, 9))
+      val clazz = DocumentSymbol("C", SymbolKind.Class, range(0, 0, 3, 1), range(0, 6, 0, 7)).apply {
+        children = mutableListOf(misplaced)
       }
       fakeLspIntegration.expectDocumentSymbols(file, listOf(Either.forRight(clazz)))
 
