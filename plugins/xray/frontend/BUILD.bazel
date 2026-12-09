@@ -55,21 +55,5 @@ jps_module(
     name = "intellij.xray.frontend",
     descriptors = ["resources/intellij.xray.frontend.xml"],
     target = "frontend",
-    exports = [
-        "resources/xray/defaults/codeVision/defaults.xml",
-        "resources/xray/defaults/declarative/defaults_DevKit.xml",
-        "resources/xray/defaults/declarative/defaults_Gradle.xml",
-        "resources/xray/defaults/declarative/defaults_JS.xml",
-        "resources/xray/defaults/declarative/defaults_Java.xml",
-        "resources/xray/defaults/declarative/defaults_Kotlin.xml",
-        "resources/xray/defaults/declarative/defaults_TS.xml",
-        "resources/xray/defaults/index.xml",
-        "resources/xray/defaults/parameterNames/defaults_Angular.xml",
-        "resources/xray/defaults/parameterNames/defaults_JS.xml",
-        "resources/xray/defaults/parameterNames/defaults_Java.xml",
-        "resources/xray/defaults/parameterNames/defaults_Kotlin.xml",
-        "resources/xray/defaults/parameterNames/defaults_TS.xml",
-        "resources/xray/defaults/parameterNames/defaults_Vue.xml",
-    ],
 )
 ### auto-generated section `iml intellij.xray.frontend` end

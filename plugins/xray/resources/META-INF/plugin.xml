@@ -4,7 +4,32 @@
   <id>com.intellij.xray</id>
   <name>X-Ray Mode</name>
   <vendor>JetBrains</vendor>
-  <description>X-Ray Mode support for IntelliJ Platform Inlay hints</description>
+  <description>
+    <![CDATA[
+      <p>The X-Ray plugin shows IntelliJ Platform inlay hints on demand, with gestures in the editor.</p>
+
+      <p><b>Modes and stages</b><br/>
+      The editor has three X-Ray modes: <i>Off</i>, <i>Basic</i> and <i>Extended</i>. Each inlay hint has one of four stages:
+      <ul>
+        <li><b>Always on</b>: shown in every mode</li>
+        <li><b>Essential</b>: shown in <i>Basic</i> and <i>Extended</i></li>
+        <li><b>Additional</b>: shown only in <i>Extended</i></li>
+        <li><b>Disabled</b>: never shown</li>
+      </ul></p>
+
+      <p><b>Switch and peek</b><br/>
+      Tap <b>Ctrl+Shift+X</b> to cycle through <i>Off</i> → <i>Basic</i> → <i>Extended</i>.
+      Hold it to peek: the <b>Basic</b> hints appear until you release.
+      While holding, press <b>X</b> again to switch to <i>Extended</i>.
+      You can also scroll while peeking.</p>
+
+      <p><b>Configure in the editor</b><br/>
+      Right-click a hint to promote or demote that kind of hint to another stage. A balloon lets you undo the change.</p>
+
+      <p><b>Settings</b><br/>
+      The inlay hints settings page shows the stage of every hint.</p>
+    ]]>
+  </description>
 
   <dependencies>
     <plugin id="com.intellij.modules.lang"/>
