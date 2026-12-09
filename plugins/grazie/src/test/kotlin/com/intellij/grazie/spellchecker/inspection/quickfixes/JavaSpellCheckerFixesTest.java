@@ -15,17 +15,29 @@
  */
 package com.intellij.grazie.spellchecker.inspection.quickfixes;
 
-public class JavaSpellCheckerFixesTest extends AbstractSpellCheckerFixesTest {
-  @Override
-  protected String getExtension() {
-    return ".java";
-  }
+import com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestFixture;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
+import static com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestFixtureKt.spellcheckerInspectionFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
+@TestApplication
+public class JavaSpellCheckerFixesTest {
+  private static final String EXTENSION = ".java";
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<SpellcheckerInspectionTestFixture> spellchecker =
+    spellcheckerInspectionFixture(projectFixture, SpellCheckerFixesTestUtil.BASE_PATH);
+
+  @Test
   public void testSimpleWordChangeTo() {
-    doChangeToTest();
+    SpellCheckerFixesTestUtil.doChangeToTest(spellchecker.get(), EXTENSION);
   }
 
+  @Test
   public void testInjectionChangeTo() {
-    doChangeToTest();
+    SpellCheckerFixesTestUtil.doChangeToTest(spellchecker.get(), EXTENSION);
   }
 }

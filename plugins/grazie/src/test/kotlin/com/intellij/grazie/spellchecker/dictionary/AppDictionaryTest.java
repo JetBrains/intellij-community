@@ -2,12 +2,13 @@
 package com.intellij.grazie.spellchecker.dictionary;
 
 
-import com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestCase;
 import com.intellij.spellchecker.dictionary.Dictionary;
 import com.intellij.spellchecker.dictionary.EditableDictionary;
 import com.intellij.spellchecker.dictionary.UserDictionary;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,8 +19,10 @@ import java.util.Set;
 import static com.intellij.spellchecker.dictionary.Dictionary.LookupStatus.Alien;
 import static com.intellij.spellchecker.dictionary.Dictionary.LookupStatus.Present;
 import static java.util.Arrays.asList;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
+@TestApplication
+public class AppDictionaryTest {
   private static final String AAAA = "AAAA";
   private static final String BBBB = "BBBB";
   private static final Collection<String> APP_WORDS = asList(AAAA, BBBB);
@@ -39,24 +42,29 @@ public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
     assertEquals(lookupStatus, APP_DICTIONARY.lookup(wordToCheck));
   }
 
+  @Test
   public void testContainsProject() {
     doContainTest(BBBB);
   }
 
+  @Test
   public void testContainsNeg() {
     doContainTest("eeeee", Alien);
   }
 
+  @Test
   public void testWords() {
     Set<String> expected = ContainerUtil.newHashSet(AAAA, BBBB);
     assertEquals(expected, APP_DICTIONARY.getWords());
   }
 
+  @Test
   public void testEditableWords() {
     Set<String> expected = new HashSet<>(APP_WORDS);
     assertEquals(expected, APP_DICTIONARY.getEditableWords());
   }
 
+  @Test
   public void testRemoveProjectWord() {
     EditableDictionary appDictionary = createAppDictionary(APP_WORDS);
     assertEquals(Present, appDictionary.lookup(BBBB));
@@ -64,6 +72,7 @@ public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
     assertEquals(Alien, appDictionary.lookup(BBBB));
   }
 
+  @Test
   public void testRemoveNotPresented() {
     EditableDictionary appDictionary = createAppDictionary(APP_WORDS);
     String eeee = "eeee";
@@ -72,6 +81,7 @@ public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
     assertEquals(Alien, appDictionary.lookup(eeee));
   }
 
+  @Test
   public void testClear() {
     EditableDictionary appDictionary = createAppDictionary(APP_WORDS);
     appDictionary.clear();
@@ -80,6 +90,7 @@ public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
     assert ContainerUtil.and(APP_WORDS, word -> appDictionary.lookup(word) == Alien);
   }
 
+  @Test
   public void testAdd() {
     EditableDictionary appDictionary = createAppDictionary(APP_WORDS);
     appDictionary.addToDictionary("EEEE");
@@ -87,6 +98,7 @@ public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
     assert appDictionary.lookup("EEEE") == Present;
   }
 
+  @Test
   public void testAddCollection() {
     EditableDictionary appDictionary = createAppDictionary(APP_WORDS);
     List<String> words = asList("EEEE", "KKKK");
@@ -95,6 +107,7 @@ public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
     assert ContainerUtil.and(words, word -> appDictionary.lookup(word) == Present);
   }
 
+  @Test
   public void testReplace() {
     EditableDictionary appDictionary = createAppDictionary(APP_WORDS);
     List<String> wordsToReplace = asList("EEEE", "KKKK");
@@ -104,12 +117,14 @@ public class AppDictionaryTest extends SpellcheckerInspectionTestCase {
     assert ContainerUtil.and(APP_WORDS, projectWord -> appDictionary.lookup(projectWord) == Alien);
   }
 
+  @Test
   public void testGetSuggestions() {
     List<String> suggestions = new ArrayList<>();
     APP_DICTIONARY.consumeSuggestions("AAAB", suggestions::add);
     assert suggestions.isEmpty(); // TODO: change current behavior
   }
 
+  @Test
   public void testNoSuggestions() {
     List<String> suggestions = new ArrayList<>();
     APP_DICTIONARY.consumeSuggestions("EEEE", suggestions::add);

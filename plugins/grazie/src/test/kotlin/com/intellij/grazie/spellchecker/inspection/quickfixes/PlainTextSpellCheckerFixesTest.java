@@ -15,63 +15,84 @@
  */
 package com.intellij.grazie.spellchecker.inspection.quickfixes;
 
+import com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestFixture;
+import com.intellij.openapi.project.Project;
 import com.intellij.spellchecker.quickfixes.ChangeTo;
 import com.intellij.spellchecker.quickfixes.RenameTo;
 import com.intellij.spellchecker.quickfixes.SaveTo;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class PlainTextSpellCheckerFixesTest extends AbstractSpellCheckerFixesTest {
-  @Override
-  protected String getExtension() {
-    return ".txt";
-  }
+import static com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestFixtureKt.spellcheckerInspectionFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
+@TestApplication
+public class PlainTextSpellCheckerFixesTest {
+  private static final String EXTENSION = ".txt";
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<SpellcheckerInspectionTestFixture> spellchecker =
+    spellcheckerInspectionFixture(projectFixture, SpellCheckerFixesTestUtil.BASE_PATH);
+
+  @Test
   public void testSimpleWordChangeTo() {
-    doChangeToTest();
+    SpellCheckerFixesTestUtil.doChangeToTest(spellchecker.get(), EXTENSION);
   }
 
+  @Test
   public void testSeveralWordsChangeTo() {
-    doChangeToTest();
+    SpellCheckerFixesTestUtil.doChangeToTest(spellchecker.get(), EXTENSION);
   }
 
+  @Test
   public void testJoinedWordsChangeTo() {
-    doChangeToTest();
+    SpellCheckerFixesTestUtil.doChangeToTest(spellchecker.get(), EXTENSION);
   }
 
+  @Test
   public void testTypoInsideJoinedWordsChangeTo() {
-    doChangeToTest();
+    SpellCheckerFixesTestUtil.doChangeToTest(spellchecker.get(), EXTENSION);
   }
 
+  @Test
   public void testSeveralJoinedTyposChangeTo() {
-    doChangeToTest();
+    SpellCheckerFixesTestUtil.doChangeToTest(spellchecker.get(), EXTENSION);
   }
 
+  @Test
   public void testNoTypoChangeTo() {
-    doNoQuickFixTest(ChangeTo.getFixName());
+    SpellCheckerFixesTestUtil.doNoQuickFixTest(spellchecker.get(), EXTENSION, ChangeTo.getFixName());
   }
 
+  @Test
   public void testEmptyChangeTo() {
-    doNoQuickFixTest(ChangeTo.getFixName());
+    SpellCheckerFixesTestUtil.doNoQuickFixTest(spellchecker.get(), EXTENSION, ChangeTo.getFixName());
   }
 
+  @Test
   public void testEmptyRenameTo() {
-    doNoQuickFixTest(RenameTo.getFixName(List.of()));
+    SpellCheckerFixesTestUtil.doNoQuickFixTest(spellchecker.get(), EXTENSION, RenameTo.getFixName(List.of()));
   }
 
+  @Test
   public void testEmptySaveTo() {
-    doNoQuickFixTest(SaveTo.getFixName());
+    SpellCheckerFixesTestUtil.doNoQuickFixTest(spellchecker.get(), EXTENSION, SaveTo.getFixName());
   }
 
+  @Test
   public void testNoTypoSaveTo() {
-    doNoQuickFixTest(SaveTo.getFixName());
+    SpellCheckerFixesTestUtil.doNoQuickFixTest(spellchecker.get(), EXTENSION, SaveTo.getFixName());
   }
 
+  @Test
   public void testNoTypoRenameTo() {
-    doNoQuickFixTest(RenameTo.getFixName(List.of()));
+    SpellCheckerFixesTestUtil.doNoQuickFixTest(spellchecker.get(), EXTENSION, RenameTo.getFixName(List.of()));
   }
 
+  @Test
   public void testSimpleWordRenameTo() {
-    doNoQuickFixTest(RenameTo.getFixName(List.of()));
+    SpellCheckerFixesTestUtil.doNoQuickFixTest(spellchecker.get(), EXTENSION, RenameTo.getFixName(List.of()));
   }
 }

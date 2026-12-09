@@ -4,27 +4,28 @@ import ai.grazie.nlp.langs.LanguageISO
 import com.intellij.grazie.GraziePlugin
 import com.intellij.grazie.remote.HunspellDescriptor
 import com.intellij.openapi.diagnostic.Logger
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.TeamCityLogger
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.HttpRequests
-import org.junit.Assume
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import java.net.HttpURLConnection
 import java.util.regex.Pattern
 
-@RunWith(JUnit4::class)
-class HunspellBundleInfoTest : BasePlatformTestCase() {
+@TestApplication
+class HunspellBundleInfoTest {
 
   val logger: Logger = Logger.getInstance(HunspellBundleInfoTest::class.java)
 
   @Test
   fun `check that grazie dictionary exists`() {
-    Assume.assumeTrue("Must not be run under TeamCity", !IS_UNDER_TEAMCITY)
+    assumeTrue(!TeamCityLogger.isUnderTC, "Must not be run under TeamCity")
     HunspellDescriptor.entries.forEach {
-      assertTrue("Failed to verify that hunspell dictionary ${it.url} exists", isUrlValid(it.url))
+      assertTrue(isUrlValid(it.url), "Failed to verify that hunspell dictionary ${it.url} exists")
     }
   }
 

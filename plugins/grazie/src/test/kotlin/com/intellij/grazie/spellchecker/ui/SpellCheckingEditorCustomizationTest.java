@@ -17,34 +17,54 @@ package com.intellij.grazie.spellchecker.ui;
 
 import com.intellij.codeInspection.ex.InspectionProfileImpl;
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.SpellCheckingEditorCustomizationProvider;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.fileTypes.PlainTextLanguage;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.EditorCustomization;
 import com.intellij.ui.EditorTextFieldProvider;
+import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 @SuppressWarnings("SpellCheckingInspection")
-public class SpellCheckingEditorCustomizationTest extends BasePlatformTestCase {
+@TestApplication
+public class SpellCheckingEditorCustomizationTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  @Test
   public void testEnabled() {
     doTest(true, "<TYPO descr=\"Typo: In word 'missspelling'\">missspelling</TYPO>");
   }
 
+  @Test
   public void testDisabled() {
     doTest(false, "missspelling");
   }
 
+  @Test
   public void testEnabledEvenIfDisabledInMainProfile() {
     //todo[batrak] ((CodeInsightTestFixtureImpl)myFixture).myDisabledInspections.add(SpellCheckingInspection.SPELL_CHECKING_INSPECTION_TOOL_NAME);
     testEnabled();
   }
 
   private void doTest(boolean enabled, String document) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     InspectionProfileImpl.INIT_INSPECTIONS = true;
     try {
       myFixture.configureByText(PlainTextFileType.INSTANCE, document);
@@ -52,7 +72,7 @@ public class SpellCheckingEditorCustomizationTest extends BasePlatformTestCase {
 
       EditorCustomization customization = SpellCheckingEditorCustomizationProvider.getInstance().getCustomization(enabled);
       assertNotNull(customization);
-      customization.customize((EditorEx)myFixture.getEditor());
+      EdtTestUtil.runInEdtAndWait(() -> customization.customize((EditorEx)myFixture.getEditor()));
 
       myFixture.checkHighlighting();
     }
@@ -61,18 +81,23 @@ public class SpellCheckingEditorCustomizationTest extends BasePlatformTestCase {
     }
   }
 
-  public void testHighlightingWorksInEditorTextFieldWithCustomization() {
+  @Test
+  public void testHighlightingWorksInEditorTextFieldWithCustomization(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new GrazieSpellCheckingInspection());
 
     var customization = SpellCheckingEditorCustomizationProvider.getInstance().getEnabledCustomization();
     assertNotNull(customization);
 
-    var field = EditorTextFieldProvider.getInstance().getEditorField(PlainTextLanguage.INSTANCE, getProject(), Set.of(customization));
-    field.addNotify();
-    disposeOnTearDown(() -> field.removeNotify());
+    var field = EdtTestUtil.runInEdtAndGet(() -> {
+      var editorField = EditorTextFieldProvider.getInstance().getEditorField(PlainTextLanguage.INSTANCE, myFixture.getProject(), Set.of(customization));
+      editorField.addNotify();
+      return editorField;
+    });
+    Disposer.register(disposable, () -> EdtTestUtil.runInEdtAndWait(() -> field.removeNotify()));
 
     var document = field.getEditor().getDocument();
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("A <TYPO descr=\"Typo: In word 'misake'\">misake</TYPO>"));
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> document.setText("A <TYPO descr=\"Typo: In word 'misake'\">misake</TYPO>"));
 
     myFixture.configureFromExistingVirtualFile(FileDocumentManager.getInstance().getFile(document));
     myFixture.checkHighlighting();

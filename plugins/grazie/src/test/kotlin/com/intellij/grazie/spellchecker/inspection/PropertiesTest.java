@@ -15,16 +15,26 @@
  */
 package com.intellij.grazie.spellchecker.inspection;
 
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestFixtureKt.spellcheckerInspectionFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
 /**
  * @author Konstantin Bulenkov
  */
-public class PropertiesTest extends SpellcheckerInspectionTestCase {
-  @Override
-  protected String getBasePath() {
-    return getSpellcheckerTestDataPath() + "/inspection/propertiesWithMistakes";
-  }
+@TestApplication
+public class PropertiesTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<SpellcheckerInspectionTestFixture> spellchecker = spellcheckerInspectionFixture(
+    projectFixture, SpellcheckerInspectionTestFixture.SPELLCHECKER_TEST_DATA_PATH + "/inspection/propertiesWithMistakes"
+  );
 
+  @Test
   public void testProperties() {
-    doTest("test.properties");
+    spellchecker.get().doTest("test.properties");
   }
 }

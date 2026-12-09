@@ -9,6 +9,10 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 
 import java.nio.file.Path;
 
+/**
+ * @deprecated Use {@link SpellcheckerInspectionTestFixtureKt#spellcheckerInspectionFixture} in a JUnit 5 test.
+ */
+@Deprecated
 public abstract class SpellcheckerInspectionTestCase extends BasePlatformTestCase {
 
   @Override

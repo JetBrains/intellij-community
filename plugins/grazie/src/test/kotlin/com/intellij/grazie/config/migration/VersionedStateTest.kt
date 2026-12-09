@@ -1,7 +1,7 @@
 package com.intellij.grazie.config.migration
 
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class VersionedStateTest {
   private enum class FstVersion : VersionedState.Version<FstState> {
@@ -25,9 +25,9 @@ class VersionedStateTest {
     val old = FstState(new = -1, old = 1, version = FstVersion.FIRST)
     val new = VersionedState.migrate(old)
 
-    Assert.assertEquals(2, new.new)
-    Assert.assertEquals(-2, new.old)
-    Assert.assertEquals(FstVersion.THIRD, new.version)
+    assertEquals(2, new.new)
+    assertEquals(-2, new.old)
+    assertEquals(FstVersion.THIRD, new.version)
   }
 
   private enum class SndVersion : VersionedState.Version<SndState> {
@@ -50,9 +50,9 @@ class VersionedStateTest {
     val old = SndState(new = -1, old = 1, version = SndVersion.FIRST)
     val new = VersionedState.migrate(old)
 
-    Assert.assertEquals(0, new.new)
-    Assert.assertEquals(0, new.old)
-    Assert.assertEquals(SndVersion.THIRD, new.version)
+    assertEquals(0, new.new)
+    assertEquals(0, new.old)
+    assertEquals(SndVersion.THIRD, new.version)
   }
 
   private enum class ThirdVersion : VersionedState.Version<ThirdState> {
@@ -76,9 +76,9 @@ class VersionedStateTest {
     val old = SndState(new = -1, old = 1, version = SndVersion.FIRST)
     val new = VersionedState.migrate(old)
 
-    Assert.assertEquals(0, new.new)
-    Assert.assertEquals(0, new.old)
-    Assert.assertEquals(SndVersion.THIRD, new.version)
+    assertEquals(0, new.new)
+    assertEquals(0, new.old)
+    assertEquals(SndVersion.THIRD, new.version)
   }
 
 }

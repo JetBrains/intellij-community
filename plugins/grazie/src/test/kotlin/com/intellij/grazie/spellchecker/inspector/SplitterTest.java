@@ -10,7 +10,7 @@ import com.intellij.spellchecker.inspections.Splitter;
 import com.intellij.spellchecker.inspections.TextSplitter;
 import com.intellij.spellchecker.inspections.WordSplitter;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SuppressWarnings("SpellCheckingInspection")
 public class SplitterTest {
@@ -468,7 +468,7 @@ public class SplitterTest {
   private static void correctListToCheck(Splitter splitter, String text, String @NotNull ... expected) {
     List<String> words = wordsToCheck(splitter, text);
     List<String> expectedWords = Arrays.asList(expected);
-    assertEquals("Splitting:'" + text + "'", expectedWords.toString(), words.toString());
+    assertEquals(expectedWords.toString(), words.toString(), "Splitting:'" + text + "'");
   }
 
   private static String convertStreamToString(InputStream is) {

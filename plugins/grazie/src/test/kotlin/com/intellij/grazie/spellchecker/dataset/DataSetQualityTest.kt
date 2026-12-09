@@ -2,19 +2,29 @@
 package com.intellij.grazie.spellchecker.dataset
 
 import com.intellij.grazie.spellchecker.dataset.Datasets.WordWithMisspellings
-import com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestCase
 import com.intellij.spellchecker.SpellCheckerManager
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val MAX_WORD_LENGTH = 32
 
-class DataSetQualityTest : SpellcheckerInspectionTestCase() {
+@TestApplication
+class DataSetQualityTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
+  private val project get() = projectFixture.get()
+
+  @Test
   fun `test words spellcheck quality`() {
     doSpellcheckingTest(Datasets.words)
   }
 
+  @Test
   fun `test camel-case words spellcheck quality`() {
     doSpellcheckingTest(Datasets.wordsCamelCase)
   }

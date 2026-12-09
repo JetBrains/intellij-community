@@ -1,10 +1,23 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.grazie.spellchecker.inspection
 
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.spellchecker.SpellCheckerManager
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@TestApplication
+class SpellcheckerCornerCasesTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-class SpellcheckerCornerCasesTest : SpellcheckerInspectionTestCase() {
+  private val spellchecker by spellcheckerInspectionFixture(projectFixture)
+  private val project get() = spellchecker.project
+  private val myFixture get() = spellchecker.fixture
+
+  @Test
   fun `test a lot of mistakes in united word suggest`() {
     //should not end up with OOM
     val manager = SpellCheckerManager.getInstance(project)
@@ -12,6 +25,7 @@ class SpellcheckerCornerCasesTest : SpellcheckerInspectionTestCase() {
     assertTrue(suggestions.isNotEmpty())
   }
 
+  @Test
   fun `test suggestions are skipped if word is too long`() {
     //should not end up with OOM
     val manager = SpellCheckerManager.getInstance(project)
@@ -19,14 +33,16 @@ class SpellcheckerCornerCasesTest : SpellcheckerInspectionTestCase() {
     assertTrue(suggestions.isEmpty())
   }
 
+  @Test
   fun `test words are not spellchecked if they are too long`() {
-    myFixture.enableInspections(*getInspectionTools())
+    myFixture.enableInspections(*SpellcheckerInspectionTestFixture.inspectionTools)
     myFixture.configureByText("a.txt", "a".repeat(33))
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test that korean language is treated as alien`() {
-    myFixture.enableInspections(*getInspectionTools())
+    myFixture.enableInspections(*SpellcheckerInspectionTestFixture.inspectionTools)
     myFixture.configureByText("a.txt", """
         <TYPO descr="Typo: In word 'loadd'">loadd</TYPO>이벤트가
         이벤트가<TYPO descr="Typo: In word 'loadd'">loadd</TYPO>타입의

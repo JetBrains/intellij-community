@@ -2,7 +2,7 @@ package com.intellij.grazie.suppression
 
 import com.intellij.grazie.grazieTestFixture
 import com.intellij.grazie.ide.inspection.grammar.GrazieInspection
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_LATEST
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_LATEST
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.junit.jupiter.api.Assertions.assertNotNull

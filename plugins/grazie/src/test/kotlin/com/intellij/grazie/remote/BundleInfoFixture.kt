@@ -1,33 +1,52 @@
 package com.intellij.grazie.remote
 
 import com.intellij.grazie.GrazieConfig
-import com.intellij.grazie.GrazieDynamic
 import com.intellij.grazie.GrazieTestFixture
 import com.intellij.grazie.jlanguage.Lang
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.TeamCityLogger
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.util.download.DownloadableFileService
-import org.junit.Assume
-import org.junit.Rule
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import java.nio.file.Files
 import java.nio.file.Path
 
-@RunWith(JUnit4::class)
-abstract class BundleInfoTestCase: BasePlatformTestCase() {
-  @get:Rule
-  val temporaryDirectory = TemporaryDirectory()
+/**
+ * Creates a [BundleInfoFixture] for one test.
+ * The fixture masks the SAX parser factory, and it resets [GrazieConfig] after the test.
+ */
+internal fun bundleInfoFixture(): TestFixture<BundleInfoFixture> = testFixture("bundleInfoFixture") {
+  val root = tempPathFixture().init()
+  val disposable = disposableFixture().init()
+  GrazieTestFixture.maskSaxParserFactory(disposable)
+  Disposer.register(disposable) { GrazieConfig.update { GrazieConfig.State() } }
+  initialized(BundleInfoFixture(root)) {}
+}
 
-  override fun setUp() {
-    super.setUp()
-    GrazieTestFixture.maskSaxParserFactory(testRootDisposable)
-    Disposer.register(testRootDisposable) { GrazieConfig.update { GrazieConfig.State() } }
-  }
+/**
+ * The checks of the checksums of the remote language bundles.
+ */
+internal class BundleInfoFixture(private val root: Path) {
+  /**
+   * Creates a new directory. The fixture deletes it after the test.
+   */
+  fun createDir(): Path = Files.createTempDirectory(root, "dir")
 
-  fun assertChecksums(message: String, descriptorProvider: (Lang) -> RemoteLangDescriptor?) {
+  /**
+   * Downloads the bundle of each language from [descriptorProvider], and compares its checksums with the hardcoded checksums.
+   * [checksum] computes the content checksum of a downloaded bundle.
+   */
+  fun assertChecksums(
+    message: String,
+    checksum: (Path) -> String = GrazieRemote::checksum,
+    descriptorProvider: (Lang) -> RemoteLangDescriptor?,
+  ) {
     // Do not run this test on build server, since artifact downloading will produce flaky failures
-    Assume.assumeTrue("Must not be run under TeamCity", !IS_UNDER_TEAMCITY)
+    assumeTrue(!TeamCityLogger.isUnderTC, "Must not be run under TeamCity")
     val langs = Lang.entries
     val expected = linkedMapOf<String, String>()
     val actual = linkedMapOf<String, String>()
@@ -45,10 +64,8 @@ abstract class BundleInfoTestCase: BasePlatformTestCase() {
       expected[key] = formatChecksums(key, checksum, contentChecksum)
       actual[key] = formatChecksums(key, descriptor.checksum, descriptor.contentChecksum)
     }
-    assertEquals(message, expected.values.joinToString("\n"), actual.values.joinToString("\n"))
+    assertEquals(expected.values.joinToString("\n"), actual.values.joinToString("\n"), message)
   }
-
-  protected open fun checksum(path: Path): String = GrazieRemote.checksum(path)
 
   private fun formatChecksums(key: String, checksum: String, contentChecksum: String): String {
     if (checksum == contentChecksum) return "private const val ${key}_CHECKSUM = \"$checksum\""
@@ -57,7 +74,7 @@ abstract class BundleInfoTestCase: BasePlatformTestCase() {
   }
 
   private fun downloadLanguages(descriptor: RemoteLangDescriptor): Path {
-    val outputDir = temporaryDirectory.createDir()
+    val outputDir = createDir()
     val downloaderService = DownloadableFileService.getInstance()
     val descriptors = listOf(descriptor)
       .map { downloaderService.createFileDescription(it.url, it.storageDescriptor) }

@@ -1,15 +1,23 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.grazie.spellchecker.dataset
 
-import com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestCase
 import com.intellij.spellchecker.SpellCheckerManager
 import com.intellij.testFramework.PerformanceUnitTest
+import com.intellij.testFramework.junit5.StressTestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
-
+import org.junit.jupiter.api.Test
 
 @PerformanceUnitTest
-class DataSetPerformanceTest: SpellcheckerInspectionTestCase() {
+@StressTestApplication
+class DataSetPerformanceTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
+  private val project get() = projectFixture.get()
+
+  @Test
   fun `test misspelled words spellcheck performance`() {
     val manager = SpellCheckerManager.getInstance(project)
     val total = Datasets.misspelling.flatMap { it.misspellings + it.word }.size
@@ -24,6 +32,7 @@ class DataSetPerformanceTest: SpellcheckerInspectionTestCase() {
     }.start()
   }
 
+  @Test
   fun `test words spellcheck performance`() {
     val manager = SpellCheckerManager.getInstance(project)
     val total = Datasets.words.flatMap { it.misspellings + it.word }.size
@@ -39,6 +48,7 @@ class DataSetPerformanceTest: SpellcheckerInspectionTestCase() {
   }
 
 
+  @Test
   fun `test camel-case words spellcheck performance`() {
     val manager = SpellCheckerManager.getInstance(project)
     val total = Datasets.wordsCamelCase.flatMap { it.misspellings + it.word }.size

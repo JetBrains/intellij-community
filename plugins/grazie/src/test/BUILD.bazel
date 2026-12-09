@@ -112,7 +112,6 @@ jvm_library(
         "//platform/ide-core",
         "//libraries/fastutil",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//libraries/ai-grazie-semantic-engine",

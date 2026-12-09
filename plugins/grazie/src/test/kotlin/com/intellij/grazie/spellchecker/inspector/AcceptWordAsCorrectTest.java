@@ -10,24 +10,44 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.spellchecker.ProjectDictionaryLayer;
 import com.intellij.spellchecker.SpellCheckerManager;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.Collections;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @SuppressWarnings("SpellCheckingInspection")
-public class AcceptWordAsCorrectTest extends BasePlatformTestCase {
+@TestApplication
+public class AcceptWordAsCorrectTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
 
   public static final String TYPPO = "typpppo";
   public static final String TEST_TXT = "test.txt";
 
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+  }
+
   private void doTest(String word, VirtualFile file) {
-    var project = getProject();
+    var project = codeInsightFixture.get().getProject();
     final SpellCheckerManager manager = SpellCheckerManager.getInstance(project);
     try {
       assertTrue(manager.hasProblem(word));
-      CommandProcessor.getInstance().executeCommand(
-        project, () -> manager.acceptWordAsCorrect(word, file, project, new ProjectDictionaryLayer(project)), getName(), null
-      );
+      EdtTestUtil.runInEdtAndWait(() -> CommandProcessor.getInstance().executeCommand(
+        project, () -> manager.acceptWordAsCorrect(word, file, project, new ProjectDictionaryLayer(project)), testMethodName, null
+      ));
       assertFalse(manager.hasProblem(word));
     }
     finally {
@@ -39,58 +59,59 @@ public class AcceptWordAsCorrectTest extends BasePlatformTestCase {
     doTest(word, null);
   }
 
+  @Test
   public void testGeneral() {
     doTest("wooord");
   }
 
+  @Test
   public void testCamelCase() {
     doTest("Tyyyyypo");
   }
 
+  @Test
   public void testNotNullFile() {
-    doTest(TYPPO, myFixture.configureByText(TEST_TXT, TYPPO).getVirtualFile());
+    doTest(TYPPO, codeInsightFixture.get().configureByText(TEST_TXT, TYPPO).getVirtualFile());
   }
 
+  @Test
   public void testNotUndoableNullFile() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile file = myFixture.configureByText(TEST_TXT, TYPPO).getVirtualFile();
-    final FileEditor editor = FileEditorManager.getInstance(getProject()).getSelectedEditor(file);
-    final UndoManager instance = UndoManager.getInstance(getProject());
-    ((UndoManagerImpl)instance).dropHistoryInTests(); // to make sure it's empty
-
+    final FileEditor editor = FileEditorManager.getInstance(myFixture.getProject()).getSelectedEditor(file);
+    final UndoManager instance = UndoManager.getInstance(myFixture.getProject());
+    EdtTestUtil.runInEdtAndWait(() -> ((UndoManagerImpl)instance).dropHistoryInTests()); // to make sure it's empty
     doTest(TYPPO);
-
-    assertFalse(instance.isUndoAvailable(editor));
+    assertFalse(EdtTestUtil.runInEdtAndGet(() -> instance.isUndoAvailable(editor)));
   }
 
+  @Test
   public void testUndoableNotNullFile() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile file = myFixture.configureByText(TEST_TXT, TYPPO).getVirtualFile();
-    final FileEditor editor = FileEditorManager.getInstance(getProject()).getSelectedEditor(file);
-    final UndoManager instance = UndoManager.getInstance(getProject());
-    ((UndoManagerImpl)instance).dropHistoryInTests(); // to make sure it's empty
-
+    final FileEditor editor = FileEditorManager.getInstance(myFixture.getProject()).getSelectedEditor(file);
+    final UndoManager instance = UndoManager.getInstance(myFixture.getProject());
+    EdtTestUtil.runInEdtAndWait(() -> ((UndoManagerImpl)instance).dropHistoryInTests()); // to make sure it's empty
     doTest(TYPPO, file);
-
-    assertTrue(instance.isUndoAvailable(editor));
+    assertTrue(EdtTestUtil.runInEdtAndGet(() -> instance.isUndoAvailable(editor)));
   }
 
+  @Test
   public void testUndoRedo() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile file = myFixture.configureByText(TEST_TXT, TYPPO).getVirtualFile();
-    final Project project = getProject();
+    final Project project = myFixture.getProject();
     final UndoManager instance = UndoManager.getInstance(project);
-    ((UndoManagerImpl)instance).dropHistoryInTests(); // to make sure it's empty
+    EdtTestUtil.runInEdtAndWait(() -> ((UndoManagerImpl)instance).dropHistoryInTests()); // to make sure it's empty
     final SpellCheckerManager manager = SpellCheckerManager.getInstance(project);
-
     assertTrue(manager.hasProblem(TYPPO));
-    CommandProcessor.getInstance().executeCommand(
-      project, () -> manager.acceptWordAsCorrect(TYPPO, file, project, new ProjectDictionaryLayer(project)), getName(), null
-    );
+    EdtTestUtil.runInEdtAndWait(() -> CommandProcessor.getInstance().executeCommand(
+      project, () -> manager.acceptWordAsCorrect(TYPPO, file, project, new ProjectDictionaryLayer(project)), testMethodName, null
+    ));
     assertFalse(manager.hasProblem(TYPPO));
-
-    instance.undo(FileEditorManager.getInstance(project).getSelectedEditor(file));
-
+    EdtTestUtil.runInEdtAndWait(() -> instance.undo(FileEditorManager.getInstance(project).getSelectedEditor(file)));
     assertTrue(manager.hasProblem(TYPPO));
-
-    instance.redo(FileEditorManager.getInstance(project).getSelectedEditor(file));
+    EdtTestUtil.runInEdtAndWait(() -> instance.redo(FileEditorManager.getInstance(project).getSelectedEditor(file)));
     assertFalse(manager.hasProblem(TYPPO));
   }
 }

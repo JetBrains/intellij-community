@@ -7,9 +7,18 @@ import com.intellij.grazie.ide.ui.configurable.StyleConfigurable
 import com.intellij.grazie.ide.ui.grammar.tabs.rules.component.allRules
 import com.intellij.grazie.jlanguage.Lang
 import com.intellij.grazie.spellcheck.SpellingRule
-import org.junit.Assume
-import org.junit.Test
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.TeamCityLogger
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 import java.util.SortedSet
+import kotlin.time.Duration.Companion.minutes
 
 private const val LANGUAGE_TOOL_VERSION = "6.8.28"
 
@@ -20,7 +29,10 @@ private const val MESSAGE = """
   Missing rule IDs:
 """.trimIndent()
 
-class LanguageToolBundleInfoTest : BundleInfoTestCase() {
+@TestApplication
+class LanguageToolBundleInfoTest {
+  private val bundleInfo by bundleInfoFixture()
+
   /**
    * Test basically doing the same stuff as [com.jetbrains.resharper.external.services.grazie.resources.GrazieResourceBuilder]
    * If it fails with "some-LANG-id" is not a language code known to LanguageTool.", you should add the new language class to
@@ -29,7 +41,7 @@ class LanguageToolBundleInfoTest : BundleInfoTestCase() {
   @Test
   fun `check that all languages are loaded correctly`() {
     // Do not run this test on build server, since artifact downloading will produce flaky failures
-    Assume.assumeTrue("Must not be run under TeamCity", !IS_UNDER_TEAMCITY)
+    assumeTrue(!TeamCityLogger.isUnderTC, "Must not be run under TeamCity")
     downloadLanguages()
     allRules()
   }
@@ -37,27 +49,27 @@ class LanguageToolBundleInfoTest : BundleInfoTestCase() {
   @Test
   fun `rule ids are in the FUS dictionary`() {
     val dictionary = javaClass.getResource("/grazie_rule_long_ids.txt")!!.readText().lines().toHashSet()
-    if (IS_UNDER_TEAMCITY) {
+    if (TeamCityLogger.isUnderTC) {
       enableAvailableLanguages()
       @Suppress("SimplifyBooleanWithConstants", "KotlinConstantConditions")
-      Assume.assumeFalse(
-        "The LanguageTool version and the rule IDs of the bundled languages match the FUS dictionary",
-        GraziePlugin.LanguageTool.version == LANGUAGE_TOOL_VERSION && missingRuleIds(dictionary).isEmpty()
+      assumeFalse(
+        GraziePlugin.LanguageTool.version == LANGUAGE_TOOL_VERSION && missingRuleIds(dictionary).isEmpty(),
+        "The LanguageTool version and the rule IDs of the bundled languages match the FUS dictionary"
       )
     }
     downloadLanguages()
     val missing = missingRuleIds(dictionary)
-    assertTrue("$MESSAGE\n${missing.joinToString("\n")}", missing.isEmpty())
+    assertTrue(missing.isEmpty(), "$MESSAGE\n${missing.joinToString("\n")}")
     assertEquals(
-      "Set LANGUAGE_TOOL_VERSION to the LanguageTool version of the updated FUS dictionary",
       GraziePlugin.LanguageTool.version,
-      LANGUAGE_TOOL_VERSION
+      LANGUAGE_TOOL_VERSION,
+      "Set LANGUAGE_TOOL_VERSION to the LanguageTool version of the updated FUS dictionary"
     )
   }
 
   @Test
   fun `verify hardcoded checksums are valid`() {
-    assertChecksums("In case language tool was updated, please update checksums in LanguageToolDescriptor.kt") {
+    bundleInfo.assertChecksums("In case language tool was updated, please update checksums in LanguageToolDescriptor.kt") {
       it.ltRemote
     }
   }
@@ -65,7 +77,8 @@ class LanguageToolBundleInfoTest : BundleInfoTestCase() {
   private fun downloadLanguages() {
     for (lang in Lang.entries) {
       if (lang.ltRemote != null && lang.jLanguage == null) {
-        assertTrue("Cannot download the language pack of ${lang.displayName}", GrazieRemote.downloadWithoutLicenseCheck(lang))
+        val downloaded = timeoutRunBlocking(timeout = 5.minutes, context = Dispatchers.EDT) { GrazieRemote.downloadWithoutLicenseCheck(lang) }
+        assertTrue(downloaded, "Cannot download the language pack of ${lang.displayName}")
       }
     }
     enableAvailableLanguages()

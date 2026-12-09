@@ -15,36 +15,50 @@
  */
 package com.intellij.grazie.spellchecker.inspector;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.registry.RegistryValue;
 import com.intellij.spellchecker.SpellCheckerManager;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class SuggestionTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class SuggestionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
 
   public static final String TYPPPO = "Typppo";
 
+  @Test
   public void testSuggestions() { doTest("upgade", "upgrade"); }
 
+  @Test
   public void testFirstLetterUppercaseSuggestions() { doTest("Upgade", "Upgrade"); }
 
+  @Test
   public void testCamelCaseSuggestions() { doTest("TestUpgade", "TestUpgrade"); }
 
   private void doTest(String word, String expected) {
-    List<String> result = SpellCheckerManager.getInstance(myFixture.getProject()).getSuggestions(word);
+    List<String> result = SpellCheckerManager.getInstance(projectFixture.get()).getSuggestions(word);
     assertEquals(expected, result.get(0));
   }
 
+  @Test
   public void testMaxSuggestions() {
-    final SpellCheckerManager manager = SpellCheckerManager.getInstance(myFixture.getProject());
+    final SpellCheckerManager manager = SpellCheckerManager.getInstance(projectFixture.get());
     int oldCorrectionsLimit = Registry.intValue("spellchecker.corrections.limit");
     assertTrue(manager.getSuggestions(TYPPPO).size() <= oldCorrectionsLimit);
   }
 
+  @Test
   public void testMaxSuggestions1() {
-    final SpellCheckerManager manager = SpellCheckerManager.getInstance(myFixture.getProject());
+    final SpellCheckerManager manager = SpellCheckerManager.getInstance(projectFixture.get());
     final RegistryValue registryValue = Registry.get("spellchecker.corrections.limit");
     final int oldCorrectionsLimit = registryValue.asInteger();
 
@@ -54,8 +68,9 @@ public class SuggestionTest extends BasePlatformTestCase {
     registryValue.setValue((oldCorrectionsLimit));
   }
 
+  @Test
   public void testMaxSuggestions0() {
-    final SpellCheckerManager manager = SpellCheckerManager.getInstance(myFixture.getProject());
+    final SpellCheckerManager manager = SpellCheckerManager.getInstance(projectFixture.get());
     final RegistryValue registryValue = Registry.get("spellchecker.corrections.limit");
     final int oldCorrectionsLimit = registryValue.asInteger();
     
@@ -65,8 +80,9 @@ public class SuggestionTest extends BasePlatformTestCase {
     registryValue.setValue(oldCorrectionsLimit);
   }
 
+  @Test
   public void testMaxSuggestions1000() {
-    final SpellCheckerManager manager = SpellCheckerManager.getInstance(myFixture.getProject());
+    final SpellCheckerManager manager = SpellCheckerManager.getInstance(projectFixture.get());
     final RegistryValue registryValue = Registry.get("spellchecker.corrections.limit");
     final int oldCorrectionsLimit = registryValue.asInteger();
     registryValue.setValue(1000);

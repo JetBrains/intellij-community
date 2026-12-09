@@ -23,6 +23,7 @@ import com.intellij.grazie.text.TextContent
 import com.intellij.grazie.text.TextExtractor
 import com.intellij.grazie.text.TextProblem
 import com.intellij.lang.ASTNode
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -32,44 +33,62 @@ import com.intellij.psi.PsiFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.MockProblemDescriptor
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.text.StringOperation
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.Locale
 
-class ReportingTest : BasePlatformTestCase() {
-
-  override fun setUp() {
-    super.setUp()
-    GrazieTestFixture.maskSaxParserFactory(testRootDisposable)
+@TestApplication
+class ReportingTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
   }
 
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp() {
+    GrazieTestFixture.maskSaxParserFactory(myFixture.testRootDisposable)
+  }
+
+  @Test
   fun `test local syntax checks articles and commas by default`() {
     myFixture.enableInspections(GrazieInspection(), GrazieInspection.Grammar())
     myFixture.configureByText("a.txt", "This is an mistake. If it does not rain tomorrow we will stay home.")
     val descriptions = myFixture.doHighlighting().mapNotNull { it.description }
-    assertContainsElements(descriptions, "Grazie.RuleEngine.En.Grammar.ARTICLE_FORM", "Grazie.RuleEngine.En.Punctuation.SUBORDINATION_COMMA")
+    assertThat(descriptions).contains("Grazie.RuleEngine.En.Grammar.ARTICLE_FORM", "Grazie.RuleEngine.En.Punctuation.SUBORDINATION_COMMA")
   }
 
+  @Test
   fun `test tooltip and description texts in inspection`() {
     val inspection = GrazieInspection()
     myFixture.enableInspections(inspection, GrazieInspection.Grammar())
     myFixture.configureByText("a.txt", "Hello there! You are best person!")
     val highlightings = myFixture.doHighlighting().filter { it.inspectionToolId == inspection.id }
-    val info = assertOneElement(highlightings)
+    val info = assertThat(highlightings).singleElement().actual()
     assertEquals(TextProblemSeverities.GRAMMAR_ERROR_ATTRIBUTES, info.type.attributesKey)
     val message = "A determiner may be missing."
     assertEquals(message, info.description)
-    assertTrue(info.toolTip, info.toolTip!!.matches(Regex(".*" + Regex.escape(message) + ".*Powered by LanguageTool.*")))
+    assertTrue(info.toolTip!!.matches(Regex(".*" + Regex.escape(message) + ".*Powered by LanguageTool.*")), info.toolTip)
   }
 
+  @Test
   fun `test tooltip and description texts in commit annotator`() {
     configureCommit(myFixture, "Hello there! You are best person!")
-    val info = assertOneElement(myFixture.doHighlighting().filter { it.description.contains("determiner") })
+    val info = assertThat(myFixture.doHighlighting().filter { it.description.contains("determiner") }).singleElement().actual()
     val message = "A determiner may be missing."
     assertEquals(message, info.description)
-    assertTrue(info.toolTip, info.toolTip!!.matches(Regex(".*" + Regex.escape(message) + ".*Powered by LanguageTool.*")))
+    assertTrue(info.toolTip!!.matches(Regex(".*" + Regex.escape(message) + ".*Powered by LanguageTool.*")), info.toolTip)
   }
 
+  @Test
   fun `test changed range highlighting`() {
     myFixture.enableInspections(GrazieInspection::class.java, GrazieInspection.Grammar::class.java)
     myFixture.configureByText("a.txt", "Hello there! You <GRAMMAR_ERROR>are <caret>best</GRAMMAR_ERROR> person!")
@@ -78,27 +97,31 @@ class ReportingTest : BasePlatformTestCase() {
     val editor = myFixture.editor
 
     val intention = myFixture.findSingleIntention("are the best")
-    val highlighted = assertOneElement((intention as CustomizableIntentionAction).getRangesToHighlight(editor, myFixture.file))
+    val highlighted = assertThat((intention as CustomizableIntentionAction).getRangesToHighlight(editor, myFixture.file)).singleElement().actual()
 
     val text = editor.document.text
     assertEquals(TextRange(text.indexOf("are"), text.indexOf(" person")), highlighted.rangeInFile)
   }
 
+  @Test
   fun `test quick fix presentation`() {
     myFixture.configureByText("a.txt", "Some text")
-    val problem = mockProblem(TextExtractor.findTextAt(myFixture.file, 0, TextContent.TextDomain.ALL)!!, TextRange(0, 1), listOf(
+    val text = runReadAction { TextExtractor.findTextAt(myFixture.file, 0, TextContent.TextDomain.ALL)!! }
+    val problem = mockProblem(text, TextRange(0, 1), listOf(
       " ", // should be visible
       "another suggestion", // plain normal suggestion
       "" // should not be rendered as an empty string
     ), emptyList())
     assertEquals(listOf("Fix 'this problem'", "' '", "another suggestion", "Remove"),
-                 GrazieReplaceTypoQuickFix.getReplacementFixes(problem, emptyList()).map { it.name })
+                 runReadAction { GrazieReplaceTypoQuickFix.getReplacementFixes(problem, emptyList()) }.map { it.name })
   }
 
+  @Test
   fun `test batch quick fix presence`() {
     myFixture.configureByText("a.txt", "Some text")
     val range = TextRange(0, 1)
-    val problem = mockProblemWithSuggestions(TextExtractor.findTextAt(myFixture.file, 0, TextContent.TextDomain.ALL)!!, range, listOf(
+    val text = runReadAction { TextExtractor.findTextAt(myFixture.file, 0, TextContent.TextDomain.ALL)!! }
+    val problem = mockProblemWithSuggestions(text, range, listOf(
       object: TextProblem.Suggestion {
         override fun getChanges(): List<StringOperation> = listOf(StringOperation.replace(range, "x"))
         override fun getPresentableText() = "x"
@@ -109,18 +132,19 @@ class ReportingTest : BasePlatformTestCase() {
         override fun getPresentableText() = "y"
       }
     ), emptyList())
-    val fixes = GrazieReplaceTypoQuickFix.getReplacementFixes(problem, emptyList())
+    val fixes = runReadAction { GrazieReplaceTypoQuickFix.getReplacementFixes(problem, emptyList()) }
     assertEquals(listOf("Fix 'this problem'", "x", "y"), fixes.map { it.name })
 
     assertTrue((fixes[1] as CustomizableIntentionAction).isShowSubmenu)
     assertFalse((fixes[2] as CustomizableIntentionAction).isShowSubmenu)
 
-    val applyBatch = assertOneElement((fixes[1] as IntentionActionWithFixAllOption).options)
+    val applyBatch = assertThat((fixes[1] as IntentionActionWithFixAllOption).options).singleElement().actual()
     assertEquals(GrazieBundle.message("grazie.grammar.quickfix.apply.batch.text"), applyBatch.text)
 
-    assertEmpty((fixes[2] as IntentionActionWithFixAllOption).options)
+    assertThat((fixes[2] as IntentionActionWithFixAllOption).options).isEmpty()
   }
 
+  @Test
   fun `test quick fix sorting`() {
     myFixture.enableInspections(GrazieInspection(), GrazieInspection.Grammar())
 
@@ -141,17 +165,16 @@ class ReportingTest : BasePlatformTestCase() {
         return listOf(mockProblem(extracted, TextRange(0, 1), listOf("first", "second", "last"), fixes))
       }
     }
-    ExtensionTestUtil.maskExtensions(ExtensionPointName("com.intellij.grazie.textChecker"), listOf(testChecker), testRootDisposable)
+    ExtensionTestUtil.maskExtensions(ExtensionPointName("com.intellij.grazie.textChecker"), listOf(testChecker), myFixture.testRootDisposable)
 
     ExtensionTestUtil.maskExtensions(
       IntentionManagerImpl.EP_INTENTION_ACTIONS, listOf(intentionBean<MockIntention>(), intentionBean<MockIntentionAndFix>()),
-      testRootDisposable
+      myFixture.testRootDisposable
     )
 
     myFixture.configureByText("a.txt", "Some text")
     myFixture.doHighlighting()
-    assertOrderedEquals(
-      myFixture.availableIntentions.map { it.text }.filter { !isAuxiliaryIntention(it) },
+    assertThat(myFixture.availableIntentions.map { it.text }.filter { !isAuxiliaryIntention(it) }).containsExactly(
       "this problem",
       "first", "second", "last", // first suggestions go in the specified order
       "z fix", "a fix", // then custom fixes, in the specified order
@@ -163,16 +186,17 @@ class ReportingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test YouTrack report action does not retain psi elements`() {
     myFixture.configureByText("a.txt", "mispelled")
     val range = TextRange(0, 9)
-    val text = TextExtractor.findTextAt(myFixture.file, 0, TextContent.TextDomain.ALL)!!
+    val text = runReadAction { TextExtractor.findTextAt(myFixture.file, 0, TextContent.TextDomain.ALL)!! }
     val problem = TypoProblem(text, range, "mispelled", false) { setOf("misspelled") }
 
-    val descriptor = MockProblemDescriptor(myFixture.file, "", ProblemHighlightType.GENERIC_ERROR_OR_WARNING)
-    val action = assertOneElement(CheckerRunner.toFixes(problem, descriptor).filter {
+    val descriptor = runReadAction { MockProblemDescriptor(myFixture.file, "", ProblemHighlightType.GENERIC_ERROR_OR_WARNING) }
+    val action = assertThat(runReadAction { CheckerRunner.toFixes(problem, descriptor) }.filter {
       it.familyName == GrazieBundle.message("grazie.report.bug.action.name")
-    })
+    }).singleElement().actual()
     LeakHunter.checkLeak(action, ASTNode::class.java)
   }
 

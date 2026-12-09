@@ -14,16 +14,30 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.openapi.util.Computable
 import com.intellij.openapi.util.TextRange
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.application
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-class CheckerRunnerTest: BasePlatformTestCase() {
+@TestApplication
+class CheckerRunnerTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @Test
   fun `test sync cancellability`() {
     val indicator = ProgressIndicatorBase()
     val checker = object: TextChecker() {
@@ -45,12 +59,14 @@ class CheckerRunnerTest: BasePlatformTestCase() {
     ProgressManager.getInstance().runProcess(
       {
         assertThrows(ProcessCanceledException::class.java) {
-          CheckerRunner(someContent()).run()
+          val content = someContent()
+          runReadAction { CheckerRunner(content).run() }
         }
       }, indicator)
   }
 
 
+  @Test
   fun `test cancellability in problem processing`() {
     // Create a single line huge text without spaces, so we can really make those regexes work
     val text = makeHugeSingleLineText()
@@ -112,19 +128,19 @@ class CheckerRunnerTest: BasePlatformTestCase() {
       append(".\n")
     }
     val file = myFixture.configureByText("huge-file.txt", content)
-    return TextExtractor.findTextAt(file, 0, TextContent.TextDomain.ALL)!!
+    return runReadAction { TextExtractor.findTextAt(file, 0, TextContent.TextDomain.ALL)!! }
   }
 
   private fun someContent(): TextContent {
     val file = myFixture.configureByText("a.txt", "This is some context")
-    return TextExtractor.findTextAt(file, 0, TextContent.TextDomain.ALL)!!
+    return runReadAction { TextExtractor.findTextAt(file, 0, TextContent.TextDomain.ALL)!! }
   }
 
   private fun maskChecker(checker: TextChecker) {
     ExtensionTestUtil.maskExtensions(
       ExtensionPointName("com.intellij.grazie.textChecker"),
       listOf(checker),
-      testRootDisposable
+      myFixture.testRootDisposable
     )
   }
 }
