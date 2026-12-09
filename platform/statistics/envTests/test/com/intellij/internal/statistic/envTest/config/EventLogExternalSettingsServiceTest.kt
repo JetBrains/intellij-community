@@ -3,12 +3,21 @@ package com.intellij.internal.statistic.envTest.config
 
 import com.intellij.internal.statistic.config.EventLogOptions.MACHINE_ID_SALT
 import com.intellij.internal.statistic.config.EventLogOptions.MACHINE_ID_SALT_REVISION
-import com.intellij.internal.statistic.envTest.StatisticsServiceBaseTest
+import com.intellij.internal.statistic.envTest.apacheContainerFixture
 import com.intellij.internal.statistic.envTest.upload.TestEventLogUploadSettingsClient
 import com.intellij.internal.statistic.eventLog.connection.EventLogSettingsClient
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.concurrent.TimeUnit
 
-internal class EventLogExternalSettingsServiceTest: StatisticsServiceBaseTest() {
+@TestApplication
+internal class EventLogExternalSettingsServiceTest {
+  private val container by apacheContainerFixture()
+
+  @Test
   fun `test load and cache external settings`() {
     val settingsClient = configureDynamicConfig(TimeUnit.HOURS.toMillis(1))
 
@@ -19,6 +28,7 @@ internal class EventLogExternalSettingsServiceTest: StatisticsServiceBaseTest() 
     assertMetadata(settingsClient.provideMetadataProductUrl(), metadataProductUrl)
   }
 
+  @Test
   fun `test cached external settings are invalidated`() {
     val settingsClient = configureDynamicConfig(10)
 
@@ -29,6 +39,7 @@ internal class EventLogExternalSettingsServiceTest: StatisticsServiceBaseTest() 
     assertNewMetadata(settingsClient.provideMetadataProductUrl(), metadataProductUrl)
   }
 
+  @Test
   fun `test load options from external settings`() {
     val settingsClient = configureDynamicConfig(TimeUnit.HOURS.toMillis(1))
 
@@ -38,6 +49,7 @@ internal class EventLogExternalSettingsServiceTest: StatisticsServiceBaseTest() 
     assertEquals(options["groupAlertThreshold"], "4000")
   }
 
+  @Test
   fun `test load salt and id revisions from external settings`() {
     val settingsClient = configureDynamicConfig(TimeUnit.HOURS.toMillis(1))
 
@@ -51,35 +63,35 @@ internal class EventLogExternalSettingsServiceTest: StatisticsServiceBaseTest() 
   }
 
   private fun loadMetadata(metadata: String?): String {
-    assertNotNull("Cannot retrieve metadata url", metadata)
+    assertNotNull(metadata, "Cannot retrieve metadata url")
     return metadata!!
   }
 
   private fun assertNewMetadata(metadata: String?, previous: String?): String {
-    assertNotNull("Cannot retrieve metadata url", metadata)
+    assertNotNull(metadata, "Cannot retrieve metadata url")
     previous?.let {
       val newMetadata = parseMetadata(metadata)
       val oldMetadata = parseMetadata(previous)
-      assertTrue("Metadata did not change: $it", newMetadata != oldMetadata)
+      assertTrue(newMetadata != oldMetadata, "Metadata did not change: $it")
     }
     return metadata!!
   }
 
   private fun assertMetadata(metadata: String?, previous: String?) {
-    assertNotNull("Cannot retrieve metadata url", metadata)
+    assertNotNull(metadata, "Cannot retrieve metadata url")
     previous?.let {
       val newMetadata = parseMetadata(metadata)
       val oldMetadata = parseMetadata(previous)
-      assertEquals("Metadata changed but should stay the same", oldMetadata, newMetadata)
+      assertEquals(oldMetadata, newMetadata, "Metadata changed but should stay the same")
     }
   }
 
   private fun parseMetadata(metadataUrl: String?): String {
-    assertTrue("Wrong format of the metadata url: $metadataUrl", metadataUrl!!.contains("metadata/"))
+    assertTrue(metadataUrl!!.contains("metadata/"), "Wrong format of the metadata url: $metadataUrl")
 
     val start = metadataUrl.indexOf("metadata/") + "metadata/".length
     val end = metadataUrl.lastIndexOf("/")
-    assertTrue("Wrong format of the metadata url: $metadataUrl", end >= 0 && start >= 0 && end > start)
+    assertTrue(end >= 0 && start >= 0 && end > start, "Wrong format of the metadata url: $metadataUrl")
     return metadataUrl.substring(start, end)
   }
 }

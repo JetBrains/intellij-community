@@ -14,9 +14,16 @@ public final class ApacheContainer extends GenericContainer<ApacheContainer> {
   private static final int DEFAULT_PORT = 80;
   private static final String REMOTE_ROOT = "/var/www/html";
 
+  private final String myLocalPath;
+
   ApacheContainer(@NotNull String localPath) {
     super("php:7.1-apache");
+    myLocalPath = localPath;
     addFileSystemBind(localPath, REMOTE_ROOT, BindMode.READ_ONLY);
+  }
+
+  public @NotNull String getLocalPath() {
+    return myLocalPath;
   }
 
   @Override

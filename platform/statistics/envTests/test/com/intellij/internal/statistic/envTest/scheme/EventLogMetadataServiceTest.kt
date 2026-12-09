@@ -1,7 +1,7 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.internal.statistic.envTest.scheme
 
-import com.intellij.internal.statistic.envTest.StatisticsServiceBaseTest
+import com.intellij.internal.statistic.envTest.apacheContainerFixture
 import com.intellij.internal.statistic.eventLog.EventLogBuild
 import com.intellij.internal.statistic.eventLog.EventLogBuild.EVENT_LOG_BUILD_PRODUCER
 import com.intellij.internal.statistic.eventLog.connection.metadata.EventGroupFilterRules
@@ -11,10 +11,19 @@ import com.intellij.internal.statistic.eventLog.connection.metadata.EventGroupsF
 import com.intellij.internal.statistic.eventLog.connection.metadata.EventLogMetadataLoadException
 import com.intellij.internal.statistic.eventLog.connection.metadata.EventLogMetadataUtils
 import com.intellij.internal.statistic.eventLog.connection.metadata.StatsBasicConnectionSettings
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 private val SETTINGS = StatsBasicConnectionSettings("Test IntelliJ")
-internal class EventLogMetadataServiceTest : StatisticsServiceBaseTest() {
 
+@TestApplication
+internal class EventLogMetadataServiceTest {
+  private val container by apacheContainerFixture()
+
+  @Test
   fun `test load metadata succeed`() {
     val metadataUrl = getMetadataUrl("IC.json")
     val content = EventLogMetadataUtils.loadMetadataFromServer(metadataUrl, SETTINGS)
@@ -22,6 +31,7 @@ internal class EventLogMetadataServiceTest : StatisticsServiceBaseTest() {
     assertTrue(content.isNotEmpty())
   }
 
+  @Test
   fun `test load metadata fail because product code does not exists`() {
     var exception: Exception? = null
     try {
@@ -35,12 +45,14 @@ internal class EventLogMetadataServiceTest : StatisticsServiceBaseTest() {
     assertTrue(exception is EventLogMetadataLoadException)
   }
 
+  @Test
   fun `test get last modified metadata`() {
     val metadataUrl = getMetadataUrl()
     val lastModified = EventLogMetadataUtils.lastModifiedMetadata(metadataUrl, SETTINGS)
     assertEquals(1589968216000, lastModified)
   }
 
+  @Test
   fun `test load and parse metadata`() {
     val expected: MutableMap<String?, EventGroupFilterRules<EventLogBuild>> = hashMapOf(
       "test.group" to EventGroupFilterRules(emptyList(), listOf(VersionRange.create("3", null))),
@@ -52,6 +64,7 @@ internal class EventLogMetadataServiceTest : StatisticsServiceBaseTest() {
     assertEquals(EventGroupsFilterRules.create(expected, EVENT_LOG_BUILD_PRODUCER), actual)
   }
 
+  @Test
   fun `test failed loading and parsing metadata because url is unreachable`() {
     val metadataUrl = getMetadataUrl("AB.json")
     val actual = EventLogMetadataUtils.loadAndParseGroupsFilterRules(metadataUrl, SETTINGS)
@@ -59,6 +72,7 @@ internal class EventLogMetadataServiceTest : StatisticsServiceBaseTest() {
     assertTrue(actual.isEmpty)
   }
 
+  @Test
   fun `test failed loading and parsing metadata because its invalid`() {
     val metadataUrl = getMetadataUrl("invalid-metadata.json")
     val actual = EventLogMetadataUtils.loadAndParseGroupsFilterRules(metadataUrl, SETTINGS)
