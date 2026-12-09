@@ -5,9 +5,11 @@ import com.intellij.configurationStore.BundledSchemeEP
 import com.intellij.configurationStore.schemeManager.SchemeManagerFactoryBase
 import com.intellij.ide.plugins.DynamicPluginListener
 import com.intellij.ide.ui.UIThemeProvider
+import com.intellij.ide.ui.laf.LafDynamicPluginManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ex.ApplicationEx
+import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.ex.DefaultColorSchemesManager
@@ -151,6 +153,28 @@ internal class LafDynamicPluginManagerTest {
       }
     }
     assertThat(reloadCount.get()).isEqualTo(2)
+  }
+
+  @Test
+  fun `an updated theme plugin keeps the current theme when a later plugin of the batch is not updated`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val manager = service<LafDynamicPluginManager>()
+      val themePlugin = PluginId.getId("test.theme.plugin")
+      val removedPlugin = PluginId.getId("test.removed.plugin")
+
+      manager.beforePluginsUnloaded(currentThemeId = "current.theme")
+      manager.beforePluginUnload(themePlugin, isUpdate = true)
+      manager.beforePluginUnload(removedPlugin, isUpdate = false)
+      try {
+        assertThat(manager.selectsAddedTheme(themePlugin, "plugin.theme")).isFalse()
+        assertThat(manager.selectsAddedTheme(themePlugin, "current.theme")).isTrue()
+        assertThat(manager.selectsAddedTheme(PluginId.getId("test.new.plugin"), "new.theme")).isTrue()
+      }
+      finally {
+        manager.pluginsLoaded()
+      }
+      assertThat(manager.selectsAddedTheme(themePlugin, "plugin.theme")).isTrue()
+    }
   }
 }
 
