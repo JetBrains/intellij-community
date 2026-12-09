@@ -7,10 +7,12 @@ import com.intellij.collaboration.ui.codereview.diff.model.AsyncDiffViewModel
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.diff.requests.DiffRequest
+import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.platform.util.coroutines.childScope
 import git4idea.changes.GitTextFilePatchWithHistory
+import git4idea.changes.getDiffComputer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -52,14 +54,18 @@ internal class GitLabMergeRequestDiffChangeViewModelImpl(
   override val diffData: GitTextFilePatchWithHistory? = allChanges.patchesByChange[change]
 
   override val request: StateFlow<ComputedResult<DiffRequest>?> = computationStateFlow(reloadRequests.consumeAsFlow().withInitial(Unit)) {
-    val patchWithHunks = diffData?.takeIf { it.patch.hunks.isNotEmpty() }
-    localRepository.loadDiffRequest(change, patchWithHunks).apply {
+    localRepository.loadDiffRequest(change).apply {
       putUserData(RefComparisonChange.KEY, change)
 
-      if (diffData != null && diffData.patch.hunks.isEmpty()) {
-        // a file whose empty diff is correct carries no reason, so it shows no warning
-        allChanges.getEmptyPatchReason(change)?.let {
-          putUserData(GitLabMergeRequestDiffChangeViewModel.EMPTY_PATCH_KEY, it)
+      if (diffData != null) {
+        if (diffData.patch.hunks.isNotEmpty()) {
+          putUserData(DiffUserDataKeysEx.CUSTOM_DIFF_COMPUTER, diffData.getDiffComputer())
+        }
+        else {
+          // a file whose empty diff is correct carries no reason, so it shows no warning
+          allChanges.getEmptyPatchReason(change)?.let {
+            putUserData(GitLabMergeRequestDiffChangeViewModel.EMPTY_PATCH_KEY, it)
+          }
         }
       }
     }

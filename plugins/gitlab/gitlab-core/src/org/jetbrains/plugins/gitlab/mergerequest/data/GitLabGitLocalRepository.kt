@@ -7,7 +7,6 @@ import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.collaboration.util.map
 import com.intellij.diff.requests.DiffRequest
-import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.dvcs.repo.Repository
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.openapi.progress.EmptyProgressIndicator
@@ -31,9 +30,7 @@ import git4idea.GitRemoteBranch
 import git4idea.GitRevisionNumber
 import git4idea.GitStandardLocalBranch
 import git4idea.GitStandardRemoteBranch
-import git4idea.changes.GitTextFilePatchWithHistory
 import git4idea.changes.createVcsChange
-import git4idea.changes.getDiffComputer
 import git4idea.config.GitSharedSettings
 import git4idea.history.GitLogUtil
 import git4idea.push.GitPushTarget
@@ -218,15 +215,11 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     StringUtil.convertLineSeparators(content)
   }
 
-  override suspend fun loadDiffRequest(change: RefComparisonChange, patch: GitTextFilePatchWithHistory?): DiffRequest {
+  override suspend fun loadDiffRequest(change: RefComparisonChange): DiffRequest {
     val changeDiffProducer = ChangeDiffRequestProducer.create(repository.project, change.createVcsChange(repository.project))
                              ?: error("Could not create diff producer from $change")
     return coroutineToIndicator {
       changeDiffProducer.process(UserDataHolderBase(), ProgressManager.getInstance().progressIndicator ?: EmptyProgressIndicator())
-    }.apply {
-      if (patch != null) {
-        putUserData(DiffUserDataKeysEx.CUSTOM_DIFF_COMPUTER, patch.getDiffComputer())
-      }
     }
   }
 

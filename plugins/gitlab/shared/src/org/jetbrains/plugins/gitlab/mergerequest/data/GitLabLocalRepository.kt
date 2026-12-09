@@ -14,7 +14,6 @@ import com.intellij.vcs.log.Hash
 import git4idea.GitBranch
 import git4idea.GitRemoteBranch
 import git4idea.GitStandardLocalBranch
-import git4idea.changes.GitTextFilePatchWithHistory
 import git4idea.repo.GitRemote
 import git4idea.remote.hosting.HostedGitRepositoryRemote
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
@@ -218,10 +217,9 @@ interface GitLabLocalRepository {
 
   /**
    * Loads the diff request of [change] with the file contents before and after the change.
-   * When [patch] is not `null`, the request computes the changed lines from the hunks of [patch].
    * It reads the contents with git.
    */
-  suspend fun loadDiffRequest(change: RefComparisonChange, patch: GitTextFilePatchWithHistory?): DiffRequest
+  suspend fun loadDiffRequest(change: RefComparisonChange): DiffRequest
 
   /**
    * Whether the project is a linked git worktree. The user can delete this worktree after a review submit.
