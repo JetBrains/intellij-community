@@ -112,10 +112,6 @@ internal class IdeUpdateToolbarWidget :
     val update = UpdateSettingsEntryPointActionProvider.getPlatformUpdateInfo()
                  ?: UpdateSettingsEntryPointActionProvider.reloadPlatformUpdateInfo(project)
                  ?: return
-    if (update.newBuild.distribution != null) {
-      UpdateChecker.updateAndShowResult(project)
-      return
-    }
 
     val factory = JBPopupFactory.getInstance()
     val group = ActionManager.getInstance().getAction("IdeUpdateToolbarWidget.Popup") as ActionGroup
@@ -160,7 +156,7 @@ private class DownloadUpdateRenderer(
     val title = step.getTextFor(value)
     val enabledItem = step.isSelectable(value)
     lateinit var titleLabel: JLabel
-    lateinit var versionsLabel: JLabel
+    var versionsLabel: JLabel? = null
 
     val content = panel {
       customizeSpacingConfiguration(EmptySpacingConfiguration()) {
@@ -177,11 +173,13 @@ private class DownloadUpdateRenderer(
                 }
                 .component
             }
-            row {
-              versionsLabel = label(IdeBundle.message("update.toolbar.widget.download.versions",
-                                                      ApplicationInfo.getInstance().fullVersion, update.newBuild.version))
-                .applyToComponent { foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND }
-                .component
+            if (update.newBuild.distribution == null) {
+              row {
+                versionsLabel = label(IdeBundle.message("update.toolbar.widget.download.versions",
+                                                        ApplicationInfo.getInstance().fullVersion, update.newBuild.version))
+                  .applyToComponent { foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND }
+                  .component
+              }
             }
           }
         }.enabled(enabledItem)
@@ -237,12 +235,16 @@ internal class DownloadUpdateAction : UpdatePopupAction() {
     val updateMode = getUpdateMode(update, null)
 
     e.presentation.text = (updateMode ?: UpdateMode.PATCH).actionText()
-    e.presentation.isEnabled = updateMode != null && !PlatformUpdateDialog.isPatchWriteProtected(update)
+    // the migration runs the update check, so it needs no patch and no download button
+    e.presentation.isEnabled = update.newBuild.distribution != null ||
+                               updateMode != null && !PlatformUpdateDialog.isPatchWriteProtected(update)
   }
 
   override fun actionPerformed(e: AnActionEvent, update: PlatformUpdates.Loaded) {
     val downloadUrl = update.newBuild.downloadUrl
     when {
+      update.newBuild.distribution != null -> UpdateChecker.updateAndShowResult(e.project)
+
       UpdateSettingsEntryPointActionProvider.hasIncompatiblePlugins() ->
         UpdateSettingsEntryPointActionProvider.showPlatformUpdateDialog(e.project, update)
 
