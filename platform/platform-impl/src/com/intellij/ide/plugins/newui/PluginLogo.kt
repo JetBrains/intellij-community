@@ -3,6 +3,7 @@
 
 package com.intellij.ide.plugins.newui
 
+import com.github.benmanes.caffeine.cache.Caffeine
 import com.intellij.icons.AllIcons
 import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.ide.plugins.IdeaPluginDescriptorImpl
@@ -24,7 +25,6 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.ui.JBColor
 import com.intellij.ui.icons.CachedImageIcon
 import com.intellij.ui.svg.loadWithSizes
-import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.io.HttpRequests
 import com.intellij.util.io.URLUtil
 import com.intellij.util.io.sanitizeFileName
@@ -45,13 +45,18 @@ import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.NotDirectoryException
 import java.nio.file.Path
+import java.time.Duration
 import java.util.zip.ZipFile
 import javax.swing.Icon
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.TimeSource
 import com.intellij.util.lang.ZipFile as IntelliJZipFile
 
-private val iconCache = CollectionFactory.createConcurrentWeakValueMap<String, Pair<PluginLogoIconProvider?, PluginLogoIconProvider?>>()
+private val iconCache = Caffeine.newBuilder()
+  .maximumSize(256)
+  .expireAfterWrite(Duration.ofMinutes(30))
+  .build<String, Pair<PluginLogoIconProvider?, PluginLogoIconProvider?>>()
+  .asMap()
 private val MISSING: Pair<PluginLogoIconProvider?, PluginLogoIconProvider?> = Pair(null, null)
 
 private const val CACHE_DIR = "imageCache"
@@ -202,7 +207,7 @@ private fun loadPluginIconsFromUrl(idPlugin: String, lazyIcon: LazyPluginLogoIco
   }
   catch (e: Exception) {
     LOG.debug(e)
-    putMissingIcon(idPlugin)
+    putMissingIcon(idPlugin, lazyIcon)
     return
   }
 
@@ -227,7 +232,7 @@ private fun loadPluginIconsFromExploded(paths: Collection<Path>, idPlugin: Strin
     }
   }
 
-  putMissingIcon(idPlugin = idPlugin)
+  putMissingIcon(idPlugin, lazyIcon)
 }
 
 private fun loadPluginIconsFromFile(path: Path, idPlugin: String, lazyIcon: LazyPluginLogoIcon) {
@@ -258,7 +263,7 @@ private fun loadPluginIconsFromFile(path: Path, idPlugin: String, lazyIcon: Lazy
     }
 
     if (files.isNullOrEmpty()) {
-      putMissingIcon(idPlugin = idPlugin)
+      putMissingIcon(idPlugin, lazyIcon)
       return
     }
 
@@ -276,7 +281,7 @@ private fun loadPluginIconsFromFile(path: Path, idPlugin: String, lazyIcon: Lazy
     return
   }
 
-  putMissingIcon(idPlugin = idPlugin)
+  putMissingIcon(idPlugin, lazyIcon)
 }
 
 private fun tryLoadDirIcons(idPlugin: String, lazyIcon: LazyPluginLogoIcon, path: Path): Boolean {
@@ -332,39 +337,35 @@ private fun downloadOrCheckUpdateFile(idPlugin: String, file: Path, theme: Strin
 
 private fun getOrLoadIcon(descriptor: IdeaPluginDescriptor): Pair<PluginLogoIconProvider?, PluginLogoIconProvider?>? {
   val idPlugin = getIdForKey(descriptor)
-  val icons = iconCache.get(idPlugin)
-  if (icons != null) {
-    return if (icons.first == null && icons.second == null) null else icons
+  val icons = iconCache.computeIfAbsent(idPlugin) {
+    val lazyIcon = LazyPluginLogoIcon(PluginLogo.getDefault())
+    val info = PluginLogoLoadRequest(idPlugin, descriptor, lazyIcon)
+    val pluginLogoLoader = service<PluginLogoLoader>()
+    val prepareToLoad = pluginLogoLoader.prepareToLoad
+    if (prepareToLoad == null) {
+      pluginLogoLoader.schedulePluginIconLoading(listOf(info))
+    }
+    else {
+      prepareToLoad.add(info)
+    }
+    lazyIcon to lazyIcon
   }
-
-  val lazyIcon = LazyPluginLogoIcon(PluginLogo.getDefault())
-  val lazyIcons = lazyIcon to lazyIcon
-  iconCache.put(idPlugin, lazyIcons)
-  val info = descriptor to lazyIcon
-  val pluginLogoLoader = service<PluginLogoLoader>()
-  val prepareToLoad = pluginLogoLoader.prepareToLoad
-  if (prepareToLoad == null) {
-    pluginLogoLoader.schedulePluginIconLoading(listOf(info))
-  }
-  else {
-    prepareToLoad.add(info)
-  }
-  return lazyIcons
+  return icons.takeUnless { it === MISSING }
 }
 
 private fun putIcon(idPlugin: String, lazyIcon: LazyPluginLogoIcon, light: PluginLogoIconProvider?, dark: PluginLogoIconProvider?) {
   if (light == null && dark == null) {
-    iconCache.put(idPlugin, Pair(PluginLogo.getDefault(), PluginLogo.getDefault()))
+    putMissingIcon(idPlugin, lazyIcon)
     return
   }
 
   val icons = Pair(light ?: dark!!, dark ?: light)
-  iconCache.put(idPlugin, icons)
+  iconCache.replace(idPlugin, lazyIcon to lazyIcon, icons)
   lazyIcon.setLogoIcon((if (JBColor.isBright()) icons.first else icons.second)!!)
 }
 
-private fun putMissingIcon(idPlugin: String) {
-  iconCache.put(idPlugin, MISSING)
+private fun putMissingIcon(idPlugin: String, lazyIcon: LazyPluginLogoIcon) {
+  iconCache.replace(idPlugin, lazyIcon to lazyIcon, MISSING)
 }
 
 private fun tryLoadIcon(iconFile: Path): PluginLogoIconProvider? {
@@ -384,10 +385,12 @@ private fun tryLoadIcon(iconFile: Path): PluginLogoIconProvider? {
   return null
 }
 
+private class PluginLogoLoadRequest(val key: String, val descriptor: IdeaPluginDescriptor, val icon: LazyPluginLogoIcon)
+
 @Service(Service.Level.APP)
 private class PluginLogoLoader(private val coroutineScope: CoroutineScope) {
   @JvmField
-  var prepareToLoad: MutableList<Pair<IdeaPluginDescriptor, LazyPluginLogoIcon>>? = null
+  var prepareToLoad: MutableList<PluginLogoLoadRequest>? = null
   private val dispatcher = Dispatchers.IO.limitedParallelism(4)
   private val tracker = PluginManagerUiTracker()
 
@@ -403,7 +406,7 @@ private class PluginLogoLoader(private val coroutineScope: CoroutineScope) {
     schedulePluginIconLoading(descriptors!!)
   }
 
-  fun schedulePluginIconLoading(loadInfo: List<Pair<IdeaPluginDescriptor, LazyPluginLogoIcon>>) {
+  fun schedulePluginIconLoading(loadInfo: List<PluginLogoLoadRequest>) {
     val app = ApplicationManager.getApplication()
     if (app.isHeadlessEnvironment) {
       return
@@ -413,17 +416,16 @@ private class PluginLogoLoader(private val coroutineScope: CoroutineScope) {
       for (info in loadInfo) {
         launch {
           val loadStart = TimeSource.Monotonic.markNow()
-          val idPlugin = getIdForKey(descriptor = info.first)
-          val path = info.first.pluginPath
+          val path = info.descriptor.pluginPath
           if (path == null) {
-            loadPluginIconsFromUrl(idPlugin = idPlugin, lazyIcon = info.second, coroutineContext = coroutineContext)
+            loadPluginIconsFromUrl(idPlugin = info.key, lazyIcon = info.icon, coroutineContext = coroutineContext)
           }
           else if (AppMode.isRunningFromDevBuild()) {
-            val descriptor = info.first as? IdeaPluginDescriptorImpl
-            loadPluginIconsFromExploded(paths = descriptor?.ownClassPath ?: listOf(path), idPlugin = idPlugin, lazyIcon = info.second)
+            val descriptor = info.descriptor as? IdeaPluginDescriptorImpl
+            loadPluginIconsFromExploded(paths = descriptor?.ownClassPath ?: listOf(path), idPlugin = info.key, lazyIcon = info.icon)
           }
           else {
-            loadPluginIconsFromFile(path = path, idPlugin = idPlugin, lazyIcon = info.second)
+            loadPluginIconsFromFile(path = path, idPlugin = info.key, lazyIcon = info.icon)
           }
           // path == null means the icon is downloaded from the marketplace, otherwise it is read from local plugin files
           tracker.measure(
