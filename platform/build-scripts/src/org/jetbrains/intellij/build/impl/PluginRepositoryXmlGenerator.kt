@@ -8,28 +8,43 @@ import com.intellij.openapi.util.text.NaturalComparator
 import com.intellij.util.xml.dom.readXmlAsModel
 import com.intellij.xml.util.XmlStringUtil
 import org.jetbrains.annotations.VisibleForTesting
+import org.jetbrains.intellij.build.productLayout.PluginBundleSpec
+import tools.jackson.jr.ob.JSON
+import java.io.BufferedWriter
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
 import java.util.TreeMap
 import kotlin.io.path.createDirectories
 
 /**
  * @param buildNumber build number to use in place of since-build/until-build for plugins which do not specify these constraints
  */
-internal fun generatePluginRepositoryMetaFile(pluginSpecs: List<PluginRepositorySpec>, targetDir: Path, buildNumber: String): Path {
+internal fun generatePluginRepositoryMetaFile(
+  pluginSpecs: List<PluginRepositorySpec>,
+  targetDir: Path,
+  buildNumber: String,
+  bundleSpecs: List<PluginBundleSpec> = emptyList(),
+): Path {
   val categories = TreeMap<String, MutableList<Plugin>>()
   for (spec in pluginSpecs) {
     val p = readPlugin(pluginZip = spec.pluginZip, pluginXml = spec.pluginXml, buildNumber = buildNumber, targetDirectory = targetDir)
     categories.computeIfAbsent(p.category) { mutableListOf() }.add(p)
   }
-  Files.createDirectories(targetDir)
+  val bundleIds = HashSet<String>()
+  for (bundle in bundleSpecs) {
+    require(bundleIds.add(bundle.id.lowercase())) { "Duplicate plugin bundle file for '${bundle.id}'" }
+  }
+  for (bundle in bundleSpecs) {
+    writeBundleDescriptor(targetDir, bundle, buildNumber)
+  }
   val result = targetDir.resolve("plugins.xml")
-  writePluginsXml(result, categories)
+  writePluginsXml(result, categories, bundleSpecs.sortedBy { it.id }, buildNumber)
   return result
 }
 
-private fun writePluginsXml(target: Path, categories: Map<String, List<Plugin>>) {
+private fun writePluginsXml(target: Path, categories: Map<String, List<Plugin>>, bundles: List<PluginBundleSpec>, buildNumber: String) {
   target.parent.createDirectories()
   Files.newBufferedWriter(target).use { out ->
     out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
@@ -53,9 +68,65 @@ private fun writePluginsXml(target: Path, categories: Map<String, List<Plugin>>)
       }
       out.write("  </category>\n")
     }
+    for (bundle in bundles) {
+      out.writeBundleRecord(bundle, buildNumber)
+    }
     out.write("</plugin-repository>\n")
   }
 }
+
+private fun writeBundleDescriptor(targetDir: Path, bundle: PluginBundleSpec, buildNumber: String) {
+  val descriptor = buildMap {
+    put("id", bundle.id)
+    put("name", bundle.name)
+    put("vendor", bundle.vendor)
+    put("description", bundle.description)
+    put("version", buildNumber)
+    put("since", buildNumber)
+    put("until", buildNumber)
+    put("included", bundle.included)
+    put("recommended", bundle.recommended)
+    bundle.iconSvg?.let {
+      put("icon", "data:image/svg+xml;base64,${Base64.getEncoder().encodeToString(Files.readAllBytes(it))}")
+    }
+    bundle.productCode?.let { put("productCode", it) }
+    bundle.replaces?.let { put("replaces", it) }
+  }
+  val file = targetDir.resolve(bundleDescriptorPath(bundle))
+  file.parent.createDirectories()
+  Files.writeString(file, JSON.std.asString(descriptor) + "\n")
+}
+
+private fun BufferedWriter.writeBundleRecord(bundle: PluginBundleSpec, buildNumber: String) {
+  val attributes = buildMap {
+    put("id", bundle.id)
+    put("name", bundle.name)
+    put("vendor", bundle.vendor)
+    put("version", buildNumber)
+    put("since-build", buildNumber)
+    put("until-build", buildNumber)
+    put("download-url", bundleDescriptorPath(bundle))
+    bundle.replaces?.let { put("replaces", it) }
+  }
+  write("  <bundle")
+  for ((name, value) in attributes) {
+    write(" $name=\"${escapeBundleAttribute(value)}\"")
+  }
+  write(">\n")
+  writeBundleMembers("included-plugin", bundle.included)
+  writeBundleMembers("recommended-plugin", bundle.recommended)
+  write("  </bundle>\n")
+}
+
+private fun BufferedWriter.writeBundleMembers(tag: String, pluginIds: List<String>) {
+  for (id in pluginIds) {
+    write("    <$tag id=\"${escapeBundleAttribute(id)}\"/>\n")
+  }
+}
+
+private fun escapeBundleAttribute(value: String): String = XmlStringUtil.escapeString(value, true, false)
+
+private fun bundleDescriptorPath(bundle: PluginBundleSpec): String = "bundles/${bundle.id}.json"
 
 private fun readPlugin(pluginZip: Path, pluginXml: ByteArray, buildNumber: String, targetDirectory: Path): Plugin {
   val plugin = try {
@@ -130,8 +201,13 @@ private fun getRelativeFileUrl(plugin: Plugin): String? {
 }
 
 @VisibleForTesting
-fun generatePluginRepositoryMetaFileForTests(pluginSpecs: List<PluginRepositorySpec>, targetDir: Path, buildNumber: String): Path {
-  return generatePluginRepositoryMetaFile(pluginSpecs, targetDir, buildNumber)
+fun generatePluginRepositoryMetaFileForTests(
+  pluginSpecs: List<PluginRepositorySpec>,
+  targetDir: Path,
+  buildNumber: String,
+  bundleSpecs: List<PluginBundleSpec> = emptyList(),
+): Path {
+  return generatePluginRepositoryMetaFile(pluginSpecs, targetDir, buildNumber, bundleSpecs)
 }
 
 

@@ -188,6 +188,10 @@ class ProductModulesLayout {
    */
   var pluginModulesToPublish: PersistentSet<String> = persistentSetOf()
 
+  /** Bundles to publish in the main custom repository index alongside the plugin archives. */
+  @ApiStatus.Internal
+  var pluginBundlesToPublish: Lazy<List<PluginBundleSpec>> = lazyOf(emptyList())
+
   /**
    * Whether the searchable options step also indexes the plugins that the product publishes and does not bundle.
    *

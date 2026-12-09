@@ -268,11 +268,18 @@ private fun buildNonBundledPlugins(
 /**
  * Writes `plugins.xml` of the custom plugin repository: one in [BuildContext.nonBundledPlugins] for every plugin of
  * [pluginSpecs], and one in [BuildContext.nonBundledPluginsToBePublished] for the plugins whose zip is in that directory.
+ * The main index also includes the product's plugin bundles.
  */
 internal fun writeCustomPluginRepositories(pluginSpecs: Collection<PluginRepositorySpec>, context: BuildContext) {
   val list = pluginSpecs.sortedBy { it.pluginZip }
-  if (list.isNotEmpty()) {
-    generatePluginRepositoryMetaFile(pluginSpecs = list, targetDir = context.nonBundledPlugins, buildNumber = context.buildNumber)
+  val bundles = context.productProperties.productLayout.pluginBundlesToPublish.value
+  if (list.isNotEmpty() || bundles.isNotEmpty()) {
+    generatePluginRepositoryMetaFile(
+      pluginSpecs = list,
+      targetDir = context.nonBundledPlugins,
+      buildNumber = context.buildNumber,
+      bundleSpecs = bundles,
+    )
   }
 
   val pluginsToBePublished = list.filter { it.pluginZip.startsWith(context.nonBundledPluginsToBePublished) }

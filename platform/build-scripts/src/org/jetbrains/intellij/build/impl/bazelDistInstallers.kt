@@ -69,6 +69,9 @@ private const val PLUGIN_INDEX_PROPERTY = "intellij.build.bazel.dist.plugin.inde
 /** The system property with the `$(rlocationpath)` of the layout of the published plugins, see [buildPublishedPlugins]. */
 private const val PUBLISHED_PLUGINS_PROPERTY = "intellij.build.bazel.dist.published.plugins"
 
+/** The system property with the `$(rlocationpath)` of the bundle manifest for the published plugins. */
+private const val PLUGIN_BUNDLES_PROPERTY = "intellij.build.bazel.dist.plugin.bundles"
+
 /** The system property with the `$(rlocationpath)` of the artifact directory of Bazel, see [publishBazelArtifacts]. */
 private const val ARTIFACTS_PROPERTY = "intellij.build.bazel.dist.artifacts"
 
@@ -111,6 +114,7 @@ class BazelDistInstallerInputs(
   @JvmField val pluginRoot: Path?,
   @JvmField val artifacts: Path? = null,
   @JvmField val publishedPlugins: Path? = null,
+  @JvmField val pluginBundles: Path? = null,
 )
 
 /**
@@ -177,6 +181,7 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
     pluginRoot = pluginIndex?.let { runfilesRepositoryRoot(file = it, rlocationPath = pluginIndexLocation) },
     artifacts = System.getProperty(ARTIFACTS_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) },
     publishedPlugins = publishedPlugins,
+    pluginBundles = System.getProperty(PLUGIN_BUNDLES_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) },
   )
 }
 
@@ -601,6 +606,7 @@ private fun runPluginRepository(
 ): PublishedPluginLayout {
   val buildNumber = Files.writeString(Files.createDirectories(out.parent).resolve("${out.fileName}.build-number.txt"), context.buildNumber)
   val manifest = out.resolveSibling("${out.fileName}.tsv")
+  val bundleArgs = inputs.pluginBundles?.let { listOf("--bundles=$it", "--bundle-assets=${context.paths.projectHome}") }.orEmpty()
   runProcess(
     args = listOf(
       inputs.distTool.toString(),
@@ -613,7 +619,7 @@ private fun runPluginRepository(
       "--keymaps=${context.paths.communityHomeDir.resolve("platform/platform-resources/src/keymaps")}",
       "--out=$out",
       "--manifest=$manifest",
-    ) + replacements.map { (zip, dir) -> "--replace=$zip=$dir" } + additions.map { (zip, dir) -> "--add=$zip=$dir" },
+    ) + bundleArgs + replacements.map { (zip, dir) -> "--replace=$zip=$dir" } + additions.map { (zip, dir) -> "--add=$zip=$dir" },
     inheritOut = true,
   )
   return PublishedPluginLayout(dir = out, zips = readPublishedPluginManifest(manifest))
