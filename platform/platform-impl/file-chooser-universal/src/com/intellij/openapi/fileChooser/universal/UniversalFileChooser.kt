@@ -106,6 +106,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -128,6 +129,7 @@ import java.awt.event.MouseEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Function
 import java.util.function.Predicate
 import java.util.function.Supplier
@@ -671,7 +673,7 @@ object UniversalFileChooser {
         override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
 
         override fun actionPerformed(e: AnActionEvent) {
-          getActiveFileView()?.fileTree?.updateTree()
+          refresh()
         }
       }
 
@@ -909,6 +911,19 @@ object UniversalFileChooser {
       return component.getUserData(FILE_VIEW_KEY)
     }
 
+    internal fun refresh() {
+      getActiveFileView()?.refresh()
+    }
+
+    /** Starts a normal load, for the tests. */
+    internal fun reload() {
+      getActiveFileView()?.loadRoots()
+    }
+
+    internal val finishedLoads: Int get() = getActiveFileView()?.finishedLoads ?: 0
+
+    internal val isMountPollActive: Boolean get() = getActiveFileView()?.isMountPollActive == true
+
     /** The running [updateOkEnabled] computation. Only the last one updates the OK button. */
     private var okEnabledJob: Job? = null
 
@@ -1136,6 +1151,23 @@ object UniversalFileChooser {
       private val contentPanel = JPanel(cardLayout)
       private val tree = Tree()
       private val defaultEmptyText: String = tree.emptyText.text
+
+      /** What the tree shows from the last successful load, without icons. Only the EDT reads and writes it. */
+      private var loadedSignature: List<RootSignature>? = null
+
+      /**
+       * Tells that a load with a loading card has not ended. A quiet load that replaces such a load runs as a normal load.
+       * The older callers of [loadRoots] run on any thread, so the flag is atomic.
+       */
+      private val normalLoadPending = AtomicBoolean(false)
+
+      /** The number of loads that ended in the EDT part, for the tests. */
+      @Volatile
+      internal var finishedLoads: Int = 0
+        private set
+
+      internal val isMountPollActive: Boolean get() = cacheUpdateJob?.isActive == true
+
       val mountStatusCache: MutableMap<String, MountStatus> = ConcurrentHashMap()
       private val presentationCache: MutableMap<String, UniversalFileChooserContributor.Presentation> = ConcurrentHashMap()
 
@@ -1280,16 +1312,18 @@ object UniversalFileChooser {
         topComponent = mainPanel
         topComponent.putUserData(FILE_VIEW_KEY, this)
 
-        loadRoots()
-        scope.launch {
+        scope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
           try {
-            contributor.rootChanges().collect { loadRoots() }
+            contributor.rootChanges().conflate().collect {
+              withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) { loadRoots(isQuiet = true) }
+            }
           }
           catch (e: Exception) {
             rethrowControlFlowException(e)
             LOG.warn("Failed to watch the root changes of ${contributor.tabTitle}", e)
           }
         }
+        loadRoots()
 
       }
 
@@ -1297,8 +1331,19 @@ object UniversalFileChooser {
         tree.emptyText.text = contributor.getNoEntriesText() ?: defaultEmptyText
       }
 
-      fun loadRoots() {
-        cardLayout.show(contentPanel, LOADING_CARD)
+      internal fun refresh() {
+        fileTree.updateTree()
+        loadRoots(isQuiet = true)
+      }
+
+      /**
+       * Loads the roots. A quiet load shows no loading card. It keeps the tree when the roots stay the same
+       * or when the load fails after an earlier success.
+       */
+      fun loadRoots(isQuiet: Boolean = false) {
+        val quiet = isQuiet && !normalLoadPending.get()
+        if (!quiet) normalLoadPending.set(true)
+        if (!quiet) cardLayout.show(contentPanel, LOADING_CARD)
         loadRootsJob?.cancel()
         val job = scope.launch(start = CoroutineStart.LAZY) {
           val loadJob = coroutineContext.job
@@ -1311,7 +1356,11 @@ object UniversalFileChooser {
               LOG.warn("Failed to load the roots of ${contributor.tabTitle}", e)
               withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
                 if (loadRootsJob !== loadJob) return@withContext
+                normalLoadPending.set(false)
+                finishedLoads++
+                if (quiet && loadedSignature != null) return@withContext
                 cacheUpdateJob?.cancel()
+                loadedSignature = null
                 showLoadingError(e)
                 rootsLoaded.complete(Unit)
               }
@@ -1330,13 +1379,22 @@ object UniversalFileChooser {
             }
             runOnEdt {
               if (loadRootsJob !== loadJob) return@runOnEdt
+              normalLoadPending.set(false)
+              finishedLoads++
+              updateEmptyText()
+              val signature = allRoots.map { rootSignature(it, presentations, mountStatuses) }
+              if (quiet && signature == loadedSignature) {
+                if (!isMountPollActive) startCacheUpdates()
+                cardLayout.show(contentPanel, TREE_CARD)
+                return@runOnEdt
+              }
+              loadedSignature = signature
               roots.clear()
               roots.addAll(realRoots.map { it.path!!.invariantSeparatorsPathString })
               presentationCache.clear()
               presentationCache.putAll(presentations)
               mountStatusCache.clear()
               mountStatusCache.putAll(mountStatuses)
-              updateEmptyText()
               fileTree.setRoots(allRoots)
               fileTree.updateTree()
               cardLayout.show(contentPanel, TREE_CARD)
@@ -1862,6 +1920,28 @@ object UniversalFileChooser {
     ApplicationManager.getApplication().invokeLater(runnable, ModalityState.any())
   }
 
+}
+
+/** What the tree shows for a root. It has no icon, so a new icon object does not count as a change. */
+private data class RootSignature(
+  val id: String,
+  val path: Path?,
+  val name: String,
+  val comment: String?,
+  val presentedName: String?,
+  val presentedComment: String?,
+  val mountStatus: MountStatus?,
+)
+
+private fun rootSignature(
+  root: UniversalFileChooserContributor.Root,
+  presentations: Map<String, UniversalFileChooserContributor.Presentation>,
+  mountStatuses: Map<String, MountStatus>,
+): RootSignature {
+  val key = root.path?.invariantSeparatorsPathString
+  val presentation = key?.let { presentations[it] }
+  return RootSignature(root.id, root.path, root.presentation.presentableName, root.presentation.comment,
+                       presentation?.presentableName, presentation?.comment, key?.let { mountStatuses[it] })
 }
 
 /**
