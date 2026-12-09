@@ -15,6 +15,8 @@ import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.EelMachineResolver
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
+import com.intellij.terminal.frontend.view.completion.PowerShellCompletionContributor
+import com.intellij.terminal.frontend.view.completion.TerminalCommandCompletionContext
 import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompletionFixture.Companion.doWithCompletionFixture
 import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompletionPopupTest.Companion.MAX_ITEMS_COUNT
 import com.intellij.terminal.tests.reworked.util.EchoingTerminalSession
@@ -27,6 +29,7 @@ import com.intellij.testFramework.utils.io.createFile
 import com.intellij.testFramework.utils.io.deleteRecursively
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.jetbrains.plugins.terminal.block.completion.TerminalCommandCompletionShowingMode
@@ -35,6 +38,7 @@ import org.jetbrains.plugins.terminal.block.completion.powershell.PowerShellComp
 import org.jetbrains.plugins.terminal.block.completion.powershell.PowerShellCompletionResultWithContext
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellCommandSpec
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellCompletionSuggestion
+import org.jetbrains.plugins.terminal.block.completion.spec.impl.TerminalCommandCompletionServices
 import org.jetbrains.plugins.terminal.block.reworked.TerminalCommandCompletion
 import org.jetbrains.plugins.terminal.block.util.TerminalDataContextUtils.isReworkedTerminalEditor
 import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
@@ -417,6 +421,51 @@ class TerminalCompletionPopupTest {
   fun `test PowerShell directory suggestion uses session Eel OS separator`() {
     assertPowerShellDirectorySeparator(EelOsFamily.Windows, expectedSeparator = "\\")
     assertPowerShellDirectorySeparator(EelOsFamily.Posix, expectedSeparator = "/")
+  }
+
+  @Test
+  fun `test PowerShell completion throws without TerminalCommandCompletionServices`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val fixtureScope = childScope("TerminalCompletionFixture-missing-services")
+    var completionRequested = false
+    val startupOptions = TerminalStartupOptionsImpl(
+      shellCommand = listOf("pwsh"),
+      workingDirectory = "fakeDir",
+      envVariables = emptyMap(),
+      processType = TerminalProcessType.SHELL,
+      pid = null,
+    )
+    val session = EchoingTerminalSession(
+      startupOptions = startupOptions,
+      coroutineScope = fixtureScope.childScope("EchoingTerminalSession"),
+      powerShellCompletionProvider = {
+        completionRequested = true
+        PowerShellCompletionResultWithContext("dir ", 4, 4, 0, emptyList())
+      },
+    )
+    doWithCompletionFixture(project, session, fixtureScope) { fixture ->
+      fixture.awaitShellIntegrationFeaturesInitialized()
+      fixture.view.outputEditor.putUserData(TerminalCommandCompletionServices.KEY, null)
+      val context = TerminalCommandCompletionContext(
+        project = project,
+        terminalView = fixture.view,
+        editor = fixture.view.outputEditor,
+        outputModel = fixture.outputModel,
+        shellIntegration = fixture.view.shellIntegrationDeferred.await(),
+        commandStartOffset = fixture.outputModel.startOffset,
+        initialCursorOffset = fixture.outputModel.cursorOffset,
+        commandText = "",
+        isAutoPopup = false,
+      )
+
+      assertThatThrownBy {
+        timeoutRunBlocking {
+          PowerShellCompletionContributor().getCompletionSuggestions(context)
+        }
+      }
+        .isInstanceOf(IllegalStateException::class.java)
+        .hasMessageContaining("No TerminalCommandCompletionServices")
+      assertFalse(completionRequested)
+    }
   }
 
   private fun assertPowerShellDirectorySeparator(osFamily: EelOsFamily, expectedSeparator: String) = timeoutRunBlocking(context = Dispatchers.EDT) {

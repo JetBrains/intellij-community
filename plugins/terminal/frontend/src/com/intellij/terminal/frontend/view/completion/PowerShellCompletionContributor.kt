@@ -4,7 +4,6 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.trace
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.eel.EelOsFamily
-import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
 import com.intellij.terminal.completion.spec.ShellSuggestionType
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +37,9 @@ class PowerShellCompletionContributor : TerminalCommandCompletionContributor {
       return null
     }
 
+    val completionServices = context.editor.getUserData(TerminalCommandCompletionServices.KEY)
+                             ?: error("No TerminalCommandCompletionServices in ${context.editor}")
+
     val result: String = requestCompletionResult(context)
     LOG.trace { "PowerShell completion result: $result" }
 
@@ -67,9 +69,7 @@ class PowerShellCompletionContributor : TerminalCommandCompletionContributor {
       return null
     }
 
-    val eelDescriptor = context.editor.getUserData(TerminalCommandCompletionServices.KEY)?.eelDescriptor
-                        ?: context.project.getEelDescriptor()
-    val separator = when (eelDescriptor.osFamily) {
+    val separator = when (completionServices.eelDescriptor.osFamily) {
       EelOsFamily.Posix -> "/"
       EelOsFamily.Windows -> "\\"
     }

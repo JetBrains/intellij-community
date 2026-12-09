@@ -56,6 +56,9 @@ val ShellRuntimeContext.isReworkedTerminal: Boolean
   get() = getUserData(IS_REWORKED_KEY) ?: false
 
 internal fun ShellRuntimeContext.targetEelDescriptor(): EelDescriptor {
+  if (isReworkedTerminal) {
+    return getUserData(EEL_DESCRIPTOR_KEY) ?: error("No EelDescriptor in $this")
+  }
   return getUserData(EEL_DESCRIPTOR_KEY)
          ?: getUserData(PROJECT_KEY)?.getEelDescriptor()
          ?: LocalEelDescriptor
@@ -91,7 +94,7 @@ suspend fun ShellRuntimeContext.getChildFiles(
 private suspend fun ShellRuntimeContext.getChildFilesReworked(path: String, onlyDirectories: Boolean): List<ShellFileInfo> {
   check(isReworkedTerminal)
 
-  val descriptor = targetEelDescriptor()
+  val descriptor = getUserData(EEL_DESCRIPTOR_KEY) ?: error("No EelDescriptor in $this")
   val resolvedPath = try {
     resolveTargetPath(path, descriptor)
   }

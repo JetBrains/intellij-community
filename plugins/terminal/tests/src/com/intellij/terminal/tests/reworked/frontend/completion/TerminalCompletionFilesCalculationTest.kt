@@ -26,6 +26,7 @@ import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.plugins.terminal.block.completion.TerminalCommandCompletionShowingMode
 import org.jetbrains.plugins.terminal.block.completion.spec.EEL_DESCRIPTOR_KEY
 import org.jetbrains.plugins.terminal.block.completion.spec.IS_REWORKED_KEY
@@ -153,6 +154,29 @@ internal class TerminalCompletionFilesCalculationTest(private val eelHolder: Eel
     assertThat(resolveRequestedDirectory("", "", windowsDescriptor)).isEqualTo("")
     assertThat(resolveRequestedDirectory("", "someDir\\", windowsDescriptor)).isEqualTo("someDir")
     assertThat(resolveRequestedDirectory("relBase", "dir2\\sub\\", windowsDescriptor)).isEqualTo("relBase\\dir2\\sub")
+  }
+
+  @Test
+  fun `get child files throws without EelDescriptor in reworked terminal`() {
+    val processExecutor = ShellDataGeneratorProcessExecutorImpl(LocalEelDescriptor, baseEnvVariables = emptyMap())
+    val context = ShellRuntimeContextImpl(
+      currentDirectory = "",
+      envVariables = emptyMap(),
+      commandTokens = listOf(""),
+      definedShellName = null,
+      generatorCommandsRunner = ShellCommandExecutorReworked(processExecutor),
+      generatorProcessExecutor = processExecutor,
+      fileSystemSupport = ShellFileSystemSupportImpl(LocalEelDescriptor),
+    )
+    context.putUserData(IS_REWORKED_KEY, true)
+
+    assertThatThrownBy {
+      timeoutRunBlocking {
+        context.getChildFiles("")
+      }
+    }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("No EelDescriptor")
   }
 
   @Test

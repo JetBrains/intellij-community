@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.terminal.testFramework.completion.impl
 
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.terminal.completion.ShellRuntimeContextProvider
 import com.intellij.terminal.completion.spec.ShellCommandExecutor
@@ -37,9 +38,12 @@ class TestRuntimeContextProvider(
       context.putUserData(PROJECT_KEY, project)
       if (isReworkedTerminal) {
         context.putUserData(IS_REWORKED_KEY, true)
+        context.putUserData(EEL_DESCRIPTOR_KEY, project?.getEelDescriptor() ?: LocalEelDescriptor)
       }
-      project?.getEelDescriptor()?.let {
-        context.putUserData(EEL_DESCRIPTOR_KEY, it)
+      else {
+        project?.getEelDescriptor()?.let {
+          context.putUserData(EEL_DESCRIPTOR_KEY, it)
+        }
       }
     }
   }
