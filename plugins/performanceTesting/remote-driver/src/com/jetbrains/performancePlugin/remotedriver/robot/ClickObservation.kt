@@ -30,6 +30,8 @@ private const val POINT_TOLERANCE = 2
  * `IdeGlassPaneImpl` sends a press and its release over the selection of a `DnDAware` component to the mouse listeners of the component.
  * It gives the queue press itself to the AWT listeners, and then a release that no component receives is not consumed.
  *
+ * If a popup trigger opens a menu on press, the release can complete the click in that menu or its window.
+ *
  * @param deepestComponentAt finds the deepest component under the point of a queue event.
  * @param isOverDnDSelection tells if the point of a queue event is over the selection of a `DnDAware` component.
  */
@@ -89,7 +91,7 @@ internal class ClickObservation(
         pressed = source
         if (onTarget) pressedOnTarget = true
         if (event === dndPress) glassPanePressed = true
-        menuPathBeforePress = if (onTarget && !strict && button == MouseEvent.BUTTON3) {
+        menuPathBeforePress = if (onTarget && !strict && event.isPopupTrigger) {
           MenuSelectionManager.defaultManager().selectedPath
         }
         else null

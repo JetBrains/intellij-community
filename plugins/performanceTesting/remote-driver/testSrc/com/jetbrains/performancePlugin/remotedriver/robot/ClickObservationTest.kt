@@ -32,8 +32,10 @@ internal class ClickObservationTest {
   private fun observe(component: Component = target, count: Int = 1, strict: Boolean = false, button: Int = BUTTON1) =
     ClickObservation(component, point, button, count, strict, { underPoint }, { overDnDSelection }, { showing })
 
-  private fun ClickObservation.send(id: Int, source: Component = target, button: Int = BUTTON1, count: Int = 1, x: Int = point.x) {
-    eventDispatched(MouseEvent(source, id, 1, 0, 5, 5, x, point.y, count, false, button))
+  private fun ClickObservation.send(
+    id: Int, source: Component = target, button: Int = BUTTON1, count: Int = 1, x: Int = point.x, popupTrigger: Boolean = false,
+  ) {
+    eventDispatched(MouseEvent(source, id, 1, 0, 5, 5, x, point.y, count, popupTrigger, button))
   }
 
   /** Dispatches the event through the queue. A null [recipient] means that the IDE consumes the event. */
@@ -218,43 +220,42 @@ internal class ClickObservationTest {
   fun `a menu opened by the right press can receive the release`() {
     val parent = JPanel().apply { add(target) }
     val menu = JPopupMenu().apply { invoker = parent }
-    val item = menu.add("Customize Toolbar")
     val click = observe(button = BUTTON3)
-
-    SwingUtilities.invokeAndWait {
-      val selection = MenuSelectionManager.defaultManager()
-      try {
-        click.send(MOUSE_PRESSED, button = BUTTON3)
-        selection.selectedPath = arrayOf(menu)
-        click.send(MOUSE_RELEASED, item, button = BUTTON3)
-      }
-      finally {
-        selection.clearSelectedPath()
-      }
-    }
-
+    click.releaseInMenu(menu)
     assertTrue(click.delivered)
   }
 
   @Test
   fun `a menu that was open before the press cannot confirm the click`() {
     val menu = JPopupMenu().apply { invoker = target }
-    val item = menu.add("Customize Toolbar")
     val click = observe(button = BUTTON3)
+    click.releaseInMenu(menu, menuAlreadyOpen = true)
+    assertFalse(click.delivered)
+  }
 
+  @Test
+  fun `a release in a new menu cannot confirm a press without a popup trigger`() {
+    val menu = JPopupMenu().apply { invoker = target }
+    val click = observe(button = BUTTON3)
+    click.releaseInMenu(menu, popupTrigger = false)
+    assertFalse(click.delivered)
+  }
+
+  private fun ClickObservation.releaseInMenu(menu: JPopupMenu, menuAlreadyOpen: Boolean = false, popupTrigger: Boolean = true) {
+    val item = menu.add("Customize Toolbar")
+    val path = arrayOf(menu)
     SwingUtilities.invokeAndWait {
       val selection = MenuSelectionManager.defaultManager()
       try {
-        selection.selectedPath = arrayOf(menu)
-        click.send(MOUSE_PRESSED, button = BUTTON3)
-        click.send(MOUSE_RELEASED, item, button = BUTTON3)
+        if (menuAlreadyOpen) selection.selectedPath = path
+        send(MOUSE_PRESSED, button = BUTTON3, popupTrigger = popupTrigger)
+        if (!menuAlreadyOpen) selection.selectedPath = path
+        send(MOUSE_RELEASED, item, button = BUTTON3)
       }
       finally {
         selection.clearSelectedPath()
       }
     }
-
-    assertFalse(click.delivered)
   }
 
   @Test
