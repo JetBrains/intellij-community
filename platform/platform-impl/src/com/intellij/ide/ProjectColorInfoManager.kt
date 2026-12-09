@@ -67,9 +67,9 @@ internal class ProjectColorInfoManager : SerializablePersistentStateComponent<Pr
 }
 
 @Serializable
-internal data class ProjectColorInfo(var customColor: String? = null,
-                                     var associatedIndex: Int? = null,
-                                     var fromUser: Boolean? = null)
+internal data class ProjectColorInfo(val customColor: String? = null,
+                                     val associatedIndex: Int? = null,
+                                     val fromUser: Boolean? = null)
 
 @Internal
 @Property(style = Property.Style.ATTRIBUTE)
