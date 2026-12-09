@@ -1,0 +1,15 @@
+// "Generate 'toString()'" "true"
+// LANGUAGE_VERSION: 2.5
+// K2_ERROR: IDENTITY_BASED_MEMBER_IN_WILL_BECOME_VALUE_CLASS
+@file:OptIn(ExperimentalValueClassesApi::class)
+
+@WillBecomeValue
+class <caret>Money(val amount: Long, val currency: String) {
+    override fun equals(other: Any?): Boolean = other is Money && other.amount == amount && other.currency == currency
+    override fun hashCode(): Int = amount.hashCode()
+    override fun toString(): String {
+        return "Money(amount=$amount, currency='$currency')"
+    }
+}
+
+// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.WillBecomeValueFixFactories$GenerateMembersFix

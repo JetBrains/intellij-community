@@ -1,0 +1,19 @@
+// LANGUAGE_VERSION: 2.5
+@file:OptIn(ExperimentalValueClassesApi::class)
+
+@WillBecomeValue
+class Money(val amount: Long, val currency: String) {
+    <selection><caret></selection>override fun equals(other: Any?): Boolean {
+        if (other !is Money) return false
+        if (amount != other.amount) return false
+        if (currency != other.currency) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = amount.hashCode()
+        result = 31 * result + currency.hashCode()
+        return result
+    }
+}

@@ -316,4 +316,10 @@ class FirGenerateHashCodeAndEqualsActionTestGenerated : AbstractFirGenerateHashC
     fun testValueClass() {
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/valueClass.kt")
     }
+
+    @Test
+    @TestMetadata("willBecomeValueClass.kt")
+    fun testWillBecomeValueClass() {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/willBecomeValueClass.kt")
+    }
 }

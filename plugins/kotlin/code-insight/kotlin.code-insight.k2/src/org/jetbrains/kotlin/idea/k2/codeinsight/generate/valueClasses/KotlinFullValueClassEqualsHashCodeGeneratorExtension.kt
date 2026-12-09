@@ -4,14 +4,17 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.generate.valueClasses
 import com.intellij.codeInsight.generation.EqualsHashCodeTemplatesManagerBase
 import org.jetbrains.java.generate.template.TemplateResource
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.extensions.KotlinEqualsHashCodeGeneratorExtension
 import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUtils.isFullValueClass
 import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUtils.isInlineValueClassWithCustomEquals
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClass
 
 /**
  * Gives the value class templates of [KotlinFullValueClassesTemplateManager] to a full value class, and to an inline value class that can
  * declare `equals` and `hashCode`. The default IntelliJ template gives red code for both.
+ * A `@WillBecomeValue` class also gets the full value class template, because it must not depend on the identity of an instance.
  */
 internal class KotlinFullValueClassEqualsHashCodeGeneratorExtension : KotlinEqualsHashCodeGeneratorExtension {
     override fun isApplicable(klass: KtClass): Boolean =
@@ -38,8 +41,12 @@ internal class KotlinFullValueClassEqualsHashCodeGeneratorExtension : KotlinEqua
             // TODO: Has to be dropped when KTIJ-40105 is fixed
             klass.isFullValueClass() -> KotlinFullValueClassesTemplateManager.BASE_TEMPLATE_NAME
             klass.isInlineValueClassWithCustomEquals() -> KotlinFullValueClassesTemplateManager.INLINE_TEMPLATE_NAME
+            !klass.isValue() && klass.hasWillBecomeValueAnnotation() -> KotlinFullValueClassesTemplateManager.BASE_TEMPLATE_NAME
             else -> null
         }
+
+    private fun KtClass.hasWillBecomeValueAnnotation(): Boolean =
+        KotlinPsiHeuristics.findAnnotation(this, StandardClassIds.Annotations.WillBecomeValue.asSingleFqName()) != null
 
     override fun isExtensionTemplate(name: String): Boolean =
         KotlinFullValueClassesTemplateManager.getInstance().defaultTemplates.any { extensionTemplate ->

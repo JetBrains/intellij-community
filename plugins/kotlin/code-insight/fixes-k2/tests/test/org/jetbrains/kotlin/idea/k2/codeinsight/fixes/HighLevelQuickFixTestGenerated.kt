@@ -22761,6 +22761,105 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/quickfix/willBecomeValue")
+    abstract class WillBecomeValue {
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember")
+        class IdentityBasedMember : AbstractHighLevelQuickFixTest() {
+            @Test
+            @TestMetadata("addDataModifier.kt")
+            fun testAddDataModifier() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/addDataModifier.kt")
+            }
+
+            @Test
+            @TestMetadata("backticks.kt")
+            fun testBackticks() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/backticks.kt")
+            }
+
+            @Test
+            @TestMetadata("generateAll.kt")
+            fun testGenerateAll() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/generateAll.kt")
+            }
+
+            @Test
+            @TestMetadata("generateAllToStringDeclared.kt")
+            fun testGenerateAllToStringDeclared() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/generateAllToStringDeclared.kt")
+            }
+
+            @Test
+            @TestMetadata("generateEquals.kt")
+            fun testGenerateEquals() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/generateEquals.kt")
+            }
+
+            @Test
+            @TestMetadata("generateEqualsAndHashCode.kt")
+            fun testGenerateEqualsAndHashCode() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/generateEqualsAndHashCode.kt")
+            }
+
+            @Test
+            @TestMetadata("generateHashCode.kt")
+            fun testGenerateHashCode() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/generateHashCode.kt")
+            }
+
+            @Test
+            @TestMetadata("generateToString.kt")
+            fun testGenerateToString() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/generateToString.kt")
+            }
+
+            @Test
+            @TestMetadata("notPropertyParameter.kt")
+            fun testNotPropertyParameter() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/notPropertyParameter.kt")
+            }
+
+            @Test
+            @TestMetadata("objectAddDataModifier.kt")
+            fun testObjectAddDataModifier() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/objectAddDataModifier.kt")
+            }
+
+            @Test
+            @TestMetadata("objectGenerateToString.kt")
+            fun testObjectGenerateToString() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/objectGenerateToString.kt")
+            }
+
+            @Test
+            @TestMetadata("objectNoEqualsFix.kt")
+            fun testObjectNoEqualsFix() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/objectNoEqualsFix.kt")
+            }
+
+            @Test
+            @TestMetadata("objectNoGenerateAll.kt")
+            fun testObjectNoGenerateAll() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/objectNoGenerateAll.kt")
+            }
+
+            @Test
+            @TestMetadata("objectWithEquals.kt")
+            fun testObjectWithEquals() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/objectWithEquals.kt")
+            }
+
+            @Test
+            @TestMetadata("toStringWithEqualsMissing.kt")
+            fun testToStringWithEqualsMissing() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/identityBasedMember/toStringWithEqualsMissing.kt")
+            }
+        }
+    }
+
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/wrapArgumentWithParentheses")

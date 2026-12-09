@@ -226,6 +226,7 @@ internal fun MutableTWorkspace.generateK2FixTests() {
             model("$idea/quickfix/useWithIndex", pattern = pattern)
             model("$idea/quickfix/variables", pattern = pattern)
             model("$idea/quickfix/when", pattern = pattern)
+            model("$idea/quickfix/willBecomeValue", pattern = pattern)
             model("$idea/quickfix/wrapArgumentWithParentheses", pattern = pattern)
             model("$idea/quickfix/wrapWhenExpressionInParentheses", pattern = pattern)
             model("$idea/quickfix/wrapWithSafeLetCall", pattern = pattern)
