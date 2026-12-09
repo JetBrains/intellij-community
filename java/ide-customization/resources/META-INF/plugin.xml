@@ -46,11 +46,14 @@
   </extensions>
 
   <actions resource-bundle="messages.NonModalWelcomeScreenBundle">
+    <group id="Idea.WelcomeScreen.NewFileGroup">
+      <reference ref="WelcomeNewEmptyFile"/>
+      <reference ref="WelcomeMarkdownNewFile"/>
+    </group>
     <group id="NonModalWelcomeScreen.LeftTabActions.New" overrides="true" searchable="false" icon="AllIcons.General.Add" popup="true">
       <reference ref="NonModalWelcomeNewProjectGroup"/>
       <separator/>
-      <reference ref="WelcomeNewEmptyFile"/>
-      <reference ref="WelcomeMarkdownNewFile"/>
+      <reference ref="Idea.WelcomeScreen.NewFileGroup"/>
     </group>
   </actions>
 </idea-plugin>
