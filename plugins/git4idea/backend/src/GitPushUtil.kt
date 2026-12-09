@@ -8,6 +8,7 @@ import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
+import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.messages.MessagesService
 import com.intellij.openapi.util.NlsContexts
@@ -22,6 +23,9 @@ import git4idea.push.GitPushTargetType
 import git4idea.repo.GitRemote
 import git4idea.repo.GitRepository
 import git4idea.validators.GitRefNameValidator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.util.concurrent.CompletableFuture
 
@@ -55,12 +59,7 @@ object GitPushUtil {
 
         override fun run(indicator: ProgressIndicator) {
           indicator.text = DvcsBundle.message("push.process.pushing")
-          val pushSpec = PushSpec(GitPushSource.create(localBranch), pushTarget)
-          val pushResult = GitPushOperation(repository.project, gitPushSupport, mapOf(repository to pushSpec), null, false, false)
-                             .execute().results[repository] ?: error("Missing push result")
-          check(pushResult.error == null) {
-            GitBundle.message("push.failed.error.message", pushResult.error.orEmpty())
-          }
+          push(gitPushSupport, repository, localBranch, pushTarget)
         }
 
         override fun onSuccess() {
@@ -76,6 +75,32 @@ object GitPushUtil {
         }
       }, progressIndicator)
     return future
+  }
+
+  /**
+   * Pushes [localBranch] of [repository] to [pushTarget].
+   * The cancellation of the coroutine stops `git push`.
+   *
+   * @throws IllegalStateException when git has no push support or fails to push
+   */
+  @ApiStatus.Internal
+  suspend fun pushBranch(repository: GitRepository, localBranch: GitLocalBranch, pushTarget: GitPushTarget) {
+    val gitPushSupport = DvcsUtil.getPushSupport(GitVcs.getInstance(repository.project)) as? GitPushSupport
+                         ?: error("Git push support is missing")
+    withContext(Dispatchers.IO) {
+      coroutineToIndicator {
+        push(gitPushSupport, repository, localBranch, pushTarget)
+      }
+    }
+  }
+
+  private fun push(gitPushSupport: GitPushSupport, repository: GitRepository, localBranch: GitLocalBranch, pushTarget: GitPushTarget) {
+    val pushSpec = PushSpec(GitPushSource.create(localBranch), pushTarget)
+    val pushResult = GitPushOperation(repository.project, gitPushSupport, mapOf(repository to pushSpec), null, false, false)
+                       .execute().results[repository] ?: error("Missing push result")
+    check(pushResult.error == null) {
+      GitBundle.message("push.failed.error.message", pushResult.error.orEmpty())
+    }
   }
 
   @RequiresEdt

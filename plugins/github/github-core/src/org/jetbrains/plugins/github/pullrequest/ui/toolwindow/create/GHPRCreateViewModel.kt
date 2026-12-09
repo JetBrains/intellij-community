@@ -17,8 +17,6 @@ import com.intellij.collaboration.util.IncrementallyComputedValue
 import com.intellij.collaboration.util.collectIncrementallyTo
 import com.intellij.collaboration.util.computeEmitting
 import com.intellij.collaboration.util.getOrNull
-import com.intellij.dvcs.DvcsUtil
-import com.intellij.dvcs.push.PushSpec
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.ListSelection
 import com.intellij.openapi.components.serviceAsync
@@ -33,12 +31,7 @@ import git4idea.GitLocalBranch
 import git4idea.GitPushUtil
 import git4idea.GitRemoteBranch
 import git4idea.GitStandardRemoteBranch
-import git4idea.GitVcs
 import git4idea.history.GitLogUtil
-import git4idea.i18n.GitBundle
-import git4idea.push.GitPushOperation
-import git4idea.push.GitPushSource
-import git4idea.push.GitPushSupport
 import git4idea.push.GitPushTarget
 import git4idea.remote.hosting.infoStateIn
 import git4idea.remote.hosting.knownRepositories
@@ -78,7 +71,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.api.data.GHLabel
 import org.jetbrains.plugins.github.api.data.GHUser
@@ -421,7 +413,7 @@ internal class GHPRCreateViewModelImpl(
             val needToPush = with(headRepo.gitRepository.branches) { getHash(headBranch) != getHash(pushTarget.branch) }
             if (needToPush) {
               _creationProgress.value = CreationState.Pushing
-              pushBranch(headRepo, headBranch, pushTarget)
+              GitPushUtil.pushBranch(headRepo.gitRepository, headBranch, pushTarget)
             }
             pushTarget.branch
           }
@@ -462,20 +454,6 @@ internal class GHPRCreateViewModelImpl(
     } ?: error("Missing branch name supplier")
     val remoteBranch = GitStandardRemoteBranch(remote, branchName)
     return GitPushTarget(remoteBranch, true)
-  }
-
-  private suspend fun pushBranch(headRepo: GHGitRepositoryMapping, localBranch: GitLocalBranch, pushTarget: GitPushTarget) {
-    val pushSupport = DvcsUtil.getPushSupport(GitVcs.getInstance(project)) as GitPushSupport
-    val pushSpec = PushSpec(GitPushSource.create(localBranch), pushTarget)
-    val pushOperation = GitPushOperation(project, pushSupport, mapOf(headRepo.gitRepository to pushSpec), null, false, false)
-    val pushResult = withContext(Dispatchers.IO) {
-      coroutineToIndicator {
-        pushOperation.execute().results[headRepo.gitRepository] ?: error("Missing push result")
-      }
-    }
-    check(pushResult.error == null) {
-      GitBundle.message("push.failed.error.message", pushResult.error.orEmpty())
-    }
   }
 
   private suspend fun FlowCollector<ComputedResult<BranchesCheckResult>?>.checkBranchesEmitting(branchesWithProgress: BranchesStateWithProgress) {
