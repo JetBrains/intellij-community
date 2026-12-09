@@ -1,0 +1,22 @@
+// COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// TEMPLATES: IntelliJ Value Class
+abstract value class Shape(val name: String) {
+    override fun equals(other: Any?): Boolean = other is Shape && other.name == name
+    override fun hashCode(): Int = name.hashCode()
+}
+
+value class Square(name: String, val side: Int) : Shape(name) {
+    <selection><caret></selection>override fun equals(other: Any?): Boolean {
+        if (other !is Square) return false
+        if (!super.equals(other)) return false
+        if (side != other.side) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = super.hashCode()
+        result = 31 * result + side
+        return result
+    }
+}

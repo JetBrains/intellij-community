@@ -1,5 +1,5 @@
 override fun hashCode(): kotlin.Int {
-#if ($fields.size() == 1)
+#if (!$superHasHashCode && $fields.size() == 1)
     #set($field = $fields.get(0))
     return #addFieldHashCode($field)##
     #if (!$field.notNull && $field.array) ?: 0##
@@ -9,6 +9,11 @@ override fun hashCode(): kotlin.Int {
 var $resultName ##
     #set($resultAssigned = false)
     #set($resultDeclarationCompleted = false)
+    #if ($superHasHashCode)
+    = super.hashCode()
+        #set($resultAssigned = true)
+        #set($resultDeclarationCompleted = true)
+    #end
     #foreach($field in $fields)
         #if ($resultDeclarationCompleted)
             $resultName ##
@@ -29,6 +34,8 @@ var $resultName ##
         #set($resultDeclarationCompleted = true)
     #end
 return $resultName
+#elseif ($superHasHashCode)
+return super.hashCode()
 #else
 return 0
 #end

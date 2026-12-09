@@ -114,6 +114,12 @@ class FirGenerateHashCodeAndEqualsActionTestGenerated : AbstractFirGenerateHashC
     }
 
     @Test
+    @TestMetadata("fullValueClassWithSuperclass.kt")
+    fun testFullValueClassWithSuperclass() {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/fullValueClassWithSuperclass.kt")
+    }
+
+    @Test
     @TestMetadata("genericClass.kt")
     fun testGenericClass() {
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/genericClass.kt")
@@ -321,5 +327,11 @@ class FirGenerateHashCodeAndEqualsActionTestGenerated : AbstractFirGenerateHashC
     @TestMetadata("willBecomeValueClass.kt")
     fun testWillBecomeValueClass() {
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/willBecomeValueClass.kt")
+    }
+
+    @Test
+    @TestMetadata("willBecomeValueClassWithSuperclass.kt")
+    fun testWillBecomeValueClassWithSuperclass() {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/willBecomeValueClassWithSuperclass.kt")
     }
 }

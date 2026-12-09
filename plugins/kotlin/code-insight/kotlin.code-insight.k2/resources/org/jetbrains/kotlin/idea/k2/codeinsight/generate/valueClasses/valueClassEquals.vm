@@ -1,6 +1,9 @@
 #set($paramName = $helper.getUniqueLocalVarName($baseParamName, $fields, $settings))
 override fun equals(${paramName}: Any?): Boolean {
     #addClassInstance()
+#if ($superHasEquals)
+    if (!super.equals(${paramName})) return false
+#end
 #if ($fields.size() > 0)
     #foreach($field in $fields)
         #addFieldComparison($field)
