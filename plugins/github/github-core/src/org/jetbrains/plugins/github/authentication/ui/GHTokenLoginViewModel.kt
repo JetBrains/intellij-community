@@ -11,6 +11,7 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,7 @@ internal class GHTokenLoginViewModel(
   private val isAccountUnique: UniqueLoginPredicate,
   private val saveLogin: suspend (server: GithubServerPath, login: String, token: String) -> Unit,
 ) {
-  private val cs = parentCs.childScope(javaClass.name)
+  private val cs = parentCs.childScope(javaClass.name, Dispatchers.Default)
   private val loginLauncher = SingleCoroutineLauncher(cs)
 
   private val _server = MutableStateFlow(server)

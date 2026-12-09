@@ -424,19 +424,19 @@ private fun CoroutineScope.createTokenLoginDialog(
   server: String,
   isServerEditable: Boolean,
   fixedLogin: String? = null,
-): GHTokenLoginDialog {
-  val loginVm = GHTokenLoginViewModel(
-    this,
-    GithubApiRequestExecutor.Factory.getInstance(),
-    server = server,
-    fixedLogin = fixedLogin,
-    isAccountUnique = { login, serverPath -> model.isAccountUnique(serverPath, login) },
-  ) { serverPath, login, token ->
-    model.saveLogin(serverPath, login, token)
-    logLoginEvent(serverPath, loginData)
+): GHTokenLoginDialog =
+  GHTokenLoginDialog(project, this, parentComponent, isServerEditable) { cs ->
+    GHTokenLoginViewModel(
+      cs,
+      GithubApiRequestExecutor.Factory.getInstance(),
+      server = server,
+      fixedLogin = fixedLogin,
+      isAccountUnique = { login, serverPath -> model.isAccountUnique(serverPath, login) },
+    ) { serverPath, login, token ->
+      model.saveLogin(serverPath, login, token)
+      logLoginEvent(serverPath, loginData)
+    }
   }
-  return GHTokenLoginDialog(loginVm, project, this, parentComponent, isServerEditable)
-}
 
 private fun GHLoginRequest.loginWithToken(model: GHLoginModel, project: Project?, parentComponent: Component?) {
   val dialog = scopedDialog(project) {

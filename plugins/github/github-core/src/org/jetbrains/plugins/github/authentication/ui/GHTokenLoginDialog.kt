@@ -26,13 +26,14 @@ internal fun JComponent.setPaddingCompensated(): JComponent =
 
 @Suppress("SplitModeApiUsage")
 internal class GHTokenLoginDialog(
-  private val loginVm: GHTokenLoginViewModel,
   project: Project?,
   parentCs: CoroutineScope,
   parent: Component?,
   private val isServerEditable: Boolean = true,
+  loginVmFactory: (CoroutineScope) -> GHTokenLoginViewModel,
 ) : DialogWrapper(project, parent, false, IdeModalityType.IDE) {
   private val cs = parentCs.childScope(javaClass.name, Dispatchers.EDT + ModalityState.stateForComponent(window).asContextElement())
+  private val loginVm = loginVmFactory(cs)
 
   init {
     title = GithubBundle.message("login.to.github")
