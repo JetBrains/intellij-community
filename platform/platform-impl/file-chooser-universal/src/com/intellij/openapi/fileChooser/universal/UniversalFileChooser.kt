@@ -1135,6 +1135,7 @@ object UniversalFileChooser {
       private var loadRootsJob: Job? = null
       private val contentPanel = JPanel(cardLayout)
       private val tree = Tree()
+      private val defaultEmptyText: String = tree.emptyText.text
       val mountStatusCache: MutableMap<String, MountStatus> = ConcurrentHashMap()
       private val presentationCache: MutableMap<String, UniversalFileChooserContributor.Presentation> = ConcurrentHashMap()
 
@@ -1165,7 +1166,7 @@ object UniversalFileChooser {
         // The tree must not expand a node whose expansion mounts a root.
         ClientProperty.put(tree, DefaultTreeUI.AUTO_EXPAND_FILTER, Function<Any, Boolean> { isMountingNode(it) })
         tree.selectionModel.selectionMode = TreeSelectionModel.DISCONTIGUOUS_TREE_SELECTION
-        contributor.getNoEntriesText()?.let { tree.emptyText.text = it }
+        updateEmptyText()
         tree.addTreeWillExpandListener(object : TreeWillExpandListener {
           override fun treeWillExpand(event: TreeExpansionEvent) {
             val virtualRoot = fileTree.getVirtualRoot(event.path)
@@ -1292,6 +1293,10 @@ object UniversalFileChooser {
 
       }
 
+      private fun updateEmptyText() {
+        tree.emptyText.text = contributor.getNoEntriesText() ?: defaultEmptyText
+      }
+
       fun loadRoots() {
         cardLayout.show(contentPanel, LOADING_CARD)
         loadRootsJob?.cancel()
@@ -1331,6 +1336,7 @@ object UniversalFileChooser {
               presentationCache.putAll(presentations)
               mountStatusCache.clear()
               mountStatusCache.putAll(mountStatuses)
+              updateEmptyText()
               fileTree.setRoots(allRoots)
               fileTree.updateTree()
               cardLayout.show(contentPanel, TREE_CARD)

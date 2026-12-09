@@ -8,6 +8,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.util.ui.ComponentWithEmptyText
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -62,7 +63,7 @@ class UniversalFileChooserReloadTest {
     override suspend fun getMountStatus(path: Path): UniversalFileChooserContributor.MountStatus =
       UniversalFileChooserContributor.MountStatus.Permanent
 
-    override fun ownsPath(path: Path): Boolean = path.startsWith(realRoots.first().parent)
+    override fun ownsPath(path: Path): Boolean = realRoots.firstOrNull()?.let { path.startsWith(it.parent) } ?: false
   }
 
   private suspend fun createPanel(contributor: UniversalFileChooserContributor): UniversalFileChooser.Panel =
@@ -102,5 +103,24 @@ class UniversalFileChooserReloadTest {
     awaitCount(contributor.rootsCalls, rootsCallsBefore + 1)
     awaitRowCount(tree, 2)
     assertThat(contributor.rootsCalls.get()).isEqualTo(rootsCallsBefore + 1)
+  }
+
+  @Test
+  fun `the tree shows the empty text of the contributor after each load of the roots`(): Unit = timeoutRunBlocking {
+    val contributor = TestContributor(mutableListOf())
+    contributor.emptyText = "First text"
+    val tree = findTree(createPanel(contributor))
+    awaitEmptyText(tree, "First text")
+
+    contributor.emptyText = "Second text"
+    contributor.changes.emit(Unit)
+
+    awaitEmptyText(tree, "Second text")
+  }
+
+  private suspend fun awaitEmptyText(tree: JTree, expected: String) {
+    while (withContext(Dispatchers.UI) { (tree as ComponentWithEmptyText).emptyText.text } != expected) {
+      delay(20)
+    }
   }
 }
