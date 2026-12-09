@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.codeinsight.intentions
 
+import com.intellij.codeInsight.intention.PriorityAction
 import com.intellij.codeInspection.util.IntentionFamilyName
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModPsiUpdater
@@ -36,7 +37,7 @@ internal class ConvertWillBecomeValueToValueClassIntention :
         } else {
             KotlinBundle.message("intention.convert.will.become.value.to.value.class.hierarchy")
         }
-        return Presentation.of(text)
+        return Presentation.of(text).withPriority(PriorityAction.Priority.HIGH)
     }
 
     override fun isApplicableByPsi(element: KtClass): Boolean {
