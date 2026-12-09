@@ -128,7 +128,7 @@ internal class TerminalPersistentProcessConnector(
             is TerminalPersistentSessionOutputEvent.Snapshot -> {
               LOG.debug { "Got a snapshot of ${event.bytes.bytes.size} bytes of the persistent session $id" }
               resizeAfterAttach(attachGeometry)
-              emit(TerminalProcessOutput.Snapshot(event.bytes.bytes, event.shellIntegration))
+              emit(TerminalProcessOutput.Snapshot(event.bytes.bytes, event.shellIntegration, event.progress))
             }
             TerminalPersistentSessionOutputEvent.SnapshotFailed -> {
               // The backend logs the cause.

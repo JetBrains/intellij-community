@@ -6,12 +6,23 @@ import org.jetbrains.plugins.terminal.progress.TerminalProgressParser
 import org.jetbrains.plugins.terminal.progress.TerminalProgressState
 import org.jetbrains.plugins.terminal.progress.TerminalProgressStatus
 import org.jetbrains.plugins.terminal.progress.progressBarStatus
+import org.jetbrains.plugins.terminal.session.impl.dto.toDto
+import org.jetbrains.plugins.terminal.session.impl.dto.toTerminalProgressState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TerminalProgressParserTest {
+  @Test
+  fun `DTO round trip preserves unknown percentages and status`() {
+    for (state in listOf(TerminalProgressState.normal(null), TerminalProgressState.error(null), TerminalProgressState.warning(null))) {
+      val restored = state.toDto().toTerminalProgressState()
+      assertEquals(state, restored)
+      assertTrue(restored.isIndeterminate)
+    }
+  }
+
   @Test
   fun `parses determinate progress terminated by BEL`() {
     val events = parse("$ESC]9;4;1;42$BEL")

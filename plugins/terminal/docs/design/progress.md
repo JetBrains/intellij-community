@@ -22,6 +22,9 @@ Ghostty's paused state maps to warning. A remove report hides the stripe.
 - The shared progress model has no dependency on either emulator.
 - The session publishes progress through the existing state flow.
 
-## Known limitations
+## Reconnects
 
-Ghostty binary snapshots omit progress. A reconnect needs another report before the stripe can show progress.
+Ghostty binary snapshots omit progress. The backend captures the last report alongside the binary snapshot under the session lock.
+The persistent connector carries both values to the frontend. The frontend restores the report before the first projection.
+A snapshot without progress clears the previous report. A failed restore keeps the previous holder and its report.
+Later OSC reports replace the restored value, including a remove report.

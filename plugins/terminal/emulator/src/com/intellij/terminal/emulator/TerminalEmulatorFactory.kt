@@ -32,13 +32,14 @@ fun createTerminalEmulator(
  *
  * The new emulator has the grid and the scrollback limit of the snapshot. If the grid of the embedder differs, call
  * [TerminalEmulator.resize] after the listener is set. A resize to the same grid is not free: it ends a synchronized-output block.
- * The new emulator has no listeners, and the defaults for the state that [TerminalEmulator.encodeSnapshot] does not keep.
+ * The new emulator has no listeners. It uses [progress] and the defaults for other state that the snapshot omits.
  * It does not keep the unfinished input of the snapshot for its own snapshots.
  *
+ * @param progress the last report carried alongside the binary snapshot. Null clears the progress.
  * @param cellSize the cell pixel size for the size queries. Each [TerminalEmulator.resize] replaces it.
  * @throws IllegalArgumentException if the engine rejects [snapshot], for example a snapshot of another engine build.
  * @throws IllegalStateException if the engine fails the decode for another reason, for example out of memory.
  */
 @ApiStatus.Internal
-fun restoreTerminalEmulator(snapshot: ByteArray, cellSize: CellPixelSize): TerminalEmulator =
-  GhosttyTerminalEmulator.restoreFromSnapshot(snapshot, cellSize)
+fun restoreTerminalEmulator(snapshot: ByteArray, cellSize: CellPixelSize, progress: TerminalProgress? = null): TerminalEmulator =
+  GhosttyTerminalEmulator.restoreFromSnapshot(snapshot, cellSize, progress)

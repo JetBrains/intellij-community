@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.backend.persistentSessions
 
+import com.intellij.terminal.emulator.TerminalProgressState
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStateDto
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStatusDto
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.terminal.emulator.TerminalCustomCommandListener
@@ -56,7 +59,17 @@ internal class TerminalMirrorEmulatorHolder(geometry: TerminalGridGeometry, maxS
    */
   fun cut(): TerminalPersistentSessionOutputEvent.Snapshot? {
     val bytes = emulator.encodeSnapshot() ?: return null
-    return TerminalPersistentSessionOutputEvent.Snapshot(Blob(bytes), shellIntegration.toState())
+    val progress = emulator.progress
+    val status = when (progress?.state) {
+      null -> TerminalProgressStatusDto.NONE
+      TerminalProgressState.NORMAL -> TerminalProgressStatusDto.NORMAL
+      TerminalProgressState.ERROR -> TerminalProgressStatusDto.ERROR
+      TerminalProgressState.INDETERMINATE -> TerminalProgressStatusDto.INDETERMINATE
+      TerminalProgressState.PAUSED -> TerminalProgressStatusDto.WARNING
+    }
+    return TerminalPersistentSessionOutputEvent.Snapshot(
+      Blob(bytes), shellIntegration.toState(), TerminalProgressStateDto(status, progress?.percent),
+    )
   }
 
   override fun close() {

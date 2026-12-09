@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.backend.persistentSessions
 
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStatusDto
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.project.projectId
@@ -70,7 +71,23 @@ internal class TerminalPersistentSessionsManagerTest {
   private val project by projectFixture(openAfterCreation = true)
   private val tempDir by tempPathFixture()
 
-  // ---- the start ----
+@Test
+fun `each attach carries the latest progress including a clear report`() = withSession { session ->
+  var client = session.attach()
+  client.receiveSnapshotEvent()
+  val input = session.input()
+  input.write("$ESC]9;4;1;42${BEL}MARK")
+  client.receiveOutputUntil("MARK")
+  client = session.attach()
+  val progress = client.receiveSnapshotEvent().progress
+  assertThat(progress.status).isEqualTo(TerminalProgressStatusDto.NORMAL)
+  assertThat(progress.percent).isEqualTo(42)
+  input.write("$ESC]9;4;0${BEL}CLEAR")
+  client.receiveOutputUntil("CLEAR")
+  assertThat(session.attach().receiveSnapshotEvent().progress.status).isEqualTo(TerminalProgressStatusDto.NONE)
+}
+
+// ---- the start ----
 
   @Test
   fun `startSession with the id of a running session returns it and starts no process`() = withSession { session ->

@@ -1,6 +1,10 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.session.ghostty
 
+import com.intellij.terminal.emulator.TerminalProgress
+import com.intellij.terminal.emulator.TerminalProgressState
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStateDto
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStatusDto
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
@@ -346,7 +350,7 @@ class GhosttyTerminalSession internal constructor(
     val cellSize = emulatorLock.withLock { holder.configuration.geometry.cellSize }
     // Outside the locks: the decode of a long history takes some milliseconds, and the EDT waits for emulatorLock.
     val restored = try {
-      restoreTerminalEmulator(snapshot.bytes, cellSize)
+      restoreTerminalEmulator(snapshot.bytes, cellSize, snapshot.progress.toEmulatorProgress())
     }
     catch (t: Throwable) {
       rethrowControlFlowException(t)
@@ -632,4 +636,15 @@ internal fun createGhosttyTerminalSession(
   }
   session.start()
   return session
+}
+
+private fun TerminalProgressStateDto.toEmulatorProgress(): TerminalProgress? {
+  val state = when (status) {
+    TerminalProgressStatusDto.NONE -> return null
+    TerminalProgressStatusDto.NORMAL -> TerminalProgressState.NORMAL
+    TerminalProgressStatusDto.ERROR -> TerminalProgressState.ERROR
+    TerminalProgressStatusDto.INDETERMINATE -> TerminalProgressState.INDETERMINATE
+    TerminalProgressStatusDto.WARNING -> TerminalProgressState.PAUSED
+  }
+  return TerminalProgress(state, percent?.coerceIn(0, 100))
 }

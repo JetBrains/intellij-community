@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.persistentSessions
 
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStateDto
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
@@ -75,10 +76,14 @@ data class TerminalPersistentAttachOptions(
 sealed interface TerminalPersistentSessionOutputEvent {
   /**
    * The whole state of the emulator of the session, from `TerminalEmulator.encodeSnapshot`, and the shell integration state at the same
-   * point. One item, with no chunks.
+   * point. [progress] carries the report that the binary snapshot omits. One item, with no chunks.
    */
   @Serializable
-  data class Snapshot(val bytes: Blob, val shellIntegration: TerminalShellIntegrationState) : TerminalPersistentSessionOutputEvent
+  data class Snapshot(
+    val bytes: Blob,
+    val shellIntegration: TerminalShellIntegrationState,
+    val progress: TerminalProgressStateDto = TerminalProgressStateDto(),
+  ) : TerminalPersistentSessionOutputEvent
 
   /** Comes in place of [Snapshot] when the emulator of the session fails to encode. The client keeps its own terminal state. */
   @Serializable

@@ -69,6 +69,8 @@ The parts:
 - A tab calls `getRequestedProcessOptions` once. Each call makes a new id for a tab without a stored id, and two ids lose the session.
 - The mirror has no `TerminalEmulator.listener`. So only the emulator of the client answers the queries of the program, and only the
   client writes a clipboard for the program.
+- The snapshot envelope carries progress because the binary snapshot omits it. The cut captures both under the session mutex.
+  The frontend restores progress before the first projection. A missing report clears progress; a failed restore keeps the previous state.
 - The mirror and the holder resize the emulator only to another grid. A resize to the same grid ends a synchronized-output block.
 - `ClearBuffer` goes into the input channel before the Ctrl+L byte, so the mirror clears before the shell redraws.
 - The input forwarder of the persistent connector runs on `Dispatchers.Default`, not on the read dispatcher. A blocked emission must not

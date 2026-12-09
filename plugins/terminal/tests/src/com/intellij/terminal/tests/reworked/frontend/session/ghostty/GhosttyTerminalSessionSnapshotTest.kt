@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.session.ghostty
 
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStateDto
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStatusDto
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.platform.eel.EelDescriptor
@@ -80,7 +82,28 @@ internal class GhosttyTerminalSessionSnapshotTest {
   @TestDisposable
   private lateinit var testDisposable: Disposable
 
-  // ---- the content ----
+@Test
+fun `snapshot restores progress without another report and later reports replace it`() = runSnapshotTest { _, connector, collector ->
+  val snapshot = snapshotOf("before")
+  val progress = TerminalProgressStateDto(TerminalProgressStatusDto.WARNING, null)
+  connector.send(TerminalProcessOutput.Snapshot(snapshot.bytes, snapshot.shellIntegration, progress))
+  collector.awaitEvent<TerminalStateChangedEvent> { it.state.terminalProgressState == progress }
+
+  connector.send(TerminalProcessOutput.Text(osc("9;4;1;73")))
+  collector.awaitEvent<TerminalStateChangedEvent> { it.state.terminalProgressState.percent == 73 }
+  connector.send(TerminalProcessOutput.Text(osc("9;4;0")))
+  collector.awaitEvent<TerminalStateChangedEvent> { it.state.terminalProgressState.status == TerminalProgressStatusDto.NONE }
+}
+
+@Test
+fun `snapshot without progress clears the previous report`() = runSnapshotTest { _, connector, collector ->
+  connector.send(TerminalProcessOutput.Text(osc("9;4;1;42")))
+  collector.awaitEvent<TerminalStateChangedEvent> { it.state.terminalProgressState.percent == 42 }
+  connector.send(snapshotOf("new"))
+  collector.awaitEvent<TerminalStateChangedEvent> { it.state.terminalProgressState.status == TerminalProgressStatusDto.NONE }
+}
+
+// ---- the content ----
 
   @Test
   fun `the first snapshot into a new session shows the screen and the history`() = runSnapshotTest { _, connector, collector ->
