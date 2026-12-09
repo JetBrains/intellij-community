@@ -13,7 +13,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
-import org.jetbrains.kotlin.idea.editor.quickDoc.AbstractQuickDocProviderTest.wrapToFileComparisonFailure
+import org.jetbrains.kotlin.idea.editor.quickDoc.wrapToFileComparisonFailure
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.configureMultiPlatformModuleStructure
 import org.jetbrains.kotlin.idea.test.kotlinLightMultiplatformCodeInsightFixture

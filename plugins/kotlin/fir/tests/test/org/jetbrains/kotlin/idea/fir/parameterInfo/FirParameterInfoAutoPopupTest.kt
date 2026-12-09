@@ -3,7 +3,7 @@ package org.jetbrains.kotlin.idea.fir.parameterInfo
 
 import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.codeInsight.hint.ShowParameterInfoHandler
-import com.intellij.java.codeInsight.AbstractParameterInfoTestCase
+import com.intellij.java.codeInsight.ParameterInfoFixture
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
@@ -219,7 +219,7 @@ class FirParameterInfoAutoPopupTest {
         )
         withContext(Dispatchers.EDT) {
             myFixture.performEditorAction(IdeActions.ACTION_EDITOR_SHOW_PARAMETER_INFO)
-            AbstractParameterInfoTestCase.waitForParameterInfo()
+            ParameterInfoFixture.waitForParameterInfo()
 
             assertNotNull(hintFixture.currentHintText, "The parameter info is expected to show")
         }
@@ -263,7 +263,7 @@ class FirParameterInfoAutoPopupTest {
             myFixture.type(c)
             AutoPopupParameterInfoTestUtil.waitForAutoPopup(myFixture.project)
             AutoPopupParameterInfoTestUtil.waitForParameterInfoUpdate(myFixture.editor)
-            AbstractParameterInfoTestCase.waitForParameterInfo()
+            ParameterInfoFixture.waitForParameterInfo()
 
             if (isHintExpected) {
                 PlatformTestUtil.waitWithEventsDispatching(
@@ -293,7 +293,7 @@ class FirParameterInfoAutoPopupTest {
             PsiDocumentManager.getInstance(project).commitAllDocuments()
 
             ShowParameterInfoHandler.invoke(project, editor, myFixture.file, staleParameterListStart, null, false)
-            AbstractParameterInfoTestCase.waitForParameterInfo()
+            ParameterInfoFixture.waitForParameterInfo()
 
             assertNotNull(hintFixture.currentHintText, "The parameter info is expected to pop up")
         }

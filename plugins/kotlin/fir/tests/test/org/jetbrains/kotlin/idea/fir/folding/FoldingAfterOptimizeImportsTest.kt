@@ -2,46 +2,62 @@
 
 package org.jetbrains.kotlin.idea.fir.folding
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.FoldRegion
 import com.intellij.testFramework.EditorTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.base.test.TestRoot
-import org.jetbrains.kotlin.idea.folding.AbstractKotlinFoldingTest
+import org.jetbrains.kotlin.idea.folding.doFoldingTestWithSettings
 import org.jetbrains.kotlin.idea.imports.KotlinFirImportOptimizer
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import kotlin.time.Duration.Companion.minutes
 
+@TestApplication
 @TestRoot("idea/tests")
 @TestMetadata("testData/folding/afterOptimizeImports")
-@RunWith(JUnit38ClassRunner::class)
-class FoldingAfterOptimizeImportsTest : AbstractKotlinFoldingTest() {
+class FoldingAfterOptimizeImportsTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    fun testFoldingAfterOptimizeImports() = doTest()
-    fun testFoldingAfterOptimizeImportsRemoveFirst() = doTest()
+    @Test
+    fun testFoldingAfterOptimizeImports(testInfo: TestInfo): Unit = doTest(testInfo)
 
-    private val fileText: String
-        get() = myFixture.file.text
+    @Test
+    fun testFoldingAfterOptimizeImportsRemoveFirst(testInfo: TestInfo): Unit = doTest(testInfo)
 
-    private fun doTest() {
-        myFixture.configureByFile(fileName())
+    private fun doTest(testInfo: TestInfo) {
+        myFixture.configureByFile(testInfo.testMethod.get().name.removePrefix("test") + ".kt")
 
-        doTestWithSettings(fileText) {
-            EditorTestUtil.buildInitialFoldingsInBackground(editor)
-            getFoldingRegion(0).checkRegion(false, findStringWithPrefixes("// REGION BEFORE: "))
+        val fileText = timeoutRunBlocking(timeout = 1.minutes) { readAction { myFixture.file.text } }
+        doFoldingTestWithSettings(fileText) {
+            timeoutRunBlocking(timeout = 1.minutes) {
+                // The folding model of the editor changes on the EDT, so the whole sequence runs there.
+                withContext(Dispatchers.EDT) {
+                    EditorTestUtil.buildInitialFoldingsInBackground(myFixture.editor)
+                    getFoldingRegion(0).checkRegion(false, findStringWithPrefixes(fileText, "// REGION BEFORE: "))
 
-            myFixture.project.executeWriteCommand(
-                "Optimize import in tests"
-            ) { KotlinFirImportOptimizer().processFile(myFixture.file).run() }
+                    myFixture.project.executeWriteCommand(
+                        "Optimize import in tests"
+                    ) { KotlinFirImportOptimizer().processFile(myFixture.file).run() }
 
-            getFoldingRegion(0).checkRegion(false, findStringWithPrefixes("// REGION AFTER: "))
+                    getFoldingRegion(0).checkRegion(false, findStringWithPrefixes(myFixture.file.text, "// REGION AFTER: "))
+                }
+            }
         }
     }
 
     private fun getFoldingRegion(@Suppress("SameParameterValue") number: Int): FoldRegion {
         myFixture.doHighlighting()
-        val model = editor.foldingModel
+        val model = myFixture.editor.foldingModel
         val foldingRegions = model.allFoldRegions
         assert(foldingRegions.size >= number) {
             "There is no enough folding regions in file: in file - ${foldingRegions.size} , expected = $number"
@@ -49,7 +65,7 @@ class FoldingAfterOptimizeImportsTest : AbstractKotlinFoldingTest() {
         return foldingRegions[number]
     }
 
-    private fun findStringWithPrefixes(prefix: String) =
+    private fun findStringWithPrefixes(fileText: String, prefix: String) =
         InTextDirectivesUtils.findStringWithPrefixes(fileText, prefix)
             ?: throw AssertionError("Couldn't find line with prefix $prefix")
 
@@ -61,4 +77,7 @@ class FoldingAfterOptimizeImportsTest : AbstractKotlinFoldingTest() {
         assert(position == getPosition()) { "Region position is wrong: expected = $position, actual = ${getPosition()}" }
     }
 
+    private companion object {
+        val projectFixture = kotlinProjectFixture()
+    }
 }

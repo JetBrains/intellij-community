@@ -3,34 +3,68 @@
 package org.jetbrains.kotlin.idea.fir.editor
 
 import com.intellij.testFramework.EditorTestUtil
-import org.jetbrains.kotlin.idea.editor.LazyElementTypeTestBase
+import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.editor.LazyElementTypeTester
 import org.jetbrains.kotlin.psi.KtLambdaExpression
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class LazyKtLambdaExpressionTest : LazyElementTypeTestBase<KtLambdaExpression>(KtLambdaExpression::class.java) {
+@TestApplication
+class LazyKtLambdaExpressionTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+    private val tester get() = LazyElementTypeTester(myFixture, KtLambdaExpression::class.java)
 
-    fun testSplitArrow() = reparse("val t = { a: Int -<caret>> }", ' ')
-    fun testDeleteArrow() = reparse("val t = { a: Int -><caret> }", EditorTestUtil.BACKSPACE_FAKE_CHAR)
+    @Test
+    fun testSplitArrow(): Unit = tester.reparse("val t = { a: Int -<caret>> }", ' ')
 
-    fun testReformatNearArrow() = noReparse("val t = { a: Int<caret>-> }", ' ')
-    fun testChangeAfterArrow() = noReparse("val t = { a: Int -> <caret> }", 'a')
-    fun testDeleteIrrelevantArrow() = noReparse(
+    @Test
+    fun testDeleteArrow(): Unit = tester.reparse("val t = { a: Int -><caret> }", EditorTestUtil.BACKSPACE_FAKE_CHAR)
+
+    @Test
+    fun testReformatNearArrow(): Unit = tester.noReparse("val t = { a: Int<caret>-> }", ' ')
+
+    @Test
+    fun testChangeAfterArrow(): Unit = tester.noReparse("val t = { a: Int -> <caret> }", 'a')
+
+    @Test
+    fun testDeleteIrrelevantArrow(): Unit = tester.noReparse(
         "val t = { a: Int -> (1..3).filter { b -><caret> b > 2 } }",
         EditorTestUtil.BACKSPACE_FAKE_CHAR
     )
 
-    fun testReformatNearLambdaStart() = noReparse("val t = {<caret>a: Int -> }", ' ')
-    fun testNoArrow() = noReparse("val t = { <caret> }", 'a')
+    @Test
+    fun testReformatNearLambdaStart(): Unit = tester.noReparse("val t = {<caret>a: Int -> }", ' ')
 
-    fun testAfterRemovingParameterComma() = reparse(inIf("{t,<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
-    fun testAfterRemovingNoParameterComma() = noReparse(inIf("{,<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
-    fun testAfterRemovingNotLastParameterComma() = noReparse(inIf("{a, b,<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
-    fun testAfterRemovingSecondParameter() = noReparse(inIf("{a,b<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
-    fun testAfterFirstParameterRenamed() = noReparse(inIf("{a<caret>,}"), 'b')
+    @Test
+    fun testNoArrow(): Unit = tester.noReparse("val t = { <caret> }", 'a')
 
-    fun testAfterRemovingFirstParameterWithOther() = reparse(inIf("{a<caret>,b}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
-    fun testAfterRemovingFirstParameter() = reparse(inIf("{a<caret>,}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
-    fun testAfterTypeComma() = reparse(inIf("{a<caret>}"), ',')
+    @Test
+    fun testAfterRemovingParameterComma(): Unit = tester.reparse(tester.inIf("{t,<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+
+    @Test
+    fun testAfterRemovingNoParameterComma(): Unit = tester.noReparse(tester.inIf("{,<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+
+    @Test
+    fun testAfterRemovingNotLastParameterComma(): Unit = tester.noReparse(tester.inIf("{a, b,<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+
+    @Test
+    fun testAfterRemovingSecondParameter(): Unit = tester.noReparse(tester.inIf("{a,b<caret>}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+
+    @Test
+    fun testAfterFirstParameterRenamed(): Unit = tester.noReparse(tester.inIf("{a<caret>,}"), 'b')
+
+    @Test
+    fun testAfterRemovingFirstParameterWithOther(): Unit = tester.reparse(tester.inIf("{a<caret>,b}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+
+    @Test
+    fun testAfterRemovingFirstParameter(): Unit = tester.reparse(tester.inIf("{a<caret>,}"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+
+    @Test
+    fun testAfterTypeComma(): Unit = tester.reparse(tester.inIf("{a<caret>}"), ',')
+
+    private companion object {
+        val projectFixture = lightJavaProjectFixture(LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR)
+    }
 }

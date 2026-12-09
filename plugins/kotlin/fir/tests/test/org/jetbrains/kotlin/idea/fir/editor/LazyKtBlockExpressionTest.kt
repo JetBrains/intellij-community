@@ -3,33 +3,53 @@
 package org.jetbrains.kotlin.idea.fir.editor
 
 import com.intellij.testFramework.EditorTestUtil
-import org.jetbrains.kotlin.idea.editor.LazyElementTypeTestBase
+import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.editor.LazyElementTypeTester
 import org.jetbrains.kotlin.psi.KtBlockExpression
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class LazyKtBlockExpressionTest : LazyElementTypeTestBase<KtBlockExpression>(KtBlockExpression::class.java) {
+@TestApplication
+class LazyKtBlockExpressionTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+    private val tester get() = LazyElementTypeTester(myFixture, KtBlockExpression::class.java)
 
-    fun testSimpleReparse() = noReparse(inIf(" { a<caret>b }"), 'c')
+    @Test
+    fun testSimpleReparse(): Unit = tester.noReparse(tester.inIf(" { a<caret>b }"), 'c')
 
-    fun testSimpleNotReparse() = reparse(inIf(" { a-<caret>b }"), '>')
+    @Test
+    fun testSimpleNotReparse(): Unit = tester.reparse(tester.inIf(" { a-<caret>b }"), '>')
 
-    fun testSplitArrow() = reparse(inIf("{ a: Int -<caret>> }"), ' ')
+    @Test
+    fun testSplitArrow(): Unit = tester.reparse(tester.inIf("{ a: Int -<caret>> }"), ' ')
 
-    fun testDeleteArrow() = reparse(inIf("{ a: Int -<caret>> }"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+    @Test
+    fun testDeleteArrow(): Unit = tester.reparse(tester.inIf("{ a: Int -<caret>> }"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
 
-    fun testImbalance1() = noReparse(inIf(" { {}<caret> }"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+    @Test
+    fun testImbalance1(): Unit = tester.noReparse(tester.inIf(" { {}<caret> }"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
 
-    fun testImbalance2() = noReparse(inIf(" { }<caret>"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
+    @Test
+    fun testImbalance2(): Unit = tester.noReparse(tester.inIf(" { }<caret>"), EditorTestUtil.BACKSPACE_FAKE_CHAR)
 
-    fun testBlockWithArrowInside() = noReparse(inIf(" { { a: Int -<caret> a } }"), '>')
+    @Test
+    fun testBlockWithArrowInside(): Unit = tester.noReparse(tester.inIf(" { { a: Int -<caret> a } }"), '>')
 
-    fun testBlockWithArrowInside2() = noReparse(inIf(" { } a: Int -<caret> a } }"), '>')
+    @Test
+    fun testBlockWithArrowInside2(): Unit = tester.noReparse(tester.inIf(" { } a: Int -<caret> a } }"), '>')
 
-    fun testBlockWithCommaAsLambdaArgument() = reparse(inIf(" { a<caret>  }"), ',')
+    @Test
+    fun testBlockWithCommaAsLambdaArgument(): Unit = tester.reparse(tester.inIf(" { a<caret>  }"), ',')
 
-    fun testBlockWithCommaAsBlockContent() = noReparse(inIf(" { a.b<caret> c.d = 3  }"), ',')
+    @Test
+    fun testBlockWithCommaAsBlockContent(): Unit = tester.noReparse(tester.inIf(" { a.b<caret> c.d = 3  }"), ',')
 
-    fun testBlockWithCommaAsBlockContent2() = noReparse(inIf(" { a(b<caret> c)  }"), ',')
+    @Test
+    fun testBlockWithCommaAsBlockContent2(): Unit = tester.noReparse(tester.inIf(" { a(b<caret> c)  }"), ',')
+
+    private companion object {
+        val projectFixture = lightJavaProjectFixture(LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR)
+    }
 }

@@ -345,7 +345,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("shortenRefs/java", pattern = KT_WITHOUT_DOTS, testMethodName = "doTestWithMuting")
         }
 
-        testClass<AbstractK2EnterHandlerTest> {
+        testClass<AbstractK2EnterHandlerTest>(junit5 = Junit5Suite()) {
             model(
                 "editor/enterHandler",
                 pattern = Patterns.forRegex("""^([^.]+)\.after\.kt.*$"""),
@@ -360,15 +360,15 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             )
         }
 
-        testClass<AbstractK2BackspaceHandlerTest> {
+        testClass<AbstractK2BackspaceHandlerTest>(junit5 = Junit5Suite()) {
             model("editor/backspaceHandler")
         }
 
-        testClass<AbstractK2KotlinCommenterTest> {
+        testClass<AbstractK2KotlinCommenterTest>(junit5 = Junit5Suite()) {
             model("editor/commenter", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractK2FormatterTest> {
+        testClass<AbstractK2FormatterTest>(junit5 = Junit5Suite()) {
             model("formatter", pattern = Patterns.forRegex("""^([^.]+)\.after\.kt.*$"""))
             model(
                 "formatter/trailingComma",
@@ -397,10 +397,10 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
                     excludedDirectories = listOf("withLib1/sharedLib", "withLib2/sharedLib", "withLib3/sharedLib", "withLib4/sharedLib")
                 )
             }
-            testClass<AbstractFirParameterInfoTest> {
+            testClass<AbstractFirParameterInfoTest>(junit5 = Junit5Suite()) {
                 parameterInfoModel()
             }
-            testClass<AbstractFirMultilineParameterInfoTest> {
+            testClass<AbstractFirMultilineParameterInfoTest>(junit5 = Junit5Suite()) {
                 parameterInfoModel()
             }
         }
@@ -630,12 +630,12 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("projectView", pattern = TEST)
         }
 
-        testClass<AbstractFirFoldingTest> {
+        testClass<AbstractFirFoldingTest>(junit5 = Junit5Suite()) {
             model("folding/noCollapse")
             model("folding/checkCollapse", testMethodName = "doSettingsFoldingTest")
         }
 
-        testClass<AbstractUsageHighlightingTest>(generatedClassName = "org.jetbrains.kotlin.idea.fir.highlighter.UsageHighlightingTestGenerated") {
+        testClass<AbstractUsageHighlightingTest>(generatedClassName = "org.jetbrains.kotlin.idea.fir.highlighter.UsageHighlightingTestGenerated", junit5 = Junit5Suite()) {
             model("usageHighlighter")
         }
     }
@@ -753,7 +753,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("../../../idea/tests/testData/editor/errorDescription", pattern = Patterns.forRegex("""^([^_]+)\.(kt|java)$"""))
         }
 
-        testClass<AbstractFirQuickDocTest> {
+        testClass<AbstractFirQuickDocTest>(junit5 = Junit5Suite()) {
             model(
                 "../../../idea/tests/testData/editor/quickDoc",
                 pattern = Patterns.forRegex("""^([^_]+)\.(kt|java)$"""),
