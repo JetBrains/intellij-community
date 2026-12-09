@@ -10,7 +10,6 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.fileChooser.impl.FileChooserUtil
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
@@ -31,20 +30,20 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.Timeout
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A project with [ProjectFrameCapability.SUPPRESS_OWN_LOCATION] shows its directory in no text of the UI and offers it as
  * no location. A project below [INTERNAL_DIR] has the capability here, as the host of a JetBrains Light workspace has it.
  */
 @TestApplication
-@Timeout(120)
 internal class ProjectOwnLocationSuppressedTest {
   private val directoryFixture = tempPathFixture()
   private val disposable by disposableFixture()
+  private val openedProjects = mutableListOf<Project>()
 
   @BeforeEach
   fun suppressLocationOfInternalProjects() {
@@ -64,13 +63,14 @@ internal class ProjectOwnLocationSuppressedTest {
 
   @AfterEach
   fun closeProjects() {
-    for (project in ProjectManager.getInstance().openProjects) {
+    for (project in openedProjects.asReversed()) {
       PlatformTestUtil.forceCloseProjectWithoutSaving(project)
     }
+    openedProjects.clear()
   }
 
   @Test
-  fun `the frame title of a project with no location has no path when another window has its name`(): Unit = timeoutRunBlocking {
+  fun `the frame title of a project with no location has no path when another window has its name`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
     val internal = open("$INTERNAL_DIR/same")
     val plain = open("plain/same")
     val titles = PlatformFrameTitleBuilder()
@@ -81,7 +81,7 @@ internal class ProjectOwnLocationSuppressedTest {
   }
 
   @Test
-  fun `the Window menu entry of a project with no location keeps its name when another entry has it`(): Unit = timeoutRunBlocking {
+  fun `the Window menu entry of a project with no location keeps its name when another entry has it`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
     val internal = open("$INTERNAL_DIR/same")
     val otherInternal = open("$INTERNAL_DIR/other/same")
     val plain = open("plain/same")
@@ -99,7 +99,7 @@ internal class ProjectOwnLocationSuppressedTest {
   }
 
   @Test
-  fun `a file chooser does not start in the directory of a project with no location`(): Unit = timeoutRunBlocking {
+  fun `a file chooser does not start in the directory of a project with no location`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
     val internal = open("$INTERNAL_DIR/chooser")
     val plain = open("plain/chooser")
     val descriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor()
@@ -119,7 +119,7 @@ internal class ProjectOwnLocationSuppressedTest {
   }
 
   @Test
-  fun `the project directory of a data context has no value for a project with no location`(): Unit = timeoutRunBlocking {
+  fun `the project directory of a data context has no value for a project with no location`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
     val internal = open("$INTERNAL_DIR/context")
     val plain = open("plain/context")
 
@@ -135,8 +135,13 @@ internal class ProjectOwnLocationSuppressedTest {
   private suspend fun open(relativePath: String): Project {
     val directory = withContext(Dispatchers.IO) { directoryFixture.get().resolve(relativePath).createDirectories() }
     val options = OpenProjectTask(createTestOpenProjectOptions()) { isNewProject = true }
-    return checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(directory, options)) { "No project opened at $directory" }
+    val project = checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(directory, options)) { "No project opened at $directory" }
+    openedProjects.add(project)
+    return project
   }
 }
 
 private const val INTERNAL_DIR = "internal"
+
+// each test opens up to three projects
+private val TEST_TIMEOUT = 120.seconds
