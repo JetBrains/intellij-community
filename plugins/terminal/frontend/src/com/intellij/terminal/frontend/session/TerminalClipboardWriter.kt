@@ -2,7 +2,7 @@
 package com.intellij.terminal.frontend.session
 
 import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.application.UI
+import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.ControlFlowException
@@ -90,8 +90,9 @@ internal class TerminalClipboardWriterImpl(coroutineScope: CoroutineScope) : Ter
       for (write in writes) {
         // The EDT: CopyPasteManager keeps the clipboard history with no lock, and the
         // rest of the IDE uses it on the EDT. It also calls its listeners on this thread.
+        // Not Dispatchers.UI: a listener can take a read action, and Dispatchers.UI forbids the RW lock.
         // Any modality: a program must be able to copy also while a modal dialog is open.
-        withContext(Dispatchers.UI + ModalityState.any().asContextElement()) {
+        withContext(Dispatchers.UiWithModelAccess + ModalityState.any().asContextElement()) {
           // [apply] rethrows nothing, so only a cancellation of the service ends the writer.
           apply(write)
         }

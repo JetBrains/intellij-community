@@ -5,6 +5,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.Disposer
@@ -14,9 +15,11 @@ import com.intellij.terminal.emulator.TerminalClipboardWrite
 import com.intellij.terminal.emulator.TerminalClipboardWriteResult
 import com.intellij.terminal.frontend.session.TerminalClipboardWriter
 import com.intellij.terminal.frontend.session.TerminalClipboardWriterImpl
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -28,6 +31,7 @@ import org.junit.jupiter.api.Test
 import java.awt.GraphicsEnvironment
 import java.awt.datatransfer.DataFlavor
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -102,6 +106,34 @@ internal class TerminalClipboardWriterTest {
     val history = CopyPasteManager.getInstance().allContents.mapNotNull { it.getTransferData(DataFlavor.stringFlavor) as? String }
     assertThat(history).contains(burst.last())
     assertThat(history.filter { it in burst }).hasSizeLessThanOrEqualTo(2)
+  }
+
+  @Test
+  fun `a write logs no error when a clipboard listener takes a read action`(): Unit = runWriterTest { writer ->
+    val text = "hello"
+    // The listener takes a read action, as `CopyPasteUtil.DefaultCopyPasteListener` of the platform does.
+    val readActionDone = CompletableDeferred<Unit>()
+    CopyPasteManager.getInstance().addContentChangedListener({ _, newContent ->
+      if (newContent?.getTransferData(DataFlavor.stringFlavor) == text) {
+        runReadActionBlocking {}
+        readActionDone.complete(Unit)
+      }
+    }, testDisposable)
+    // The writer catches the exception that a logged error throws in a test, so the test records the errors.
+    val errors = CopyOnWriteArrayList<String>()
+    val errorRecorder = object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+        errors.add(message)
+        return Action.NONE
+      }
+    }
+
+    LoggedErrorProcessor.executeWith(errorRecorder).use {
+      writer.write(TerminalClipboardWrite(TerminalClipboardLocation.STANDARD, text))
+      readActionDone.await()
+    }
+
+    assertThat(errors).isEmpty()
   }
 
   /** Runs [test] with a new writer. The scope of the writer ends after [test]. */
