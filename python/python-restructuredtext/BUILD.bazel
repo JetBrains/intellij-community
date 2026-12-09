@@ -74,6 +74,7 @@ jvm_library(
         "//platform/util/concurrency",
         "//python/python-exec-service:community-execService",
         "//python/python-exec-service/execService.python",
+        "//platform/eel",
         ":platform_lang-impl_provided",
         ":platform_execution-impl_provided",
         ":python-community-impl_provided",
@@ -128,6 +129,7 @@ jvm_library(
         "//platform/util/concurrency:concurrency_test_lib",
         "//python/python-exec-service:community-execService_test_lib",
         "//python/python-exec-service/execService.python:execService.python_test_lib",
+        "//platform/eel:eel_test_lib",
     ],
 )
 ### auto-generated section `build intellij.restructuredtext.python` end

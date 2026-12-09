@@ -5,14 +5,17 @@ import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.eel.provider.utils.stderrString
+import com.intellij.platform.eel.provider.utils.stdoutString
 import com.intellij.python.community.execService.Args
 import com.intellij.python.community.execService.ExecOptions
 import com.intellij.python.community.execService.ExecService
-import com.intellij.python.community.execService.asBinToExec
 import com.intellij.python.community.execService.python.PyHelper
 import com.intellij.python.community.execService.python.StdInProvider
-import com.intellij.python.community.execService.python.executeHelper
+import com.intellij.python.community.execService.python.advancedApi.ExecutablePython
+import com.intellij.python.community.execService.python.advancedApi.executeHelperAdvanced
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.Result
@@ -43,14 +46,27 @@ fun toHtml(text: String, virtualFile: VirtualFile, project: Project): Pair<Strin
     if (python.languageLevel.isPython2) {
       return@runBlockingMaybeCancellable Pair("", PythonRestBundle.message("python.rest.preview.python3.needed"))
     }
-    val result = ExecService().executeHelper(python = python.binary.asBinToExec(),
-                                             helper = REST_RUNNER,
-                                             helperArgs = Args("rst2html", "--no-raw", "--no-file-insertion"),
-                                             options = ExecOptions(timeout = 5.seconds),
-                                             stdInProvider = StdInProvider(text.toByteArray(Charsets.UTF_8)))
-    when (result) {
-      is Result.Success -> Pair(applySphinx(result.result), "")
-      is Result.Failure -> Pair("", "<h3>" + PythonRestBundle.message("python.rest.error.output") + "</h3>" + result.error.message)
-    }
+    val result = ExecService().executeHelperAdvanced(
+      python = ExecutablePython.vanillaExecutablePython(python.binary),
+      helper = REST_RUNNER,
+      args = Args("rst2html", "--no-raw", "--no-file-insertion"),
+      options = ExecOptions(timeout = 5.seconds),
+      stdInProvider = StdInProvider(text.toByteArray(Charsets.UTF_8)),
+      processOutputTransformer = { output ->
+        // docutils exits with a non-zero code when it stops on an error, and its error output says why.
+        Result.success(when (output.exitCode) {
+                         0 -> Pair(applySphinx(output.stdoutString), "")
+                         else -> Pair("", errorOutputHtml(output.stderrString))
+                       })
+      },
+    )
+    result.getOr { return@runBlockingMaybeCancellable Pair("", errorOutputHtml(it.error.message)) }
   }
 }
+
+/**
+ * [output] under the heading of the error output. The output can quote lines of the file, and the preview shows it as
+ * HTML, so it is escaped.
+ */
+private fun errorOutputHtml(output: String): String =
+  "<h3>" + PythonRestBundle.message("python.rest.error.output") + "</h3>" + StringUtil.escapeXmlEntities(output)

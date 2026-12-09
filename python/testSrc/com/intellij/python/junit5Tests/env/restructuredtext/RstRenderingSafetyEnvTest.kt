@@ -82,10 +82,23 @@ internal class RestPreviewSafetyEnvTest {
     assertThat(starts(marker)).noneMatch { REST_HELPER in it }
   }
 
+  @Test // junit5-skill
+  fun `the preview shows the error output of docutils as text`(): Unit = timeoutRunBlocking {
+    venvFixture.get()
+
+    // A title of a lower level after a title of a higher level stops docutils, and its error quotes the title.
+    val (html, error) = preview("Title\n=====\n\nSub\n---\n\nThird\n~~~~~\n\nAgain\n=====\n\n<b id=\"quoted\">Back</b>\n~~~~~~~~~~~~~~~~~~~~~~~\n")
+
+    assertThat(html).isEmpty()
+    assertThat(error).contains("Title level inconsistent").contains("&lt;b id=").doesNotContain("<b id=")
+    // Only the output of docutils. The command line of the helper means nothing to the user.
+    assertThat(error).doesNotContain(REST_HELPER)
+  }
+
   private suspend fun venvBinary(): Path = venvFixture.get().pythonBinaryPath ?: fail("The venv has no Python binary")
 
-  private suspend fun preview(): Pair<String, String> = withContext(Dispatchers.IO) {
-    val rst = projectPathFixture.get().resolve("README.rst").apply { writeText("$VISIBLE_TEXT\n") }
+  private suspend fun preview(text: String = "$VISIBLE_TEXT\n"): Pair<String, String> = withContext(Dispatchers.IO) {
+    val rst = projectPathFixture.get().resolve("README.rst").apply { writeText(text) }
     val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(rst) ?: fail("No virtual file for $rst")
     toHtml(rst.readText(), file, projectFixture.get())
   }
