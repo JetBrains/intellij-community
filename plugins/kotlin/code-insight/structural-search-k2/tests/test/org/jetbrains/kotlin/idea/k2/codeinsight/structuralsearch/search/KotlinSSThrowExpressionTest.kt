@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSThrowExpressionTest : KotlinStructuralSearchTest() {
-    fun testAnyException() { doTest("throw '_", """
+@TestApplication
+class KotlinSSThrowExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testAnyException() { ssr.doTest("throw '_", """
         fun fooOne() {
             <warning descr="SSR">throw Exception()</warning>
         }
@@ -14,4 +25,8 @@ class KotlinSSThrowExpressionTest : KotlinStructuralSearchTest() {
             println()
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

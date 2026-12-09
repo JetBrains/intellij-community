@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSCallableReferenceTest : KotlinStructuralSearchTest() {
-    fun testCallableReference() { doTest("::'_", """
+@TestApplication
+class KotlinSSCallableReferenceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testCallableReference() { ssr.doTest("::'_", """
         fun isOdd(x: Int) = x % 2 != 0
 
         fun a() {
@@ -14,13 +25,15 @@ class KotlinSSCallableReferenceTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testExtensionFun() { doTest("List<Int>::'_", """
+    @Test
+    fun testExtensionFun() { ssr.doTest("List<Int>::'_", """
         val isEmptyStringList: List<String>.() -> Boolean = List<String>::isEmpty
 
         val isEmptyIntList: List<Int>.() -> Boolean = <warning descr="SSR">List<Int>::isEmpty</warning>
     """.trimIndent()) }
 
-    fun testPropertyReference() { doTest("::'_.name", """
+    @Test
+    fun testPropertyReference() { ssr.doTest("::'_.name", """
         val x = 1
 
         fun main() {
@@ -28,4 +41,8 @@ class KotlinSSCallableReferenceTest : KotlinStructuralSearchTest() {
             println(<warning descr="SSR">::x.name</warning>)
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

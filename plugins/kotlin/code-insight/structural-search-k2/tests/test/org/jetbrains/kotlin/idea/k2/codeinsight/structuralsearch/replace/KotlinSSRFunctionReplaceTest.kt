@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRFunctionReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testVisibilityModifierCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM*)",
             replacePattern = "fun '_ID('_PARAM)",
             match = "public fun foo() {}",
@@ -14,8 +25,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testVisibilityModifierRemoval() {
-        doTest(
+        ssr.doTest(
             searchPattern = "public fun '_ID('_PARAM*)",
             replacePattern = "fun '_ID('_PARAM)",
             match = "public fun foo() {}",
@@ -23,8 +35,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testVisibilityModifierReplace() {
-        doTest(
+        ssr.doTest(
             searchPattern = "public fun '_ID('_PARAM*)",
             replacePattern = "private fun '_ID('_PARAM)",
             match = "public fun foo() {}",
@@ -32,8 +45,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testVisibilityModifierFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM*)",
             replacePattern = "fun '_ID('_PARAM)",
             match = "public  fun foo() {}",
@@ -41,8 +55,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
     
+    @Test
     fun testFunctionParameterFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM)",
             replacePattern = "fun '_ID('_PARAM)",
             match = "public fun foo(bar  :  Int  =  0)  {}",
@@ -50,8 +65,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testFunctionTypedParameterFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM : '_TYPE)",
             replacePattern = "fun '_ID('_PARAM : '_TYPE)",
             match = "public fun foo(bar : Int  =  0)  {}",
@@ -59,8 +75,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testFunctionMultipleTypedParameterFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM* : '_TYPE)",
             replacePattern = "fun '_ID('_PARAM : '_TYPE)",
             match = "public fun foo(bar : Int  =  0, baz : Boolean = true)  {}",
@@ -68,8 +85,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testFunctionDefaultParameterFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM : '_TYPE = '_INIT)",
             replacePattern = "fun '_ID('_PARAM : '_TYPE = '_INIT)",
             match = "public fun foo(bar : Int = 0)  {}",
@@ -77,8 +95,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testFunctionMultipleDefaultParameterFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM* : '_TYPE = '_INIT)",
             replacePattern = "fun '_ID('_PARAM : '_TYPE = '_INIT)",
             match = "public fun foo(bar : Int = 0, baz : Boolean = true)  {}",
@@ -86,8 +105,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testFunctionMultiParamCountFilter() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID('_PARAM*)",
             replacePattern = "fun '_ID('_PARAM)",
             match = "fun foo(one: Int, two: Double) {}",
@@ -95,8 +115,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testFunctionInitializer() {
-        doTest(
+        ssr.doTest(
             searchPattern = "'_ID()",
             replacePattern = "'_ID()",
             match = """
@@ -110,8 +131,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testExtensionSearchPattern() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_RECEIVER{0,1}.'_COLLECTOR()",
             replacePattern = "fun '_RECEIVER.'_COLLECTOR()",
             match = """
@@ -123,8 +145,9 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testExtensionFunction() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_RECEIVER{0,1}.'_COLLECTOR(): Int",
             replacePattern = "fun '_RECEIVER.'_COLLECTOR(): Int",
             match = """
@@ -136,12 +159,17 @@ class KotlinSSRFunctionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testTrailingComment() {
-        doTest(
+        ssr.doTest(
             searchPattern = "fun '_ID()",
             replacePattern = "fun '_ID()",
             match = "public fun foo() = Unit // comment",
             result = "public fun foo() = Unit // comment"
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSObjectExpressionTest : KotlinStructuralSearchTest() {
+@TestApplication
+class KotlinSSObjectExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
     fun testObject() {
-        doTest(pattern = """
+        ssr.doTest(pattern = """
             fun '_() = object {
                 val c = 1
             }
@@ -26,8 +37,9 @@ class KotlinSSObjectExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testObjectAnonymous() {
-        doTest(pattern = """
+        ssr.doTest(pattern = """
             private fun '_() = object {
                 val c = 1
             }
@@ -47,8 +59,9 @@ class KotlinSSObjectExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testObjectSuperType() {
-        doTest(pattern = """
+        ssr.doTest(pattern = """
             fun '_() = object : '_() { }
         """, highlighting = """
             open class X
@@ -56,5 +69,9 @@ class KotlinSSObjectExpressionTest : KotlinStructuralSearchTest() {
             fun b() = object { }
         """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

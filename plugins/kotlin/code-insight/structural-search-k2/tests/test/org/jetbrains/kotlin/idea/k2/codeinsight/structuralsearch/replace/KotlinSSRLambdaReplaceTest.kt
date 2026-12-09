@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRLambdaReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRLambdaReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testLambdaCountFilterParam() {
-        doTest(
+        ssr.doTest(
             searchPattern = "{ '_PARAM* -> '_EXPR* }",
             replacePattern = "{ '_PARAM -> '_EXPR }",
             match = """
@@ -26,8 +37,9 @@ class KotlinSSRLambdaReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testLambdaFullTemplate() {
-        doTest(
+        ssr.doTest(
             searchPattern = "{ '_LAMBDA }",
             replacePattern = "{ '_LAMBDA }",
             match = """
@@ -47,8 +59,9 @@ class KotlinSSRLambdaReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testLambdaFullTemplateMultipleParameters() {
-        doTest(
+        ssr.doTest(
             searchPattern = "{ '_LAMBDA }",
             replacePattern = "{ '_LAMBDA }",
             match = """
@@ -68,8 +81,9 @@ class KotlinSSRLambdaReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testLambdaFullTypedTemplate() {
-        doTest(
+        ssr.doTest(
             searchPattern = "{ '_LAMBDA }",
             replacePattern = "{ '_LAMBDA }",
             match = """
@@ -89,8 +103,9 @@ class KotlinSSRLambdaReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testLambdaCallArgument() {
-        doTest(
+        ssr.doTest(
             searchPattern = "'_FUNCTION.map { '_LAMBDA }",
             replacePattern = "'_FUNCTION.map { '_LAMBDA }",
             match = """
@@ -106,8 +121,9 @@ class KotlinSSRLambdaReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testLambdaTypedArgument() {
-        doTest(
+        ssr.doTest(
             searchPattern = "{ '_PARAM -> '_BODY }",
             replacePattern = "{ '_PARAM -> '_BODY }",
             match = """
@@ -121,5 +137,9 @@ class KotlinSSRLambdaReplaceTest : KotlinStructuralReplaceTest() {
                 }
             """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

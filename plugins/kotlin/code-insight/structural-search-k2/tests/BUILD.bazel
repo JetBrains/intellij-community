@@ -62,11 +62,11 @@ jvm_library(
         "//plugins/kotlin/base/plugin",
         "//platform/duplicates-analysis",
         "//plugins/kotlin/intellij.kotlin.base.test:base-test_test_lib",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//java/java-syntax:syntax",
         "//platform/scratch/plugin",
+        "//platform/structuralsearch/testFramework",
     ],
 )
 ### auto-generated section `build intellij.kotlin.codeInsight.structuralSearch.tests` end

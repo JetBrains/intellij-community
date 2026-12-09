@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
 
-class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
-    fun testAnnotation() { doTest("@Foo", """
+@TestApplication
+class KotlinSSAnnotationTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testAnnotation() { ssr.doTest("@Foo", """
         annotation class Foo
         annotation class Bar
 
@@ -19,7 +30,8 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         @Bar fun bar2(): Int = 2
     """.trimIndent()) }
 
-    fun testAnnotationArrayParameter() { doTest("@Foo(['_*])", """
+    @Test
+    fun testAnnotationArrayParameter() { ssr.doTest("@Foo(['_*])", """
         annotation class Foo(val bar: IntArray)
 
         <warning descr="SSR">@Foo([1, 2, 3, 4])</warning>
@@ -29,7 +41,8 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         fun b() { }
     """.trimIndent()) }
 
-    fun testClassAnnotation() { doTest("@A class '_", """
+    @Test
+    fun testClassAnnotation() { ssr.doTest("@A class '_", """
         annotation class A
 
         annotation class B
@@ -39,7 +52,8 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         @B class D() { }
     """.trimIndent()) }
 
-    fun testClass2Annotations() { doTest("@'_Annotation{2,100} class '_Name", """
+    @Test
+    fun testClass2Annotations() { ssr.doTest("@'_Annotation{2,100} class '_Name", """
         annotation class FirstAnnotation
         annotation class SecondAnnotation
         annotation class ThirdAnnotation
@@ -59,7 +73,8 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         class ThirdClass</warning>
     """.trimIndent()) }
 
-    fun testFunAnnotation() { doTest("@A fun '_() { println(0) }", """
+    @Test
+    fun testFunAnnotation() { ssr.doTest("@A fun '_() { println(0) }", """
         annotation class A
 
         annotation class B
@@ -69,7 +84,8 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         @B fun d() { println(0) }
     """.trimIndent()) }
 
-    fun testClassAnnotationArgs() { doTest("@A(0) class '_()", """
+    @Test
+    fun testClassAnnotationArgs() { ssr.doTest("@A(0) class '_()", """
         annotation class A(val x: Int)
 
         <warning descr="SSR">@A(0) class C() { }</warning>
@@ -77,7 +93,8 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         @A(1) class D() { }
     """.trimIndent()) }
 
-    fun testUseSiteTarget() { doTest("class '_(@get:'_ val '_ : '_)", """
+    @Test
+    fun testUseSiteTarget() { ssr.doTest("class '_(@get:'_ val '_ : '_)", """
         @Target(AnnotationTarget.PROPERTY, AnnotationTarget.PROPERTY_GETTER, AnnotationTarget.FIELD)
         annotation class Ann
 
@@ -88,7 +105,8 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         class Three(@Ann val prop: String)
     """.trimIndent()) }
 
-    fun testAnnotatedExpression() { doTest("@'_{0,1} { println() }", """
+    @Test
+    fun testAnnotatedExpression() { ssr.doTest("@'_{0,1} { println() }", """
         @Target(AnnotationTarget.FUNCTION)
         annotation class Ann
 
@@ -96,11 +114,16 @@ class KotlinSSAnnotationTest : KotlinStructuralSearchTest() {
         fun notAnnotatedLambda() = <warning descr="SSR">{ println() }</warning>
     """.trimIndent()) }
 
-    fun testAnnotatedExpressionZero() { doTest("fun '_() = @'_{0,0} { println() }", """
+    @Test
+    fun testAnnotatedExpressionZero() { ssr.doTest("fun '_() = @'_{0,0} { println() }", """
         @Target(AnnotationTarget.FUNCTION)
         annotation class Ann
 
         fun annotatedLambda() = <warning descr="[RUNTIME_ANNOTATION_ON_LAMBDA_IS_NOT_RETAINED]">@Ann</warning> { println() }
         <warning descr="SSR">fun notAnnotatedLambda() = { println() }</warning>
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

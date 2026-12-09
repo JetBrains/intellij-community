@@ -2,45 +2,62 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
-    fun testFun() { doTest(pattern = "fun a() { '_* }", highlighting = """
+@TestApplication
+class KotlinSSFunctionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testFun() { ssr.doTest(pattern = "fun a() { '_* }", highlighting = """
         <warning descr="SSR">fun a() { }</warning>
         fun b() { }
     """.trimIndent()) }
 
-    fun testFunAny() { doTest(pattern = "fun '_( '_* )", highlighting = """
+    @Test
+    fun testFunAny() { ssr.doTest(pattern = "fun '_( '_* )", highlighting = """
         <warning descr="SSR">fun foo1() { }</warning>
         <warning descr="SSR">fun bar(x: Int) { print(x) }</warning>
         <warning descr="SSR">fun baz(x: Int, y: Int) { print(x + y) }</warning>
     """.trimIndent()) }
 
-    fun testFunLocal() { doTest(pattern = "fun b() { '_* }", highlighting = """
+    @Test
+    fun testFunLocal() { ssr.doTest(pattern = "fun b() { '_* }", highlighting = """
         fun a() {
             <warning descr="SSR">fun b() { }</warning>
         }
     """.trimIndent()) }
 
-    fun testFunParam() { doTest(pattern = "fun '_(b: Int, c: String) { '_* }", highlighting = """
+    @Test
+    fun testFunParam() { ssr.doTest(pattern = "fun '_(b: Int, c: String) { '_* }", highlighting = """
         <warning descr="SSR">fun a(b: Int, c: String) { }</warning>
         fun b(b: Int, c: Int) { }
         fun c(b: Int) { }
     """.trimIndent()) }
 
-    fun testFunSameTypeParam() { doTest(pattern = "fun '_('_ : '_A, '_ : '_A) { '_* }", highlighting = """
+    @Test
+    fun testFunSameTypeParam() { ssr.doTest(pattern = "fun '_('_ : '_A, '_ : '_A) { '_* }", highlighting = """
         fun bar(a: Int, b: String) { print(a.hashCode()) ; print(b.hashCode()) }
         <warning descr="SSR">fun foo(a: Int, b: Int) { print(a.hashCode()) ; print(b.hashCode()) }</warning>
     """.trimIndent()) }
 
-    fun testFunSingleParam() { doTest(pattern = "fun '_('_ : '_) { '_* }", highlighting = """
+    @Test
+    fun testFunSingleParam() { ssr.doTest(pattern = "fun '_('_ : '_) { '_* }", highlighting = """
         <warning descr="SSR">fun foo1(p: Int) { print(p) }</warning>
         <warning descr="SSR">fun foo2(p: String) { print(p) }</warning>
         <warning descr="SSR">fun foo3(p: (Int) -> Int) { print(p(0)) }</warning>
         fun bar(p1: Int, p2: Int) { print(p1 + p2) }
     """.trimIndent()) }
 
-    fun testFunTypeParam() { doTest(pattern = "fun<T, R> '_(a: T, b: R, c: T) { '_* }", highlighting = """
+    @Test
+    fun testFunTypeParam() { ssr.doTest(pattern = "fun<T, R> '_(a: T, b: R, c: T) { '_* }", highlighting = """
         fun foo(vararg x : Any?) = print(x.hashCode())
         <warning descr="SSR">fun<T, R> a(a: T, b: R, c: T) { foo(a, b, c) }</warning>
         fun<R, T> b(a: T, b: R, c: T) { foo(a, b, c) }
@@ -49,11 +66,13 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         fun e(a: Int, b: Int, c: Int) { foo(a, b, c) }
     """.trimIndent()) }
 
-    fun testFunReturnType() { doTest(pattern = "fun '_(b: Int): Int { return b }", highlighting = """
+    @Test
+    fun testFunReturnType() { ssr.doTest(pattern = "fun '_(b: Int): Int { return b }", highlighting = """
         <warning descr="SSR">fun a(b: Int): Int { return b }</warning>
     """.trimIndent()) }
 
-    fun testFunBlockBody() { doTest(pattern = """
+    @Test
+    fun testFunBlockBody() { ssr.doTest(pattern = """
         fun '_() {
             println()
         }
@@ -69,7 +88,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
     """.trimIndent())
     }
 
-    fun testFunPublicModifier() { doTest(pattern = "public fun '_('_*)", highlighting = """
+    @Test
+    fun testFunPublicModifier() { ssr.doTest(pattern = "public fun '_('_*)", highlighting = """
         <warning descr="SSR">public fun foo1() { }</warning>
         val eps = 1E-10 // "good enough", could be 10^-15
         <warning descr="SSR">public tailrec fun findFixPoint(x: Double = 1.0): Double
@@ -77,17 +97,20 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         fun bar() { }
     """.trimIndent()) }
 
-    fun testFunInternalModifier() { doTest(pattern = "internal fun '_()", highlighting = """
+    @Test
+    fun testFunInternalModifier() { ssr.doTest(pattern = "internal fun '_()", highlighting = """
         <warning descr="SSR">internal fun a() { }</warning>
         fun b() { }
     """.trimIndent()) }
 
-    fun testFunPrivateModifier() { doTest(pattern = "private fun '_()", highlighting = """
+    @Test
+    fun testFunPrivateModifier() { ssr.doTest(pattern = "private fun '_()", highlighting = """
         <warning descr="SSR">private fun a() { }</warning>
         fun b() { }
     """.trimIndent()) }
 
-    fun testFunTypeReference() { doTest(pattern = "fun '_(): '_", highlighting = """
+    @Test
+    fun testFunTypeReference() { ssr.doTest(pattern = "fun '_(): '_", highlighting = """
         fun a() = true
         <warning descr="SSR">fun b(): Boolean = true</warning>
         <warning descr="SSR">fun c(): Boolean {
@@ -95,7 +118,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         }</warning>
     """.trimIndent()) }
 
-    fun testFunTypeReferenceCountFilter() { doTest(pattern = "fun '_(): '_{0,1}", highlighting = """
+    @Test
+    fun testFunTypeReferenceCountFilter() { ssr.doTest(pattern = "fun '_(): '_{0,1}", highlighting = """
         <warning descr="SSR">fun a() = true</warning>
         <warning descr="SSR">fun b(): Boolean = true</warning>
         <warning descr="SSR">fun c(): Boolean {
@@ -103,7 +127,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         }</warning>
     """.trimIndent()) }
 
-    fun testFunSimpleTypeReceiver() { doTest(pattern = "fun<'_type> '_('_ : '_.('_type) -> '_)", highlighting = """
+    @Test
+    fun testFunSimpleTypeReceiver() { ssr.doTest(pattern = "fun<'_type> '_('_ : '_.('_type) -> '_)", highlighting = """
         fun foo(vararg x : Any?) = print(x.hashCode())
         <warning descr="SSR">fun<T> a(a: Int.(T) -> T) { foo(a) }</warning>
         fun<R, T> b(a: T, b: R) { foo(a, b) }
@@ -111,32 +136,37 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         fun d(a: Int.(Int) -> Int) { foo(a) }
     """.trimIndent()) }
 
+    @Test
     fun testFunReceiverType() { 
-        doTest(pattern = "fun <'_T, '_E, '_R> '_name('_f : '_T.('_E) -> '_R) : ('_T, '_E) -> '_R = { '_t, '_e -> '_t.'_f('_e) }",
+        ssr.doTest(pattern = "fun <'_T, '_E, '_R> '_name('_f : '_T.('_E) -> '_R) : ('_T, '_E) -> '_R = { '_t, '_e -> '_t.'_f('_e) }",
                highlighting = "<warning descr=\"SSR\">fun <T, E, R> foo(f: T.(E) -> R): (T, E) -> R = { t, e -> t.f(e) }</warning>"
         )
     }
 
-    fun testFunTypeParamArgs() { doTest(pattern = "fun <'_E, '_T> '_name(p1: '_E, p2: '_T)", highlighting = """
+    @Test
+    fun testFunTypeParamArgs() { ssr.doTest(pattern = "fun <'_E, '_T> '_name(p1: '_E, p2: '_T)", highlighting = """
         fun <E, T> y(p1: T, p2: T) { print(p1.hashCode()) ; print(p2.hashCode()) }
         <warning descr="SSR">fun <E, T> x(p1: E, p2: T) { print(p1.hashCode()) ; print(p2.hashCode()) }</warning>
     """.trimIndent()) }
 
-    fun testMethod() { doTest(pattern = "fun a()", highlighting = """
+    @Test
+    fun testMethod() { ssr.doTest(pattern = "fun a()", highlighting = """
         class A {
             <warning descr="SSR">fun a() { }</warning>
             fun b() { }
         }
     """.trimIndent()) }
 
-    fun testMethodProtectedModifier() { doTest(pattern = "protected fun '_()", highlighting = """
+    @Test
+    fun testMethodProtectedModifier() { ssr.doTest(pattern = "protected fun '_()", highlighting = """
         class A {
             <warning descr="SSR">protected fun a() { }</warning>
             fun b() { }
         }
     """.trimIndent()) }
 
-    fun testFunExprBlock() { doTest(pattern = "fun '_(): Int = 0", highlighting = """
+    @Test
+    fun testFunExprBlock() { ssr.doTest(pattern = "fun '_(): Int = 0", highlighting = """
         <warning descr="SSR">fun a(): Int = 0</warning>
         <warning descr="SSR">fun b(): Int {
             return 0
@@ -147,7 +177,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunAnyExprBlock() { doTest(pattern = "fun '_() = 'EXPR", highlighting = """
+    @Test
+    fun testFunAnyExprBlock() { ssr.doTest(pattern = "fun '_() = 'EXPR", highlighting = """
         fun f(): String = <warning descr="SSR">"s"</warning>
         fun f2(): String {
             return <warning descr="SSR">""</warning>
@@ -158,7 +189,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunAnnotation() { doTest(pattern = "@Foo fun '_('_*)", highlighting = """
+    @Test
+    fun testFunAnnotation() { ssr.doTest(pattern = "@Foo fun '_('_*)", highlighting = """
         annotation class Foo()
         annotation class Bar(val x: String)
         <warning descr="SSR">@Foo fun foo1() { }</warning>
@@ -166,13 +198,15 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         fun bar() { }
     """.trimIndent()) }
 
-    fun testFunReceiverTypeReference() { doTest(pattern = "fun '_.'_()", highlighting = """
+    @Test
+    fun testFunReceiverTypeReference() { ssr.doTest(pattern = "fun '_.'_()", highlighting = """
         fun myFun() {}
         <warning descr="SSR">fun Int.myFun1() {}</warning>
         <warning descr="SSR">fun kotlin.Int.myFun2() {}</warning>
     """.trimIndent()) }
 
-    fun testFunFqReceiverTypeReference() { doTest(pattern = "fun kotlin.Int.'_()", highlighting = """
+    @Test
+    fun testFunFqReceiverTypeReference() { ssr.doTest(pattern = "fun kotlin.Int.'_()", highlighting = """
         fun myFun() {}
         fun Int.myFun1() {}
         <warning descr="SSR">fun kotlin.Int.myFun2() {}</warning>
@@ -182,30 +216,36 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunVarargParam() { doTest(pattern = "fun '_(vararg '_)", highlighting = """
+    @Test
+    fun testFunVarargParam() { ssr.doTest(pattern = "fun '_(vararg '_)", highlighting = """
         fun <T> fooTwo(par: T) { print(par) }
         <warning descr="SSR">fun <T> foo(vararg par: T) { print(par) }</warning>
     """.trimIndent()) }
 
-    fun testFunVarargAndNormalParam() { doTest(pattern = "fun '_(vararg '_ : '_, '_ : '_)", highlighting = """
+    @Test
+    fun testFunVarargAndNormalParam() { ssr.doTest(pattern = "fun '_(vararg '_ : '_, '_ : '_)", highlighting = """
         <warning descr="SSR">fun x(vararg y: Int, z: Int) { println(y + z) }</warning>
     """.trimIndent()) }
 
-    fun testFunVarargAndNormalReverseParam() { doTest(pattern = "fun '_('_ : '_, vararg '_ : '_)", highlighting = """
+    @Test
+    fun testFunVarargAndNormalReverseParam() { ssr.doTest(pattern = "fun '_('_ : '_, vararg '_ : '_)", highlighting = """
         <warning descr="SSR">fun x(z: Int, vararg y: Int) { println(y + z) }</warning>
     """.trimIndent()) }
 
-    fun testFunVarargFullMatchParam() { doTest(pattern = "fun '_('_)", highlighting = """
+    @Test
+    fun testFunVarargFullMatchParam() { ssr.doTest(pattern = "fun '_('_)", highlighting = """
         <warning descr="SSR">fun x(vararg y: Int) { println(y) }</warning>
     """.trimIndent()) }
     
-    fun testFunNoinlineParam() { doTest(pattern = "fun '_(noinline '_)", highlighting = """
+    @Test
+    fun testFunNoinlineParam() { ssr.doTest(pattern = "fun '_(noinline '_)", highlighting = """
         inline fun <T> myInline(body: () -> T): T = body()
         <warning descr="SSR"><warning descr="[NOTHING_TO_INLINE]">inline</warning> fun <T> myInlineTwo(noinline body: () -> T): T = body()</warning>
         inline fun <T> myInlineThree(crossinline body: () -> T): T = body()
     """.trimIndent()) }
 
-    fun testFunEmptyBlock() { doTest(pattern = "fun '_('_*) { '_{0,0} }", highlighting = """
+    @Test
+    fun testFunEmptyBlock() { ssr.doTest(pattern = "fun '_('_*) { '_{0,0} }", highlighting = """
         <warning descr="SSR">fun fooEmpty() {}</warning>
         fun fooSingleExpr() = 1
         fun fooOneStatementInBlock() {
@@ -217,7 +257,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFun2ExprBlock() { doTest(pattern = "fun '_('_*) { '_{2,2} }", highlighting = """
+    @Test
+    fun testFun2ExprBlock() { ssr.doTest(pattern = "fun '_('_*) { '_{2,2} }", highlighting = """
         fun fooEmpty() {}
         fun fooSingleExpr() = 1
         fun fooOneStatementInBlock() {
@@ -229,7 +270,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         }</warning>
     """.trimIndent()) }
 
-    fun testFunBlockBodyExprAndVariable() { doTest(pattern = """
+    @Test
+    fun testFunBlockBodyExprAndVariable() { ssr.doTest(pattern = """
         fun '_('_*) {
             println()
             '_{0,1}
@@ -249,7 +291,8 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
          }
      """.trimIndent()) }
 
-    fun testFunTypeProjection() { doTest(pattern = "fun '_('_ : A<out '_>)", highlighting = """
+    @Test
+    fun testFunTypeProjection() { ssr.doTest(pattern = "fun '_('_ : A<out '_>)", highlighting = """
         interface A<T>{}
         fun fooGen(par: A<Any>) { print(par) }
         <warning descr="SSR">fun fooOut(par: A<out Any>) { print(par) }</warning>
@@ -257,11 +300,16 @@ class KotlinSSFunctionTest : KotlinStructuralSearchTest() {
         fun fooStar(par: A<*>) { print(par) }
     """.trimIndent()) }
 
-    fun testFunStarTypeProjection() { doTest(pattern = "fun '_('_ : A<*>)", highlighting = """
+    @Test
+    fun testFunStarTypeProjection() { ssr.doTest(pattern = "fun '_('_ : A<*>)", highlighting = """
         interface A<T>{}
         fun fooGen(par: A<Any>) { print(par) }
         fun fooOut(par: A<out Any>) { print(par) }
         fun fooIn(par: A<in String>) { print(par) }
         <warning descr="SSR">fun fooStar(par: A<*>) { print(par) }</warning>
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

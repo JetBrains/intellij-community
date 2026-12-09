@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRAnnotationTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRAnnotationTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testClassReplacement() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID",
             replacePattern = "class '_ID",
             match = """
@@ -24,8 +35,9 @@ class KotlinSSRAnnotationTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testAnnotatedClassReplacement() {
-        doTest(
+        ssr.doTest(
             searchPattern = "@Foo class '_ID",
             replacePattern = "@Foo class '_ID",
             match = """
@@ -41,5 +53,9 @@ class KotlinSSRAnnotationTest : KotlinStructuralReplaceTest() {
                 class Bar
             """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

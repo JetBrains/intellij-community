@@ -1,10 +1,21 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search.filters
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
-    fun testHierarchyClassName() { doTest("class '_:*[regex(Foo2)]", """
+@TestApplication
+class KotlinSSTextModifierTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testHierarchyClassName() { ssr.doTest("class '_:*[regex(Foo2)]", """
         class X {
             open class Foo
             <warning descr="SSR">open class Foo2: Foo()</warning>
@@ -12,7 +23,8 @@ class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testHierarchyClassDeclaration() { doTest("class Foo2 { val '_:*[regex(.*)] }", """
+    @Test
+    fun testHierarchyClassDeclaration() { ssr.doTest("class Foo2 { val '_:*[regex(.*)] }", """
         class X {
             <warning descr="SSR">open class Foo {
                 val x = 1
@@ -42,7 +54,8 @@ class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testHierarchyClassSuperType() { doTest("class '_ : '_:*[regex(Foo2)]()", """
+    @Test
+    fun testHierarchyClassSuperType() { ssr.doTest("class '_ : '_:*[regex(Foo2)]()", """
         class X {
             open class Foo
             <warning descr="SSR">open class Foo2: Foo()</warning>
@@ -50,7 +63,8 @@ class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFqSuperType() { doTest("class '_ : '_:[regex(test\\.Foo)]()", """
+    @Test
+    fun testFqSuperType() { ssr.doTest("class '_ : '_:[regex(test\\.Foo)]()", """
         package test
         
         open class Foo
@@ -63,7 +77,8 @@ class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFqTypeAlias() { doTest("fun '_('_ : '_:[regex(test\\.OtherInt)])", """
+    @Test
+    fun testFqTypeAlias() { ssr.doTest("fun '_('_ : '_:[regex(test\\.OtherInt)])", """
         package test
         
         typealias OtherInt = Int
@@ -74,7 +89,8 @@ class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
         fun bar2(x: String) { print(x) }
     """.trimIndent()) }
 
-    fun testFqClassName() { doTest("class '_:[regex(test\\.A)]", """
+    @Test
+    fun testFqClassName() { ssr.doTest("class '_:[regex(test\\.A)]", """
         package test
         
         <warning descr="SSR">class A {}</warning>
@@ -82,7 +98,8 @@ class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
         class B { class A {} }
     """.trimIndent()) }
 
-    fun testWhenReturnConditionTextMismatch() { doTest("""
+    @Test
+    fun testWhenReturnConditionTextMismatch() { ssr.doTest("""
         when {
             '_x:[regex( foo )] -> Unit
         }
@@ -96,4 +113,8 @@ class KotlinSSTextModifierTest : KotlinStructuralSearchTest() {
             }
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

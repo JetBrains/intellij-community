@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRTargetedReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRTargetedReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testTargetedField() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 class '_Class {  
                     val 'Field+ = '_Init?
@@ -28,8 +39,9 @@ class KotlinSSRTargetedReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testTargetedFunction() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 class '_Class {  
                     fun 'Fun()
@@ -49,8 +61,9 @@ class KotlinSSRTargetedReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testNestedFunction() {
-        doTest(
+        ssr.doTest(
             searchPattern = "'Fun('_Arg)",
             replacePattern = "'_Fun(\"foo\")",
             match = """
@@ -68,5 +81,9 @@ class KotlinSSRTargetedReplaceTest : KotlinStructuralReplaceTest() {
                 }
             """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

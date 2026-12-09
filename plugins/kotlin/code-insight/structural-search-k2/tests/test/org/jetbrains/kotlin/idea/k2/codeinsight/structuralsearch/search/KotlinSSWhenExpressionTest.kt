@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
+@TestApplication
+class KotlinSSWhenExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
     fun testWhenVariableSubject() {
-        doTest(
+        ssr.doTest(
             """
             when(b) {
                 true -> b = false
@@ -25,8 +36,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenExpressionSubject() {
-        doTest(
+        ssr.doTest(
             """
             when(val b = false) {
                 true -> println(b)
@@ -43,8 +55,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenRangeEntry() {
-        doTest(
+        ssr.doTest(
             """
             when(10) {
                 in 3..10 -> '_
@@ -61,8 +74,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenExpressionEntry() {
-        doTest(
+        ssr.doTest(
             """
             when {
                 a == b -> return true
@@ -81,8 +95,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenIsPatternEntry() {
-        doTest(
+        ssr.doTest(
             """
             when(a) {
                 is Int -> return true
@@ -102,8 +117,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenVarRefEntry() {
-        doTest(
+        ssr.doTest(
             """
             when (i) {
                 '_ -> '_
@@ -119,8 +135,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenAnyEntry() {
-        doTest(
+        ssr.doTest(
             """
             when ('_) {
                 '_ -> '_
@@ -142,8 +159,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenElseEntry() {
-        doTest(
+        ssr.doTest(
             """
             when ('_?) {
                 else -> println()
@@ -167,8 +185,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhenNoMatch() {
-        doTest(
+        ssr.doTest(
             """
             when('_a) {
                 '_a -> '_b
@@ -182,5 +201,9 @@ class KotlinSSWhenExpressionTest : KotlinStructuralSearchTest() {
             }
         """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

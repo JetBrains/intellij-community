@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRPropertyReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRPropertyReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testPropertyValueReplaceExplicitType() {
-        doTest(
+        ssr.doTest(
             searchPattern = "val '_ID : String = '_INIT",
             replacePattern = "val '_ID = \"foo\"",
             match = "val foo: String = \"bar\"",
@@ -14,8 +25,9 @@ class KotlinSSRPropertyReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testPropertyValueReplaceExplicitTypeFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "val '_ID : String = '_INIT",
             replacePattern = "val '_ID = \"foo\"",
             match = "val  foo :  String  =  \"bar\"",
@@ -23,8 +35,9 @@ class KotlinSSRPropertyReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testPropertyNoInitializer() {
-        doTest(
+        ssr.doTest(
             searchPattern = "var '_ID : '_TYPE = '_INIT{0,1}",
             replacePattern = "var '_ID : '_TYPE = '_INIT",
             match = "var foo: String",
@@ -32,8 +45,9 @@ class KotlinSSRPropertyReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testPropertyInitializer() {
-        doTest(
+        ssr.doTest(
                 searchPattern = "'_ID()",
                 replacePattern = "'_ID()",
                 match = """
@@ -45,5 +59,9 @@ class KotlinSSRPropertyReplaceTest : KotlinStructuralReplaceTest() {
                     val foo = Foo()
                 """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

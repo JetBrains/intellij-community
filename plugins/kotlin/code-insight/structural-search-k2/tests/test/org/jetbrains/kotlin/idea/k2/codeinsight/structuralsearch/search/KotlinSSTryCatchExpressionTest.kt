@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSTryCatchExpressionTest : KotlinStructuralSearchTest() {
+@TestApplication
+class KotlinSSTryCatchExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
     fun testTryCatch() {
-        doTest(
+        ssr.doTest(
             """
             try {
                 println(0)
@@ -43,8 +54,9 @@ class KotlinSSTryCatchExpressionTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testTryFinally() {
-        doTest(
+        ssr.doTest(
             """
             try {
                 println(0)
@@ -73,5 +85,9 @@ class KotlinSSTryCatchExpressionTest : KotlinStructuralSearchTest() {
                 }
             """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

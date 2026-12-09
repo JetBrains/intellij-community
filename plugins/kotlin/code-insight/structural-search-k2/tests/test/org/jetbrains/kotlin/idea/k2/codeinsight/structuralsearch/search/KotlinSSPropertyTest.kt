@@ -2,14 +2,25 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchProfile
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.AlsoMatchValModifier
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.AlsoMatchVarModifier
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.OneStateFilter
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
-    fun testVar() { doTest(pattern = "var '_", highlighting = """
+@TestApplication
+class KotlinSSPropertyTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testVar() { ssr.doTest(pattern = "var '_", highlighting = """
         fun main() {
             val foo = 1
             <warning descr="SSR">var bar = 1</warning>
@@ -17,7 +28,8 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testVal() { doTest(pattern = "val '_", highlighting = """
+    @Test
+    fun testVal() { ssr.doTest(pattern = "val '_", highlighting = """
         fun main() {
             <warning descr="SSR">val foo = 1</warning>
             var bar: Int = 1
@@ -25,7 +37,8 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testValType() { doTest(pattern = "val '_ : Int", highlighting = """
+    @Test
+    fun testValType() { ssr.doTest(pattern = "val '_ : Int", highlighting = """
         class A {
             val foo1 = Int()
             <warning descr="SSR">val foo2 : A.Int = Int()</warning>
@@ -39,7 +52,8 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testValFqType() { doTest(pattern = "val '_ : Foo.Int", highlighting = """
+    @Test
+    fun testValFqType() { ssr.doTest(pattern = "val '_ : Foo.Int", highlighting = """
         class Foo {
             val foo = Int()
             <warning descr="SSR">val bar : Foo.Int</warning>
@@ -53,7 +67,7 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
     """.trimIndent()) }
 
     // KT-64724
-    fun _testValComplexFqType() { doTest(pattern = "val '_ : '_<'_<'_, (Foo.Int) -> Int>>", highlighting = """
+    fun _testValComplexFqType() { ssr.doTest(pattern = "val '_ : '_<'_<'_, (Foo.Int) -> Int>>", highlighting = """
         class Foo { class Int }
         <warning descr="SSR">val foo1: List<Pair<String, (Foo.Int) -> kotlin.Int>> = listOf()</warning>
         val foo2 = listOf("foo" to { _: Foo.Int -> 2 })
@@ -61,7 +75,8 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         val bar2 = listOf("bar" to { _: Int -> 2 })
     """.trimIndent()) }
 
-    fun testValInitializer() { doTest(pattern = "val '_ = 1", highlighting = """
+    @Test
+    fun testValInitializer() { ssr.doTest(pattern = "val '_ = 1", highlighting = """
         fun main() {
             <warning descr="SSR">val foo = 1</warning>
             val foo2: Int
@@ -74,37 +89,43 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testValReceiverType() { doTest(pattern = "val '_ : ('_T) -> '_U = '_", highlighting = """
+    @Test
+    fun testValReceiverType() { ssr.doTest(pattern = "val '_ : ('_T) -> '_U = '_", highlighting = """
         <warning descr="SSR">val foo: (Int) -> String? = { "${"$"}it" }</warning>
         val bar: String = "bar"
         val bar2: (Int, Int) -> String? = TODO()
     """.trimIndent()) }
 
-    fun testVarTypeProjection() { doTest(pattern = "var '_ : Comparable<'_T>", highlighting = """
+    @Test
+    fun testVarTypeProjection() { ssr.doTest(pattern = "var '_ : Comparable<'_T>", highlighting = """
         <warning descr="SSR">var foo: Comparable<Int> = TODO()</warning>
         var bar: List<Int> = TODO()
     """.trimIndent()) }
 
-    fun testVarStringAssign() { doTest(pattern = "var '_  = \"Hello world\"", highlighting = """
+    @Test
+    fun testVarStringAssign() { ssr.doTest(pattern = "var '_  = \"Hello world\"", highlighting = """
         <warning descr="SSR">var a = "Hello world"</warning>
         <warning descr="SSR">var b = ("Hello world")</warning>
         <warning descr="SSR">var c = (("Hello world"))</warning>
     """.trimIndent()) }
 
-    fun testVarStringAssignPar() { doTest(pattern = "var '_  = (\"Hello world\")", highlighting = """
+    @Test
+    fun testVarStringAssignPar() { ssr.doTest(pattern = "var '_  = (\"Hello world\")", highlighting = """
         var a = "Hello world"
         <warning descr="SSR">var b = ("Hello world")</warning>
         var c = (("Hello world"))
     """.trimIndent()) }
 
-    fun testVarRefAssign() { doTest(pattern = "var '_  = a", highlighting = """
+    @Test
+    fun testVarRefAssign() { ssr.doTest(pattern = "var '_  = a", highlighting = """
         val a = "Hello World"
         <warning descr="SSR">var b = a</warning>
         <warning descr="SSR">var c = (a)</warning>
         <warning descr="SSR">var d = ((a))</warning>
     """.trimIndent()) }
 
-    fun testVarNoInitializer() { doTest(pattern = "var '_ = '_{0,0}", highlighting = """
+    @Test
+    fun testVarNoInitializer() { ssr.doTest(pattern = "var '_ = '_{0,0}", highlighting = """
         class MyClass()
         abstract class MyAbstractClass {
             var a = MyClass()
@@ -113,8 +134,9 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
+    @Test
     fun testVarGetterModifier() {
-        doTest(pattern = """
+        ssr.doTest(pattern = """
             var '_Field = '_ 
                 @'_Ann get() = '_
         """.trimIndent(), highlighting = """
@@ -129,8 +151,9 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
             }
         """.trimIndent(), KotlinStructuralSearchProfile.PROPERTY_CONTEXT) }
 
+    @Test
     fun testVarSetterModifier() {
-        doTest(pattern = """
+        ssr.doTest(pattern = """
             var '_Field = '_ 
                 private set('_x) { '_* }
         """.trimIndent(), highlighting = """
@@ -146,7 +169,8 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
             }
         """.trimIndent(), KotlinStructuralSearchProfile.PROPERTY_CONTEXT) }
 
-    fun testFunctionType() { doTest(pattern = "val '_ : ('_{2,2}) -> Unit", highlighting = """
+    @Test
+    fun testFunctionType() { ssr.doTest(pattern = "val '_ : ('_{2,2}) -> Unit", highlighting = """
         class MyClass {
             <warning descr="SSR">val fooThree: (Int, String) -> Unit = { i: Int, s: String -> }</warning>
             val fooTwo: (String) -> Unit = {}
@@ -154,33 +178,38 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunctionTypeNamedParameter() { doTest(pattern = "val '_ : ('_) -> '_", highlighting = """
+    @Test
+    fun testFunctionTypeNamedParameter() { ssr.doTest(pattern = "val '_ : ('_) -> '_", highlighting = """
         class MyClass {
             <warning descr="SSR">val funTwo: (s: String) -> Unit = {}</warning>
             <warning descr="SSR">val funOne: (String) -> Unit = {}</warning>
         }
     """.trimIndent()) }
 
-    fun testReturnTypeReference() { doTest(pattern = "val '_ : ('_) -> Unit", highlighting = """
+    @Test
+    fun testReturnTypeReference() { ssr.doTest(pattern = "val '_ : ('_) -> Unit", highlighting = """
         class MyClass {
             val funOne: (String) -> String = { it }
             <warning descr="SSR">val funTwo: (String) -> Unit = { print(it) }</warning>
         }
     """.trimIndent()) }
 
-    fun testNullableFunctionType() { doTest(pattern = "val '_ : '_ ?", highlighting = """
+    @Test
+    fun testNullableFunctionType() { ssr.doTest(pattern = "val '_ : '_ ?", highlighting = """
         class ClassOne {
             <warning descr="SSR">val valOne: (() -> Unit)? = {}</warning>
             <warning descr="SSR">val valTwo: ClassOne? = null</warning>
         }
     """.trimIndent()) }
 
-    fun testReceiverTypeReference() { doTest(pattern = "val Int.'_ : '_", highlighting = """
+    @Test
+    fun testReceiverTypeReference() { ssr.doTest(pattern = "val Int.'_ : '_", highlighting = """
         val String.foo: Int get() = 1
         <warning descr="SSR">val Int.foo: Int get() = 1</warning>
     """.trimIndent()) }
 
-    fun testReceiverFqTypeReference() { doTest(pattern = "val kotlin.Int.'_ : '_", highlighting = """
+    @Test
+    fun testReceiverFqTypeReference() { ssr.doTest(pattern = "val kotlin.Int.'_ : '_", highlighting = """
         val String.foo: Int get() = 1
         val Int.foo: Int get() = 1
         <warning descr="SSR">val kotlin.Int.bar: Int get() = 1</warning>
@@ -190,7 +219,8 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testAlsoMatchValModifier() { doTest(pattern = "var '_:[_${AlsoMatchValModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
+    @Test
+    fun testAlsoMatchValModifier() { ssr.doTest(pattern = "var '_:[_${AlsoMatchValModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
         fun main() {
             <warning descr="SSR">var x = 1</warning>
             <warning descr="SSR">val y = 1</warning>
@@ -198,11 +228,16 @@ class KotlinSSPropertyTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testAlsoMatchVarModifier() { doTest(pattern = "val '_:[_${AlsoMatchVarModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
+    @Test
+    fun testAlsoMatchVarModifier() { ssr.doTest(pattern = "val '_:[_${AlsoMatchVarModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
         fun main() {
             <warning descr="SSR">var x = 1</warning>
             <warning descr="SSR">val y = 1</warning>
             print(x + y)
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

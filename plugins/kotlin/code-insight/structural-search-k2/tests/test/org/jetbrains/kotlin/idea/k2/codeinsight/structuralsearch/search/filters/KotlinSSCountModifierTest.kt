@@ -2,10 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search.filters
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
-    fun testMinProperty() { doTest("var '_ = '_{0,0}", """
+@TestApplication
+class KotlinSSCountModifierTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val myFixture by codeInsightFixture
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testMinProperty() { ssr.doTest("var '_ = '_{0,0}", """
         class A {
             <warning descr="SSR">lateinit var x: String</warning>
             var y = 1
@@ -13,14 +25,16 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testMinFunctionTypeReference() { doTest("fun '_{0,0}.'_()", """
+    @Test
+    fun testMinFunctionTypeReference() { ssr.doTest("fun '_{0,0}.'_()", """
         class One
 
         fun One.myFun() {}
         <warning descr="SSR">fun myFun() {}</warning>
     """.trimIndent()) }
 
-    fun testMinCallableReferenceExpression() { doTest("'_{0,0}::'_", """
+    @Test
+    fun testMinCallableReferenceExpression() { ssr.doTest("'_{0,0}::'_", """
         fun Int.isOddExtension() = this % 2 != 0
 
         class MyClazz {
@@ -36,7 +50,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testMinWhenExpression() { doTest("when ('_{0,0}) {}", """
+    @Test
+    fun testMinWhenExpression() { ssr.doTest("when ('_{0,0}) {}", """
         fun foo() {
             print(<warning descr="SSR">when (1) {
                 in 0..3 -> 2
@@ -46,19 +61,22 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testMinConstructorCallee() { doTest("class '_ : '_{0,0}('_*)", """
+    @Test
+    fun testMinConstructorCallee() { ssr.doTest("class '_ : '_{0,0}('_*)", """
         <warning descr="SSR">open class Foo</warning>
         class Bar: Foo()
     """.trimIndent()) }
 
-    fun testMinSuperType() { doTest("class '_ : '_{0,0}()", """
+    @Test
+    fun testMinSuperType() { ssr.doTest("class '_ : '_{0,0}()", """
         <warning descr="SSR">open class A</warning>
         class B : A()
     """.trimIndent()) }
 
     // isApplicableMaxCount
 
-    fun testMaxDestructuringDeclarationEntry() { doTest("for (('_{3,3}) in '_) { '_* }", """
+    @Test
+    fun testMaxDestructuringDeclarationEntry() { ssr.doTest("for (('_{3,3}) in '_) { '_* }", """
         data class Foo(val foo1: Int, val foo2: Int)
         data class Bar(val bar1: String, val bar2: String, val bar3: String)
 
@@ -78,7 +96,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testMaxWhenConditionWithExpression() { doTest("when ('_?) { '_{2,2} -> '_ }", """
+    @Test
+    fun testMaxWhenConditionWithExpression() { ssr.doTest("when ('_?) { '_{2,2} -> '_ }", """
         fun foo(): Int {
             fun f() {}
             <warning descr="SSR">when (1) {
@@ -99,8 +118,9 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
+    @Test
     fun testMmClassBodyElement() {
-        doTest("""
+        ssr.doTest("""
             class '_Class {  
                 var '_Field{0,2} = '_Init?
             }
@@ -125,35 +145,40 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         )
     }
 
-    fun testMmParameter() { doTest("fun '_('_{0,2})", """
+    @Test
+    fun testMmParameter() { ssr.doTest("fun '_('_{0,2})", """
         <warning descr="SSR">fun foo1() {}</warning>
         <warning descr="SSR">fun foo2(p1: Int) { print(p1) }</warning>
         <warning descr="SSR">fun foo3(p1: Int, p2: Int) { print(p1 + p2) }</warning>
         fun bar(p1: Int, p2: Int, p3: Int) { print(p1 + p2 + p3) }
     """.trimIndent()) }
 
-    fun testMmTypeParameter() { doTest("fun <'_{0,2}> '_('_*)", """
+    @Test
+    fun testMmTypeParameter() { ssr.doTest("fun <'_{0,2}> '_('_*)", """
         <warning descr="SSR">fun foo1() {}</warning>
         <warning descr="SSR">fun <A> foo2(x: A) { x.hashCode() }</warning>
         <warning descr="SSR">fun <A, B> foo3(x: A, y: B) { x.hashCode() + y.hashCode() }</warning>
         fun <A, B, C> bar(x: A, y: B, z: C) { x.hashCode() + y.hashCode() + z.hashCode() }
     """.trimIndent()) }
 
-    fun testMmTypeParameterFunctionType() { doTest("fun '_('_ : ('_{0,2}) -> '_)", """
+    @Test
+    fun testMmTypeParameterFunctionType() { ssr.doTest("fun '_('_ : ('_{0,2}) -> '_)", """
         <warning descr="SSR">fun foo1(x : () -> Unit) { print(x) }</warning>
         <warning descr="SSR">fun foo2(x : (Int) -> Unit) { print(x) }</warning>
         <warning descr="SSR">fun foo3(x : (Int, String) -> Unit) { print(x) }</warning>
         fun bar(x : (Int, String, Boolean) -> Unit) { print(x) }
     """.trimIndent()) }
 
-    fun testMmTypeReference() { doTest("val '_ : ('_{0,2}) -> '_", """
+    @Test
+    fun testMmTypeReference() { ssr.doTest("val '_ : ('_{0,2}) -> '_", """
         <warning descr="SSR">val foo1 : () -> String = { "" }</warning>
         <warning descr="SSR">val foo2 : (Int) -> String = { x -> "${"$"}x" }</warning>
         <warning descr="SSR">val foo3 : (Int, String) -> String = { x, y -> "${"$"}x${"$"}y" }</warning>
         val bar : (Int, String, Boolean) -> String = { x, y, z -> "${"$"}x${"$"}y${"$"}z" }
     """.trimIndent()) }
 
-    fun testMmSuperTypeEntry() { doTest("class '_ : '_{0,2}", """
+    @Test
+    fun testMmSuperTypeEntry() { ssr.doTest("class '_ : '_{0,2}", """
         interface IOne
         interface ITwo
         interface IThree
@@ -167,14 +192,16 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
 
     """.trimIndent()) }
 
-    fun testMmValueArgument() { doTest("listOf('_{0,2})", """
+    @Test
+    fun testMmValueArgument() { ssr.doTest("listOf('_{0,2})", """
         val foo1: List<Int> = <warning descr="SSR">listOf()</warning>
         val foo2 = <warning descr="SSR">listOf(1)</warning>
         val foo3 = <warning descr="SSR">listOf(1, 2)</warning>
         val bar = listOf(1, 2, 3)
     """.trimIndent()) }
 
-    fun testMmStatementInDoWhile() { doTest("do { '_{0,2} } while ('_)", """
+    @Test
+    fun testMmStatementInDoWhile() { ssr.doTest("do { '_{0,2} } while ('_)", """
         fun foo() {
             var x = 0
             <warning descr="SSR">do { } while (false)</warning>
@@ -195,7 +222,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
 
     """.trimIndent()) }
 
-    fun testMmStatementInBlock() { doTest("fun '_('_*) { '_{0,2} }", """
+    @Test
+    fun testMmStatementInBlock() { ssr.doTest("fun '_('_*) { '_{0,2} }", """
         <warning descr="SSR">fun foo1() {}</warning>
         <warning descr="SSR">fun foo2() {
             print(1)
@@ -211,7 +239,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testMmAnnotation() { doTest("@'_{0,2} class '_", """
+    @Test
+    fun testMmAnnotation() { ssr.doTest("@'_{0,2} class '_", """
         <warning descr="SSR">annotation class FirstAnnotation</warning>
         <warning descr="SSR">annotation class SecondAnnotation</warning>
         <warning descr="SSR">annotation class ThirdAnnotation</warning>
@@ -221,14 +250,16 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         @FirstAnnotation @SecondAnnotation @ThirdAnnotation class ThirdClass
     """.trimIndent()) }
 
-    fun testMmSimpleNameStringTemplateEntry() { doTest(""" "$$'_{0,2}" """, """
+    @Test
+    fun testMmSimpleNameStringTemplateEntry() { ssr.doTest(""" "$$'_{0,2}" """, """
         val foo1 = <warning descr="SSR">""</warning>
         val foo2 = <warning descr="SSR">"foo"</warning>
         val foo3 = <warning descr="SSR">"foo${"$"}foo1"</warning>
         val bar = "foo${"$"}foo1${"$"}foo2"
     """.trimIndent()) }
     
-    fun testMmTypeProjection() { doTest("fun '_('_ : '_<'_{0,2}>)", """
+    @Test
+    fun testMmTypeProjection() { ssr.doTest("fun '_('_ : '_<'_{0,2}>)", """
         class X<A> {}
         class Y<A, B> {}
         class Z<A, B, C> {}
@@ -238,7 +269,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         fun bar(par: Z<String, Int, Boolean>) { print(par) }
     """.trimIndent()) }
 
-    fun testMmKDocTag() { doTest("""
+    @Test
+    fun testMmKDocTag() { ssr.doTest("""
         /**
          * @'_{0,2}
          */
@@ -268,7 +300,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
 
     // Misc
 
-    fun testZeroLambdaParameter() { doTest("{ '_{0,0} -> '_ }", """
+    @Test
+    fun testZeroLambdaParameter() { ssr.doTest("{ '_{0,0} -> '_ }", """
         val p0: () -> Int = <warning descr="SSR">{ 31 }</warning>
         val p1: (Int) -> Int = { x -> x }
         val p1b: (Int) -> Int = <warning descr="SSR">{ it }</warning>
@@ -276,7 +309,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         val p3: (Int, Int, Int) -> Int = { x, y, z -> x + y + z }
     """.trimIndent()) }
 
-    fun testOneLambdaParameter() { doTest("{ '_{1,1} -> '_ }", """
+    @Test
+    fun testOneLambdaParameter() { ssr.doTest("{ '_{1,1} -> '_ }", """
         val p0: () -> Int = { 31 }
         val p1: (Int) -> Int = <warning descr="SSR">{ x -> x }</warning>
         val p1b: (Int) -> Int = { it }
@@ -284,7 +318,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         val p3: (Int, Int, Int) -> Int = { x, y, z -> x + y + z }
     """.trimIndent()) }
 
-    fun testMmLambdaParameter() { doTest("{ '_{0,2} -> '_ }", """
+    @Test
+    fun testMmLambdaParameter() { ssr.doTest("{ '_{0,2} -> '_ }", """
         val p0: () -> Int = <warning descr="SSR">{ 31 }</warning>
         val p1: (Int) -> Int = <warning descr="SSR">{ x -> x }</warning>
         val p1b: (Int) -> Int = <warning descr="SSR">{ it }</warning>
@@ -292,7 +327,8 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         val p3: (Int, Int, Int) -> Int = { x, y, z -> x + y + z }
     """.trimIndent()) }
 
-    fun testQualifiedExpressionNoReceiver() { doTest("'_{0,0}.'_", """
+    @Test
+    fun testQualifiedExpressionNoReceiver() { ssr.doTest("'_{0,0}.'_", """
         class A {
             companion object {
                 const val FOO = 3.14
@@ -306,6 +342,7 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
+    @Test
     fun testCallExpressionOptionalReceiver() {
         myFixture.addFileToProject("pkg/A.kt", """
             package pkg;
@@ -316,7 +353,7 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
                 }
             }
         """.trimIndent())
-        doTest("'_{0,1}.'_()", """
+        ssr.doTest("'_{0,1}.'_()", """
             import pkg.A
             import pkg.A.Companion.foo
             
@@ -327,6 +364,7 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
         """.trimIndent())
     }
 
+    @Test
     fun testCallExpressionWithReceiver() {
         myFixture.addFileToProject("pkg/A.kt", """
             package pkg;
@@ -337,7 +375,7 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
                 }
             }
         """.trimIndent())
-        doTest("'_{1,1}.'_()", """
+        ssr.doTest("'_{1,1}.'_()", """
             import pkg.A
             import pkg.A.Companion.foo
             
@@ -346,5 +384,9 @@ class KotlinSSCountModifierTest : KotlinStructuralSearchTest() {
                 <warning descr="SSR">A.foo()</warning>
             }
         """.trimIndent())
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

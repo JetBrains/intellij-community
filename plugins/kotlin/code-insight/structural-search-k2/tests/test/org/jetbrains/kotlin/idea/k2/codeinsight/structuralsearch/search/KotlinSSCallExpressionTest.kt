@@ -2,12 +2,23 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.MatchCallSemanticsModifier
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.OneStateFilter
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
-    fun testConstrArgCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](true, 0, 1)", """
+@TestApplication
+class KotlinSSCallExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testConstrArgCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](true, 0, 1)", """
         class A(val b: Boolean, val c: Int, val d: Int)
 
         fun b() {
@@ -20,7 +31,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrCall() { doTest("A()", """
+    @Test
+    fun testConstrCall() { ssr.doTest("A()", """
         class A
 
         class B
@@ -31,7 +43,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrLambdaArgCall() { doTest("A { println() }", """
+    @Test
+    fun testConstrLambdaArgCall() { ssr.doTest("A { println() }", """
         class A(val b: () -> Unit)
 
         fun c() {
@@ -45,7 +58,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrMixedSpreadVarargCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, 1, 2, 3, 4)", """
+    @Test
+    fun testConstrMixedSpreadVarargCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, 1, 2, 3, 4)", """
         class A(vararg val b: Int)
 
         fun b(): A {
@@ -53,7 +67,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrMixedVarargCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, *intArrayOf(1, 2, 3), 4)", """
+    @Test
+    fun testConstrMixedVarargCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, *intArrayOf(1, 2, 3), 4)", """
         class A(vararg val b: Int)
 
         fun c(): A {
@@ -67,7 +82,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrNamedArgsCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](b = true, c = 0, d = 1)", """
+    @Test
+    fun testConstrNamedArgsCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](b = true, c = 0, d = 1)", """
         class A(val b: Boolean, val c: Int, val d: Int)
 
         fun d() {
@@ -78,7 +94,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrSpreadVarargCall() { doTest("'_:[regex(A) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](1, 2, 3)", """
+    @Test
+    fun testConstrSpreadVarargCall() { ssr.doTest("'_:[regex(A) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](1, 2, 3)", """
         class A(vararg val b: Int)
 
         fun c(): A {
@@ -86,7 +103,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrTypeArgCall() { doTest("A<Int, String>(0, \"a\")", """
+    @Test
+    fun testConstrTypeArgCall() { ssr.doTest("A<Int, String>(0, \"a\")", """
         class A<T, R>(val b: T, val c: R)
 
         fun d(): A<Int, String> {
@@ -94,7 +112,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testConstrVarargCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](*intArrayOf(1, 2, 3))", """
+    @Test
+    fun testConstrVarargCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](*intArrayOf(1, 2, 3))", """
         class A(vararg val b: Int)
 
         fun c(): A {
@@ -102,7 +121,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunArgCall() { doTest("a(true, 0)", """
+    @Test
+    fun testFunArgCall() { ssr.doTest("a(true, 0)", """
         fun a(b: Boolean, c: Int): Boolean {
             return b && c == 0
         }
@@ -118,7 +138,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunArgCallVarRef() { doTest("'_('_)", """
+    @Test
+    fun testFunArgCallVarRef() { ssr.doTest("'_('_)", """
         fun a(): List<Int> {
             val x = <warning descr="SSR">listOf(1)</warning>
             val y = listOf(1, 2)
@@ -126,7 +147,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunCall() { doTest("'_()", """
+    @Test
+    fun testFunCall() { ssr.doTest("'_()", """
         fun a() { }
 
         fun b() {
@@ -134,7 +156,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunCallDefaultArg() { doTest("'_:[regex(a) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_)", """
+    @Test
+    fun testFunCallDefaultArg() { ssr.doTest("'_:[regex(a) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_)", """
         fun a(b: Int = 0) { println(b) }
 
         fun c() {
@@ -144,7 +167,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunCallDefaultArgValue() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0)", """
+    @Test
+    fun testFunCallDefaultArgValue() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0)", """
         fun a(b: Int = 0) { println(b) }
 
         fun c() {
@@ -154,7 +178,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunCallDefaultVararg() { doTest("a('_*)", """
+    @Test
+    fun testFunCallDefaultVararg() { ssr.doTest("a('_*)", """
         fun a(vararg b: Int = intArrayOf(0)) { println(b) }
 
         fun c() {
@@ -166,7 +191,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunCallDefaultArgMixed() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_{5,5})", """
+    @Test
+    fun testFunCallDefaultArgMixed() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_{5,5})", """
         fun a(k: Int, b: Int = 0, c: String = "Hello World!", d: Double, vararg t: String): String { return "${"$"}k ${"$"}b ${"$"}c ${"$"}d ${"$"}t" }
 
         fun c() {
@@ -177,7 +203,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunCallDefaultTrailingLambda() { doTest("'_:[regex(a) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_)", """
+    @Test
+    fun testFunCallDefaultTrailingLambda() { ssr.doTest("'_:[regex(a) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_)", """
         fun a(b: (Int) -> Int = { it }) { b(0) }
 
         fun c() {
@@ -188,7 +215,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunCallNamedDefaultArg() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_, '_)", """
+    @Test
+    fun testFunCallNamedDefaultArg() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_, '_)", """
         fun a(b: Int, c: Int = 0) { println(b + c) }
 
         fun d() {
@@ -199,7 +227,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunExtensionCall() { doTest("0.a()", """
+    @Test
+    fun testFunExtensionCall() { ssr.doTest("0.a()", """
         fun Int.a(): Int {
             return inv()
         }
@@ -209,7 +238,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunLambdaArgCall() { doTest("a { println() }", """
+    @Test
+    fun testFunLambdaArgCall() { ssr.doTest("a { println() }", """
         fun a(b: () -> Unit) {
             b.invoke()
         }
@@ -219,7 +249,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunMixedArgsCall() { doTest("a(c = 0, b = true)", """
+    @Test
+    fun testFunMixedArgsCall() { ssr.doTest("a(c = 0, b = true)", """
         fun a(b: Boolean, c: Int): Boolean {
             return b && c == 0
         }
@@ -229,7 +260,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunMixedSpreadVarargCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, 1, 2, 3, 4)", """
+    @Test
+    fun testFunMixedSpreadVarargCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, 1, 2, 3, 4)", """
         fun a(vararg b: Int): List<Int> {
             return b.toList()
         }
@@ -239,7 +271,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunMixedVarargCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, *intArrayOf(1, 2, 3), 4)", """
+    @Test
+    fun testFunMixedVarargCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](0, *intArrayOf(1, 2, 3), 4)", """
         fun a(vararg b: Int): List<Int> {
             return b.toList()
         }
@@ -249,7 +282,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunNamedArgsCall() { doTest("a(b = true, c = 0)", """
+    @Test
+    fun testFunNamedArgsCall() { ssr.doTest("a(b = true, c = 0)", """
         fun a(b: Boolean, c: Int): Boolean {
             return b && c == 0
         }
@@ -259,7 +293,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunSpreadVarargCall() { doTest("'_:[regex(a) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](1, 2, 3)", """
+    @Test
+    fun testFunSpreadVarargCall() { ssr.doTest("'_:[regex(a) && _${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](1, 2, 3)", """
         fun a(vararg b: Int): List<Int> {
             return b.toList()
         }
@@ -269,7 +304,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunTypeArgCall() { doTest("a<Int, String>(0, \"a\")", """
+    @Test
+    fun testFunTypeArgCall() { ssr.doTest("a<Int, String>(0, \"a\")", """
         fun <T, R> a(b: T, c: R): T? {
             return if(c is String) b else null
         }
@@ -279,7 +315,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunVarargCall() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](*intArrayOf(1, 2, 3))", """
+    @Test
+    fun testFunVarargCall() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})](*intArrayOf(1, 2, 3))", """
         fun a(vararg b: Int): List<Int> {
             return b.toList()
         }
@@ -289,7 +326,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testLambdaCallInvoke() { doTest("a()", """
+    @Test
+    fun testLambdaCallInvoke() { ssr.doTest("a()", """
         val a = { }
 
         fun b() {
@@ -299,7 +337,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
 
     """.trimIndent()) }
 
-    fun testLambdaCallInvokeArgs() { doTest("a(0, 0)", """
+    @Test
+    fun testLambdaCallInvokeArgs() { ssr.doTest("a(0, 0)", """
         val a: (Int, Int) -> Unit = { i, j -> }
 
         fun b() {
@@ -309,7 +348,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
 
     """.trimIndent()) }
 
-    fun testCallAnyParameter() { doTest("'_('_*)", """
+    @Test
+    fun testCallAnyParameter() { ssr.doTest("'_('_*)", """
         class FirstClass {
             fun firstClassFun() { }
             
@@ -322,7 +362,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunTrailingLambda() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_+)", """
+    @Test
+    fun testFunTrailingLambda() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_+)", """
         fun a(b: () -> String) {
             b()
             <warning descr="SSR">a({"foo"})</warning>
@@ -330,7 +371,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFunTrailingLambdaMultiArg() { doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_{2,2})", """
+    @Test
+    fun testFunTrailingLambdaMultiArg() { ssr.doTest("'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_{2,2})", """
         fun a(i: Int, b: () -> String) {
             println(i)
             b()
@@ -339,7 +381,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testFqCallExpression() { doTest("A.B()", """
+    @Test
+    fun testFqCallExpression() { ssr.doTest("A.B()", """
         class A {
             val x = B()
             val y = <warning descr="SSR">A.B()</warning>
@@ -347,7 +390,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testInfixCall() { doTest("'_ foo true", """
+    @Test
+    fun testInfixCall() { ssr.doTest("'_ foo true", """
         infix fun Int.foo(any: Any?): Any? { return any }
 
         infix fun Int.bar(any: Any?): Any? { return any }
@@ -359,4 +403,8 @@ class KotlinSSCallExpressionTest : KotlinStructuralSearchTest() {
             x foo false
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

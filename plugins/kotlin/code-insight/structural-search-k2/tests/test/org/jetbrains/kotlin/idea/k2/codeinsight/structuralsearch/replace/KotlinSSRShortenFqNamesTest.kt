@@ -3,11 +3,23 @@
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
 import com.intellij.application.options.CodeStyle
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRShortenFqNamesTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRShortenFqNamesTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val myFixture by codeInsightFixture
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testPropertyTypeShortenFQReplacement() {
-        doTest(
+        ssr.doTest(
             searchPattern = "var '_ID : '_TYPE",
             replacePattern = "var '_ID : java.io.File)",
             match = "fun main() { var foo: String }",
@@ -20,8 +32,9 @@ class KotlinSSRShortenFqNamesTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testPropertyTypeNoShortenFQReplacement() {
-        doTest(
+        ssr.doTest(
             searchPattern = "var '_ID : '_TYPE",
             replacePattern = "var '_ID : java.io.File)",
             match = "fun main() { var foo: String }",
@@ -30,9 +43,10 @@ class KotlinSSRShortenFqNamesTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testReformattingAfterShorten() {
-        assert(CodeStyle.getSettings(project).defaultRightMargin == 120) // make sure the right margin default hasn't changed
-        doTest(
+        assert(CodeStyle.getSettings(myFixture.project).defaultRightMargin == 120) // make sure the right margin default hasn't changed
+        ssr.doTest(
             searchPattern = "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt(Collections.singletonList(Foo(\"B\")))",
             replacePattern = "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt(java.util.Collections.singletonList(Bar(\"B\")))",
             match = """
@@ -61,6 +75,7 @@ class KotlinSSRShortenFqNamesTest : KotlinStructuralReplaceTest() {
     }
 
     // Resulting replacement is not valid Kotlin code but it makes more sense to do this replacement
+    @Test
     fun testExtensionFunctionNoFqReplacement() {
         myFixture.addFileToProject("Utils.kt", """
             package foo.bar
@@ -68,7 +83,7 @@ class KotlinSSRShortenFqNamesTest : KotlinStructuralReplaceTest() {
             fun Int.searchCall() { }
             fun Int.replaceCall() { }
         """.trimIndent())
-        doTest(
+        ssr.doTest(
             searchPattern = "'_REC.searchCall()",
             replacePattern = "'_REC.foo.bar.replaceCall()",
             match = """
@@ -91,5 +106,9 @@ class KotlinSSRShortenFqNamesTest : KotlinStructuralReplaceTest() {
             """.trimIndent(),
             shortenFqNames = false
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

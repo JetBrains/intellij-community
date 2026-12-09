@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRClassReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testClassModifierReplacement() {
-        doTest(
+        ssr.doTest(
             searchPattern = "public class '_ID('_PARAM : '_TYPE)",
             replacePattern = "internal class '_ID('_PARAM : '_TYPE)",
             match = "public class Foo(bar : Int = 0)  {}",
@@ -14,8 +25,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testConstructorFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID('_PARAM : '_TYPE = '_INIT)",
             replacePattern = "class '_ID('_PARAM : '_TYPE = '_INIT)",
             match = "class Foo(bar : Int = 0)  {}",
@@ -23,8 +35,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testConstructorModifier() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID('_PARAM : '_TYPE = '_INIT)",
             replacePattern = "class '_ID('_PARAM : '_TYPE = '_INIT)",
             match = "class Foo private constructor(bar : Int = 0)  {}",
@@ -32,8 +45,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testConstructorModifierReplace() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID private constructor('_PARAM : '_TYPE = '_INIT)",
             replacePattern = "class '_ID public constructor('_PARAM : '_TYPE = '_INIT)",
             match = "class Foo private constructor(bar : Int = 0)  {}",
@@ -41,8 +55,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testConstructorNamedParameter() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID('_PARAM : '_TYPE = '_INIT)",
             replacePattern = "class '_ID('_PARAM : '_TYPE = '_INIT)",
             match = "class Foo(bar : Int = 0)  {}",
@@ -50,8 +65,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testConstructorParameterFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID('_PARAM : '_TYPE)",
             replacePattern = "class '_ID('_PARAM : '_TYPE)",
             match = "class Foo(bar : Int  =  0)  {}",
@@ -59,8 +75,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testClassSuperTypesFormatCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID()",
             replacePattern = "class '_ID()",
             match = "class Foo()  :  Cloneable  ,  Any()  {}",
@@ -68,8 +85,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testClassSuperTypesFormatNoBodyCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID",
             replacePattern = "class '_ID",
             match = """
@@ -87,8 +105,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testAnnotatedClassCountFilter() {
-        doTest(
+        ssr.doTest(
             searchPattern = "@'_ANN* class '_ID('_PARAM : '_TYPE)",
             replacePattern = "@'_ANN class '_ID('_PARAM : '_TYPE)",
             match = "class Foo(bar : Int) {}",
@@ -96,8 +115,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testClassExtensionCountFilter() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID() : '_INTFACE*",
             replacePattern = "class '_ID() : '_INTFACE",
             match = "class Foo() {}",
@@ -105,8 +125,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testClassTypeParamCountFilter() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID<'_TYPE*>()",
             replacePattern = "class '_ID<'_TYPE>()",
             match = "class Foo() {}",
@@ -114,8 +135,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testSimpleClassReplacement() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID",
             replacePattern = "class '_ID",
             match = """
@@ -131,8 +153,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testSimpleClassConstructorReplacement() {
-        doTest(
+        ssr.doTest(
             searchPattern = "class '_ID('_PAR : '_TYPE)",
             replacePattern = "class '_ID('_PAR : '_TYPE)",
             match = """
@@ -142,5 +165,9 @@ class KotlinSSRClassReplaceTest : KotlinStructuralReplaceTest() {
                 class Foo(val bar : Int)
             """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

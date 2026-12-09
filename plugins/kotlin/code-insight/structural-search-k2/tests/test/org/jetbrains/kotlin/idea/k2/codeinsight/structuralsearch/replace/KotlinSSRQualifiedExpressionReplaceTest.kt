@@ -2,13 +2,25 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.MatchCallSemanticsModifier
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.OneStateFilter
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRQualifiedExpressionReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val myFixture by codeInsightFixture
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testQualifiedExpressionReceiverWithCountFilter() {
-        doTest(
+        ssr.doTest(
             searchPattern = "'_BEFORE{0,1}.'_FUN()",
             replacePattern = "'_BEFORE.foo('_ARG)",
             match = """
@@ -34,8 +46,9 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testDoubleQualifiedExpression() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 '_REC.foo = '_INIT
                 '_REC.bar = '_INIT
@@ -71,8 +84,9 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testMakeArgumentReceiver() {
-        doTest(
+        ssr.doTest(
             searchPattern = "'_REC{0,1}.foo('_ARG1, '_ARG2)",
             replacePattern = "'_ARG1.foo('_ARG2)",
             match = """
@@ -110,8 +124,9 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testMakeArgumentReceiverWithLambda() {
-        doTest(
+        ssr.doTest(
             searchPattern = "'_REC{0,1}.'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_ARG1, '_ARG2)",
             replacePattern = "'_ARG1.foo('_ARG2)",
             match = """
@@ -149,6 +164,7 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testMakeArgumentReceiverWithLambdaJava() {
         myFixture.addFileToProject("X.java", """
             class X {
@@ -160,7 +176,7 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
                 public String getFoo() { return ""; }
             }
         """.trimIndent())
-        doTest(
+        ssr.doTest(
             searchPattern = "'_REC{0,1}.'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_ARG1, '_ARG2)",
             replacePattern = "'_ARG1.bar('_ARG2)",
             match = """
@@ -182,6 +198,7 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testMakeArgumentReceiverWithLambdaJavaShortenFqn() {
         myFixture.addFileToProject("Condition.java", """
             public interface Condition<T> {
@@ -208,7 +225,7 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
                 }
             }
         """.trimIndent())
-        doTest(
+        ssr.doTest(
             searchPattern = "'_REC{0,1}:[exprtype(ContainerUtil)].'_:[_${MatchCallSemanticsModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]('_ARG1, '_ARG2)",
             replacePattern = "'_ARG1.find('_ARG2)",
             match = """
@@ -224,5 +241,9 @@ class KotlinSSRQualifiedExpressionReplaceTest : KotlinStructuralReplaceTest() {
                 }
             """.trimIndent(), shortenFqNames = false
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSIsExpressionTest : KotlinStructuralSearchTest() {
-    fun testIs() { doTest("'_ is '_", """
+@TestApplication
+class KotlinSSIsExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testIs() { ssr.doTest("'_ is '_", """
         fun foo(arg: Int): Any = when(arg) {
             0 -> 1
             else -> "a"
@@ -15,7 +26,8 @@ class KotlinSSIsExpressionTest : KotlinStructuralSearchTest() {
         val bar2 = foo(1) !is String
     """.trimIndent()) }
 
-    fun testNegatedIs() { doTest("'_ !is '_", """
+    @Test
+    fun testNegatedIs() { ssr.doTest("'_ !is '_", """
         fun foo(arg: Int): Any = when(arg) {
             0 -> 1
             else -> "a"
@@ -24,4 +36,8 @@ class KotlinSSIsExpressionTest : KotlinStructuralSearchTest() {
         val bar1 = foo(0) is Int
         val bar2 = <warning descr="SSR">foo(1) !is String</warning>
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

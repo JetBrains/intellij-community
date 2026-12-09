@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSIfExpressionTest : KotlinStructuralSearchTest() {
-    fun testIf() { doTest("if(true) b = true", """
+@TestApplication
+class KotlinSSIfExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testIf() { ssr.doTest("if(true) b = true", """
         fun a(): Boolean {
             var b = false
             <warning descr="SSR">if(true) b = true</warning>
@@ -16,14 +27,16 @@ class KotlinSSIfExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testIfElse() { doTest("if(true) 1 else 2", """
+    @Test
+    fun testIfElse() { ssr.doTest("if(true) 1 else 2", """
         fun a(): Int {
             return <warning descr="SSR">if(true) 1 else 2</warning>
         }
     """.trimIndent()) }
 
+    @Test
     fun testIfBlock() {
-        doTest(
+        ssr.doTest(
             """
             if(true) {
 |               a = 1
@@ -45,8 +58,9 @@ class KotlinSSIfExpressionTest : KotlinStructuralSearchTest() {
         """.trimIndent())
     }
 
+    @Test
     fun testIfElseBlock() {
-        doTest(
+        ssr.doTest(
             """
             if (a == 1) {
                 a = 2
@@ -74,8 +88,9 @@ class KotlinSSIfExpressionTest : KotlinStructuralSearchTest() {
         """.trimIndent())
     }
 
+    @Test
     fun testIfElseCondition() {
-        doTest(
+        ssr.doTest(
             """
             if (a == 1) {
                 a = 2
@@ -101,8 +116,9 @@ class KotlinSSIfExpressionTest : KotlinStructuralSearchTest() {
         """.trimIndent())
     }
 
+    @Test
     fun testIfThen1Expr() {
-        doTest("if ('_) { '_{1,1} }", """
+        ssr.doTest("if ('_) { '_{1,1} }", """
             fun a() {
                 var b = false
                 <warning descr="SSR">if (true) b = true</warning>
@@ -116,5 +132,9 @@ class KotlinSSIfExpressionTest : KotlinStructuralSearchTest() {
                 print(b)
             }
         """.trimIndent())
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

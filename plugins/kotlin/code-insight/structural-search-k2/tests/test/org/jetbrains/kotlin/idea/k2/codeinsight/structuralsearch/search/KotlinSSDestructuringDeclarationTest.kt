@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSDestructuringDeclarationTest : KotlinStructuralSearchTest() {
-    fun testDataClass() { doTest("val ('_, '_, '_) = '_", """
+@TestApplication
+class KotlinSSDestructuringDeclarationTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testDataClass() { ssr.doTest("val ('_, '_, '_) = '_", """
         data class Foo(val foo1: Int, val foo2: Int)
         data class Bar(val bar1: String, val bar2: String, val bar3: String)
 
@@ -23,7 +34,8 @@ class KotlinSSDestructuringDeclarationTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testLoop() { doTest("for (('_, '_) in '_) { '_* }", """
+    @Test
+    fun testLoop() { ssr.doTest("for (('_, '_) in '_) { '_* }", """
         data class Foo(val foo1: Int, val foo2: Int)
         data class Bar(val bar1: String, val bar2: String, val bar3: String)
 
@@ -41,7 +53,8 @@ class KotlinSSDestructuringDeclarationTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testVariable() { doTest("{ '_ -> '_* }", """
+    @Test
+    fun testVariable() { ssr.doTest("{ '_ -> '_* }", """
         fun eat(vararg elements: Any) { elements.hashCode() }
 
         data class Person(val name: String, val age: Int)
@@ -58,7 +71,8 @@ class KotlinSSDestructuringDeclarationTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testVariableFor() { doTest("for ('_ in '_) { '_* }", """
+    @Test
+    fun testVariableFor() { ssr.doTest("for ('_ in '_) { '_* }", """
         fun eat(vararg elements: Any) { elements.hashCode() }
 
         data class Person(val name: String, val age: Int)
@@ -74,4 +88,8 @@ class KotlinSSDestructuringDeclarationTest : KotlinStructuralSearchTest() {
             <warning descr="SSR">for ((n, a) in personList) { eat(n, a) }</warning>
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

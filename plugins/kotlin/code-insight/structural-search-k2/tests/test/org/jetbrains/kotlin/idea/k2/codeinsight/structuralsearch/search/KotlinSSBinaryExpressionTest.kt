@@ -2,19 +2,32 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
-    fun testNestedBinaryExpression() { doTest("1 + 2 - 3", """
+@TestApplication
+class KotlinSSBinaryExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testNestedBinaryExpression() { ssr.doTest("1 + 2 - 3", """
         val a = <warning descr="SSR">1 + 2 - 3</warning>
     """.trimIndent()) }
 
-    fun testBinaryParExpression() { doTest("3 * (2 - 3)", """
+    @Test
+    fun testBinaryParExpression() { ssr.doTest("3 * (2 - 3)", """
         val a = <warning descr="SSR">3 * (2 - 3)</warning>
         val b = 3 * 2 - 3
     """.trimIndent()) }
 
-    fun testTwoBinaryExpressions() { doTest("""
+    @Test
+    fun testTwoBinaryExpressions() { ssr.doTest("""
         a = 1 
         b = 2
     """.trimIndent(), """
@@ -30,7 +43,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinarySameVariable() { doTest("'_x + '_x", """
+    @Test
+    fun testBinarySameVariable() { ssr.doTest("'_x + '_x", """
         fun main() {
             val foo = 1
             val bar = 1
@@ -40,7 +54,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryPlus() { doTest("1 + 2", """
+    @Test
+    fun testBinaryPlus() { ssr.doTest("1 + 2", """
         val a = <warning descr="SSR">1 + 2</warning>
         val b = 1.plus(2)
         val c = 1 + 3
@@ -48,42 +63,48 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val e = 1.minus(2)
     """.trimIndent()) }
 
-    fun testBinaryMinus() { doTest("1 - 2", """
+    @Test
+    fun testBinaryMinus() { ssr.doTest("1 - 2", """
         val a = <warning descr="SSR">1 - 2</warning>
         val b = 1.minus(2)
         val c = 1 - 3
         val d = 1.minus(3)
     """.trimIndent()) }
 
-    fun testBinaryTimes() { doTest("1 * 2", """
+    @Test
+    fun testBinaryTimes() { ssr.doTest("1 * 2", """
         val a = <warning descr="SSR">1 * 2</warning>
         val b = 1.times(2)
         val c = 1 * 3
         val d = 1.times(3)
     """.trimIndent()) }
 
-    fun testBinaryDiv() { doTest("1 / 2", """
+    @Test
+    fun testBinaryDiv() { ssr.doTest("1 / 2", """
         val a = <warning descr="SSR">1 / 2</warning>
         val b = 1.div(2)
         val c = 1 / 3
         val d = 1.div(3)
     """.trimIndent()) }
 
-    fun testBinaryRem() { doTest("1 % 2", """
+    @Test
+    fun testBinaryRem() { ssr.doTest("1 % 2", """
         val a = <warning descr="SSR">1 % 2</warning>
         val b = 1.rem(2)
         val c = 1 % 3
         val d = 1.rem(3)
     """.trimIndent()) }
 
-    fun testBinaryRangeTo() { doTest("1..2", """
+    @Test
+    fun testBinaryRangeTo() { ssr.doTest("1..2", """
         val a = <warning descr="SSR">1..2</warning>
         val b = 1.rangeTo(2)
         val c = 1..3
         val d = 1.rangeTo(3)
     """.trimIndent()) }
 
-    fun testBinaryIn() { doTest("1 in 0..2", """
+    @Test
+    fun testBinaryIn() { ssr.doTest("1 in 0..2", """
         val a = <warning descr="SSR">1 in 0..2</warning>
         val b = (0..2).contains(1)
         val c = (0..1).contains(1)
@@ -94,7 +115,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val h = !(0..2).contains(1)
     """.trimIndent()) }
 
-    fun testBinaryNotIn() { doTest("1 !in 0..2", """
+    @Test
+    fun testBinaryNotIn() { ssr.doTest("1 !in 0..2", """
         val a = <warning descr="SSR">1 !in 0..2</warning>
         val b = !(0..2).contains(1)
         val c = !(0..1).contains(1)
@@ -106,7 +128,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val i = !((0..2).contains(1))
     """.trimIndent()) }
 
-    fun testBinaryBigThan() { doTest("1 > 2", """
+    @Test
+    fun testBinaryBigThan() { ssr.doTest("1 > 2", """
         val a = <warning descr="SSR">1 > 2</warning>
         val b = 1.compareTo(2) > 0
         val c = 1 > 3
@@ -116,7 +139,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val g = 1.compareTo(2) > 1
     """.trimIndent()) }
 
-    fun testBinaryLessThan() { doTest("1 < 2", """
+    @Test
+    fun testBinaryLessThan() { ssr.doTest("1 < 2", """
         val a = <warning descr="SSR">1 < 2</warning>
         val b = 1.compareTo(2) < 0
         val c = 1 < 3
@@ -126,7 +150,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val g = 1.compareTo(2) < 1
     """.trimIndent()) }
 
-    fun testBinaryBigEqThan() { doTest("1 >= 2", """
+    @Test
+    fun testBinaryBigEqThan() { ssr.doTest("1 >= 2", """
         val a = <warning descr="SSR">1 >= 2</warning>
         val b = 1.compareTo(2) >= 0
         val c = 1 >= 3
@@ -136,7 +161,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val g = 1.compareTo(2) >= 1
     """.trimIndent()) }
 
-    fun testBinaryLessEqThan() { doTest("1 <= 2", """
+    @Test
+    fun testBinaryLessEqThan() { ssr.doTest("1 <= 2", """
         val a = <warning descr="SSR">1 <= 2</warning>
         val b = 1.compareTo(2) <= 0
         val c = 1 <= 3
@@ -146,7 +172,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val g = 1.compareTo(2) <= 1
     """.trimIndent()) }
 
-    fun testBinaryEquality() { doTest("a == b", """
+    @Test
+    fun testBinaryEquality() { ssr.doTest("a == b", """
         var a: String? = "Hello world"
         var b: String? = "Hello world"
         var c: String? = "Hello world"
@@ -162,7 +189,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val m = a != b
     """.trimIndent()) }
 
-    fun testBinaryInEquality() { doTest("a != b", """
+    @Test
+    fun testBinaryInEquality() { ssr.doTest("a != b", """
         var a: String? = "Hello world"
         var b: String? = "Hello world"
         var c: String? = "Hello world"
@@ -178,7 +206,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         val m = a == b
     """.trimIndent()) }
 
-    fun testElvis() { doTest("'_ ?: '_", """
+    @Test
+    fun testElvis() { ssr.doTest("'_ ?: '_", """
         fun main() {
             var a: Int? = 1
             val b = 2
@@ -186,7 +215,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryPlusAssign() { doTest("'_ += '_", """
+    @Test
+    fun testBinaryPlusAssign() { ssr.doTest("'_ += '_", """
         class Foo {
             operator fun plusAssign(other: Foo) { print(other) }
         }
@@ -202,7 +232,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryAssignPlus() { doTest("'_ = '_ + '_", """
+    @Test
+    fun testBinaryAssignPlus() { ssr.doTest("'_ = '_ + '_", """
         class Foo {
             operator fun plusAssign(other: Foo) { print(other) }
         }
@@ -218,7 +249,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }        
     """.trimIndent()) }
 
-    fun testBinaryMinusAssign() { doTest("'_ -= '_", """
+    @Test
+    fun testBinaryMinusAssign() { ssr.doTest("'_ -= '_", """
         class Foo {
             operator fun minusAssign(other: Foo) { print(other) }
         }
@@ -234,7 +266,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryAssignMinus() { doTest("'_ = '_ - '_", """
+    @Test
+    fun testBinaryAssignMinus() { ssr.doTest("'_ = '_ - '_", """
         class Foo {
             operator fun minusAssign(other: Foo) { print(other) }
         }
@@ -250,7 +283,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryTimesAssign() { doTest("'_ *= '_", """
+    @Test
+    fun testBinaryTimesAssign() { ssr.doTest("'_ *= '_", """
         class Foo {
             operator fun timesAssign(other: Foo) { print(other) }
         }
@@ -266,7 +300,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryAssignTimes() { doTest("'_ = '_ * '_", """
+    @Test
+    fun testBinaryAssignTimes() { ssr.doTest("'_ = '_ * '_", """
         class Foo {
             operator fun timesAssign(other: Foo) { print(other) }
         }
@@ -282,7 +317,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryDivAssign() { doTest("'_ /= '_", """
+    @Test
+    fun testBinaryDivAssign() { ssr.doTest("'_ /= '_", """
         class Foo {
             operator fun divAssign(other: Foo) { print(other) }
         }
@@ -298,7 +334,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryAssignDiv() { doTest("'_ = '_ / '_", """
+    @Test
+    fun testBinaryAssignDiv() { ssr.doTest("'_ = '_ / '_", """
         class Foo {
             operator fun divAssign(other: Foo) { print(other) }
         }
@@ -314,7 +351,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryRemAssign() { doTest("'_ %= '_", """
+    @Test
+    fun testBinaryRemAssign() { ssr.doTest("'_ %= '_", """
         class Foo {
             operator fun remAssign(other: Foo) { print(other) }
         }
@@ -330,7 +368,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinaryAssignRem() { doTest("'_ = '_ % '_", """
+    @Test
+    fun testBinaryAssignRem() { ssr.doTest("'_ = '_ % '_", """
         class Foo {
             operator fun remAssign(other: Foo) { print(other) }
         }
@@ -346,7 +385,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBinarySet() { doTest("a[0] = 1 + 2", """
+    @Test
+    fun testBinarySet() { ssr.doTest("a[0] = 1 + 2", """
         val a = intArrayOf(0, 1)
 
         fun b() {
@@ -360,4 +400,8 @@ class KotlinSSBinaryExpressionTest : KotlinStructuralSearchTest() {
             a[1] = 1 + 2
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

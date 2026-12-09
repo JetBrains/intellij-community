@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSArrayAccessExpressionTest : KotlinStructuralSearchTest() {
-    fun testConstAccess() { doTest("a[0]", """
+@TestApplication
+class KotlinSSArrayAccessExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testConstAccess() { ssr.doTest("a[0]", """
         val a = arrayOf(0, 1)
         val b = <warning descr="SSR">a[0]</warning>
         val c = <warning descr="SSR">a[(0)]</warning>
@@ -15,7 +26,8 @@ class KotlinSSArrayAccessExpressionTest : KotlinStructuralSearchTest() {
         val g = a[1]
     """.trimIndent()) }
 
-    fun testConstAccessGet() { doTest("a[0]", """
+    @Test
+    fun testConstAccessGet() { ssr.doTest("a[0]", """
         val a = arrayOf(0, 1)
 
         val b = <warning descr="SSR">a[0]</warning>
@@ -30,4 +42,8 @@ class KotlinSSArrayAccessExpressionTest : KotlinStructuralSearchTest() {
 
         val g = a.set(0, 0)
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

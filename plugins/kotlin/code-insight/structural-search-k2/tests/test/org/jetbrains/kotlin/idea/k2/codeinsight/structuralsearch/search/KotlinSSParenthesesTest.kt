@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSParenthesesTest : KotlinStructuralSearchTest() {
-    fun testPostIncr() { doTest("++(('_))", """
+@TestApplication
+class KotlinSSParenthesesTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testPostIncr() { ssr.doTest("++(('_))", """
         fun postIncrement(a: Int): Int {
             var b = a
             ++b
@@ -16,23 +27,30 @@ class KotlinSSParenthesesTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testStringLiteral() { doTest("(((\"Hello World!\")))", """
+    @Test
+    fun testStringLiteral() { ssr.doTest("(((\"Hello World!\")))", """
         val a = "Hello World!"
         val b = ("Hello World!")
         val c = (("Hello World!"))
         val d = <warning descr="SSR">((("Hello World!")))</warning>
     """.trimIndent()) }
 
-    fun testVariableRef() { doTest("(('_))", """
+    @Test
+    fun testVariableRef() { ssr.doTest("(('_))", """
         val a = 3
         val b = (a)
         val c = <warning descr="SSR">((a))</warning>
     """.trimIndent()) }
 
-    fun testBinaryExpr() { doTest("1 + 2 + 3", """
+    @Test
+    fun testBinaryExpr() { ssr.doTest("1 + 2 + 3", """
         val a = <warning descr="SSR">1 + 2 + 3</warning>
         val b = <warning descr="SSR">(1 + 2) + 3</warning>
         val c = 1 + (2 + 3)
         val d = <warning descr="SSR">(<warning descr="SSR">1 + 2 + 3</warning>)</warning>
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

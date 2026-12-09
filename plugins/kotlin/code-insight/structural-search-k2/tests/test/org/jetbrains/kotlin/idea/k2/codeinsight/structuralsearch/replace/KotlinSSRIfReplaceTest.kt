@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRIfReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRIfReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testIfThenMultiLineFormat() {
-        doTest(
+        ssr.doTest(
             searchPattern = "if('_VAR) { '_STATEMENT }",
             replacePattern = """
                 if ('_VAR) {
@@ -32,8 +43,9 @@ class KotlinSSRIfReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testIfThenSingleLineFormat() {
-        doTest(
+        ssr.doTest(
             searchPattern = "if('_VAR) { '_STATEMENT }",
             replacePattern = """
                 if ('_VAR) { '_STATEMENT }
@@ -55,8 +67,9 @@ class KotlinSSRIfReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testIfThenNoBracketsFormat() {
-        doTest(
+        ssr.doTest(
             searchPattern = "if('_VAR) { '_STATEMENT }",
             replacePattern = """
                 if ('_VAR) '_STATEMENT
@@ -79,8 +92,9 @@ class KotlinSSRIfReplaceTest : KotlinStructuralReplaceTest() {
     }
 
 
+    @Test
     fun testIfElseNoBracketsFormat() {
-        doTest(
+        ssr.doTest(
             searchPattern = "if('_VAR) { '_STATEMENT }",
             replacePattern = """
                 if ('_VAR) '_STATEMENT else '_STATEMENT
@@ -102,8 +116,9 @@ class KotlinSSRIfReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testIfElseSpacing() {
-        doTest(
+        ssr.doTest(
             searchPattern = "if('_VAR) { '_STATEMENTS* }",
             replacePattern = """
                 if ('_VAR) {
@@ -134,5 +149,9 @@ class KotlinSSRIfReplaceTest : KotlinStructuralReplaceTest() {
             """.trimIndent(),
             reformat = true
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

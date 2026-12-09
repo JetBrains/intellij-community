@@ -2,13 +2,24 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSCommentTest : KotlinStructuralSearchTest() {
+@TestApplication
+class KotlinSSCommentTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
     /**
      * EOL
      */
-    fun testEol() { doTest("//", """
+    @Test
+    fun testEol() { ssr.doTest("//", """
         <warning descr="SSR">//</warning>
         val foo1 = 1
         val foo2 = 1 <warning descr="SSR">//</warning>
@@ -40,7 +51,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testEolBeforeProperty() { doTest("""
+    @Test
+    fun testEolBeforeProperty() { ssr.doTest("""
         //
         val '_ = '_
     """.trimIndent(), """
@@ -75,7 +87,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testEolBeforeClass() { doTest("""
+    @Test
+    fun testEolBeforeClass() { ssr.doTest("""
         //
         class '_
     """.trimIndent(), """
@@ -105,7 +118,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testEolInProperty() { doTest("val '_ = '_ //", """
+    @Test
+    fun testEolInProperty() { ssr.doTest("val '_ = '_ //", """
         <warning descr="SSR">//
         val foo1 = 1</warning>
         <warning descr="SSR">val foo2 = 1 //</warning>
@@ -140,7 +154,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
     /**
      * Block
      */
-    fun testBlock() { doTest("/**/", """
+    @Test
+    fun testBlock() { ssr.doTest("/**/", """
         <warning descr="SSR">//</warning>
         val foo1 = 1
         val foo2 = 1 <warning descr="SSR">//</warning>
@@ -172,7 +187,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testRegex() { doTest("// '_a:[regex( bar. )] = '_b:[regex( foo. )]", """
+    @Test
+    fun testRegex() { ssr.doTest("// '_a:[regex( bar. )] = '_b:[regex( foo. )]", """
         val foo1 = 1
         val foo2 = 2
 
@@ -194,7 +210,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
      * KDoc
      */
 
-    fun testKDoc() { doTest("""
+    @Test
+    fun testKDoc() { ssr.doTest("""
         /**
          *
          */
@@ -225,7 +242,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testKDocTag() { doTest("""
+    @Test
+    fun testKDocTag() { ssr.doTest("""
         /**
          * @'_ '_
          */
@@ -252,7 +270,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
         class Bar2
     """.trimIndent()) }
 
-    fun testKDocClass() { doTest("""
+    @Test
+    fun testKDocClass() { ssr.doTest("""
         /**
          *
          */
@@ -284,7 +303,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testKDocProperty() { doTest("""
+    @Test
+    fun testKDocProperty() { ssr.doTest("""
         /**
          *
          */
@@ -320,4 +340,8 @@ class KotlinSSCommentTest : KotlinStructuralSearchTest() {
             print(bar1 + bar2 + bar3 + bar4 + bar5 + bar6 + bar7)
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

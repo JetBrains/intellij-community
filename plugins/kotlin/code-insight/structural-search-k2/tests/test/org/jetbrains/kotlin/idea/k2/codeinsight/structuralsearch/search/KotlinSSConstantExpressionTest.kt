@@ -2,16 +2,35 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSConstantExpressionTest : KotlinStructuralSearchTest() {
-    fun testNull() { doTest("null", "val a = <warning descr=\"SSR\">null</warning>") }
+@TestApplication
+class KotlinSSConstantExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
 
-    fun testBoolean() { doTest("true", "val a = <warning descr=\"SSR\">true</warning>") }
+    @Test
+    fun testNull() { ssr.doTest("null", "val a = <warning descr=\"SSR\">null</warning>") }
 
-    fun testInteger() { doTest("1", "val a = <warning descr=\"SSR\">1</warning>") }
+    @Test
+    fun testBoolean() { ssr.doTest("true", "val a = <warning descr=\"SSR\">true</warning>") }
 
-    fun testFloat() { doTest("1.0f", "val a = <warning descr=\"SSR\">1.0f</warning>") }
+    @Test
+    fun testInteger() { ssr.doTest("1", "val a = <warning descr=\"SSR\">1</warning>") }
 
-    fun testCharacter() { doTest("'a'", "val a = <warning descr=\"SSR\">'a'</warning>") }
+    @Test
+    fun testFloat() { ssr.doTest("1.0f", "val a = <warning descr=\"SSR\">1.0f</warning>") }
+
+    @Test
+    fun testCharacter() { ssr.doTest("'a'", "val a = <warning descr=\"SSR\">'a'</warning>") }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

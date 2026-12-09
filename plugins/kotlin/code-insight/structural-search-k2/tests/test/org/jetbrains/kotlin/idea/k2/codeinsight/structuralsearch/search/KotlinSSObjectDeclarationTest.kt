@@ -2,13 +2,24 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.AlsoMatchCompanionObjectModifier
 import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.filters.OneStateFilter
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
+@TestApplication
+class KotlinSSObjectDeclarationTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
     fun testObject() {
-        doTest("object '_", """
+        ssr.doTest("object '_", """
             <warning descr="SSR">object A { }</warning>
             class B { 
                 companion object { }
@@ -20,8 +31,9 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
         """.trimIndent())
     }
 
+    @Test
     fun testNestedObject() {
-        doTest("object B", """
+        ssr.doTest("object B", """
             object A {
                 <warning descr="SSR">object B { }</warning>
             }
@@ -31,8 +43,9 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
         """.trimIndent())
     }
 
+    @Test
     fun testObjectAlsoMatchCompanionObject() {
-        doTest("object '_:[_${AlsoMatchCompanionObjectModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
+        ssr.doTest("object '_:[_${AlsoMatchCompanionObjectModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
            class A {
                 companion object { }
             }
@@ -43,8 +56,9 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
     """.trimIndent())
     }
 
+    @Test
     fun testObjectCountModifier() {
-        doTest("object '_{0,1}", """
+        ssr.doTest("object '_{0,1}", """
            class A {
                 companion object { }
             }
@@ -59,8 +73,9 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
     """.trimIndent())
     }
 
+    @Test
     fun testObjectAlsoMatchCompanionObjectCountModifier() {
-        doTest("object '_{0,1}:[_${AlsoMatchCompanionObjectModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
+        ssr.doTest("object '_{0,1}:[_${AlsoMatchCompanionObjectModifier.CONSTRAINT_NAME}(${OneStateFilter.ENABLED})]", """
            class A {
                 <warning descr="SSR">companion object { }</warning>
             }
@@ -71,7 +86,8 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
     """.trimIndent())
     }
 
-    fun testCompanionObject() { doTest("""
+    @Test
+    fun testCompanionObject() { ssr.doTest("""
         class '_ {
             companion object '_ { }
         }
@@ -86,7 +102,8 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
     """.trimIndent())
     }
 
-    fun testNamelessCompanionObject() { doTest("""
+    @Test
+    fun testNamelessCompanionObject() { ssr.doTest("""
         class '_ {
             companion object { }
         }
@@ -101,7 +118,8 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
     """.trimIndent())
     }
 
-    fun testCompanionObjectCountModifier() { doTest("""
+    @Test
+    fun testCompanionObjectCountModifier() { ssr.doTest("""
         class '_ {
             companion object '_{0,1} { }
         }
@@ -116,8 +134,9 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
     """.trimIndent())
     }
 
+    @Test
     fun testNamedCompanionObject() {
-        doTest("""
+        ssr.doTest("""
             class '_ {
                 companion object Foo { }
             }
@@ -129,8 +148,9 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testNestedNamedCompanionObject() {
-        doTest("""
+        ssr.doTest("""
             class '_ {
                 companion object Foo { }
             }
@@ -140,5 +160,9 @@ class KotlinSSObjectDeclarationTest : KotlinStructuralSearchTest() {
                 }</warning>
             """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

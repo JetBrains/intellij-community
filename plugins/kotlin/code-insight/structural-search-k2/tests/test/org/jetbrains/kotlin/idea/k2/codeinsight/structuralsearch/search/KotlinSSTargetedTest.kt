@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSTargetedTest : KotlinStructuralSearchTest() {
+@TestApplication
+class KotlinSSTargetedTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
     fun testTargetAnyField() {
-        doTest(
+        ssr.doTest(
             """
                 class '_Class {  
                     val 'Field+ = '_Init?
@@ -33,8 +44,9 @@ class KotlinSSTargetedTest : KotlinStructuralSearchTest() {
         """.trimIndent())
     }
 
+    @Test
     fun testTargetSpecificField() {
-        doTest(
+        ssr.doTest(
             """
                 class '_Class {  
                     val 'Field+ = 45
@@ -59,5 +71,9 @@ class KotlinSSTargetedTest : KotlinStructuralSearchTest() {
                 val <warning descr="SSR">d</warning> = 45
             }
         """.trimIndent())
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

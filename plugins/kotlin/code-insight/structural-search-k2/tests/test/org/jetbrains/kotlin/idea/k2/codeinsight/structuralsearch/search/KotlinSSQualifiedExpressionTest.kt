@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSQualifiedExpressionTest : KotlinStructuralSearchTest() {
-    fun testDotRegular() { doTest("'_.'_", """
+@TestApplication
+class KotlinSSQualifiedExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testDotRegular() { ssr.doTest("'_.'_", """
         class A {
             companion object {
                 const val FOO = 3.14
@@ -19,7 +30,8 @@ class KotlinSSQualifiedExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testSafeAccess() { doTest("\$e1\$?.'_", """
+    @Test
+    fun testSafeAccess() { ssr.doTest("\$e1\$?.'_", """
         fun main() {
             val a: List<Int>? = null
             print(<warning descr="SSR">a?.size</warning>)
@@ -28,7 +40,8 @@ class KotlinSSQualifiedExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testDotNoReceiver() { doTest("'_{0,0}.'_()", """
+    @Test
+    fun testDotNoReceiver() { ssr.doTest("'_{0,0}.'_()", """
         class MyClass {
             fun foo() {}
 
@@ -41,4 +54,8 @@ class KotlinSSQualifiedExpressionTest : KotlinStructuralSearchTest() {
             }
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

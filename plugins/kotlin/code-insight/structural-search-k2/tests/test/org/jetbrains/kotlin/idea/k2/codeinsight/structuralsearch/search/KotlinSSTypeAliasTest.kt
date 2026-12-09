@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSTypeAliasTest : KotlinStructuralSearchTest() {
-    fun testTypeAlias() { doTest("typealias '_ = Int", """
+@TestApplication
+class KotlinSSTypeAliasTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testTypeAlias() { ssr.doTest("typealias '_ = Int", """
         package typeAlias
         
         <warning descr="SSR">typealias A = Int</warning>
@@ -13,11 +24,16 @@ class KotlinSSTypeAliasTest : KotlinStructuralSearchTest() {
         typealias B = String
     """.trimIndent()) }
 
-    fun testAnnotated() { doTest("@Ann typealias '_ = '_", """
+    @Test
+    fun testAnnotated() { ssr.doTest("@Ann typealias '_ = '_", """
         @Target(AnnotationTarget.TYPEALIAS)
         annotation class Ann
 
         <warning descr="SSR">@Ann typealias aliasOne = List<String></warning>
         typealias aliasTwo = List<Int>
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

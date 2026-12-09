@@ -2,11 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSLoopStatementTest : KotlinStructuralSearchTest() {
+@TestApplication
+class KotlinSSLoopStatementTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
     fun testForLoop() {
-        doTest(
+        ssr.doTest(
             """
             for(i in 0..10) {
                 println(i)
@@ -31,8 +42,9 @@ class KotlinSSLoopStatementTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhileLoop() {
-        doTest(
+        ssr.doTest(
             """
             while(true) {
                 println(0)
@@ -63,8 +75,9 @@ class KotlinSSLoopStatementTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testDoWhileLoop() {
-        doTest(
+        ssr.doTest(
             """
             do {
                 println(0)
@@ -95,8 +108,9 @@ class KotlinSSLoopStatementTest : KotlinStructuralSearchTest() {
         )
     }
 
+    @Test
     fun testWhileTwoStatements() {
-        doTest(
+        ssr.doTest(
             "while ('_) { '_{2,2} }", """
         fun foo() {
             var x = true
@@ -116,5 +130,9 @@ class KotlinSSLoopStatementTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }

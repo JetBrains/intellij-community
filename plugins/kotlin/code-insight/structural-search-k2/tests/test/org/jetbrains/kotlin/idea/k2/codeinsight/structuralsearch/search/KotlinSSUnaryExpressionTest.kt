@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSUnaryExpressionTest : KotlinStructuralSearchTest() {
-    fun testUnaryPlus() { doTest("+3", """
+@TestApplication
+class KotlinSSUnaryExpressionTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testUnaryPlus() { ssr.doTest("+3", """
         val a = <warning descr="SSR">+3</warning>+3
         val b = <warning descr="SSR">3.unaryPlus()</warning>
         val c = -3
@@ -13,7 +24,8 @@ class KotlinSSUnaryExpressionTest : KotlinStructuralSearchTest() {
         val e = 3 +3
     """.trimIndent()) }
 
-    fun testUnaryMinus() { doTest("-3", """
+    @Test
+    fun testUnaryMinus() { ssr.doTest("-3", """
         val a = <warning descr="SSR">-3</warning>+3
         val b = <warning descr="SSR">3.unaryMinus()</warning>
         val c = +3
@@ -21,13 +33,15 @@ class KotlinSSUnaryExpressionTest : KotlinStructuralSearchTest() {
         val e = 3 -3
     """.trimIndent()) }
 
-    fun testNot() { doTest("!'_", """
+    @Test
+    fun testNot() { ssr.doTest("!'_", """
         val a = true
         val b = <warning descr="SSR">!a</warning>
         val c = <warning descr="SSR">a.not()</warning>
     """.trimIndent()) }
 
-    fun testPreIncrement() { doTest("++'_ ", """
+    @Test
+    fun testPreIncrement() { ssr.doTest("++'_ ", """
         fun postIncrement(a: Int): Int {
             var b = a
             <warning descr="SSR">++b</warning>
@@ -38,7 +52,8 @@ class KotlinSSUnaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testPostIncrement() { doTest("'_ ++", """
+    @Test
+    fun testPostIncrement() { ssr.doTest("'_ ++", """
         fun postIncrement(a: Int): Int {
             var b = a
             <warning descr="SSR">b++</warning>
@@ -49,7 +64,8 @@ class KotlinSSUnaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testPreDecrement() { doTest("--'_", """
+    @Test
+    fun testPreDecrement() { ssr.doTest("--'_", """
         fun postDecrement(a: Int): Int {
             var b = a
             <warning descr="SSR">--b</warning>
@@ -58,7 +74,8 @@ class KotlinSSUnaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testPostDecrement() { doTest("'_--", """
+    @Test
+    fun testPostDecrement() { ssr.doTest("'_--", """
         fun postDecrement(a: Int): Int {
             var b = a
             <warning descr="SSR">b--</warning>
@@ -67,10 +84,15 @@ class KotlinSSUnaryExpressionTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testAssertNotNull() { doTest("'_!!", """
+    @Test
+    fun testAssertNotNull() { ssr.doTest("'_!!", """
         fun main() {
             val a: Int? = 1
             print(<warning descr="SSR">a!!</warning>)
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

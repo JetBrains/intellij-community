@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
-    fun testBreak() { doTest("break", """
+@TestApplication
+class KotlinSSExpressionWithLabelTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testBreak() { ssr.doTest("break", """
         fun main() {
             for (i in 0..1) {
                 <warning descr="SSR">break</warning>
@@ -13,7 +24,8 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testBreakLabel() { doTest("break@loop", """
+    @Test
+    fun testBreakLabel() { ssr.doTest("break@loop", """
         fun main() {
             loop@ for (i in 1..100) {
                 for (j in 1..100) {
@@ -23,7 +35,8 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testContinue() { doTest("continue", """
+    @Test
+    fun testContinue() { ssr.doTest("continue", """
         fun main() {
             for (i in 0..1) {
                 <warning descr="SSR">continue</warning>
@@ -31,7 +44,8 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testContinueLabel() { doTest("continue@loop", """
+    @Test
+    fun testContinueLabel() { ssr.doTest("continue@loop", """
         fun main() {
             loop@ for (i in 1..100) {
                 for (j in 1..100) {
@@ -41,7 +55,8 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testContinueLabelRegex() { doTest("continue@'_foo:[regex( foo.* )]", """
+    @Test
+    fun testContinueLabelRegex() { ssr.doTest("continue@'_foo:[regex( foo.* )]", """
         fun main() {
             foo@ for (i in 1..100) {
                 for (j in 1..100) {
@@ -61,13 +76,15 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testReturn() { doTest("return 1", """
+    @Test
+    fun testReturn() { ssr.doTest("return 1", """
         fun main(): Int {
             <warning descr="SSR">return 1</warning>
         }
     """.trimIndent()) }
 
-    fun testReturnLabel() { doTest("return@lit", """
+    @Test
+    fun testReturnLabel() { ssr.doTest("return@lit", """
         fun foo() {
             listOf(1, 2, 3, 4, 5).forEach lit@{
                 if (it == 3) <warning descr="SSR">return@lit</warning>
@@ -75,13 +92,15 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testSuper() { doTest("super", """
+    @Test
+    fun testSuper() { ssr.doTest("super", """
         class A {
             val a = <warning descr="SSR">super</warning>.hashCode()
         }
     """.trimIndent()) }
 
-    fun testSuperTypeQualifier() { doTest("super<B>", """
+    @Test
+    fun testSuperTypeQualifier() { ssr.doTest("super<B>", """
         interface B {
             fun foo() {}
         }
@@ -100,13 +119,15 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
         fun main() { A().foo() }
     """.trimIndent()) }
 
-    fun testThis() { doTest("this", """
+    @Test
+    fun testThis() { ssr.doTest("this", """
         class A {
             val a = <warning descr="SSR">this</warning>
         }
     """.trimIndent()) }
 
-    fun testThisLabel() { doTest("this@A", """
+    @Test
+    fun testThisLabel() { ssr.doTest("this@A", """
         class A {
             inner class B {
                 fun foo() {
@@ -116,4 +137,8 @@ class KotlinSSExpressionWithLabelTest : KotlinStructuralSearchTest() {
             }
         }
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

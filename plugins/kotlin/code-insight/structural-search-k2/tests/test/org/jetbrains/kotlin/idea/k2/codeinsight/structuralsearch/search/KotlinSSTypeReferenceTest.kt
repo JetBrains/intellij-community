@@ -2,10 +2,21 @@
 
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.search
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralSearchTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralSearchFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSTypeReferenceTest : KotlinStructuralSearchTest() {
-    fun testAny() { doTest(pattern = "fun '_('_ : '_) { '_* }", highlighting = """
+@TestApplication
+class KotlinSSTypeReferenceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralSearchFixture(codeInsightFixture)
+
+    @Test
+    fun testAny() { ssr.doTest(pattern = "fun '_('_ : '_) { '_* }", highlighting = """
         class Foo { class Int }
         <warning descr="SSR">fun foo1 (bar: Int = 1) { print(bar.hashCode()) }</warning>
         <warning descr="SSR">fun foo2 (bar: kotlin.Int) { print(bar.hashCode()) }</warning>
@@ -14,7 +25,8 @@ class KotlinSSTypeReferenceTest : KotlinStructuralSearchTest() {
         <warning descr="SSR">fun foo5 (bar: Foo.Int) { print(bar.hashCode()) }</warning>
     """.trimIndent()) }
 
-    fun testFqType() { doTest(pattern = "fun '_('_ : kotlin.Int) { '_* }", highlighting = """
+    @Test
+    fun testFqType() { ssr.doTest(pattern = "fun '_('_ : kotlin.Int) { '_* }", highlighting = """
         class Foo { class Int }
         fun foo1 (bar: Int = 1) { print(bar.hashCode()) }
         <warning descr="SSR">fun foo2 (bar: kotlin.Int) { print(bar.hashCode()) }</warning>
@@ -23,21 +35,24 @@ class KotlinSSTypeReferenceTest : KotlinStructuralSearchTest() {
         fun foo5 (bar: Foo.Int) { print(bar.hashCode()) }
     """.trimIndent()) }
 
-    fun testFunctionType() { doTest(pattern = "fun '_('_ : ('_) -> '_) { '_* }", highlighting = """
+    @Test
+    fun testFunctionType() { ssr.doTest(pattern = "fun '_('_ : ('_) -> '_) { '_* }", highlighting = """
         fun foo1 (bar: Int) { print(bar.hashCode()) }
         fun foo2 (bar: kotlin.Int) { print(bar.hashCode()) }
         fun foo3 (bar: Int?) { print(bar.hashCode()) }
         <warning descr="SSR">fun foo4 (bar: (Int) -> Int) { print(bar.hashCode()) }</warning>
     """.trimIndent()) }
 
-    fun testNullableType() { doTest(pattern = "fun '_('_ : '_ ?) { '_* }", highlighting = """
+    @Test
+    fun testNullableType() { ssr.doTest(pattern = "fun '_('_ : '_ ?) { '_* }", highlighting = """
         fun foo1 (bar: Int) { print(bar.hashCode()) }
         fun foo2 (bar: kotlin.Int) { print(bar.hashCode()) }
         <warning descr="SSR">fun foo3 (bar: Int?) { print(bar.hashCode()) }</warning>
         fun foo4 (bar: (Int) -> Int) { print(bar.hashCode()) }
     """.trimIndent()) }
     
-    fun testFqTextFilter() { doTest(pattern = "fun '_('_ : '_:[regex( kotlin\\.Int )])", highlighting = """
+    @Test
+    fun testFqTextFilter() { ssr.doTest(pattern = "fun '_('_ : '_:[regex( kotlin\\.Int )])", highlighting = """
         <warning descr="SSR">fun foo1(x : Int) { print(x) }</warning>
         <warning descr="SSR">fun foo2(x : kotlin.Int) { print(x) }</warning>
         class X {
@@ -46,13 +61,19 @@ class KotlinSSTypeReferenceTest : KotlinStructuralSearchTest() {
         }
     """.trimIndent()) }
 
-    fun testStandaloneNullable() { doTest(pattern = "Int?", highlighting = """
+    @Test
+    fun testStandaloneNullable() { ssr.doTest(pattern = "Int?", highlighting = """
         val foo: <warning descr="SSR">Int?</warning> = 1
         var bar: Int = 1
     """.trimIndent()) }
 
-    fun testStandaloneParameter() { doTest(pattern = "Array<Int>", highlighting = """
+    @Test
+    fun testStandaloneParameter() { ssr.doTest(pattern = "Array<Int>", highlighting = """
         val foo: <warning descr="SSR">Array<Int></warning> = arrayOf()
         var bar: Array<String> = arrayOf()
     """.trimIndent()) }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

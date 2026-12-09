@@ -1,11 +1,22 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.replace
 
-import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.KotlinStructuralReplaceTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.k2.codeinsight.structuralsearch.kotlinStructuralReplaceFixture
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinSSRMultiReplaceTest : KotlinStructuralReplaceTest() {
+@TestApplication
+class KotlinSSRMultiReplaceTest {
+    private val codeInsightFixture =
+        kotlinLightCodeInsightFixture(projectFixture, descriptor = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    private val ssr by kotlinStructuralReplaceFixture(codeInsightFixture)
+
+    @Test
     fun testMultiReplaceRemoveFirst() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 val '_ID1 = '_VALUE1
                 val '_ID2 = '_VALUE2
@@ -27,8 +38,9 @@ class KotlinSSRMultiReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testMultiReplaceRemoveSecond() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 val '_ID1 = '_VALUE1
                 val '_ID2 = '_VALUE2
@@ -50,8 +62,9 @@ class KotlinSSRMultiReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testMultiReplaceDoubleSecond() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 val '_ID1 = '_VALUE1
                 val '_ID2 = '_VALUE2
@@ -77,8 +90,9 @@ class KotlinSSRMultiReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testMultiReplaceDoubleCopy() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 val '_ID1 = '_VALUE1
                 val '_ID2 = '_VALUE2
@@ -106,8 +120,9 @@ class KotlinSSRMultiReplaceTest : KotlinStructuralReplaceTest() {
         )
     }
 
+    @Test
     fun testRemoveAll() {
-        doTest(
+        ssr.doTest(
             searchPattern = """
                 val '_ID1 = '_VALUE1
             """.trimIndent(),
@@ -122,5 +137,9 @@ class KotlinSSRMultiReplaceTest : KotlinStructuralReplaceTest() {
                 }
             """.trimIndent(),
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
     }
 }
