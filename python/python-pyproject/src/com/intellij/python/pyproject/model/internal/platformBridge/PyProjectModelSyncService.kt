@@ -27,6 +27,7 @@ import com.intellij.python.pyproject.model.internal.toolsByModule
 import com.intellij.python.pyproject.model.internal.workspaceBridge.collectExcludedPaths
 import com.intellij.python.pyproject.model.internal.workspaceBridge.collectSourceRootPaths
 import com.intellij.python.pyproject.model.internal.workspaceBridge.rebuildProjectModel
+import com.intellij.python.pyproject.model.spi.PyProjectStructureOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,6 +83,12 @@ internal class PyProjectModelSyncService(private val project: Project, private v
     val previousBuildJob = buildJob
     buildJob = scope.launch {
       previousBuildJob?.join()
+      if (PyProjectStructureOwner.ownsProjectStructure(project)) {
+        log.info("Another build system owns the project structure, so the pyproject.toml model does not run")
+        // The listeners configure the interpreters, as when the model is off.
+        notifyModelRebuilt(project, modulesWithOtherTools = emptySet())
+        return@launch
+      }
       awaitVfsAndJpsModel()
       trackChanges()
     }

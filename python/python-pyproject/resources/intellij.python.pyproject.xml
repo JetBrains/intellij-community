@@ -77,6 +77,8 @@
   <extensionPoints>
     <extensionPoint qualifiedName="com.intellij.python.pyproject.model.pyprojectmanager" interface="com.intellij.python.pyproject.model.spi.PyProjectManager"
                     dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.python.pyproject.model.structureOwner"
+                    interface="com.intellij.python.pyproject.model.spi.PyProjectStructureOwner" dynamic="true"/>
   </extensionPoints>
 
 </idea-plugin>

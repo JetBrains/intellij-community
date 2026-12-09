@@ -5,6 +5,7 @@ import com.intellij.mock.MockVirtualFile
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.InitialVfsRefreshService
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.modules
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.VirtualFile
@@ -29,6 +30,7 @@ import com.intellij.python.pyproject.model.internal.platformBridge.toRebuildRequ
 import com.intellij.python.pyproject.model.internal.pyProjectToml.findPyProjectTomlFilesInIndex
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PY_PROJECT_MODEL_OWNS_MODULES_KEY
 import com.intellij.python.pyproject.model.spi.PyProjectManager
+import com.intellij.python.pyproject.model.spi.PyProjectStructureOwner
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -104,6 +106,34 @@ internal class PyProjectSyncLifecycleTest {
       assertFalse(service.initialized)
       assertEquals(listeners, vfsListeners())
       assertEquals(0, workspace.subscriptions.value)
+    }
+    finally {
+      service.stop()
+      coroutineContext.job.children.toList().joinAll()
+    }
+  }
+
+  /** When another build system owns the project structure, the model reads no `pyproject.toml` and only reports the build. */
+  @Test
+  fun testAStructureOwnerKeepsTheModelOff(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    PyProjectStructureOwner.EP.point.registerExtension(object : PyProjectStructureOwner {
+      override suspend fun ownsProjectStructure(project: Project): Boolean = true
+    }, disposable)
+    val workspace = gateWorkspace(disposable)
+    val project = projectFixture.get()
+    val root = pathFixture.get()
+    root.resolve("member").createDirectories().resolve(PY_PROJECT_TOML).writeText("[project]\nname = \"member\"\nversion = \"1.0\"\n")
+    VirtualFileManager.getInstance().refreshAndFindFileByNioPath(root)!!.refresh(false, true)
+    val rebuilt = CompletableDeferred<Unit>()
+    project.messageBus.connect(disposable).subscribe(MODEL_REBUILD, ModelRebuiltListener { rebuilt.complete(Unit) })
+    val service = PyProjectModelSyncService(project, serviceScope())
+    try {
+      service.start()
+      workspace.ready.complete(Unit)
+      rebuilt.await()
+      assertThat(project.modules.filter { it.isPyProjectTomlBased }.map { it.name })
+        .describedAs("a pyproject.toml in a project of another build system must create no module")
+        .isEmpty()
     }
     finally {
       service.stop()
