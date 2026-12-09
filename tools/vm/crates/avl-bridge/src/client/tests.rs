@@ -265,8 +265,9 @@ fn a_broken_answer_names_what_broke() {
         ),
         (
             b"HTTP/1.1 200 OK\r\nContent-Type",
-            "the answer's head ended early or passed 65536 bytes",
+            "the connection closed before the answer's head ended",
         ),
+        (b"", "the connection closed before the answer's head ended"),
         (
             b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\n{}",
             r#"the bridge answered the content type "text/plain", not application/json"#,
@@ -284,6 +285,17 @@ fn a_broken_answer_names_what_broke() {
         assert!(!error.is_transient(), "{error:?}");
         assert_eq!(error.to_string(), format!("GET {TREE_ROUTE}: {says}"));
     }
+}
+
+#[test]
+fn a_head_longer_than_its_limit_says_so_and_not_that_the_connection_closed() {
+    let mut answer = b"HTTP/1.1 200 OK\r\nX-Long: ".to_vec();
+    answer.resize(answer.len() + (64 << 10), b'a');
+    let error = Client::new(&answering(answer.leak()), "t")
+        .unwrap()
+        .get(TREE_ROUTE, JSON, soon())
+        .unwrap_err();
+    assert_eq!(error.to_string(), format!("GET {TREE_ROUTE}: the answer's head passed 65536 bytes"));
 }
 
 #[test]

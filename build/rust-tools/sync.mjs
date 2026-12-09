@@ -27,6 +27,7 @@ export const manifestPaths = [
   "community/tools/vm/Cargo.toml",
   "docs/ij-void/portal-server/Cargo.toml",
   "plugins/air/native/Cargo.toml",
+  "plugins/air/sandbox-runtime/Cargo.toml",
 ]
 
 /**
