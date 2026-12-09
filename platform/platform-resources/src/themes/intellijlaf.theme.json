@@ -253,6 +253,7 @@
       "focusColor": "#97c3f3",
       "focusWidth": 2,
       "focusedBorderColor": "#87AFDA",
+      "forceFocusedSelectionForeground": true,
       "inactiveErrorFocusColor": "#ebbcbc",
       "inactiveWarningFocusColor": "#ffd385",
       "infoForeground": "grey04",
@@ -1025,7 +1026,6 @@
       "hoverBackground": "#edf5fc",
       "hoverInactiveBackground": "grey16",
       "modifiedItemForeground": "#005ad9",
-      "forceFocusedSelectionForeground": true,
       "selectionBorderColor": "#3875d6",
       "textBackground": "contentBackground"
     },

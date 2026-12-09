@@ -6,6 +6,8 @@ import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.dsl.listCellRenderer.LcrRow
 import com.intellij.ui.speedSearch.SpeedSearchSupply
 import com.intellij.ui.speedSearch.SpeedSearchUtil
+import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.NamedColorUtil
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.Nls
 import java.awt.Color
@@ -16,6 +18,7 @@ internal class LcrSimpleColoredTextImpl(
   initParams: LcrTextInitParamsImpl, baselineAlign: Boolean, beforeGap: LcrRow.Gap,
   private val text: @Nls String,
   private val rowForeground: Color,
+  private val isListFocused: Boolean,
 ) :
   LcrCellBaseImpl<LcrTextInitParamsImpl>(initParams, baselineAlign, beforeGap) {
 
@@ -50,7 +53,9 @@ internal class LcrSimpleColoredTextImpl(
 
     return when {
       !enabled -> SimpleTextAttributes(baseAttributes.style, UIUtil.getLabelDisabledForeground())
-      isSelected -> SimpleTextAttributes(baseAttributes.style, rowForeground)
+      isSelected && ((isListFocused && JBUI.CurrentTheme.Component.forceFocusedSelectionForeground()) ||
+                     baseAttributes.fgColor != NamedColorUtil.getInactiveTextColor()) ->
+        SimpleTextAttributes(baseAttributes.style, rowForeground)
       else -> baseAttributes
     }
   }

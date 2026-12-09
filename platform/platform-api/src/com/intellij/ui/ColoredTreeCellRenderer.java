@@ -171,7 +171,7 @@ public abstract class ColoredTreeCellRenderer extends SimpleColoredComponent imp
    */
   @Override
   public void append(@NotNull @Nls String fragment, @NotNull SimpleTextAttributes attributes, boolean isMainText) {
-    if (mySelected && isFocused() && JBUI.CurrentTheme.Tree.Selection.forceFocusedSelectionForeground()) {
+    if (mySelected && isFocused() && JBUI.CurrentTheme.Component.forceFocusedSelectionForeground()) {
       super.append(fragment, new SimpleTextAttributes(attributes.getStyle(), UIUtil.getTreeSelectionForeground(true)), isMainText);
     }
     else {

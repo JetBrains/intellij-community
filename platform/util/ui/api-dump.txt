@@ -4856,7 +4856,6 @@ f:com.intellij.util.ui.JBUI$CurrentTheme$Tree$Hover
 f:com.intellij.util.ui.JBUI$CurrentTheme$Tree$Selection
 - <init>():V
 - s:background(Z):java.awt.Color
-- s:forceFocusedSelectionForeground():Z
 - s:foreground(Z):java.awt.Color
 f:com.intellij.util.ui.JBUI$CurrentTheme$TrialWidget
 - <init>():V

@@ -13,7 +13,9 @@ import java.awt.RenderingHints
 abstract class LcrTextInitParams @ApiStatus.Internal constructor(foreground: Color, font: Font) : LcrInitParams() {
 
   /**
-   * A gray text that is usually used for non-primary information in renderers
+   * A gray text that is usually used for non-primary information in renderers.
+   * This color is designed to look good against the selection background, so it stays the same on selected rows.
+   * If the theme sets `Component.forceFocusedSelectionForeground`, a focused list uses the selection foreground instead.
    */
   val greyForeground: Color
     get() = NamedColorUtil.getInactiveTextColor()

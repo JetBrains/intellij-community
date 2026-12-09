@@ -29,6 +29,7 @@ import com.intellij.ui.SeparatorWithText;
 import com.intellij.ui.components.JBBox;
 import com.intellij.ui.popup.NumericMnemonicItem;
 import com.intellij.ui.popup.PopupFactoryImpl;
+import com.intellij.ui.render.RenderingUtil;
 import com.intellij.util.ui.GridBag;
 import com.intellij.util.ui.JBEmptyBorder;
 import com.intellij.util.ui.JBInsets;
@@ -425,7 +426,18 @@ public class PopupListElementRenderer<E> extends GroupedItemsListRenderer<E> {
       if (ExperimentalUI.isNewUI()) {
         mySecondaryTextLabel.setBorder(JBUI.Borders.emptyLeft(Strings.isEmpty(valueLabelText) ? 0 : 6));
       }
-      mySecondaryTextLabel.setForeground(!isSelectable ? UIUtil.getLabelDisabledForeground() : NamedColorUtil.getInactiveTextColor());
+      Color secondaryForeground;
+      if (!isSelectable) {
+        secondaryForeground = UIUtil.getLabelDisabledForeground();
+      }
+      else if (isSelected && !nextStepButtonSelected && RenderingUtil.isFocused(list) &&
+               JBUI.CurrentTheme.Component.forceFocusedSelectionForeground()) {
+        secondaryForeground = getSelectionForeground();
+      }
+      else {
+        secondaryForeground = NamedColorUtil.getInactiveTextColor();
+      }
+      mySecondaryTextLabel.setForeground(secondaryForeground);
     }
 
     if (mySecondaryIconLabel != null) {

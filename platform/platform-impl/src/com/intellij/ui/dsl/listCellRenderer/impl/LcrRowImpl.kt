@@ -95,6 +95,7 @@ open class LcrRowImpl<T>(private val renderer: LcrRow<T>.() -> Unit) : LcrRow<T>
   override var copyWholeRow: Boolean = false
 
   private var foreground: Color = JBUI.CurrentTheme.List.FOREGROUND
+  private var isListFocused = false
 
   override fun gap(gap: LcrRow.Gap) {
     this.gap = gap
@@ -117,7 +118,7 @@ open class LcrRowImpl<T>(private val renderer: LcrRow<T>.() -> Unit) : LcrRow<T>
       initParams.init()
     }
 
-    add(LcrSimpleColoredTextImpl(initParams, true, gap, text, foreground))
+    add(LcrSimpleColoredTextImpl(initParams, true, gap, text, foreground, isListFocused))
   }
 
   override fun switch(isOn: Boolean, init: (LcrSwitchInitParams.() -> Unit)?) {
@@ -219,7 +220,7 @@ open class LcrRowImpl<T>(private val renderer: LcrRow<T>.() -> Unit) : LcrRow<T>
   private fun resetState(renderingType: RenderingType) {
     val list = listCellRendererParams!!.list
     // The list is not focused when isSwingPopup = false
-    val isListFocused = renderingType.isComboBoxPopup() || RenderingUtil.isFocused(list)
+    isListFocused = renderingType.isComboBoxPopup() || RenderingUtil.isFocused(list)
 
     separator = null
     gap = LcrRow.Gap.DEFAULT

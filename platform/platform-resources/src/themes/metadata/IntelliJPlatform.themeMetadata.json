@@ -484,6 +484,10 @@
       "since": "2022.2"
     },
     {
+      "key": "Component.forceFocusedSelectionForeground",
+      "description": "Use the selection foreground for all text of a selected row in a focused tree or list, instead of a custom text foreground"
+    },
+    {
       "key": "DisclosureButton.arc",
       "description": "Arc of disclosure button",
       "since": "2024.2"
@@ -2530,7 +2534,8 @@
     {
       "key": "Tree.forceFocusedSelectionForeground",
       "since": "2023.2",
-      "description": "Does it need to use Tree.selectionForeground instead of custom element foreground"
+      "description": "Does it need to use Tree.selectionForeground instead of custom element foreground. Replaced by Component.forceFocusedSelectionForeground",
+      "deprecated": true
     },
     {
       "key": "Tree.Selection.arc",
