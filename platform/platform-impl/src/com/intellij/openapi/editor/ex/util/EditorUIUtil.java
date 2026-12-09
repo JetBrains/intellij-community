@@ -6,12 +6,14 @@ import com.intellij.ide.ui.UISettings;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.registry.EditorRegistry;
+import com.intellij.openapi.options.advanced.AdvancedSettings;
 import com.intellij.util.IconUtil;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.Icon;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -47,6 +49,15 @@ public final class EditorUIUtil {
   private static void setupTextAntialiasing(Graphics2D g) {
     g.setRenderingHint(RenderingHints.KEY_TEXT_LCD_CONTRAST, UIUtil.getLcdContrastValue());
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, AntialiasingType.getKeyForCurrentScope(true));
+  }
+
+  /**
+   * Returns the font of the line numbers of an editor with this plain font.
+   */
+  @ApiStatus.Internal
+  public static @NotNull Font getLineNumberFont(@NotNull Font editorFont) {
+    float delta = (float)AdvancedSettings.getInt("editor.gutter.linenumber.font.size.delta");
+    return editorFont.deriveFont(Math.max(1f, editorFont.getSize2D() + delta));
   }
 
   public static void hideCursorInEditor(Editor editor) {

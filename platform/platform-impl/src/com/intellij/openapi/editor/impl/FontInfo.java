@@ -19,6 +19,7 @@ import javax.swing.JComponent;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsEnvironment;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphMetrics;
@@ -107,6 +108,39 @@ public final class FontInfo {
       return getSwingFontRenderContext(swingComponent);
     }
     return component.getFontMetrics(DUMMY_FONT).getFontRenderContext();
+  }
+
+  /**
+   * Returns the context that {@link #getFontRenderContext(Component)} gives on JBR for a {@link JComponent}.
+   * It reads no component, so a BG thread can call it.
+   *
+   * @param configuration     the graphics configuration of the component, or null for a component outside a window
+   * @param antialiasing      the {@code KEY_TEXT_ANTIALIASING} client property of the component
+   * @param fractionalMetrics the {@code KEY_FRACTIONALMETRICS} client property of the component
+   */
+  @ApiStatus.Internal
+  public static @NotNull FontRenderContext getFontRenderContext(
+    @Nullable GraphicsConfiguration configuration,
+    @Nullable Object antialiasing,
+    @Nullable Object fractionalMetrics
+  ) {
+    var transform = configuration == null ? null : configuration.getDefaultTransform();
+    if (transform == null && !SystemInfo.isMac && !GraphicsEnvironment.isHeadless()) {
+      var screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+      transform = screen.getDefaultConfiguration().getDefaultTransform();
+    }
+    if (antialiasing == null) {
+      antialiasing = VALUE_TEXT_ANTIALIAS_DEFAULT;
+    }
+    if (fractionalMetrics == null) {
+      fractionalMetrics = VALUE_FRACTIONALMETRICS_DEFAULT;
+    }
+    if ((transform == null || transform.isIdentity()) &&
+        (antialiasing == VALUE_TEXT_ANTIALIAS_OFF || antialiasing == VALUE_TEXT_ANTIALIAS_DEFAULT) &&
+        (fractionalMetrics == VALUE_FRACTIONALMETRICS_OFF || fractionalMetrics == VALUE_FRACTIONALMETRICS_DEFAULT)) {
+      return DEFAULT_CONTEXT;
+    }
+    return new FontRenderContext(transform, antialiasing, fractionalMetrics);
   }
 
   public static boolean canDisplay(@NotNull Font font, int codePoint, boolean disableFontFallback) {
@@ -373,25 +407,10 @@ public final class FontInfo {
    * and the first load of a font file can freeze the EDT.
    */
   private static FontRenderContext getSwingFontRenderContext(JComponent component) {
-    var configuration = component.getGraphicsConfiguration();
-    var transform = configuration == null ? null : configuration.getDefaultTransform();
-    if (transform == null && !SystemInfo.isMac && !GraphicsEnvironment.isHeadless()) {
-      var screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
-      transform = screen.getDefaultConfiguration().getDefaultTransform();
-    }
-    var antialiasing = component.getClientProperty(KEY_TEXT_ANTIALIASING);
-    if (antialiasing == null) {
-      antialiasing = VALUE_TEXT_ANTIALIAS_DEFAULT;
-    }
-    var fractionalMetrics = component.getClientProperty(KEY_FRACTIONALMETRICS);
-    if (fractionalMetrics == null) {
-      fractionalMetrics = VALUE_FRACTIONALMETRICS_DEFAULT;
-    }
-    if ((transform == null || transform.isIdentity()) &&
-        (antialiasing == VALUE_TEXT_ANTIALIAS_OFF || antialiasing == VALUE_TEXT_ANTIALIAS_DEFAULT) &&
-        (fractionalMetrics == VALUE_FRACTIONALMETRICS_OFF || fractionalMetrics == VALUE_FRACTIONALMETRICS_DEFAULT)) {
-      return DEFAULT_CONTEXT;
-    }
-    return new FontRenderContext(transform, antialiasing, fractionalMetrics);
+    return getFontRenderContext(
+      component.getGraphicsConfiguration(),
+      component.getClientProperty(KEY_TEXT_ANTIALIASING),
+      component.getClientProperty(KEY_FRACTIONALMETRICS)
+    );
   }
 }

@@ -902,10 +902,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   }
 
   private @NotNull Font getFontForLineNumbers() {
-    Font editorFont = myEditor.getColorsScheme().getFont(EditorFontType.PLAIN);
-    float editorFontSize = editorFont.getSize2D();
-    float delta = (float)AdvancedSettings.getInt("editor.gutter.linenumber.font.size.delta");
-    return editorFont.deriveFont(Math.max(1f, editorFontSize + delta));
+    return EditorUIUtil.getLineNumberFont(myEditor.getColorsScheme().getFont(EditorFontType.PLAIN));
   }
 
   private int calcLineNumbersAreaWidth(@NotNull String maxLineNumberText) {

@@ -10,7 +10,6 @@ import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.CustomFoldRegion;
 import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.editor.EditorSettings;
 import com.intellij.openapi.editor.FoldRegion;
 import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.ScrollingModel;
@@ -1174,23 +1173,32 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    * snapshot. Wrong metrics cost no corrupt state, and they last only until the reinit after the change resets them.
    */
   private @NotNull EditorViewMetrics createNewMetrics(@NotNull EditorViewSnapshot snapshot) {
-    FontRenderContext fontRenderContext = snapshot.fontRenderContext();
-
     Editor editor = myEditor;
     EditorColorsScheme colorsScheme = editor.getColorsScheme();
-    EditorSettings editorSettings = editor.getSettings();
-    boolean editorOneLineMode = editor.isOneLineMode();
-    boolean fullLineHeightCursor = editorSettings.isFullLineHeightCursor();
+    return measureMetrics(
+      colorsScheme,
+      snapshot.fontRenderContext(),
+      layoutFontPreferences(colorsScheme, snapshot.gridSpec()).getLetterSpacing(),
+      editor.isOneLineMode(),
+      editor.getSettings().isFullLineHeightCursor()
+    );
+  }
 
+  /**
+   * Measures the metrics of the editor font of {@code colorsScheme}. It reads no editor, so the font warm-up can call it.
+   */
+  static @NotNull EditorViewMetrics measureMetrics(
+    @NotNull EditorColorsScheme colorsScheme,
+    @NotNull FontRenderContext fontRenderContext,
+    float letterSpacingRatio,
+    boolean editorOneLineMode,
+    boolean fullLineHeightCursor
+  ) {
     FontLayoutService fontLayout = FontLayoutService.getInstance();
     Font font = colorsScheme.getFont(EditorFontType.PLAIN);
     FontMetrics fm = FontInfo.getFontMetrics(font, fontRenderContext);
     // The fonts have no letter spacing, so the metrics add it as FontInfo.charWidth2D does
-    float letterSpacing = FontInfo.letterSpacingPixels(
-      layoutFontPreferences(colorsScheme, snapshot.gridSpec()).getLetterSpacing(),
-      font.getSize2D(),
-      fontRenderContext
-    );
+    float letterSpacing = FontInfo.letterSpacingPixels(letterSpacingRatio, font.getSize2D(), fontRenderContext);
     float width = fontLayout.charWidth2D(fm, ' ') + letterSpacing;
 
     float newPlainSpaceWidth = width > 0 ? width : 1;
@@ -1264,7 +1272,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    *
    * @param fromComponent true when the content component supplied the context. It only marks the log message.
    */
-  private static @NotNull FontRenderContext normalizeFontRenderContext(
+  static @NotNull FontRenderContext normalizeFontRenderContext(
     @NotNull FontRenderContext context,
     boolean fromComponent
   ) {
