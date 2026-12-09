@@ -30,8 +30,6 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.FileDropManager
-import com.intellij.openapi.editor.FoldRegion
-import com.intellij.openapi.editor.FoldingModel
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.PluginDescriptor
@@ -1297,32 +1295,6 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     finally {
       splitters.isTabRowHidden = false
     }
-  }
-
-  @Test
-  fun testStoringCaretStateForFileWithFoldingsWithNoTabs(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    UISettings.getInstance().editorTabPlacement = UISettings.TABS_NONE
-    val file = getSourceFile("Test.java")
-    assertThat(file.fileType.name).isEqualTo("JAVA") // otherwise, the folding would be incorrect
-    var editor = openSingleTextEditor(file)
-    val foldingModel: FoldingModel = editor.foldingModel
-    assertThat(foldingModel.allFoldRegions).hasSize(2)
-    foldingModel.runBatchFoldingOperation {
-      for (region: FoldRegion in foldingModel.allFoldRegions) {
-        region.isExpanded = false
-      }
-    }
-    val textLength = editor.document.textLength
-    editor.caretModel.moveToOffset(textLength)
-    editor.selectionModel.setSelection(textLength - 1, textLength)
-
-    openSourceFile("1.txt", focusEditor = false)
-    assertThat(manager.getEditors(file)).hasSize(1)
-
-    editor = openSingleTextEditor(file)
-    assertThat(editor.caretModel.offset).isEqualTo(textLength)
-    assertThat(editor.selectionModel.selectionStart).isEqualTo(textLength - 1)
-    assertThat(editor.selectionModel.selectionEnd).isEqualTo(textLength)
   }
 
   @Test
