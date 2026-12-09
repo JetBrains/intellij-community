@@ -25,7 +25,8 @@ Run jscpd only through
 `plugins/air/.jscpd.json`. An area without a `.jscpd.json` runs the commands without `-c` and has no exact gate. Write
 each JSON report to a temporary directory of your session. An area with `code_gates` in its `BUILD.bazel` runs its
 gate with `./community/tools/code-gates.cmd <area>`, for example `plugins/air`: the clones, the clone markers and the
-length of each Rust test file, with no lock of Bazel. `--unused` runs its dead-code gate.
+length of each Rust test file, with no lock of Bazel. `--changed` fails only on the clones of the change of the
+checkout. `--unused` runs its dead-code gate.
 
 ## Before a plan: the owner check
 
