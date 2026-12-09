@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide.impl.legacyBridge.library
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.platform.backend.workspace.WorkspaceModel
@@ -9,11 +10,14 @@ import com.intellij.platform.workspace.jps.entities.LibraryId
 import com.intellij.platform.workspace.jps.entities.LibraryRoot
 import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
+import com.intellij.testFramework.addApplicationLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
@@ -28,9 +32,11 @@ import kotlin.test.assertSame
 @TestApplication
 class LibraryBridgeVirtualFileUrlTest {
 
-  @RegisterExtension
-  @JvmField
-  val projectModel = ProjectModelExtension()
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
+
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   @Test
   fun `a project library makes its urls in the manager of the project`() {
@@ -38,7 +44,7 @@ class LibraryBridgeVirtualFileUrlTest {
     val globalManager = globalVirtualFileUrlManager()
     assertNotSame(projectManager, globalManager, "this test needs two different managers")
 
-    projectModel.addProjectLevelLibrary(LIBRARY_NAME) { it.addRoot(CLASSES_URL, OrderRootType.CLASSES) }
+    project.addProjectLevelLibrary(LIBRARY_NAME) { it.addRoot(CLASSES_URL, OrderRootType.CLASSES) }
 
     val root = projectLibraryRoot(LibraryTableId.ProjectLibraryTableId)
     assertSame(
@@ -57,7 +63,7 @@ class LibraryBridgeVirtualFileUrlTest {
     val globalManager = globalVirtualFileUrlManager()
     assertNotSame(projectManager, globalManager, "this test needs two different managers")
 
-    projectModel.addApplicationLevelLibrary(LIBRARY_NAME) { it.addRoot(CLASSES_URL, OrderRootType.CLASSES) }
+    project.addApplicationLevelLibrary(LIBRARY_NAME, testDisposable) { it.addRoot(CLASSES_URL, OrderRootType.CLASSES) }
 
     val tableId = LibraryTableId.GlobalLibraryTableId(LibraryTablesRegistrar.APPLICATION_LEVEL)
     val globalSnapshot = GlobalWorkspaceModel.getInstance(LocalEelMachine).currentSnapshot
@@ -70,7 +76,7 @@ class LibraryBridgeVirtualFileUrlTest {
     // GlobalWorkspaceModel copies global libraries into each project, and it makes the URLs again in the manager of
     // the project. Therefore the copy must not keep the instance of the global manager.
     val copiedRoot = libraryRoot(
-      WorkspaceModel.getInstance(projectModel.project).currentSnapshot.resolve(LibraryId(LIBRARY_NAME, tableId))?.roots
+      WorkspaceModel.getInstance(project).currentSnapshot.resolve(LibraryId(LIBRARY_NAME, tableId))?.roots
     )
     assertSame(
       projectManager.storeAndGet(CLASSES_URL), copiedRoot.url,
@@ -79,13 +85,13 @@ class LibraryBridgeVirtualFileUrlTest {
   }
 
   private fun projectVirtualFileUrlManager(): VirtualFileUrlManager =
-    WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
 
   private fun globalVirtualFileUrlManager(): VirtualFileUrlManager =
     GlobalWorkspaceModel.getInstance(LocalEelMachine).getVirtualFileUrlManager()
 
   private fun projectLibraryRoot(tableId: LibraryTableId): LibraryRoot {
-    val snapshot = WorkspaceModel.getInstance(projectModel.project).currentSnapshot
+    val snapshot = WorkspaceModel.getInstance(project).currentSnapshot
     return libraryRoot(snapshot.resolve(LibraryId(LIBRARY_NAME, tableId))?.roots)
   }
 

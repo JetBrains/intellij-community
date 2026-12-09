@@ -15,11 +15,11 @@ import com.intellij.platform.workspace.storage.EntityStorageSerializer
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.impl.serialization.EntityStorageSerializerImpl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.OpenProjectTaskBuilder
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.useProject
 import com.intellij.workspaceModel.ide.impl.WorkspaceEntityLifecycleSupporterUtils
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheImpl
@@ -28,39 +28,35 @@ import com.intellij.workspaceModel.ide.impl.jps.serialization.LoadedProjectData
 import com.intellij.workspaceModel.ide.impl.jps.serialization.copyAndLoadProject
 import kotlinx.coroutines.runBlocking
 import org.apache.commons.lang3.RandomStringUtils
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Files
 import kotlin.io.path.exists
 
+@TestApplication
 class WorkspaceCacheTest {
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  private val project get() = projectFixture.get()
 
-  @Rule
-  @JvmField
-  var disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
   private lateinit var serializer: EntityStorageSerializer
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    WorkspaceModelCacheImpl.forceEnableCaching(disposableRule.disposable)
-    virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    WorkspaceModelCacheImpl.forceEnableCaching(testDisposable)
+    virtualFileManager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
     serializer = EntityStorageSerializerImpl(WorkspaceModelCacheSerializer.PluginAwareEntityTypesResolver, virtualFileManager, ijBuildVersion = "")
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     WorkspaceModelCacheImpl.testCacheFile = null
   }
@@ -94,7 +90,7 @@ class WorkspaceCacheTest {
 
     cache.saveCacheNow()
 
-    assertNotNull("The workspace model cache must be readable after saving", cache.loadCache())
+    assertNotNull(cache.loadCache(), "The workspace model cache must be readable after saving")
   }
 
   @Test
@@ -118,8 +114,8 @@ class WorkspaceCacheTest {
     val project = loadProject(prepareProject().projectDir)
     val cache = WorkspaceModelCache.getInstance(project) as WorkspaceModelCacheImpl
     cache.saveCacheNow()
-    assertFalse("Cache for unloaded entities must not be created if no entities are unloaded",
-                cache.getUnloadedEntitiesCacheFilePath().exists())
+    assertFalse(cache.getUnloadedEntitiesCacheFilePath().exists(),
+                "Cache for unloaded entities must not be created if no entities are unloaded")
 
     runBlocking {
       ModuleManager.getInstance(project).setUnloadedModules(listOf("newModule"))
@@ -143,17 +139,15 @@ class WorkspaceCacheTest {
   }
 
   private fun loadProject(projectDir: File): Project {
-    val project = PlatformTestUtil.loadAndOpenProject(projectDir.toPath(), disposableRule.disposable)
-    Disposer.register(disposableRule.disposable, Disposable {
+    val project = PlatformTestUtil.loadAndOpenProject(projectDir.toPath(), testDisposable)
+    Disposer.register(testDisposable, Disposable {
       PlatformTestUtil.forceCloseProjectWithoutSaving(project)
     })
     return project
   }
 
   companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+    private val projectFixture = projectFixture(openAfterCreation = true)
 
     private val testProjectBase = "platform/workspace/jps/tests/testData/serialization/loadingFromCache"
     private val dirBasedProject = "$testProjectBase/directoryBased"

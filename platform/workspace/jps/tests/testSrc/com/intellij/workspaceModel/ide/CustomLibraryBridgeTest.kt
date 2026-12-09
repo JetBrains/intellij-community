@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
@@ -26,8 +27,8 @@ import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.storage.InternalEnvironmentName
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.VersionedEntityStorageImpl
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.xmlb.XmlSerializerUtil
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
@@ -38,20 +39,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.jdom.Element
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import javax.swing.JComponent
 import kotlin.test.assertTrue
 
+@TestApplication
 class CustomLibraryBridgeTest {
-  @Rule
-  @JvmField
-  var application = ApplicationRule()
-
-  @Rule
-  @JvmField
-  var disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   @Test
   fun `test cleanup at custom library unloading`() {
@@ -85,7 +81,7 @@ class CustomLibraryBridgeTest {
   @Test
   fun `test custom library serialization`() {
     ExtensionPointName.create<CustomLibraryTableDescription>("com.intellij.customLibraryTable").point
-      .registerExtension(MockCustomLibraryTableDescription(), disposableRule.disposable)
+      .registerExtension(MockCustomLibraryTableDescription(), testDisposable)
 
     val customLibraryTable = LibraryTablesRegistrar.getInstance().customLibraryTables.single() as CustomLibraryTable
 
@@ -126,10 +122,10 @@ class CustomLibraryBridgeTest {
   @Test
   fun `test custom library loading`() {
     val application = ApplicationManager.getApplication()
-    application.invokeAndWait { LibraryType.EP_NAME.point.registerExtension(MockLibraryType(), disposableRule.disposable) }
+    application.invokeAndWait { LibraryType.EP_NAME.point.registerExtension(MockLibraryType(), testDisposable) }
 
     ExtensionPointName.create<CustomLibraryTableDescription>("com.intellij.customLibraryTable").point
-      .registerExtension(MockCustomLibraryTableDescription(), disposableRule.disposable)
+      .registerExtension(MockCustomLibraryTableDescription(), testDisposable)
 
     val newMockCustomLibraryTable = LibraryTablesRegistrar.getInstance().customLibraryTables.single() as CustomLibraryTable
 
@@ -167,7 +163,7 @@ class CustomLibraryBridgeTest {
   fun `test cached libraries of unregistered custom tables are removed at loading`() {
     val mockCustomLibraryTableDescription = MockCustomLibraryTableDescription()
     ExtensionPointName.create<CustomLibraryTableDescription>("com.intellij.customLibraryTable").point
-      .registerExtension(mockCustomLibraryTableDescription, disposableRule.disposable)
+      .registerExtension(mockCustomLibraryTableDescription, testDisposable)
     val registeredLevel = mockCustomLibraryTableDescription.tableLevel
     val unregisteredLevel = "unregistered_level"
 
@@ -224,7 +220,7 @@ class CustomLibraryBridgeTest {
 
     val mockCustomLibraryTableDescription = MockCustomLibraryTableDescription()
     ExtensionPointName.create<CustomLibraryTableDescription>("com.intellij.customLibraryTable").point
-      .registerExtension(mockCustomLibraryTableDescription, disposableRule.disposable)
+      .registerExtension(mockCustomLibraryTableDescription, testDisposable)
 
     val newMockCustomLibraryTable = LibraryTablesRegistrar.getInstance().getCustomLibraryTableByLevel(mockCustomLibraryTableDescription.tableLevel) as CustomLibraryTable
 

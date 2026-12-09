@@ -18,43 +18,36 @@ import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.VersionedStorageChange
-import com.intellij.testFramework.ApplicationRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rethrowLoggedErrorsIn
-import com.intellij.testFramework.rules.ProjectModelRule
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelImpl
-import junit.framework.Assert.assertEquals
-import junit.framework.Assert.assertFalse
-import org.junit.Assert
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.fail
 import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
+@TestApplication
 class WorkspaceModelTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
   @Test
   fun `do not fire rootsChanged if there were no changes`() {
     val disposable = Disposer.newDisposable()
-    projectModel.project.messageBus.connect(disposable).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
+    project.messageBus.connect(disposable).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
       override fun rootsChanged(event: ModuleRootEvent) {
-        Assert.fail("rootsChanged must not be called if there are no changes")
+        fail("rootsChanged must not be called if there are no changes")
       }
     })
     disposable.use {
       runWriteActionAndWait {
-        WorkspaceModel.getInstance(projectModel.project).updateProjectModel { }
+        WorkspaceModel.getInstance(project).updateProjectModel { }
       }
     }
   }
@@ -63,7 +56,7 @@ class WorkspaceModelTest {
   fun `async model update`() {
     // Run write action on root to prevent parallel tests to affect the workspace model
     runWriteActionAndWait {
-      val model = WorkspaceModel.getInstance(projectModel.project)
+      val model = WorkspaceModel.getInstance(project)
       val builderSnapshot = (model as WorkspaceModelInternal).getBuilderSnapshot()
       builderSnapshot.builder addEntity ModuleEntity("MyModule", emptyList(), object : EntitySource {})
 
@@ -73,14 +66,14 @@ class WorkspaceModelTest {
 
       assertTrue(updated)
 
-      val moduleEntity = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.entities(ModuleEntity::class.java).single()
+      val moduleEntity = WorkspaceModel.getInstance(project).currentSnapshot.entities(ModuleEntity::class.java).single()
       assertEquals("MyModule", moduleEntity.name)
     }
   }
 
   @Test
   fun `async model update with fail`() {
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(project)
     val builderSnapshot = (model as WorkspaceModelInternal).getBuilderSnapshot()
     builderSnapshot.builder addEntity ModuleEntity("MyModule", emptyList(), object : EntitySource {})
 
@@ -93,7 +86,7 @@ class WorkspaceModelTest {
     }
 
     val updated = runWriteActionAndWait {
-      (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelInternal).replaceWorkspaceModel("async model update with fail", replacement)
+      (WorkspaceModel.getInstance(project) as WorkspaceModelInternal).replaceWorkspaceModel("async model update with fail", replacement)
     }
 
     assertFalse(updated)
@@ -105,13 +98,13 @@ class WorkspaceModelTest {
     val secondModuleName = "AnotherModule"
 
 
-    projectModel.project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+    project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
       override fun beforeChanged(event: VersionedStorageChange) {
         throw IllegalAccessError()
       }
     })
 
-    val model = WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl
+    val model = WorkspaceModel.getInstance(project) as WorkspaceModelImpl
     model.userWarningLoggingLevel = true
 
     runWriteActionAndWait {
@@ -136,8 +129,8 @@ class WorkspaceModelTest {
     val exception = assertThrows<Throwable> {
       invokeAndWaitIfNeeded {
         ApplicationManager.getApplication().runWriteAction {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
-            WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
+            WorkspaceModel.getInstance(project).updateProjectModel {
               println("So much updates")
             }
           }
@@ -151,8 +144,8 @@ class WorkspaceModelTest {
   fun `recursive update silent`(): Unit = rethrowLoggedErrorsIn {
     val exception = assertThrows<Throwable> {
       invokeAndWaitIfNeeded {
-        (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
-          (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
+        (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
+          (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
             println("So much updates")
           }
         }
@@ -166,8 +159,8 @@ class WorkspaceModelTest {
     val exception = assertThrows<Throwable> {
       invokeAndWaitIfNeeded {
         ApplicationManager.getApplication().runWriteAction {
-          (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
-            (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModel {
+          (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
+            (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModel {
               println("So much updates")
             }
           }
@@ -182,8 +175,8 @@ class WorkspaceModelTest {
     val exception = assertThrows<Throwable> {
       invokeAndWaitIfNeeded {
         runWriteAction {
-          (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModel {
-            (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
+          (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModel {
+            (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
               println("So much updates")
             }
           }
@@ -197,13 +190,13 @@ class WorkspaceModelTest {
   fun `recursive update mixed 3`() {
     runInEdt {
       runWriteAction {
-        (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModel {
+        (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModel {
           // Update
         }
       }
       try {
         runWriteAction {
-          (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModel {
+          (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModel {
             error("happens")
           }
         }
@@ -212,7 +205,7 @@ class WorkspaceModelTest {
         // nothing
       }
       runWriteAction {
-        (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModel {
+        (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModel {
           // Another update
         }
       }

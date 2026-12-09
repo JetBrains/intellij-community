@@ -9,6 +9,7 @@ import com.intellij.java.workspace.entities.DirectoryCopyPackagingElementEntity
 import com.intellij.java.workspace.entities.ExtractedDirectoryPackagingElementEntity
 import com.intellij.java.workspace.entities.FileCopyPackagingElementEntity
 import com.intellij.java.workspace.entities.JavaModuleSettingsEntity
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.backend.workspace.WorkspaceModel
@@ -21,41 +22,39 @@ import com.intellij.platform.workspace.storage.impl.serialization.EntityStorageS
 import com.intellij.platform.workspace.storage.impl.url.UrlRelativizerImpl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheImpl
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheSerializer
 import com.intellij.workspaceModel.ide.impl.createJpsProjectUrlRelativizer
 import com.intellij.workspaceModel.ide.impl.jps.serialization.LoadedProjectData
 import com.intellij.workspaceModel.ide.impl.jps.serialization.copyAndLoadProject
 import com.intellij.workspaceModel.ide.impl.jps.serialization.sampleFileBasedProjectFile
-import org.junit.After
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.fail
+import kotlin.io.path.createDirectory
+import kotlin.io.path.createFile
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
 // Test setup is copied from other tests, such as DelayedProjectSynchronizerTest
+@TestApplication
 class JpsProjectUrlRelativizerTest {
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  val tempDirectory = TempDirectory()
+  private val tempDir by vfsDeletedTempPathFixture()
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
   private lateinit var serializer: EntityStorageSerializer
@@ -63,17 +62,17 @@ class JpsProjectUrlRelativizerTest {
   private lateinit var project: Project
   private lateinit var urlRelativizer: UrlRelativizerImpl
 
-  @Before
+  @BeforeEach
   fun setUp() {
     Registry.get("ide.workspace.model.store.relative.paths.in.cache").setValue(true)
 
-    WorkspaceModelCacheImpl.forceEnableCaching(disposableRule.disposable)
-    virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
-    registerFacetType(MockFacetType(), disposableRule.disposable)
-    registerFacetType(AnotherMockFacetType(), disposableRule.disposable)
+    WorkspaceModelCacheImpl.forceEnableCaching(testDisposable)
+    virtualFileManager = WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager()
+    registerFacetType(MockFacetType(), testDisposable)
+    registerFacetType(AnotherMockFacetType(), testDisposable)
 
     projectData = copyAndLoadProject(sampleFileBasedProjectFile, virtualFileManager)
-    project = PlatformTestUtil.loadAndOpenProject(projectData.projectDir.toPath(), disposableRule.disposable)
+    project = PlatformTestUtil.loadAndOpenProject(projectData.projectDir.toPath(), testDisposable)
     urlRelativizer = createJpsProjectUrlRelativizer(project) as UrlRelativizerImpl
     serializer = EntityStorageSerializerImpl(
       WorkspaceModelCacheSerializer.PluginAwareEntityTypesResolver,
@@ -83,7 +82,7 @@ class JpsProjectUrlRelativizerTest {
     )
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     WorkspaceModelCacheImpl.testCacheFile = null
     Registry.get("ide.workspace.model.store.relative.paths.in.cache").resetToDefault()
@@ -150,13 +149,13 @@ class JpsProjectUrlRelativizerTest {
 
     // Firstly, save current project entity storage to cache
     val storage1 = projectData.storage
-    val cacheFile = tempDirectory.newFile("cache.data").toPath()
+    val cacheFile = tempDir.resolve("cache.data").createFile()
     WorkspaceModelCacheImpl.testCacheFile = cacheFile
     serializer.serializeCache(cacheFile, storage1)
 
     // Next, load project in another folder
-    val otherProjectDir = tempDirectory.newDirectory()
-    val otherProject = PlatformTestUtil.loadAndOpenProject(otherProjectDir.toPath(), disposableRule.disposable)
+    val otherProjectDir = tempDir.resolve("dir1").createDirectory()
+    val otherProject = PlatformTestUtil.loadAndOpenProject(otherProjectDir, testDisposable)
     assertNotEquals(otherProject.basePath!!, project.basePath!!)
     val otherPathRelativizer = createJpsProjectUrlRelativizer(otherProject)
 
@@ -264,12 +263,6 @@ class JpsProjectUrlRelativizerTest {
     return if (url.startsWith(prefix))
       url.substring(prefix.length)
     else url
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val applicationRule = ApplicationRule()
   }
 
   private inner class TestPath(val absoluteUrl: String, val relativeUrl: String)

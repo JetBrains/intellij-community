@@ -3,6 +3,7 @@ package com.intellij.workspaceModel.ide
 
 import com.intellij.facet.mock.AnotherMockFacetType
 import com.intellij.facet.mock.MockFacetType
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.impl.ProjectLoadingErrorsHeadlessNotifier
 import com.intellij.openapi.roots.ModuleRootEvent
@@ -11,47 +12,40 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.FacetEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.workspaceModel.updateProjectModel
-import org.junit.Assert
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
+@TestApplication
 class FacetWorkspaceModelTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val application = ApplicationRule()
-  }
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
-
-  @Before
+  @BeforeEach
   fun registerFacetType() {
-    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(disposableRule.disposable) {}
-    com.intellij.facet.mock.registerFacetType(MockFacetType(), disposableRule.disposable)
-    com.intellij.facet.mock.registerFacetType(AnotherMockFacetType(), disposableRule.disposable)
+    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testDisposable) {}
+    com.intellij.facet.mock.registerFacetType(MockFacetType(), testDisposable)
+    com.intellij.facet.mock.registerFacetType(AnotherMockFacetType(), testDisposable)
   }
 
   @Test
   fun `rootsChanged is not thrown when adding a facet`() {
-    projectModel.createModule()
+    project.createModule()
     var rootsChangedCounter = 0
-    projectModel.project
+    project
       .getMessageBus()
-      .connect(disposableRule.disposable)
+      .connect(testDisposable)
       .subscribe<ModuleRootListener>(
         ModuleRootListener.TOPIC,
         object : ModuleRootListener {
@@ -61,7 +55,7 @@ class FacetWorkspaceModelTest {
         }
       )
     runWriteActionAndWait {
-      projectModel.project.workspaceModel.updateProjectModel { builder ->
+      project.workspaceModel.updateProjectModel { builder ->
         val moduleEntity = builder.entities(ModuleEntity::class.java).first()
         builder.modifyModuleEntity(moduleEntity) {
          this.moduleSettings += FacetEntity("myName", MOCK_FACET_TYPE_ID, moduleEntity.entitySource)
@@ -70,16 +64,16 @@ class FacetWorkspaceModelTest {
     }
 
     assertEquals(0, rootsChangedCounter, "rootsChanged must not be called on change of facets")
-    assertFalse(projectModel.project.messageBus.hasUndeliveredEvents(ModuleRootListener.TOPIC))
+    assertFalse(project.messageBus.hasUndeliveredEvents(ModuleRootListener.TOPIC))
   }
 
   @Test
   fun `rootsChanged is not thrown when adding a facet as modifying the module`() {
-    projectModel.createModule()
+    project.createModule()
     var rootsChangedCounter = 0
-    projectModel.project
+    project
       .getMessageBus()
-      .connect(disposableRule.disposable)
+      .connect(testDisposable)
       .subscribe<ModuleRootListener>(
         ModuleRootListener.TOPIC,
         object : ModuleRootListener {
@@ -89,9 +83,9 @@ class FacetWorkspaceModelTest {
         }
       )
     runWriteActionAndWait {
-      projectModel.project.workspaceModel.updateProjectModel { builder ->
+      project.workspaceModel.updateProjectModel { builder ->
         val moduleEntity = builder.entities(ModuleEntity::class.java).first()
-        Assert.assertTrue(moduleEntity.facets.isEmpty())
+        assertTrue(moduleEntity.facets.isEmpty())
         builder.modifyModuleEntity(moduleEntity) {
           this.moduleSettings = listOf(FacetEntity("myName", MOCK_FACET_TYPE_ID, moduleEntity.entitySource))
         }
@@ -99,6 +93,6 @@ class FacetWorkspaceModelTest {
     }
 
     assertEquals(0, rootsChangedCounter, "rootsChanged must not be called on change of facets")
-    assertFalse(projectModel.project.messageBus.hasUndeliveredEvents(ModuleRootListener.TOPIC))
+    assertFalse(project.messageBus.hasUndeliveredEvents(ModuleRootListener.TOPIC))
   }
 }

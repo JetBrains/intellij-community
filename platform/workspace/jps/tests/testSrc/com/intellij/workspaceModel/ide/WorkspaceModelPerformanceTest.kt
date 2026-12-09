@@ -3,9 +3,12 @@ package com.intellij.workspaceModel.ide
 
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
+import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.backend.workspace.WorkspaceModel
@@ -28,11 +31,16 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PerformanceUnitTest
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.TeamCityLogger
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ClassLevelProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.removeModule
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_SOURCE_ROOT_ENTITY_TYPE_ID
@@ -46,7 +54,6 @@ import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
-import org.junit.jupiter.api.extension.RegisterExtension
 
 class SuspendIndexingExtension : BeforeAllCallback, AfterAllCallback {
   override fun beforeAll(context: ExtensionContext) {
@@ -67,9 +74,9 @@ class SuspendIndexingExtension : BeforeAllCallback, AfterAllCallback {
 @RunInEdt(writeIntent = true)
 class WorkspaceModelPerformanceTest {
   companion object {
-    @RegisterExtension
-    @JvmField
-    val ourProjectModel = ClassLevelProjectModelExtension()
+    private val ourProjectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+    private val ourProject: Project
+      get() = ourProjectFixture.get()
 
     private lateinit var ourProjectRoot: VirtualFileUrl
     private var disposerDebugMode = true
@@ -77,7 +84,7 @@ class WorkspaceModelPerformanceTest {
     @BeforeAll
     @JvmStatic
     fun initProject() {
-      val workspaceModel = WorkspaceModel.getInstance(ourProjectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(ourProject)
       val fsRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///")!!.toVirtualFileUrl(
         workspaceModel.getVirtualFileUrlManager())
       ourProjectRoot = fsRoot.append(WorkspaceModelPerformanceTest::class.java.simpleName)
@@ -131,15 +138,15 @@ class WorkspaceModelPerformanceTest {
 
   @BeforeEach
   fun setUp() {
-    Assumptions.assumeTrue(UsefulTestCase.IS_UNDER_TEAMCITY, "Skip slow test on local run")
+    Assumptions.assumeTrue(TeamCityLogger.isUnderTC, "Skip slow test on local run")
   }
 
   @Test
   fun `add remove module`() {
     Benchmark.newBenchmark("Adding and removing a module 10 times") {
       repeat(10) {
-        val module = ourProjectModel.createModule("newModule")
-        ourProjectModel.removeModule(module)
+        val module = ourProject.createModule("newModule")
+        ourProject.removeModule(module)
       }
     }.warmupIterations(15).start()
   }
@@ -148,11 +155,11 @@ class WorkspaceModelPerformanceTest {
   fun `add remove project library`() {
     Benchmark.newBenchmark("Adding and removing a project library 30 times") {
       repeat(30) {
-        val library = ourProjectModel.addProjectLevelLibrary("newLibrary") {
+        val library = ourProject.addProjectLevelLibrary("newLibrary") {
           it.addRoot(ourProjectRoot.append("newLibrary/classes").url, OrderRootType.CLASSES)
         }
         runWriteAction {
-          ourProjectModel.projectLibraryTable.removeLibrary(library)
+          LibraryTablesRegistrar.getInstance().getLibraryTable(ourProject).removeLibrary(library)
         }
       }
     }.warmupIterations(15).start()
@@ -160,10 +167,10 @@ class WorkspaceModelPerformanceTest {
 
   @Test
   fun `add remove module library`() {
-    val module = ourProjectModel.moduleManager.findModuleByName("module50")!!
+    val module = ModuleManager.getInstance(ourProject).findModuleByName("module50")!!
     Benchmark.newBenchmark("Adding and removing a module library 10 times") {
       repeat(10) {
-        val library = ourProjectModel.addModuleLevelLibrary(module, "newLibrary") {
+        val library = module.addModuleLevelLibrary("newLibrary") {
           it.addRoot(ourProjectRoot.append("newLibrary/classes").url, OrderRootType.CLASSES)
         }
         runWriteAction {
@@ -175,8 +182,8 @@ class WorkspaceModelPerformanceTest {
 
   @Test
   fun `add remove dependency`() {
-    val module = ourProjectModel.moduleManager.findModuleByName("module50")!!
-    val library = ourProjectModel.projectLibraryTable.getLibraryByName("lib40")!!
+    val module = ModuleManager.getInstance(ourProject).findModuleByName("module50")!!
+    val library = LibraryTablesRegistrar.getInstance().getLibraryTable(ourProject).getLibraryByName("lib40")!!
     Benchmark.newBenchmark("Adding and removing a dependency 20 times") {
       repeat(20) {
         ModuleRootModificationUtil.addDependency(module, library)
@@ -190,7 +197,7 @@ class WorkspaceModelPerformanceTest {
     Benchmark.newBenchmark("Iterate through content roots of all modules 1000 times") {
       var count = 0
       repeat(1000) {
-        ourProjectModel.moduleManager.modules.forEach { module ->
+        ModuleManager.getInstance(ourProject).modules.forEach { module ->
           count += ModuleRootManager.getInstance(module).contentEntries.size
         }
       }
@@ -203,7 +210,7 @@ class WorkspaceModelPerformanceTest {
     Benchmark.newBenchmark("Iterate through order entries of all modules 1000 times") {
       var count = 0
       repeat(1000) {
-        ourProjectModel.moduleManager.modules.forEach { module ->
+        ModuleManager.getInstance(ourProject).modules.forEach { module ->
           count += ModuleRootManager.getInstance(module).orderEntries.size
         }
       }

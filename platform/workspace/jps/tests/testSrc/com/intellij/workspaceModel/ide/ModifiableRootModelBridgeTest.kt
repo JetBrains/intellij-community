@@ -9,53 +9,51 @@ import com.intellij.openapi.roots.impl.RootConfigurationAccessor
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.toBuilder
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.project.stateStore
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.ModuleManagerBridgeImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.roots.ModuleRootComponentBridge
 import com.intellij.workspaceModel.ide.legacyBridge.ModifiableRootModelBridge
 import com.intellij.workspaceModel.ide.legacyBridge.ModuleBridge
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.fail
+import java.nio.file.Path
 import kotlin.concurrent.thread
 
+@TestApplication
 class ModifiableRootModelBridgeTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
+  private val projectRootDir: Path
+    get() = project.stateStore.projectBasePath
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
-
-  @Test(expected = Test.None::class)
+  @Test
   fun `removing module with modifiable model`() {
     runWriteActionAndWait {
-      val module = projectModel.createModule()
+      val module = project.createModule()
       val moduleRootManager = ModuleRootManager.getInstance(module) as ModuleRootComponentBridge
 
-      val diff = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.toBuilder()
+      val diff = WorkspaceModel.getInstance(project).currentSnapshot.toBuilder()
 
       val modifiableModel = moduleRootManager.getModifiableModel(diff,
                                                                  RootConfigurationAccessor.DEFAULT_INSTANCE) as ModifiableRootModelBridge
 
-      (ModuleManager.getInstance(projectModel.project) as ModuleManagerBridgeImpl).getModifiableModel(diff).disposeModule(module)
+      (ModuleManager.getInstance(project) as ModuleManagerBridgeImpl).getModifiableModel(diff).disposeModule(module)
 
       modifiableModel.prepareForCommit()
       modifiableModel.postCommit()
     }
   }
 
-  @Test(expected = Test.None::class)
+  @Test
   fun `getting module root model from modifiable module`() {
     runWriteActionAndWait {
-      val moduleModifiableModel = ModuleManager.getInstance(projectModel.project).getModifiableModel()
-      val newModule = moduleModifiableModel.newModule(projectModel.projectRootDir.resolve("myModule/myModule.iml"),
+      val moduleModifiableModel = ModuleManager.getInstance(project).getModifiableModel()
+      val newModule = moduleModifiableModel.newModule(projectRootDir.resolve("myModule/myModule.iml"),
                                                       EmptyModuleType.EMPTY_MODULE) as ModuleBridge
 
 
@@ -69,17 +67,17 @@ class ModifiableRootModelBridgeTest {
     }
   }
 
-  @Test(expected = Test.None::class)
+  @Test
   fun `get modifiable models of renamed module`() {
     runWriteActionAndWait {
-      val moduleModifiableModel = ModuleManager.getInstance(projectModel.project).getModifiableModel()
-      val newModule = moduleModifiableModel.newModule(projectModel.projectRootDir.resolve("myModule/myModule.iml"),
+      val moduleModifiableModel = ModuleManager.getInstance(project).getModifiableModel()
+      val newModule = moduleModifiableModel.newModule(projectRootDir.resolve("myModule/myModule.iml"),
                                                       EmptyModuleType.EMPTY_MODULE) as ModuleBridge
       moduleModifiableModel.commit()
 
-      val builder = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.toBuilder()
+      val builder = WorkspaceModel.getInstance(project).currentSnapshot.toBuilder()
 
-      val anotherModifiableModel = (ModuleManager.getInstance(projectModel.project) as ModuleManagerBridgeImpl).getModifiableModel(builder)
+      val anotherModifiableModel = (ModuleManager.getInstance(project) as ModuleManagerBridgeImpl).getModifiableModel(builder)
       anotherModifiableModel.renameModule(newModule, "newName")
 
       val moduleRootManager = ModuleRootManager.getInstance(newModule) as ModuleRootComponentBridge
@@ -98,8 +96,8 @@ class ModifiableRootModelBridgeTest {
   @Test
   fun `get extensions of the model that is modified`() {
     val module = runWriteActionAndWait {
-      val moduleModifiableModel = ModuleManager.getInstance(projectModel.project).getModifiableModel()
-      val newModule = moduleModifiableModel.newModule(projectModel.projectRootDir.resolve("myModule/myModule.iml"),
+      val moduleModifiableModel = ModuleManager.getInstance(project).getModifiableModel()
+      val newModule = moduleModifiableModel.newModule(projectRootDir.resolve("myModule/myModule.iml"),
                                                       EmptyModuleType.EMPTY_MODULE) as ModuleBridge
       moduleModifiableModel.commit()
       newModule
@@ -108,7 +106,7 @@ class ModifiableRootModelBridgeTest {
     var exception: Throwable? = null
     val job = thread(name = "Background silent updater") {
       repeat(100_000) {
-        (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
+        (WorkspaceModel.getInstance(project) as WorkspaceModelImpl).updateProjectModelSilent("Test") {
           // No actual update, just run the update function
         }
 

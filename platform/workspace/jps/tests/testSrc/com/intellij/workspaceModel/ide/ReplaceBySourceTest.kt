@@ -10,24 +10,29 @@ import com.intellij.platform.workspace.jps.entities.SourceRootEntity
 import com.intellij.platform.workspace.jps.serialization.impl.toConfigLocation
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
-import org.junit.Assert
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.project.stateStore
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.nio.file.Path
 
+@TestApplication
 class ReplaceBySourceTest {
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project get() = projectFixture.get()
+  private val projectRootDir: Path
+    get() = project.stateStore.projectBasePath
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    virtualFileManager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
   }
 
   @Test
@@ -42,7 +47,7 @@ class ReplaceBySourceTest {
         contentRootEntity.sourceRoots.forEach { expectedResult.add(it.url.toString()) }
       }
       else {
-        Assert.assertArrayEquals(expectedResult.toTypedArray(),
+        assertArrayEquals(expectedResult.toTypedArray(),
                                  contentRootEntity.sourceRoots.map { it.url.toString() }.toList().toTypedArray())
       }
     }
@@ -56,7 +61,7 @@ class ReplaceBySourceTest {
     val fileUrl5 = "/user/opt/app/e.txt"
 
     val builder = MutableEntityStorage.create()
-    val baseDir = projectModel.baseProjectDir.rootPath.resolve("test")
+    val baseDir = projectRootDir.resolve("test")
     val iprFile = baseDir.resolve("testProject.ipr")
     val configLocation = toConfigLocation(iprFile, virtualFileManager)
     val source = JpsProjectFileEntitySource.FileInDirectory(configLocation.baseDirectoryUrl, configLocation)
@@ -75,11 +80,5 @@ class ReplaceBySourceTest {
       )
     }
     return builder
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
   }
 }

@@ -57,9 +57,10 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.TeamCityLogger
 import com.intellij.testFramework.junit5.StressTestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
@@ -67,7 +68,6 @@ import com.intellij.workspaceModel.ide.impl.IdeVirtualFileUrlManagerImpl
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheSerializer.PluginAwareEntityTypesResolver
 import com.intellij.workspaceModel.ide.impl.jps.serialization.CachingJpsFileContentReader
 import com.intellij.workspaceModel.ide.impl.jps.serialization.SerializationContextForTests
-import junit.framework.AssertionFailedError
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.runBlocking
@@ -78,10 +78,10 @@ import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.opentest4j.AssertionFailedError
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.extension
@@ -92,9 +92,8 @@ import kotlin.time.measureTime
 @StressTestApplication
 @PerformanceUnitTest
 class WorkspaceModelBenchmarksPerformanceTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
   @TempDir
   lateinit var tempFolder: Path
@@ -105,7 +104,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
 
   @BeforeEach
   fun beforeTest() {
-    Assumptions.assumeTrue(UsefulTestCase.IS_UNDER_TEAMCITY, "Skip slow test on a local run")
+    Assumptions.assumeTrue(TeamCityLogger.isUnderTC, "Skip slow test on a local run")
     println("> Benchmark test started")
   }
 
@@ -306,7 +305,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
       runWriteActionAndWait {
         measureTimeMillis {
           repeat(10_000) {
-            WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+            WorkspaceModel.getInstance(project).updateProjectModel {
               it.addEntity(LeftEntity(MySource))
             }
           }
@@ -317,13 +316,13 @@ class WorkspaceModelBenchmarksPerformanceTest {
 
   @Test
   fun `10_000 orphan content roots to modules`(testInfo: TestInfo) {
-    val manager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    val manager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
     val newFolder = tempFolder.newRandomDirectory()
 
     Benchmark.newBenchmark(testInfo.displayName) {
       runWriteActionAndWait {
         measureTimeMillis {
-          projectModel.project.service<EntitiesOrphanage>().update {
+          project.service<EntitiesOrphanage>().update {
             repeat(10_000) { counter ->
               it.addEntity(ModuleEntity("Module$counter", emptyList(), OrphanageWorkerEntitySource) {
                 contentRoots = listOf(ContentRootEntity(manager.storeAndGet(VfsUtilCore.pathToUrl("$newFolder/data$counter")), emptyList(), MySource))
@@ -331,7 +330,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
             }
           }
 
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             repeat(10_000) { counter ->
               it.addEntity(ModuleEntity("Module$counter", emptyList(), MySource))
             }
@@ -344,7 +343,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     }
 
-    projectModel.project.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).forEach {
+    project.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).forEach {
       Assertions.assertTrue(it.contentRoots.isNotEmpty())
     }
   }
@@ -352,12 +351,12 @@ class WorkspaceModelBenchmarksPerformanceTest {
   @Test
   fun `10_000 orphan source roots to modules`(testInfo: TestInfo) {
     val newFolder = VfsUtilCore.pathToUrl(tempFolder.newRandomDirectory().toString())
-    val manager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    val manager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
 
     Benchmark.newBenchmark(testInfo.displayName) {
       runWriteActionAndWait {
         measureTimeMillis {
-          projectModel.project.service<EntitiesOrphanage>().update {
+          project.service<EntitiesOrphanage>().update {
             repeat(10_000) { counter ->
               it.addEntity(ModuleEntity("Module$counter", emptyList(), OrphanageWorkerEntitySource) {
                 contentRoots = listOf(
@@ -374,7 +373,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
             }
           }
 
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             repeat(10_000) { counter ->
               it.addEntity(ModuleEntity("Module$counter", emptyList(), MySource) {
                 contentRoots = listOf(ContentRootEntity(manager.storeAndGet("$newFolder/data$counter"), emptyList(), MySource))
@@ -389,7 +388,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     }
 
-    projectModel.project.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).forEach { entity ->
+    project.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).forEach { entity ->
       Assertions.assertTrue(entity.contentRoots.isNotEmpty() && entity.contentRoots.all { it.sourceRoots.size == 5 })
     }
   }
@@ -397,12 +396,12 @@ class WorkspaceModelBenchmarksPerformanceTest {
   @Test
   fun `10_000 orphan source roots to many content roots to modules`(testInfo: TestInfo) {
     val newFolder = tempFolder.newRandomDirectory()
-    val manager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    val manager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
 
     Benchmark.newBenchmark(testInfo.displayName) {
       runWriteActionAndWait {
         measureTimeMillis {
-          projectModel.project.service<EntitiesOrphanage>().update {
+          project.service<EntitiesOrphanage>().update {
             repeat(10_000) { counter ->
               it.addEntity(ModuleEntity("Module$counter", emptyList(), OrphanageWorkerEntitySource) {
                 contentRoots = List(10) { contentCounter ->
@@ -416,7 +415,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
             }
           }
 
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             repeat(10_000) { counter ->
               it.addEntity(ModuleEntity("Module$counter", emptyList(), MySource) {
                 contentRoots = List(10) { contentCounter ->
@@ -433,7 +432,7 @@ class WorkspaceModelBenchmarksPerformanceTest {
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     }
 
-    projectModel.project.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).forEach { entity ->
+    project.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).forEach { entity ->
       Assertions.assertTrue(entity.contentRoots.isNotEmpty() && entity.contentRoots.all { it.sourceRoots.size == 10 })
     }
   }
@@ -443,9 +442,9 @@ class WorkspaceModelBenchmarksPerformanceTest {
     Benchmark.newBenchmark(testInfo.displayName) {
       runWriteActionAndWait {
         repeat(1000) {
-          val builderSnapshot = (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelInternal).getBuilderSnapshot()
+          val builderSnapshot = (WorkspaceModel.getInstance(project) as WorkspaceModelInternal).getBuilderSnapshot()
           builderSnapshot.builder.addEntity(ModuleEntity("Module$it", emptyList(), MySource))
-          (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelInternal).replaceWorkspaceModel("update storage via replaceProjectModel", builderSnapshot.getStorageReplacement())
+          (WorkspaceModel.getInstance(project) as WorkspaceModelInternal).replaceWorkspaceModel("update storage via replaceProjectModel", builderSnapshot.getStorageReplacement())
         }
       }
     }.warmupIterations(0).attempts(1).start()
@@ -456,10 +455,10 @@ class WorkspaceModelBenchmarksPerformanceTest {
     //    val duration = measureTimeMillis {
     //      runWriteActionAndWait {
     //        repeat(1000) {
-    //          val builderSnapshot = WorkspaceModel.getInstance(projectModel.project).getBuilderSnapshot()
+    //          val builderSnapshot = WorkspaceModel.getInstance(project).getBuilderSnapshot()
     //          builderSnapshot.builder addEntity ModuleEntity("Module$it", emptyList(), MySource)
     //          applyStorageTime += measureTimeMillis {
-    //            WorkspaceModel.getInstance(projectModel.project).replaceProjectModel(builderSnapshot.getStorageReplacement())
+    //            WorkspaceModel.getInstance(project).replaceProjectModel(builderSnapshot.getStorageReplacement())
     //          }
     //        }
     //      }

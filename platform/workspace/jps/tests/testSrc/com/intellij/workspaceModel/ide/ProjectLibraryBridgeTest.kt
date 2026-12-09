@@ -1,6 +1,7 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
@@ -19,44 +20,40 @@ import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.storage.EntityChange
 import com.intellij.platform.workspace.storage.VersionedStorageChange
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.rules.ProjectModelRule
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Ignore
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.project.stateStore
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualFile
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import java.nio.file.Path
 import kotlin.test.fail
 
+@TestApplication
 class ProjectLibraryBridgeTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    var application = ApplicationRule()
-  }
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
+  private val projectRootDir: Path
+    get() = project.stateStore.projectBasePath
 
-  @Rule
-  @JvmField
-  var projectModel = ProjectModelRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  var disposableRule = DisposableRule()
-
-  private lateinit var project: Project
   private lateinit var events: MutableList<EntityChange<LibraryEntity>>
   private lateinit var excludedUrlEvents: MutableList<EntityChange<ExcludeUrlEntity>>
 
-  @Before
+  @BeforeEach
   fun prepareProject() {
-    project = projectModel.project
-
     events = mutableListOf()
     excludedUrlEvents = mutableListOf()
-    project.messageBus.connect(disposableRule.disposable).subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+    project.messageBus.connect(testDisposable).subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
       override fun changed(event: VersionedStorageChange) {
         events.addAll(event.getChanges(LibraryEntity::class.java))
         excludedUrlEvents.addAll(event.getChanges(ExcludeUrlEntity::class.java))
@@ -72,12 +69,12 @@ class ProjectLibraryBridgeTest {
     val library = createProjectLibrary(libraryName)
     assertEquals(2, events.size)
     checkLibraryAddedEvent(events[0], libraryName)
-    projectModel.renameLibrary(library, newLibraryName)
-    assertEquals(events.toString(), 3, events.size)
+    project.renameLibrary(library, newLibraryName)
+    assertEquals(3, events.size, events.toString())
     checkLibraryReplacedEvent(events[2], libraryName, newLibraryName)
 
-    projectModel.renameLibrary(library, libraryName)
-    assertEquals(events.toString(), 4, events.size)
+    project.renameLibrary(library, libraryName)
+    assertEquals(4, events.size, events.toString())
     checkLibraryReplacedEvent(events[3], newLibraryName, libraryName)
   }
 
@@ -94,21 +91,21 @@ class ProjectLibraryBridgeTest {
     assertEquals(4, events.size)
     checkLibraryAddedEvent(events[2], mavenLibraryName)
 
-    projectModel.renameLibrary(antLibrary, interimLibraryName)
+    project.renameLibrary(antLibrary, interimLibraryName)
     assertEquals(5, events.size)
 
     checkLibraryReplacedEvent(events[4], antLibraryName, interimLibraryName)
 
-    projectModel.renameLibrary(mavenLibrary, antLibraryName)
+    project.renameLibrary(mavenLibrary, antLibraryName)
     assertEquals(6, events.size)
     checkLibraryReplacedEvent(events[5], mavenLibraryName, antLibraryName)
 
-    projectModel.renameLibrary(antLibrary, mavenLibraryName)
+    project.renameLibrary(antLibrary, mavenLibraryName)
     assertEquals(7, events.size)
     checkLibraryReplacedEvent(events[6], interimLibraryName, mavenLibraryName)
   }
 
-  @Ignore("Unsupported yet")
+  @Disabled("Unsupported yet")
   @Test
   fun `test project libraries name swapping in one transaction`() {
     val antLibraryName = "ant-lib"
@@ -122,14 +119,14 @@ class ProjectLibraryBridgeTest {
         val mavenLibrary = projectLibTableModel.createLibrary(mavenLibraryName)
 
         var antLibraryModel = antLibrary.modifiableModel
-        antLibraryModel.addRoot(projectModel.baseProjectDir.newVirtualFile("$antLibraryName.jar"), OrderRootType.CLASSES)
-        antLibraryModel.addRoot(projectModel.baseProjectDir.newVirtualFile("$antLibraryName-sources.jar"), OrderRootType.SOURCES)
+        antLibraryModel.addRoot(projectRootDir.newVirtualFile("$antLibraryName.jar"), OrderRootType.CLASSES)
+        antLibraryModel.addRoot(projectRootDir.newVirtualFile("$antLibraryName-sources.jar"), OrderRootType.SOURCES)
         antLibraryModel.name = groovyLibraryName
         antLibraryModel.commit()
 
         val mavenLibraryModel = mavenLibrary.modifiableModel
-        mavenLibraryModel.addRoot(projectModel.baseProjectDir.newVirtualFile("$mavenLibraryName.jar"), OrderRootType.CLASSES)
-        mavenLibraryModel.addRoot(projectModel.baseProjectDir.newVirtualFile("$mavenLibraryName-sources.jar"), OrderRootType.SOURCES)
+        mavenLibraryModel.addRoot(projectRootDir.newVirtualFile("$mavenLibraryName.jar"), OrderRootType.CLASSES)
+        mavenLibraryModel.addRoot(projectRootDir.newVirtualFile("$mavenLibraryName-sources.jar"), OrderRootType.SOURCES)
         mavenLibraryModel.name = antLibraryName
         mavenLibraryModel.commit()
 
@@ -182,7 +179,7 @@ class ProjectLibraryBridgeTest {
 
     runWriteActionAndWait {
       try {
-        projectModel.renameLibrary(anotherLibrary, libraryName)
+        project.renameLibrary(anotherLibrary, libraryName)
       }
       catch (e: IllegalStateException) {
         assertEquals("Library named $libraryName already exists", e.message)
@@ -196,9 +193,9 @@ class ProjectLibraryBridgeTest {
   @Test
   fun `test project library creation in one transaction`() {
     val libraryName = "ant-lib"
-    projectModel.addProjectLevelLibrary(libraryName) {
-      it.addRoot(projectModel.baseProjectDir.newVirtualFile("$libraryName.jar"), OrderRootType.CLASSES)
-      it.addRoot(projectModel.baseProjectDir.newVirtualFile("$libraryName-sources.jar"), OrderRootType.SOURCES)
+    project.addProjectLevelLibrary(libraryName) {
+      it.addRoot(projectRootDir.newVirtualFile("$libraryName.jar"), OrderRootType.CLASSES)
+      it.addRoot(projectRootDir.newVirtualFile("$libraryName-sources.jar"), OrderRootType.SOURCES)
     }
     assertEquals(1, events.size)
     val event = events[0]
@@ -215,9 +212,9 @@ class ProjectLibraryBridgeTest {
     val anotherLibraryName = "maven-lib"
 
     val projectLibraryTable = LibraryTablesRegistrar.getInstance().getLibraryTable(project)
-    val libraryBridgeOne = projectModel.addProjectLevelLibrary(libraryName) {
-      it.addRoot(projectModel.baseProjectDir.newVirtualFile("$libraryName.jar"), OrderRootType.CLASSES)
-      it.addRoot(projectModel.baseProjectDir.newVirtualFile("$libraryName-sources.jar"), OrderRootType.SOURCES)
+    val libraryBridgeOne = project.addProjectLevelLibrary(libraryName) {
+      it.addRoot(projectRootDir.newVirtualFile("$libraryName.jar"), OrderRootType.CLASSES)
+      it.addRoot(projectRootDir.newVirtualFile("$libraryName-sources.jar"), OrderRootType.SOURCES)
     }
 
     val libraryBridgeTwo = projectLibraryTable.getLibraryByName(libraryName)
@@ -245,9 +242,9 @@ class ProjectLibraryBridgeTest {
 
     val library = createProjectLibrary(antLibraryName, withRoots = false)
 
-    val module = projectModel.createModule()
+    val module = project.createModule()
     ModuleRootModificationUtil.addDependency(module, library)
-    projectModel.renameLibrary(library, mavenLibraryName)
+    project.renameLibrary(library, mavenLibraryName)
 
     val moduleDependencyItem = WorkspaceModel.getInstance(project).currentSnapshot
       .entities(ModuleEntity::class.java).first()
@@ -262,7 +259,7 @@ class ProjectLibraryBridgeTest {
     val antLibraryName = "ant-lib"
     val library = createProjectLibrary(antLibraryName, withRoots = false)
     runWriteActionAndWait {
-      val module = projectModel.createModule()
+      val module = project.createModule()
       ModuleRootManager.getInstance(module).modifiableModel.let { rootModel ->
         rootModel.addLibraryEntry(library)
         rootModel.dispose()
@@ -282,12 +279,12 @@ class ProjectLibraryBridgeTest {
     assertEquals(0, excludedUrlEvents.size)
 
     val root = library.getFiles(OrderRootType.CLASSES).single()
-    projectModel.modifyLibrary(library) {
+    project.modifyLibrary(library) {
       it.addExcludedRoot(root.url)
     }
     assertTrue(excludedUrlEvents.last() is EntityChange.Added)
 
-    projectModel.modifyLibrary(library) {
+    project.modifyLibrary(library) {
       it.removeExcludedRoot(root.url)
     }
     assertEquals(2, excludedUrlEvents.size)
@@ -319,9 +316,9 @@ class ProjectLibraryBridgeTest {
       LibraryTablesRegistrar.getInstance().getLibraryTable(project).createLibrary(libraryName)
     }
     if (withRoots) {
-      projectModel.modifyLibrary(library) {
-        it.addRoot(projectModel.baseProjectDir.newVirtualFile("$libraryName.jar"), OrderRootType.CLASSES)
-        it.addRoot(projectModel.baseProjectDir.newVirtualFile("$libraryName-sources.jar"), OrderRootType.SOURCES)
+      project.modifyLibrary(library) {
+        it.addRoot(projectRootDir.newVirtualFile("$libraryName.jar"), OrderRootType.CLASSES)
+        it.addRoot(projectRootDir.newVirtualFile("$libraryName-sources.jar"), OrderRootType.SOURCES)
       }
     }
     return library

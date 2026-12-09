@@ -13,9 +13,9 @@ import com.intellij.platform.workspace.jps.serialization.impl.JpsConfigurationFi
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.runBlocking
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.util.JpsPathUtil
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -46,7 +46,7 @@ class JpsProjectReloadingTest {
       assertEquals(unloadedModuleNames, unloadedModules.mapTo(HashSet()) { it.name })
       val utilModule = (modules + unloadedModules).find { it.name == "util" }!!
       assertEquals("util", utilModule.name)
-      val utilModuleSrc = assertOneElement(utilModule.sourceRoots.toList())
+      val utilModuleSrc = assertThat(utilModule.sourceRoots.toList()).singleElement().actual()
       assertEquals("$projectDirUrl/util/src2", utilModuleSrc.url.url)
       assertEquals("""<component>
   <annotation-paths>
@@ -66,7 +66,7 @@ class JpsProjectReloadingTest {
       assertEquals(4, libraries.size)
       val junitLibrary = libraries[2]
       assertEquals("junit2", junitLibrary.name)
-      val root = assertOneElement(junitLibrary.roots.toList())
+      val root = assertThat(junitLibrary.roots.toList()).singleElement().actual()
       assertEquals("jar://${JpsPathUtil.urlToPath(projectDirUrl)}/lib/junit2.jar!/", root.url.url)
     }
   }
@@ -80,7 +80,7 @@ class JpsProjectReloadingTest {
     assertEquals(1, libraries.size)
     val junitLibrary = libraries[0]
     assertEquals("junit2", junitLibrary.name)
-    val root = assertOneElement(junitLibrary.roots.toList())
+    val root = assertThat(junitLibrary.roots.toList()).singleElement().actual()
     assertEquals("jar://${JpsPathUtil.urlToPath(projectDirUrl)}/lib/junit2.jar!/", root.url.url)
   }
 
@@ -97,7 +97,7 @@ class JpsProjectReloadingTest {
       assertEquals(unloadedModuleNames, unloadedModules.map { it.name }.toSet())
       val newModule = (modules + unloadedModules).find { it.name == "newModule" }!!
       assertEquals("newModule", newModule.name)
-      val root = assertOneElement(newModule.sourceRoots.toList())
+      val root = assertThat(newModule.sourceRoots.toList()).singleElement().actual()
       assertEquals("$projectDirUrl/new", root.url.url)
     }
   }
@@ -110,7 +110,7 @@ class JpsProjectReloadingTest {
       val modules = storage.entities(ModuleEntity::class.java).sortedBy { it.name }.toList()
       assertEquals(3, modules.size)
       val mainModule = modules.find { it.name == "main" }!!
-      val root = assertOneElement(mainModule.sourceRoots.toList())
+      val root = assertThat(mainModule.sourceRoots.toList()).singleElement().actual()
       assertEquals("$projectDirUrl/src", root.url.url)
       assertEquals("$projectDirUrl/src", root.url.url)
     }
@@ -137,7 +137,7 @@ class JpsProjectReloadingTest {
       assertEquals(3, libraries.size)
       val junitLibrary = libraries[1]
       assertEquals("junit", junitLibrary.name)
-      val root = assertOneElement(junitLibrary.roots.toList())
+      val root = assertThat(junitLibrary.roots.toList()).singleElement().actual()
       assertEquals("jar://${JpsPathUtil.urlToPath(projectDirUrl)}/lib/junit2.jar!/", root.url.url)
     }
   }

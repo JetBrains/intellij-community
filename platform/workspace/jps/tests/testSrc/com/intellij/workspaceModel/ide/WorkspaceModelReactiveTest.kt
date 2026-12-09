@@ -18,7 +18,8 @@ import com.intellij.platform.workspace.storage.testEntities.entities.modifyChild
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyNamedEntity
 import com.intellij.testFramework.common.DEFAULT_TEST_TIMEOUT
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.waitUntil
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelImpl
@@ -31,7 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -39,12 +39,11 @@ import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 class WorkspaceModelReactiveTest {
-  @RegisterExtension
-  @JvmField
-  val projectModel = ProjectModelExtension()
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
   private val wm: WorkspaceModelImpl
-    get() = projectModel.project.workspaceModel.impl
+    get() = project.workspaceModel.impl
 
   val WorkspaceModel.impl: WorkspaceModelImpl get() = this as WorkspaceModelImpl
 

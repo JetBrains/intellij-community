@@ -17,33 +17,37 @@ import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStor
 import com.intellij.platform.workspace.storage.tests.checkConsistency
 import com.intellij.platform.workspace.storage.toBuilder
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.workspaceModel.ide.impl.jps.serialization.CachingJpsFileContentReader
 import com.intellij.workspaceModel.ide.impl.jps.serialization.SerializationContextForTests
 import com.intellij.workspaceModel.ide.impl.jps.serialization.TestErrorReporter
 import com.intellij.workspaceModel.ide.impl.jps.serialization.asConfigLocation
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.jps.model.serialization.PathMacroUtil
-import org.junit.Assert
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
+import kotlin.io.path.createFile
 
 @OptIn(EntityStorageInstrumentationApi::class)
+@TestApplication
 class ImlReplaceBySourceTest {
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project get() = projectFixture.get()
+  private val tempDir by vfsDeletedTempPathFixture()
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    virtualFileManager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
   }
 
   @Test
@@ -60,7 +64,7 @@ class ImlReplaceBySourceTest {
 
   @Test
   fun addSourceRootToModule() {
-    val moduleFile = temp.newFile("a.iml")
+    val moduleFile = tempDir.resolve("a.iml").createFile().toFile()
     moduleFile.writeText("""
       <module type="JAVA_MODULE" version="4">
         <component name="NewModuleRootManager" inherit-compiler-output="true">
@@ -76,7 +80,7 @@ class ImlReplaceBySourceTest {
       </module>
     """.trimIndent())
 
-    val projectDir = temp.root.toVirtualFileUrl(virtualFileManager)
+    val projectDir = tempDir.toFile().toVirtualFileUrl(virtualFileManager)
     val configLocation = JpsProjectConfigLocation.DirectoryBased(projectDir, projectDir.append(PathMacroUtil.DIRECTORY_STORE_NAME))
 
     var builder = MutableEntityStorage.create() as MutableEntityStorageInstrumentation
@@ -109,13 +113,13 @@ class ImlReplaceBySourceTest {
     builder.replaceBySource({ true }, replaceWith.toSnapshot())
 
     val changes = builder.collectChanges().values.flatten()
-    Assert.assertEquals(6, changes.size)
+    assertEquals(6, changes.size)
 
     @Suppress("UNCHECKED_CAST")
     val moduleChange = changes.filterIsInstance<EntityChange.Replaced<*>>()
       .single { it.newEntity is ModuleEntity } as EntityChange.Replaced<ModuleEntity>
-    Assert.assertEquals(3, moduleChange.oldEntity.dependencies.size)
-    Assert.assertEquals(2, moduleChange.newEntity.dependencies.size)
+    assertEquals(3, moduleChange.oldEntity.dependencies.size)
+    assertEquals(2, moduleChange.newEntity.dependencies.size)
 
     // Changes 1 & 2 handle source roots ordering [ModuleSerializersFactory.SourceRootOrderEntry]
     @Suppress("USELESS_IS_CHECK")
@@ -123,8 +127,8 @@ class ImlReplaceBySourceTest {
 
     @Suppress("USELESS_IS_CHECK")
     val javaSourceRootChange = changes.filterIsInstance<EntityChange.Added<JavaSourceRootPropertiesEntity>>().single { it.newEntity is JavaSourceRootPropertiesEntity }
-    Assert.assertEquals(File(temp.root, "src2").toVirtualFileUrl(virtualFileManager).url, sourceRootChange.newEntity.url.url)
-    Assert.assertEquals(true, javaSourceRootChange.newEntity.generated)
+    assertEquals(tempDir.resolve("src2").toFile().toVirtualFileUrl(virtualFileManager).url, sourceRootChange.newEntity.url.url)
+    assertEquals(true, javaSourceRootChange.newEntity.generated)
   }
 
   private fun replaceBySourceFullReplace(projectFile: File) {
@@ -146,16 +150,6 @@ class ImlReplaceBySourceTest {
     storageBuilder1.checkConsistency()
 
     val changes = storageBuilder1.collectChanges()
-    Assert.assertTrue(changes.toString(), changes.isEmpty())
-  }
-
-  @Rule
-  @JvmField
-  val temp = TempDirectory()
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+    assertTrue(changes.isEmpty(), changes.toString())
   }
 }

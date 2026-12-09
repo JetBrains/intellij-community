@@ -16,9 +16,10 @@ import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.impl.VersionedStorageChangeInternal
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.assertInstanceOf
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelImpl
@@ -31,36 +32,30 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@TestApplication
 class WorkspaceModelAsyncTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
   @OptIn(DelicateCoroutinesApi::class)
   private val cs = GlobalScope.childScope("TestScope")
 
-  @After
+  @AfterEach
   fun tearDown() {
     cs.cancel()
   }
 
-  @Test(timeout = 10_000)
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `check async update produce async event`() = runBlocking {
     val moduleName = "MyModule"
     val application = ApplicationManager.getApplication()
@@ -72,7 +67,7 @@ class WorkspaceModelAsyncTest {
     //   listening, but in this case the test will fail by timeout and the test should be refactored at all.
     val listenerIsReady = Channel<Unit>(0)
     val collectedEventsCount = AtomicInteger()
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl
+    val workspaceModel = WorkspaceModel.getInstance(project) as WorkspaceModelImpl
     val job = launch {
       assertEquals(false, application.isWriteAccessAllowed)
       listenerIsReady.send(Unit)
@@ -106,7 +101,7 @@ class WorkspaceModelAsyncTest {
       assertEquals(false, application.isWriteAccessAllowed)
 
       val collectedEventsCount = AtomicInteger()
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl
+      val workspaceModel = WorkspaceModel.getInstance(project) as WorkspaceModelImpl
       val job = launch {
         workspaceModel.eventLog
           .drop(1) // Drop the first event form the previous update
@@ -139,7 +134,7 @@ class WorkspaceModelAsyncTest {
     val application = ApplicationManager.getApplication()
     assertEquals(false, application.isWriteAccessAllowed)
 
-    projectModel.project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+    project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
       override fun changed(event: VersionedStorageChange) {
         assertEquals(true, application.isWriteAccessAllowed)
         val entityChange = (event as VersionedStorageChangeInternal).getAllChanges().single()
@@ -148,7 +143,7 @@ class WorkspaceModelAsyncTest {
       }
     })
 
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(project)
     workspaceModel.update("Test add new module asynchronously") {
       it addEntity ModuleEntity(moduleName, emptyList(), object : EntitySource {})
     }
@@ -160,7 +155,7 @@ class WorkspaceModelAsyncTest {
     val application = ApplicationManager.getApplication()
     assertEquals(false, application.isWriteAccessAllowed)
 
-    projectModel.project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+    project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
       override fun changed(event: VersionedStorageChange) {
         assertEquals(true, application.isWriteAccessAllowed)
         val entityChange = (event as VersionedStorageChangeInternal).getAllChanges().single()
@@ -170,7 +165,7 @@ class WorkspaceModelAsyncTest {
       }
     })
 
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(project)
     runInEdtAndWait {
       runWriteActionAndWait {
         workspaceModel.updateProjectModel("Test add new module asynchronously") {
@@ -180,13 +175,14 @@ class WorkspaceModelAsyncTest {
     }
   }
 
-  @Test(timeout = 10_000)
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `check several async update produce consistent result`() = runBlocking {
     val moduleNames = setOf("ModuleA", "ModuleB", "ModuleC")
     val application = ApplicationManager.getApplication()
     assertEquals(false, application.isWriteAccessAllowed)
 
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelImpl
+    val workspaceModel = WorkspaceModel.getInstance(project) as WorkspaceModelImpl
     val collectedEventsCount = AtomicInteger()
     val job = launch {
       assertEquals(false, application.isWriteAccessAllowed)
@@ -214,9 +210,10 @@ class WorkspaceModelAsyncTest {
     }
   }
 
-  @Test(timeout = 10_000)
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `workspace model update is available right after modification`() = runBlocking {
-    val workspaceModel = projectModel.project.workspaceModel
+    val workspaceModel = project.workspaceModel
 
     assertFalse(workspaceModel.currentSnapshot.contains(ModuleId("ABC")))
     workspaceModel.update {

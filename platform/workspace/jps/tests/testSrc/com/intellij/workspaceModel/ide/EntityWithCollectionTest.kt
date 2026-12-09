@@ -10,24 +10,19 @@ import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.testEntities.entities.CollectionFieldEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyCollectionFieldEntity
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class EntityWithCollectionTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  private val project get() = projectFixture.get()
 
   @Test
   fun `check events about collection modification are correct`() {
@@ -37,13 +32,13 @@ class EntityWithCollectionTest {
     val collectionEntity = CollectionFieldEntity(setOf(3, 4, 3), listOf(foo, bar), MySource)
 
     var events: List<EntityChange<CollectionFieldEntity>> = emptyList()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+    project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
       override fun beforeChanged(event: VersionedStorageChange) {
         events = event.getChanges(CollectionFieldEntity::class.java)
       }
     })
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(project)
 
     runWriteActionAndWait {
       model.updateProjectModel {

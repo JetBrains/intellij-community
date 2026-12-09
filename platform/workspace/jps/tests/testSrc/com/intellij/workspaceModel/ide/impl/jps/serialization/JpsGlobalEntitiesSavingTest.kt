@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide.impl.jps.serialization
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -16,48 +17,41 @@ import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.jps.entities.SdkEntity
 import com.intellij.platform.workspace.jps.entities.SdkRoot
 import com.intellij.platform.workspace.jps.entities.SdkRootTypeId
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.GlobalLibraryTableBridgeImpl
-import org.junit.Assert
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
+@TestApplication
 class JpsGlobalEntitiesSavingTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
+  @TempDir
+  lateinit var tempDir: Path
 
-  @Rule
-  @JvmField
-  val temporaryFolder = TemporaryFolder()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
-
-  @Before
+  @BeforeEach
   fun ensureAnnotationAndJavadocOrderRootTypes() {
-    ensureAnnotationAndJavadocOrderRootTypes(disposableRule.disposable)
+    ensureAnnotationAndJavadocOrderRootTypes(testDisposable)
   }
 
   @Test
   fun `test global libraries saving`() {
-    copyAndLoadGlobalEntities(expectedFile = "libraries/saving", testDir = temporaryFolder.newFolder(),
-                              parentDisposable = disposableRule.disposable) { entitySource, _ ->
+    copyAndLoadGlobalEntities(expectedFile = "libraries/saving", testDir = Files.createTempDirectory(tempDir, "").toFile(),
+                              parentDisposable = testDisposable) { entitySource, _ ->
       val librariesNames = listOf("com.gradle", "org.maven")
       val libraryTable = LibraryTablesRegistrar.getInstance().libraryTable
       libraryTable as GlobalLibraryTableBridgeImpl
-      Assert.assertEquals(0, libraryTable.libraries.size)
+      assertEquals(0, libraryTable.libraries.size)
 
       val workspaceModel = GlobalWorkspaceModel.getInstance(LocalEelMachine)
-      Assert.assertEquals(0, workspaceModel.currentSnapshot.entities(LibraryEntity::class.java).toList().size)
+      assertEquals(0, workspaceModel.currentSnapshot.entities(LibraryEntity::class.java).toList().size)
 
       val virtualFileManager = workspaceModel.getVirtualFileUrlManager()
       val globalLibraryTableId = LibraryTableId.GlobalLibraryTableId(LibraryTablesRegistrar.APPLICATION_LEVEL)
@@ -76,21 +70,21 @@ class JpsGlobalEntitiesSavingTest {
       }
 
       val libraryBridges = libraryTable.libraries
-      Assert.assertEquals(librariesNames.size, libraryBridges.size)
-      Assert.assertEquals(librariesNames, libraryBridges.map { it.name })
+      assertEquals(librariesNames.size, libraryBridges.size)
+      assertEquals(librariesNames, libraryBridges.map { it.name })
     }
   }
 
   @Test
   fun `test global sdk saving`() {
-    copyAndLoadGlobalEntities(expectedFile = "sdk/saving", testDir = temporaryFolder.newFolder(),
-                              parentDisposable = disposableRule.disposable) { entitySource, _ ->
+    copyAndLoadGlobalEntities(expectedFile = "sdk/saving", testDir = Files.createTempDirectory(tempDir, "").toFile(),
+                              parentDisposable = testDisposable) { entitySource, _ ->
       val sdkNames = listOf("jbr-2048", "amazon.crevetto")
       val sdks = ProjectJdkTable.getInstance().allJdks
-      Assert.assertEquals(0, sdks.size)
+      assertEquals(0, sdks.size)
 
       val workspaceModel = GlobalWorkspaceModel.getInstance(LocalEelMachine)
-      Assert.assertEquals(0, workspaceModel.currentSnapshot.entities(SdkEntity::class.java).toList().size)
+      assertEquals(0, workspaceModel.currentSnapshot.entities(SdkEntity::class.java).toList().size)
 
       val virtualFileManager = workspaceModel.getVirtualFileUrlManager()
       ApplicationManager.getApplication().invokeAndWait {
@@ -113,8 +107,8 @@ class JpsGlobalEntitiesSavingTest {
       }
 
       val sdkBridges = ProjectJdkTable.getInstance().allJdks
-      Assert.assertEquals(sdkNames.size, sdkBridges.size)
-      Assert.assertEquals(sdkNames, sdkBridges.map { it.name })
+      assertEquals(sdkNames.size, sdkBridges.size)
+      assertEquals(sdkNames, sdkBridges.map { it.name })
     }
   }
 

@@ -2,6 +2,7 @@
 package com.intellij.workspaceModel.ide
 
 import com.intellij.java.workspace.entities.JavaSourceRootPropertiesEntity
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
@@ -68,18 +69,17 @@ import com.intellij.platform.workspace.storage.toBuilder
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.project.stateStore
 import com.intellij.serviceContainer.AlreadyDisposedException
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.TestLoggerFactory
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertSameElements
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.rules.ProjectModelRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.removeModule
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.util.io.write
 import com.intellij.util.ui.UIUtil
@@ -98,6 +98,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.java.JavaSourceRootProperties
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.jetbrains.jps.model.java.LanguageLevel
@@ -105,42 +106,38 @@ import org.jetbrains.jps.model.module.UnknownSourceRootType
 import org.jetbrains.jps.model.module.UnknownSourceRootTypeProperties
 import org.jetbrains.jps.model.serialization.JDomSerializationUtil
 import org.jetbrains.jps.model.serialization.library.JpsLibraryTableSerializer
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.io.File
 import java.io.PrintStream
 import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.random.Random
 import com.intellij.openapi.components.impl.stores.stateStore as moduleStateStore
 
+@TestApplication
 class ModuleBridgesTest {
-  @Rule
-  @JvmField
-  var disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  private val temporaryDirectoryRule: TempDirectory
-    get() = projectModel.baseProjectDir
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
+  private val projectRootDir: Path
+    get() = project.stateStore.projectBasePath
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
-
-  private lateinit var project: Project
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
-  @Before
+  @BeforeEach
   fun prepareProject() {
-    project = projectModel.project
     virtualFileManager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
   }
 
@@ -149,12 +146,12 @@ class ModuleBridgesTest {
     WriteCommandAction.runWriteCommandAction(project) {
       val moduleManager = ModuleManager.getInstance(project)
 
-      val module = projectModel.createModule() as ModuleBridge
+      val module = project.createModule() as ModuleBridge
 
       assertTrue(moduleManager.modules.contains(module))
       assertSame((WorkspaceModel.getInstance(project) as WorkspaceModelInternal).entityStorage, module.entityStorage)
 
-      val contentRootUrl = temporaryDirectoryRule.newDirectoryPath("contentRoot").toVirtualFileUrl(virtualFileManager)
+      val contentRootUrl = projectRootDir.resolve("contentRoot").createDirectories().toVirtualFileUrl(virtualFileManager)
 
       WorkspaceModel.getInstance(project).updateProjectModel {
         val moduleEntity = module.findModuleEntity(it)!!
@@ -182,7 +179,7 @@ class ModuleBridgesTest {
     val newModuleName = "xxx_renamed"
     val moduleManager = ModuleManager.getInstance(project)
 
-    val module = edtWriteAction { moduleManager.newModule(temporaryDirectoryRule.newDirectoryPath(), "PYTHON_MODULE") }
+    val module = edtWriteAction { moduleManager.newModule(Files.createTempDirectory(projectRootDir, "dir"), "PYTHON_MODULE") }
     try {
       project.workspaceModel.update("...") { storage ->
         val moduleEntity = module.findModuleEntity(storage)!!
@@ -208,10 +205,10 @@ class ModuleBridgesTest {
 
       val modulesModifiableModel = moduleManager.getModifiableModel()
       try {
-        val m = projectModel.createModule("xxx", modulesModifiableModel)
+        val m = project.createModule("xxx", modulesModifiableModel)
         val rootModel = m.rootManager.modifiableModel
 
-        val temp = temporaryDirectoryRule.newDirectoryPath()
+        val temp = Files.createTempDirectory(projectRootDir, "dir")
         rootModel.addContentEntry(temp.toVirtualFileUrl(virtualFileManager).url)
         rootModel.commit()
 
@@ -323,7 +320,7 @@ class ModuleBridgesTest {
     assertTrue(mavenModuleFile.exists())
     assertTrue(mavenModuleFile.readText().contains(antModuleName))
 
-    projectModel.renameModule(antModule, gradleModuleName)
+    project.renameModule(antModule, gradleModuleName)
     checkModuleDependency(mavenModuleName, gradleModuleName)
 
     project.stateStore.save()
@@ -381,7 +378,7 @@ class ModuleBridgesTest {
     val moduleDirUrl = virtualFileManager.storeAndGet(VfsUtilCore.pathToUrl(project.basePath!!))
     val projectModel = WorkspaceModel.getInstance(project)
 
-    project.messageBus.connect(disposableRule.disposable).subscribe(WorkspaceModelTopics.CHANGED,
+    project.messageBus.connect(testDisposable).subscribe(WorkspaceModelTopics.CHANGED,
                                                                     object : WorkspaceModelChangeListener {
                                                                       override fun beforeChanged(event: VersionedStorageChange) {
                                                                         val moduleBridge = event.storageAfter.resolve(
@@ -407,7 +404,7 @@ class ModuleBridgesTest {
 
   @Test
   fun `test LibraryEntity is removed after removing module library order entry`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
 
     ModuleRootModificationUtil.addModuleLibrary(module, "xxx-lib", listOf(File(project.basePath, "x.jar").path), emptyList())
 
@@ -422,12 +419,12 @@ class ModuleBridgesTest {
       model.removeOrderEntry(orderEntry)
     }
 
-    assertEmpty(projectModel.currentSnapshot.entities(LibraryEntity::class.java).toList())
+    assertThat(projectModel.currentSnapshot.entities(LibraryEntity::class.java).toList()).isEmpty()
   }
 
   @Test
   fun `test LibraryEntity is removed after clearing module order entries`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
 
     ModuleRootModificationUtil.addModuleLibrary(module, "xxx-lib", listOf(File(project.basePath, "x.jar").path), emptyList())
 
@@ -441,14 +438,14 @@ class ModuleBridgesTest {
       model.clear()
     }
 
-    assertEmpty(projectModel.currentSnapshot.entities(LibraryEntity::class.java).toList())
+    assertThat(projectModel.currentSnapshot.entities(LibraryEntity::class.java).toList()).isEmpty()
   }
 
   @Test
   fun `add remove excluded folder`() {
-    val module = projectModel.createModule()
-    PsiTestUtil.addContentRoot(module, temporaryDirectoryRule.newVirtualDirectory("root"))
-    val excludedRoot = temporaryDirectoryRule.newVirtualDirectory("root/excluded")
+    val module = project.createModule()
+    PsiTestUtil.addContentRoot(module, projectRootDir.newVirtualDirectory("root"))
+    val excludedRoot = projectRootDir.newVirtualDirectory("root/excluded")
     PsiTestUtil.addExcludedRoot(module, excludedRoot)
     val workspaceModel = WorkspaceModel.getInstance(project)
     assertEquals(excludedRoot, workspaceModel.currentSnapshot.entities(ExcludeUrlEntity::class.java).single().url.virtualFile)
@@ -457,7 +454,7 @@ class ModuleBridgesTest {
       contentEntry.removeExcludeFolder(contentEntry.excludeFolders.single())
       true
     }
-    assertEmpty(workspaceModel.currentSnapshot.entities(ExcludeUrlEntity::class.java).toList())
+    assertThat(workspaceModel.currentSnapshot.entities(ExcludeUrlEntity::class.java).toList()).isEmpty()
   }
 
   @Test
@@ -504,7 +501,7 @@ class ModuleBridgesTest {
   fun `test module extensions`() {
     TestModuleExtension.commitCalled.set(0)
 
-    val module = projectModel.createModule()
+    val module = project.createModule()
 
     val modifiableModel = ApplicationManager.getApplication().runReadAction<ModifiableRootModel> {
       ModuleRootManager.getInstance(module).modifiableModel
@@ -528,7 +525,7 @@ class ModuleBridgesTest {
   @Test
   fun `test module extension saves correctly if custom options exist`() {
     val optionValue = "foo"
-    val module = projectModel.createModule()
+    val module = project.createModule()
     module.setOption(Module.ELEMENT_TYPE, optionValue)
 
     val moduleRootManager = ModuleRootManager.getInstance(module)
@@ -552,7 +549,7 @@ class ModuleBridgesTest {
   fun `test module libraries loaded from cache`() {
     val builder = MutableEntityStorage.create()
 
-    val tempDir = temporaryDirectoryRule.newDirectoryPath()
+    val tempDir = Files.createTempDirectory(projectRootDir, "dir")
 
     val iprFile = tempDir.resolve("testProject.ipr")
     val configLocation = toConfigLocation(iprFile, virtualFileManager)
@@ -570,7 +567,7 @@ class ModuleBridgesTest {
     }
 
     WorkspaceModelInitialTestContent.withInitialContent(builder.toSnapshot()) {
-      val project = PlatformTestUtil.loadAndOpenProject(iprFile, disposableRule.disposable)
+      val project = PlatformTestUtil.loadAndOpenProject(iprFile, testDisposable)
 
       val module = ModuleManager.getInstance(project).findModuleByName("test")
 
@@ -582,7 +579,7 @@ class ModuleBridgesTest {
       assertTrue(libraryOrderEntry.isModuleLevel)
       assertSame(libraryOrderEntry.library, libraries[0])
       assertEquals(JpsLibraryTableSerializer.MODULE_LEVEL, libraryOrderEntry.libraryLevel)
-      assertSameElements(libraryOrderEntry.getRootUrls(OrderRootType.CLASSES), tempDir.toVirtualFileUrl(virtualFileManager).url)
+      assertThat(libraryOrderEntry.getRootUrls(OrderRootType.CLASSES)).containsExactly(tempDir.toVirtualFileUrl(virtualFileManager).url)
     }
   }
 
@@ -590,7 +587,7 @@ class ModuleBridgesTest {
   fun `test libraries are loaded from cache`() {
     val builder = MutableEntityStorage.create()
 
-    val tempDir = temporaryDirectoryRule.newDirectoryPath()
+    val tempDir = Files.createTempDirectory(projectRootDir, "dir")
 
     val iprFile = tempDir.resolve("testProject.ipr")
     val jarUrl = tempDir.resolve("a.jar").toVirtualFileUrl(virtualFileManager)
@@ -601,7 +598,7 @@ class ModuleBridgesTest {
                                     entitySource = source)
 
     WorkspaceModelInitialTestContent.withInitialContent(builder.toSnapshot()) {
-      val project = PlatformTestUtil.loadAndOpenProject(iprFile, disposableRule.disposable)
+      val project = PlatformTestUtil.loadAndOpenProject(iprFile, testDisposable)
 
       val projectLibraryTable = LibraryTablesRegistrar.getInstance().getLibraryTable(project)
       invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
@@ -610,15 +607,15 @@ class ModuleBridgesTest {
       assertNotNull(library)
 
       assertEquals(JpsLibraryTableSerializer.PROJECT_LEVEL, library!!.table.tableLevel)
-      assertSameElements(library.getUrls(OrderRootType.CLASSES), jarUrl.url)
+      assertThat(library.getUrls(OrderRootType.CLASSES)).containsExactly(jarUrl.url)
     }
   }
 
   @Test
   fun `test custom source root loading`() {
-    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(temporaryDirectoryRule.newDirectoryPath().toFile(),
-                                                                            disposableRule.disposable)
-    val tempDir = temporaryDirectoryRule.newDirectoryPath()
+    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(projectRootDir, "dir").toFile(),
+                                                                            testDisposable)
+    val tempDir = Files.createTempDirectory(projectRootDir, "dir")
     val moduleImlFile = tempDir.resolve("my.iml")
     Files.createDirectories(moduleImlFile.parent)
     val url = VfsUtilCore.pathToUrl(moduleImlFile.parent.toString())
@@ -659,7 +656,7 @@ class ModuleBridgesTest {
 
   @Test
   fun `test unknown custom source root type`() {
-    val tempDir = temporaryDirectoryRule.newDirectoryPath()
+    val tempDir = Files.createTempDirectory(projectRootDir, "dir")
     val moduleImlFile = tempDir.resolve("my.iml")
     Files.createDirectories(moduleImlFile.parent)
     moduleImlFile.write("""
@@ -691,9 +688,9 @@ class ModuleBridgesTest {
 
   @Test
   fun `test custom source root saving`() = runBlocking {
-    val tempDir = temporaryDirectoryRule.newDirectoryPath().toFile()
-    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(temporaryDirectoryRule.newDirectoryPath().toFile(),
-                                                                            disposableRule.disposable)
+    val tempDir = Files.createTempDirectory(projectRootDir, "dir").toFile()
+    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(projectRootDir, "dir").toFile(),
+                                                                            testDisposable)
 
     val moduleImlFile = File(tempDir, "my.iml")
     Files.createDirectories(moduleImlFile.parentFile.toPath())
@@ -727,7 +724,7 @@ class ModuleBridgesTest {
 
   @Test
   fun `test packageMatchesDirectory saving`() = runBlocking {
-    val tempDir = temporaryDirectoryRule.newDirectoryPath().toFile()
+    val tempDir = Files.createTempDirectory(projectRootDir, "dir").toFile()
     val moduleImlFile = File(tempDir, "my.iml")
     Files.createDirectories(moduleImlFile.parentFile.toPath())
 
@@ -759,7 +756,7 @@ class ModuleBridgesTest {
 
   @Test
   fun `test packageMatchesDirectory loading`() {
-    val tempDir = temporaryDirectoryRule.newDirectoryPath()
+    val tempDir = Files.createTempDirectory(projectRootDir, "dir")
     val moduleImlFile = tempDir.resolve("my.iml")
     Files.createDirectories(moduleImlFile.parent)
     moduleImlFile.write("""
@@ -805,7 +802,7 @@ class ModuleBridgesTest {
         }
 
         ModuleRootModificationUtil.updateModel(module) { model ->
-          val tempDir = temporaryDirectoryRule.newDirectoryPath().toFile()
+          val tempDir = Files.createTempDirectory(projectRootDir, "dir").toFile()
           val url = VfsUtilCore.pathToUrl(FileUtil.toSystemIndependentName(tempDir.path))
           val contentEntry = model.addContentEntry(url)
           contentEntry.addSourceFolder("$url/$antLibraryFolder", false)
@@ -826,8 +823,8 @@ class ModuleBridgesTest {
       ApplicationManager.getApplication().runWriteAction {
         ModuleManager.getInstance(project).disposeModule(module)
       }
-      assertEmpty(entityStore.current.entities(ContentRootEntity::class.java).toList())
-      assertEmpty(entityStore.current.entities(JavaSourceRootPropertiesEntity::class.java).toList())
+      assertThat(entityStore.current.entities(ContentRootEntity::class.java).toList()).isEmpty()
+      assertThat(entityStore.current.entities(JavaSourceRootPropertiesEntity::class.java).toList()).isEmpty()
     }
 
     val caughtLogs = catchLog()
@@ -839,9 +836,9 @@ class ModuleBridgesTest {
   fun `test remove content entity removes related source folders`() = WriteCommandAction.runWriteCommandAction(project) {
     val antLibraryFolder = "ant-lib"
 
-    val module = projectModel.createModule()
+    val module = project.createModule()
     ModuleRootModificationUtil.updateModel(module) { model ->
-      val tempDir = temporaryDirectoryRule.newDirectoryPath().toFile()
+      val tempDir = Files.createTempDirectory(projectRootDir, "dir").toFile()
       val url = VfsUtilCore.pathToUrl(FileUtil.toSystemIndependentName(tempDir.path))
       val contentEntry = model.addContentEntry(url)
       contentEntry.addSourceFolder("$url/$antLibraryFolder", false)
@@ -857,18 +854,18 @@ class ModuleBridgesTest {
       model.removeContentEntry(contentEntries[0])
     }
 
-    assertEmpty(entityStore.current.entities(ContentRootEntity::class.java).toList())
-    assertEmpty(entityStore.current.entities(SourceRootEntity::class.java).toList())
+    assertThat(entityStore.current.entities(ContentRootEntity::class.java).toList()).isEmpty()
+    assertThat(entityStore.current.entities(SourceRootEntity::class.java).toList()).isEmpty()
   }
 
   @Test
   fun `test disposed module doesn't appear in rootsChanged`() = WriteCommandAction.runWriteCommandAction(project) {
-    val module = projectModel.createModule()
+    val module = project.createModule()
 
-    project.messageBus.connect(disposableRule.disposable).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
+    project.messageBus.connect(testDisposable).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
       override fun rootsChanged(event: ModuleRootEvent) {
         val modules = ModuleManager.getInstance(event.project).modules
-        assertEmpty(modules)
+        assertThat(modules).isEmpty()
       }
     })
 
@@ -878,13 +875,13 @@ class ModuleBridgesTest {
   @Test
   fun `creating module from modifiable model and removing it`() =
     WriteCommandAction.runWriteCommandAction(project) {
-      projectModel.createModule("xxx")
+      project.createModule("xxx")
       val moduleManager = ModuleManager.getInstance(project) as ModuleManagerBridgeImpl
 
       moduleManager.getModifiableModel(WorkspaceModel.getInstance(project).currentSnapshot.toBuilder()).let { modifiableModel ->
         val existingModule = modifiableModel.modules.single { it.name == "xxx" }
         modifiableModel.disposeModule(existingModule)
-        val module = projectModel.createModule("xxx", modifiableModel)
+        val module = project.createModule("xxx", modifiableModel)
         // No commit
 
         // This is an actual code that was broken
@@ -902,7 +899,7 @@ class ModuleBridgesTest {
 
   @Test
   fun `remove module without removing module library`() = WriteCommandAction.runWriteCommandAction(project) {
-    val module = projectModel.createModule()
+    val module = project.createModule()
 
     val componentBridge = ModuleRootComponentBridge.getInstance(module)
     val componentModifiableModel = componentBridge.modifiableModel
@@ -912,8 +909,8 @@ class ModuleBridgesTest {
     componentModifiableModel.commit()
 
     val currentStore = WorkspaceModel.getInstance(project).currentSnapshot
-    UsefulTestCase.assertOneElement(currentStore.entities(ModuleEntity::class.java).toList())
-    UsefulTestCase.assertOneElement(currentStore.entities(LibraryEntity::class.java).toList())
+    assertThat(currentStore.entities(ModuleEntity::class.java).toList()).hasSize(1)
+    assertThat(currentStore.entities(LibraryEntity::class.java).toList()).hasSize(1)
 
     WorkspaceModel.getInstance(project).updateProjectModel {
       val moduleEntity = it.entities(ModuleEntity::class.java).single()
@@ -921,13 +918,13 @@ class ModuleBridgesTest {
     }
 
     val updatedStore = WorkspaceModel.getInstance(project).currentSnapshot
-    assertEmpty(updatedStore.entities(ModuleEntity::class.java).toList())
-    assertEmpty(updatedStore.entities(LibraryEntity::class.java).toList())
+    assertThat(updatedStore.entities(ModuleEntity::class.java).toList()).isEmpty()
+    assertThat(updatedStore.entities(LibraryEntity::class.java).toList()).isEmpty()
   }
 
   @Test
   fun `find module entity of a removed module`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
     val moduleName = module.name
     assertEquals(moduleName, module.findModuleEntityIfNotDisposed().name)
 
@@ -935,13 +932,13 @@ class ModuleBridgesTest {
     // storage of a removed module to the snapshot taken before the removal, so a caller in this window still gets the entity.
     // Before PY-91832 this window gave an `IllegalStateException`.
     val namesInListener = mutableListOf<String>()
-    project.messageBus.connect(disposableRule.disposable).subscribe(ModuleListener.TOPIC, object : ModuleListener {
+    project.messageBus.connect(testDisposable).subscribe(ModuleListener.TOPIC, object : ModuleListener {
       override fun moduleRemoved(project: Project, module: Module) {
         namesInListener.add(module.findModuleEntityIfNotDisposed().name)
       }
     })
 
-    projectModel.removeModule(module)
+    project.removeModule(module)
 
     assertEquals(listOf(moduleName), namesInListener)
 
@@ -956,7 +953,7 @@ class ModuleBridgesTest {
   @Test
   fun `find module entity after the entity is removed from the storage`() {
     WriteCommandAction.runWriteCommandAction(project) {
-      val module = projectModel.createModule()
+      val module = project.createModule()
 
       // A project reload removes the entity through the workspace model, not through the module manager. This is the PY-91832 path.
       WorkspaceModel.getInstance(project).updateProjectModel {
@@ -974,11 +971,11 @@ class ModuleBridgesTest {
   fun `recreate module`() = WriteCommandAction.runWriteCommandAction(project) {
     val moduleManager = ModuleManager.getInstance(project)
 
-    val module = projectModel.createModule("xxx")
+    val module = project.createModule("xxx")
 
     val newModule = moduleManager.getModifiableModel().let { modifiableModel ->
       modifiableModel.disposeModule(module)
-      val newModule = projectModel.createModule("xxx", modifiableModel)
+      val newModule = project.createModule("xxx", modifiableModel)
       modifiableModel.commit()
       newModule
     }
@@ -1004,7 +1001,7 @@ class ModuleBridgesTest {
     val moduleEntity = workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).single()
     assertEquals(NonPersistentEntitySource, moduleEntity.entitySource)
 
-    val moduleDirPath = temporaryDirectoryRule.newDirectoryPath(moduleName).toString()
+    val moduleDirPath = projectRootDir.resolve(moduleName).createDirectories().toString()
     val moduleDirVfu = virtualFileUrlManager.storeAndGet(VfsUtilCore.pathToUrl(moduleDirPath))
     val moduleEntitySource = LegacyBridgeJpsEntitySourceFactory.getInstance(project).createEntitySourceForModule(
       baseModuleDir = moduleDirVfu,
@@ -1034,7 +1031,7 @@ class ModuleBridgesTest {
     val newNonPersistentModule = moduleManager.newNonPersistentModule(moduleName, JAVA_MODULE_ENTITY_TYPE_ID_NAME)
     assertFalse(newNonPersistentModule.canStoreSettings())
 
-    val moduleDirPath = temporaryDirectoryRule.newDirectoryPath(renamedModuleName)
+    val moduleDirPath = projectRootDir.resolve(renamedModuleName).createDirectories()
     val moduleDirVfu = virtualFileUrlManager.storeAndGet(VfsUtilCore.pathToUrl(moduleDirPath.toString()))
     val moduleEntitySource = LegacyBridgeJpsEntitySourceFactory.getInstance(project).createEntitySourceForModule(
       baseModuleDir = moduleDirVfu,
@@ -1066,10 +1063,6 @@ class ModuleBridgesTest {
   }
 
   companion object {
-    @ClassRule
-    @JvmField
-    val application = ApplicationRule()
-
     val log = logger<ModuleBridgesTest>()
     var logLine = ""
     val rand = Random(0)
@@ -1087,10 +1080,10 @@ class ModuleBridgesTest {
   }
 }
 
-internal fun createEmptyTestProject(temporaryDirectory: TemporaryDirectory, disposableRule: DisposableRule): Project {
-  val projectDir = temporaryDirectory.newPath("project")
+internal fun createEmptyTestProject(tempDir: Path, disposable: Disposable): Project {
+  val projectDir = tempDir.resolve("project")
   val project = WorkspaceModelInitialTestContent.withInitialContent(ImmutableEntityStorage.empty()) {
-    PlatformTestUtil.loadAndOpenProject(projectDir.resolve("testProject.ipr"), disposableRule.disposable)
+    PlatformTestUtil.loadAndOpenProject(projectDir.resolve("testProject.ipr"), disposable)
   }
   return project
 }

@@ -14,9 +14,9 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.platform.workspace.jps.serialization.CustomImlComponentNameContributor
 import com.intellij.project.stateStore
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.testFramework.runInLoadComponentStateMode
 import kotlinx.coroutines.runBlocking
@@ -25,15 +25,12 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.nio.file.Path
 
 @TestApplication
 class CustomImlComponentServiceTest {
-  @JvmField
-  @RegisterExtension
-  val tempDir = TemporaryDirectoryExtension()
+  private val tempDir by tempPathFixture()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -44,7 +41,7 @@ class CustomImlComponentServiceTest {
     registerContributor(FirstTestModuleService.COMPONENT_NAME, disposable)
     registerContributor(SecondTestModuleService.COMPONENT_NAME, disposable)
 
-    val projectPath = tempDir.newPath("project")
+    val projectPath = tempDir.resolve("project")
     Files.createDirectories(projectPath)
 
     openProject(projectPath) { project, _ ->
@@ -98,7 +95,7 @@ class CustomImlComponentServiceTest {
   fun `reads and writes different values for same custom component in different modules`() {
     registerContributor(FirstTestModuleService.COMPONENT_NAME, disposable)
 
-    val projectPath = tempDir.newPath("multi-module-project")
+    val projectPath = tempDir.resolve("multi-module-project")
     Files.createDirectories(projectPath)
 
     val firstModuleState = FirstTestModuleService.State("first-module", true)
@@ -158,7 +155,7 @@ class CustomImlComponentServiceTest {
   fun `returns null instead of throwing when stored component cannot be deserialized`() {
     registerContributor(SecondTestModuleService.COMPONENT_NAME, disposable)
 
-    val projectPath = tempDir.newPath("corrupt-component-project")
+    val projectPath = tempDir.resolve("corrupt-component-project")
     Files.createDirectories(projectPath)
 
     openProject(projectPath) { project, _ ->
@@ -184,7 +181,7 @@ class CustomImlComponentServiceTest {
   fun `keeps component value of a non-persistent module across project reopen`() {
     registerContributor(FirstTestModuleService.COMPONENT_NAME, disposable)
 
-    val projectPath = tempDir.newPath("transient-module-project")
+    val projectPath = tempDir.resolve("transient-module-project")
     Files.createDirectories(projectPath)
 
     val state = FirstTestModuleService.State("transient-value", true)
@@ -212,7 +209,7 @@ class CustomImlComponentServiceTest {
   fun `prefers the iml value and drops the fallback when the module becomes persistent`() {
     registerContributor(FirstTestModuleService.COMPONENT_NAME, disposable)
 
-    val projectPath = tempDir.newPath("transient-to-persistent-project")
+    val projectPath = tempDir.resolve("transient-to-persistent-project")
     Files.createDirectories(projectPath)
 
     val transientState = FirstTestModuleService.State("transient-value", true)

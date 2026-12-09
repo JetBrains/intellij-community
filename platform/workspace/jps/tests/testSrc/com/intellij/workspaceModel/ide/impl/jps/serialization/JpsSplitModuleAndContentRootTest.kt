@@ -6,6 +6,7 @@ import com.intellij.facet.mock.registerFacetType
 import com.intellij.idea.TestFor
 import com.intellij.java.workspace.entities.JavaModuleSettingsEntity
 import com.intellij.java.workspace.entities.javaSettings
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.project.ExternalStorageConfigurationManager
 import com.intellij.openapi.util.NlsSafe
@@ -28,29 +29,34 @@ import com.intellij.platform.workspace.jps.serialization.impl.ModuleImlFileEntit
 import com.intellij.platform.workspace.jps.serialization.impl.getInternalFileSource
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.workspaceModel.ide.impl.IdeVirtualFileUrlManagerImpl
-import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
+@TestApplication
 class JpsSplitModuleAndContentRootTest {
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   private val mockSourceRootTypeId = SourceRootTypeId("mock")
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
-  @Before
+  @BeforeEach
   fun setUp() {
     virtualFileManager = IdeVirtualFileUrlManagerImpl()
   }
@@ -579,7 +585,7 @@ class JpsSplitModuleAndContentRootTest {
   fun `add custom facet`() {
     checkSaveProjectAfterChange("before/addContentRoot", "after/addCustomFacet") { builder, _, configLocation ->
       val mockFacetType = MockFacetType()
-      registerFacetType(mockFacetType, projectModel.disposableRule.disposable)
+      registerFacetType(mockFacetType, testDisposable)
       val moduleEntity = builder.entities(ModuleEntity::class.java).single()
       builder.modifyModuleEntity( moduleEntity) {
         this.moduleSettings += FacetEntity("MyFacet", FacetEntityTypeId(MockFacetType.ID.toString()),
@@ -592,7 +598,7 @@ class JpsSplitModuleAndContentRootTest {
   fun `load custom facet`() {
     checkSaveProjectAfterChange("after/addCustomFacet", "after/addCustomFacet") { builder, _, configLocation ->
       val mockFacetType = MockFacetType()
-      registerFacetType(mockFacetType, projectModel.disposableRule.disposable)
+      registerFacetType(mockFacetType, testDisposable)
       val moduleEntity = builder.entities(ModuleEntity::class.java).single()
       val facetEntity = moduleEntity.facets.single()
       assertEquals("MyFacet", facetEntity.name)
@@ -667,13 +673,13 @@ class JpsSplitModuleAndContentRootTest {
     // <module> is a formal xml root. During the loading it should go to orphan storage, because iml contains no NewModuleRootManager tag.
     checkSaveProjectAfterChange("after/imlWithoutModuleDeclaration", "after/imlWithoutModuleDeclaration") { builder, orphanage, configLocation ->
       val mockFacetType = MockFacetType()
-      registerFacetType(mockFacetType, projectModel.disposableRule.disposable)
+      registerFacetType(mockFacetType, testDisposable)
 
       val mainModuleEntity = builder.entities(ModuleEntity::class.java).toList()
       assertEmpty(mainModuleEntity) { "Module should be loaded to orphanage storage" }
 
       val orphanageModuleEntity = orphanage.entities(ModuleEntity::class.java).toList()
-      assertEquals("Module should be loaded to orphanage storage", 1, orphanageModuleEntity.size)
+      assertEquals(1, orphanageModuleEntity.size, "Module should be loaded to orphanage storage")
     }
   }
 
@@ -682,7 +688,7 @@ class JpsSplitModuleAndContentRootTest {
     // Minimal module declaration contains only NewModuleRootManager tag
     checkSaveProjectAfterChange("after/minimalImlWithModuleDeclaration", "after/minimalImlWithModuleDeclaration") { builder, _, configLocation ->
       val mainModuleEntity = builder.entities(ModuleEntity::class.java).toList()
-      assertEquals("Module should be loaded to main storage", 1, mainModuleEntity.size)
+      assertEquals(1, mainModuleEntity.size, "Module should be loaded to main storage")
     }
   }
 
@@ -694,17 +700,11 @@ class JpsSplitModuleAndContentRootTest {
 
     val initialDir = PathManagerEx.findFileUnderCommunityHome(
       "platform/workspace/jps/tests/testData/serialization/splitModuleAndContentRoot/$dirBefore")
-    val externalStorageConfigurationManager = ExternalStorageConfigurationManager.getInstance(projectModel.project)
+    val externalStorageConfigurationManager = ExternalStorageConfigurationManager.getInstance(project)
     externalStorageConfigurationManager.isEnabled = externalStorage
     checkSaveProjectAfterChange(initialDir, dirAfter, { builder, orphanage, _, location -> change(builder, orphanage, location) },
                                 com.intellij.platform.workspace.jps.UnloadedModulesNameHolder.DUMMY,
                                 virtualFileManager, "serialization/splitModuleAndContentRoot", false,
                                 externalStorageConfigurationManager, forceAllFilesRewrite = forceFilesRewrite)
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
   }
 }

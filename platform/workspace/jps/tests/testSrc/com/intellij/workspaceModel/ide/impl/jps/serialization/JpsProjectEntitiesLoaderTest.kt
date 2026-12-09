@@ -39,15 +39,26 @@ import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.tests.checkConsistency
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.project.stateStore
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.io.write
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_SOURCE_ROOT_ENTITY_TYPE_ID
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.util.JpsPathUtil
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.io.File
 import java.io.IOException
 
-class JpsProjectEntitiesLoaderTest : HeavyPlatformTestCase() {
+@TestApplication
+class JpsProjectEntitiesLoaderTest {
+  private val project by projectFixture(openAfterCreation = true)
+
   @Test
   fun `test load project`() {
     val storage = loadProject(sampleDirBasedProjectFile)
@@ -109,8 +120,8 @@ class JpsProjectEntitiesLoaderTest : HeavyPlatformTestCase() {
     assertEquals(true, mainJavaSettings.excludeOutput)
     assertNull(mainJavaSettings.compilerOutput)
     assertNull(mainJavaSettings.compilerOutputForTests)
-    assertEquals(projectDir.absolutePath, JpsPathUtil.urlToOsPath(assertOneElement(mainModule.contentRoots.toList()).url.url))
-    val mainModuleSrc = assertOneElement(mainModule.sourceRoots.toList())
+    assertEquals(projectDir.absolutePath, JpsPathUtil.urlToOsPath(assertThat(mainModule.contentRoots.toList()).singleElement().actual().url.url))
+    val mainModuleSrc = assertThat(mainModule.sourceRoots.toList()).singleElement().actual()
     assertEquals(File(projectDir, "src").absolutePath, JpsPathUtil.urlToOsPath(mainModuleSrc.url.url))
     assertEquals(JAVA_SOURCE_ROOT_ENTITY_TYPE_ID, mainModuleSrc.rootTypeId)
 
@@ -142,11 +153,11 @@ class JpsProjectEntitiesLoaderTest : HeavyPlatformTestCase() {
     assertEquals("JDK_1_7", utilJavaSettings.languageLevelId)
     assertEquals("$projectUrl/out/production-util", utilJavaSettings.compilerOutput?.url)
     assertEquals("$projectUrl/out/test-util", utilJavaSettings.compilerOutputForTests?.url)
-    val utilContentRoot = assertOneElement(utilModule.contentRoots.toList())
+    val utilContentRoot = assertThat(utilModule.contentRoots.toList()).singleElement().actual()
     assertEquals("$projectUrl/util", utilContentRoot.url.url)
-    assertEquals("$projectUrl/util/exc", assertOneElement(utilContentRoot.excludedUrls).url.url)
+    assertEquals("$projectUrl/util/exc", assertThat(utilContentRoot.excludedUrls).singleElement().actual().url.url)
     assertEquals(listOf("*.xml", "cvs"), utilContentRoot.excludedPatterns)
-    val utilModuleSrc = assertOneElement(utilModule.sourceRoots.toList())
+    val utilModuleSrc = assertThat(utilModule.sourceRoots.toList()).singleElement().actual()
     assertEquals("$projectUrl/util/src", utilModuleSrc.url.url)
     val utilModuleLibraries = utilModule.getModuleLibraries(storage).sortedBy { it.name }.toList()
     val log4jModuleLibrary = utilModuleLibraries[1]
@@ -227,16 +238,18 @@ class JpsProjectEntitiesLoaderTest : HeavyPlatformTestCase() {
     assertEquals("<element id=\"javaee-facet-resources\" facet=\"javaeeSampleProject/web/Web\" />", customElement.propertiesXmlTag)
   }
 
+  @Test
   fun `test custom source root`() {
     val projectDir = PathManagerEx.findFileUnderCommunityHome(
       "platform/workspace/jps/tests/testData/serialization/customSourceRoot/customSourceRoot.ipr")
     val storage = loadProject(projectDir)
-    val module = assertOneElement(storage.entities(ModuleEntity::class.java).toList())
-    val sourceRoot = assertOneElement(module.sourceRoots.toList())
+    val module = assertThat(storage.entities(ModuleEntity::class.java).toList()).singleElement().actual()
+    val sourceRoot = assertThat(module.sourceRoots.toList()).singleElement().actual()
     assertEquals(SourceRootTypeId("erlang-include"), sourceRoot.rootTypeId)
     assertNull(sourceRoot.customSourceRootProperties)
   }
 
+  @Test
   fun `test load facets`() {
     val projectDir = PathManagerEx.findFileUnderCommunityHome("platform/workspace/jps/tests/testData/serialization/facets/facets.ipr")
     val storage = loadProject(projectDir)

@@ -10,8 +10,9 @@ import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.NamedEntity
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -23,32 +24,26 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
+@TestApplication
 class WorkspaceModelSubscriptionTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
-
-  @Test(timeout = 1_000)
+  @Test
+  @Timeout(value = 1, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `check subscribe`() = runBlocking {
     val firstStorageChannel = Channel<ImmutableEntityStorage>(1)
     val firstChange = Channel<VersionedStorageChange>(1)
 
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(project)
     val job = launch {
       workspaceModel.eventLog.take(2).collectIndexed { index, value ->
         if (index == 0) firstStorageChannel.send(value.storageAfter)
@@ -71,12 +66,13 @@ class WorkspaceModelSubscriptionTest {
     job.join()
   }
 
-  @Test(timeout = 10_000)
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `check first five updates are sequential`() = runBlocking {
     val firstStorageChannel = Channel<ImmutableEntityStorage>(1)
     val channelUpdates = Channel<VersionedStorageChange>(1)
 
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(project)
     val job = launch {
       workspaceModel.eventLog.take(6).collectIndexed { index, value ->
         if (index == 0) firstStorageChannel.send(value.storageAfter)
@@ -106,11 +102,12 @@ class WorkspaceModelSubscriptionTest {
     job.join()
   }
 
-  @Test(timeout = 10_000)
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `get first state without update`() = runBlocking {
     val channelUpdates = Channel<ImmutableEntityStorage>(1)
 
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(project)
     val job = launch {
       workspaceModel.eventLog.take(1).collectIndexed { index, value ->
         channelUpdates.send(value.storageAfter)
@@ -124,7 +121,8 @@ class WorkspaceModelSubscriptionTest {
     job.join()
   }
 
-  @Test(timeout = 10_000)
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `if one listener fails the other doesnt`() {
     var exception: IllegalStateException? = null
     var checksHappened: Unit? = null
@@ -133,7 +131,7 @@ class WorkspaceModelSubscriptionTest {
       val fireException = CompletableDeferred<Unit>()
       val stolenScopeOfSubscribe = CompletableDeferred<CoroutineScope>()
 
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
       val job = launch {
         try {
           workspaceModel.eventLog.collect {
@@ -177,14 +175,15 @@ class WorkspaceModelSubscriptionTest {
     assertNotNull(checksHappened)
   }
 
-  @Test(timeout = 10_000)
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `one listener gets updates even if another is freezed`() {
     runBlocking {
       val channelUpdates = Channel<ImmutableEntityStorage>(1)
       val awaitStarted = CompletableDeferred<Unit>()
       val awaitFinished = CompletableDeferred<Unit>()
 
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
       val job = launch {
         workspaceModel.eventLog.collectIndexed { index, _ ->
           awaitStarted.complete(Unit)

@@ -3,26 +3,28 @@ package com.intellij.workspaceModel.ide
 
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
-import org.junit.Assert
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Ignore
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
-@Ignore
+@Disabled
+@TestApplication
 class VirtualFileUrlManagerTest {
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project get() = projectFixture.get()
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    virtualFileManager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
   }
 
   @Test
@@ -41,17 +43,11 @@ class VirtualFileUrlManagerTest {
   private fun assertIsEqualOrParentOf(expectedResult: Boolean, parentString: String, childString: String) {
     val parent = virtualFileManager.storeAndGet(parentString)
     val child = virtualFileManager.storeAndGet(childString)
-    Assert.assertTrue("'$parent'.isEqualOrParentOf('$parent')", parent.isEqualOrParentOf(parent))
-    Assert.assertTrue("'$child'.isEqualOrParentOf('$child')", child.isEqualOrParentOf(child))
-    Assert.assertEquals(
-      "'$parent'.isEqualOrParentOf('$child') should be ${if (expectedResult) "true" else "false"}",
+    assertTrue(parent.isEqualOrParentOf(parent), "'$parent'.isEqualOrParentOf('$parent')")
+    assertTrue(child.isEqualOrParentOf(child), "'$child'.isEqualOrParentOf('$child')")
+    assertEquals(
       expectedResult,
-      parent.isEqualOrParentOf(child))
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+      parent.isEqualOrParentOf(child),
+      "'$parent'.isEqualOrParentOf('$child') should be ${if (expectedResult) "true" else "false"}")
   }
 }

@@ -8,18 +8,26 @@ import com.intellij.platform.workspace.jps.entities.sourceRoots
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.HeavyPlatformTestCase
-import org.junit.Before
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 
-class JpsIncorrectDataLoading : HeavyPlatformTestCase() {
+@TestApplication
+class JpsIncorrectDataLoading {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project get() = projectFixture.get()
 
   private lateinit var errorCollector: CollectingErrorReporter
 
-  @Before
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     errorCollector = CollectingErrorReporter()
   }
 

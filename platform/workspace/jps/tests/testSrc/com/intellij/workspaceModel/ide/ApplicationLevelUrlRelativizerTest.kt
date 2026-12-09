@@ -3,11 +3,9 @@ package com.intellij.workspaceModel.ide
 
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.platform.workspace.jps.serialization.impl.ApplicationLevelUrlRelativizer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.jps.model.serialization.PathMacroUtil
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -15,9 +13,9 @@ import java.io.File
 import java.util.stream.Stream
 import kotlin.test.assertEquals
 
+@TestApplication
 class ApplicationLevelUrlRelativizerTest {
 
-  val disposableRule = DisposableRule()
   private val urlRelativizer = ApplicationLevelUrlRelativizer(insideIdeProcess = true)
 
   @ParameterizedTest
@@ -37,10 +35,6 @@ class ApplicationLevelUrlRelativizerTest {
   }
 
   companion object {
-    @JvmField
-    @ClassRule
-    val applicationRule = ApplicationRule()
-
     @JvmStatic
     private fun `paths to test`(): Stream<Arguments> {
       val macros = PathMacroUtil.getGlobalSystemMacros()

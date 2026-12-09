@@ -1,6 +1,7 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.module.EmptyModuleType
 import com.intellij.openapi.module.ModuleManager
@@ -12,30 +13,23 @@ import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.roots.libraries.PersistentLibraryKind
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.entities.LibraryPropertiesEntity
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.xmlb.annotations.Attribute
 import com.intellij.workspaceModel.ide.legacyBridge.ModuleBridge
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 
+@TestApplication
 class LibraryPropertiesTest {
-  @Rule
-  @JvmField
-  var application = ApplicationRule()
+  private val tempDir by tempPathFixture()
 
-  @Rule
-  @JvmField
-  var temporaryDirectoryRule = TemporaryDirectory()
-
-  @Rule
-  @JvmField
-  var disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   private lateinit var project: Project
   private val antLibraryName = "ant-lib"
@@ -45,12 +39,12 @@ class LibraryPropertiesTest {
     override fun createDefaultProperties(): TestLibraryProperties = TestLibraryProperties(propertyData)
   }
 
-  @Before
+  @BeforeEach
   fun prepareProject() {
-    project = createEmptyTestProject(temporaryDirectoryRule, disposableRule)
+    project = createEmptyTestProject(tempDir, testDisposable)
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     PersistentLibraryKind.unregisterKind(libraryProperty)
   }

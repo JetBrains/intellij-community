@@ -18,12 +18,12 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import kotlin.test.assertEquals
@@ -33,19 +33,18 @@ internal val DEFAULT_SOURCE_ROOT_TYPE_ID = SourceRootTypeId("")
 @TestApplication
 class EntitiesOrphanageTest {
 
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
   private val virtualFileManager: VirtualFileUrlManager
-    get() = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    get() = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
 
   @ParameterizedTest
   @ValueSource(booleans = [true, false])
   fun `adding content root`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
+    val workspaceModel = project.serviceAsync<WorkspaceModel>()
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -74,14 +73,14 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val contentRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val contentRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single()
     assertEquals(url, contentRoots.url)
 
-    val orphanModules = EntitiesOrphanage.getInstance(projectModel.project).currentSnapshot.entities<ModuleEntity>().toList()
+    val orphanModules = EntitiesOrphanage.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
     assertEquals(0, orphanModules.size)
   }
 
@@ -89,7 +88,7 @@ class EntitiesOrphanageTest {
   @ValueSource(booleans = [true, false])
   fun `adding content root to existing one duplicate`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -102,7 +101,7 @@ class EntitiesOrphanageTest {
 
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), MySource))
             }
@@ -121,15 +120,15 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val contentRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val contentRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single()
     assertEquals(url, contentRoots.url)
 
     waitUntil {
-      val orphanModules = EntitiesOrphanage.getInstance(projectModel.project).currentSnapshot.entities<ModuleEntity>().toList()
+      val orphanModules = EntitiesOrphanage.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
       0 == orphanModules.size
     }
   }
@@ -139,7 +138,7 @@ class EntitiesOrphanageTest {
   fun `adding content root to existing one`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val url2 = virtualFileManager.storeAndGet("/1234")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -151,7 +150,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url2, emptyList(), MySource))
             }
@@ -170,22 +169,22 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val contentRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val contentRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots
     assertEquals(2, contentRoots.size)
 
-    val orphanModules = EntitiesOrphanage.getInstance(projectModel.project).currentSnapshot.entities<ModuleEntity>().toList()
+    val orphanModules = EntitiesOrphanage.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
     assertEquals(0, orphanModules.size)
   }
 
   @Test
   fun `adding content root to removed module`() = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
+    val workspaceModel = project.serviceAsync<WorkspaceModel>()
     backgroundWriteAction {
       entitiesOrphanage.update { builder ->
         builder addEntity ModuleEntity("MyName", emptyList(), OrphanageWorkerEntitySource) {
@@ -197,21 +196,21 @@ class EntitiesOrphanageTest {
         it addEntity ModuleEntity("MyName", emptyList(), MySource)
       }
 
-      WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+      WorkspaceModel.getInstance(project).updateProjectModel {
         val module = it.entities<ModuleEntity>().single()
         it.removeEntity(module)
       }
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
     val modules = workspaceModel.currentSnapshot
       .entities<ModuleEntity>()
     assertEquals(0, modules.toList().size)
 
-    val orphanModules = EntitiesOrphanage.getInstance(projectModel.project).currentSnapshot.entities<ModuleEntity>().toList()
+    val orphanModules = EntitiesOrphanage.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
     assertEquals(0, orphanModules.size)
   }
 
@@ -219,7 +218,7 @@ class EntitiesOrphanageTest {
   @ValueSource(booleans = [true, false])
   fun `do not add orphan content root`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -231,7 +230,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource)
           }
 
@@ -249,14 +248,14 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val roots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val roots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots
     assertEquals(0, roots.toList().size)
 
-    val orphanModules = EntitiesOrphanage.getInstance(projectModel.project).currentSnapshot.entities<ModuleEntity>().toList()
+    val orphanModules = EntitiesOrphanage.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
     assertEquals(1, orphanModules.size)
     assertEquals(1, orphanModules.single().contentRoots.size)
   }
@@ -265,7 +264,7 @@ class EntitiesOrphanageTest {
   @ValueSource(booleans = [true, false])
   fun `add content root to existing module`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -277,7 +276,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource)
           }
 
@@ -295,14 +294,14 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val contentRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val contentRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single()
     assertEquals(url, contentRoots.url)
 
-    val orphanModules = EntitiesOrphanage.getInstance(projectModel.project).currentSnapshot.entities<ModuleEntity>().toList()
+    val orphanModules = EntitiesOrphanage.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
     assertEquals(0, orphanModules.size)
   }
 
@@ -311,7 +310,7 @@ class EntitiesOrphanageTest {
   fun `add content root to existing module and module remain in orphanage`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val url2 = virtualFileManager.storeAndGet("/1233")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -326,7 +325,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource)
           }
         }
@@ -343,14 +342,14 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val contentRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val contentRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single()
     assertEquals(url, contentRoots.url)
 
-    val orphanModules = EntitiesOrphanage.getInstance(projectModel.project).currentSnapshot.entities<ModuleEntity>().toList()
+    val orphanModules = EntitiesOrphanage.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
     assertEquals(1, orphanModules.size)
     val remainedOrphanUrl = orphanModules.single().contentRoots.single().url
     assertEquals(url2, remainedOrphanUrl)
@@ -361,7 +360,7 @@ class EntitiesOrphanageTest {
   fun `adding source root`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val sourceUrl = virtualFileManager.storeAndGet("/123/source")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -375,7 +374,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), OrphanageWorkerEntitySource))
             }
@@ -394,10 +393,10 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val sourceRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val sourceRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single().sourceRoots.single()
     assertEquals(sourceUrl, sourceRoots.url)
 
@@ -410,7 +409,7 @@ class EntitiesOrphanageTest {
   fun `adding source root to existing one duplicate`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val sourceUrl = virtualFileManager.storeAndGet("/123/source")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -424,7 +423,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), MySource) {
                 this.sourceRoots = listOf(SourceRootEntity(sourceUrl, DEFAULT_SOURCE_ROOT_TYPE_ID, MySource))
@@ -445,10 +444,10 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val sourceRoot = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val sourceRoot = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single().sourceRoots.single()
     assertEquals(sourceUrl, sourceRoot.url)
 
@@ -462,7 +461,7 @@ class EntitiesOrphanageTest {
     val url = virtualFileManager.storeAndGet("/123")
     val sourceUrl1 = virtualFileManager.storeAndGet("/123/source1")
     val sourceUrl2 = virtualFileManager.storeAndGet("/123/source2")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -476,7 +475,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), OrphanageWorkerEntitySource) {
                 this.sourceRoots = listOf(SourceRootEntity(sourceUrl2, DEFAULT_SOURCE_ROOT_TYPE_ID, MySource))
@@ -497,10 +496,10 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val sourceRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val sourceRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single().sourceRoots
     assertEquals(2, sourceRoots.size)
 
@@ -513,7 +512,7 @@ class EntitiesOrphanageTest {
   fun `adding source root to removed module`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val sourceUrl = virtualFileManager.storeAndGet("/123/source1")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       entitiesOrphanage.update { builder ->
         builder addEntity ModuleEntity("MyName", emptyList(), OrphanageWorkerEntitySource) {
@@ -523,23 +522,23 @@ class EntitiesOrphanageTest {
         }
       }
 
-      WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+      WorkspaceModel.getInstance(project).updateProjectModel {
         it addEntity ModuleEntity("MyName", emptyList(), MySource) {
           this.contentRoots = listOf(ContentRootEntity(url, emptyList(), MySource))
         }
       }
 
-      WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+      WorkspaceModel.getInstance(project).updateProjectModel {
         val module = it.entities<ModuleEntity>().single()
         it.removeEntity(module)
       }
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val modules = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val modules = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>()
     assertEquals(0, modules.toList().size)
 
@@ -552,7 +551,7 @@ class EntitiesOrphanageTest {
   fun `adding exclude root`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val excludeUrl = virtualFileManager.storeAndGet("/123/source")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -566,7 +565,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), OrphanageWorkerEntitySource))
             }
@@ -585,10 +584,10 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val excludeUrls = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val excludeUrls = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single().excludedUrls.single()
     assertEquals(excludeUrl, excludeUrls.url)
 
@@ -601,7 +600,7 @@ class EntitiesOrphanageTest {
   fun `adding exclude root to existing one duplicate`(orphanBeforeUpdate: Boolean) = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val excludeUrl = virtualFileManager.storeAndGet("/123/source")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -615,7 +614,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), MySource) {
                 this.excludedUrls = listOf(ExcludeUrlEntity(excludeUrl, MySource))
@@ -636,10 +635,10 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val myExcludeUrl = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val myExcludeUrl = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single().excludedUrls.single()
     assertEquals(excludeUrl, myExcludeUrl.url)
 
@@ -653,7 +652,7 @@ class EntitiesOrphanageTest {
     val url = virtualFileManager.storeAndGet("/123")
     val excludeUrl1 = virtualFileManager.storeAndGet("/123/exclude1")
     val excludeUrl2 = virtualFileManager.storeAndGet("/123/exclude2")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -667,7 +666,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), OrphanageWorkerEntitySource) {
                 this.excludedUrls = listOf(ExcludeUrlEntity(excludeUrl2, MySource))
@@ -688,10 +687,10 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val excludedUrls = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val excludedUrls = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single().excludedUrls
     assertEquals(2, excludedUrls.size)
 
@@ -703,7 +702,7 @@ class EntitiesOrphanageTest {
   fun `adding exclude root to removed module`() = timeoutRunBlocking {
     val url = virtualFileManager.storeAndGet("/123")
     val excludeUrl = virtualFileManager.storeAndGet("/123/source1")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       entitiesOrphanage.update { builder ->
         builder addEntity ModuleEntity("MyName", emptyList(), OrphanageWorkerEntitySource) {
@@ -713,23 +712,23 @@ class EntitiesOrphanageTest {
         }
       }
 
-      WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+      WorkspaceModel.getInstance(project).updateProjectModel {
         it addEntity ModuleEntity("MyName", emptyList(), MySource) {
           this.contentRoots = listOf(ContentRootEntity(url, emptyList(), MySource))
         }
       }
 
-      WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+      WorkspaceModel.getInstance(project).updateProjectModel {
         val module = it.entities<ModuleEntity>().single()
         it.removeEntity(module)
       }
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val modules = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val modules = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>()
     assertEquals(0, modules.toList().size)
 
@@ -743,7 +742,7 @@ class EntitiesOrphanageTest {
     val url = virtualFileManager.storeAndGet("/123")
     val excludeUrl = virtualFileManager.storeAndGet("/123/source1")
     val sourceUrl = virtualFileManager.storeAndGet("/123/source2")
-    val entitiesOrphanage = EntitiesOrphanage.getInstance(projectModel.project)
+    val entitiesOrphanage = EntitiesOrphanage.getInstance(project)
     backgroundWriteAction {
       // List of operations as functions to support parametrized test. We call them in different order
       val operations = listOf(
@@ -758,7 +757,7 @@ class EntitiesOrphanageTest {
           }
         },
         {
-          WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+          WorkspaceModel.getInstance(project).updateProjectModel {
             it addEntity ModuleEntity("MyName", emptyList(), MySource) {
               this.contentRoots = listOf(ContentRootEntity(url, emptyList(), MySource))
             }
@@ -777,10 +776,10 @@ class EntitiesOrphanageTest {
     }
 
     withContext(Dispatchers.EDT) {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(projectModel.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
     }
 
-    val contentRoots = projectModel.project.serviceAsync<WorkspaceModel>().currentSnapshot
+    val contentRoots = project.serviceAsync<WorkspaceModel>().currentSnapshot
       .entities<ModuleEntity>().single().contentRoots.single()
     assertEquals(excludeUrl, contentRoots.excludedUrls.single().url)
     assertEquals(sourceUrl, contentRoots.sourceRoots.single().url)

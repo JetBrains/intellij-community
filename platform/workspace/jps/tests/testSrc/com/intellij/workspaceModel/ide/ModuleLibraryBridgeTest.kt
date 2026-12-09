@@ -1,6 +1,7 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
@@ -27,9 +28,9 @@ import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.testEntities.entities.AnotherSource
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.LibraryBridge
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.ProjectLibraryTableBridgeImpl.Companion.libraryMap
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.roots.ModuleRootComponentBridge
@@ -37,36 +38,29 @@ import com.intellij.workspaceModel.ide.legacyBridge.ModuleBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Ignore
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 import java.io.File
 
+@TestApplication
 class ModuleLibraryBridgeTest {
-  @Rule
-  @JvmField
-  var application = ApplicationRule()
+  private val tempDir by tempPathFixture()
 
-  @Rule
-  @JvmField
-  var temporaryDirectoryRule = TemporaryDirectory()
-
-  @Rule
-  @JvmField
-  var disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   private lateinit var project: Project
 
-  @Before
+  @BeforeEach
   fun prepareProject() {
-    project = createEmptyTestProject(temporaryDirectoryRule, disposableRule)
+    project = createEmptyTestProject(tempDir, testDisposable)
   }
 
   @Test
@@ -148,7 +142,7 @@ class ModuleLibraryBridgeTest {
     assertModuleLibraryDependency(moduleRootManager, antLibraryName)
   }
 
-  @Ignore("Unsupported yet")
+  @Disabled("Unsupported yet")
   @Test
   fun `test module library rename swapping in one transaction`() {
     val moduleName = "build"
@@ -520,8 +514,8 @@ class ModuleLibraryBridgeTest {
   private fun assertModuleLibraryBridgeIsAlive(libraryId: LibraryId) {
     val snapshot = WorkspaceModel.getInstance(project).currentSnapshot
     val libraryBridge = snapshot.resolve(libraryId)?.let { snapshot.libraryMap.getDataByEntity(it) } as LibraryBridge?
-    assertNotNull("the library entity must be mapped to a bridge", libraryBridge)
-    assertFalse("the bridge that the project model maps must not be disposed", libraryBridge!!.isDisposed)
+    assertNotNull(libraryBridge, "the library entity must be mapped to a bridge")
+    assertFalse(libraryBridge!!.isDisposed, "the bridge that the project model maps must not be disposed")
 
     val module = ModuleManager.getInstance(project).findModuleByName(libraryId.moduleId().name)
     assertNotNull(module)

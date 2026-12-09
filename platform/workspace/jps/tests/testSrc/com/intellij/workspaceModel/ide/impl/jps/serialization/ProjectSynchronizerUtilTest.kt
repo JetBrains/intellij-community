@@ -9,12 +9,14 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.ex.PathManagerEx
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.ExternalStorageConfigurationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.project.ex.ProjectManagerEx.Companion.getInstanceEx
+import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Disposer
@@ -37,12 +39,12 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.impl.serialization.EntityStorageSerializerImpl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.OpenProjectTaskBuilder
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.useProject
 import com.intellij.testFramework.utils.io.createFile
 import com.intellij.util.io.delete
@@ -58,14 +60,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.io.File
 import java.nio.file.Files
 import java.util.stream.Collectors
@@ -73,30 +73,27 @@ import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
+@TestApplication
 class ProjectSynchronizerUtilTest {
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
 
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  val tempDirectory = TempDirectory()
+  private val tempDir by vfsDeletedTempPathFixture()
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    WorkspaceModelCacheImpl.forceEnableCaching(disposableRule.disposable)
-    virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
-    registerFacetType(MockFacetType(), disposableRule.disposable)
-    registerFacetType(AnotherMockFacetType(), disposableRule.disposable)
+    WorkspaceModelCacheImpl.forceEnableCaching(testDisposable)
+    virtualFileManager = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
+    registerFacetType(MockFacetType(), testDisposable)
+    registerFacetType(AnotherMockFacetType(), testDisposable)
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     WorkspaceModelCacheImpl.testCacheFile = null
   }
@@ -214,7 +211,7 @@ class ProjectSynchronizerUtilTest {
     val testCacheFilesDir = projectFile("externalStorage")
     val (projectDir, _) = copyProjectFiles(testCacheFilesDir)
 
-    val externalStorageConfigurationManager = ExternalStorageConfigurationManager.getInstance(projectModel.project)
+    val externalStorageConfigurationManager = ExternalStorageConfigurationManager.getInstance(project)
     externalStorageConfigurationManager.isEnabled = true
     val originalBuilder = MutableEntityStorage.create()
     loadProject(toConfigLocation(projectDir.toPath(), virtualFileManager), originalBuilder, originalBuilder, virtualFileManager,
@@ -277,6 +274,8 @@ class ProjectSynchronizerUtilTest {
       }
     }
     finally {
+      val projectJdkTable = ProjectJdkTable.getInstance()
+      projectJdkTable.findJdk("1.6")?.let { sdk -> runWriteActionAndWait { projectJdkTable.removeJdk(sdk) } }
       if (oldText != null) {
         jdkTableFile.writeText(oldText)
       }
@@ -291,14 +290,14 @@ class ProjectSynchronizerUtilTest {
     val storage = projectData.storage
     val serializer = getSerializerForProjectData(projectData)
 
-    val cacheFile = tempDirectory.newFile("cache.data").toPath()
+    val cacheFile = tempDir.resolve("cache.data").createFile()
     WorkspaceModelCacheImpl.testCacheFile = cacheFile
     serializer.serializeCache(cacheFile, storage)
   }
 
   private suspend fun loadProject(projectDir: File): Project {
     val project = ProjectManagerEx.getInstanceEx().openProjectAsync(projectDir.toPath(), OpenProjectTaskBuilder().build())!!
-    Disposer.register(disposableRule.disposable, Disposable {
+    Disposer.register(testDisposable, Disposable {
       PlatformTestUtil.forceCloseProjectWithoutSaving(project)
     })
     ProjectSynchronizerUtil.getInstance(project).applyJpsModelToProjectModel()
@@ -326,10 +325,6 @@ class ProjectSynchronizerUtilTest {
   }
 
   companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-
     private val testProjectBase = "platform/workspace/jps/tests/testData/serialization/loadingFromCache"
     private val dirBasedProject = "$testProjectBase/directoryBased"
 

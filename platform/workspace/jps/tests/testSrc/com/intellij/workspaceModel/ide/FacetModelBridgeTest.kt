@@ -33,13 +33,17 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.toBuilder
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
+import com.intellij.project.stateStore
 import com.intellij.serviceContainer.AlreadyDisposedException
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
+import com.intellij.testFramework.addFacet
 import com.intellij.testFramework.common.waitUntil
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.removeModule
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelInitialTestContent
 import com.intellij.workspaceModel.ide.impl.legacyBridge.facet.FacetManagerBridge
@@ -48,41 +52,34 @@ import com.intellij.workspaceModel.ide.impl.legacyBridge.facet.FacetModelBridge.
 import com.intellij.workspaceModel.ide.impl.legacyBridge.facet.ModifiableFacetModelBridgeImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.ModuleManagerBridgeImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.findModule
-import junit.framework.AssertionFailedError
 import kotlinx.coroutines.runBlocking
-import org.hamcrest.CoreMatchers
-import org.hamcrest.MatcherAssert
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
+import java.nio.file.Path
 import kotlin.test.assertNotNull
+import kotlin.test.fail
 import kotlin.time.Duration.Companion.seconds
 
 internal val MOCK_FACET_TYPE_ID = FacetEntityTypeId("MockFacetId")
 
+@TestApplication
 class FacetModelBridgeTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val application = ApplicationRule()
-  }
+  private val projectFixture = projectFixture(vfsDeletedTempPathFixture(), openAfterCreation = true)
+  private val project by projectFixture
+  private val projectRootDir: Path
+    get() = project.stateStore.projectBasePath
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   private val virtualFileManager: VirtualFileUrlManager
-    get() = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    get() = WorkspaceModel.getInstance(project).getVirtualFileUrlManager()
 
   /**
    * The facets of a project loaded from the cache initialize in a coroutine that the project open does not await.
@@ -93,17 +90,17 @@ class FacetModelBridgeTest {
     }
   }
 
-  @Before
+  @BeforeEach
   fun registerFacetType() {
-    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(disposableRule.disposable) {}
-    registerFacetType(MockFacetType(), disposableRule.disposable)
-    registerFacetType(AnotherMockFacetType(), disposableRule.disposable)
+    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testDisposable) {}
+    registerFacetType(MockFacetType(), testDisposable)
+    registerFacetType(AnotherMockFacetType(), testDisposable)
   }
 
   @Test
   fun `test changed facet config saved correctly`() {
     val facetData = "mock"
-    val module = projectModel.createModule()
+    val module = project.createModule()
     val facet = MockFacet(module, facetData)
     val facetManager = FacetManager.getInstance(module)
     facetManager.createModifiableModel().let { modifiableModel ->
@@ -118,7 +115,7 @@ class FacetModelBridgeTest {
     assertNotNull(facetByType)
     assertEquals(facetData, facetByType.configuration.data)
 
-    val facetEntity = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.entities(FacetEntity::class.java).first()
+    val facetEntity = WorkspaceModel.getInstance(project).currentSnapshot.entities(FacetEntity::class.java).first()
     assertEquals(facetConfigXml, facetEntity.configurationXmlTag)
 
     facetManager.createModifiableModel().let { modifiableModel ->
@@ -134,14 +131,14 @@ class FacetModelBridgeTest {
 
   @Test
   fun `facet with caching is initialized when the registry key is off`() {
-    Registry.get("ide.workspace.model.facets.init.after.tracked.libraries").setValue(false, disposableRule.disposable)
+    Registry.get("ide.workspace.model.facets.init.after.tracked.libraries").setValue(false, testDisposable)
     checkFacetLoadedFromCacheIsInitialized()
   }
 
   private fun checkFacetLoadedFromCacheIsInitialized() {
     val builder = MutableEntityStorage.create()
 
-    val baseDir = projectModel.baseProjectDir.rootPath.resolve("test")
+    val baseDir = projectRootDir.resolve("test")
     val iprFile = baseDir.resolve("testProject.ipr")
     val configLocation = toConfigLocation(iprFile, virtualFileManager)
     val source = JpsProjectFileEntitySource.FileInDirectory(configLocation.baseDirectoryUrl, configLocation)
@@ -155,14 +152,14 @@ class FacetModelBridgeTest {
     }
 
     WorkspaceModelInitialTestContent.withInitialContent(builder.toSnapshot()) {
-      val project = PlatformTestUtil.loadAndOpenProject(iprFile, disposableRule.disposable)
-      Disposer.register(disposableRule.disposable, Disposable {
+      val project = PlatformTestUtil.loadAndOpenProject(iprFile, testDisposable)
+      Disposer.register(testDisposable, Disposable {
         PlatformTestUtil.forceCloseProjectWithoutSaving(project)
       })
 
-      val module = ModuleManager.getInstance(project).findModuleByName("test") ?: throw AssertionFailedError("Module wasn't loaded")
+      val module = ModuleManager.getInstance(project).findModuleByName("test") ?: fail("Module wasn't loaded")
       val facets = FacetManager.getInstance(module).allFacets
-      val facet = assertOneElement(facets) as MockFacet
+      val facet = assertThat(facets).singleElement().actual() as MockFacet
       assertEquals("MyFacet", facet.name)
       assertEquals("foo", facet.configuration.data)
       waitForFacetInitialization { facet.isInitialized }
@@ -173,7 +170,7 @@ class FacetModelBridgeTest {
   fun `facet config immutable collections deserialization`() {
     val builder = MutableEntityStorage.create()
 
-    val baseDir = projectModel.baseProjectDir.rootPath.resolve("test")
+    val baseDir = projectRootDir.resolve("test")
     val iprFile = baseDir.resolve("testProject.ipr")
     val configLocation = toConfigLocation(iprFile, virtualFileManager)
     val source = JpsProjectFileEntitySource.FileInDirectory(configLocation.baseDirectoryUrl, configLocation)
@@ -194,14 +191,14 @@ class FacetModelBridgeTest {
     }
 
     WorkspaceModelInitialTestContent.withInitialContent(builder.toSnapshot()) {
-      val project = PlatformTestUtil.loadAndOpenProject(iprFile, disposableRule.disposable)
-      Disposer.register(disposableRule.disposable, Disposable {
+      val project = PlatformTestUtil.loadAndOpenProject(iprFile, testDisposable)
+      Disposer.register(testDisposable, Disposable {
         PlatformTestUtil.forceCloseProjectWithoutSaving(project)
       })
 
-      val module = ModuleManager.getInstance(project).findModuleByName("test") ?: throw AssertionFailedError("Module wasn't loaded")
+      val module = ModuleManager.getInstance(project).findModuleByName("test") ?: fail("Module wasn't loaded")
       val facets = FacetManager.getInstance(module).allFacets
-      val facet = assertOneElement(facets) as AnotherMockFacet
+      val facet = assertThat(facets).singleElement().actual() as AnotherMockFacet
       assertEquals("AnotherMockFacet", facet.name)
       val configProperties = facet.configuration.myProperties
       assertEquals("Android", configProperties.firstElement[0])
@@ -212,28 +209,28 @@ class FacetModelBridgeTest {
 
   @Test
   fun `find facet`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
     val type = MockFacetType.getInstance()
     val data = "My facet configuration"
 
     val configuration = MockFacetConfiguration(data)
-    val facet = projectModel.addFacet(module, type, configuration)
+    val facet = module.addFacet(type, configuration)
 
-    val storage = projectModel.project.workspaceModel.currentSnapshot
+    val storage = project.workspaceModel.currentSnapshot
     val facetEntity = storage.findFacetEntity(facet)
     assertNotNull(facetEntity, "No facet entry found")
     Assertions.assertEquals(module, facetEntity.module.findModule(storage), "Wrong module")
-    MatcherAssert.assertThat("Wrong configuration", facetEntity.configurationXmlTag, CoreMatchers.containsString(data))
+    assertThat(facetEntity.configurationXmlTag).describedAs("Wrong configuration").contains(data)
     Assertions.assertEquals(facet, storage.findFacet(facetEntity), "Failed to find facet by entity")
   }
 
   @Test
   fun `update facet configuration via entity`() {
-    val module = projectModel.createModule()
-    val facet = projectModel.addFacet(module, MockFacetType.getInstance(), MockFacetConfiguration("foo"))
+    val module = project.createModule()
+    val facet = module.addFacet(MockFacetType.getInstance(), MockFacetConfiguration("foo"))
     assertEquals("foo", facet.configuration.data)
     runWriteActionAndWait {
-      WorkspaceModel.getInstance(projectModel.project).updateProjectModel { builder ->
+      WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val facetEntity = builder.entities(FacetEntity::class.java).single()
         builder.modifyFacetEntity(facetEntity) {
           configurationXmlTag = """<configuration data="bar" />"""
@@ -245,21 +242,21 @@ class FacetModelBridgeTest {
 
   @Test
   fun `getting facets of a removed module`() {
-    val module = projectModel.createModule()
-    projectModel.addFacet(module, MockFacetType.getInstance(), MockFacetConfiguration("foo"))
+    val module = project.createModule()
+    module.addFacet(MockFacetType.getInstance(), MockFacetConfiguration("foo"))
     // The facet manager is obtained while the module is still alive, as a client may keep such a reference
     val facetManager = FacetManager.getInstance(module)
-    assertOneElement(facetManager.allFacets)
+    assertThat(facetManager.allFacets).hasSize(1)
 
     // Clients like FacetEventsPublisher query facets from `moduleRemoved`, which is fired before the module is disposed
     val facetsInListener = mutableListOf<Int>()
-    projectModel.project.messageBus.connect(disposableRule.disposable).subscribe(ModuleListener.TOPIC, object : ModuleListener {
+    project.messageBus.connect(testDisposable).subscribe(ModuleListener.TOPIC, object : ModuleListener {
       override fun moduleRemoved(project: Project, module: Module) {
         facetsInListener.add(FacetManager.getInstance(module).allFacets.size)
       }
     })
 
-    projectModel.removeModule(module)
+    project.removeModule(module)
 
     // ModuleBridgeCleaner pins the storage of a removed module to the snapshot taken before the removal, so the module entity is still
     // resolvable and facets remain available to the listener instead of AlreadyDisposedException being thrown from
@@ -274,25 +271,25 @@ class FacetModelBridgeTest {
 
   @Test
   fun `getting module facets after module rename`() {
-    val module = projectModel.createModule()
-    val facet = projectModel.addFacet(module, MockFacetType.getInstance(), MockFacetConfiguration("foo"))
+    val module = project.createModule()
+    val facet = module.addFacet(MockFacetType.getInstance(), MockFacetConfiguration("foo"))
 
-    val diff = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.toBuilder()
-    val modifiableModuleModel = (ModuleManager.getInstance(projectModel.project) as ModuleManagerBridgeImpl).getModifiableModel(diff)
+    val diff = WorkspaceModel.getInstance(project).currentSnapshot.toBuilder()
+    val modifiableModuleModel = (ModuleManager.getInstance(project) as ModuleManagerBridgeImpl).getModifiableModel(diff)
     val modifiableFacetModel = (FacetManager.getInstance(module) as FacetManagerBridge).createModifiableModel(diff)
 
-    var existingFacet = assertOneElement(modifiableFacetModel.allFacets)
+    var existingFacet = assertThat(modifiableFacetModel.allFacets).singleElement().actual()
     assertEquals(facet.name, existingFacet.name)
     modifiableModuleModel.renameModule(module, "newModuleName")
-    existingFacet = assertOneElement(modifiableFacetModel.allFacets)
+    existingFacet = assertThat(modifiableFacetModel.allFacets).singleElement().actual()
     assertEquals(facet.name, existingFacet.name)
   }
 
   @Test
   fun `initialize internal facet`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
     runWriteActionAndWait {
-      WorkspaceModel.getInstance(projectModel.project).updateProjectModel { builder ->
+      WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val moduleEntity = builder.entities<ModuleEntity>().first()
         builder.modifyModuleEntity(moduleEntity) module@{
           builder addEntity FacetEntity("myName", MOCK_FACET_TYPE_ID, moduleEntity.entitySource) {

@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide.impl.jps.serialization
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.application.runWriteAction
@@ -19,55 +20,47 @@ import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.jps.entities.SdkEntity
 import com.intellij.platform.workspace.jps.entities.SdkRoot
 import com.intellij.platform.workspace.jps.entities.SdkRootTypeId
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.GlobalLibraryTableBridgeImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.LegacyCustomLibraryEntitySource
 import com.intellij.workspaceModel.ide.legacyBridge.findLibraryBridge
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
+@TestApplication
 class JpsGlobalEntitiesSyncTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
+  @TempDir
+  lateinit var tempDir: Path
 
-  @Rule
-  @JvmField
-  val temporaryFolder = TemporaryFolder()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
-
-  @Before
+  @BeforeEach
   fun ensureAnnotationAndJavadocOrderRootTypes() {
-    ensureAnnotationAndJavadocOrderRootTypes(disposableRule.disposable)
+    ensureAnnotationAndJavadocOrderRootTypes(testDisposable)
   }
 
   @Test
   fun `test project and global storage sdk sync`() {
-    copyAndLoadGlobalEntities(originalFile = "sdk/loading", expectedFile = "sdk/sync", testDir = temporaryFolder.newFolder(),
-                              parentDisposable = disposableRule.disposable, ) { _, entitySource ->
+    copyAndLoadGlobalEntities(originalFile = "sdk/loading", expectedFile = "sdk/sync", testDir = Files.createTempDirectory(tempDir, "").toFile(),
+                              parentDisposable = testDisposable, ) { _, entitySource ->
       val sdkInfos = mutableListOf(SdkTestInfo("corretto-20", "Amazon Corretto version 20.0.2", "JavaSDK"),
                             SdkTestInfo("jbr-17", "java version \"17.0.7\"", "JavaSDK"))
       val sdkEntities = GlobalWorkspaceModel.getInstance(LocalEelMachine).currentSnapshot.entities(SdkEntity::class.java).toList()
-      UsefulTestCase.assertSameElements(sdkInfos, sdkEntities.map { SdkTestInfo(it.name, it.version!!, it.type) })
+      assertThat(sdkInfos).containsExactlyInAnyOrderElementsOf(sdkEntities.map { SdkTestInfo(it.name, it.version!!, it.type) })
 
       val loadedProjects = listOf(loadProject(), loadProject())
       // Check that global storage is the same after projects load
@@ -125,20 +118,20 @@ class JpsGlobalEntitiesSyncTest {
 
   private fun checkSdkInStorages(sdkInfos: List<SdkTestInfo>, loadedProjects: List<Project>) {
     val sdkBridges = ProjectJdkTable.getInstance().allJdks
-    UsefulTestCase.assertSameElements(sdkBridges.map { SdkTestInfo(it.name, it.versionString!!, it.sdkType.name) }, sdkInfos)
+    assertThat(sdkBridges.map { SdkTestInfo(it.name, it.versionString!!, it.sdkType.name) }).containsExactlyInAnyOrderElementsOf(sdkInfos)
 
     val globalWorkspaceModel = GlobalWorkspaceModel.getInstance(LocalEelMachine)
     val globalVirtualFileUrlManager = globalWorkspaceModel.getVirtualFileUrlManager()
 
     val sdkEntities = globalWorkspaceModel.currentSnapshot.entities(SdkEntity::class.java).toList()
-    UsefulTestCase.assertSameElements(sdkInfos, sdkEntities.map { SdkTestInfo(it.name, it.version!!, it.type) })
+    assertThat(sdkInfos).containsExactlyInAnyOrderElementsOf(sdkEntities.map { SdkTestInfo(it.name, it.version!!, it.type) })
 
     loadedProjects.forEach { loadedProject ->
       val projectWorkspaceModel = WorkspaceModel.getInstance(loadedProject)
       val projectVirtualFileUrlManager = projectWorkspaceModel.getVirtualFileUrlManager()
       projectWorkspaceModel as WorkspaceModelImpl
       val projectSdkEntities = projectWorkspaceModel.currentSnapshot.entities(SdkEntity::class.java).toList()
-      UsefulTestCase.assertSameElements(sdkInfos, projectSdkEntities.map { SdkTestInfo(it.name, it.version!!, it.type) })
+      assertThat(sdkInfos).containsExactlyInAnyOrderElementsOf(projectSdkEntities.map { SdkTestInfo(it.name, it.version!!, it.type) })
 
       // Check VirtualFileUrls are from different managers but same url
       projectSdkEntities.forEach libsLoop@{ projectSdk ->
@@ -155,13 +148,13 @@ class JpsGlobalEntitiesSyncTest {
 
   @Test
   fun `test project and global storage library sync`() {
-    copyAndLoadGlobalEntities(originalFile = "libraries/loading", expectedFile = "libraries/sync", testDir = temporaryFolder.newFolder(),
-                              parentDisposable = disposableRule.disposable) { entitySource, _ ->
+    copyAndLoadGlobalEntities(originalFile = "libraries/loading", expectedFile = "libraries/sync", testDir = Files.createTempDirectory(tempDir, "").toFile(),
+                              parentDisposable = testDisposable) { entitySource, _ ->
       val projectLibrariesNames = mutableListOf("spring", "junit", "kotlin")
       val globalLibrariesNames = mutableListOf("aws.s3", "org.maven.common", "com.google.plugin", "org.microsoft")
 
       val globalLibraryEntities = GlobalWorkspaceModel.getInstance(LocalEelMachine).currentSnapshot.entities(LibraryEntity::class.java).toList()
-      UsefulTestCase.assertSameElements(globalLibrariesNames, globalLibraryEntities.map { it.name })
+      assertThat(globalLibrariesNames).containsExactlyInAnyOrderElementsOf(globalLibraryEntities.map { it.name })
 
       val loadedProjects = listOf(loadProject(), loadProject())
       // Check that global storage is the same after projects load
@@ -215,20 +208,20 @@ class JpsGlobalEntitiesSyncTest {
     val libraryTable = LibraryTablesRegistrar.getInstance().libraryTable
     libraryTable as GlobalLibraryTableBridgeImpl
     val libraryBridges = libraryTable.libraries
-    UsefulTestCase.assertSameElements(globalLibrariesNames, libraryBridges.map { it.name })
+    assertThat(globalLibrariesNames).containsExactlyInAnyOrderElementsOf(libraryBridges.map { it.name })
 
     val globalWorkspaceModel = GlobalWorkspaceModel.getInstance(LocalEelMachine)
     val globalVirtualFileUrlManager = globalWorkspaceModel.getVirtualFileUrlManager()
 
     val globalLibraryEntities = globalWorkspaceModel.currentSnapshot.entities(LibraryEntity::class.java).associateBy { it.name }
-    UsefulTestCase.assertSameElements(globalLibrariesNames, globalLibraryEntities.keys)
+    assertThat(globalLibrariesNames).containsExactlyInAnyOrderElementsOf(globalLibraryEntities.keys)
 
     loadedProjects.forEach { loadedProject ->
       val projectWorkspaceModel = WorkspaceModel.getInstance(loadedProject)
       val projectVirtualFileUrlManager = projectWorkspaceModel.getVirtualFileUrlManager()
       projectWorkspaceModel as WorkspaceModelImpl
       val projectLibraryEntities = projectWorkspaceModel.currentSnapshot.entities(LibraryEntity::class.java).toList()
-      UsefulTestCase.assertSameElements(projectLibrariesNames + globalLibrariesNames, projectLibraryEntities.map { it.name })
+      assertThat(projectLibrariesNames + globalLibrariesNames).containsExactlyInAnyOrderElementsOf(projectLibraryEntities.map { it.name })
 
       // Check VirtualFileUrls are from different managers but same url
       projectLibraryEntities.forEach libsLoop@{ projectLibrary ->
@@ -277,8 +270,8 @@ class JpsGlobalEntitiesSyncTest {
 
   @Test
   fun `test global state to apply to a project follows the global entities`() {
-    val testDir = temporaryFolder.newFolder()
-    copyAndLoadGlobalEntities(testDir = testDir, parentDisposable = disposableRule.disposable) { libraryEntitySource, _ ->
+    val testDir = Files.createTempDirectory(tempDir, "").toFile()
+    copyAndLoadGlobalEntities(testDir = testDir, parentDisposable = testDisposable) { libraryEntitySource, _ ->
       val globalWorkspaceModel = GlobalWorkspaceModel.getInstance(LocalEelMachine)
       val projectWorkspaceModel = WorkspaceModel.getInstance(loadProject())
       // neither the global model nor the project has a global library or SDK
@@ -312,7 +305,7 @@ class JpsGlobalEntitiesSyncTest {
 
   @Test
   fun `test a stale global library in a project requires synchronization`() {
-    copyAndLoadGlobalEntities(testDir = temporaryFolder.newFolder(), parentDisposable = disposableRule.disposable) { libraryEntitySource, _ ->
+    copyAndLoadGlobalEntities(testDir = Files.createTempDirectory(tempDir, "").toFile(), parentDisposable = testDisposable) { libraryEntitySource, _ ->
       val globalWorkspaceModel = GlobalWorkspaceModel.getInstance(LocalEelMachine)
       val project = loadProject()
       val projectWorkspaceModel = WorkspaceModel.getInstance(project) as WorkspaceModelImpl
@@ -339,11 +332,11 @@ class JpsGlobalEntitiesSyncTest {
   }
 
   private fun loadProject(): Project {
-    val tmpFolder = temporaryFolder.newFolder()
+    val tmpFolder = Files.createTempDirectory(tempDir, "").toFile()
     val projectDir = File(PathManagerEx.getCommunityHomePath(),
                           "platform/workspace/jps/tests/testData/serialization/moduleTestProperties")
     FileUtil.copyDir(projectDir, tmpFolder)
-    return PlatformTestUtil.loadAndOpenProject(tmpFolder.toPath(), disposableRule.disposable)
+    return PlatformTestUtil.loadAndOpenProject(tmpFolder.toPath(), testDisposable)
   }
 
   data class SdkTestInfo(val name: String, val version: String, val type: String)

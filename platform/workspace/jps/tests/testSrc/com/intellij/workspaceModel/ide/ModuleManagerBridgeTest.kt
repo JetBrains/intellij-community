@@ -4,35 +4,33 @@ package com.intellij.workspaceModel.ide
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.removeModule
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class ModuleManagerBridgeTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  private val project get() = projectFixture.get()
 
   @Test
   fun `remove module with module library`() {
-    val module = projectModel.createModule()
-    projectModel.addModuleLevelLibrary(module, "foo")
+    val module = project.createModule()
+    module.addModuleLevelLibrary("foo")
     assertThat(storage.entities(ModuleEntity::class.java).toList()).hasSize(1)
     assertThat(storage.entities(LibraryEntity::class.java).toList()).hasSize(1)
-    projectModel.removeModule(module)
+    project.removeModule(module)
     assertThat(storage.entities(ModuleEntity::class.java).toList()).isEmpty()
     assertThat(storage.entities(LibraryEntity::class.java).toList()).isEmpty()
   }
 
   private val storage
-    get() = WorkspaceModel.getInstance(projectModel.project).currentSnapshot
+    get() = WorkspaceModel.getInstance(project).currentSnapshot
 }
