@@ -4089,9 +4089,16 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     return myVerticalScrollBar;
   }
 
+  /**
+   * Returns the width of the sticky lines panel in pixels.
+   * The panel covers the gutter, the viewport, and the blank area of {@link JBScrollPane#setExtraViewportRightInset}.
+   * It ends at the left edge of a component between the viewport and the vertical scroll bar, such as the minimap.
+   */
   @ApiStatus.Internal
   public int getStickyLinesPanelWidth() {
-    return myPanel.getWidth(); //- myVerticalScrollBar.getWidth();
+    var viewport = myScrollPane.getViewport();
+    var viewportRight = myScrollPane.getX() + viewport.getX() + viewport.getWidth();
+    return viewportRight + myScrollPane.getExtraViewportRightInset();
   }
 
   @MouseSelectionState

@@ -18,11 +18,14 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.DocumentUtil;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.BorderFactory;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
@@ -41,6 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public final class StickyLinesTest {
   @SuppressWarnings("deprecation")
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private static final int EDITOR_WIDTH = 800;
+  private static final int EDITOR_HEIGHT = 600;
+  private static final int STRIP_WIDTH = 120;
 
   private final TestFixture<EditorModelFixture> editorFixture = editorModelFixture(codeInsightModuleFixture(projectFixture));
 
@@ -467,6 +473,68 @@ public final class StickyLinesTest {
     });
   }
 
+  @Test
+  public void testPanelWidthCoversOverlappingScrollBar() {
+    myFixture.runTest(() -> {
+      initText("""
+                 line0
+                 """);
+      var editorImpl = (EditorImpl)editor;
+      var scrollPane = (JBScrollPane)editorImpl.getScrollPane();
+      scrollPane.setViewportBorder(null);
+      scrollPane.setOverlappingScrollBar(true);
+      layoutEditor();
+      var scrollPaneRight = scrollPane.getWidth() - scrollPane.getInsets().right;
+      assertEquals(
+        scrollPaneRight,
+        editorImpl.getStickyLinesPanelWidth(),
+        "the panel is expected to reach the right edge of the scroll pane under an overlapping scroll bar"
+      );
+    });
+  }
+
+  @Test
+  public void testPanelWidthEndsAtViewportBorderStrip() {
+    myFixture.runTest(() -> {
+      initText("""
+                 line0
+                 """);
+      var editorImpl = (EditorImpl)editor;
+      var scrollPane = editorImpl.getScrollPane();
+      scrollPane.setViewportBorder(null);
+      layoutEditor();
+      var widthWithoutStrip = editorImpl.getStickyLinesPanelWidth();
+      scrollPane.setViewportBorder(BorderFactory.createEmptyBorder(0, 0, 0, STRIP_WIDTH));
+      layoutEditor();
+      assertEquals(
+        widthWithoutStrip - STRIP_WIDTH,
+        editorImpl.getStickyLinesPanelWidth(),
+        "the panel is expected to end where the strip of the viewport border starts"
+      );
+    });
+  }
+
+  @Test
+  public void testPanelWidthCoversExtraViewportRightInset() {
+    myFixture.runTest(() -> {
+      initText("""
+                 line0
+                 """);
+      var editorImpl = (EditorImpl)editor;
+      var scrollPane = (JBScrollPane)editorImpl.getScrollPane();
+      scrollPane.setViewportBorder(null);
+      layoutEditor();
+      var widthWithoutInset = editorImpl.getStickyLinesPanelWidth();
+      scrollPane.setExtraViewportRightInset(STRIP_WIDTH);
+      layoutEditor();
+      assertEquals(
+        widthWithoutInset,
+        editorImpl.getStickyLinesPanelWidth(),
+        "the panel is expected to cover the extra right inset of the viewport"
+      );
+    });
+  }
+
   private @NotNull StickyLine addStickyLine(int primaryLine) {
     return addStickyLine(primaryLine, primaryLine + 1);
   }
@@ -508,5 +576,11 @@ public final class StickyLinesTest {
 
   private void insertString(int offset, String str) {
     WriteAction.run(() -> document.insertString(offset, str));
+  }
+
+  private void layoutEditor() {
+    var component = editor.getComponent();
+    component.setSize(EDITOR_WIDTH, EDITOR_HEIGHT);
+    UIUtil.layoutRecursively(component);
   }
 }
