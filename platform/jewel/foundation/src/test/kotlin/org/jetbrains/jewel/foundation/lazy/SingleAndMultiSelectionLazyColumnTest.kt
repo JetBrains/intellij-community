@@ -34,42 +34,44 @@ internal class SingleAndMultiSelectionLazyColumnTest {
     private val items = listOf("A", "B", "C", "D")
 
     @Test
-    fun `SingleSelectionLazyColumn keeps one selected key and emits single index`(): Unit = runComposeUiTest {
-        lateinit var state: SingleSelectionLazyListState
-        val callbackInvocations = mutableListOf<List<Int>>()
+    fun `SingleSelectionLazyColumn keeps one selected key and emits single index`() {
+        runComposeUiTest {
+            lateinit var state: SingleSelectionLazyListState
+            val callbackInvocations = mutableListOf<List<Int>>()
 
-        setContent {
-            state = rememberSingleSelectionLazyListState(initialSelectedKey = "A")
-            Box(modifier = Modifier.requiredHeight(300.dp)) {
-                SingleSelectionLazyColumn(
-                    modifier = Modifier.testTag("list"),
-                    state = state,
-                    onSelectedIndexesChange = { callbackInvocations += it },
-                ) {
-                    items(items.size, key = { items[it] }) { index ->
-                        BasicText(items[index], modifier = Modifier.testTag(items[index]))
+            setContent {
+                state = rememberSingleSelectionLazyListState(initialSelectedKey = "A")
+                Box(modifier = Modifier.requiredHeight(300.dp)) {
+                    SingleSelectionLazyColumn(
+                        modifier = Modifier.testTag("list"),
+                        state = state,
+                        onSelectedIndexesChange = { callbackInvocations += it },
+                    ) {
+                        items(items.size, key = { items[it] }) { index ->
+                            BasicText(items[index], modifier = Modifier.testTag(items[index]))
+                        }
                     }
                 }
             }
+
+            awaitIdle()
+            assertEquals(setOf("A"), state.selectedKeys)
+            assertTrue(callbackInvocations.isEmpty())
+
+            onNodeWithTag("C", useUnmergedTree = true).performClick()
+            awaitIdle()
+            assertEquals(setOf("C"), state.selectedKeys)
+            assertEquals(listOf(listOf(2)), callbackInvocations)
+
+            onNodeWithTag("B", useUnmergedTree = true).performClick()
+            awaitIdle()
+            assertEquals(setOf("B"), state.selectedKeys)
+            assertEquals(listOf(listOf(2), listOf(1)), callbackInvocations)
         }
-
-        awaitIdle()
-        assertEquals(setOf("A"), state.selectedKeys)
-        assertTrue(callbackInvocations.isEmpty())
-
-        onNodeWithTag("C", useUnmergedTree = true).performClick()
-        awaitIdle()
-        assertEquals(setOf("C"), state.selectedKeys)
-        assertEquals(listOf(listOf(2)), callbackInvocations)
-
-        onNodeWithTag("B", useUnmergedTree = true).performClick()
-        awaitIdle()
-        assertEquals(setOf("B"), state.selectedKeys)
-        assertEquals(listOf(listOf(2), listOf(1)), callbackInvocations)
     }
 
     @Test
-    fun `MultiSelectionLazyColumn extends selection with shift arrow and emits updated indices`(): Unit =
+    fun `MultiSelectionLazyColumn extends selection with shift arrow and emits updated indices`() {
         runComposeUiTest {
             lateinit var state: MultiSelectionLazyListState
             val callbackInvocations = mutableListOf<List<Int>>()
@@ -103,9 +105,10 @@ internal class SingleAndMultiSelectionLazyColumnTest {
             assertEquals(setOf("B", "C"), state.selectedKeys)
             assertEquals(listOf(listOf(1), listOf(1, 2)), callbackInvocations)
         }
+    }
 
     @Test
-    fun `MultiSelectionLazyColumn keeps non-contiguous picks and adds next item on shift down`(): Unit =
+    fun `MultiSelectionLazyColumn keeps non-contiguous picks and adds next item on shift down`() {
         runComposeUiTest {
             val localItems = listOf("1", "2", "3", "4", "5")
             lateinit var state: MultiSelectionLazyListState
@@ -143,25 +146,28 @@ internal class SingleAndMultiSelectionLazyColumnTest {
             assertEquals(setOf("1", "3", "4"), state.selectedKeys)
             assertEquals(listOf(listOf(0, 2, 3)), callbackInvocations)
         }
-
-    @Test
-    fun `MultiSelectionLazyColumn cmd right-click on unselected row replaces selection`(): Unit = runComposeUiTest {
-        setContent { MultiSelectionColumnTest() }
-
-        onNodeWithText("item 1").performMouseInput { click() }.assertIsSelected()
-
-        onNodeWithText("item 3").performMultiModalInput {
-            key { keyDown(Key.MetaLeft) }
-            mouse { rightClick() }
-            key { keyUp(Key.MetaLeft) }
-        }
-
-        onNodeWithText("item 1").assertIsNotSelected()
-        onNodeWithText("item 3").assertIsSelected()
     }
 
     @Test
-    fun `MultiSelectionLazyColumn cmd right-click on a selected row keeps the multi-selection`(): Unit =
+    fun `MultiSelectionLazyColumn cmd right-click on unselected row replaces selection`() {
+        runComposeUiTest {
+            setContent { MultiSelectionColumnTest() }
+
+            onNodeWithText("item 1").performMouseInput { click() }.assertIsSelected()
+
+            onNodeWithText("item 3").performMultiModalInput {
+                key { keyDown(Key.MetaLeft) }
+                mouse { rightClick() }
+                key { keyUp(Key.MetaLeft) }
+            }
+
+            onNodeWithText("item 1").assertIsNotSelected()
+            onNodeWithText("item 3").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `MultiSelectionLazyColumn cmd right-click on a selected row keeps the multi-selection`() {
         runComposeUiTest {
             setContent { MultiSelectionColumnTest() }
 
@@ -184,9 +190,10 @@ internal class SingleAndMultiSelectionLazyColumnTest {
             onNodeWithText("item 1").assertIsSelected()
             onNodeWithText("item 2").assertIsSelected()
         }
+    }
 
     @Test
-    fun `MultiSelectionLazyColumn shift right-click on another item should not select a range of items`(): Unit =
+    fun `MultiSelectionLazyColumn shift right-click on another item should not select a range of items`() {
         runComposeUiTest {
             setContent { MultiSelectionColumnTest() }
 
@@ -202,40 +209,45 @@ internal class SingleAndMultiSelectionLazyColumnTest {
             onNodeWithText("item 2").assertIsNotSelected()
             onNodeWithText("item 3").assertIsSelected()
         }
-
-    @Test
-    fun `MultiSelectionLazyColumn right-click on selected item should keep it selected`(): Unit = runComposeUiTest {
-        setContent { MultiSelectionColumnTest() }
-
-        onNodeWithText("item 1").performMouseInput { click() }
-
-        this@runComposeUiTest.onNodeWithText("item 2") // adds item 2 to the selection
-            .performMultiModalInput {
-                key { keyDown(Key.MetaLeft) }
-                mouse { click() }
-                key { keyUp(Key.MetaLeft) }
-            }
-
-        onNodeWithText("item 1").performMouseInput { rightClick() }
-
-        onNodeWithText("item 1").assertIsSelected()
-        onNodeWithText("item 2").assertIsSelected()
     }
 
     @Test
-    fun `MultiSelectionLazyColumn right-clicking an unselected item makes it selected`(): Unit = runComposeUiTest {
-        setContent { MultiSelectionColumnTest() }
+    fun `MultiSelectionLazyColumn right-click on selected item should keep it selected`() {
+        runComposeUiTest {
+            setContent { MultiSelectionColumnTest() }
 
-        onNodeWithText("item 1").performMouseInput { click() }
+            onNodeWithText("item 1").performMouseInput { click() }
 
-        onNodeWithText("item 3").performMouseInput { rightClick() }
+            this@runComposeUiTest.onNodeWithText("item 2") // adds item 2 to the selection
+                .performMultiModalInput {
+                    key { keyDown(Key.MetaLeft) }
+                    mouse { click() }
+                    key { keyUp(Key.MetaLeft) }
+                }
 
-        onNodeWithText("item 1").assertIsNotSelected()
-        onNodeWithText("item 3").assertIsSelected()
+            onNodeWithText("item 1").performMouseInput { rightClick() }
+
+            onNodeWithText("item 1").assertIsSelected()
+            onNodeWithText("item 2").assertIsSelected()
+        }
     }
 
     @Test
-    fun `MultiSelectionLazyColumn cmd left-click unselected item should add item to selection`(): Unit =
+    fun `MultiSelectionLazyColumn right-clicking an unselected item makes it selected`() {
+        runComposeUiTest {
+            setContent { MultiSelectionColumnTest() }
+
+            onNodeWithText("item 1").performMouseInput { click() }
+
+            onNodeWithText("item 3").performMouseInput { rightClick() }
+
+            onNodeWithText("item 1").assertIsNotSelected()
+            onNodeWithText("item 3").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `MultiSelectionLazyColumn cmd left-click unselected item should add item to selection`() {
         runComposeUiTest {
             setContent { MultiSelectionColumnTest() }
 
@@ -250,6 +262,7 @@ internal class SingleAndMultiSelectionLazyColumnTest {
             onNodeWithText("item 1").assertIsSelected()
             onNodeWithText("item 3").assertIsSelected()
         }
+    }
 
     @Composable
     private fun MultiSelectionColumnTest() {

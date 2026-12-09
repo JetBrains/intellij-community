@@ -15,30 +15,39 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalJewelApi::class, ExperimentalTestApi::class)
 class SpeedSearchAreaDismissRequestTest {
     @Test
-    fun `suppresses outside dismissal when dismiss on lose focus is disabled`(): Unit = runComposeUiTest {
-        val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = false)
+    fun `suppresses outside dismissal when dismiss on lose focus is disabled`() {
+        runComposeUiTest {
+            val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = false)
 
-        assertTrue(renderer.properties.isNotEmpty(), "The popup was never rendered")
-        assertFalse(renderer.properties.last().dismissOnClickOutside, "Outside dismissal should be suppressed")
+            assertTrue(renderer.properties.isNotEmpty(), "The popup was never rendered")
+            assertFalse(renderer.properties.last().dismissOnClickOutside, "Outside dismissal should be suppressed")
+        }
     }
 
     @Test
-    fun `allows outside dismissal when dismiss on lose focus is enabled`(): Unit = runComposeUiTest {
-        val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = true)
+    fun `allows outside dismissal when dismiss on lose focus is enabled`() {
+        runComposeUiTest {
+            val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = true)
 
-        assertTrue(renderer.properties.last().dismissOnClickOutside, "Outside dismissal should be allowed")
+            assertTrue(renderer.properties.last().dismissOnClickOutside, "Outside dismissal should be allowed")
+        }
     }
 
     @Test
-    fun `keeps escape enabled regardless of dismiss on lose focus`(): Unit = runComposeUiTest {
-        for (dismissOnLoseFocus in listOf(false, true)) {
-            val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = dismissOnLoseFocus)
+    fun `keeps escape enabled regardless of dismiss on lose focus`() {
+        runComposeUiTest {
+            for (dismissOnLoseFocus in listOf(false, true)) {
+                val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = dismissOnLoseFocus)
 
-            assertTrue(
-                renderer.properties.last().dismissOnBackPress,
-                "Escape must always hide the search input, whatever the outside-dismissal policy is",
-            )
-            assertTrue(renderer.dismissRequests.last() != null, "Speed search must always be able to hide its input")
+                assertTrue(
+                    renderer.properties.last().dismissOnBackPress,
+                    "Escape must always hide the search input, whatever the outside-dismissal policy is",
+                )
+                assertTrue(
+                    renderer.dismissRequests.last() != null,
+                    "Speed search must always be able to hide its input",
+                )
+            }
         }
     }
 

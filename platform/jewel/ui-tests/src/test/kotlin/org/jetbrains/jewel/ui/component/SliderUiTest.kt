@@ -39,116 +39,132 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class SliderUiTest {
     @Test
-    fun `tall thumb centers the track vertically on the thumb`(): Unit = runComposeUiTest {
-        val thumbSize = DpSize(14.dp, 24.dp)
-        setSliderForPixelCheck(value = 0f, thumbSize = thumbSize)
+    fun `tall thumb centers the track vertically on the thumb`() {
+        runComposeUiTest {
+            val thumbSize = DpSize(14.dp, 24.dp)
+            setSliderForPixelCheck(value = 0f, thumbSize = thumbSize)
 
-        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
-        val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
-        val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
+            val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
+            val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
+            val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
 
-        assertEquals(12.5f, thumbCenterY)
-        assertEquals(thumbCenterY, trackCenterY)
-    }
-
-    @Test
-    fun `wide thumb centers the track vertically on the thumb`(): Unit = runComposeUiTest {
-        val thumbSize = DpSize(24.dp, 14.dp)
-        setSliderForPixelCheck(value = 0f, thumbSize = thumbSize)
-
-        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
-        val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
-        val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
-
-        assertEquals(7.5f, thumbCenterY)
-        assertEquals(thumbCenterY, trackCenterY)
-    }
-
-    @Test
-    fun `filled track centers vertically on a non-square thumb`(): Unit = runComposeUiTest {
-        val thumbSize = DpSize(14.dp, 24.dp)
-        setSliderForPixelCheck(value = 1f, thumbSize = thumbSize)
-
-        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val thumbX = pixels.width - ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
-        val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
-        val filledTrackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_FILLED_COLOR)
-
-        assertEquals(12.5f, thumbCenterY)
-        assertEquals(thumbCenterY, filledTrackCenterY)
-    }
-
-    @Test
-    fun `tall thumb centers the track vertically at 2x density`(): Unit = runComposeUiTest {
-        val density = 2f
-        val thumbSize = DpSize(14.dp, 24.dp)
-        setSliderForPixelCheck(value = 0f, thumbSize = thumbSize, density = density)
-
-        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * density).roundToInt()
-        val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
-        val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
-
-        assertEquals(25.5f, thumbCenterY)
-        assertEquals(thumbCenterY, trackCenterY)
-    }
-
-    @Test
-    fun `wide thumb expands slider past container narrower than doubled thumb width`(): Unit = runComposeUiTest {
-        val style = testSliderStyle(thumbSize = DpSize(60.dp, 14.dp))
-        setContent {
-            IntUiTheme { Box(Modifier.width(110.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
+            assertEquals(12.5f, thumbCenterY)
+            assertEquals(thumbCenterY, trackCenterY)
         }
-
-        val bounds =
-            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-                .getUnclippedBoundsInRoot()
-        assertEquals(120.dp, bounds.width)
-        assertEquals(16.dp, bounds.height)
     }
 
     @Test
-    fun `tall thumb does not expand slider past container wider than doubled thumb width`(): Unit = runComposeUiTest {
-        val style = testSliderStyle(thumbSize = DpSize(14.dp, 60.dp))
-        setContent {
-            IntUiTheme { Box(Modifier.width(110.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
-        }
+    fun `wide thumb centers the track vertically on the thumb`() {
+        runComposeUiTest {
+            val thumbSize = DpSize(24.dp, 14.dp)
+            setSliderForPixelCheck(value = 0f, thumbSize = thumbSize)
 
-        val bounds =
-            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-                .getUnclippedBoundsInRoot()
-        assertEquals(110.dp, bounds.width)
-        assertEquals(62.dp, bounds.height)
+            val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
+            val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
+            val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
+
+            assertEquals(7.5f, thumbCenterY)
+            assertEquals(thumbCenterY, trackCenterY)
+        }
     }
 
     @Test
-    fun `narrow container enforces doubled tall thumb width as minimum width`(): Unit = runComposeUiTest {
-        val style = testSliderStyle(thumbSize = DpSize(14.dp, 24.dp))
-        setContent {
-            IntUiTheme { Box(Modifier.width(10.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
-        }
+    fun `filled track centers vertically on a non-square thumb`() {
+        runComposeUiTest {
+            val thumbSize = DpSize(14.dp, 24.dp)
+            setSliderForPixelCheck(value = 1f, thumbSize = thumbSize)
 
-        val width =
-            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-                .getUnclippedBoundsInRoot()
-                .width
-        assertEquals(28.dp, width)
+            val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val thumbX = pixels.width - ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
+            val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
+            val filledTrackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_FILLED_COLOR)
+
+            assertEquals(12.5f, thumbCenterY)
+            assertEquals(thumbCenterY, filledTrackCenterY)
+        }
     }
 
     @Test
-    fun `narrow container enforces doubled wide thumb width as minimum width`(): Unit = runComposeUiTest {
-        val style = testSliderStyle(thumbSize = DpSize(24.dp, 14.dp))
-        setContent {
-            IntUiTheme { Box(Modifier.width(10.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
-        }
+    fun `tall thumb centers the track vertically at 2x density`() {
+        runComposeUiTest {
+            val density = 2f
+            val thumbSize = DpSize(14.dp, 24.dp)
+            setSliderForPixelCheck(value = 0f, thumbSize = thumbSize, density = density)
 
-        val width =
-            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-                .getUnclippedBoundsInRoot()
-                .width
-        assertEquals(48.dp, width)
+            val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * density).roundToInt()
+            val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
+            val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
+
+            assertEquals(25.5f, thumbCenterY)
+            assertEquals(thumbCenterY, trackCenterY)
+        }
+    }
+
+    @Test
+    fun `wide thumb expands slider past container narrower than doubled thumb width`() {
+        runComposeUiTest {
+            val style = testSliderStyle(thumbSize = DpSize(60.dp, 14.dp))
+            setContent {
+                IntUiTheme { Box(Modifier.width(110.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
+            }
+
+            val bounds =
+                this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                    .getUnclippedBoundsInRoot()
+            assertEquals(120.dp, bounds.width)
+            assertEquals(16.dp, bounds.height)
+        }
+    }
+
+    @Test
+    fun `tall thumb does not expand slider past container wider than doubled thumb width`() {
+        runComposeUiTest {
+            val style = testSliderStyle(thumbSize = DpSize(14.dp, 60.dp))
+            setContent {
+                IntUiTheme { Box(Modifier.width(110.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
+            }
+
+            val bounds =
+                this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                    .getUnclippedBoundsInRoot()
+            assertEquals(110.dp, bounds.width)
+            assertEquals(62.dp, bounds.height)
+        }
+    }
+
+    @Test
+    fun `narrow container enforces doubled tall thumb width as minimum width`() {
+        runComposeUiTest {
+            val style = testSliderStyle(thumbSize = DpSize(14.dp, 24.dp))
+            setContent {
+                IntUiTheme { Box(Modifier.width(10.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
+            }
+
+            val width =
+                this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                    .getUnclippedBoundsInRoot()
+                    .width
+            assertEquals(28.dp, width)
+        }
+    }
+
+    @Test
+    fun `narrow container enforces doubled wide thumb width as minimum width`() {
+        runComposeUiTest {
+            val style = testSliderStyle(thumbSize = DpSize(24.dp, 14.dp))
+            setContent {
+                IntUiTheme { Box(Modifier.width(10.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
+            }
+
+            val width =
+                this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                    .getUnclippedBoundsInRoot()
+                    .width
+            assertEquals(48.dp, width)
+        }
     }
 
     private fun ComposeUiTest.setSliderForPixelCheck(value: Float, thumbSize: DpSize, density: Float = 1f) {

@@ -46,27 +46,29 @@ internal class SelectableLazyColumnSelectionModeNoneTest {
     }
 
     @Test
-    fun `clicking an item in SelectionMode None mode does not produce any selection`(): Unit = runComposeUiTest {
-        lateinit var state: SelectableLazyListState
-        setContent {
-            state = rememberSelectableLazyListState()
-            NoSelectionSelectableLazyColumn(state) {
-                items(items.size, key = { items[it] }) { index ->
-                    val tag = "Item ${items[index]}"
-                    BasicText(tag, modifier = Modifier.testTag(tag))
+    fun `clicking an item in SelectionMode None mode does not produce any selection`() {
+        runComposeUiTest {
+            lateinit var state: SelectableLazyListState
+            setContent {
+                state = rememberSelectableLazyListState()
+                NoSelectionSelectableLazyColumn(state) {
+                    items(items.size, key = { items[it] }) { index ->
+                        val tag = "Item ${items[index]}"
+                        BasicText(tag, modifier = Modifier.testTag(tag))
+                    }
                 }
             }
+            awaitIdle()
+
+            onNodeWithTag("Item 3", useUnmergedTree = true).performClick()
+            awaitIdle()
+
+            assertEquals(emptySet<Any>(), state.selectedKeys)
         }
-        awaitIdle()
-
-        onNodeWithTag("Item 3", useUnmergedTree = true).performClick()
-        awaitIdle()
-
-        assertEquals(emptySet<Any>(), state.selectedKeys)
     }
 
     @Test
-    fun `clicking an item in SelectionMode None mode does not trigger onSelectedIndexesChange`(): Unit =
+    fun `clicking an item in SelectionMode None mode does not trigger onSelectedIndexesChange`() {
         runComposeUiTest {
             val callbackInvocations = mutableListOf<List<Int>>()
             setContent {
@@ -85,35 +87,40 @@ internal class SelectableLazyColumnSelectionModeNoneTest {
 
             assertEquals(emptyList<List<Int>>(), callbackInvocations)
         }
-
-    @Test
-    fun `focusing the list in SelectionMode None mode does not auto-select the first item`(): Unit = runComposeUiTest {
-        lateinit var state: SelectableLazyListState
-        setContent {
-            state = rememberSelectableLazyListState()
-            NoSelectionSelectableLazyColumn(state) {
-                items(items.size, key = { items[it] }) { index ->
-                    val tag = "Item ${items[index]}"
-                    BasicText(tag, modifier = Modifier.testTag(tag))
-                }
-            }
-        }
-        awaitIdle()
-
-        assertEquals(emptySet<Any>(), state.selectedKeys)
     }
 
     @Test
-    fun `right-click doesn't select in None mode`(): Unit = runComposeUiTest {
-        setContent {
-            NoSelectionSelectableLazyColumn(rememberSelectableLazyListState()) {
-                items(items.size, key = { items[it] }) { index ->
-                    val tag = "Item ${items[index]}"
-                    BasicText(tag, modifier = Modifier.testTag(tag))
+    fun `focusing the list in SelectionMode None mode does not auto-select the first item`() {
+        runComposeUiTest {
+            lateinit var state: SelectableLazyListState
+            setContent {
+                state = rememberSelectableLazyListState()
+                NoSelectionSelectableLazyColumn(state) {
+                    items(items.size, key = { items[it] }) { index ->
+                        val tag = "Item ${items[index]}"
+                        BasicText(tag, modifier = Modifier.testTag(tag))
+                    }
                 }
             }
-        }
+            awaitIdle()
 
-        onNodeWithText("Item 0").performMouseInput { rightClick() }.assertIsNotSelected()
+            assertEquals(emptySet<Any>(), state.selectedKeys)
+        }
+    }
+
+    @Test
+    fun `right-click doesn't select in None mode`() {
+        runComposeUiTest {
+            setContent {
+                NoSelectionSelectableLazyColumn(rememberSelectableLazyListState()) {
+                    items(items.size, key = { items[it] }) { index ->
+                        val tag = "Item ${items[index]}"
+                        BasicText(tag, modifier = Modifier.testTag(tag))
+                    }
+                }
+            }
+
+            onNodeWithText("Item 0").performMouseInput { rightClick() }.assertIsNotSelected()
+        }
     }
 }

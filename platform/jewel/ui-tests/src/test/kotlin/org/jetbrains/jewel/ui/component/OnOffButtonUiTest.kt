@@ -38,133 +38,162 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class OnOffButtonUiTest {
     @Test
-    fun `should have switch role`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+    fun `should have switch role`() {
+        runComposeUiTest {
+            setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
 
-        onNodeWithTag(TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-    }
-
-    @Test
-    fun `checked button should report on state`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
-
-        onNodeWithTag(TAG).assertIsOn()
-    }
-
-    @Test
-    fun `unchecked button should report off state`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
-
-        onNodeWithTag(TAG).assertIsOff()
-    }
-
-    @Test
-    fun `clicking unchecked button should request checked`(): Unit = runComposeUiTest {
-        var requested: Boolean? = null
-        setContent {
-            IntUiTheme { OnOffButton(checked = false, onCheckedChange = { requested = it }, modifier = tagged) }
+            onNodeWithTag(TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
         }
-
-        onNodeWithTag(TAG).performClick()
-        waitForIdle()
-
-        assertEquals(true, requested)
     }
 
     @Test
-    fun `clicking checked button should request unchecked`(): Unit = runComposeUiTest {
-        var requested: Boolean? = null
-        setContent {
-            IntUiTheme { OnOffButton(checked = true, onCheckedChange = { requested = it }, modifier = tagged) }
+    fun `checked button should report on state`() {
+        runComposeUiTest {
+            setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
+
+            onNodeWithTag(TAG).assertIsOn()
         }
-
-        onNodeWithTag(TAG).performClick()
-        waitForIdle()
-
-        assertEquals(false, requested)
     }
 
     @Test
-    fun `hoisted state should follow clicks`(): Unit = runComposeUiTest {
-        var checked by mutableStateOf(false)
-        setContent {
-            IntUiTheme { OnOffButton(checked = checked, onCheckedChange = { checked = it }, modifier = tagged) }
+    fun `unchecked button should report off state`() {
+        runComposeUiTest {
+            setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+
+            onNodeWithTag(TAG).assertIsOff()
         }
-
-        onNodeWithTag(TAG).performClick()
-        waitForIdle()
-        assertTrue(checked)
-        onNodeWithTag(TAG).assertIsOn()
-
-        onNodeWithTag(TAG).performClick()
-        waitForIdle()
-        assertFalse(checked)
-        onNodeWithTag(TAG).assertIsOff()
     }
 
     @Test
-    fun `enabled button should be enabled`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
-
-        onNodeWithTag(TAG).assertIsEnabled()
-    }
-
-    @Test
-    fun `disabled button should not be enabled`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged, enabled = false) }
-        }
-
-        onNodeWithTag(TAG).assertIsNotEnabled()
-    }
-
-    @Test
-    fun `clicking disabled button should not call onCheckedChange`(): Unit = runComposeUiTest {
-        var requested: Boolean? = null
-        setContent {
-            IntUiTheme {
-                OnOffButton(checked = false, onCheckedChange = { requested = it }, modifier = tagged, enabled = false)
+    fun `clicking unchecked button should request checked`() {
+        runComposeUiTest {
+            var requested: Boolean? = null
+            setContent {
+                IntUiTheme { OnOffButton(checked = false, onCheckedChange = { requested = it }, modifier = tagged) }
             }
+
+            onNodeWithTag(TAG).performClick()
+            waitForIdle()
+
+            assertEquals(true, requested)
         }
-
-        onNodeWithTag(TAG).performClick()
-        waitForIdle()
-
-        assertNull(requested)
     }
 
     @Test
-    fun `default size should include room for the focus ring`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+    fun `clicking checked button should request unchecked`() {
+        runComposeUiTest {
+            var requested: Boolean? = null
+            setContent {
+                IntUiTheme { OnOffButton(checked = true, onCheckedChange = { requested = it }, modifier = tagged) }
+            }
 
-        // The size of the IJP toggle*.svg images, which include the focus ring area
-        onNodeWithTag(TAG).assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
+            onNodeWithTag(TAG).performClick()
+            waitForIdle()
+
+            assertEquals(false, requested)
+        }
     }
 
     @Test
-    fun `gaining focus should not change size`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
+    fun `hoisted state should follow clicks`() {
+        runComposeUiTest {
+            var checked by mutableStateOf(false)
+            setContent {
+                IntUiTheme { OnOffButton(checked = checked, onCheckedChange = { checked = it }, modifier = tagged) }
+            }
 
-        onNodeWithTag(TAG).requestFocus()
-        waitForIdle()
+            onNodeWithTag(TAG).performClick()
+            waitForIdle()
+            assertTrue(checked)
+            onNodeWithTag(TAG).assertIsOn()
 
-        onNodeWithTag(TAG).assertIsFocused().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
+            onNodeWithTag(TAG).performClick()
+            waitForIdle()
+            assertFalse(checked)
+            onNodeWithTag(TAG).assertIsOff()
+        }
     }
 
     @Test
-    fun `size should follow custom metrics`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val style =
-                    OnOffButtonStyle(
-                        metrics = OnOffButtonMetrics(size = DpSize(48.dp, 33.dp)),
-                        icons = JewelTheme.onOffButtonStyle.icons,
+    fun `enabled button should be enabled`() {
+        runComposeUiTest {
+            setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+
+            onNodeWithTag(TAG).assertIsEnabled()
+        }
+    }
+
+    @Test
+    fun `disabled button should not be enabled`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged, enabled = false) }
+            }
+
+            onNodeWithTag(TAG).assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun `clicking disabled button should not call onCheckedChange`() {
+        runComposeUiTest {
+            var requested: Boolean? = null
+            setContent {
+                IntUiTheme {
+                    OnOffButton(
+                        checked = false,
+                        onCheckedChange = { requested = it },
+                        modifier = tagged,
+                        enabled = false,
                     )
-                OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged, style = style)
+                }
             }
-        }
 
-        onNodeWithTag(TAG).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(33.dp)
+            onNodeWithTag(TAG).performClick()
+            waitForIdle()
+
+            assertNull(requested)
+        }
+    }
+
+    @Test
+    fun `default size should include room for the focus ring`() {
+        runComposeUiTest {
+            setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+
+            // The size of the IJP toggle*.svg images, which include the focus ring area
+            onNodeWithTag(TAG).assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
+        }
+    }
+
+    @Test
+    fun `gaining focus should not change size`() {
+        runComposeUiTest {
+            setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
+
+            onNodeWithTag(TAG).requestFocus()
+            waitForIdle()
+
+            onNodeWithTag(TAG).assertIsFocused().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
+        }
+    }
+
+    @Test
+    fun `size should follow custom metrics`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val style =
+                        OnOffButtonStyle(
+                            metrics = OnOffButtonMetrics(size = DpSize(48.dp, 33.dp)),
+                            icons = JewelTheme.onOffButtonStyle.icons,
+                        )
+                    OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged, style = style)
+                }
+            }
+
+            onNodeWithTag(TAG).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(33.dp)
+        }
     }
 
     @Test

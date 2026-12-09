@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.ui.popup.ComponentPopupBuilder
@@ -50,7 +49,7 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Pair as IjPair
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.ui.ScreenUtil
 import com.intellij.ui.scale.JBUIScale
@@ -106,7 +105,7 @@ import org.junit.jupiter.api.Test
 @TestApplication
 @OptIn(ExperimentalTestApi::class)
 public class JBPopupRendererTest {
-    @TestDisposable private lateinit var disposable: Disposable
+    private val disposable by disposableFixture()
 
     @Test
     public fun `overrides every InputMode-aware Popup overload`() {
@@ -150,70 +149,72 @@ public class JBPopupRendererTest {
     }
 
     @Test
-    public fun `popup is shown at measured screen coordinates and size on initial show`(): Unit = runComposeUiTest {
-        val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
-        val showEvents = installFakePopupFactory(owner)
-        val noOpDismiss: ((InputMode) -> Unit)? = null
-        val disposableEffectRuns = AtomicInteger(0)
-        val disposableEffectDisposals = AtomicInteger(0)
-        val launchedEffectRuns = AtomicInteger(0)
-        var showPopup by mutableStateOf(true)
+    public fun `popup is shown at measured screen coordinates and size on initial show`() {
+        runComposeUiTest {
+            val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
+            val showEvents = installFakePopupFactory(owner)
+            val noOpDismiss: ((InputMode) -> Unit)? = null
+            val disposableEffectRuns = AtomicInteger(0)
+            val disposableEffectDisposals = AtomicInteger(0)
+            val launchedEffectRuns = AtomicInteger(0)
+            var showPopup by mutableStateOf(true)
 
-        setContent {
-            CompositionLocalProvider(
-                LocalComponent provides owner,
-                LocalDensity provides Density(JBUIScale.sysScale(owner)),
-            ) {
-                Box(modifier = Modifier.size(400.dp, 300.dp)) {
-                    Box(modifier = Modifier.offset(50.dp, 60.dp).size(100.dp, 40.dp)) {
-                        if (showPopup) {
-                            JBPopupRenderer.Popup(
-                                popupPositionProvider = BottomLeftPopupPositionProvider,
-                                properties = PopupProperties(),
-                                onDismissRequest = noOpDismiss,
-                                onPreviewKeyEvent = null,
-                                onKeyEvent = null,
-                                cornerSize = ZeroCornerSize,
-                            ) {
-                                DisposableEffect(Unit) {
-                                    disposableEffectRuns.incrementAndGet()
-                                    onDispose { disposableEffectDisposals.incrementAndGet() }
+            setContent {
+                CompositionLocalProvider(
+                    LocalComponent provides owner,
+                    LocalDensity provides Density(JBUIScale.sysScale(owner)),
+                ) {
+                    Box(modifier = Modifier.size(400.dp, 300.dp)) {
+                        Box(modifier = Modifier.offset(50.dp, 60.dp).size(100.dp, 40.dp)) {
+                            if (showPopup) {
+                                JBPopupRenderer.Popup(
+                                    popupPositionProvider = BottomLeftPopupPositionProvider,
+                                    properties = PopupProperties(),
+                                    onDismissRequest = noOpDismiss,
+                                    onPreviewKeyEvent = null,
+                                    onKeyEvent = null,
+                                    cornerSize = ZeroCornerSize,
+                                ) {
+                                    DisposableEffect(Unit) {
+                                        disposableEffectRuns.incrementAndGet()
+                                        onDispose { disposableEffectDisposals.incrementAndGet() }
+                                    }
+                                    LaunchedEffect(Unit) { launchedEffectRuns.incrementAndGet() }
+
+                                    Box(modifier = Modifier.size(160.dp, 90.dp))
                                 }
-                                LaunchedEffect(Unit) { launchedEffectRuns.incrementAndGet() }
-
-                                Box(modifier = Modifier.size(160.dp, 90.dp))
                             }
                         }
                     }
                 }
             }
+
+            waitForIdle()
+
+            assertTrue(showEvents.isNotEmpty(), "Expected popup.showInScreenCoordinates to be called")
+            val (initialShowPoint, initialShowSize) = showEvents.first()
+            assertEquals(
+                Point(350, 300),
+                initialShowPoint,
+                "Popup must be shown directly at its computed screen coordinates, not (0, 0)",
+            )
+            assertEquals(
+                Dimension(160, 90),
+                initialShowSize,
+                "Popup must have its measured content size before initial show, not 1x1",
+            )
+            assertEquals(1, disposableEffectRuns.get(), "DisposableEffect in popup content must run only once")
+            assertEquals(1, launchedEffectRuns.get(), "LaunchedEffect in popup content must run only once")
+            assertEquals(0, disposableEffectDisposals.get(), "DisposableEffect must not dispose while popup is open")
+
+            showPopup = false
+            waitForIdle()
+            assertEquals(1, disposableEffectDisposals.get(), "DisposableEffect must dispose once when popup closes")
         }
-
-        waitForIdle()
-
-        assertTrue(showEvents.isNotEmpty(), "Expected popup.showInScreenCoordinates to be called")
-        val (initialShowPoint, initialShowSize) = showEvents.first()
-        assertEquals(
-            Point(350, 300),
-            initialShowPoint,
-            "Popup must be shown directly at its computed screen coordinates, not (0, 0)",
-        )
-        assertEquals(
-            Dimension(160, 90),
-            initialShowSize,
-            "Popup must have its measured content size before initial show, not 1x1",
-        )
-        assertEquals(1, disposableEffectRuns.get(), "DisposableEffect in popup content must run only once")
-        assertEquals(1, launchedEffectRuns.get(), "LaunchedEffect in popup content must run only once")
-        assertEquals(0, disposableEffectDisposals.get(), "DisposableEffect must not dispose while popup is open")
-
-        showPopup = false
-        waitForIdle()
-        assertEquals(1, disposableEffectDisposals.get(), "DisposableEffect must dispose once when popup closes")
     }
 
     @Test
-    public fun `popup inside intrinsic size parent with scrollbar does not fail intrinsic measurement`(): Unit =
+    public fun `popup inside intrinsic size parent with scrollbar does not fail intrinsic measurement`() {
         runComposeUiTest {
             val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
             val showEvents = installFakePopupFactory(owner)
@@ -253,6 +254,7 @@ public class JBPopupRendererTest {
             assertEquals(Point(300, 232), initialShowPoint)
             assertEquals(Dimension(180, 110), initialShowSize)
         }
+    }
 
     @Test
     public fun `ComposePanel attached to displayable invisible window measures content on preferredSize`() {
@@ -288,65 +290,70 @@ public class JBPopupRendererTest {
     }
 
     @Test
-    public fun `modified escape does not dismiss popup or claim dismiss request`(): Unit = runComposeUiTest {
-        val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
-        val capture = installFakePopupFactoryCapture(owner)
-        val dismissals = mutableListOf<InputMode>()
-        val recordDismiss: (InputMode) -> Unit = { dismissals += it }
+    public fun `modified escape does not dismiss popup or claim dismiss request`() {
+        runComposeUiTest {
+            val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
+            val capture = installFakePopupFactoryCapture(owner)
+            val dismissals = mutableListOf<InputMode>()
+            val recordDismiss: (InputMode) -> Unit = { dismissals += it }
 
-        setContent {
-            CompositionLocalProvider(LocalComponent provides owner) {
-                Box(modifier = Modifier.size(120.dp, 32.dp)) {
-                    JBPopupRenderer.Popup(
-                        popupPositionProvider = BottomLeftPopupPositionProvider,
-                        properties = PopupProperties(focusable = true, dismissOnBackPress = true),
-                        onDismissRequest = recordDismiss,
-                        onPreviewKeyEvent = null,
-                        onKeyEvent = null,
-                        cornerSize = ZeroCornerSize,
-                    ) {
-                        Box(modifier = Modifier.size(100.dp, 60.dp))
+            setContent {
+                CompositionLocalProvider(LocalComponent provides owner) {
+                    Box(modifier = Modifier.size(120.dp, 32.dp)) {
+                        JBPopupRenderer.Popup(
+                            popupPositionProvider = BottomLeftPopupPositionProvider,
+                            properties = PopupProperties(focusable = true, dismissOnBackPress = true),
+                            onDismissRequest = recordDismiss,
+                            onPreviewKeyEvent = null,
+                            onKeyEvent = null,
+                            cornerSize = ZeroCornerSize,
+                        ) {
+                            Box(modifier = Modifier.size(100.dp, 60.dp))
+                        }
                     }
                 }
             }
-        }
 
-        waitForIdle()
-        val keyEventHandler = checkNotNull(capture.keyEventHandler) { "Expected keyEventHandler to be registered" }
+            waitForIdle()
+            val keyEventHandler = checkNotNull(capture.keyEventHandler) { "Expected keyEventHandler to be registered" }
 
-        for (modifierMask in
-            listOf(
-                AWTKeyEvent.SHIFT_DOWN_MASK,
-                AWTKeyEvent.CTRL_DOWN_MASK,
-                AWTKeyEvent.ALT_DOWN_MASK,
-                AWTKeyEvent.META_DOWN_MASK,
-            )) {
-            val modifiedEscape =
-                AWTKeyEvent(
-                    owner,
-                    AWTKeyEvent.KEY_PRESSED,
-                    0L,
-                    modifierMask,
-                    AWTKeyEvent.VK_ESCAPE,
-                    AWTKeyEvent.CHAR_UNDEFINED,
+            for (modifierMask in
+                listOf(
+                    AWTKeyEvent.SHIFT_DOWN_MASK,
+                    AWTKeyEvent.CTRL_DOWN_MASK,
+                    AWTKeyEvent.ALT_DOWN_MASK,
+                    AWTKeyEvent.META_DOWN_MASK,
+                )) {
+                val modifiedEscape =
+                    AWTKeyEvent(
+                        owner,
+                        AWTKeyEvent.KEY_PRESSED,
+                        0L,
+                        modifierMask,
+                        AWTKeyEvent.VK_ESCAPE,
+                        AWTKeyEvent.CHAR_UNDEFINED,
+                    )
+                assertFalse(
+                    keyEventHandler.`fun`(modifiedEscape),
+                    "Modified Escape ($modifierMask) must not be claimed as a dismiss request",
                 )
-            assertFalse(
-                keyEventHandler.`fun`(modifiedEscape),
-                "Modified Escape ($modifierMask) must not be claimed as a dismiss request",
-            )
-        }
-        waitForIdle()
-        assertTrue(dismissals.isEmpty(), "Modified Escape must not dismiss the popup")
+            }
+            waitForIdle()
+            assertTrue(dismissals.isEmpty(), "Modified Escape must not dismiss the popup")
 
-        val unmodifiedEscape =
-            AWTKeyEvent(owner, AWTKeyEvent.KEY_PRESSED, 0L, 0, AWTKeyEvent.VK_ESCAPE, AWTKeyEvent.CHAR_UNDEFINED)
-        assertTrue(keyEventHandler.`fun`(unmodifiedEscape), "Unmodified Escape must be claimed by a focusable popup")
-        waitForIdle()
-        assertEquals(listOf(InputMode.Keyboard), dismissals)
+            val unmodifiedEscape =
+                AWTKeyEvent(owner, AWTKeyEvent.KEY_PRESSED, 0L, 0, AWTKeyEvent.VK_ESCAPE, AWTKeyEvent.CHAR_UNDEFINED)
+            assertTrue(
+                keyEventHandler.`fun`(unmodifiedEscape),
+                "Unmodified Escape must be claimed by a focusable popup",
+            )
+            waitForIdle()
+            assertEquals(listOf(InputMode.Keyboard), dismissals)
+        }
     }
 
     @Test
-    public fun `key event handler routes keys to popup target between preview and bubble callbacks`(): Unit =
+    public fun `key event handler routes keys to popup target between preview and bubble callbacks`() {
         runComposeUiTest {
             val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
             val capture = installFakePopupFactoryCapture(owner)
@@ -423,53 +430,56 @@ public class JBPopupRendererTest {
             assertTrue(keyEventHandler.`fun`(keyDownA))
             assertEquals(listOf("preview", "target", "key"), callOrder)
         }
-
-    @Test
-    public fun `non-focusable popup does not route keys to popup target`(): Unit = runComposeUiTest {
-        val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
-        val capture = installFakePopupFactoryCapture(owner)
-        var targetReceivedKey = false
-        val noOpDismiss: ((InputMode) -> Unit)? = null
-
-        setContent {
-            CompositionLocalProvider(LocalComponent provides owner) {
-                Box(modifier = Modifier.size(120.dp, 32.dp)) {
-                    JBPopupRenderer.Popup(
-                        popupPositionProvider = BottomLeftPopupPositionProvider,
-                        properties = PopupProperties(focusable = false),
-                        onDismissRequest = noOpDismiss,
-                        onPreviewKeyEvent = null,
-                        onKeyEvent = null,
-                        cornerSize = ZeroCornerSize,
-                    ) {
-                        Box(modifier = Modifier.size(100.dp, 60.dp))
-                    }
-                }
-            }
-        }
-
-        waitForIdle()
-        val preferredComponent =
-            checkNotNull(capture.preferredFocusableComponent) { "Expected preferred focusable component" }
-        val innerTarget = JPanel()
-        innerTarget.addKeyListener(
-            object : KeyAdapter() {
-                override fun keyPressed(event: AWTKeyEvent) {
-                    targetReceivedKey = true
-                    event.consume()
-                }
-            }
-        )
-        preferredComponent.add(innerTarget, 0)
-
-        val keyEventHandler = checkNotNull(capture.keyEventHandler) { "Expected keyEventHandler to be registered" }
-        val keyDownA = AWTKeyEvent(owner, AWTKeyEvent.KEY_PRESSED, 0L, 0, AWTKeyEvent.VK_A, 'a')
-        assertFalse(keyEventHandler.`fun`(keyDownA))
-        assertFalse(targetReceivedKey, "Non-focusable popup must not route keys to its inner target")
     }
 
     @Test
-    public fun `non-focusable popup with text field leaves typed keys to owner and keeps popup field empty`(): Unit =
+    public fun `non-focusable popup does not route keys to popup target`() {
+        runComposeUiTest {
+            val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
+            val capture = installFakePopupFactoryCapture(owner)
+            var targetReceivedKey = false
+            val noOpDismiss: ((InputMode) -> Unit)? = null
+
+            setContent {
+                CompositionLocalProvider(LocalComponent provides owner) {
+                    Box(modifier = Modifier.size(120.dp, 32.dp)) {
+                        JBPopupRenderer.Popup(
+                            popupPositionProvider = BottomLeftPopupPositionProvider,
+                            properties = PopupProperties(focusable = false),
+                            onDismissRequest = noOpDismiss,
+                            onPreviewKeyEvent = null,
+                            onKeyEvent = null,
+                            cornerSize = ZeroCornerSize,
+                        ) {
+                            Box(modifier = Modifier.size(100.dp, 60.dp))
+                        }
+                    }
+                }
+            }
+
+            waitForIdle()
+            val preferredComponent =
+                checkNotNull(capture.preferredFocusableComponent) { "Expected preferred focusable component" }
+            val innerTarget = JPanel()
+            innerTarget.addKeyListener(
+                object : KeyAdapter() {
+                    override fun keyPressed(event: AWTKeyEvent) {
+                        targetReceivedKey = true
+                        event.consume()
+                    }
+                }
+            )
+            preferredComponent.add(innerTarget, 0)
+
+            val keyEventHandler = checkNotNull(capture.keyEventHandler) { "Expected keyEventHandler to be registered" }
+            val keyDownA = AWTKeyEvent(owner, AWTKeyEvent.KEY_PRESSED, 0L, 0, AWTKeyEvent.VK_A, 'a')
+            assertFalse(keyEventHandler.`fun`(keyDownA))
+            assertFalse(targetReceivedKey, "Non-focusable popup must not route keys to its inner target")
+        }
+    }
+
+    @Test
+    public fun `non-focusable popup with text field leaves typed keys to owner and keeps popup field empty`() {
         runComposeUiTest {
             val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
             val capture = installFakePopupFactoryCapture(owner)
@@ -533,9 +543,10 @@ public class JBPopupRendererTest {
             assertEquals("abc", ownerFieldState.text.toString(), "Owner text field must receive the typed keys")
             assertEquals("", popupFieldState.text.toString(), "Non-focusable popup text field must stay empty")
         }
+    }
 
     @Test
-    public fun `popup content receives popup ComposePanel as LocalComponent during pre-measurement`(): Unit =
+    public fun `popup content receives popup ComposePanel as LocalComponent during pre-measurement`() {
         runComposeUiTest {
             val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
             val capture = installFakePopupFactoryCapture(owner)
@@ -567,9 +578,10 @@ public class JBPopupRendererTest {
             )
             assertSame(capture.preferredFocusableComponent, observedLocalComponent)
         }
+    }
 
     @Test
-    public fun `popup pre-measurement does not steal focus from host anchor when popup content requests focus`(): Unit =
+    public fun `popup pre-measurement does not steal focus from host anchor when popup content requests focus`() {
         runComposeUiTest {
             val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
             val showEvents = installFakePopupFactory(owner)
@@ -627,9 +639,10 @@ public class JBPopupRendererTest {
             assertTrue(popupVisible, "Popup must remain visible after pre-measurement")
             assertTrue(showEvents.isNotEmpty(), "Popup must be shown at its pre-measured bounds")
         }
+    }
 
     @Test
-    public fun `focusable popup disables native focus request and registers owner focus chain`(): Unit =
+    public fun `focusable popup disables native focus request and registers owner focus chain`() {
         runComposeUiTest {
             val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
             val capture = installFakePopupFactoryCapture(owner)
@@ -673,152 +686,157 @@ public class JBPopupRendererTest {
                 "Popup JewelComposePanelWrapper must set focusOnClickInside=false so clicking inside does not steal AWT focus",
             )
         }
-
-    @Test
-    public fun `non-focusable popup does not register focus owners or request native focus`(): Unit = runComposeUiTest {
-        val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
-        val capture = installFakePopupFactoryCapture(owner)
-        val noOpDismiss: ((InputMode) -> Unit)? = null
-
-        setContent {
-            CompositionLocalProvider(LocalComponent provides owner) {
-                Box(modifier = Modifier.size(120.dp, 32.dp)) {
-                    JBPopupRenderer.Popup(
-                        popupPositionProvider = BottomLeftPopupPositionProvider,
-                        properties = PopupProperties(focusable = false),
-                        onDismissRequest = noOpDismiss,
-                        onPreviewKeyEvent = null,
-                        onKeyEvent = null,
-                        cornerSize = ZeroCornerSize,
-                    ) {
-                        Box(modifier = Modifier.size(100.dp, 60.dp))
-                    }
-                }
-            }
-        }
-
-        waitForIdle()
-
-        assertEquals(false, capture.focusable)
-        assertEquals(false, capture.requestFocus)
-        assertEquals(emptyList<Component>(), capture.focusOwners)
     }
 
     @Test
-    public fun `nested focusable popup receives key events ahead of parent focusable popup`(): Unit = runComposeUiTest {
-        val rootOwner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
-        val parentPopupOwner = FakeShowingOwnerComponent(screenLocation = Point(300, 232))
-        val childPopupOwner = FakeShowingOwnerComponent(screenLocation = Point(400, 232))
-        cacheZeroScreenInsets(parentPopupOwner.graphicsConfiguration)
-        cacheZeroScreenInsets(childPopupOwner.graphicsConfiguration)
-        val capture = installFakePopupFactoryCapture(rootOwner)
-        val noOpDismiss: ((InputMode) -> Unit)? = null
-        val receivedBy = mutableListOf<String>()
-        var childVisible by mutableStateOf(true)
-        var grandchildVisible by mutableStateOf(true)
+    public fun `non-focusable popup does not register focus owners or request native focus`() {
+        runComposeUiTest {
+            val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
+            val capture = installFakePopupFactoryCapture(owner)
+            val noOpDismiss: ((InputMode) -> Unit)? = null
 
-        setContent {
-            CompositionLocalProvider(LocalComponent provides rootOwner) {
-                Box(modifier = Modifier.size(120.dp, 32.dp)) {
-                    JBPopupRenderer.Popup(
-                        popupPositionProvider = BottomLeftPopupPositionProvider,
-                        properties = PopupProperties(focusable = true),
-                        onDismissRequest = noOpDismiss,
-                        onPreviewKeyEvent = null,
-                        onKeyEvent = {
-                            receivedBy += "parent"
-                            true
-                        },
-                        cornerSize = ZeroCornerSize,
-                    ) {
-                        Box(modifier = Modifier.size(100.dp, 60.dp))
-                    }
-
-                    if (childVisible) {
-                        CompositionLocalProvider(
-                            LocalComponent provides parentPopupOwner,
-                            LocalRootPopupOwner provides rootOwner,
+            setContent {
+                CompositionLocalProvider(LocalComponent provides owner) {
+                    Box(modifier = Modifier.size(120.dp, 32.dp)) {
+                        JBPopupRenderer.Popup(
+                            popupPositionProvider = BottomLeftPopupPositionProvider,
+                            properties = PopupProperties(focusable = false),
+                            onDismissRequest = noOpDismiss,
+                            onPreviewKeyEvent = null,
+                            onKeyEvent = null,
+                            cornerSize = ZeroCornerSize,
                         ) {
-                            JBPopupRenderer.Popup(
-                                popupPositionProvider = BottomLeftPopupPositionProvider,
-                                properties = PopupProperties(focusable = true),
-                                onDismissRequest = noOpDismiss,
-                                onPreviewKeyEvent = null,
-                                onKeyEvent = {
-                                    receivedBy += "child"
-                                    true
-                                },
-                                cornerSize = ZeroCornerSize,
-                            ) {
-                                Box(modifier = Modifier.size(100.dp, 60.dp))
-                            }
+                            Box(modifier = Modifier.size(100.dp, 60.dp))
                         }
                     }
+                }
+            }
 
-                    if (grandchildVisible) {
-                        CompositionLocalProvider(
-                            LocalComponent provides childPopupOwner,
-                            LocalRootPopupOwner provides rootOwner,
+            waitForIdle()
+
+            assertEquals(false, capture.focusable)
+            assertEquals(false, capture.requestFocus)
+            assertEquals(emptyList<Component>(), capture.focusOwners)
+        }
+    }
+
+    @Test
+    public fun `nested focusable popup receives key events ahead of parent focusable popup`() {
+        runComposeUiTest {
+            val rootOwner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
+            val parentPopupOwner = FakeShowingOwnerComponent(screenLocation = Point(300, 232))
+            val childPopupOwner = FakeShowingOwnerComponent(screenLocation = Point(400, 232))
+            cacheZeroScreenInsets(parentPopupOwner.graphicsConfiguration)
+            cacheZeroScreenInsets(childPopupOwner.graphicsConfiguration)
+            val capture = installFakePopupFactoryCapture(rootOwner)
+            val noOpDismiss: ((InputMode) -> Unit)? = null
+            val receivedBy = mutableListOf<String>()
+            var childVisible by mutableStateOf(true)
+            var grandchildVisible by mutableStateOf(true)
+
+            setContent {
+                CompositionLocalProvider(LocalComponent provides rootOwner) {
+                    Box(modifier = Modifier.size(120.dp, 32.dp)) {
+                        JBPopupRenderer.Popup(
+                            popupPositionProvider = BottomLeftPopupPositionProvider,
+                            properties = PopupProperties(focusable = true),
+                            onDismissRequest = noOpDismiss,
+                            onPreviewKeyEvent = null,
+                            onKeyEvent = {
+                                receivedBy += "parent"
+                                true
+                            },
+                            cornerSize = ZeroCornerSize,
                         ) {
-                            JBPopupRenderer.Popup(
-                                popupPositionProvider = BottomLeftPopupPositionProvider,
-                                properties = PopupProperties(focusable = true),
-                                onDismissRequest = noOpDismiss,
-                                onPreviewKeyEvent = null,
-                                onKeyEvent = {
-                                    receivedBy += "grandchild"
-                                    true
-                                },
-                                cornerSize = ZeroCornerSize,
+                            Box(modifier = Modifier.size(100.dp, 60.dp))
+                        }
+
+                        if (childVisible) {
+                            CompositionLocalProvider(
+                                LocalComponent provides parentPopupOwner,
+                                LocalRootPopupOwner provides rootOwner,
                             ) {
-                                Box(modifier = Modifier.size(100.dp, 60.dp))
+                                JBPopupRenderer.Popup(
+                                    popupPositionProvider = BottomLeftPopupPositionProvider,
+                                    properties = PopupProperties(focusable = true),
+                                    onDismissRequest = noOpDismiss,
+                                    onPreviewKeyEvent = null,
+                                    onKeyEvent = {
+                                        receivedBy += "child"
+                                        true
+                                    },
+                                    cornerSize = ZeroCornerSize,
+                                ) {
+                                    Box(modifier = Modifier.size(100.dp, 60.dp))
+                                }
+                            }
+                        }
+
+                        if (grandchildVisible) {
+                            CompositionLocalProvider(
+                                LocalComponent provides childPopupOwner,
+                                LocalRootPopupOwner provides rootOwner,
+                            ) {
+                                JBPopupRenderer.Popup(
+                                    popupPositionProvider = BottomLeftPopupPositionProvider,
+                                    properties = PopupProperties(focusable = true),
+                                    onDismissRequest = noOpDismiss,
+                                    onPreviewKeyEvent = null,
+                                    onKeyEvent = {
+                                        receivedBy += "grandchild"
+                                        true
+                                    },
+                                    cornerSize = ZeroCornerSize,
+                                ) {
+                                    Box(modifier = Modifier.size(100.dp, 60.dp))
+                                }
                             }
                         }
                     }
                 }
             }
+
+            waitForIdle()
+
+            assertEquals(3, capture.createdPopups.size, "Expected parent, child, and grandchild popups to be created")
+            assertEquals(listOf<Component>(rootOwner), capture.createdPopups[0].focusOwners)
+            assertEquals(listOf<Component>(parentPopupOwner, rootOwner), capture.createdPopups[1].focusOwners)
+            assertEquals(listOf<Component>(childPopupOwner, rootOwner), capture.createdPopups[2].focusOwners)
+
+            val parentKeyHandler =
+                checkNotNull(capture.createdPopups[0].keyEventHandler) { "Expected parent keyEventHandler" }
+            val keyDownDownArrow =
+                AWTKeyEvent(rootOwner, AWTKeyEvent.KEY_PRESSED, 0L, 0, AWTKeyEvent.VK_DOWN, AWTKeyEvent.CHAR_UNDEFINED)
+
+            assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
+            assertEquals(
+                listOf("grandchild"),
+                receivedBy,
+                "When StackingPopupDispatcherImpl invokes the parent popup handler, it must route to the deepest active grandchild popup",
+            )
+
+            receivedBy.clear()
+            runOnIdle { grandchildVisible = false }
+            waitForIdle()
+
+            assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
+            assertEquals(
+                listOf("child"),
+                receivedBy,
+                "After the grandchild popup closes, the child popup must handle key events",
+            )
+
+            receivedBy.clear()
+            runOnIdle { childVisible = false }
+            waitForIdle()
+
+            assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
+            assertEquals(
+                listOf("parent"),
+                receivedBy,
+                "After the child popup closes, the parent popup must handle key events again",
+            )
         }
-
-        waitForIdle()
-
-        assertEquals(3, capture.createdPopups.size, "Expected parent, child, and grandchild popups to be created")
-        assertEquals(listOf<Component>(rootOwner), capture.createdPopups[0].focusOwners)
-        assertEquals(listOf<Component>(parentPopupOwner, rootOwner), capture.createdPopups[1].focusOwners)
-        assertEquals(listOf<Component>(childPopupOwner, rootOwner), capture.createdPopups[2].focusOwners)
-
-        val parentKeyHandler =
-            checkNotNull(capture.createdPopups[0].keyEventHandler) { "Expected parent keyEventHandler" }
-        val keyDownDownArrow =
-            AWTKeyEvent(rootOwner, AWTKeyEvent.KEY_PRESSED, 0L, 0, AWTKeyEvent.VK_DOWN, AWTKeyEvent.CHAR_UNDEFINED)
-
-        assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
-        assertEquals(
-            listOf("grandchild"),
-            receivedBy,
-            "When StackingPopupDispatcherImpl invokes the parent popup handler, it must route to the deepest active grandchild popup",
-        )
-
-        receivedBy.clear()
-        runOnIdle { grandchildVisible = false }
-        waitForIdle()
-
-        assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
-        assertEquals(
-            listOf("child"),
-            receivedBy,
-            "After the grandchild popup closes, the child popup must handle key events",
-        )
-
-        receivedBy.clear()
-        runOnIdle { childVisible = false }
-        waitForIdle()
-
-        assertTrue(withContext(Dispatchers.EDT) { parentKeyHandler.`fun`(keyDownDownArrow) })
-        assertEquals(
-            listOf("parent"),
-            receivedBy,
-            "After the child popup closes, the parent popup must handle key events again",
-        )
     }
 
     @Test
@@ -966,45 +984,47 @@ public class JBPopupRendererTest {
     }
 
     @Test
-    public fun `clicking a menu combo box with a selected item keeps the popup open`(): Unit = runComposeUiTest {
-        val previousFlag = JewelFlags.useCustomPopupRenderer
-        JewelFlags.useCustomPopupRenderer = true
-        try {
-            val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
-            val capture = installFakePopupFactoryCapture(owner)
-            val items = listOf("Cat", "Elephant", "Sun")
+    public fun `clicking a menu combo box with a selected item keeps the popup open`() {
+        runComposeUiTest {
+            val previousFlag = JewelFlags.useCustomPopupRenderer
+            JewelFlags.useCustomPopupRenderer = true
+            try {
+                val owner = FakeShowingOwnerComponent(screenLocation = Point(300, 200))
+                val capture = installFakePopupFactoryCapture(owner)
+                val items = listOf("Cat", "Elephant", "Sun")
 
-            setContent {
-                SwingBridgeTheme {
-                    CompositionLocalProvider(
-                        LocalComponent provides owner,
-                        LocalPopupRenderer provides JBPopupRenderer,
-                    ) {
-                        MenuComboBox(
-                            labelContent = { Text(items[0]) },
-                            modifier = Modifier.width(200.dp).testTag("bridge.menuComboBox"),
-                            content = {
-                                items.forEachIndexed { index, item ->
-                                    selectableItem(selected = index == 0, onClick = {}) { Text(item) }
-                                }
-                            },
-                        )
+                setContent {
+                    SwingBridgeTheme {
+                        CompositionLocalProvider(
+                            LocalComponent provides owner,
+                            LocalPopupRenderer provides JBPopupRenderer,
+                        ) {
+                            MenuComboBox(
+                                labelContent = { Text(items[0]) },
+                                modifier = Modifier.width(200.dp).testTag("bridge.menuComboBox"),
+                                content = {
+                                    items.forEachIndexed { index, item ->
+                                        selectableItem(selected = index == 0, onClick = {}) { Text(item) }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
+
+                waitForIdle()
+                onNodeWithTag("bridge.menuComboBox").performClick()
+                waitForIdle()
+
+                assertEquals(1, capture.createdPopups.size, "Expected MenuComboBox popup to be created")
+                assertTrue(capture.showEvents.isNotEmpty(), "Expected MenuComboBox popup to be shown")
+                assertFalse(
+                    capture.createdPopups.single().disposed,
+                    "MenuComboBox popup with a selected item must stay open after clicking the combo box",
+                )
+            } finally {
+                JewelFlags.useCustomPopupRenderer = previousFlag
             }
-
-            waitForIdle()
-            onNodeWithTag("bridge.menuComboBox").performClick()
-            waitForIdle()
-
-            assertEquals(1, capture.createdPopups.size, "Expected MenuComboBox popup to be created")
-            assertTrue(capture.showEvents.isNotEmpty(), "Expected MenuComboBox popup to be shown")
-            assertFalse(
-                capture.createdPopups.single().disposed,
-                "MenuComboBox popup with a selected item must stay open after clicking the combo box",
-            )
-        } finally {
-            JewelFlags.useCustomPopupRenderer = previousFlag
         }
     }
 

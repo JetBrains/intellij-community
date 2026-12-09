@@ -20,7 +20,7 @@ internal class SelectableLazyColumnLegacyCompatibilityTest {
     private val items = listOf("A", "B", "C")
 
     @Test
-    fun `legacy mismatch SelectionMode Single vs SelectionMode Multiple applies Single on interaction`(): Unit =
+    fun `legacy mismatch SelectionMode Single vs SelectionMode Multiple applies Single on interaction`() {
         runComposeUiTest {
             lateinit var state: SelectableLazyListState
             val callbackInvocations = mutableListOf<List<Int>>()
@@ -54,9 +54,10 @@ internal class SelectableLazyColumnLegacyCompatibilityTest {
             assertEquals(setOf("C"), state.selectedKeys)
             assertEquals(listOf(listOf(2)), callbackInvocations)
         }
+    }
 
     @Test
-    fun `legacy mismatch SelectionMode None vs SelectionMode Single suppresses new click selection`(): Unit =
+    fun `legacy mismatch SelectionMode None vs SelectionMode Single suppresses new click selection`() {
         runComposeUiTest {
             lateinit var state: SelectableLazyListState
             val callbackInvocations = mutableListOf<List<Int>>()
@@ -90,4 +91,5 @@ internal class SelectableLazyColumnLegacyCompatibilityTest {
             assertEquals(setOf("A"), state.selectedKeys)
             assertEquals(emptyList<List<Int>>(), callbackInvocations)
         }
+    }
 }

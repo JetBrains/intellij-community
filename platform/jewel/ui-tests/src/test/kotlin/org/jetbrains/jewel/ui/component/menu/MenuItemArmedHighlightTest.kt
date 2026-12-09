@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class MenuItemArmedHighlightTest {
     @Test
-    fun `with swing compat off the hovered item stays armed after the keyboard arms another`(): Unit =
+    fun `with swing compat off the hovered item stays armed after the keyboard arms another`() {
         runComposeUiTest {
             setContent { IntUiTheme(swingCompatMode = false) { Menu() } }
             hoverSecondItemThenPressDown()
@@ -54,16 +54,19 @@ class MenuItemArmedHighlightTest {
             assertNotEquals(unarmed, onNodeWithText("Item 2").backgroundColor(), "hovered item is armed")
             assertNotEquals(unarmed, onNodeWithText("Item 3").backgroundColor(), "focused item is armed")
         }
+    }
 
     @Test
-    fun `with swing compat on only the keyboard armed item is highlighted`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme(swingCompatMode = true) { Menu() } }
-        hoverSecondItemThenPressDown()
+    fun `with swing compat on only the keyboard armed item is highlighted`() {
+        runComposeUiTest {
+            setContent { IntUiTheme(swingCompatMode = true) { Menu() } }
+            hoverSecondItemThenPressDown()
 
-        val unarmed = onNodeWithText("Item 1").backgroundColor()
+            val unarmed = onNodeWithText("Item 1").backgroundColor()
 
-        assertEquals(unarmed, onNodeWithText("Item 2").backgroundColor(), "hovered item is not armed")
-        assertNotEquals(unarmed, onNodeWithText("Item 3").backgroundColor(), "focused item is armed")
+            assertEquals(unarmed, onNodeWithText("Item 2").backgroundColor(), "hovered item is not armed")
+            assertNotEquals(unarmed, onNodeWithText("Item 3").backgroundColor(), "focused item is armed")
+        }
     }
 
     /**

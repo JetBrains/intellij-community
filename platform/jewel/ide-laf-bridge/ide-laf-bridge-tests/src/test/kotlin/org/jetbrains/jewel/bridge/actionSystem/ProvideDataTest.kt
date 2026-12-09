@@ -20,94 +20,98 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 public class ProvideDataTest {
     @Test
-    public fun `one component`(): Unit = runComposeUiTest {
-        runBlocking {
-            val sink = TestDataSink()
-            val rootDataProviderModifier = RootDataProviderModifier()
-            var focusManager: FocusManager? = null
-            setContent {
-                focusManager = LocalFocusManager.current
-                Box(
-                    modifier =
-                        rootDataProviderModifier.testTag("provider").provideData { set("data", "ok") }.focusable()
-                )
+    public fun `one component`() {
+        runComposeUiTest {
+            runBlocking {
+                val sink = TestDataSink()
+                val rootDataProviderModifier = RootDataProviderModifier()
+                var focusManager: FocusManager? = null
+                setContent {
+                    focusManager = LocalFocusManager.current
+                    Box(
+                        modifier =
+                            rootDataProviderModifier.testTag("provider").provideData { set("data", "ok") }.focusable()
+                    )
+                }
+                awaitIdle()
+                focusManager!!.moveFocus(FocusDirection.Next)
+                awaitIdle()
+
+                onNodeWithTag("provider").assertIsFocused()
+                rootDataProviderModifier.uiDataSnapshot(sink)
+
+                assertEquals("ok", sink.get("data"))
+                assertNull(sink.get("another_data"))
             }
-            awaitIdle()
-            focusManager!!.moveFocus(FocusDirection.Next)
-            awaitIdle()
-
-            onNodeWithTag("provider").assertIsFocused()
-            rootDataProviderModifier.uiDataSnapshot(sink)
-
-            assertEquals("ok", sink.get("data"))
-            assertNull(sink.get("another_data"))
         }
     }
 
     @Test
-    public fun `component hierarchy`(): Unit = runComposeUiTest {
-        runBlocking {
-            val rootDataProviderModifier = RootDataProviderModifier()
-            var focusManager: FocusManager? = null
-            setContent {
-                focusManager = LocalFocusManager.current
-                Box(
-                    modifier =
-                        rootDataProviderModifier
-                            .testTag("root_provider")
-                            .provideData {
-                                set("is_root", "yes")
-                                set("data", "notOk")
-                            }
-                            .focusable()
-                ) {
-                    Box(modifier = Modifier.testTag("non_data_provider").focusable()) {
-                        Box(
-                            modifier =
-                                Modifier.testTag("data_provider_item")
-                                    .provideData {
-                                        set("data", "ok")
-                                        set("one", "1")
-                                    }
-                                    .focusable()
-                        )
+    public fun `component hierarchy`() {
+        runComposeUiTest {
+            runBlocking {
+                val rootDataProviderModifier = RootDataProviderModifier()
+                var focusManager: FocusManager? = null
+                setContent {
+                    focusManager = LocalFocusManager.current
+                    Box(
+                        modifier =
+                            rootDataProviderModifier
+                                .testTag("root_provider")
+                                .provideData {
+                                    set("is_root", "yes")
+                                    set("data", "notOk")
+                                }
+                                .focusable()
+                    ) {
+                        Box(modifier = Modifier.testTag("non_data_provider").focusable()) {
+                            Box(
+                                modifier =
+                                    Modifier.testTag("data_provider_item")
+                                        .provideData {
+                                            set("data", "ok")
+                                            set("one", "1")
+                                        }
+                                        .focusable()
+                            )
+                        }
                     }
                 }
+
+                awaitIdle()
+                focusManager!!.moveFocus(FocusDirection.Next)
+                awaitIdle()
+
+                val sink = TestDataSink()
+                onNodeWithTag("root_provider").assertIsFocused()
+                rootDataProviderModifier.uiDataSnapshot(sink)
+                assertEquals("yes", sink.get("is_root"))
+                assertEquals("notOk", sink.get("data"))
+                assertNull(sink.get("one"))
+
+                focusManager.moveFocus(FocusDirection.Next)
+                awaitIdle()
+                sink.clear()
+
+                onNodeWithTag("non_data_provider").assertIsFocused()
+                rootDataProviderModifier.uiDataSnapshot(sink)
+                // non_data_provider still should provide isRoot == true because it should be taken from
+                // root
+                // but shouldn't provide "one" yet
+                assertEquals("yes", sink.get("is_root"))
+                assertEquals("notOk", sink.get("data"))
+                assertNull(sink.get("one"))
+
+                focusManager.moveFocus(FocusDirection.Next)
+                awaitIdle()
+                sink.clear()
+
+                onNodeWithTag("data_provider_item").assertIsFocused()
+                rootDataProviderModifier.uiDataSnapshot(sink)
+                assertEquals("yes", sink.get("is_root"))
+                assertEquals("ok", sink.get("data"))
+                assertEquals("1", sink.get("one"))
             }
-
-            awaitIdle()
-            focusManager!!.moveFocus(FocusDirection.Next)
-            awaitIdle()
-
-            val sink = TestDataSink()
-            onNodeWithTag("root_provider").assertIsFocused()
-            rootDataProviderModifier.uiDataSnapshot(sink)
-            assertEquals("yes", sink.get("is_root"))
-            assertEquals("notOk", sink.get("data"))
-            assertNull(sink.get("one"))
-
-            focusManager.moveFocus(FocusDirection.Next)
-            awaitIdle()
-            sink.clear()
-
-            onNodeWithTag("non_data_provider").assertIsFocused()
-            rootDataProviderModifier.uiDataSnapshot(sink)
-            // non_data_provider still should provide isRoot == true because it should be taken from
-            // root
-            // but shouldn't provide "one" yet
-            assertEquals("yes", sink.get("is_root"))
-            assertEquals("notOk", sink.get("data"))
-            assertNull(sink.get("one"))
-
-            focusManager.moveFocus(FocusDirection.Next)
-            awaitIdle()
-            sink.clear()
-
-            onNodeWithTag("data_provider_item").assertIsFocused()
-            rootDataProviderModifier.uiDataSnapshot(sink)
-            assertEquals("yes", sink.get("is_root"))
-            assertEquals("ok", sink.get("data"))
-            assertEquals("1", sink.get("one"))
         }
     }
 }

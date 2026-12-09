@@ -59,37 +59,43 @@ internal class SingleAndMultiSelectionLazyListStateTest {
     }
 
     @Test
-    fun `rememberSingleSelectionLazyListState applies initial key only once`(): Unit = runComposeUiTest {
-        var initialSelectedKey: Any? by mutableStateOf("A")
-        lateinit var state: SingleSelectionLazyListState
+    fun `rememberSingleSelectionLazyListState applies initial key only once`() {
+        runComposeUiTest {
+            var initialSelectedKey: Any? by mutableStateOf("A")
+            lateinit var state: SingleSelectionLazyListState
 
-        setContent { state = rememberSingleSelectionLazyListState(initialSelectedKey = initialSelectedKey) }
-        waitForIdle()
-        assertEquals(setOf("A"), state.selectedKeys)
+            setContent { state = rememberSingleSelectionLazyListState(initialSelectedKey = initialSelectedKey) }
+            waitForIdle()
+            assertEquals(setOf("A"), state.selectedKeys)
 
-        runOnIdle { initialSelectedKey = "B" }
-        waitForIdle()
+            runOnIdle { initialSelectedKey = "B" }
+            waitForIdle()
 
-        assertEquals(setOf("A"), state.selectedKeys)
+            assertEquals(setOf("A"), state.selectedKeys)
+        }
     }
 
     @Test
-    fun `rememberMultiSelectionLazyListState applies initial keys only once`(): Unit = runComposeUiTest {
-        var initialSelectedKeys by mutableStateOf(listOf("A"))
-        lateinit var state: MultiSelectionLazyListState
+    fun `rememberMultiSelectionLazyListState applies initial keys only once`() {
+        runComposeUiTest {
+            var initialSelectedKeys by mutableStateOf(listOf("A"))
+            lateinit var state: MultiSelectionLazyListState
 
-        setContent { state = rememberMultiSelectionLazyListState(initialSelectedKeys = initialSelectedKeys.toSet()) }
-        waitForIdle()
-        assertEquals(setOf("A"), state.selectedKeys)
+            setContent {
+                state = rememberMultiSelectionLazyListState(initialSelectedKeys = initialSelectedKeys.toSet())
+            }
+            waitForIdle()
+            assertEquals(setOf("A"), state.selectedKeys)
 
-        runOnIdle { initialSelectedKeys = listOf("B", "C") }
-        waitForIdle()
+            runOnIdle { initialSelectedKeys = listOf("B", "C") }
+            waitForIdle()
 
-        assertEquals(setOf("A"), state.selectedKeys)
+            assertEquals(setOf("A"), state.selectedKeys)
+        }
     }
 
     @Test
-    fun `rememberSelectableLazyListState with SelectionMode Single keeps only first initial key`(): Unit =
+    fun `rememberSelectableLazyListState with SelectionMode Single keeps only first initial key`() {
         runComposeUiTest {
             lateinit var state: SelectableLazyListState
 
@@ -104,21 +110,24 @@ internal class SingleAndMultiSelectionLazyListStateTest {
 
             assertEquals(setOf("A"), state.selectedKeys)
         }
+    }
 
     @Test
-    fun `rememberSelectableLazyListState with SelectionMode None drops all initial keys`(): Unit = runComposeUiTest {
-        lateinit var state: SelectableLazyListState
+    fun `rememberSelectableLazyListState with SelectionMode None drops all initial keys`() {
+        runComposeUiTest {
+            lateinit var state: SelectableLazyListState
 
-        setContent {
-            state =
-                rememberSelectableLazyListState(
-                    selectionMode = SelectionMode.None,
-                    initialSelectedKeys = listOf("A", "B"),
-                )
+            setContent {
+                state =
+                    rememberSelectableLazyListState(
+                        selectionMode = SelectionMode.None,
+                        initialSelectedKeys = listOf("A", "B"),
+                    )
+            }
+            waitForIdle()
+
+            assertEquals(emptySet<Any>(), state.selectedKeys)
         }
-        waitForIdle()
-
-        assertEquals(emptySet<Any>(), state.selectedKeys)
     }
 
     @Test

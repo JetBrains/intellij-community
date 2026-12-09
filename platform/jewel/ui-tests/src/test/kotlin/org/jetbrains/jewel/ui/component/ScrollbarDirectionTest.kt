@@ -60,23 +60,30 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class ScrollbarDirectionTest {
     @Test
-    fun `the horizontal thumb starts at the left edge in a left-to-right layout`(): Unit = runComposeUiTest {
-        setContent { HorizontalContainer(ScrollState(0), LayoutDirection.Ltr) }
+    fun `the horizontal thumb starts at the left edge in a left-to-right layout`() {
+        runComposeUiTest {
+            setContent { HorizontalContainer(ScrollState(0), LayoutDirection.Ltr) }
 
-        val (first, _) = assertNotNull(horizontalThumbBounds())
-        assertTrue(first < containerWidthPx() / 2, "Expected the thumb at the left edge, but it starts at x=$first")
+            val (first, _) = assertNotNull(horizontalThumbBounds())
+            assertTrue(first < containerWidthPx() / 2, "Expected the thumb at the left edge, but it starts at x=$first")
+        }
     }
 
     @Test
-    fun `the horizontal thumb starts at the right edge in a right-to-left layout`(): Unit = runComposeUiTest {
-        setContent { HorizontalContainer(ScrollState(0), LayoutDirection.Rtl) }
+    fun `the horizontal thumb starts at the right edge in a right-to-left layout`() {
+        runComposeUiTest {
+            setContent { HorizontalContainer(ScrollState(0), LayoutDirection.Rtl) }
 
-        val (first, _) = assertNotNull(horizontalThumbBounds())
-        assertTrue(first > containerWidthPx() / 2, "Expected the thumb at the right edge, but it starts at x=$first")
+            val (first, _) = assertNotNull(horizontalThumbBounds())
+            assertTrue(
+                first > containerWidthPx() / 2,
+                "Expected the thumb at the right edge, but it starts at x=$first",
+            )
+        }
     }
 
     @Test
-    fun `a drag of the horizontal thumb to the left scrolls forward in a right-to-left layout`(): Unit =
+    fun `a drag of the horizontal thumb to the left scrolls forward in a right-to-left layout`() {
         runComposeUiTest {
             val state = ScrollState(0)
             setContent { HorizontalContainer(state, LayoutDirection.Rtl) }
@@ -94,9 +101,10 @@ class ScrollbarDirectionTest {
 
             assertTrue(state.value > middle, "Expected a forward scroll from $middle, but the value is ${state.value}")
         }
+    }
 
     @Test
-    fun `a click on the horizontal track left of the thumb scrolls forward in a right-to-left layout`(): Unit =
+    fun `a click on the horizontal track left of the thumb scrolls forward in a right-to-left layout`() {
         runComposeUiTest {
             val state = ScrollState(0)
             setContent { HorizontalContainer(state, LayoutDirection.Rtl, TrackClickBehavior.NextPage) }
@@ -107,22 +115,28 @@ class ScrollbarDirectionTest {
 
             assertTrue(state.value > middle, "Expected a forward scroll from $middle, but the value is ${state.value}")
         }
-
-    @Test
-    fun `jump to spot on the horizontal track follows the click in a right-to-left layout`(): Unit = runComposeUiTest {
-        val state = ScrollState(0)
-        setContent { HorizontalContainer(state, LayoutDirection.Rtl, TrackClickBehavior.JumpToSpot) }
-        waitForIdle()
-
-        // The far left of the track is the end of the content in a right-to-left layout.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(6f, trackY())) }
-        waitForIdle()
-
-        assertTrue(state.value > state.maxValue / 2, "Expected a jump near the end, but the value is ${state.value}")
     }
 
     @Test
-    fun `the wheel over the horizontal track scrolls like over the content in a right-to-left layout`(): Unit =
+    fun `jump to spot on the horizontal track follows the click in a right-to-left layout`() {
+        runComposeUiTest {
+            val state = ScrollState(0)
+            setContent { HorizontalContainer(state, LayoutDirection.Rtl, TrackClickBehavior.JumpToSpot) }
+            waitForIdle()
+
+            // The far left of the track is the end of the content in a right-to-left layout.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(6f, trackY())) }
+            waitForIdle()
+
+            assertTrue(
+                state.value > state.maxValue / 2,
+                "Expected a jump near the end, but the value is ${state.value}",
+            )
+        }
+    }
+
+    @Test
+    fun `the wheel over the horizontal track scrolls like over the content in a right-to-left layout`() {
         runComposeUiTest {
             val state = ScrollState(0)
             setContent { HorizontalContainer(state, LayoutDirection.Rtl) }
@@ -134,22 +148,28 @@ class ScrollbarDirectionTest {
             assertTrue(overContent != 0, "The mouse wheel over the content did not scroll")
             assertEquals(overContent.sign, overTrack.sign, "Over the content: $overContent, over the track: $overTrack")
         }
-
-    @Test
-    fun `jump to spot on the vertical track follows the click in a reversed layout`(): Unit = runComposeUiTest {
-        val state = ScrollState(0)
-        setContent { ReversedVerticalContainer(state, TrackClickBehavior.JumpToSpot) }
-        waitForIdle()
-
-        // The top of the track is the end of the content in a reversed layout.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(trackX(), 6f)) }
-        waitForIdle()
-
-        assertTrue(state.value > state.maxValue / 2, "Expected a jump near the end, but the value is ${state.value}")
     }
 
     @Test
-    fun `the wheel over the vertical track scrolls like over the content in a reversed layout`(): Unit =
+    fun `jump to spot on the vertical track follows the click in a reversed layout`() {
+        runComposeUiTest {
+            val state = ScrollState(0)
+            setContent { ReversedVerticalContainer(state, TrackClickBehavior.JumpToSpot) }
+            waitForIdle()
+
+            // The top of the track is the end of the content in a reversed layout.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(trackX(), 6f)) }
+            waitForIdle()
+
+            assertTrue(
+                state.value > state.maxValue / 2,
+                "Expected a jump near the end, but the value is ${state.value}",
+            )
+        }
+    }
+
+    @Test
+    fun `the wheel over the vertical track scrolls like over the content in a reversed layout`() {
         runComposeUiTest {
             val state = ScrollState(0)
             setContent { ReversedVerticalContainer(state) }
@@ -160,99 +180,114 @@ class ScrollbarDirectionTest {
             assertTrue(overContent != 0, "The mouse wheel over the content did not scroll")
             assertEquals(overContent.sign, overTrack.sign, "Over the content: $overContent, over the track: $overTrack")
         }
-
-    @Test
-    fun `a thumb drag takes over from a wheel scroll in progress`(): Unit = runComposeUiTest {
-        val state = ScrollState(0)
-        lateinit var scope: CoroutineScope
-        setContent {
-            scope = rememberCoroutineScope()
-            HorizontalContainer(state, LayoutDirection.Ltr)
-        }
-        val middle = scrollToMiddle(state)
-        val wheelScroll = startWheelPriorityScroll(state, scope)
-
-        val (first, last) = assertNotNull(horizontalThumbBounds())
-        val start = Offset((first + last) / 2f, trackY())
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(start)
-            press()
-            moveTo(start + Offset(40f, 0f))
-            release()
-        }
-        waitUntil("the wheel scroll in progress to stop") { wheelScroll.isCompleted }
-        waitForIdle()
-
-        assertTrue(wheelScroll.isCancelled, "The wheel scroll is still running")
-        assertTrue(state.value > middle, "Expected the drag to scroll from $middle, but the value is ${state.value}")
     }
 
     @Test
-    fun `a track click takes over from a wheel scroll in progress`(): Unit = runComposeUiTest {
-        val state = ScrollState(0)
-        lateinit var scope: CoroutineScope
-        setContent {
-            scope = rememberCoroutineScope()
-            HorizontalContainer(state, LayoutDirection.Ltr, TrackClickBehavior.NextPage)
+    fun `a thumb drag takes over from a wheel scroll in progress`() {
+        runComposeUiTest {
+            val state = ScrollState(0)
+            lateinit var scope: CoroutineScope
+            setContent {
+                scope = rememberCoroutineScope()
+                HorizontalContainer(state, LayoutDirection.Ltr)
+            }
+            val middle = scrollToMiddle(state)
+            val wheelScroll = startWheelPriorityScroll(state, scope)
+
+            val (first, last) = assertNotNull(horizontalThumbBounds())
+            val start = Offset((first + last) / 2f, trackY())
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(start)
+                press()
+                moveTo(start + Offset(40f, 0f))
+                release()
+            }
+            waitUntil("the wheel scroll in progress to stop") { wheelScroll.isCompleted }
+            waitForIdle()
+
+            assertTrue(wheelScroll.isCancelled, "The wheel scroll is still running")
+            assertTrue(
+                state.value > middle,
+                "Expected the drag to scroll from $middle, but the value is ${state.value}",
+            )
         }
-        val middle = scrollToMiddle(state)
-        val wheelScroll = startWheelPriorityScroll(state, scope)
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(width - 6f, trackY())) }
-        waitUntil("the wheel scroll in progress to stop") { wheelScroll.isCompleted }
-        waitForIdle()
-
-        assertTrue(wheelScroll.isCancelled, "The wheel scroll is still running")
-        assertTrue(state.value > middle, "Expected the click to scroll from $middle, but the value is ${state.value}")
     }
 
     @Test
-    fun `a drag on a track shorter than the minimum thumb length does not scroll`(): Unit = runComposeUiTest {
-        val state = ScrollState(0)
-        setContent { HorizontalContainer(state, LayoutDirection.Ltr, width = 20.dp) }
-        waitForIdle()
+    fun `a track click takes over from a wheel scroll in progress`() {
+        runComposeUiTest {
+            val state = ScrollState(0)
+            lateinit var scope: CoroutineScope
+            setContent {
+                scope = rememberCoroutineScope()
+                HorizontalContainer(state, LayoutDirection.Ltr, TrackClickBehavior.NextPage)
+            }
+            val middle = scrollToMiddle(state)
+            val wheelScroll = startWheelPriorityScroll(state, scope)
 
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            val start = Offset(width / 2f, trackY())
-            moveTo(start)
-            press()
-            moveTo(start + Offset(8f, 0f))
-            release()
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(width - 6f, trackY())) }
+            waitUntil("the wheel scroll in progress to stop") { wheelScroll.isCompleted }
+            waitForIdle()
+
+            assertTrue(wheelScroll.isCancelled, "The wheel scroll is still running")
+            assertTrue(
+                state.value > middle,
+                "Expected the click to scroll from $middle, but the value is ${state.value}",
+            )
         }
-        waitForIdle()
-
-        assertEquals(0, state.value)
     }
 
     @Test
-    fun `the thumb of a scrollbar that cannot scroll does not take a drag`(): Unit = runComposeUiTest {
-        val interactions = RecordingInteractionSource()
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                Box(Modifier.size(CONTAINER_SIZE).background(CONTENT_COLOR).testTag(CONTAINER_TAG)) {
-                    Box(Modifier.fillMaxSize().horizontalScroll(state)) { Box(Modifier.size(40.dp)) }
-                    HorizontalScrollbar(
-                        scrollState = state,
-                        modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
-                        interactionSource = interactions,
-                        style = alwaysVisibleStyle(TrackClickBehavior.NextPage),
-                    )
+    fun `a drag on a track shorter than the minimum thumb length does not scroll`() {
+        runComposeUiTest {
+            val state = ScrollState(0)
+            setContent { HorizontalContainer(state, LayoutDirection.Ltr, width = 20.dp) }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                val start = Offset(width / 2f, trackY())
+                moveTo(start)
+                press()
+                moveTo(start + Offset(8f, 0f))
+                release()
+            }
+            waitForIdle()
+
+            assertEquals(0, state.value)
+        }
+    }
+
+    @Test
+    fun `the thumb of a scrollbar that cannot scroll does not take a drag`() {
+        runComposeUiTest {
+            val interactions = RecordingInteractionSource()
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    Box(Modifier.size(CONTAINER_SIZE).background(CONTENT_COLOR).testTag(CONTAINER_TAG)) {
+                        Box(Modifier.fillMaxSize().horizontalScroll(state)) { Box(Modifier.size(40.dp)) }
+                        HorizontalScrollbar(
+                            scrollState = state,
+                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                            interactionSource = interactions,
+                            style = alwaysVisibleStyle(TrackClickBehavior.NextPage),
+                        )
+                    }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            val start = Offset(width / 2f, trackY())
-            moveTo(start)
-            press()
-            moveTo(start + Offset(40f, 0f))
-            release()
-        }
-        waitForIdle()
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                val start = Offset(width / 2f, trackY())
+                moveTo(start)
+                press()
+                moveTo(start + Offset(40f, 0f))
+                release()
+            }
+            waitForIdle()
 
-        assertEquals(emptyList(), interactions.emitted.filterIsInstance<DragInteraction>())
+            assertEquals(emptyList(), interactions.emitted.filterIsInstance<DragInteraction>())
+        }
     }
 
     @Composable

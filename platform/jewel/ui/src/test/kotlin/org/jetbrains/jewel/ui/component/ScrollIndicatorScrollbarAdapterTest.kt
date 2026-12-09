@@ -54,49 +54,55 @@ public class ScrollIndicatorScrollbarAdapterTest {
     }
 
     @Test
-    public fun `a reversed layout reports the offset from the first item`(): Unit = runComposeUiTest {
-        val grid = setReversedGridContent()
-        val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
-        val itemHeight = with(density) { ITEM_HEIGHT.roundToPx() }
+    public fun `a reversed layout reports the offset from the first item`() {
+        runComposeUiTest {
+            val grid = setReversedGridContent()
+            val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
+            val itemHeight = with(density) { ITEM_HEIGHT.roundToPx() }
 
-        assertEquals(0.0, adapter.scrollOffset, 0.0)
+            assertEquals(0.0, adapter.scrollOffset, 0.0)
 
-        runOnIdle { runBlocking { grid.scrollToItem(5) } }
-        waitForIdle()
+            runOnIdle { runBlocking { grid.scrollToItem(5) } }
+            waitForIdle()
 
-        assertEquals(5.0 * itemHeight, adapter.scrollOffset, 0.0)
+            assertEquals(5.0 * itemHeight, adapter.scrollOffset, 0.0)
+        }
     }
 
     @Test
-    public fun `the thumb of a reversed layout starts at the end of the track`(): Unit = runComposeUiTest {
-        val grid = setReversedGridContent()
-        val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
-        val slider =
-            SliderAdapter(
-                adapter = adapter,
-                trackSize = TRACK_SIZE,
-                minHeight = 0f,
-                reverseLayout = true,
-                isVertical = true,
-                // The test only reads the thumb position, so nothing runs in this scope.
-                coroutineScope = CoroutineScope(EmptyCoroutineContext),
-                scrollState = grid,
-            )
+    public fun `the thumb of a reversed layout starts at the end of the track`() {
+        runComposeUiTest {
+            val grid = setReversedGridContent()
+            val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
+            val slider =
+                SliderAdapter(
+                    adapter = adapter,
+                    trackSize = TRACK_SIZE,
+                    minHeight = 0f,
+                    reverseLayout = true,
+                    isVertical = true,
+                    // The test only reads the thumb position, so nothing runs in this scope.
+                    coroutineScope = CoroutineScope(EmptyCoroutineContext),
+                    scrollState = grid,
+                )
 
-        assertEquals(TRACK_SIZE - slider.thumbSize, slider.position, 0.5)
+            assertEquals(TRACK_SIZE - slider.thumbSize, slider.position, 0.5)
+        }
     }
 
     @Test
-    public fun `scrollTo in a reversed layout moves to the offset from the first item`(): Unit = runComposeUiTest {
-        val grid = setReversedGridContent()
-        val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
-        val itemHeight = with(density) { ITEM_HEIGHT.roundToPx() }
+    public fun `scrollTo in a reversed layout moves to the offset from the first item`() {
+        runComposeUiTest {
+            val grid = setReversedGridContent()
+            val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
+            val itemHeight = with(density) { ITEM_HEIGHT.roundToPx() }
 
-        runOnIdle { runBlocking { adapter.scrollTo(3.0 * itemHeight) } }
-        waitForIdle()
+            runOnIdle { runBlocking { adapter.scrollTo(3.0 * itemHeight) } }
+            waitForIdle()
 
-        assertEquals(3, grid.firstVisibleItemIndex)
-        assertEquals(3.0 * itemHeight, adapter.scrollOffset, 0.0)
+            assertEquals(3, grid.firstVisibleItemIndex)
+            assertEquals(3.0 * itemHeight, adapter.scrollOffset, 0.0)
+        }
     }
 
     private fun ComposeUiTest.setReversedGridContent(): LazyStaggeredGridState {

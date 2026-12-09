@@ -45,60 +45,64 @@ internal class FocusableComponentStateChooseValueTest {
     }
 
     @Test
-    fun `hover wins without focus when swing compat is off`(): Unit = runComposeUiTest {
-        val results =
-            resolve(
-                swingCompat = false,
-                states =
-                    mapOf(
-                        "normal" to ProbeState(),
-                        "hoveredOnly" to ProbeState(isHovered = true),
-                        "focusedOnly" to ProbeState(isFocused = true),
-                        "hoveredAndFocused" to ProbeState(isHovered = true, isFocused = true),
-                        "activeOnly" to ProbeState(isActive = true),
-                        "pressedOnly" to ProbeState(isPressed = true),
-                        "hoveredAndActive" to ProbeState(isHovered = true, isActive = true),
-                        "pressedAndHovered" to ProbeState(isPressed = true, isHovered = true),
-                        "disabledAndHovered" to ProbeState(isEnabled = false, isHovered = true),
-                    ),
-            )
+    fun `hover wins without focus when swing compat is off`() {
+        runComposeUiTest {
+            val results =
+                resolve(
+                    swingCompat = false,
+                    states =
+                        mapOf(
+                            "normal" to ProbeState(),
+                            "hoveredOnly" to ProbeState(isHovered = true),
+                            "focusedOnly" to ProbeState(isFocused = true),
+                            "hoveredAndFocused" to ProbeState(isHovered = true, isFocused = true),
+                            "activeOnly" to ProbeState(isActive = true),
+                            "pressedOnly" to ProbeState(isPressed = true),
+                            "hoveredAndActive" to ProbeState(isHovered = true, isActive = true),
+                            "pressedAndHovered" to ProbeState(isPressed = true, isHovered = true),
+                            "disabledAndHovered" to ProbeState(isEnabled = false, isHovered = true),
+                        ),
+                )
 
-        assertEquals("normal", results["normal"])
-        // The fix: a hovered component uses the hovered value even without focus.
-        assertEquals("hovered", results["hoveredOnly"])
-        assertEquals("focused", results["focusedOnly"])
-        assertEquals("hovered", results["hoveredAndFocused"])
-        assertEquals("active", results["activeOnly"])
-        assertEquals("pressed", results["pressedOnly"])
-        // Hover takes precedence over active; pressed takes precedence over hover.
-        assertEquals("hovered", results["hoveredAndActive"])
-        assertEquals("pressed", results["pressedAndHovered"])
-        // Disabled always wins.
-        assertEquals("disabled", results["disabledAndHovered"])
+            assertEquals("normal", results["normal"])
+            // The fix: a hovered component uses the hovered value even without focus.
+            assertEquals("hovered", results["hoveredOnly"])
+            assertEquals("focused", results["focusedOnly"])
+            assertEquals("hovered", results["hoveredAndFocused"])
+            assertEquals("active", results["activeOnly"])
+            assertEquals("pressed", results["pressedOnly"])
+            // Hover takes precedence over active; pressed takes precedence over hover.
+            assertEquals("hovered", results["hoveredAndActive"])
+            assertEquals("pressed", results["pressedAndHovered"])
+            // Disabled always wins.
+            assertEquals("disabled", results["disabledAndHovered"])
+        }
     }
 
     @Test
-    fun `swing compat mode disables the hover and pressed branches`(): Unit = runComposeUiTest {
-        val results =
-            resolve(
-                swingCompat = true,
-                states =
-                    mapOf(
-                        "hoveredOnly" to ProbeState(isHovered = true),
-                        "pressedOnly" to ProbeState(isPressed = true),
-                        "hoveredAndFocused" to ProbeState(isHovered = true, isFocused = true),
-                        "focusedOnly" to ProbeState(isFocused = true),
-                        "activeOnly" to ProbeState(isActive = true),
-                        "disabled" to ProbeState(isEnabled = false),
-                    ),
-            )
+    fun `swing compat mode disables the hover and pressed branches`() {
+        runComposeUiTest {
+            val results =
+                resolve(
+                    swingCompat = true,
+                    states =
+                        mapOf(
+                            "hoveredOnly" to ProbeState(isHovered = true),
+                            "pressedOnly" to ProbeState(isPressed = true),
+                            "hoveredAndFocused" to ProbeState(isHovered = true, isFocused = true),
+                            "focusedOnly" to ProbeState(isFocused = true),
+                            "activeOnly" to ProbeState(isActive = true),
+                            "disabled" to ProbeState(isEnabled = false),
+                        ),
+                )
 
-        // In Swing compat mode, hover and pressed are ignored.
-        assertEquals("normal", results["hoveredOnly"])
-        assertEquals("normal", results["pressedOnly"])
-        assertEquals("focused", results["hoveredAndFocused"])
-        assertEquals("focused", results["focusedOnly"])
-        assertEquals("active", results["activeOnly"])
-        assertEquals("disabled", results["disabled"])
+            // In Swing compat mode, hover and pressed are ignored.
+            assertEquals("normal", results["hoveredOnly"])
+            assertEquals("normal", results["pressedOnly"])
+            assertEquals("focused", results["hoveredAndFocused"])
+            assertEquals("focused", results["focusedOnly"])
+            assertEquals("active", results["activeOnly"])
+            assertEquals("disabled", results["disabled"])
+        }
     }
 }

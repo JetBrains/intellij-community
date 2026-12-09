@@ -12,9 +12,11 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class LinkUiTest {
     @Test
-    fun `should apply provided modifier correctly`(): Unit = runComposeUiTest {
-        setContent { IntUiTheme { Link("Whatever", {}, modifier = Modifier.testTag("123banana")) } }
-        onNodeWithText("Whatever").assertExists()
-        onNodeWithTag("123banana").assertExists()
+    fun `should apply provided modifier correctly`() {
+        runComposeUiTest {
+            setContent { IntUiTheme { Link("Whatever", {}, modifier = Modifier.testTag("123banana")) } }
+            onNodeWithText("Whatever").assertExists()
+            onNodeWithTag("123banana").assertExists()
+        }
     }
 }

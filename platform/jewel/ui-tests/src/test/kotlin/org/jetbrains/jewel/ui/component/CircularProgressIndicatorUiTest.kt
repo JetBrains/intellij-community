@@ -20,33 +20,46 @@ class CircularProgressIndicatorUiTest {
     private val frameTime = 125.milliseconds
 
     @Test
-    fun `should only redraw once per animation frame`(): Unit = runComposeUiTest {
-        val durationMillis = 2_000L
-        val drawPasses = countDrawPasses(frameTime, durationMillis)
+    fun `should only redraw once per animation frame`() {
+        runComposeUiTest {
+            val durationMillis = 2_000L
+            val drawPasses = countDrawPasses(frameTime, durationMillis)
 
-        // One draw per animation frame, plus at most one for rounding at each end.
-        val expected = (durationMillis / frameTime.inWholeMilliseconds).toInt()
-        assertTrue(
-            drawPasses <= expected + 1,
-            "Expected at most ${expected + 1} draw passes in ${durationMillis}ms, but got $drawPasses. " +
-                "The spinner is likely redrawing on every display frame instead of once per animation frame.",
-        )
-        assertTrue(drawPasses > 0, "Expected the spinner to animate, but it never redrew")
+            // One draw per animation frame, plus at most one for rounding at each end.
+            val expected = (durationMillis / frameTime.inWholeMilliseconds).toInt()
+            assertTrue(
+                drawPasses <= expected + 1,
+                "Expected at most ${expected + 1} draw passes in ${durationMillis}ms, but got $drawPasses. " +
+                    "The spinner is likely redrawing on every display frame instead of once per animation frame.",
+            )
+            assertTrue(drawPasses > 0, "Expected the spinner to animate, but it never redrew")
+        }
     }
 
     @Test
-    fun `should redraw more often with a shorter frame time`(): Unit = runComposeUiTest {
-        val slowPasses = countDrawPasses(200.milliseconds, 2_000)
-        mainClock.autoAdvance = true
+    fun `should redraw more often with a shorter frame time`() {
+        runComposeUiTest {
+            val slowPasses = countDrawPasses(200.milliseconds, 2_000)
+            mainClock.autoAdvance = true
 
-        assertTrue(slowPasses in 1..12, "Expected around 10 draw passes for a 200ms frame time, but got $slowPasses")
+            assertTrue(
+                slowPasses in 1..12,
+                "Expected around 10 draw passes for a 200ms frame time, but got $slowPasses",
+            )
+        }
     }
 
     @Test
-    fun `should not animate when frame time is not positive`(): Unit = runComposeUiTest {
-        val drawPasses = countDrawPasses(Duration.ZERO, 2_000)
+    fun `should not animate when frame time is not positive`() {
+        runComposeUiTest {
+            val drawPasses = countDrawPasses(Duration.ZERO, 2_000)
 
-        assertEquals(0, drawPasses, "A non-positive frame time should render a static spinner, not spin or busy-loop")
+            assertEquals(
+                0,
+                drawPasses,
+                "A non-positive frame time should render a static spinner, not spin or busy-loop",
+            )
+        }
     }
 
     private fun style(frameTime: Duration = this.frameTime) =

@@ -2,13 +2,12 @@
 package org.jetbrains.jewel.bridge.code.highlighting.codefence
 
 import com.intellij.lang.Language
-import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.extensions.ExtensionPoint
 import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
@@ -16,7 +15,7 @@ import org.junit.jupiter.api.Test
 
 @TestApplication
 internal class CodeFenceLanguageGuesserTest {
-    @TestDisposable private lateinit var disposable: Disposable
+    private val disposable by disposableFixture()
 
     private val html: Language
         get() = checkNotNull(Language.findLanguageByID("HTML"))

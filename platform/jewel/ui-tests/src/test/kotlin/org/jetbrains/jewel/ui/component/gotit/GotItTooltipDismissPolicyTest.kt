@@ -25,31 +25,33 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalJewelApi::class, ExperimentalTestApi::class)
 class GotItTooltipDismissPolicyTest {
     @Test
-    fun `opts out of renderer-driven escape dismissal`(): Unit = runComposeUiTest {
-        val renderer = RecordingPopupRenderer()
-        val oldUseCustomPopupRenderer = JewelFlags.useCustomPopupRenderer
-        JewelFlags.useCustomPopupRenderer = true
-        try {
-            setContent {
-                IntUiTheme {
-                    CompositionLocalProvider(LocalPopupRenderer provides renderer) {
-                        GotItTooltip(text = "Body", visible = true, onDismiss = {}) {}
+    fun `opts out of renderer-driven escape dismissal`() {
+        runComposeUiTest {
+            val renderer = RecordingPopupRenderer()
+            val oldUseCustomPopupRenderer = JewelFlags.useCustomPopupRenderer
+            JewelFlags.useCustomPopupRenderer = true
+            try {
+                setContent {
+                    IntUiTheme {
+                        CompositionLocalProvider(LocalPopupRenderer provides renderer) {
+                            GotItTooltip(text = "Body", visible = true, onDismiss = {}) {}
+                        }
                     }
                 }
+                waitForIdle()
+            } finally {
+                JewelFlags.useCustomPopupRenderer = oldUseCustomPopupRenderer
             }
-            waitForIdle()
-        } finally {
-            JewelFlags.useCustomPopupRenderer = oldUseCustomPopupRenderer
-        }
 
-        assertTrue(renderer.properties.isNotEmpty(), "The tooltip popup was never rendered")
-        assertFalse(
-            renderer.properties.last().dismissOnBackPress,
-            "GotItTooltip handles Escape on its anchor, so the renderer must neither dismiss nor consume it",
-        )
-        assertFalse(
-            renderer.properties.last().dismissOnClickOutside,
-            "GotItTooltip is dismissed by its own buttons or timeout, not by clicking away",
-        )
+            assertTrue(renderer.properties.isNotEmpty(), "The tooltip popup was never rendered")
+            assertFalse(
+                renderer.properties.last().dismissOnBackPress,
+                "GotItTooltip handles Escape on its anchor, so the renderer must neither dismiss nor consume it",
+            )
+            assertFalse(
+                renderer.properties.last().dismissOnClickOutside,
+                "GotItTooltip is dismissed by its own buttons or timeout, not by clicking away",
+            )
+        }
     }
 }

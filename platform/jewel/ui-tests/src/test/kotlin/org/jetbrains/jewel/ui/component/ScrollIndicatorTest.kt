@@ -98,469 +98,509 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class ScrollIndicatorTest {
     @Test
-    fun `draws the indicator over always-visible scrollable content`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
+    fun `draws the indicator over always-visible scrollable content`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state)
-            }
-        }
-        waitForIdle()
-
-        assertTrue(scrollState.canScrollForward, "The content should be scrollable")
-        assertTrue(hasIndicatorPixels(), "The indicator should paint over the content")
-    }
-
-    @Test
-    fun `draws nothing when the content is not scrollable`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().height(20.dp).verticalScroll(state))
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state)
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        assertFalse(hasIndicatorPixels(), "No indicator should be drawn when the content fits")
+            assertTrue(scrollState.canScrollForward, "The content should be scrollable")
+            assertTrue(hasIndicatorPixels(), "The indicator should paint over the content")
+        }
     }
 
     @Test
-    fun `dragging the thumb scrolls the content`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state)
-            }
-        }
-        waitForIdle()
-        assertEquals(0, scrollState.value, "The content should start unscrolled")
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            val trackX = width - 4f
-            moveTo(Offset(trackX, 8f))
-            press()
-            moveTo(Offset(trackX, 60f))
-            release()
-        }
-        waitForIdle()
-
-        assertTrue(scrollState.value > 0, "Dragging the thumb down should scroll the content down")
-    }
-
-    @Test
-    fun `clicking the track jumps to the clicked spot`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.JumpToSpot)
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height - 6f))
-            press()
-            release()
-        }
-        // The jump is instant, so that it cannot fight the paging repeat.
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-
-        assertEquals(
-            scrollState.maxValue,
-            scrollState.value,
-            "Clicking near the track end with JumpToSpot should jump to the end rather than a single page",
-        )
-    }
-
-    @Test
-    fun `a press on the content does not reach the indicator`(): Unit = runComposeUiTest {
-        var contentPresses = 0
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle()
-                Box(Modifier.size(CONTAINER_SIZE).testTag(CONTAINER_TAG).scrollIndicator(state, style = style)) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state).countPresses { contentPresses++ }) {
-                        TallContent()
+    fun `draws nothing when the content is not scrollable`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(20.dp).verticalScroll(state))
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(10f, 10f))
-            press()
-            release()
+            assertFalse(hasIndicatorPixels(), "No indicator should be drawn when the content fits")
         }
-        waitForIdle()
-
-        assertEquals(1, contentPresses, "Presses away from the track must reach the content")
-        assertEquals(0, scrollState.value, "Pressing the content must not scroll via the indicator")
     }
 
     @Test
-    fun `reverse layout parks the thumb at the end of the track`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberLazyListState()
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, reverseLayout = true)
-                ) {
-                    LazyColumn(Modifier.fillMaxWidth(), state = state, reverseLayout = true) {
-                        items(30) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
+    fun `dragging the thumb scrolls the content`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state)
+                }
+            }
+            waitForIdle()
+            assertEquals(0, scrollState.value, "The content should start unscrolled")
+
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                val trackX = width - 4f
+                moveTo(Offset(trackX, 8f))
+                press()
+                moveTo(Offset(trackX, 60f))
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(scrollState.value > 0, "Dragging the thumb down should scroll the content down")
+        }
+    }
+
+    @Test
+    fun `clicking the track jumps to the clicked spot`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.JumpToSpot)
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height - 6f))
+                press()
+                release()
+            }
+            // The jump is instant, so that it cannot fight the paging repeat.
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+
+            assertEquals(
+                scrollState.maxValue,
+                scrollState.value,
+                "Clicking near the track end with JumpToSpot should jump to the end rather than a single page",
+            )
+        }
+    }
+
+    @Test
+    fun `a press on the content does not reach the indicator`() {
+        runComposeUiTest {
+            var contentPresses = 0
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle()
+                    Box(Modifier.size(CONTAINER_SIZE).testTag(CONTAINER_TAG).scrollIndicator(state, style = style)) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state).countPresses { contentPresses++ }) {
+                            TallContent()
+                        }
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        // With reverseLayout, an unscrolled list parks the thumb at the bottom of the track.
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val trackX = image.width - 4
-        assertTrue(image[trackX, image.height - 8] != CONTENT_COLOR, "The thumb should sit at the track end")
-        assertTrue(image[trackX, 8] == CONTENT_COLOR, "The thumb should not be at the track start")
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(10f, 10f))
+                press()
+                release()
+            }
+            waitForIdle()
+
+            assertEquals(1, contentPresses, "Presses away from the track must reach the content")
+            assertEquals(0, scrollState.value, "Pressing the content must not scroll via the indicator")
+        }
     }
 
     @Test
-    fun `draws the indicator over a lazy list`(): Unit = runComposeUiTest {
-        lateinit var listState: LazyListState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberLazyListState()
-                listState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    LazyColumn(Modifier.fillMaxWidth(), state = state) {
-                        items(50) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
+    fun `reverse layout parks the thumb at the end of the track`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberLazyListState()
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, reverseLayout = true)
+                    ) {
+                        LazyColumn(Modifier.fillMaxWidth(), state = state, reverseLayout = true) {
+                            items(30) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
+                        }
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        assertTrue(listState.canScrollForward, "The lazy list should be scrollable")
-        assertTrue(hasIndicatorPixels(), "The indicator should draw for lazy layouts too")
+            // With reverseLayout, an unscrolled list parks the thumb at the bottom of the track.
+            val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val trackX = image.width - 4
+            assertTrue(image[trackX, image.height - 8] != CONTENT_COLOR, "The thumb should sit at the track end")
+            assertTrue(image[trackX, 8] == CONTENT_COLOR, "The thumb should not be at the track start")
+        }
     }
 
     @Test
-    fun `stays hidden until hovered when only visible while scrolling`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+    fun `draws the indicator over a lazy list`() {
+        runComposeUiTest {
+            lateinit var listState: LazyListState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberLazyListState()
+                    listState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        LazyColumn(Modifier.fillMaxWidth(), state = state) {
+                            items(50) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
+                        }
+                    }
                 }
             }
+            waitForIdle()
+
+            assertTrue(listState.canScrollForward, "The lazy list should be scrollable")
+            assertTrue(hasIndicatorPixels(), "The indicator should draw for lazy layouts too")
         }
-        waitForIdle()
-
-        assertFalse(hasIndicatorPixels(), "The indicator should be hidden at rest")
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        waitForIdle()
-
-        assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
     }
 
     @Test
-    fun `disabling the indicator stops it handling clicks`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state, enabled = false)
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height - 6f))
-            press()
-            release()
-        }
-        waitForIdle()
-
-        assertEquals(0, scrollState.value, "A disabled indicator must not scroll the content")
-    }
-
-    @Test
-    fun `a disabled indicator is still drawn`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                AlwaysVisibleIndicator(state, enabled = false)
-            }
-        }
-        waitForIdle()
-
-        assertTrue(hasIndicatorPixels(), "A disabled indicator must still paint")
-    }
-
-    @Test
-    fun `a disabled WhenScrolling indicator does not appear on hover`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, enabled = false)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+    fun `stays hidden until hovered when only visible while scrolling`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        waitForIdle()
+            assertFalse(hasIndicatorPixels(), "The indicator should be hidden at rest")
 
-        assertFalse(hasIndicatorPixels(), "A disabled indicator must not reveal itself on hover")
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            waitForIdle()
+
+            assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
+        }
     }
 
     @Test
-    fun `a disabled indicator does not expand on hover`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
+    fun `disabling the indicator stops it handling clicks`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val base = JewelTheme.scrollbarStyle
-                val style =
-                    ScrollbarStyle(
-                        colors = base.colors,
-                        metrics = base.metrics,
-                        trackClickBehavior = TrackClickBehavior.JumpToSpot,
-                        scrollbarVisibility =
-                            ScrollbarVisibility.AlwaysVisible(
-                                trackThickness = 8.dp,
-                                trackPadding = PaddingValues(0.dp),
-                                trackPaddingWithBorder = PaddingValues(0.dp),
-                                thumbColorAnimationDuration = Duration.ZERO,
-                                trackColorAnimationDuration = Duration.ZERO,
-                                scrollbarBackgroundColorLight = Color.Transparent,
-                                scrollbarBackgroundColorDark = Color.Transparent,
-                                trackThicknessExpanded = 20.dp,
-                                expandAnimationDuration = Duration.ZERO,
-                            ),
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state, enabled = false)
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height - 6f))
+                press()
+                release()
+            }
+            waitForIdle()
+
+            assertEquals(0, scrollState.value, "A disabled indicator must not scroll the content")
+        }
+    }
+
+    @Test
+    fun `a disabled indicator is still drawn`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    AlwaysVisibleIndicator(state, enabled = false)
+                }
+            }
+            waitForIdle()
+
+            assertTrue(hasIndicatorPixels(), "A disabled indicator must still paint")
+        }
+    }
+
+    @Test
+    fun `a disabled WhenScrolling indicator does not appear on hover`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, enabled = false)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            waitForIdle()
+
+            assertFalse(hasIndicatorPixels(), "A disabled indicator must not reveal itself on hover")
+        }
+    }
+
+    @Test
+    fun `a disabled indicator does not expand on hover`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val base = JewelTheme.scrollbarStyle
+                    val style =
+                        ScrollbarStyle(
+                            colors = base.colors,
+                            metrics = base.metrics,
+                            trackClickBehavior = TrackClickBehavior.JumpToSpot,
+                            scrollbarVisibility =
+                                ScrollbarVisibility.AlwaysVisible(
+                                    trackThickness = 8.dp,
+                                    trackPadding = PaddingValues(0.dp),
+                                    trackPaddingWithBorder = PaddingValues(0.dp),
+                                    thumbColorAnimationDuration = Duration.ZERO,
+                                    trackColorAnimationDuration = Duration.ZERO,
+                                    scrollbarBackgroundColorLight = Color.Transparent,
+                                    scrollbarBackgroundColorDark = Color.Transparent,
+                                    trackThicknessExpanded = 20.dp,
+                                    expandAnimationDuration = Duration.ZERO,
+                                ),
+                        )
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, enabled = false)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+            assertTrue(scrollState.canScrollForward)
+
+            val before = paintedTrackWidthPx()
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            waitForIdle()
+
+            assertEquals(before, paintedTrackWidthPx(), "A disabled indicator must not expand on hover")
+        }
+    }
+
+    @Test
+    fun `a disabled indicator does not forward the reserved-lane wheel`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state, enabled = false)
+                }
+            }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 2f, height / 2f))
+                scroll(3f)
+            }
+            waitForIdle()
+
+            assertEquals(0, scrollState.value, "A disabled indicator must not forward the lane wheel")
+        }
+    }
+
+    @Test
+    fun `the track does not expand before expandDelay`() {
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    ExpandingAlwaysVisibleIndicator(
+                        state,
+                        expandDelay = 150.milliseconds,
+                        collapseDelay = 300.milliseconds,
                     )
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, enabled = false)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
                 }
             }
-        }
-        waitForIdle()
-        assertTrue(scrollState.canScrollForward)
+            waitForIdle()
+            val collapsed = paintedTrackWidthPx()
+            assertTrue(collapsed > 0, "An always-visible indicator should paint at rest")
 
-        val before = paintedTrackWidthPx()
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        waitForIdle()
-
-        assertEquals(before, paintedTrackWidthPx(), "A disabled indicator must not expand on hover")
-    }
-
-    @Test
-    fun `a disabled indicator does not forward the reserved-lane wheel`(): Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state, enabled = false)
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
             }
-        }
-        waitForIdle()
+            mainClock.advanceTimeBy(16)
+            waitForIdle()
+            assertEquals(collapsed, paintedTrackWidthPx(), "Hover must not expand the track in the first frame")
 
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(width - 2f, height / 2f))
-            scroll(3f)
-        }
-        waitForIdle()
+            mainClock.advanceTimeBy(133)
+            waitForIdle()
+            assertEquals(collapsed, paintedTrackWidthPx(), "The track must not expand before expandDelay")
 
-        assertEquals(0, scrollState.value, "A disabled indicator must not forward the lane wheel")
+            mainClock.advanceTimeBy(20)
+            waitForIdle()
+            assertTrue(paintedTrackWidthPx() > collapsed, "The track should expand once expandDelay elapses")
+        }
     }
 
     @Test
-    fun `the track does not expand before expandDelay`(): Unit = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                ExpandingAlwaysVisibleIndicator(state, expandDelay = 150.milliseconds, collapseDelay = 300.milliseconds)
+    fun `the track does not collapse before collapseDelay`() {
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    ExpandingAlwaysVisibleIndicator(
+                        state,
+                        expandDelay = 0.milliseconds,
+                        collapseDelay = 300.milliseconds,
+                    )
+                }
             }
-        }
-        waitForIdle()
-        val collapsed = paintedTrackWidthPx()
-        assertTrue(collapsed > 0, "An always-visible indicator should paint at rest")
+            waitForIdle()
+            val atRest = paintedTrackWidthPx()
+            assertTrue(atRest > 0, "An always-visible indicator should paint at rest")
 
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        mainClock.advanceTimeBy(16)
-        waitForIdle()
-        assertEquals(collapsed, paintedTrackWidthPx(), "Hover must not expand the track in the first frame")
-
-        mainClock.advanceTimeBy(133)
-        waitForIdle()
-        assertEquals(collapsed, paintedTrackWidthPx(), "The track must not expand before expandDelay")
-
-        mainClock.advanceTimeBy(20)
-        waitForIdle()
-        assertTrue(paintedTrackWidthPx() > collapsed, "The track should expand once expandDelay elapses")
-    }
-
-    @Test
-    fun `the track does not collapse before collapseDelay`(): Unit = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                ExpandingAlwaysVisibleIndicator(state, expandDelay = 0.milliseconds, collapseDelay = 300.milliseconds)
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
             }
+            mainClock.advanceTimeBy(50)
+            waitForIdle()
+            val expanded = paintedTrackWidthPx()
+            assertTrue(expanded > atRest, "Hovering the track should expand the indicator")
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
+            mainClock.advanceTimeBy(280)
+            waitForIdle()
+            assertEquals(expanded, paintedTrackWidthPx(), "The track must not collapse before collapseDelay")
+
+            mainClock.advanceTimeBy(40)
+            waitForIdle()
+            assertTrue(paintedTrackWidthPx() < expanded, "The track should collapse once collapseDelay elapses")
         }
-        waitForIdle()
-        val atRest = paintedTrackWidthPx()
-        assertTrue(atRest > 0, "An always-visible indicator should paint at rest")
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        mainClock.advanceTimeBy(50)
-        waitForIdle()
-        val expanded = paintedTrackWidthPx()
-        assertTrue(expanded > atRest, "Hovering the track should expand the indicator")
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
-        mainClock.advanceTimeBy(280)
-        waitForIdle()
-        assertEquals(expanded, paintedTrackWidthPx(), "The track must not collapse before collapseDelay")
-
-        mainClock.advanceTimeBy(40)
-        waitForIdle()
-        assertTrue(paintedTrackWidthPx() < expanded, "The track should collapse once collapseDelay elapses")
     }
 
     @Test
-    fun `a collapsed overlay track does not take clicks`(): Unit = runComposeUiTest {
-        var contentPresses = 0
-        lateinit var scrollState: ScrollState
+    fun `a collapsed overlay track does not take clicks`() {
+        runComposeUiTest {
+            var contentPresses = 0
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = whenScrollingStyle(lingerDuration = 10_000.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state).countPresses { contentPresses++ }) {
-                        TallContent()
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = whenScrollingStyle(lingerDuration = 10_000.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state).countPresses { contentPresses++ }) {
+                            TallContent()
+                        }
                     }
                 }
             }
+            waitForIdle()
+
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            waitForIdle()
+            assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the overlay")
+
+            // Freeze the clock so waitForIdle cannot run out the linger, then leave the track so it
+            // collapses while staying visible.
+            mainClock.autoAdvance = false
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
+            mainClock.advanceTimeBy(16)
+            waitForIdle()
+            assertTrue(hasIndicatorPixels(), "The overlay should stay visible while the linger runs")
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val before = scrollState.value
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                // Teleport onto the track without a move event, so hover does not expand it first.
+                updatePointerTo(Offset(size.width - 4f, size.height - 6f))
+                press()
+                release()
+            }
+            waitForIdle()
+
+            assertEquals(before, scrollState.value, "A collapsed overlay track must not scroll on click")
+            assertEquals(1, contentPresses, "The click should reach the content under the collapsed overlay")
         }
-        waitForIdle()
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        waitForIdle()
-        assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the overlay")
-
-        // Freeze the clock so waitForIdle cannot run out the linger, then leave the track so it
-        // collapses while staying visible.
-        mainClock.autoAdvance = false
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
-        mainClock.advanceTimeBy(16)
-        waitForIdle()
-        assertTrue(hasIndicatorPixels(), "The overlay should stay visible while the linger runs")
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val before = scrollState.value
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            // Teleport onto the track without a move event, so hover does not expand it first.
-            updatePointerTo(Offset(size.width - 4f, size.height - 6f))
-            press()
-            release()
-        }
-        waitForIdle()
-
-        assertEquals(before, scrollState.value, "A collapsed overlay track must not scroll on click")
-        assertEquals(1, contentPresses, "The click should reach the content under the collapsed overlay")
     }
 
     @Test
@@ -580,309 +620,361 @@ class ScrollIndicatorTest {
     }
 
     @Test
-    fun `pressing the track pages towards the press with NextPage`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
+    fun `pressing the track pages towards the press with NextPage`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height - 6f))
-            press()
-            release()
-        }
-        waitForIdle()
-
-        // A single press pages down by exactly one viewport.
-        assertEquals(size.height, scrollState.value, "One press should scroll down by one page")
-    }
-
-    @Test
-    fun `holding the track does not page back past the press with NextPage`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        // Press below the thumb (which parks at the top), so the initial direction latches downwards (+1).
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height * 0.6f))
-            press()
-        }
-        mainClock.advanceTimeBy(16)
-        waitForIdle()
-        val afterFirstPage = scrollState.value
-        assertTrue(afterFirstPage > 0, "The initial press should page downwards")
-
-        // Now move the held pointer above the thumb, so pageDirectionTowardPointer becomes -1 while
-        // pagingDirection is latched at +1. pagesBackPastPress must block reverse paging.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 4f, 4f)) }
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-        val whileHeldAboveThumb = scrollState.value
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-        waitForIdle()
-
-        assertEquals(
-            afterFirstPage,
-            whileHeldAboveThumb,
-            "Paging must not reverse when the held pointer crosses to the other side of the thumb",
-        )
-    }
-
-    @Test
-    fun `keepVisible keeps the indicator drawn when only visible while scrolling`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, keepVisible = true)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        // Reveal it by hovering the track, then let the linger elapse: keepVisible must hold it on screen.
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-            exit(Offset(-10f, -10f))
-        }
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-
-        assertTrue(hasIndicatorPixels(), "keepVisible should keep the indicator on screen")
-    }
-
-    @Test
-    fun `switching the style at runtime updates the visibility behaviour`(): Unit = runComposeUiTest {
-        var alwaysVisible by mutableStateOf(false)
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = if (alwaysVisible) alwaysVisibleStyle() else whenScrollingStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-        assertFalse(hasIndicatorPixels(), "The indicator should start hidden while only visible on scroll")
-
-        alwaysVisible = true
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-
-        assertTrue(hasIndicatorPixels(), "Switching to an always-visible style should reveal the indicator")
-    }
-
-    @Test
-    fun `dragging the thumb in reverse layout scrolls the content`(): Unit = runComposeUiTest {
-        lateinit var listState: LazyListState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberLazyListState()
-                listState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, reverseLayout = true)
-                ) {
-                    LazyColumn(Modifier.fillMaxWidth(), state = state, reverseLayout = true) {
-                        items(30) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
-                    }
-                }
-            }
-        }
-        waitForIdle()
-        assertEquals(0, listState.firstVisibleItemIndex, "The reversed list should start at the beginning")
-
-        // The thumb is parked at the bottom, so drag it upwards to scroll.
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height - 10f))
-            press()
-            moveTo(Offset(size.width - 4f, size.height / 2f))
-            release()
-        }
-        waitForIdle()
-
-        assertTrue(listState.firstVisibleItemIndex > 0, "Dragging the thumb should scroll the reversed list")
-    }
-
-    @Test
-    fun `moving the pointer over hidden content does not reveal the indicator`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-        assertFalse(hasIndicatorPixels(), "The indicator should start hidden")
-
-        // Move over the content, away from the track. Like the scrollable containers, the keep-visible
-        // latch only prolongs an already-visible indicator; it must not reveal a hidden one.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(10f, 40f))
-            moveTo(Offset(12f, 42f))
-        }
-        waitForIdle()
-
-        assertFalse(hasIndicatorPixels(), "Moving over hidden content must not reveal the indicator")
-    }
-
-    @Test
-    fun `moving the pointer keeps a visible indicator on screen`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        // Hover the track to reveal it, then keep the pointer moving over the content, away from the
-        // track, for longer than the linger duration.
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        waitForIdle()
-        assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
-
-        repeat(6) { step ->
-            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f + step)) }
-            mainClock.advanceTimeBy(200)
-        }
-        waitForIdle()
-
-        assertTrue(hasIndicatorPixels(), "Continuing to move the pointer should keep the indicator visible")
-    }
-
-    @Test
-    fun `the indicator hides again once the pointer stops moving`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        waitForIdle()
-        assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
-
-        // Park the pointer away from the track so hover no longer holds it open.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { exit(Offset(-10f, -10f)) }
-        waitForIdle()
-
-        // Let the linger elapse with the pointer still: it must fade back out.
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-
-        assertFalse(hasIndicatorPixels(), "The indicator should hide once the pointer has been still")
-    }
-
-    @Test
-    fun `the indicator is drawn at the start edge in RTL`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    val state = rememberScrollState()
-                    val style = alwaysVisibleStyle()
-                    Box(
-                        Modifier.size(CONTAINER_SIZE)
-                            .background(CONTENT_COLOR)
-                            .testTag(CONTAINER_TAG)
-                            .scrollIndicator(state, style = style)
-                    ) {
-                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                    }
-                }
-            }
-        }
-        waitForIdle()
-
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val hasLeftPixels = (0 until image.height).any { y -> image[4, y] != CONTENT_COLOR }
-        val hasRightPixels = (0 until image.height).any { y -> image[image.width - 4, y] != CONTENT_COLOR }
-
-        assertTrue(hasLeftPixels, "In RTL the indicator should be drawn on the left edge")
-        assertFalse(hasRightPixels, "In RTL the indicator should not be drawn on the right edge")
-    }
-
-    @Test
-    fun `dragging the thumb in RTL scrolls the content`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            setContent {
+                IntUiTheme {
                     val state = rememberScrollState()
                     scrollState = state
+                    AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height - 6f))
+                press()
+                release()
+            }
+            waitForIdle()
+
+            // A single press pages down by exactly one viewport.
+            assertEquals(size.height, scrollState.value, "One press should scroll down by one page")
+        }
+    }
+
+    @Test
+    fun `holding the track does not page back past the press with NextPage`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            // Press below the thumb (which parks at the top), so the initial direction latches downwards (+1).
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height * 0.6f))
+                press()
+            }
+            mainClock.advanceTimeBy(16)
+            waitForIdle()
+            val afterFirstPage = scrollState.value
+            assertTrue(afterFirstPage > 0, "The initial press should page downwards")
+
+            // Now move the held pointer above the thumb, so pageDirectionTowardPointer becomes -1 while
+            // pagingDirection is latched at +1. pagesBackPastPress must block reverse paging.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 4f, 4f)) }
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            val whileHeldAboveThumb = scrollState.value
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+            waitForIdle()
+
+            assertEquals(
+                afterFirstPage,
+                whileHeldAboveThumb,
+                "Paging must not reverse when the held pointer crosses to the other side of the thumb",
+            )
+        }
+    }
+
+    @Test
+    fun `keepVisible keeps the indicator drawn when only visible while scrolling`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, keepVisible = true)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            // Reveal it by hovering the track, then let the linger elapse: keepVisible must hold it on screen.
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+                exit(Offset(-10f, -10f))
+            }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+
+            assertTrue(hasIndicatorPixels(), "keepVisible should keep the indicator on screen")
+        }
+    }
+
+    @Test
+    fun `switching the style at runtime updates the visibility behaviour`() {
+        runComposeUiTest {
+            var alwaysVisible by mutableStateOf(false)
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = if (alwaysVisible) alwaysVisibleStyle() else whenScrollingStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+            assertFalse(hasIndicatorPixels(), "The indicator should start hidden while only visible on scroll")
+
+            alwaysVisible = true
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+
+            assertTrue(hasIndicatorPixels(), "Switching to an always-visible style should reveal the indicator")
+        }
+    }
+
+    @Test
+    fun `dragging the thumb in reverse layout scrolls the content`() {
+        runComposeUiTest {
+            lateinit var listState: LazyListState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberLazyListState()
+                    listState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, reverseLayout = true)
+                    ) {
+                        LazyColumn(Modifier.fillMaxWidth(), state = state, reverseLayout = true) {
+                            items(30) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+            assertEquals(0, listState.firstVisibleItemIndex, "The reversed list should start at the beginning")
+
+            // The thumb is parked at the bottom, so drag it upwards to scroll.
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height - 10f))
+                press()
+                moveTo(Offset(size.width - 4f, size.height / 2f))
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(listState.firstVisibleItemIndex > 0, "Dragging the thumb should scroll the reversed list")
+        }
+    }
+
+    @Test
+    fun `moving the pointer over hidden content does not reveal the indicator`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+            assertFalse(hasIndicatorPixels(), "The indicator should start hidden")
+
+            // Move over the content, away from the track. Like the scrollable containers, the keep-visible
+            // latch only prolongs an already-visible indicator; it must not reveal a hidden one.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(10f, 40f))
+                moveTo(Offset(12f, 42f))
+            }
+            waitForIdle()
+
+            assertFalse(hasIndicatorPixels(), "Moving over hidden content must not reveal the indicator")
+        }
+    }
+
+    @Test
+    fun `moving the pointer keeps a visible indicator on screen`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            // Hover the track to reveal it, then keep the pointer moving over the content, away from the
+            // track, for longer than the linger duration.
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            waitForIdle()
+            assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
+
+            repeat(6) { step ->
+                onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f + step)) }
+                mainClock.advanceTimeBy(200)
+            }
+            waitForIdle()
+
+            assertTrue(hasIndicatorPixels(), "Continuing to move the pointer should keep the indicator visible")
+        }
+    }
+
+    @Test
+    fun `the indicator hides again once the pointer stops moving`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            waitForIdle()
+            assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
+
+            // Park the pointer away from the track so hover no longer holds it open.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { exit(Offset(-10f, -10f)) }
+            waitForIdle()
+
+            // Let the linger elapse with the pointer still: it must fade back out.
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+
+            assertFalse(hasIndicatorPixels(), "The indicator should hide once the pointer has been still")
+        }
+    }
+
+    @Test
+    fun `the indicator is drawn at the start edge in RTL`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        val state = rememberScrollState()
+                        val style = alwaysVisibleStyle()
+                        Box(
+                            Modifier.size(CONTAINER_SIZE)
+                                .background(CONTENT_COLOR)
+                                .testTag(CONTAINER_TAG)
+                                .scrollIndicator(state, style = style)
+                        ) {
+                            Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val hasLeftPixels = (0 until image.height).any { y -> image[4, y] != CONTENT_COLOR }
+            val hasRightPixels = (0 until image.height).any { y -> image[image.width - 4, y] != CONTENT_COLOR }
+
+            assertTrue(hasLeftPixels, "In RTL the indicator should be drawn on the left edge")
+            assertFalse(hasRightPixels, "In RTL the indicator should not be drawn on the right edge")
+        }
+    }
+
+    @Test
+    fun `dragging the thumb in RTL scrolls the content`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        val state = rememberScrollState()
+                        scrollState = state
+                        val style = alwaysVisibleStyle()
+                        Box(
+                            Modifier.size(CONTAINER_SIZE)
+                                .background(CONTENT_COLOR)
+                                .testTag(CONTAINER_TAG)
+                                .scrollIndicator(state, style = style)
+                        ) {
+                            Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            // The track is on the left in RTL, so hit-testing must follow it there.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(4f, 8f))
+                press()
+                moveTo(Offset(4f, 60f))
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(scrollState.value > 0, "Dragging the RTL thumb should scroll the content")
+        }
+    }
+
+    @Test
+    fun `an always-visible style shows the indicator without any interaction`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
                     val style = alwaysVisibleStyle()
                     Box(
                         Modifier.size(CONTAINER_SIZE)
@@ -894,563 +986,86 @@ class ScrollIndicatorTest {
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        // The track is on the left in RTL, so hit-testing must follow it there.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(4f, 8f))
-            press()
-            moveTo(Offset(4f, 60f))
-            release()
-        }
-        waitForIdle()
+            // No pointer input at all, and well past any linger: it must still be visible.
+            mainClock.advanceTimeBy(5_000)
+            waitForIdle()
 
-        assertTrue(scrollState.value > 0, "Dragging the RTL thumb should scroll the content")
+            assertTrue(hasIndicatorPixels(), "An always-visible indicator should never hide")
+        }
     }
 
     @Test
-    fun `an always-visible style shows the indicator without any interaction`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+    fun `a secondary-button press on the track does not scroll`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state)
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        // No pointer input at all, and well past any linger: it must still be visible.
-        mainClock.advanceTimeBy(5_000)
-        waitForIdle()
-
-        assertTrue(hasIndicatorPixels(), "An always-visible indicator should never hide")
-    }
-
-    @Test
-    fun `a secondary-button press on the track does not scroll`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state)
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height - 6f))
+                press(MouseButton.Secondary)
+                release(MouseButton.Secondary)
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height - 6f))
-            press(MouseButton.Secondary)
-            release(MouseButton.Secondary)
+            assertEquals(0, scrollState.value, "Only the primary button should scroll, as in the Swing scrollbar")
         }
-        waitForIdle()
-
-        assertEquals(0, scrollState.value, "Only the primary button should scroll, as in the Swing scrollbar")
     }
 
     @Test
-    fun `dragging past the end and back does not move the content early`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
+    fun `dragging past the end and back does not move the content early`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state)
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val trackX = size.width - 4f
-        // Grab near the top of the thumb (y = 6f) and drag to the bottom of the track (size.height - 2f).
-        // Because the thumb reaches the bottom when the pointer is still ~thumbHeight above the track end,
-        // the bottom ~50px of the track is overshoot.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(trackX, 6f))
-            press()
-            moveTo(Offset(trackX, size.height - 2f))
-        }
-        waitForIdle()
-        val atEnd = scrollState.value
-        assertEquals(scrollState.maxValue, atEnd, "Dragging to the bottom should pin the content at the end")
-
-        // Move back up within the in-track overshoot margin (still below where the grabbed point sits at maxValue).
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(trackX, size.height - 15f)) }
-        waitForIdle()
-        assertEquals(atEnd, scrollState.value, "Reversing within the overshoot must not scroll back yet")
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-        waitForIdle()
-    }
-
-    @Test
-    fun `draws a horizontal indicator along the bottom edge`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, Orientation.Horizontal, style = style)
-                ) {
-                    Row(Modifier.fillMaxHeight().horizontalScroll(state)) { WideContent() }
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state)
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val hasBottomPixels = (0 until image.width).any { x -> image[x, image.height - 4] != CONTENT_COLOR }
-        val hasRightPixels = (0 until image.height - 20).any { y -> image[image.width - 4, y] != CONTENT_COLOR }
-
-        assertTrue(hasBottomPixels, "A horizontal indicator should be drawn along the bottom edge")
-        assertFalse(hasRightPixels, "A horizontal indicator should not be drawn along the right edge")
-    }
-
-    @Test
-    fun `dragging a horizontal thumb scrolls the content`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, Orientation.Horizontal, style = style)
-                ) {
-                    Row(Modifier.fillMaxHeight().horizontalScroll(state)) { WideContent() }
-                }
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val trackX = size.width - 4f
+            // Grab near the top of the thumb (y = 6f) and drag to the bottom of the track (size.height - 2f).
+            // Because the thumb reaches the bottom when the pointer is still ~thumbHeight above the track end,
+            // the bottom ~50px of the track is overshoot.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(trackX, 6f))
+                press()
+                moveTo(Offset(trackX, size.height - 2f))
             }
-        }
-        waitForIdle()
-        assertEquals(0, scrollState.value, "The content should start unscrolled")
+            waitForIdle()
+            val atEnd = scrollState.value
+            assertEquals(scrollState.maxValue, atEnd, "Dragging to the bottom should pin the content at the end")
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            val trackY = size.height - 4f
-            moveTo(Offset(8f, trackY))
-            press()
-            moveTo(Offset(60f, trackY))
-            release()
-        }
-        waitForIdle()
+            // Move back up within the in-track overshoot margin (still below where the grabbed point sits at maxValue).
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(trackX, size.height - 15f)) }
+            waitForIdle()
+            assertEquals(atEnd, scrollState.value, "Reversing within the overshoot must not scroll back yet")
 
-        assertTrue(scrollState.value > 0, "Dragging the horizontal thumb should scroll the content right")
-    }
-
-    @Test
-    fun `clicking a horizontal track scrolls towards the press`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, Orientation.Horizontal, style = style)
-                ) {
-                    Row(Modifier.fillMaxHeight().horizontalScroll(state)) { WideContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 6f, size.height - 4f))
-            press()
-            release()
-        }
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-
-        assertTrue(scrollState.value > 0, "Clicking near the horizontal track end should scroll towards it")
-    }
-
-    @Test
-    fun `dragging past the end and back keeps the thumb pinned to the pointer`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state)
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val trackX = size.width - 4f
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(trackX, 8f))
-            press()
-            moveTo(Offset(trackX, size.height * 4f))
-        }
-        waitForIdle()
-        assertEquals(scrollState.maxValue, scrollState.value, "Dragging past the end should pin at the end")
-
-        // Absolute positioning means coming back to the middle tracks the pointer immediately,
-        // rather than absorbing the overshoot first.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(trackX, size.height / 2f)) }
-        waitForIdle()
-        val middle = scrollState.value
-        assertTrue(middle < scrollState.maxValue, "Returning to the middle should scroll back")
-        assertTrue(middle > 0, "Returning to the middle should not jump to the start")
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-        waitForIdle()
-    }
-
-    @Composable
-    private fun WideContent() {
-        repeat(30) { Box(Modifier.fillMaxHeight().width(20.dp).background(CONTENT_COLOR)) }
-    }
-
-    @Test
-    fun `an always-visible indicator narrows the content on macOS`(): Unit = runComposeUiTest {
-        // The reservation follows the host OS, exactly as VerticallyScrollableContainer's does.
-        val expectedReserved = if (hostOs == OS.MacOS) TRACK_THICKNESS else 0.dp
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = alwaysVisibleStyle()
-                Box(Modifier.size(CONTAINER_SIZE).testTag(CONTAINER_TAG).scrollIndicator(state, style = style)) {
-                    Box(Modifier.fillMaxWidth().testTag(CONTENT_TAG).verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        val container = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val content = onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().size
-        val reservedPx = with(density) { expectedReserved.roundToPx() }
-
-        assertEquals(
-            container.width - reservedPx,
-            content.width,
-            "An always-visible indicator should reserve its own lane beside the content on macOS, and nothing elsewhere",
-        )
-    }
-
-    @Test
-    fun `an indicator that only shows while scrolling never narrows the content`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle()
-                Box(Modifier.size(CONTAINER_SIZE).testTag(CONTAINER_TAG).scrollIndicator(state, style = style)) {
-                    Box(Modifier.fillMaxWidth().testTag(CONTENT_TAG).verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        val container = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val content = onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().size
-
-        assertEquals(container.width, content.width, "A floating indicator must overlay the content, not displace it")
-    }
-
-    @Test
-    fun `the wheel scrolls the content when the pointer is over the reserved lane`(): Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state)
-            }
-        }
-        waitForIdle()
-        assertEquals(0, scrollState.value, "The content should start unscrolled")
-
-        // The reserved lane sits outside the scrollable child, so a wheel event there must be forwarded.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(width - 2f, height / 2f))
-            scroll(3f)
-        }
-        waitForIdle()
-
-        assertTrue(scrollState.value > 0, "The wheel over the reserved lane should scroll the content")
-    }
-
-    @Test
-    fun `paging stops once the content reaches the scroll limit`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
-            }
-        }
-        waitForIdle()
-
-        // Hold near the track end: paging must stop at the limit rather than looping forever.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(width - 6f, height - 2f))
-            press()
-        }
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        val atLimit = scrollState.value
-        assertEquals(scrollState.maxValue, atLimit, "Paging should reach the end of the content")
-
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-
-        assertEquals(atLimit, scrollState.value, "Paging should stop once the limit is reached")
-    }
-
-    @Test
-    fun `the wheel scrolls the content when the indicator overlays it`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = whenScrollingStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        // No lane is reserved here, so the content sits under the track and the wheel reaches it directly.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(width - 2f, height / 2f))
-            scroll(3f)
-        }
-        waitForIdle()
-
-        assertTrue(scrollState.value > 0, "The wheel over the track should scroll the overlaid content")
-    }
-
-    @Test
-    fun `a vertical and a horizontal indicator can decorate the same content`(): Unit = runComposeUiTest {
-        lateinit var verticalState: ScrollState
-        lateinit var horizontalState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val vertical = rememberScrollState()
-                val horizontal = rememberScrollState()
-                verticalState = vertical
-                horizontalState = horizontal
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(vertical, Orientation.Vertical, style = style)
-                        .scrollIndicator(horizontal, Orientation.Horizontal, style = style)
-                ) {
-                    Box(Modifier.horizontalScroll(horizontal).verticalScroll(vertical)) {
-                        Box(Modifier.size(600.dp).background(CONTENT_COLOR))
-                    }
-                }
-            }
-        }
-        waitForIdle()
-
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val hasRightTrackPixels = (0 until image.height / 2).any { y -> image[image.width - 4, y] != CONTENT_COLOR }
-        val hasBottomTrackPixels = (0 until image.width / 2).any { x -> image[x, image.height - 4] != CONTENT_COLOR }
-        assertTrue(hasRightTrackPixels, "The vertical indicator should paint along the right edge")
-        assertTrue(hasBottomTrackPixels, "The horizontal indicator should paint along the bottom edge")
-
-        // Click the vertical track and the horizontal track to verify both indicators handle pointer input.
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height * 0.7f))
-            press()
-            release()
-        }
-        waitForIdle()
-        assertTrue(verticalState.value > 0, "Clicking the vertical track should scroll vertically")
-        assertEquals(0, horizontalState.value, "Clicking the vertical track must not scroll horizontally")
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width * 0.7f, size.height - 4f))
-            press()
-            release()
-        }
-        waitForIdle()
-        assertTrue(horizontalState.value > 0, "Clicking the horizontal track should scroll horizontally")
-    }
-
-    @Test
-    fun `pointer movement prolongs the linger without keepVisible`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { enter(Offset(width - 4f, 40f)) }
-        waitForIdle()
-        assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
-
-        // Keep nudging the pointer: each move restarts the linger, so it must stay drawn well past
-        // a single lingerDuration. This is the default, with no keepVisible opt-in.
-        repeat(6) { step ->
-            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(width / 2f, 40f + step)) }
-            mainClock.advanceTimeBy(300)
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
             waitForIdle()
         }
-        assertTrue(hasIndicatorPixels(), "Movement over the content should prolong the linger")
-
-        // Once the pointer goes still for the whole linger, it finally hides.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { exit(Offset(-10f, -10f)) }
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        assertFalse(hasIndicatorPixels(), "A still pointer should let the indicator hide")
     }
 
     @Test
-    fun `track paging repeats at the Swing cadence`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
-            }
-        }
-        waitForIdle()
-
-        // Press just below the thumb so paging runs downwards for the whole scroll range.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(width - 6f, height - 8f))
-            press()
-        }
-
-        // First page lands immediately, before the initial delay elapses.
-        mainClock.advanceTimeBy(16)
-        waitForIdle()
-        val afterFirstPage = scrollState.value
-        assertTrue(afterFirstPage > 0, "The press should page once straight away")
-
-        // The 2nd page waits DELAY_BEFORE_SECOND_SCROLL_ON_TRACK_PRESS (300 ms), so nothing moves at 250 ms.
-        mainClock.advanceTimeBy(250)
-        waitForIdle()
-        assertEquals(afterFirstPage, scrollState.value, "The 2nd page must wait for the initial 300 ms delay")
-
-        // Crossing 300 ms releases the 2nd page.
-        mainClock.advanceTimeBy(100)
-        waitForIdle()
-        val afterSecondPage = scrollState.value
-        assertTrue(afterSecondPage > afterFirstPage, "The 2nd page should land once the initial delay elapses")
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-    }
-
-    @Test
-    fun `track paging repeats every 60ms after the initial delay`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle(TrackClickBehavior.NextPage)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    // 20 viewports of content, so paging has room for many repeats before the limit.
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) {
-                        Column { repeat(200) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) } }
-                    }
-                }
-            }
-        }
-        waitForIdle()
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(width - 6f, height - 8f))
-            press()
-        }
-        mainClock.advanceTimeBy(16)
-        waitForIdle()
-        val afterFirstPage = scrollState.value
-
-        // Cross the 300 ms initial delay, then count how many pages land over the next 300 ms.
-        // At the Swing cadence of 60 ms that is 5 more pages; at the old 100 ms it would only be 3.
-        mainClock.advanceTimeBy(300)
-        waitForIdle()
-        val afterSecondPage = scrollState.value
-        val pageSize = afterSecondPage - afterFirstPage
-        assertTrue(pageSize > 0, "The 2nd page should land once the initial delay elapses")
-
-        mainClock.advanceTimeBy(300)
-        waitForIdle()
-        val pagesInWindow = (scrollState.value - afterSecondPage) / pageSize
-
-        assertEquals(5, pagesInWindow, "300 ms of repeats at 60 ms each should page 5 more times")
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-    }
-
-    @Test
-    fun `a horizontal indicator in RTL parks the thumb at the visual start`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    fun `draws a horizontal indicator along the bottom edge`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
                     val state = rememberScrollState()
-                    scrollState = state
                     val style = alwaysVisibleStyle()
                     Box(
                         Modifier.size(CONTAINER_SIZE)
@@ -1458,178 +1073,28 @@ class ScrollIndicatorTest {
                             .testTag(CONTAINER_TAG)
                             .scrollIndicator(state, Orientation.Horizontal, style = style)
                     ) {
-                        Box(Modifier.horizontalScroll(state)) {
-                            Box(Modifier.size(width = 600.dp, height = 40.dp).background(CONTENT_COLOR))
-                        }
+                        Row(Modifier.fillMaxHeight().horizontalScroll(state)) { WideContent() }
                     }
                 }
             }
+            waitForIdle()
+
+            val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val hasBottomPixels = (0 until image.width).any { x -> image[x, image.height - 4] != CONTENT_COLOR }
+            val hasRightPixels = (0 until image.height - 20).any { y -> image[image.width - 4, y] != CONTENT_COLOR }
+
+            assertTrue(hasBottomPixels, "A horizontal indicator should be drawn along the bottom edge")
+            assertFalse(hasRightPixels, "A horizontal indicator should not be drawn along the right edge")
         }
-        waitForIdle()
-        assertEquals(0, scrollState.value, "The content should start unscrolled")
-
-        // scrollOffset is measured from the visual start, which in RTL is the RIGHT edge, so an
-        // unscrolled horizontal indicator must park its thumb at the right of the track.
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val trackY = image.height - 4
-        val leftHalf = (0 until image.width / 2).count { x -> image[x, trackY] != CONTENT_COLOR }
-        val rightHalf = (image.width / 2 until image.width).count { x -> image[x, trackY] != CONTENT_COLOR }
-
-        assertTrue(
-            rightHalf > leftHalf,
-            "In RTL the unscrolled thumb should sit in the right half of the track, " +
-                "but found $leftHalf px left vs $rightHalf px right",
-        )
     }
 
     @Test
-    fun `dragging a horizontal thumb in RTL scrolls towards the pointer`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
+    fun `dragging a horizontal thumb scrolls the content`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    val state = rememberScrollState()
-                    scrollState = state
-                    val style = alwaysVisibleStyle()
-                    Box(
-                        Modifier.size(CONTAINER_SIZE)
-                            .background(CONTENT_COLOR)
-                            .testTag(CONTAINER_TAG)
-                            .scrollIndicator(state, Orientation.Horizontal, style = style)
-                    ) {
-                        Box(Modifier.horizontalScroll(state)) {
-                            Box(Modifier.size(width = 600.dp, height = 40.dp).background(CONTENT_COLOR))
-                        }
-                    }
-                }
-            }
-        }
-        waitForIdle()
-
-        // The thumb parks at the right in RTL, so dragging it leftwards must scroll the content.
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 6f, size.height - 4f))
-            press()
-            moveTo(Offset(size.width / 2f, size.height - 4f))
-        }
-        waitForIdle()
-        val scrolled = scrollState.value
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-
-        assertTrue(scrolled > 0, "Dragging the RTL thumb inwards should scroll the content, but value was $scrolled")
-    }
-
-    @Test
-    fun `dragging the thumb keeps the grabbed point under the pointer`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                AlwaysVisibleIndicator(state)
-            }
-        }
-        waitForIdle()
-
-        // Park the thumb mid-track and grab it near its top edge.
-        runOnIdle { runBlocking { scrollState.scrollTo(200) } }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val thumb = thumbBounds() ?: error("The thumb should be drawn")
-        val grabY = thumb.first + 2f
-
-        // Nudge the pointer by one pixel. Swing keeps the grabbed point under the cursor
-        // (DefaultScrollBarUI.setValueFrom clamps `y - myOffset`), so a 1px move scrolls about one
-        // track pixel worth of content. Snapping the thumb centre to the pointer instead would jump
-        // by half the thumb height at once.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, grabY))
-            press()
-            moveTo(Offset(size.width - 4f, grabY + 1f))
-        }
-        waitForIdle()
-        val afterNudge = scrollState.value
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-
-        val thumbHeight = thumb.second - thumb.first
-        val jumped = kotlin.math.abs(afterNudge - 200)
-        val maxReasonable = (thumbHeight * scrollState.maxValue) / size.height / 4
-        assertTrue(
-            jumped <= maxReasonable.coerceAtLeast(20),
-            "A 1px drag should scroll a little, but the content moved $jumped px (thumb is ${thumbHeight}px tall)",
-        )
-    }
-
-    /** The first and last y of the thumb in the track column, or null when nothing is drawn. */
-    private fun ComposeUiTest.thumbBounds(): Pair<Int, Int>? {
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val trackX = image.width - 4
-        val ys = (0 until image.height).filter { y -> image[trackX, y] != CONTENT_COLOR }
-        return if (ys.isEmpty()) null else ys.first() to ys.last()
-    }
-
-    @Test
-    fun `paging resumes when the pointer moves past the thumb again`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle(TrackClickBehavior.NextPage)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) {
-                        Column { repeat(200) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) } }
-                    }
-                }
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-
-        // Press just below the thumb and let paging run until the thumb catches up with the pointer.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 6f, size.height * 0.3f))
-            press()
-        }
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        val settled = scrollState.value
-        assertTrue(settled > 0, "Paging should scroll while the pointer is past the thumb")
-
-        // Now drag further down the track, still holding. Swing restarts its repeat timer on every
-        // drag (DefaultScrollBarUI.mouseDragged -> startScrollTimerIfNecessary), so paging must resume.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 6f, size.height - 4f)) }
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        val afterMove = scrollState.value
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-
-        assertTrue(
-            afterMove > settled,
-            "Moving the pointer further down the track should resume paging, but it stayed at $settled",
-        )
-    }
-
-    @Test
-    fun `the lane wheel matches the content wheel direction for a horizontal RTL indicator`(): Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
-        lateinit var scrollState: ScrollState
-
-        setContent {
-            IntUiTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            setContent {
+                IntUiTheme {
                     val state = rememberScrollState()
                     scrollState = state
                     val style = alwaysVisibleStyle()
@@ -1643,218 +1108,877 @@ class ScrollIndicatorTest {
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
+            assertEquals(0, scrollState.value, "The content should start unscrolled")
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val midScroll = scrollState.maxValue / 2
-        assertTrue(midScroll > 0, "The horizontal RTL content should be scrollable")
-
-        for (wheelDelta in listOf(3f, -3f)) {
-            runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
             onNodeWithTag(CONTAINER_TAG).performMouseInput {
-                moveTo(Offset(size.width / 2f, size.height / 2f))
-                scroll(wheelDelta, ScrollWheel.Horizontal)
+                val trackY = size.height - 4f
+                moveTo(Offset(8f, trackY))
+                press()
+                moveTo(Offset(60f, trackY))
+                release()
             }
             waitForIdle()
-            val contentDelta = scrollState.value - midScroll
-            assertTrue(contentDelta != 0, "Wheeling ($wheelDelta) over the content should scroll it")
 
-            runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
-            onNodeWithTag(CONTAINER_TAG).performMouseInput {
-                moveTo(Offset(size.width / 2f, size.height - 2f))
-                scroll(wheelDelta, ScrollWheel.Horizontal)
-            }
-            waitForIdle()
-            val laneDelta = scrollState.value - midScroll
-
-            assertEquals(
-                contentDelta,
-                laneDelta,
-                "The lane wheel must match the content wheel for horizontal RTL (wheel=$wheelDelta)",
-            )
+            assertTrue(scrollState.value > 0, "Dragging the horizontal thumb should scroll the content right")
         }
     }
 
     @Test
-    fun `the lane wheel matches the content wheel direction in reverse layout`(): Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
-        lateinit var scrollState: ScrollState
+    fun `clicking a horizontal track scrolls towards the press`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, reverseLayout = true)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state, reverseScrolling = true)) { TallContent() }
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, Orientation.Horizontal, style = style)
+                    ) {
+                        Row(Modifier.fillMaxHeight().horizontalScroll(state)) { WideContent() }
+                    }
                 }
             }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val midScroll = scrollState.maxValue / 2
-
-        for (wheelDelta in listOf(3f, -3f)) {
-            runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
-            onNodeWithTag(CONTAINER_TAG).performMouseInput {
-                moveTo(Offset(size.width / 2f, size.height / 2f))
-                scroll(wheelDelta)
-            }
             waitForIdle()
-            val contentDelta = scrollState.value - midScroll
-            assertTrue(contentDelta != 0, "Wheeling ($wheelDelta) over the reversed content should scroll it")
 
-            runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
             onNodeWithTag(CONTAINER_TAG).performMouseInput {
-                moveTo(Offset(size.width - 2f, size.height / 2f))
-                scroll(wheelDelta)
+                moveTo(Offset(size.width - 6f, size.height - 4f))
+                press()
+                release()
             }
+            mainClock.advanceTimeBy(1_000)
             waitForIdle()
-            val laneDelta = scrollState.value - midScroll
 
-            assertEquals(
-                contentDelta,
-                laneDelta,
-                "The lane wheel must match the content wheel in reverseLayout (wheel=$wheelDelta)",
-            )
+            assertTrue(scrollState.value > 0, "Clicking near the horizontal track end should scroll towards it")
         }
     }
 
     @Test
-    fun `the lane wheel scrolls over the left reserved lane for a vertical RTL indicator`(): Unit = runComposeUiTest {
-        assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
-        lateinit var scrollState: ScrollState
+    fun `dragging past the end and back keeps the thumb pinned to the pointer`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
 
-        setContent {
-            IntUiTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            setContent {
+                IntUiTheme {
                     val state = rememberScrollState()
                     scrollState = state
                     AlwaysVisibleIndicator(state)
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(2f, size.height / 2f))
-            scroll(3f)
-        }
-        waitForIdle()
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val trackX = size.width - 4f
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(trackX, 8f))
+                press()
+                moveTo(Offset(trackX, size.height * 4f))
+            }
+            waitForIdle()
+            assertEquals(scrollState.maxValue, scrollState.value, "Dragging past the end should pin at the end")
 
-        assertTrue(scrollState.value > 0, "The wheel over the left RTL lane should scroll the content")
+            // Absolute positioning means coming back to the middle tracks the pointer immediately,
+            // rather than absorbing the overshoot first.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(trackX, size.height / 2f)) }
+            waitForIdle()
+            val middle = scrollState.value
+            assertTrue(middle < scrollState.maxValue, "Returning to the middle should scroll back")
+            assertTrue(middle > 0, "Returning to the middle should not jump to the start")
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+            waitForIdle()
+        }
+    }
+
+    @Composable
+    private fun WideContent() {
+        repeat(30) { Box(Modifier.fillMaxHeight().width(20.dp).background(CONTENT_COLOR)) }
     }
 
     @Test
-    fun `clicking an expanded overlay track does not trigger a clickable child underneath`(): Unit = runComposeUiTest {
-        var childClicks = 0
-        lateinit var scrollState: ScrollState
+    fun `an always-visible indicator narrows the content on macOS`() {
+        runComposeUiTest {
+            // The reservation follows the host OS, exactly as VerticallyScrollableContainer's does.
+            val expectedReserved = if (hostOs == OS.MacOS) TRACK_THICKNESS else 0.dp
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = whenScrollingStyle(lingerDuration = 5_000.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Column(Modifier.fillMaxWidth().verticalScroll(state)) {
-                        repeat(30) {
-                            Box(
-                                Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR).clickable {
-                                    childClicks++
-                                }
-                            )
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = alwaysVisibleStyle()
+                    Box(Modifier.size(CONTAINER_SIZE).testTag(CONTAINER_TAG).scrollIndicator(state, style = style)) {
+                        Box(Modifier.fillMaxWidth().testTag(CONTENT_TAG).verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val container = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val content = onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().size
+            val reservedPx = with(density) { expectedReserved.roundToPx() }
+
+            assertEquals(
+                container.width - reservedPx,
+                content.width,
+                "An always-visible indicator should reserve its own lane beside the content on macOS, and nothing elsewhere",
+            )
+        }
+    }
+
+    @Test
+    fun `an indicator that only shows while scrolling never narrows the content`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle()
+                    Box(Modifier.size(CONTAINER_SIZE).testTag(CONTAINER_TAG).scrollIndicator(state, style = style)) {
+                        Box(Modifier.fillMaxWidth().testTag(CONTENT_TAG).verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val container = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val content = onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().size
+
+            assertEquals(
+                container.width,
+                content.width,
+                "A floating indicator must overlay the content, not displace it",
+            )
+        }
+    }
+
+    @Test
+    fun `the wheel scrolls the content when the pointer is over the reserved lane`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state)
+                }
+            }
+            waitForIdle()
+            assertEquals(0, scrollState.value, "The content should start unscrolled")
+
+            // The reserved lane sits outside the scrollable child, so a wheel event there must be forwarded.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 2f, height / 2f))
+                scroll(3f)
+            }
+            waitForIdle()
+
+            assertTrue(scrollState.value > 0, "The wheel over the reserved lane should scroll the content")
+        }
+    }
+
+    @Test
+    fun `paging stops once the content reaches the scroll limit`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
+                }
+            }
+            waitForIdle()
+
+            // Hold near the track end: paging must stop at the limit rather than looping forever.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 6f, height - 2f))
+                press()
+            }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            val atLimit = scrollState.value
+            assertEquals(scrollState.maxValue, atLimit, "Paging should reach the end of the content")
+
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+
+            assertEquals(atLimit, scrollState.value, "Paging should stop once the limit is reached")
+        }
+    }
+
+    @Test
+    fun `the wheel scrolls the content when the indicator overlays it`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = whenScrollingStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            // No lane is reserved here, so the content sits under the track and the wheel reaches it directly.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 2f, height / 2f))
+                scroll(3f)
+            }
+            waitForIdle()
+
+            assertTrue(scrollState.value > 0, "The wheel over the track should scroll the overlaid content")
+        }
+    }
+
+    @Test
+    fun `a vertical and a horizontal indicator can decorate the same content`() {
+        runComposeUiTest {
+            lateinit var verticalState: ScrollState
+            lateinit var horizontalState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val vertical = rememberScrollState()
+                    val horizontal = rememberScrollState()
+                    verticalState = vertical
+                    horizontalState = horizontal
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(vertical, Orientation.Vertical, style = style)
+                            .scrollIndicator(horizontal, Orientation.Horizontal, style = style)
+                    ) {
+                        Box(Modifier.horizontalScroll(horizontal).verticalScroll(vertical)) {
+                            Box(Modifier.size(600.dp).background(CONTENT_COLOR))
                         }
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(size.width - 4f, size.height - 6f))
-            moveTo(Offset(size.width - 4f, size.height - 8f))
-        }
-        waitForIdle()
+            val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val hasRightTrackPixels = (0 until image.height / 2).any { y -> image[image.width - 4, y] != CONTENT_COLOR }
+            val hasBottomTrackPixels =
+                (0 until image.width / 2).any { x -> image[x, image.height - 4] != CONTENT_COLOR }
+            assertTrue(hasRightTrackPixels, "The vertical indicator should paint along the right edge")
+            assertTrue(hasBottomTrackPixels, "The horizontal indicator should paint along the bottom edge")
 
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            press()
-            release()
-        }
-        waitForIdle()
+            // Click the vertical track and the horizontal track to verify both indicators handle pointer input.
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height * 0.7f))
+                press()
+                release()
+            }
+            waitForIdle()
+            assertTrue(verticalState.value > 0, "Clicking the vertical track should scroll vertically")
+            assertEquals(0, horizontalState.value, "Clicking the vertical track must not scroll horizontally")
 
-        assertTrue(scrollState.value > 0, "Clicking the expanded overlay track should scroll the content")
-        assertEquals(0, childClicks, "Clicking the expanded overlay track must not click the child underneath")
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width * 0.7f, size.height - 4f))
+                press()
+                release()
+            }
+            waitForIdle()
+            assertTrue(horizontalState.value > 0, "Clicking the horizontal track should scroll horizontally")
+        }
     }
 
     @Test
-    fun `dragging the thumb does not trigger a clickable or draggable child underneath`(): Unit = runComposeUiTest {
-        var childClicks = 0
-        var childDragDelta = 0f
-        lateinit var scrollState: ScrollState
+    fun `pointer movement prolongs the linger without keepVisible`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle(lingerDuration = 500.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = whenScrollingStyle(lingerDuration = 5_000.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, keepVisible = true)
-                ) {
-                    val dragState = rememberDraggableState { childDragDelta += it }
-                    Column(Modifier.fillMaxWidth().verticalScroll(state).draggable(dragState, Orientation.Vertical)) {
-                        repeat(30) {
-                            Box(
-                                Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR).clickable {
-                                    childClicks++
-                                }
-                            )
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { enter(Offset(width - 4f, 40f)) }
+            waitForIdle()
+            assertTrue(hasIndicatorPixels(), "Hovering the track should reveal the indicator")
+
+            // Keep nudging the pointer: each move restarts the linger, so it must stay drawn well past
+            // a single lingerDuration. This is the default, with no keepVisible opt-in.
+            repeat(6) { step ->
+                onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(width / 2f, 40f + step)) }
+                mainClock.advanceTimeBy(300)
+                waitForIdle()
+            }
+            assertTrue(hasIndicatorPixels(), "Movement over the content should prolong the linger")
+
+            // Once the pointer goes still for the whole linger, it finally hides.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { exit(Offset(-10f, -10f)) }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            assertFalse(hasIndicatorPixels(), "A still pointer should let the indicator hide")
+        }
+    }
+
+    @Test
+    fun `track paging repeats at the Swing cadence`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state, clickBehavior = TrackClickBehavior.NextPage)
+                }
+            }
+            waitForIdle()
+
+            // Press just below the thumb so paging runs downwards for the whole scroll range.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 6f, height - 8f))
+                press()
+            }
+
+            // First page lands immediately, before the initial delay elapses.
+            mainClock.advanceTimeBy(16)
+            waitForIdle()
+            val afterFirstPage = scrollState.value
+            assertTrue(afterFirstPage > 0, "The press should page once straight away")
+
+            // The 2nd page waits DELAY_BEFORE_SECOND_SCROLL_ON_TRACK_PRESS (300 ms), so nothing moves at 250 ms.
+            mainClock.advanceTimeBy(250)
+            waitForIdle()
+            assertEquals(afterFirstPage, scrollState.value, "The 2nd page must wait for the initial 300 ms delay")
+
+            // Crossing 300 ms releases the 2nd page.
+            mainClock.advanceTimeBy(100)
+            waitForIdle()
+            val afterSecondPage = scrollState.value
+            assertTrue(afterSecondPage > afterFirstPage, "The 2nd page should land once the initial delay elapses")
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+        }
+    }
+
+    @Test
+    fun `track paging repeats every 60ms after the initial delay`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle(TrackClickBehavior.NextPage)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        // 20 viewports of content, so paging has room for many repeats before the limit.
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) {
+                            Column {
+                                repeat(200) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
+                            }
                         }
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        // Reveal the indicator first by hovering its track.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(size.width - 4f, 8f))
-            moveTo(Offset(size.width - 4f, 10f))
-        }
-        waitForIdle()
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 6f, height - 8f))
+                press()
+            }
+            mainClock.advanceTimeBy(16)
+            waitForIdle()
+            val afterFirstPage = scrollState.value
 
-        // Press and drag the thumb over the clickable and draggable content.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            press()
-            moveTo(Offset(size.width - 4f, 80f))
-            release()
-        }
-        waitForIdle()
+            // Cross the 300 ms initial delay, then count how many pages land over the next 300 ms.
+            // At the Swing cadence of 60 ms that is 5 more pages; at the old 100 ms it would only be 3.
+            mainClock.advanceTimeBy(300)
+            waitForIdle()
+            val afterSecondPage = scrollState.value
+            val pageSize = afterSecondPage - afterFirstPage
+            assertTrue(pageSize > 0, "The 2nd page should land once the initial delay elapses")
 
-        assertTrue(scrollState.value > 0, "Dragging the thumb should scroll the content")
-        assertEquals(0, childClicks, "Dragging or clicking the thumb must not trigger a clickable child underneath")
-        assertEquals(0f, childDragDelta, "Dragging the thumb must not drag a draggable child underneath")
+            mainClock.advanceTimeBy(300)
+            waitForIdle()
+            val pagesInWindow = (scrollState.value - afterSecondPage) / pageSize
+
+            assertEquals(5, pagesInWindow, "300 ms of repeats at 60 ms each should page 5 more times")
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+        }
     }
 
     @Test
-    fun `an overlay track waits for expandDelay before taking clicks or painting its expanded background`(): Unit =
+    fun `a horizontal indicator in RTL parks the thumb at the visual start`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        val state = rememberScrollState()
+                        scrollState = state
+                        val style = alwaysVisibleStyle()
+                        Box(
+                            Modifier.size(CONTAINER_SIZE)
+                                .background(CONTENT_COLOR)
+                                .testTag(CONTAINER_TAG)
+                                .scrollIndicator(state, Orientation.Horizontal, style = style)
+                        ) {
+                            Box(Modifier.horizontalScroll(state)) {
+                                Box(Modifier.size(width = 600.dp, height = 40.dp).background(CONTENT_COLOR))
+                            }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+            assertEquals(0, scrollState.value, "The content should start unscrolled")
+
+            // scrollOffset is measured from the visual start, which in RTL is the RIGHT edge, so an
+            // unscrolled horizontal indicator must park its thumb at the right of the track.
+            val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val trackY = image.height - 4
+            val leftHalf = (0 until image.width / 2).count { x -> image[x, trackY] != CONTENT_COLOR }
+            val rightHalf = (image.width / 2 until image.width).count { x -> image[x, trackY] != CONTENT_COLOR }
+
+            assertTrue(
+                rightHalf > leftHalf,
+                "In RTL the unscrolled thumb should sit in the right half of the track, " +
+                    "but found $leftHalf px left vs $rightHalf px right",
+            )
+        }
+    }
+
+    @Test
+    fun `dragging a horizontal thumb in RTL scrolls towards the pointer`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        val state = rememberScrollState()
+                        scrollState = state
+                        val style = alwaysVisibleStyle()
+                        Box(
+                            Modifier.size(CONTAINER_SIZE)
+                                .background(CONTENT_COLOR)
+                                .testTag(CONTAINER_TAG)
+                                .scrollIndicator(state, Orientation.Horizontal, style = style)
+                        ) {
+                            Box(Modifier.horizontalScroll(state)) {
+                                Box(Modifier.size(width = 600.dp, height = 40.dp).background(CONTENT_COLOR))
+                            }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            // The thumb parks at the right in RTL, so dragging it leftwards must scroll the content.
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 6f, size.height - 4f))
+                press()
+                moveTo(Offset(size.width / 2f, size.height - 4f))
+            }
+            waitForIdle()
+            val scrolled = scrollState.value
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+
+            assertTrue(
+                scrolled > 0,
+                "Dragging the RTL thumb inwards should scroll the content, but value was $scrolled",
+            )
+        }
+    }
+
+    @Test
+    fun `dragging the thumb keeps the grabbed point under the pointer`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    AlwaysVisibleIndicator(state)
+                }
+            }
+            waitForIdle()
+
+            // Park the thumb mid-track and grab it near its top edge.
+            runOnIdle { runBlocking { scrollState.scrollTo(200) } }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val thumb = thumbBounds() ?: error("The thumb should be drawn")
+            val grabY = thumb.first + 2f
+
+            // Nudge the pointer by one pixel. Swing keeps the grabbed point under the cursor
+            // (DefaultScrollBarUI.setValueFrom clamps `y - myOffset`), so a 1px move scrolls about one
+            // track pixel worth of content. Snapping the thumb centre to the pointer instead would jump
+            // by half the thumb height at once.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, grabY))
+                press()
+                moveTo(Offset(size.width - 4f, grabY + 1f))
+            }
+            waitForIdle()
+            val afterNudge = scrollState.value
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+
+            val thumbHeight = thumb.second - thumb.first
+            val jumped = kotlin.math.abs(afterNudge - 200)
+            val maxReasonable = (thumbHeight * scrollState.maxValue) / size.height / 4
+            assertTrue(
+                jumped <= maxReasonable.coerceAtLeast(20),
+                "A 1px drag should scroll a little, but the content moved $jumped px (thumb is ${thumbHeight}px tall)",
+            )
+        }
+    }
+
+    /** The first and last y of the thumb in the track column, or null when nothing is drawn. */
+    private fun ComposeUiTest.thumbBounds(): Pair<Int, Int>? {
+        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+        val trackX = image.width - 4
+        val ys = (0 until image.height).filter { y -> image[trackX, y] != CONTENT_COLOR }
+        return if (ys.isEmpty()) null else ys.first() to ys.last()
+    }
+
+    @Test
+    fun `paging resumes when the pointer moves past the thumb again`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle(TrackClickBehavior.NextPage)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) {
+                            Column {
+                                repeat(200) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
+                            }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+
+            // Press just below the thumb and let paging run until the thumb catches up with the pointer.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 6f, size.height * 0.3f))
+                press()
+            }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            val settled = scrollState.value
+            assertTrue(settled > 0, "Paging should scroll while the pointer is past the thumb")
+
+            // Now drag further down the track, still holding. Swing restarts its repeat timer on every
+            // drag (DefaultScrollBarUI.mouseDragged -> startScrollTimerIfNecessary), so paging must resume.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 6f, size.height - 4f)) }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            val afterMove = scrollState.value
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+
+            assertTrue(
+                afterMove > settled,
+                "Moving the pointer further down the track should resume paging, but it stayed at $settled",
+            )
+        }
+    }
+
+    @Test
+    fun `the lane wheel matches the content wheel direction for a horizontal RTL indicator`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        val state = rememberScrollState()
+                        scrollState = state
+                        val style = alwaysVisibleStyle()
+                        Box(
+                            Modifier.size(CONTAINER_SIZE)
+                                .background(CONTENT_COLOR)
+                                .testTag(CONTAINER_TAG)
+                                .scrollIndicator(state, Orientation.Horizontal, style = style)
+                        ) {
+                            Row(Modifier.fillMaxHeight().horizontalScroll(state)) { WideContent() }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val midScroll = scrollState.maxValue / 2
+            assertTrue(midScroll > 0, "The horizontal RTL content should be scrollable")
+
+            for (wheelDelta in listOf(3f, -3f)) {
+                runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(Offset(size.width / 2f, size.height / 2f))
+                    scroll(wheelDelta, ScrollWheel.Horizontal)
+                }
+                waitForIdle()
+                val contentDelta = scrollState.value - midScroll
+                assertTrue(contentDelta != 0, "Wheeling ($wheelDelta) over the content should scroll it")
+
+                runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(Offset(size.width / 2f, size.height - 2f))
+                    scroll(wheelDelta, ScrollWheel.Horizontal)
+                }
+                waitForIdle()
+                val laneDelta = scrollState.value - midScroll
+
+                assertEquals(
+                    contentDelta,
+                    laneDelta,
+                    "The lane wheel must match the content wheel for horizontal RTL (wheel=$wheelDelta)",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `the lane wheel matches the content wheel direction in reverse layout`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, reverseLayout = true)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state, reverseScrolling = true)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val midScroll = scrollState.maxValue / 2
+
+            for (wheelDelta in listOf(3f, -3f)) {
+                runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(Offset(size.width / 2f, size.height / 2f))
+                    scroll(wheelDelta)
+                }
+                waitForIdle()
+                val contentDelta = scrollState.value - midScroll
+                assertTrue(contentDelta != 0, "Wheeling ($wheelDelta) over the reversed content should scroll it")
+
+                runOnIdle { runBlocking { scrollState.scrollTo(midScroll) } }
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(Offset(size.width - 2f, size.height / 2f))
+                    scroll(wheelDelta)
+                }
+                waitForIdle()
+                val laneDelta = scrollState.value - midScroll
+
+                assertEquals(
+                    contentDelta,
+                    laneDelta,
+                    "The lane wheel must match the content wheel in reverseLayout (wheel=$wheelDelta)",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `the lane wheel scrolls over the left reserved lane for a vertical RTL indicator`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        val state = rememberScrollState()
+                        scrollState = state
+                        AlwaysVisibleIndicator(state)
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(2f, size.height / 2f))
+                scroll(3f)
+            }
+            waitForIdle()
+
+            assertTrue(scrollState.value > 0, "The wheel over the left RTL lane should scroll the content")
+        }
+    }
+
+    @Test
+    fun `clicking an expanded overlay track does not trigger a clickable child underneath`() {
+        runComposeUiTest {
+            var childClicks = 0
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = whenScrollingStyle(lingerDuration = 5_000.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(state)) {
+                            repeat(30) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR).clickable {
+                                        childClicks++
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(size.width - 4f, size.height - 6f))
+                moveTo(Offset(size.width - 4f, size.height - 8f))
+            }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                press()
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(scrollState.value > 0, "Clicking the expanded overlay track should scroll the content")
+            assertEquals(0, childClicks, "Clicking the expanded overlay track must not click the child underneath")
+        }
+    }
+
+    @Test
+    fun `dragging the thumb does not trigger a clickable or draggable child underneath`() {
+        runComposeUiTest {
+            var childClicks = 0
+            var childDragDelta = 0f
+            lateinit var scrollState: ScrollState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = whenScrollingStyle(lingerDuration = 5_000.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, keepVisible = true)
+                    ) {
+                        val dragState = rememberDraggableState { childDragDelta += it }
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(state).draggable(dragState, Orientation.Vertical)
+                        ) {
+                            repeat(30) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR).clickable {
+                                        childClicks++
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            // Reveal the indicator first by hovering its track.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(size.width - 4f, 8f))
+                moveTo(Offset(size.width - 4f, 10f))
+            }
+            waitForIdle()
+
+            // Press and drag the thumb over the clickable and draggable content.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                press()
+                moveTo(Offset(size.width - 4f, 80f))
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(scrollState.value > 0, "Dragging the thumb should scroll the content")
+            assertEquals(0, childClicks, "Dragging or clicking the thumb must not trigger a clickable child underneath")
+            assertEquals(0f, childDragDelta, "Dragging the thumb must not drag a draggable child underneath")
+        }
+    }
+
+    @Test
+    fun `an overlay track waits for expandDelay before taking clicks or painting its expanded background`() {
         runComposeUiTest {
             var childClicks = 0
             lateinit var scrollState: ScrollState
@@ -1963,236 +2087,266 @@ class ScrollIndicatorTest {
             assertTrue(scrollState.value > 0, "Clicking the track after expandDelay should scroll the content")
             assertEquals(1, childClicks, "Clicking the expanded track must not click the child underneath")
         }
-
-    @Test
-    fun `leaving the track before expandDelay elapses never expands the track`(): Unit = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                ExpandingAlwaysVisibleIndicator(state, expandDelay = 150.milliseconds, collapseDelay = 300.milliseconds)
-            }
-        }
-        waitForIdle()
-        val collapsed = paintedTrackWidthPx()
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        mainClock.advanceTimeBy(80)
-        waitForIdle()
-        assertEquals(collapsed, paintedTrackWidthPx(), "The track should still be collapsed at 80 ms")
-
-        // Leave the track before the 150 ms expandDelay finishes.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
-        mainClock.advanceTimeBy(200)
-        waitForIdle()
-        assertEquals(collapsed, paintedTrackWidthPx(), "Leaving before expandDelay must cancel the expansion")
     }
 
     @Test
-    fun `re-entering the track before collapseDelay elapses keeps the track expanded`(): Unit = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                ExpandingAlwaysVisibleIndicator(state, expandDelay = 150.milliseconds, collapseDelay = 300.milliseconds)
-            }
-        }
-        waitForIdle()
-        val collapsed = paintedTrackWidthPx()
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        mainClock.advanceTimeBy(200)
-        waitForIdle()
-        val expanded = paintedTrackWidthPx()
-        assertTrue(expanded > collapsed, "The track should be expanded after expandDelay")
-
-        // Leave the track briefly (100 ms < 300 ms collapseDelay), then re-enter.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
-        mainClock.advanceTimeBy(100)
-        waitForIdle()
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(width - 4f, 42f)) }
-        mainClock.advanceTimeBy(250)
-        waitForIdle()
-
-        assertEquals(expanded, paintedTrackWidthPx(), "Re-entering before collapseDelay must keep the track expanded")
-    }
-
-    @Test
-    fun `disabling a hovered indicator clears hover and collapses the track`(): Unit = runComposeUiTest {
-        var enabled by mutableStateOf(true)
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val base = JewelTheme.scrollbarStyle
-                val style =
-                    remember(base) {
-                        ScrollbarStyle(
-                            colors = base.colors,
-                            metrics = base.metrics,
-                            trackClickBehavior = TrackClickBehavior.JumpToSpot,
-                            scrollbarVisibility =
-                                ScrollbarVisibility.AlwaysVisible(
-                                    trackThickness = 8.dp,
-                                    trackPadding = PaddingValues(0.dp),
-                                    trackPaddingWithBorder = PaddingValues(0.dp),
-                                    thumbColorAnimationDuration = Duration.ZERO,
-                                    trackColorAnimationDuration = Duration.ZERO,
-                                    scrollbarBackgroundColorLight = Color.Transparent,
-                                    scrollbarBackgroundColorDark = Color.Transparent,
-                                    trackThicknessExpanded = 20.dp,
-                                    expandAnimationDuration = Duration.ZERO,
-                                ),
-                        )
-                    }
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, enabled = enabled)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+    fun `leaving the track before expandDelay elapses never expands the track`() {
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    ExpandingAlwaysVisibleIndicator(
+                        state,
+                        expandDelay = 150.milliseconds,
+                        collapseDelay = 300.milliseconds,
+                    )
                 }
             }
+            waitForIdle()
+            val collapsed = paintedTrackWidthPx()
+
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            mainClock.advanceTimeBy(80)
+            waitForIdle()
+            assertEquals(collapsed, paintedTrackWidthPx(), "The track should still be collapsed at 80 ms")
+
+            // Leave the track before the 150 ms expandDelay finishes.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
+            mainClock.advanceTimeBy(200)
+            waitForIdle()
+            assertEquals(collapsed, paintedTrackWidthPx(), "Leaving before expandDelay must cancel the expansion")
         }
-        waitForIdle()
-        val collapsed = paintedTrackWidthPx()
-
-        val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(width - 4f, 40f))
-            moveTo(Offset(width - 4f, 42f))
-        }
-        waitForIdle()
-        val expanded = paintedTrackWidthPx()
-        assertTrue(expanded > collapsed, "Hovering should expand the enabled indicator")
-
-        // Disable while hovered, then move the pointer away while disabled and re-enable.
-        enabled = false
-        waitForIdle()
-        assertEquals(collapsed, paintedTrackWidthPx(), "Disabling the indicator must collapse the track")
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { exit(Offset(-10f, -10f)) }
-        enabled = true
-        waitForIdle()
-        assertEquals(collapsed, paintedTrackWidthPx(), "Re-enabling with the pointer outside must stay collapsed")
     }
 
     @Test
-    fun `pressing the thumb interrupts an active programmatic scroll animation`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-        lateinit var scope: CoroutineScope
-
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                scope = rememberCoroutineScope()
-                AlwaysVisibleIndicator(state)
+    fun `re-entering the track before collapseDelay elapses keeps the track expanded`() {
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    ExpandingAlwaysVisibleIndicator(
+                        state,
+                        expandDelay = 150.milliseconds,
+                        collapseDelay = 300.milliseconds,
+                    )
+                }
             }
-        }
-        waitForIdle()
+            waitForIdle()
+            val collapsed = paintedTrackWidthPx()
 
-        // Start a long programmatic scroll animation towards the bottom.
-        runOnIdle {
-            scope.launch {
-                scrollState.animateScrollTo(scrollState.maxValue, tween(durationMillis = 5_000, easing = LinearEasing))
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
             }
+            mainClock.advanceTimeBy(200)
+            waitForIdle()
+            val expanded = paintedTrackWidthPx()
+            assertTrue(expanded > collapsed, "The track should be expanded after expandDelay")
+
+            // Leave the track briefly (100 ms < 300 ms collapseDelay), then re-enter.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
+            mainClock.advanceTimeBy(100)
+            waitForIdle()
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(width - 4f, 42f)) }
+            mainClock.advanceTimeBy(250)
+            waitForIdle()
+
+            assertEquals(
+                expanded,
+                paintedTrackWidthPx(),
+                "Re-entering before collapseDelay must keep the track expanded",
+            )
         }
-        mainClock.advanceTimeBy(500)
-        waitForIdle()
-        val midAnimation = scrollState.value
-        assertTrue(
-            midAnimation > 0 && midAnimation < scrollState.maxValue,
-            "The animation should be in flight (value=$midAnimation, max=${scrollState.maxValue})",
-        )
-
-        // Grab the thumb and hold it still while the clock advances: the animation must be cancelled.
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val thumb = thumbBounds() ?: error("The thumb should be drawn")
-        val grabY = (thumb.first + thumb.second) / 2f
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 4f, grabY)) }
-        val beforePress = scrollState.value
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { press() }
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-        val whileHeld = scrollState.value
-
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-
-        assertEquals(
-            beforePress,
-            whileHeld,
-            "Pressing the thumb must cancel the in-flight scroll animation immediately",
-        )
-        assertEquals(whileHeld, scrollState.value, "The cancelled animation must not resume after releasing the thumb")
     }
 
     @Test
-    fun `growing the content while holding the track resumes NextPage paging`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-        val itemCount = mutableIntStateOf(20)
+    fun `disabling a hovered indicator clears hover and collapses the track`() {
+        runComposeUiTest {
+            var enabled by mutableStateOf(true)
 
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle(TrackClickBehavior.NextPage)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) {
-                        Column {
-                            repeat(itemCount.intValue) {
-                                Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR))
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val base = JewelTheme.scrollbarStyle
+                    val style =
+                        remember(base) {
+                            ScrollbarStyle(
+                                colors = base.colors,
+                                metrics = base.metrics,
+                                trackClickBehavior = TrackClickBehavior.JumpToSpot,
+                                scrollbarVisibility =
+                                    ScrollbarVisibility.AlwaysVisible(
+                                        trackThickness = 8.dp,
+                                        trackPadding = PaddingValues(0.dp),
+                                        trackPaddingWithBorder = PaddingValues(0.dp),
+                                        thumbColorAnimationDuration = Duration.ZERO,
+                                        trackColorAnimationDuration = Duration.ZERO,
+                                        scrollbarBackgroundColorLight = Color.Transparent,
+                                        scrollbarBackgroundColorDark = Color.Transparent,
+                                        trackThicknessExpanded = 20.dp,
+                                        expandAnimationDuration = Duration.ZERO,
+                                    ),
+                            )
+                        }
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, enabled = enabled)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+            val collapsed = paintedTrackWidthPx()
+
+            val width = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size.width
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(width - 4f, 40f))
+                moveTo(Offset(width - 4f, 42f))
+            }
+            waitForIdle()
+            val expanded = paintedTrackWidthPx()
+            assertTrue(expanded > collapsed, "Hovering should expand the enabled indicator")
+
+            // Disable while hovered, then move the pointer away while disabled and re-enable.
+            enabled = false
+            waitForIdle()
+            assertEquals(collapsed, paintedTrackWidthPx(), "Disabling the indicator must collapse the track")
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { exit(Offset(-10f, -10f)) }
+            enabled = true
+            waitForIdle()
+            assertEquals(collapsed, paintedTrackWidthPx(), "Re-enabling with the pointer outside must stay collapsed")
+        }
+    }
+
+    @Test
+    fun `pressing the thumb interrupts an active programmatic scroll animation`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+            lateinit var scope: CoroutineScope
+
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    scope = rememberCoroutineScope()
+                    AlwaysVisibleIndicator(state)
+                }
+            }
+            waitForIdle()
+
+            // Start a long programmatic scroll animation towards the bottom.
+            runOnIdle {
+                scope.launch {
+                    scrollState.animateScrollTo(
+                        scrollState.maxValue,
+                        tween(durationMillis = 5_000, easing = LinearEasing),
+                    )
+                }
+            }
+            mainClock.advanceTimeBy(500)
+            waitForIdle()
+            val midAnimation = scrollState.value
+            assertTrue(
+                midAnimation > 0 && midAnimation < scrollState.maxValue,
+                "The animation should be in flight (value=$midAnimation, max=${scrollState.maxValue})",
+            )
+
+            // Grab the thumb and hold it still while the clock advances: the animation must be cancelled.
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val thumb = thumbBounds() ?: error("The thumb should be drawn")
+            val grabY = (thumb.first + thumb.second) / 2f
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 4f, grabY)) }
+            val beforePress = scrollState.value
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { press() }
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            val whileHeld = scrollState.value
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+
+            assertEquals(
+                beforePress,
+                whileHeld,
+                "Pressing the thumb must cancel the in-flight scroll animation immediately",
+            )
+            assertEquals(
+                whileHeld,
+                scrollState.value,
+                "The cancelled animation must not resume after releasing the thumb",
+            )
+        }
+    }
+
+    @Test
+    fun `growing the content while holding the track resumes NextPage paging`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+            val itemCount = mutableIntStateOf(20)
+
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle(TrackClickBehavior.NextPage)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) {
+                            Column {
+                                repeat(itemCount.intValue) {
+                                    Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR))
+                                }
                             }
                         }
                     }
                 }
             }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 6f, size.height - 2f))
+                press()
+            }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            val initialLimit = scrollState.value
+            assertEquals(scrollState.maxValue, initialLimit, "Paging should reach the initial end of the content")
+
+            // Grow the content while the press is still held at the bottom of the track.
+            itemCount.intValue = 60
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            val afterGrowth = scrollState.value
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
+
+            assertTrue(
+                afterGrowth > initialLimit,
+                "Growing the content while holding the track should resume paging past $initialLimit, got $afterGrowth",
+            )
         }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 6f, size.height - 2f))
-            press()
-        }
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        val initialLimit = scrollState.value
-        assertEquals(scrollState.maxValue, initialLimit, "Paging should reach the initial end of the content")
-
-        // Grow the content while the press is still held at the bottom of the track.
-        itemCount.intValue = 60
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        val afterGrowth = scrollState.value
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { release() }
-
-        assertTrue(
-            afterGrowth > initialLimit,
-            "Growing the content while holding the track should resume paging past $initialLimit, got $afterGrowth",
-        )
     }
 
     @Test
-    fun `the thumb fades out over thumbColorAnimationDuration instead of disappearing immediately`(): Unit =
+    fun `the thumb fades out over thumbColorAnimationDuration instead of disappearing immediately`() {
         runComposeUiTest {
             mainClock.autoAdvance = false
             setContent {
@@ -2252,9 +2406,10 @@ class ScrollIndicatorTest {
             waitForIdle()
             assertFalse(hasIndicatorPixels(), "The indicator should finish fading out once the animation completes")
         }
+    }
 
     @Test
-    fun `a non-scrollable always-visible indicator does not narrow the content until content overflows`(): Unit =
+    fun `a non-scrollable always-visible indicator does not narrow the content until content overflows`() {
         runComposeUiTest {
             val itemCount = mutableIntStateOf(3)
             lateinit var scrollState: ScrollState
@@ -2295,99 +2450,110 @@ class ScrollIndicatorTest {
                 "Once the content can scroll, macOS AlwaysVisible should reserve its lane",
             )
         }
-
-    @Test
-    fun `works with a lazy grid state`(): Unit = runComposeUiTest {
-        lateinit var gridState: LazyGridState
-
-        setContent {
-            IntUiTheme {
-                val state = rememberLazyGridState()
-                gridState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    LazyVerticalGrid(columns = GridCells.Fixed(2), state = state, modifier = Modifier.fillMaxSize()) {
-                        items(60) { Box(Modifier.fillMaxWidth().height(24.dp).background(CONTENT_COLOR)) }
-                    }
-                }
-            }
-        }
-        waitForIdle()
-
-        assertTrue(gridState.canScrollForward, "The lazy grid should be scrollable")
-        assertTrue(hasIndicatorPixels(), "The indicator should draw for LazyGridState")
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, size.height - 6f))
-            press()
-            release()
-        }
-        waitForIdle()
-        assertTrue(gridState.firstVisibleItemIndex > 0, "Clicking the track should scroll the lazy grid")
     }
 
     @Test
-    fun `works with a lazy staggered grid state`(): Unit = runComposeUiTest {
-        lateinit var gridState: LazyStaggeredGridState
+    fun `works with a lazy grid state`() {
+        runComposeUiTest {
+            lateinit var gridState: LazyGridState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberLazyStaggeredGridState()
-                gridState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    LazyVerticalStaggeredGrid(
-                        columns = StaggeredGridCells.Fixed(2),
-                        state = state,
-                        modifier = Modifier.fillMaxSize(),
+            setContent {
+                IntUiTheme {
+                    val state = rememberLazyGridState()
+                    gridState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
                     ) {
-                        items(60) { Box(Modifier.fillMaxWidth().height(24.dp).background(CONTENT_COLOR)) }
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            state = state,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(60) { Box(Modifier.fillMaxWidth().height(24.dp).background(CONTENT_COLOR)) }
+                        }
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        assertTrue(gridState.canScrollForward, "The staggered grid should be scrollable")
-        assertTrue(hasIndicatorPixels(), "The indicator should draw for LazyStaggeredGridState")
+            assertTrue(gridState.canScrollForward, "The lazy grid should be scrollable")
+            assertTrue(hasIndicatorPixels(), "The indicator should draw for LazyGridState")
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, size.height - 6f))
+                press()
+                release()
+            }
+            waitForIdle()
+            assertTrue(gridState.firstVisibleItemIndex > 0, "Clicking the track should scroll the lazy grid")
+        }
     }
 
     @Test
-    fun `works with a pager state`(): Unit = runComposeUiTest {
-        lateinit var pagerState: PagerState
+    fun `works with a lazy staggered grid state`() {
+        runComposeUiTest {
+            lateinit var gridState: LazyStaggeredGridState
 
-        setContent {
-            IntUiTheme {
-                val state = rememberPagerState(pageCount = { 10 })
-                pagerState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    VerticalPager(state = state, modifier = Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxSize().background(CONTENT_COLOR))
+            setContent {
+                IntUiTheme {
+                    val state = rememberLazyStaggeredGridState()
+                    gridState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        LazyVerticalStaggeredGrid(
+                            columns = StaggeredGridCells.Fixed(2),
+                            state = state,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(60) { Box(Modifier.fillMaxWidth().height(24.dp).background(CONTENT_COLOR)) }
+                        }
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        assertTrue(pagerState.canScrollForward, "The pager should be scrollable")
-        assertTrue(hasIndicatorPixels(), "The indicator should draw for PagerState")
+            assertTrue(gridState.canScrollForward, "The staggered grid should be scrollable")
+            assertTrue(hasIndicatorPixels(), "The indicator should draw for LazyStaggeredGridState")
+        }
+    }
+
+    @Test
+    fun `works with a pager state`() {
+        runComposeUiTest {
+            lateinit var pagerState: PagerState
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberPagerState(pageCount = { 10 })
+                    pagerState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        VerticalPager(state = state, modifier = Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize().background(CONTENT_COLOR))
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+
+            assertTrue(pagerState.canScrollForward, "The pager should be scrollable")
+            assertTrue(hasIndicatorPixels(), "The indicator should draw for PagerState")
+        }
     }
 
     @Test
@@ -2450,7 +2616,7 @@ class ScrollIndicatorTest {
     }
 
     @Test
-    fun `replacing the scrollState instance observes the new state for WhenScrolling visibility`(): Unit =
+    fun `replacing the scrollState instance observes the new state for WhenScrolling visibility`() {
         runComposeUiTest {
             val stateA = ScrollState(initial = 0)
             val stateB = ScrollState(initial = 0)
@@ -2489,9 +2655,10 @@ class ScrollIndicatorTest {
 
             assertTrue(hasIndicatorPixels(), "Scrolling the replaced scrollState should reveal the indicator")
         }
+    }
 
     @Test
-    fun `pointer movement prolongs the linger by a single lingerDuration and does not recompose the caller`(): Unit =
+    fun `pointer movement prolongs the linger by a single lingerDuration and does not recompose the caller`() {
         runComposeUiTest {
             var callerRecompositions = 0
 
@@ -2554,100 +2721,103 @@ class ScrollIndicatorTest {
                 "The indicator must hide after a single 400 ms lingerDuration (at 450 ms)",
             )
         }
-
-    @Test
-    fun `collapsing track fades out trackBackground over trackColorAnimationDuration`(): Unit = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val base = JewelTheme.scrollbarStyle
-                val style =
-                    remember(base) {
-                        ScrollbarStyle(
-                            colors =
-                                ScrollbarColors(
-                                    thumbBackground = base.colors.thumbBackground,
-                                    thumbBackgroundActive = base.colors.thumbBackgroundActive,
-                                    thumbOpaqueBackground = base.colors.thumbOpaqueBackground,
-                                    thumbOpaqueBackgroundHovered = base.colors.thumbOpaqueBackgroundHovered,
-                                    thumbBorder = base.colors.thumbBorder,
-                                    thumbBorderActive = base.colors.thumbBorderActive,
-                                    thumbOpaqueBorder = base.colors.thumbOpaqueBorder,
-                                    thumbOpaqueBorderHovered = base.colors.thumbOpaqueBorderHovered,
-                                    trackBackground = Color.Transparent,
-                                    trackBackgroundExpanded = Color.Blue,
-                                    trackOpaqueBackground = base.colors.trackOpaqueBackground,
-                                    trackOpaqueBackgroundHovered = base.colors.trackOpaqueBackgroundHovered,
-                                ),
-                            metrics = base.metrics,
-                            trackClickBehavior = TrackClickBehavior.JumpToSpot,
-                            scrollbarVisibility =
-                                ScrollbarVisibility.WhenScrolling(
-                                    trackThickness = 8.dp,
-                                    trackThicknessExpanded = 14.dp,
-                                    trackPadding = PaddingValues(2.dp),
-                                    trackPaddingWithBorder = PaddingValues(2.dp),
-                                    trackColorAnimationDuration = 300.milliseconds,
-                                    expandAnimationDuration = Duration.ZERO,
-                                    thumbColorAnimationDuration = Duration.ZERO,
-                                    lingerDuration = 10_000.milliseconds,
-                                    expandDelay = Duration.ZERO,
-                                    collapseDelay = Duration.ZERO,
-                                ),
-                        )
-                    }
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
-            }
-        }
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            enter(Offset(size.width - 4f, size.height - 10f))
-            moveTo(Offset(size.width - 4f, size.height - 8f))
-        }
-        mainClock.advanceTimeBy(400)
-        waitForIdle()
-        val expandedImage = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        assertEquals(
-            Color.Blue,
-            expandedImage[expandedImage.width - 4, expandedImage.height - 6],
-            "The expanded track should be solid Blue",
-        )
-
-        // Leave the track: at 150 ms (halfway through the 300 ms trackColorAnimationDuration), the track background
-        // must still be fading out rather than cut off immediately on the first frame of collapse.
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
-        mainClock.advanceTimeBy(150)
-        waitForIdle()
-        val midFadeImage = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val midFadePixel = midFadeImage[midFadeImage.width - 4, midFadeImage.height - 6]
-        assertTrue(
-            midFadePixel != CONTENT_COLOR && midFadePixel != Color.Blue,
-            "The track background should be mid-fade at 150 ms, but pixel was $midFadePixel",
-        )
-
-        // Once the 300 ms fade completes, the lower track pixel returns to CONTENT_COLOR.
-        mainClock.advanceTimeBy(250)
-        waitForIdle()
-        val collapsedImage = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        assertEquals(
-            CONTENT_COLOR,
-            collapsedImage[collapsedImage.width - 4, collapsedImage.height - 6],
-            "The track background should be gone once trackColorAnimationDuration finishes",
-        )
     }
 
     @Test
-    fun `holding a track press while drifting outside the track keeps the indicator expanded and visible`(): Unit =
+    fun `collapsing track fades out trackBackground over trackColorAnimationDuration`() {
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val base = JewelTheme.scrollbarStyle
+                    val style =
+                        remember(base) {
+                            ScrollbarStyle(
+                                colors =
+                                    ScrollbarColors(
+                                        thumbBackground = base.colors.thumbBackground,
+                                        thumbBackgroundActive = base.colors.thumbBackgroundActive,
+                                        thumbOpaqueBackground = base.colors.thumbOpaqueBackground,
+                                        thumbOpaqueBackgroundHovered = base.colors.thumbOpaqueBackgroundHovered,
+                                        thumbBorder = base.colors.thumbBorder,
+                                        thumbBorderActive = base.colors.thumbBorderActive,
+                                        thumbOpaqueBorder = base.colors.thumbOpaqueBorder,
+                                        thumbOpaqueBorderHovered = base.colors.thumbOpaqueBorderHovered,
+                                        trackBackground = Color.Transparent,
+                                        trackBackgroundExpanded = Color.Blue,
+                                        trackOpaqueBackground = base.colors.trackOpaqueBackground,
+                                        trackOpaqueBackgroundHovered = base.colors.trackOpaqueBackgroundHovered,
+                                    ),
+                                metrics = base.metrics,
+                                trackClickBehavior = TrackClickBehavior.JumpToSpot,
+                                scrollbarVisibility =
+                                    ScrollbarVisibility.WhenScrolling(
+                                        trackThickness = 8.dp,
+                                        trackThicknessExpanded = 14.dp,
+                                        trackPadding = PaddingValues(2.dp),
+                                        trackPaddingWithBorder = PaddingValues(2.dp),
+                                        trackColorAnimationDuration = 300.milliseconds,
+                                        expandAnimationDuration = Duration.ZERO,
+                                        thumbColorAnimationDuration = Duration.ZERO,
+                                        lingerDuration = 10_000.milliseconds,
+                                        expandDelay = Duration.ZERO,
+                                        collapseDelay = Duration.ZERO,
+                                    ),
+                            )
+                        }
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                enter(Offset(size.width - 4f, size.height - 10f))
+                moveTo(Offset(size.width - 4f, size.height - 8f))
+            }
+            mainClock.advanceTimeBy(400)
+            waitForIdle()
+            val expandedImage = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            assertEquals(
+                Color.Blue,
+                expandedImage[expandedImage.width - 4, expandedImage.height - 6],
+                "The expanded track should be solid Blue",
+            )
+
+            // Leave the track: at 150 ms (halfway through the 300 ms trackColorAnimationDuration), the track background
+            // must still be fading out rather than cut off immediately on the first frame of collapse.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(10f, 40f)) }
+            mainClock.advanceTimeBy(150)
+            waitForIdle()
+            val midFadeImage = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val midFadePixel = midFadeImage[midFadeImage.width - 4, midFadeImage.height - 6]
+            assertTrue(
+                midFadePixel != CONTENT_COLOR && midFadePixel != Color.Blue,
+                "The track background should be mid-fade at 150 ms, but pixel was $midFadePixel",
+            )
+
+            // Once the 300 ms fade completes, the lower track pixel returns to CONTENT_COLOR.
+            mainClock.advanceTimeBy(250)
+            waitForIdle()
+            val collapsedImage = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            assertEquals(
+                CONTENT_COLOR,
+                collapsedImage[collapsedImage.width - 4, collapsedImage.height - 6],
+                "The track background should be gone once trackColorAnimationDuration finishes",
+            )
+        }
+    }
+
+    @Test
+    fun `holding a track press while drifting outside the track keeps the indicator expanded and visible`() {
         runComposeUiTest {
             lateinit var scrollState: ScrollState
 
@@ -2713,231 +2883,245 @@ class ScrollIndicatorTest {
                 "Releasing the track press outside the track should let the indicator hide",
             )
         }
-
-    @Test
-    fun `dragging the thumb while PreventUserInput is active does not bypass the mutex`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-        lateinit var scope: CoroutineScope
-
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                scope = rememberCoroutineScope()
-                AlwaysVisibleIndicator(state)
-            }
-        }
-        waitForIdle()
-
-        lateinit var blockJob: Job
-        runOnIdle {
-            blockJob =
-                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                    scrollState.scroll(MutatePriority.PreventUserInput) { awaitCancellation() }
-                }
-        }
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(size.width - 4f, 8f))
-            press()
-            moveTo(Offset(size.width - 4f, 80f))
-            release()
-        }
-        waitForIdle()
-
-        assertEquals(
-            0,
-            scrollState.value,
-            "Dragging the thumb while PreventUserInput is held must not bypass MutatorMutex",
-        )
-        runOnIdle { blockJob.cancel() }
     }
 
     @Test
-    fun `shrinking content to fit the viewport mid-drag cancels the active drag gesture`(): Unit = runComposeUiTest {
-        lateinit var scrollState: ScrollState
-        val itemCount = mutableIntStateOf(30)
+    fun `dragging the thumb while PreventUserInput is active does not bypass the mutex`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+            lateinit var scope: CoroutineScope
 
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                scrollState = state
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Column(Modifier.fillMaxWidth().verticalScroll(state)) {
-                        repeat(itemCount.intValue) {
-                            Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR))
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    scope = rememberCoroutineScope()
+                    AlwaysVisibleIndicator(state)
+                }
+            }
+            waitForIdle()
+
+            lateinit var blockJob: Job
+            runOnIdle {
+                blockJob =
+                    scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                        scrollState.scroll(MutatePriority.PreventUserInput) { awaitCancellation() }
+                    }
+            }
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(size.width - 4f, 8f))
+                press()
+                moveTo(Offset(size.width - 4f, 80f))
+                release()
+            }
+            waitForIdle()
+
+            assertEquals(
+                0,
+                scrollState.value,
+                "Dragging the thumb while PreventUserInput is held must not bypass MutatorMutex",
+            )
+            runOnIdle { blockJob.cancel() }
+        }
+    }
+
+    @Test
+    fun `shrinking content to fit the viewport mid-drag cancels the active drag gesture`() {
+        runComposeUiTest {
+            lateinit var scrollState: ScrollState
+            val itemCount = mutableIntStateOf(30)
+
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    scrollState = state
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(state)) {
+                            repeat(itemCount.intValue) {
+                                Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR))
+                            }
                         }
                     }
                 }
             }
-        }
-        waitForIdle()
+            waitForIdle()
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val trackX = size.width - 4f
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(trackX, 8f))
-            press()
-            moveTo(Offset(trackX, 40f))
-        }
-        waitForIdle()
-        assertTrue(scrollState.value > 0, "Dragging the thumb should scroll the content")
-        assertTrue(scrollState.isScrollInProgress, "The drag session should hold isScrollInProgress")
-
-        // Shrink the content so it is no longer scrollable while the mouse button is still held down.
-        itemCount.intValue = 2
-        waitForIdle()
-        assertFalse(scrollState.isScrollInProgress, "Losing scrollability must cancel the drag scroll session")
-        assertFalse(hasIndicatorPixels(), "Non-scrollable content must not draw the indicator")
-
-        // Grow the content back while the mouse is still held: the cancelled drag must not resume without a new press.
-        itemCount.intValue = 30
-        waitForIdle()
-        val valueAfterRegrow = scrollState.value
-        onNodeWithTag(CONTAINER_TAG).performMouseInput {
-            moveTo(Offset(trackX, 120f))
-            release()
-        }
-        waitForIdle()
-        assertEquals(
-            valueAfterRegrow,
-            scrollState.value,
-            "Moving after a cancelled drag must not scroll until a new gesture starts",
-        )
-    }
-
-    @Test
-    fun `an unattached ScrollState does not reserve a lane on macOS`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val unattachedState = remember { ScrollState(initial = 0) }
-                val style = alwaysVisibleStyle()
-                Box(
-                    Modifier.size(CONTAINER_SIZE).testTag(CONTAINER_TAG).scrollIndicator(unattachedState, style = style)
-                ) {
-                    Box(Modifier.fillMaxSize().testTag(CONTENT_TAG))
-                }
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val trackX = size.width - 4f
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(trackX, 8f))
+                press()
+                moveTo(Offset(trackX, 40f))
             }
-        }
-        waitForIdle()
+            waitForIdle()
+            assertTrue(scrollState.value > 0, "Dragging the thumb should scroll the content")
+            assertTrue(scrollState.isScrollInProgress, "The drag session should hold isScrollInProgress")
 
-        val container = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        val content = onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().size
-        assertEquals(
-            container.width,
-            content.width,
-            "An unmeasured ScrollState that is not attached to verticalScroll must not reserve a scrollbar lane",
-        )
-    }
+            // Shrink the content so it is no longer scrollable while the mouse button is still held down.
+            itemCount.intValue = 2
+            waitForIdle()
+            assertFalse(scrollState.isScrollInProgress, "Losing scrollability must cancel the drag scroll session")
+            assertFalse(hasIndicatorPixels(), "Non-scrollable content must not draw the indicator")
 
-    @Test
-    fun `re-enabling an initially disabled indicator reveals and holds it visible on hover`(): Unit = runComposeUiTest {
-        val enabled = mutableStateOf(false)
-
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val style = whenScrollingStyle(lingerDuration = 200.milliseconds)
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style, enabled = enabled.value)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
-                }
+            // Grow the content back while the mouse is still held: the cancelled drag must not resume without a new
+            // press.
+            itemCount.intValue = 30
+            waitForIdle()
+            val valueAfterRegrow = scrollState.value
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(trackX, 120f))
+                release()
             }
+            waitForIdle()
+            assertEquals(
+                valueAfterRegrow,
+                scrollState.value,
+                "Moving after a cancelled drag must not scroll until a new gesture starts",
+            )
         }
-        waitForIdle()
-
-        enabled.value = true
-        mainClock.advanceTimeBy(16)
-        waitForIdle()
-
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 2f, 20f)) }
-        mainClock.advanceTimeBy(500)
-        waitForIdle()
-
-        assertTrue(
-            hasIndicatorPixels(),
-            "Hovering the track after toggling enabled from false to true must reveal and hold the indicator visible",
-        )
     }
 
     @Test
-    fun `expanding a bordered WhenScrolling indicator keeps trackPaddingWithBorder`(): Unit = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent {
-            IntUiTheme {
-                val state = rememberScrollState()
-                val base = JewelTheme.scrollbarStyle
-                val style =
-                    remember(base) {
-                        ScrollbarStyle(
-                            colors =
-                                ScrollbarColors(
-                                    thumbBackground = Color.Transparent,
-                                    thumbBackgroundActive = Color.Green,
-                                    thumbOpaqueBackground = Color.Green,
-                                    thumbOpaqueBackgroundHovered = Color.Green,
-                                    thumbBorder = Color.Transparent,
-                                    thumbBorderActive = Color.Blue,
-                                    thumbOpaqueBorder = Color.Blue,
-                                    thumbOpaqueBorderHovered = Color.Blue,
-                                    trackBackground = Color.Transparent,
-                                    trackBackgroundExpanded = Color.Transparent,
-                                    trackOpaqueBackground = Color.Transparent,
-                                    trackOpaqueBackgroundHovered = Color.Transparent,
-                                ),
-                            metrics = base.metrics,
-                            trackClickBehavior = TrackClickBehavior.JumpToSpot,
-                            scrollbarVisibility =
-                                ScrollbarVisibility.WhenScrolling(
-                                    trackThickness = 11.dp,
-                                    trackThicknessExpanded = 14.dp,
-                                    trackPadding = PaddingValues(2.dp),
-                                    trackPaddingWithBorder = PaddingValues(1.dp),
-                                    trackColorAnimationDuration = Duration.ZERO,
-                                    expandAnimationDuration = Duration.ZERO,
-                                    thumbColorAnimationDuration = Duration.ZERO,
-                                    lingerDuration = 5_000.milliseconds,
-                                ),
-                        )
+    fun `an unattached ScrollState does not reserve a lane on macOS`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val unattachedState = remember { ScrollState(initial = 0) }
+                    val style = alwaysVisibleStyle()
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(unattachedState, style = style)
+                    ) {
+                        Box(Modifier.fillMaxSize().testTag(CONTENT_TAG))
                     }
-                Box(
-                    Modifier.size(CONTAINER_SIZE)
-                        .background(CONTENT_COLOR)
-                        .testTag(CONTAINER_TAG)
-                        .scrollIndicator(state, style = style)
-                ) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
                 }
             }
+            waitForIdle()
+
+            val container = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            val content = onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().size
+            assertEquals(
+                container.width,
+                content.width,
+                "An unmeasured ScrollState that is not attached to verticalScroll must not reserve a scrollbar lane",
+            )
         }
-        waitForIdle()
+    }
 
-        val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
-        onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 2f, 20f)) }
-        mainClock.advanceTimeBy(64)
-        waitForIdle()
+    @Test
+    fun `re-enabling an initially disabled indicator reveals and holds it visible on hover`() {
+        runComposeUiTest {
+            val enabled = mutableStateOf(false)
 
-        // 14dp track - 2 * 1dp trackPaddingWithBorder = 12dp painted thumb (1dp border + 10dp fill + 1dp border).
-        val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
-        val paintedCols = (0 until image.width).count { x -> image[x, 30] != CONTENT_COLOR }
-        assertEquals(
-            12,
-            paintedCols,
-            "An expanded bordered WhenScrolling thumb should use trackPaddingWithBorder (1dp -> 12px painted), not trackPadding (2dp -> 10px)",
-        )
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val style = whenScrollingStyle(lingerDuration = 200.milliseconds)
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style, enabled = enabled.value)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            enabled.value = true
+            mainClock.advanceTimeBy(16)
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 2f, 20f)) }
+            mainClock.advanceTimeBy(500)
+            waitForIdle()
+
+            assertTrue(
+                hasIndicatorPixels(),
+                "Hovering the track after toggling enabled from false to true must reveal and hold the indicator visible",
+            )
+        }
+    }
+
+    @Test
+    fun `expanding a bordered WhenScrolling indicator keeps trackPaddingWithBorder`() {
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                IntUiTheme {
+                    val state = rememberScrollState()
+                    val base = JewelTheme.scrollbarStyle
+                    val style =
+                        remember(base) {
+                            ScrollbarStyle(
+                                colors =
+                                    ScrollbarColors(
+                                        thumbBackground = Color.Transparent,
+                                        thumbBackgroundActive = Color.Green,
+                                        thumbOpaqueBackground = Color.Green,
+                                        thumbOpaqueBackgroundHovered = Color.Green,
+                                        thumbBorder = Color.Transparent,
+                                        thumbBorderActive = Color.Blue,
+                                        thumbOpaqueBorder = Color.Blue,
+                                        thumbOpaqueBorderHovered = Color.Blue,
+                                        trackBackground = Color.Transparent,
+                                        trackBackgroundExpanded = Color.Transparent,
+                                        trackOpaqueBackground = Color.Transparent,
+                                        trackOpaqueBackgroundHovered = Color.Transparent,
+                                    ),
+                                metrics = base.metrics,
+                                trackClickBehavior = TrackClickBehavior.JumpToSpot,
+                                scrollbarVisibility =
+                                    ScrollbarVisibility.WhenScrolling(
+                                        trackThickness = 11.dp,
+                                        trackThicknessExpanded = 14.dp,
+                                        trackPadding = PaddingValues(2.dp),
+                                        trackPaddingWithBorder = PaddingValues(1.dp),
+                                        trackColorAnimationDuration = Duration.ZERO,
+                                        expandAnimationDuration = Duration.ZERO,
+                                        thumbColorAnimationDuration = Duration.ZERO,
+                                        lingerDuration = 5_000.milliseconds,
+                                    ),
+                            )
+                        }
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator(state, style = style)
+                    ) {
+                        Box(Modifier.fillMaxWidth().verticalScroll(state)) { TallContent() }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val size = onNodeWithTag(CONTAINER_TAG).fetchSemanticsNode().size
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(size.width - 2f, 20f)) }
+            mainClock.advanceTimeBy(64)
+            waitForIdle()
+
+            // 14dp track - 2 * 1dp trackPaddingWithBorder = 12dp painted thumb (1dp border + 10dp fill + 1dp border).
+            val image = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+            val paintedCols = (0 until image.width).count { x -> image[x, 30] != CONTENT_COLOR }
+            assertEquals(
+                12,
+                paintedCols,
+                "An expanded bordered WhenScrolling thumb should use trackPaddingWithBorder (1dp -> 12px painted), not trackPadding (2dp -> 10px)",
+            )
+        }
     }
 
     @Composable

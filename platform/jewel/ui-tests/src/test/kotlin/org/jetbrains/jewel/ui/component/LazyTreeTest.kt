@@ -29,107 +29,119 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 internal class LazyTreeTest {
     @Test
-    fun `cmd right-click on unselected row replaces selection`(): Unit = runComposeUiTest {
-        setContent { TestTree() }
+    fun `cmd right-click on unselected row replaces selection`() {
+        runComposeUiTest {
+            setContent { TestTree() }
 
-        onNodeWithText("root 1").performMouseInput { click() }.assertIsSelected()
+            onNodeWithText("root 1").performMouseInput { click() }.assertIsSelected()
 
-        onNodeWithText("root 3").performMultiModalInput {
-            key { keyDown(Key.MetaLeft) }
-            mouse { rightClick() }
-            key { keyUp(Key.MetaLeft) }
-        }
-
-        onNodeWithText("root 1").assertIsNotSelected()
-        onNodeWithText("root 3").assertIsSelected()
-    }
-
-    @Test
-    fun `cmd right-click on a selected row keeps the multi-selection`(): Unit = runComposeUiTest {
-        setContent { TestTree() }
-
-        onNodeWithText("root 1").performMouseInput { click() }
-
-        this@runComposeUiTest.onNodeWithText("root 2") // adds root 2 to the selection
-            .performMultiModalInput {
-                key { keyDown(Key.MetaLeft) }
-                mouse { click() }
-                key { keyUp(Key.MetaLeft) }
-            }
-
-        this@runComposeUiTest.onNodeWithText("root 2") // cmd + right click root 2
-            .performMultiModalInput {
+            onNodeWithText("root 3").performMultiModalInput {
                 key { keyDown(Key.MetaLeft) }
                 mouse { rightClick() }
                 key { keyUp(Key.MetaLeft) }
             }
 
-        onNodeWithText("root 1").assertIsSelected()
-        onNodeWithText("root 2").assertIsSelected()
-    }
-
-    @Test
-    fun `shift right-click on another item should not select a range of items`(): Unit = runComposeUiTest {
-        setContent { TestTree() }
-
-        onNodeWithText("root 1").performMouseInput { click() }
-
-        onNodeWithText("root 3").performMultiModalInput {
-            key { keyDown(Key.ShiftLeft) }
-            mouse { rightClick() }
-            key { keyUp(Key.ShiftLeft) }
+            onNodeWithText("root 1").assertIsNotSelected()
+            onNodeWithText("root 3").assertIsSelected()
         }
-
-        onNodeWithText("root 1").assertIsNotSelected()
-        onNodeWithText("root 2").assertIsNotSelected()
-        onNodeWithText("root 3").assertIsSelected()
     }
 
     @Test
-    fun `right-click on selected item should keep it selected`(): Unit = runComposeUiTest {
-        setContent { TestTree() }
+    fun `cmd right-click on a selected row keeps the multi-selection`() {
+        runComposeUiTest {
+            setContent { TestTree() }
 
-        onNodeWithText("root 1").performMouseInput { click() }
+            onNodeWithText("root 1").performMouseInput { click() }
 
-        this@runComposeUiTest.onNodeWithText("root 2") // adds root 2 to the selection
-            .performMultiModalInput {
+            this@runComposeUiTest.onNodeWithText("root 2") // adds root 2 to the selection
+                .performMultiModalInput {
+                    key { keyDown(Key.MetaLeft) }
+                    mouse { click() }
+                    key { keyUp(Key.MetaLeft) }
+                }
+
+            this@runComposeUiTest.onNodeWithText("root 2") // cmd + right click root 2
+                .performMultiModalInput {
+                    key { keyDown(Key.MetaLeft) }
+                    mouse { rightClick() }
+                    key { keyUp(Key.MetaLeft) }
+                }
+
+            onNodeWithText("root 1").assertIsSelected()
+            onNodeWithText("root 2").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `shift right-click on another item should not select a range of items`() {
+        runComposeUiTest {
+            setContent { TestTree() }
+
+            onNodeWithText("root 1").performMouseInput { click() }
+
+            onNodeWithText("root 3").performMultiModalInput {
+                key { keyDown(Key.ShiftLeft) }
+                mouse { rightClick() }
+                key { keyUp(Key.ShiftLeft) }
+            }
+
+            onNodeWithText("root 1").assertIsNotSelected()
+            onNodeWithText("root 2").assertIsNotSelected()
+            onNodeWithText("root 3").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `right-click on selected item should keep it selected`() {
+        runComposeUiTest {
+            setContent { TestTree() }
+
+            onNodeWithText("root 1").performMouseInput { click() }
+
+            this@runComposeUiTest.onNodeWithText("root 2") // adds root 2 to the selection
+                .performMultiModalInput {
+                    key { keyDown(Key.MetaLeft) }
+                    mouse { click() }
+                    key { keyUp(Key.MetaLeft) }
+                }
+
+            onNodeWithText("root 1").performMouseInput { rightClick() }
+
+            onNodeWithText("root 1").assertIsSelected()
+            onNodeWithText("root 2").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `right-clicking an unselected item makes it selected`() {
+        runComposeUiTest {
+            setContent { TestTree() }
+
+            onNodeWithText("root 1").performMouseInput { click() }
+
+            onNodeWithText("root 3").performMouseInput { rightClick() }
+
+            onNodeWithText("root 1").assertIsNotSelected()
+            onNodeWithText("root 3").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `cmd left-click unselected item should add item to selection`() {
+        runComposeUiTest {
+            setContent { TestTree() }
+
+            onNodeWithText("root 1").performMouseInput { click() }
+
+            onNodeWithText("root 3").performMultiModalInput {
                 key { keyDown(Key.MetaLeft) }
                 mouse { click() }
                 key { keyUp(Key.MetaLeft) }
             }
 
-        onNodeWithText("root 1").performMouseInput { rightClick() }
-
-        onNodeWithText("root 1").assertIsSelected()
-        onNodeWithText("root 2").assertIsSelected()
-    }
-
-    @Test
-    fun `right-clicking an unselected item makes it selected`(): Unit = runComposeUiTest {
-        setContent { TestTree() }
-
-        onNodeWithText("root 1").performMouseInput { click() }
-
-        onNodeWithText("root 3").performMouseInput { rightClick() }
-
-        onNodeWithText("root 1").assertIsNotSelected()
-        onNodeWithText("root 3").assertIsSelected()
-    }
-
-    @Test
-    fun `cmd left-click unselected item should add item to selection`(): Unit = runComposeUiTest {
-        setContent { TestTree() }
-
-        onNodeWithText("root 1").performMouseInput { click() }
-
-        onNodeWithText("root 3").performMultiModalInput {
-            key { keyDown(Key.MetaLeft) }
-            mouse { click() }
-            key { keyUp(Key.MetaLeft) }
+            onNodeWithText("root 1").assertIsSelected()
+            onNodeWithText("root 3").assertIsSelected()
         }
-
-        onNodeWithText("root 1").assertIsSelected()
-        onNodeWithText("root 3").assertIsSelected()
     }
 
     @OptIn(ExperimentalJewelApi::class)

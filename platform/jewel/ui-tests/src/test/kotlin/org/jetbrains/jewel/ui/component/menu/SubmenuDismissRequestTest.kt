@@ -28,24 +28,28 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class SubmenuDismissRequestTest {
     @Test
-    fun `escape closes the whole menu tree while the parent item is hovered`(): Unit = runComposeUiTest {
-        val closedWith = openSubmenuWithHoveredParent { dismiss -> dismiss(InputMode.Keyboard) }
+    fun `escape closes the whole menu tree while the parent item is hovered`() {
+        runComposeUiTest {
+            val closedWith = openSubmenuWithHoveredParent { dismiss -> dismiss(InputMode.Keyboard) }
 
-        assertEquals(
-            listOf(InputMode.Keyboard),
-            closedWith,
-            "A keyboard dismissal must reach the root menu, even though the pointer rests on the parent item",
-        )
+            assertEquals(
+                listOf(InputMode.Keyboard),
+                closedWith,
+                "A keyboard dismissal must reach the root menu, even though the pointer rests on the parent item",
+            )
+        }
     }
 
     @Test
-    fun `a pointer dismissal is still refused while the parent item is hovered`(): Unit = runComposeUiTest {
-        val closedWith = openSubmenuWithHoveredParent { dismiss -> dismiss(InputMode.Touch) }
+    fun `a pointer dismissal is still refused while the parent item is hovered`() {
+        runComposeUiTest {
+            val closedWith = openSubmenuWithHoveredParent { dismiss -> dismiss(InputMode.Touch) }
 
-        assertTrue(
-            closedWith.isEmpty(),
-            "A pointer dismissal must stop at the hovered parent item, or clicking it would close and reopen the submenu",
-        )
+            assertTrue(
+                closedWith.isEmpty(),
+                "A pointer dismissal must stop at the hovered parent item, or clicking it would close and reopen the submenu",
+            )
+        }
     }
 
     /**

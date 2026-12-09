@@ -712,7 +712,7 @@ class ScrollableContainerTest {
     }
 
     @Test
-    fun `non-scrolling vertical container should respect width constraints when is AlwaysVisible`(): Unit =
+    fun `non-scrolling vertical container should respect width constraints when is AlwaysVisible`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             val itemWidth = mutableIntStateOf(20)
@@ -772,9 +772,10 @@ class ScrollableContainerTest {
             onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
             onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
         }
+    }
 
     @Test
-    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (macOS only)`(): Unit =
+    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (macOS only)`() {
         runComposeUiTest {
             assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
@@ -837,9 +838,10 @@ class ScrollableContainerTest {
             onNodeWithTag("column").assertWidthIsEqualTo(150.dp - scrollbarWidth)
             onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp - scrollbarWidth)
         }
+    }
 
     @Test
-    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (Win+Linux)`(): Unit =
+    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (Win+Linux)`() {
         runComposeUiTest {
             if (hostOs == OS.MacOS) return@runComposeUiTest
 
@@ -901,9 +903,10 @@ class ScrollableContainerTest {
             onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
             onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
         }
+    }
 
     @Test
-    fun `non-scrolling vertical container should respect width constraints when is WhenScrolling`(): Unit =
+    fun `non-scrolling vertical container should respect width constraints when is WhenScrolling`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             val itemWidth = mutableIntStateOf(20)
@@ -963,9 +966,10 @@ class ScrollableContainerTest {
             onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
             onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
         }
+    }
 
     @Test
-    fun `scrolling vertical container should respect width constraints when is WhenScrolling`(): Unit =
+    fun `scrolling vertical container should respect width constraints when is WhenScrolling`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             val itemWidth = mutableIntStateOf(20)
@@ -1025,9 +1029,10 @@ class ScrollableContainerTest {
             onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
             onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
         }
+    }
 
     @Test
-    fun `non-scrolling horizontal container should respect height constraints when is AlwaysVisible`(): Unit =
+    fun `non-scrolling horizontal container should respect height constraints when is AlwaysVisible`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             val itemHeight = mutableIntStateOf(20)
@@ -1087,9 +1092,10 @@ class ScrollableContainerTest {
             onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
             onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
         }
+    }
 
     @Test
-    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (macOS only)`(): Unit =
+    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (macOS only)`() {
         runComposeUiTest {
             assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
@@ -1152,9 +1158,10 @@ class ScrollableContainerTest {
             onNodeWithTag("row").assertHeightIsEqualTo(150.dp - scrollbarHeight)
             onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp - scrollbarHeight)
         }
+    }
 
     @Test
-    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (Win+Linux)`(): Unit =
+    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (Win+Linux)`() {
         runComposeUiTest {
             if (hostOs == OS.MacOS) return@runComposeUiTest
 
@@ -1216,9 +1223,10 @@ class ScrollableContainerTest {
             onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
             onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
         }
+    }
 
     @Test
-    fun `non-scrolling horizontal container should respect height constraints when is WhenScrolling`(): Unit =
+    fun `non-scrolling horizontal container should respect height constraints when is WhenScrolling`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             val itemHeight = mutableIntStateOf(20)
@@ -1278,9 +1286,10 @@ class ScrollableContainerTest {
             onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
             onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
         }
+    }
 
     @Test
-    fun `scrolling horizontal container should respect height constraints when is WhenScrolling`(): Unit =
+    fun `scrolling horizontal container should respect height constraints when is WhenScrolling`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             val itemHeight = mutableIntStateOf(20)
@@ -1340,228 +1349,251 @@ class ScrollableContainerTest {
             onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
             onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
         }
-
-    @Test
-    fun `minWidth smaller than scrollbar width should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(
-                        minWidth = 8, // minWidth = 8px < scrollbarWidth (14px)
-                        maxWidth = 36,
-                        minHeight = 0,
-                        maxHeight = 300,
-                    ),
-                    content = {
-                        VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("minWidth: 8px < scrollbar ~14px")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
     }
 
     @Test
-    fun `minHeight smaller than scrollbar height should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(
-                        minWidth = 0,
-                        maxWidth = 600,
-                        minHeight = 8, // minHeight = 8px < scrollbarHeight
-                        maxHeight = 36,
-                    ),
-                    content = {
-                        HorizontallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("minHeight: 8px < scrollbar ~14px")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `maxWidth smaller than scrollbar width should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                // Use Layout to explicitly force minWidth > 0
-                ForceConstraints(
-                    Constraints(
-                        minWidth = 1,
-                        maxWidth = 8, // maxWidth = 8px < scrollbarWidth (14px)
-                        minHeight = 0,
-                        maxHeight = 300,
-                    ),
-                    content = {
-                        VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("minWidth: 8px < scrollbar ~14px")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `maxHeight smaller than scrollbar height should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(
-                        minWidth = 0,
-                        maxWidth = 600,
-                        minHeight = 3,
-                        maxHeight = 8, // maxHeight = 8px < scrollbarHeight
-                    ),
-                    content = {
-                        HorizontallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("minHeight: 8px < scrollbar ~14px")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `both minWidth and minHeight smaller than scrollbar should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(
-                        minWidth = 8, // minWidth = 8px < scrollbarWidth (14px)
-                        maxWidth = 36,
-                        minHeight = 8, // minHeight = 8px < scrollbarHeight
-                        maxHeight = 36,
-                    ),
-                    content = {
-                        VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("Both min dimensions < scrollbar")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `both maxWidth and maxHeight smaller than scrollbar should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(
-                        minWidth = 2,
-                        maxWidth = 8, // maxWidth = 8px < scrollbarWidth (14px)
-                        minHeight = 2,
-                        maxHeight = 8, // maxHeight = 8px < scrollbarHeight
-                    ),
-                    content = {
-                        VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("Both min dimensions < scrollbar")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `zero-size constraints should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(minWidth = 0, maxWidth = 0, minHeight = 0, maxHeight = 0),
-                    content = {
-                        VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("Both min dimensions < scrollbar")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `forced tiny constraints through custom layout should not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(minWidth = 5, maxWidth = 12, minHeight = 5, maxHeight = 12),
-                    content = {
-                        VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("Forced tiny constraints")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `normal size constraints should still work correctly`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                ForceConstraints(
-                    Constraints(minWidth = 200, maxWidth = 400, minHeight = 200, maxHeight = 300),
-                    content = {
-                        VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
-                            Text("Both min dimensions < scrollbar")
-                        }
-                    },
-                )
-            }
-        }
-
-        waitForIdle()
-    }
-
-    @Test
-    fun `vertical container inside column with IntrinsicSize Max does not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                Column(Modifier.width(IntrinsicSize.Max).height(300.dp)) {
-                    VerticallyScrollableContainer { Column { repeat(50) { Text("Item $it") } } }
+    fun `minWidth smaller than scrollbar width should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(
+                            minWidth = 8, // minWidth = 8px < scrollbarWidth (14px)
+                            maxWidth = 36,
+                            minHeight = 0,
+                            maxHeight = 300,
+                        ),
+                        content = {
+                            VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("minWidth: 8px < scrollbar ~14px")
+                            }
+                        },
+                    )
                 }
             }
+
+            waitForIdle()
         }
-        waitForIdle()
     }
 
     @Test
-    fun `horizontal container inside row with IntrinsicSize Max does not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                Row(Modifier.height(IntrinsicSize.Max).width(300.dp)) {
-                    HorizontallyScrollableContainer(scrollState = rememberScrollState()) {
-                        Row { repeat(50) { Text("Item $it") } }
+    fun `minHeight smaller than scrollbar height should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(
+                            minWidth = 0,
+                            maxWidth = 600,
+                            minHeight = 8, // minHeight = 8px < scrollbarHeight
+                            maxHeight = 36,
+                        ),
+                        content = {
+                            HorizontallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("minHeight: 8px < scrollbar ~14px")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `maxWidth smaller than scrollbar width should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    // Use Layout to explicitly force minWidth > 0
+                    ForceConstraints(
+                        Constraints(
+                            minWidth = 1,
+                            maxWidth = 8, // maxWidth = 8px < scrollbarWidth (14px)
+                            minHeight = 0,
+                            maxHeight = 300,
+                        ),
+                        content = {
+                            VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("minWidth: 8px < scrollbar ~14px")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `maxHeight smaller than scrollbar height should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(
+                            minWidth = 0,
+                            maxWidth = 600,
+                            minHeight = 3,
+                            maxHeight = 8, // maxHeight = 8px < scrollbarHeight
+                        ),
+                        content = {
+                            HorizontallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("minHeight: 8px < scrollbar ~14px")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `both minWidth and minHeight smaller than scrollbar should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(
+                            minWidth = 8, // minWidth = 8px < scrollbarWidth (14px)
+                            maxWidth = 36,
+                            minHeight = 8, // minHeight = 8px < scrollbarHeight
+                            maxHeight = 36,
+                        ),
+                        content = {
+                            VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("Both min dimensions < scrollbar")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `both maxWidth and maxHeight smaller than scrollbar should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(
+                            minWidth = 2,
+                            maxWidth = 8, // maxWidth = 8px < scrollbarWidth (14px)
+                            minHeight = 2,
+                            maxHeight = 8, // maxHeight = 8px < scrollbarHeight
+                        ),
+                        content = {
+                            VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("Both min dimensions < scrollbar")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `zero-size constraints should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(minWidth = 0, maxWidth = 0, minHeight = 0, maxHeight = 0),
+                        content = {
+                            VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("Both min dimensions < scrollbar")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `forced tiny constraints through custom layout should not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(minWidth = 5, maxWidth = 12, minHeight = 5, maxHeight = 12),
+                        content = {
+                            VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("Forced tiny constraints")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `normal size constraints should still work correctly`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ForceConstraints(
+                        Constraints(minWidth = 200, maxWidth = 400, minHeight = 200, maxHeight = 300),
+                        content = {
+                            VerticallyScrollableContainer(style = alwaysVisibleScrollbarStyle()) {
+                                Text("Both min dimensions < scrollbar")
+                            }
+                        },
+                    )
+                }
+            }
+
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `vertical container inside column with IntrinsicSize Max does not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    Column(Modifier.width(IntrinsicSize.Max).height(300.dp)) {
+                        VerticallyScrollableContainer { Column { repeat(50) { Text("Item $it") } } }
                     }
                 }
             }
+            waitForIdle()
         }
-        waitForIdle()
     }
 
     @Test
-    fun `vertical container reports content intrinsic width inside IntrinsicSize Max column`(): Unit =
+    fun `horizontal container inside row with IntrinsicSize Max does not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    Row(Modifier.height(IntrinsicSize.Max).width(300.dp)) {
+                        HorizontallyScrollableContainer(scrollState = rememberScrollState()) {
+                            Row { repeat(50) { Text("Item $it") } }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `vertical container reports content intrinsic width inside IntrinsicSize Max column`() {
         runComposeUiTest {
             setContent {
                 IntUiTheme {
@@ -1578,6 +1610,7 @@ class ScrollableContainerTest {
             }
             onNodeWithTag("container").assertWidthIsEqualTo(100.dp)
         }
+    }
 
     @Test
     fun `IntrinsicSize Max column is wide enough to fit vertical container with AlwaysVisible scrollbar(macOs only)`() {
@@ -1603,7 +1636,7 @@ class ScrollableContainerTest {
     }
 
     @Test
-    fun `horizontal container reports content intrinsic height inside IntrinsicSize Max row`(): Unit =
+    fun `horizontal container reports content intrinsic height inside IntrinsicSize Max row`() {
         runComposeUiTest {
             setContent {
                 IntUiTheme {
@@ -1621,9 +1654,10 @@ class ScrollableContainerTest {
             }
             onNodeWithTag("container").assertHeightIsEqualTo(100.dp)
         }
+    }
 
     @Test
-    fun `vertical container inside IntrinsicSize Max column with bounded height still allows scrolling`(): Unit =
+    fun `vertical container inside IntrinsicSize Max column with bounded height still allows scrolling`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             setContent {
@@ -1637,9 +1671,10 @@ class ScrollableContainerTest {
             }
             assertTrue(scrollState.canScrollForward)
         }
+    }
 
     @Test
-    fun `horizontal container inside IntrinsicSize Max row with bounded width still allows scrolling`(): Unit =
+    fun `horizontal container inside IntrinsicSize Max row with bounded width still allows scrolling`() {
         runComposeUiTest {
             val scrollState = ScrollState(0)
             setContent {
@@ -1653,35 +1688,40 @@ class ScrollableContainerTest {
             }
             assertTrue(scrollState.canScrollForward)
         }
-
-    @Test
-    fun `vertical container inside column with IntrinsicSize Min does not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                Column(Modifier.width(IntrinsicSize.Min).height(300.dp)) {
-                    VerticallyScrollableContainer { Column { repeat(50) { Text("Item $it") } } }
-                }
-            }
-        }
-        waitForIdle()
     }
 
     @Test
-    fun `horizontal container inside row with IntrinsicSize Min does not crash`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                Row(Modifier.height(IntrinsicSize.Min).width(300.dp)) {
-                    HorizontallyScrollableContainer(scrollState = rememberScrollState()) {
-                        Row { repeat(50) { Text("Item $it") } }
+    fun `vertical container inside column with IntrinsicSize Min does not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    Column(Modifier.width(IntrinsicSize.Min).height(300.dp)) {
+                        VerticallyScrollableContainer { Column { repeat(50) { Text("Item $it") } } }
                     }
                 }
             }
+            waitForIdle()
         }
-        waitForIdle()
     }
 
     @Test
-    fun `vertical container reports content intrinsic width inside IntrinsicSize Min column`(): Unit =
+    fun `horizontal container inside row with IntrinsicSize Min does not crash`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    Row(Modifier.height(IntrinsicSize.Min).width(300.dp)) {
+                        HorizontallyScrollableContainer(scrollState = rememberScrollState()) {
+                            Row { repeat(50) { Text("Item $it") } }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `vertical container reports content intrinsic width inside IntrinsicSize Min column`() {
         runComposeUiTest {
             setContent {
                 IntUiTheme {
@@ -1698,6 +1738,7 @@ class ScrollableContainerTest {
             }
             onNodeWithTag("container").assertWidthIsEqualTo(100.dp)
         }
+    }
 
     @Test
     fun `IntrinsicSize Min column is wide enough to fit vertical container with AlwaysVisible scrollbar (macOs only)`() {
@@ -1720,7 +1761,7 @@ class ScrollableContainerTest {
     }
 
     @Test
-    fun `horizontal container reports content intrinsic height inside IntrinsicSize Min row`(): Unit =
+    fun `horizontal container reports content intrinsic height inside IntrinsicSize Min row`() {
         runComposeUiTest {
             setContent {
                 IntUiTheme {
@@ -1738,45 +1779,50 @@ class ScrollableContainerTest {
             }
             onNodeWithTag("container").assertHeightIsEqualTo(100.dp)
         }
-
-    @Test
-    fun `horizontal container reports no intrinsic width inside IntrinsicSize Max column`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val style by rememberScrollbarStyle(alwaysVisible = false)
-                Column(Modifier.width(IntrinsicSize.Max).testTag("column")) {
-                    Spacer(Modifier.width(50.dp).height(1.dp))
-                    HorizontallyScrollableContainer(
-                        scrollState = rememberScrollState(),
-                        modifier = Modifier.height(100.dp),
-                        style = style,
-                    ) {
-                        Spacer(Modifier.requiredWidth(300.dp).height(1.dp))
-                    }
-                }
-            }
-        }
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `horizontal container reports no intrinsic width inside IntrinsicSize Min column`(): Unit = runComposeUiTest {
-        setContent {
-            IntUiTheme {
-                val style by rememberScrollbarStyle(alwaysVisible = false)
-                Column(Modifier.width(IntrinsicSize.Min).testTag("column")) {
-                    Spacer(Modifier.width(50.dp).height(1.dp))
-                    HorizontallyScrollableContainer(
-                        scrollState = rememberScrollState(),
-                        modifier = Modifier.height(100.dp),
-                        style = style,
-                    ) {
-                        Spacer(Modifier.requiredWidth(300.dp).height(1.dp))
+    fun `horizontal container reports no intrinsic width inside IntrinsicSize Max column`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val style by rememberScrollbarStyle(alwaysVisible = false)
+                    Column(Modifier.width(IntrinsicSize.Max).testTag("column")) {
+                        Spacer(Modifier.width(50.dp).height(1.dp))
+                        HorizontallyScrollableContainer(
+                            scrollState = rememberScrollState(),
+                            modifier = Modifier.height(100.dp),
+                            style = style,
+                        ) {
+                            Spacer(Modifier.requiredWidth(300.dp).height(1.dp))
+                        }
                     }
                 }
             }
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
         }
-        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+    }
+
+    @Test
+    fun `horizontal container reports no intrinsic width inside IntrinsicSize Min column`() {
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val style by rememberScrollbarStyle(alwaysVisible = false)
+                    Column(Modifier.width(IntrinsicSize.Min).testTag("column")) {
+                        Spacer(Modifier.width(50.dp).height(1.dp))
+                        HorizontallyScrollableContainer(
+                            scrollState = rememberScrollState(),
+                            modifier = Modifier.height(100.dp),
+                            style = style,
+                        ) {
+                            Spacer(Modifier.requiredWidth(300.dp).height(1.dp))
+                        }
+                    }
+                }
+            }
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        }
     }
 
     @Test
@@ -1804,69 +1850,45 @@ class ScrollableContainerTest {
     }
 
     @Test
-    fun `vertical container throws when nested inside vertically scrollable parent`(): Unit = runComposeUiTest {
-        assertFailsWith<IllegalStateException> {
-            setContent {
-                IntUiTheme {
-                    Box(Modifier.verticalScroll(rememberScrollState())) {
-                        VerticallyScrollableContainer(modifier = Modifier.fillMaxWidth()) { Text("content") }
-                    }
-                }
-            }
-            waitForIdle()
-        }
-    }
-
-    @Test
-    fun `horizontal container throws when nested inside horizontally scrollable parent`(): Unit = runComposeUiTest {
-        assertFailsWith<IllegalStateException> {
-            setContent {
-                IntUiTheme {
-                    Box(Modifier.horizontalScroll(rememberScrollState())) {
-                        HorizontallyScrollableContainer(
-                            scrollState = rememberScrollState(),
-                            modifier = Modifier.fillMaxHeight(),
-                        ) {
-                            Text("content")
+    fun `vertical container throws when nested inside vertically scrollable parent`() {
+        runComposeUiTest {
+            assertFailsWith<IllegalStateException> {
+                setContent {
+                    IntUiTheme {
+                        Box(Modifier.verticalScroll(rememberScrollState())) {
+                            VerticallyScrollableContainer(modifier = Modifier.fillMaxWidth()) { Text("content") }
                         }
                     }
                 }
+                waitForIdle()
             }
-            waitForIdle()
         }
     }
 
     @Test
-    fun `vertical container throws when height is unbounded via ForceConstraints`(): Unit = runComposeUiTest {
-        assertFailsWith<IllegalStateException> {
-            setContent {
-                IntUiTheme {
-                    ForceConstraints(Constraints(maxWidth = 400, maxHeight = Constraints.Infinity)) {
-                        VerticallyScrollableContainer { Text("content") }
+    fun `horizontal container throws when nested inside horizontally scrollable parent`() {
+        runComposeUiTest {
+            assertFailsWith<IllegalStateException> {
+                setContent {
+                    IntUiTheme {
+                        Box(Modifier.horizontalScroll(rememberScrollState())) {
+                            HorizontallyScrollableContainer(
+                                scrollState = rememberScrollState(),
+                                modifier = Modifier.fillMaxHeight(),
+                            ) {
+                                Text("content")
+                            }
+                        }
                     }
                 }
+                waitForIdle()
             }
-            waitForIdle()
         }
     }
 
     @Test
-    fun `horizontal container throws when width is unbounded via ForceConstraints`(): Unit = runComposeUiTest {
-        assertFailsWith<IllegalStateException> {
-            setContent {
-                IntUiTheme {
-                    ForceConstraints(Constraints(maxWidth = Constraints.Infinity, maxHeight = 400)) {
-                        HorizontallyScrollableContainer(scrollState = rememberScrollState()) { Text("content") }
-                    }
-                }
-            }
-            waitForIdle()
-        }
-    }
-
-    @Test
-    fun `vertical container exception message mentions component name and cause`(): Unit = runComposeUiTest {
-        val exception =
+    fun `vertical container throws when height is unbounded via ForceConstraints`() {
+        runComposeUiTest {
             assertFailsWith<IllegalStateException> {
                 setContent {
                     IntUiTheme {
@@ -1877,13 +1899,12 @@ class ScrollableContainerTest {
                 }
                 waitForIdle()
             }
-        assertTrue(exception.message!!.contains("VerticallyScrollableContainer"))
-        assertTrue(exception.message!!.contains("unbounded"))
+        }
     }
 
     @Test
-    fun `horizontal container exception message mentions component name and cause`(): Unit = runComposeUiTest {
-        val exception =
+    fun `horizontal container throws when width is unbounded via ForceConstraints`() {
+        runComposeUiTest {
             assertFailsWith<IllegalStateException> {
                 setContent {
                     IntUiTheme {
@@ -1894,8 +1915,45 @@ class ScrollableContainerTest {
                 }
                 waitForIdle()
             }
-        assertTrue(exception.message!!.contains("HorizontallyScrollableContainer"))
-        assertTrue(exception.message!!.contains("unbounded"))
+        }
+    }
+
+    @Test
+    fun `vertical container exception message mentions component name and cause`() {
+        runComposeUiTest {
+            val exception =
+                assertFailsWith<IllegalStateException> {
+                    setContent {
+                        IntUiTheme {
+                            ForceConstraints(Constraints(maxWidth = 400, maxHeight = Constraints.Infinity)) {
+                                VerticallyScrollableContainer { Text("content") }
+                            }
+                        }
+                    }
+                    waitForIdle()
+                }
+            assertTrue(exception.message!!.contains("VerticallyScrollableContainer"))
+            assertTrue(exception.message!!.contains("unbounded"))
+        }
+    }
+
+    @Test
+    fun `horizontal container exception message mentions component name and cause`() {
+        runComposeUiTest {
+            val exception =
+                assertFailsWith<IllegalStateException> {
+                    setContent {
+                        IntUiTheme {
+                            ForceConstraints(Constraints(maxWidth = Constraints.Infinity, maxHeight = 400)) {
+                                HorizontallyScrollableContainer(scrollState = rememberScrollState()) { Text("content") }
+                            }
+                        }
+                    }
+                    waitForIdle()
+                }
+            assertTrue(exception.message!!.contains("HorizontallyScrollableContainer"))
+            assertTrue(exception.message!!.contains("unbounded"))
+        }
     }
 
     @Composable

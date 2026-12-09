@@ -13,64 +13,76 @@ import org.junit.jupiter.api.Test
 @OptIn(InternalJewelApi::class, ExperimentalTestApi::class)
 class ThemeColorPaletteOrDefaultTest {
     @Test
-    fun `grayOrDefault returns the palette's own value when present`(): Unit = runComposeUiTest {
-        val ownValue = Color(0xFF123456)
-        val palette = palette(gray = listOf(ownValue))
-        var result: Color? = null
+    fun `grayOrDefault returns the palette's own value when present`() {
+        runComposeUiTest {
+            val ownValue = Color(0xFF123456)
+            val palette = palette(gray = listOf(ownValue))
+            var result: Color? = null
 
-        setContent { IntUiTheme { result = palette.grayOrDefault(1) } }
+            setContent { IntUiTheme { result = palette.grayOrDefault(1) } }
 
-        assertEquals(ownValue, result!!)
+            assertEquals(ownValue, result!!)
+        }
     }
 
     @Test
-    fun `grayOrDefault falls back to the light default table when missing`(): Unit = runComposeUiTest {
-        val palette = palette(gray = emptyList())
-        var result: Color? = null
+    fun `grayOrDefault falls back to the light default table when missing`() {
+        runComposeUiTest {
+            val palette = palette(gray = emptyList())
+            var result: Color? = null
 
-        setContent { IntUiTheme(isDark = false) { result = palette.grayOrDefault(1) } }
+            setContent { IntUiTheme(isDark = false) { result = palette.grayOrDefault(1) } }
 
-        assertEquals(DefaultColorPalette.Light.grayOrNull(1), result)
+            assertEquals(DefaultColorPalette.Light.grayOrNull(1), result)
+        }
     }
 
     @Test
-    fun `grayOrDefault falls back to the dark default table when missing`(): Unit = runComposeUiTest {
-        val palette = palette(gray = emptyList())
-        var result: Color? = null
+    fun `grayOrDefault falls back to the dark default table when missing`() {
+        runComposeUiTest {
+            val palette = palette(gray = emptyList())
+            var result: Color? = null
 
-        setContent { IntUiTheme(isDark = true) { result = palette.grayOrDefault(1) } }
+            setContent { IntUiTheme(isDark = true) { result = palette.grayOrDefault(1) } }
 
-        assertEquals(DefaultColorPalette.Dark.grayOrNull(1), result)
+            assertEquals(DefaultColorPalette.Dark.grayOrNull(1), result)
+        }
     }
 
     @Test
-    fun `grayOrDefault falls back to the Islands light default table when missing`(): Unit = runComposeUiTest {
-        val palette = palette(gray = emptyList(), isIslands = true)
-        var result: Color? = null
+    fun `grayOrDefault falls back to the Islands light default table when missing`() {
+        runComposeUiTest {
+            val palette = palette(gray = emptyList(), isIslands = true)
+            var result: Color? = null
 
-        setContent { IntUiTheme(isDark = false) { result = palette.grayOrDefault(10) } }
+            setContent { IntUiTheme(isDark = false) { result = palette.grayOrDefault(10) } }
 
-        assertEquals(DefaultColorPalette.IslandsLight.grayOrNull(10), result)
+            assertEquals(DefaultColorPalette.IslandsLight.grayOrNull(10), result)
+        }
     }
 
     @Test
-    fun `grayOrDefault falls back to the Islands dark default table when missing`(): Unit = runComposeUiTest {
-        val palette = palette(gray = emptyList(), isIslands = true)
-        var result: Color? = null
+    fun `grayOrDefault falls back to the Islands dark default table when missing`() {
+        runComposeUiTest {
+            val palette = palette(gray = emptyList(), isIslands = true)
+            var result: Color? = null
 
-        setContent { IntUiTheme(isDark = true) { result = palette.grayOrDefault(10) } }
+            setContent { IntUiTheme(isDark = true) { result = palette.grayOrDefault(10) } }
 
-        assertEquals(DefaultColorPalette.IslandsDark.grayOrNull(10), result)
+            assertEquals(DefaultColorPalette.IslandsDark.grayOrNull(10), result)
+        }
     }
 
     @Test
-    fun `grayOrDefault returns Unspecified when the index is out of bounds everywhere`(): Unit = runComposeUiTest {
-        val palette = palette(gray = emptyList())
-        var result: Color? = null
+    fun `grayOrDefault returns Unspecified when the index is out of bounds everywhere`() {
+        runComposeUiTest {
+            val palette = palette(gray = emptyList())
+            var result: Color? = null
 
-        setContent { IntUiTheme { result = palette.grayOrDefault(9999) } }
+            setContent { IntUiTheme { result = palette.grayOrDefault(9999) } }
 
-        assertEquals(Color.Unspecified, result!!)
+            assertEquals(Color.Unspecified, result!!)
+        }
     }
 
     private fun palette(gray: List<Color>, isIslands: Boolean = false): ThemeColorPalette =

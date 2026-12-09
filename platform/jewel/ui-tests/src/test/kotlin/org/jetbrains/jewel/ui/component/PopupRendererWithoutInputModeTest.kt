@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalTestApi::class)
 class PopupRendererWithoutInputModeTest {
     @Test
-    fun `a renderer that accepts no input mode is reached, and its dismissals report a pointer gesture`(): Unit =
+    fun `a renderer that accepts no input mode is reached, and its dismissals report a pointer gesture`() {
         runComposeUiTest {
             val renderer = RendererWithoutInputMode()
             var reported: InputMode? = null
@@ -49,9 +49,10 @@ class PopupRendererWithoutInputModeTest {
 
             assertEquals(InputMode.Touch, reported, "Such a renderer cannot tell a key from a pointer")
         }
+    }
 
     @Test
-    fun `a renderer that accepts a window shape but no input mode still receives that shape`(): Unit =
+    fun `a renderer that accepts a window shape but no input mode still receives that shape`() {
         runComposeUiTest {
             val renderer = ShapedRendererWithoutInputMode()
             val shape: (IntSize) -> Shape = { Rectangle(0, 0, it.width, it.height) }
@@ -70,6 +71,7 @@ class PopupRendererWithoutInputModeTest {
 
             assertSame(shape, renderer.windowShape, "The caller's windowShape must survive the delegation")
         }
+    }
 
     /** Implements only the shaped overload whose `onDismissRequest` takes no [InputMode]. */
     private class ShapedRendererWithoutInputMode : PopupRenderer {
