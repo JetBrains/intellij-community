@@ -49,7 +49,6 @@ jvm_library(
         "//java/debugger/impl",
         "//plugins/tasks/tasks-compatibility:compatibility",
         "//platform/vcs-api:vcs",
-        "//libraries/junit4",
         "//platform/ide-core-impl",
         "//platform/ide-core",
         "//platform/dvcs-impl:vcs-dvcs-impl",

@@ -6,79 +6,92 @@ import com.intellij.ide.bookmark.BookmarkType;
 import com.intellij.ide.bookmark.BookmarksManager;
 import com.intellij.ide.bookmark.LineBookmark;
 import com.intellij.ide.bookmark.providers.LineBookmarkProvider;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.options.advanced.AdvancedSettings;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jdom.Element;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
-public class BookmarkContextTest extends LightPlatformCodeInsightTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class BookmarkContextTest {
   private static final String BRANCH_CONTEXT_SETTING = "tasks.enable.bookmark.context.on.branch.switch";
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      BookmarksManager manager = BookmarksManager.getInstance(getProject());
-      if (manager != null) {
-        manager.remove();
-      }
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  @AfterEach
+  void tearDown() {
+    BookmarksManager manager = BookmarksManager.getInstance(projectFixture.get());
+    if (manager != null) {
+      manager.remove();
     }
   }
 
   private VirtualFile createTestFile(String name, String content) {
+    VirtualFile sourceRoot = codeInsightFixture.get().getTempDirFixture().getFile("");
     try {
-      return WriteAction.compute(() -> {
-        VirtualFile file = getSourceRoot().findChild(name);
+      return EdtTestUtil.runInEdtAndGet(() -> WriteAction.compute(() -> {
+        VirtualFile file = sourceRoot.findChild(name);
         if (file == null) {
-          file = getSourceRoot().createChildData(this, name);
+          file = sourceRoot.createChildData(this, name);
         }
         VfsUtil.saveText(file, content);
         return file;
-      });
+      }));
     }
     catch (IOException e) {
       throw new RuntimeException(e);
     }
   }
 
-  public void testBookmarks() {
-    WorkingContextManager contextManager = WorkingContextManager.getInstance(getProject());
-    contextManager.enableUntil(getTestRootDisposable());
+  @Test
+  public void testBookmarks(@TestDisposable Disposable disposable) {
+    WorkingContextManager contextManager = WorkingContextManager.getInstance(projectFixture.get());
+    contextManager.enableUntil(disposable);
     VirtualFile file = createTestFile("foo.txt", "\n");
-    BookmarksManager bookmarksManager = BookmarksManager.getInstance(getProject());
-    bookmarksManager.add(LineBookmarkProvider.Util.find(getProject()).createBookmark(file, 0), BookmarkType.DEFAULT);
+    BookmarksManager bookmarksManager = BookmarksManager.getInstance(projectFixture.get());
+    bookmarksManager.add(LineBookmarkProvider.Util.find(projectFixture.get()).createBookmark(file, 0), BookmarkType.DEFAULT);
     assertEquals(1, bookmarksManager.getBookmarks().size());
 
     Element element = new Element("foo");
     contextManager.saveContext(element);
     contextManager.clearContext();
-    PlatformTestUtil.waitForAlarm(50);
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
     assertEquals(0, bookmarksManager.getBookmarks().size());
 
     contextManager.loadContext(element);
-    PlatformTestUtil.waitForAlarm(50);
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
     assertEquals(1, bookmarksManager.getBookmarks().size());
   }
 
-  public void testPerBranchMode_BookmarksClearedOnSwitch() {
+  @Test
+  public void testPerBranchMode_BookmarksClearedOnSwitch(@TestDisposable Disposable disposable) {
     boolean originalSetting = AdvancedSettings.getBoolean(BRANCH_CONTEXT_SETTING);
     try {
       AdvancedSettings.setBoolean(BRANCH_CONTEXT_SETTING, true);
       
-      WorkingContextManager contextManager = WorkingContextManager.getInstance(getProject());
-      contextManager.enableUntil(getTestRootDisposable());
-      BookmarksManager manager = BookmarksManager.getInstance(getProject());
-      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(getProject());
+      WorkingContextManager contextManager = WorkingContextManager.getInstance(projectFixture.get());
+      contextManager.enableUntil(disposable);
+      BookmarksManager manager = BookmarksManager.getInstance(projectFixture.get());
+      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(projectFixture.get());
 
       VirtualFile fileA = createTestFile("A.txt", "content A");
       manager.add(provider.createBookmark(fileA, 0), BookmarkType.DEFAULT);
@@ -98,15 +111,16 @@ public class BookmarkContextTest extends LightPlatformCodeInsightTestCase {
     }
   }
 
-  public void testPerBranchMode_WithContentChanges() {
+  @Test
+  public void testPerBranchMode_WithContentChanges(@TestDisposable Disposable disposable) {
     boolean originalSetting = AdvancedSettings.getBoolean(BRANCH_CONTEXT_SETTING);
     try {
       AdvancedSettings.setBoolean(BRANCH_CONTEXT_SETTING, true);
 
-      WorkingContextManager contextManager = WorkingContextManager.getInstance(getProject());
-      contextManager.enableUntil(getTestRootDisposable());
-      BookmarksManager manager = BookmarksManager.getInstance(getProject());
-      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(getProject());
+      WorkingContextManager contextManager = WorkingContextManager.getInstance(projectFixture.get());
+      contextManager.enableUntil(disposable);
+      BookmarksManager manager = BookmarksManager.getInstance(projectFixture.get());
+      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(projectFixture.get());
 
       // Branch 1: Create file with content and bookmark
       VirtualFile file = createTestFile("test.txt", "line 1\nline 2\nline 3");
@@ -120,7 +134,7 @@ public class BookmarkContextTest extends LightPlatformCodeInsightTestCase {
 
       // Switch to Branch 2: clearContext removes bookmarks
       contextManager.clearContext();
-      PlatformTestUtil.waitForAlarm(50);
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
       assertEquals(0, manager.getBookmarks().size());
 
       // Branch 2: Change file content
@@ -136,14 +150,14 @@ public class BookmarkContextTest extends LightPlatformCodeInsightTestCase {
 
       // Switch back to Branch 1: clearContext and loadContext
       contextManager.clearContext();
-      PlatformTestUtil.waitForAlarm(50);
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
       assertEquals(0, manager.getBookmarks().size());
 
       // Restore Branch 1 file content
       createTestFile("test.txt", "line 1\nline 2\nline 3");
 
       contextManager.loadContext(branch1Context);
-      PlatformTestUtil.waitForAlarm(100);
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(100));
       
       // Should restore Branch 1 bookmark as valid (content matches)
       assertEquals(1, manager.getBookmarks().size());
@@ -156,15 +170,16 @@ public class BookmarkContextTest extends LightPlatformCodeInsightTestCase {
     }
   }
 
-  public void testGlobalMode_ClearIsNoOpAndLoadMerges() {
+  @Test
+  public void testGlobalMode_ClearIsNoOpAndLoadMerges(@TestDisposable Disposable disposable) {
     boolean originalSetting = AdvancedSettings.getBoolean(BRANCH_CONTEXT_SETTING);
     try {
       AdvancedSettings.setBoolean(BRANCH_CONTEXT_SETTING, false);
 
-      WorkingContextManager contextManager = WorkingContextManager.getInstance(getProject());
-      contextManager.enableUntil(getTestRootDisposable());
-      BookmarksManager manager = BookmarksManager.getInstance(getProject());
-      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(getProject());
+      WorkingContextManager contextManager = WorkingContextManager.getInstance(projectFixture.get());
+      contextManager.enableUntil(disposable);
+      BookmarksManager manager = BookmarksManager.getInstance(projectFixture.get());
+      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(projectFixture.get());
 
       VirtualFile file = createTestFile("test.txt", "line 0\nline 1");
       manager.add(provider.createBookmark(file, 0), BookmarkType.DEFAULT);
@@ -175,28 +190,29 @@ public class BookmarkContextTest extends LightPlatformCodeInsightTestCase {
 
       // In global mode, clearContext is a no-op — bookmark must survive
       contextManager.clearContext();
-      PlatformTestUtil.waitForAlarm(50);
-      assertEquals("global mode: clearContext must not remove bookmarks", 1, manager.getBookmarks().size());
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
+      assertEquals(1, manager.getBookmarks().size(), "global mode: clearContext must not remove bookmarks");
 
       // Loading the same context must not duplicate the already-present bookmark
       contextManager.loadContext(context);
-      PlatformTestUtil.waitForAlarm(50);
-      assertEquals("global mode: loadContext must not duplicate existing bookmarks", 1, manager.getBookmarks().size());
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
+      assertEquals(1, manager.getBookmarks().size(), "global mode: loadContext must not duplicate existing bookmarks");
     }
     finally {
       AdvancedSettings.setBoolean(BRANCH_CONTEXT_SETTING, originalSetting);
     }
   }
 
-  public void testGlobalMode_DeletedBookmarkNotRestoredByLoadContext() {
+  @Test
+  public void testGlobalMode_DeletedBookmarkNotRestoredByLoadContext(@TestDisposable Disposable disposable) {
     boolean originalSetting = AdvancedSettings.getBoolean(BRANCH_CONTEXT_SETTING);
     try {
       AdvancedSettings.setBoolean(BRANCH_CONTEXT_SETTING, false);
 
-      WorkingContextManager contextManager = WorkingContextManager.getInstance(getProject());
-      contextManager.enableUntil(getTestRootDisposable());
-      BookmarksManager manager = BookmarksManager.getInstance(getProject());
-      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(getProject());
+      WorkingContextManager contextManager = WorkingContextManager.getInstance(projectFixture.get());
+      contextManager.enableUntil(disposable);
+      BookmarksManager manager = BookmarksManager.getInstance(projectFixture.get());
+      LineBookmarkProvider provider = LineBookmarkProvider.Util.find(projectFixture.get());
 
       VirtualFile file = createTestFile("test.txt", "line 0\nline 1");
       manager.add(provider.createBookmark(file, 0), BookmarkType.DEFAULT);
@@ -209,8 +225,8 @@ public class BookmarkContextTest extends LightPlatformCodeInsightTestCase {
       assertEquals(0, manager.getBookmarks().size());
 
       contextManager.loadContext(context);
-      PlatformTestUtil.waitForAlarm(50);
-      assertEquals("global mode: loadContext must not restore deleted bookmarks", 0, manager.getBookmarks().size());
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
+      assertEquals(0, manager.getBookmarks().size(), "global mode: loadContext must not restore deleted bookmarks");
     }
     finally {
       AdvancedSettings.setBoolean(BRANCH_CONTEXT_SETTING, originalSetting);

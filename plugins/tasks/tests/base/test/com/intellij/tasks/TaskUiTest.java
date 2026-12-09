@@ -29,21 +29,46 @@ import com.intellij.openapi.actionSystem.ex.CustomComponentAction;
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl;
 import com.intellij.openapi.actionSystem.impl.PresentationFactory;
 import com.intellij.openapi.actionSystem.impl.Utils;
+import com.intellij.openapi.project.Project;
 import com.intellij.tasks.actions.SwitchTaskAction;
 import com.intellij.tasks.config.TaskSettings;
 import com.intellij.tasks.impl.LocalTaskImpl;
+import com.intellij.tasks.impl.TaskManagerImpl;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
-import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import java.util.List;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 /**
  * @author Dmitry Avdeev
  */
-public class TaskUiTest extends CodeInsightFixtureTestCase {
+@TestApplication
+public class TaskUiTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
 
+  @SuppressWarnings("unused")
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
+  @Test
   public void testTaskComboVisible() {
 
     SwitchTaskAction combo = null;
@@ -61,17 +86,17 @@ public class TaskUiTest extends CodeInsightFixtureTestCase {
       }
     }
 
-    List<AnAction> actions = Utils.expandActionGroup(
+    List<AnAction> actions = EdtTestUtil.runInEdtAndGet(() -> Utils.expandActionGroup(
       group, new PresentationFactory(), DataContext.EMPTY_CONTEXT,
-      ActionPlaces.MAIN_TOOLBAR, ActionUiKind.TOOLBAR);
+      ActionPlaces.MAIN_TOOLBAR, ActionUiKind.TOOLBAR));
     assertFalse(actions.contains(combo));
 
-    TaskManager manager = TaskManager.getManager(getProject());
+    TaskManager manager = TaskManager.getManager(projectFixture.get());
     LocalTask defaultTask = manager.getActiveTask();
     assertTrue(defaultTask.isDefault());
     assertEquals(defaultTask.getCreated(), defaultTask.getUpdated());
 
-    PlatformTestUtil.waitForFuture(toolbar.updateActionsAsync());
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForFuture(toolbar.updateActionsAsync()));
     Presentation presentation = doTest(combo, toolbar);
     assertFalse(presentation.isVisible());
     assertNull(presentation.getClientProperty(CustomComponentAction.COMPONENT_KEY));
@@ -93,7 +118,7 @@ public class TaskUiTest extends CodeInsightFixtureTestCase {
     assertTrue(presentation.isVisible());
     assertTrue(presentation.isEnabled());
 
-    PlatformTestUtil.waitForFuture(toolbar.updateActionsAsync());
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForFuture(toolbar.updateActionsAsync()));
     JComponent component = presentation.getClientProperty(CustomComponentAction.COMPONENT_KEY);
     assertNotNull(component);
     assertTrue(component.isVisible());
@@ -113,18 +138,18 @@ public class TaskUiTest extends CodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void testUnderscore() {
     String summary = "foo_bar";
-    TaskManager.getManager(getProject()).activateTask(new LocalTaskImpl("", summary), false);
+    TaskManager.getManager(projectFixture.get()).activateTask(new LocalTaskImpl("", summary), false);
     TaskSettings.getInstance().ALWAYS_DISPLAY_COMBO = true;
     AnActionEvent event = TestActionEvent.createTestToolbarEvent(null);
     new SwitchTaskAction().update(event);
     assertEquals(summary, event.getPresentation().getText());
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    super.tearDown();
+  @AfterEach
+  void tearDown() {
     TaskSettings.getInstance().ALWAYS_DISPLAY_COMBO = false;
   }
 
