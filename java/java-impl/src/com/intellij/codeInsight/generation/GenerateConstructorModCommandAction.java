@@ -92,7 +92,9 @@ public final class GenerateConstructorModCommandAction implements ModCommandActi
     }
 
     boolean copyJavadoc = superConstructors.size() > 1 && PropertiesComponentOptionControllerProvider.getBoolean(aClass, COPY_JAVADOC_OPTION);
-    String title = JavaBundle.message(recordKindVisible ? "generate.record.constructor.title" : "generate.constructor.fields.chooser.title");
+    String title = JavaBundle.message(recordKindVisible ? "generate.record.constructor.title" :
+                                      fields.isEmpty() ? "generate.constructor.super.constructor.chooser.title" :
+                                      "generate.constructor.fields.chooser.title");
     return ModCommand.editOptions(
       aClass,
       title,

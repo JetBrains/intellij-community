@@ -177,6 +177,34 @@ public final class GenerateConstructorModCommandActionTest {
   }
 
   @Test
+  public void titleWithoutFields() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.configureByText("Test.java", """
+      class Base {
+        Base(int i) {}
+        Base(String s) {}
+      }
+      class Test extends Base {
+        <caret>
+      }
+      """);
+    assertEquals("Choose Super Class Constructor",
+                 ReadAction.computeBlocking(() -> Objects.requireNonNull(findEditOptions(perform(fixture))).title()));
+    fixture.configureByText("Test.java", """
+      class Base {
+        Base(int i) {}
+        Base(String s) {}
+      }
+      class Test extends Base {
+        private final int a;
+        <caret>
+      }
+      """);
+    assertEquals("Choose Fields to Initialize by Constructor",
+                 ReadAction.computeBlocking(() -> Objects.requireNonNull(findEditOptions(perform(fixture))).title()));
+  }
+
+  @Test
   public void recordFormHasRadioButtons() {
     LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
     fixture.configureByText("Point.java", RECORD);
