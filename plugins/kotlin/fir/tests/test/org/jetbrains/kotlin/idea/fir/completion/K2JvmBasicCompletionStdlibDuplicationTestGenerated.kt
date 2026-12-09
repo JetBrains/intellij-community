@@ -15,7 +15,11 @@ import org.junit.jupiter.api.Test
 @TestApplication
 @TestRoot("fir/tests")
 @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/fir/tests")
-@TestMetadata("../../completion/testData/stdlibDuplication/noElementDuplication")
+@TestMetadata("../../completion/testData/basic/stdlibDuplication")
 class K2JvmBasicCompletionStdlibDuplicationTestGenerated : AbstractK2JvmBasicCompletionStdlibDuplicationTest() {
-
+    @Test
+    @TestMetadata("noElementDuplication.kt")
+    fun testNoElementDuplication() {
+        runTest("../../completion/testData/basic/stdlibDuplication/noElementDuplication.kt")
+    }
 }

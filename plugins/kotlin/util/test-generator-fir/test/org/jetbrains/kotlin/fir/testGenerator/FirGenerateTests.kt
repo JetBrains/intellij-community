@@ -501,7 +501,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
 
         testClass<AbstractK2JvmBasicCompletionStdlibDuplicationTest>(junit5 = Junit5Suite()) {
             model(
-                path = "stdlibDuplication/noElementDuplication",
+                path = "basic/stdlibDuplication",
                 pattern = KT_WITHOUT_FIR_PREFIX,
                 isRecursive = false,
             )
