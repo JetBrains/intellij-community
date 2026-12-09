@@ -50,6 +50,16 @@ internal class PluginBundleDescriptorReaderTest {
   }
 
   @Test
+  fun `treats null optional strings as omitted`() {
+    val bundle = readDescriptor(bundleJson(
+      """"since": null""", """"until": null""", """"icon": null""", """"productCode": null""", """"replaces": null""",
+    ))
+
+    assertThat(bundle).isEqualTo(readDescriptor(bundleJson()))
+    assertInvalid(bundleJson().replace(""""vendor": "JetBrains"""", """"vendor": null"""), "vendor")
+  }
+
+  @Test
   fun `accepts explicit empty plugin lists`() {
     val bundle = readDescriptor(bundleJson(""""included": []""", """"recommended": []"""))
 

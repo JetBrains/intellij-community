@@ -7,6 +7,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromStream
@@ -36,7 +37,8 @@ internal object PluginBundleDescriptorReader {
   }
 
   private fun JsonObject.readString(field: String): String? {
-    val value = get(field) ?: return null
+    val value = get(field)
+    if (value == null || value === JsonNull) return null
     require(value is JsonPrimitive && value.isString) { "Bundle field '$field' must be a string" }
     return value.content
   }

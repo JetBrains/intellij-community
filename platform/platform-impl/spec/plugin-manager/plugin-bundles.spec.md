@@ -54,10 +54,12 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 - The `id` must match `[A-Za-z0-9_.-]+`. The ID identifies the bundle across sources.
 - The `included` and `recommended` fields each contain a list of plugin ID strings. The reader treats an omitted list as empty.
 - The `icon`, `productCode`, and `replaces` fields can be omitted. If present, the icon contains nonempty image data in a data URL.
+- Treat a null value for an optional string as an omitted field.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt (
     `reads the Go bundle descriptor`;
     `validates the bundle ID pattern`;
     `defaults omitted optional fields`;
+    `treats null optional strings as omitted`;
     `accepts explicit empty plugin lists`
   )
 
@@ -73,7 +75,7 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 
 ### Validation
 
-- The reader rejects malformed JSON, missing required fields, incorrect field types, and malformed or reversed build ranges.
+- The reader rejects malformed JSON, missing or null required fields, incorrect field types, and malformed or reversed build ranges.
 - Each plugin ID must contain text. Each ID can appear once across the two entry lists.
 - The reader rejects an invalid icon data URL.
 - Validation errors for fields include the field name. Errors for list entries include the entry index.
