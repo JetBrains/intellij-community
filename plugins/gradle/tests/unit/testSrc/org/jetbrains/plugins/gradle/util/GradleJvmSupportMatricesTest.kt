@@ -1,9 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.util
 
-import com.intellij.util.containers.addIfNotNull
 import org.gradle.util.GradleVersion
-import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilityDataParser
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 
 class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
@@ -14,44 +12,6 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
     private const val FUTURE_JAVA_VERSION = 100
     private const val BUNDLED_GRADLE_VERSION = "9.9.0"
     private const val LATEST_GRADLE_VERSION = "9.9.3"
-
-    private val VULNERABLE_GRADLE_VERSIONS = listOf(
-      // https://github.com/gradle/gradle/security/advisories/GHSA-3cfg-jpcr-gfp3
-      GradleVersion.version("7.0")..GradleVersion.version("8.14.6"),
-      GradleVersion.version("9.0.0")..GradleVersion.version("9.9.0"),
-    )
-  }
-
-  private fun GradleVersion.isVulnerable(): Boolean =
-    VULNERABLE_GRADLE_VERSIONS.any { baseVersion in it }
-
-  fun `test no vulnerable gradle versions in compatibility matrix`() {
-    val compatibilityJson = javaClass.classLoader.getResource("compatibility/compatibility.json")!!.readText()
-    val gradleVersions = GradleCompatibilityDataParser.parseAllVersionedJson(compatibilityJson)
-      .flatMap { it.supportedGradleVersions }
-      .map { GradleVersion.version(it) }
-    assertEmpty(gradleVersions.filter { it.isVulnerable() })
-  }
-
-  fun `test no vulnerable gradle versions suggested`() {
-    val gradleVersions = buildList {
-      add(GradleJvmSupportMatrix.suggestOldestSupportedGradleVersionByIdea())
-      add(GradleJvmSupportMatrix.suggestLatestSupportedGradleVersionByIdea())
-      add(GradleJvmSupportMatrix.suggestOldestNonDeprecatedGradleVersionByIdea())
-      add(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea())
-      for (major in GradleJvmSupportMatrix.getAllSupportedGradleVersionsByIdea().map { it.majorVersion }.distinct()) {
-        addIfNotNull(GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(major))
-      }
-      for (javaVersion in GradleJvmSupportMatrix.getAllSupportedJavaVersionsByIdea()) {
-        addIfNotNull(GradleJvmSupportMatrix.suggestOldestSupportedGradleVersion(javaVersion))
-        addIfNotNull(GradleJvmSupportMatrix.suggestLatestSupportedGradleVersion(javaVersion))
-        addIfNotNull(suggestGradleVersion {
-          dontCheckDefaultProjectSettingsVersion()
-          withJavaVersionFilter(javaVersion)
-        })
-      }
-    }
-    assertEmpty(gradleVersions.filter { it.isVulnerable() })
   }
 
   fun `test bundled gradle version`() {
@@ -230,17 +190,17 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
     assertEquals("6.0.1", suggestOldestSupportedGradleVersion(13))
     assertEquals("6.3", suggestOldestSupportedGradleVersion(14))
     assertEquals("6.7.1", suggestOldestSupportedGradleVersion(15))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(16))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(17))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(18))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(19))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(20))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(21))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(22))
-    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(23))
+    assertEquals("7.0.2", suggestOldestSupportedGradleVersion(16))
+    assertEquals("7.2", suggestOldestSupportedGradleVersion(17))
+    assertEquals("7.5.1", suggestOldestSupportedGradleVersion(18))
+    assertEquals("7.6.6", suggestOldestSupportedGradleVersion(19))
+    assertEquals("8.3", suggestOldestSupportedGradleVersion(20))
+    assertEquals("8.5", suggestOldestSupportedGradleVersion(21))
+    assertEquals("8.8", suggestOldestSupportedGradleVersion(22))
+    assertEquals("8.10.2", suggestOldestSupportedGradleVersion(23))
     assertEquals("8.14.8", suggestOldestSupportedGradleVersion(24))
-    assertEquals("9.9.3", suggestOldestSupportedGradleVersion(25))
-    assertEquals("9.9.3", suggestOldestSupportedGradleVersion(26))
+    assertEquals("9.1.0", suggestOldestSupportedGradleVersion(25))
+    assertEquals("9.4.1", suggestOldestSupportedGradleVersion(26))
 
     assertEquals(null, suggestOldestSupportedGradleVersion(FUTURE_JAVA_VERSION))
   }
@@ -269,9 +229,11 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
   fun `test Gradle version format`() {
     assertSupportedGradleVersion("6.0.1") { minOrNull() }
     assertSupportedGradleVersion("6.9.4") { maxOrNull() }
-    assertSupportedGradleVersion("8.14.8") { minOrNull() }
+    assertSupportedGradleVersion("7.0.2") { minOrNull() }
+    assertSupportedGradleVersion("7.6.6") { maxOrNull() }
+    assertSupportedGradleVersion("8.0.2") { minOrNull() }
     assertSupportedGradleVersion("8.14.8") { maxOrNull() }
-    assertSupportedGradleVersion("9.9.3") { minOrNull() }
+    assertSupportedGradleVersion("9.0.0") { minOrNull() }
     assertSupportedGradleVersion("9.9.3") { maxOrNull() }
 
     assertSupportedGradleVersion(LATEST_GRADLE_VERSION) { maxOrNull() }

@@ -53,7 +53,9 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
   @AllGradleVersionsSource
   @TargetVersions(NON_DEPRECATED_BY_IDEA_VERSIONS, reason = "Test non-deprecated by Idea Gradle versions")
   fun testAlreadyLatestMinorVersion(gradleVersion: GradleVersion) {
-    assumeLatestMinorGradleVersion(gradleVersion)
+    assumeTrue(isLatestMinorGradleVersion(gradleVersion)) {
+      "Gradle ${gradleVersion.version} is not the latest minor version."
+    }
     runTest(gradleVersion) {
       testHighlighting("distributionUrl=https\\://services.gradle.org/distributions/gradle-${gradleVersion.version}-bin.zip")
     }
@@ -75,7 +77,9 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
     reason = "Test non-latest minor Gradle versions, skip current latest"
   )
   fun testNotLatestMinorVersion(gradleVersion: GradleVersion, distributionType: String) {
-    assumeNotLatestMinorGradleVersion(gradleVersion)
+    assumeFalse(isLatestMinorGradleVersion(gradleVersion)) {
+      "Gradle ${gradleVersion.version} is the latest minor version."
+    }
     runTest(gradleVersion) {
       testHighlighting(
         "distributionUrl=https\\://services.gradle.org/distributions/gradle-<warning>${gradleVersion.version}</warning>-$distributionType.zip"
@@ -152,7 +156,11 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
     reason = "Test non-latest minor Gradle versions, skip current latest"
   )
   fun testUpgradeAllVersions(gradleVersion: GradleVersion) {
-    val latestGradleMinorVersion = assumeNotLatestMinorGradleVersion(gradleVersion).version
+    assumeFalse(isLatestMinorGradleVersion(gradleVersion)) {
+      "Gradle ${gradleVersion.version} is the latest minor version."
+    }
+
+    val latestGradleMinorVersion = GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 
     runTest(gradleVersion) {
       testIntention(
@@ -164,27 +172,5 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
   }
 }
 
-private fun assumeLatestMinorGradleVersion(gradleVersion: GradleVersion) {
-  val latestMinorGradleVersion = assumeSupportedLatestMinorGradleVersion(gradleVersion)
-  assumeTrue(gradleVersion >= latestMinorGradleVersion) {
-    "Gradle ${gradleVersion.version} is not the latest minor version."
-  }
-}
-
-private fun assumeNotLatestMinorGradleVersion(gradleVersion: GradleVersion): GradleVersion {
-  val latestMinorGradleVersion = assumeSupportedLatestMinorGradleVersion(gradleVersion)
-  assumeFalse(gradleVersion >= latestMinorGradleVersion) {
-    "Gradle ${gradleVersion.version} is the latest minor version."
-  }
-  return latestMinorGradleVersion
-}
-
-private fun assumeSupportedLatestMinorGradleVersion(gradleVersion: GradleVersion): GradleVersion {
-  val supportedGradleVersions = GradleJvmSupportMatrix.getAllSupportedGradleVersionsByIdea()
-  assumeTrue(supportedGradleVersions.any { it.majorVersion == gradleVersion.majorVersion }) {
-    "Gradle ${gradleVersion.majorVersion} has no supported versions."
-  }
-  return requireNotNull(GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(gradleVersion.majorVersion)) {
-    "Gradle ${gradleVersion.majorVersion} has supported versions, but no latest minor version is suggested."
-  }
-}
+private fun isLatestMinorGradleVersion(gradleVersion: GradleVersion): Boolean =
+  gradleVersion >= GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(gradleVersion.majorVersion)!!
