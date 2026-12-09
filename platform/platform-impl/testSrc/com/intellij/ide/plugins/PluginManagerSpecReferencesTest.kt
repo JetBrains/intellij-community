@@ -33,6 +33,7 @@ class PluginManagerSpecReferencesTest {
           "Installed Bundles",
           "Browse Bundles",
           "First Install Preview",
+          "Install and Uninstall",
           "Verification",
           "Open Questions",
         ),

@@ -2,6 +2,7 @@
 package com.intellij.openapi.updateSettings.impl
 
 import com.intellij.ide.IdeBundle
+import com.intellij.openapi.util.text.StringUtil
 import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
@@ -35,3 +36,7 @@ sealed interface PluginUpdateSource {
 fun PluginUpdateSource?.getPresentableName(): @Nls(capitalization = Nls.Capitalization.Sentence) String {
   return this?.presentableName ?: IdeBundle.message("plugin.update.source.presentable.name.unknown")
 }
+
+internal fun shortenPluginSourceNameForLabel(name: @Nls String): @Nls String = StringUtil.shortenTextWithEllipsis(name, 40, 20)
+
+internal fun shortenPluginSourceNameForPopup(name: @Nls String): @Nls String = StringUtil.shortenTextWithEllipsis(name, 75, 20)

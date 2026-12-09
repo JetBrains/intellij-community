@@ -48,6 +48,8 @@ import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSource
 import com.intellij.openapi.updateSettings.impl.getPresentableName
+import com.intellij.openapi.updateSettings.impl.shortenPluginSourceNameForLabel
+import com.intellij.openapi.updateSettings.impl.shortenPluginSourceNameForPopup
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.HtmlChunk
@@ -1005,7 +1007,7 @@ class PluginDetailsPageComponent private constructor(
   private fun initializePluginSourceIdDropDownLink(infoPanel: JPanel) {
     val dropDownLink = object : DropDownLink<PluginUpdateSource?>(null, { link -> createUpdateSourcesPopup(link) }) {
       override fun itemToString(item: PluginUpdateSource?): String {
-        return item.getShortenedPresentableNameForLabel()
+        return shortenPluginSourceNameForLabel(item.getPresentableName())
       }
     }
     dropDownLink.foreground = ListPluginComponent.GRAY_COLOR
@@ -1021,14 +1023,6 @@ class PluginDetailsPageComponent private constructor(
     myPluginUpdateSource = dropDownLink
   }
 
-  private fun PluginUpdateSource?.getShortenedPresentableNameForLabel(): @Nls(capitalization = Nls.Capitalization.Sentence) String {
-    return StringUtil.shortenTextWithEllipsis(getPresentableName(), 40, 20)
-  }
-
-  private fun PluginUpdateSource?.getShortenedPresentableNameForPopup(): @Nls(capitalization = Nls.Capitalization.Sentence) String {
-    return StringUtil.shortenTextWithEllipsis(getPresentableName(), 75, 20)
-  }
-
   private fun createUpdateSourcesPopup(link: DropDownLink<PluginUpdateSource?>, onSelectionCallback: () -> Unit = {}): JBPopup {
     val builder = JBPopupFactory.getInstance()
       .createPopupChooserBuilder(emptyList<PluginUpdateSource>())
@@ -1037,7 +1031,7 @@ class PluginDetailsPageComponent private constructor(
       }
       .setRenderer(listCellRenderer {
         val sourceId = value
-        text(sourceId.getShortenedPresentableNameForPopup())
+        text(shortenPluginSourceNameForPopup(sourceId.getPresentableName()))
       })
       .setItemChosenCallback { pluginUpdateSource ->
         val pluginId = plugin?.pluginId
@@ -1527,7 +1521,7 @@ class PluginDetailsPageComponent private constructor(
   private fun setPluginUpdateSource(pluginUpdateSource: PluginUpdateSource?, component: DropDownLink<PluginUpdateSource?>?) {
     component?.apply {
       selectedItem = pluginUpdateSource
-      text = pluginUpdateSource.getShortenedPresentableNameForLabel()
+      text = shortenPluginSourceNameForLabel(pluginUpdateSource.getPresentableName())
       setToolTipText(HtmlChunk.text(pluginUpdateSource.getPresentableName()))
       accessibleContext.accessibleName = pluginUpdateSource.getPresentableName()
     }

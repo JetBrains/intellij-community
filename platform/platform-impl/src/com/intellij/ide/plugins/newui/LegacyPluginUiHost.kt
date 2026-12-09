@@ -9,6 +9,7 @@ import com.intellij.ide.plugins.PluginManagerCoroutineScopeHolder
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.ex.ApplicationInfoEx
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.extensions.PluginId
@@ -419,6 +420,9 @@ class LegacyPluginUiHost @RequiresEdt constructor(
     rows.clear()
   }
 }
+
+internal fun PluginUiModel.canUninstallAsBundleMember(): Boolean =
+  !isBundled && !isBundledUpdate && !isDeleted && !ApplicationInfoEx.getInstanceEx().isEssentialPlugin(pluginId)
 
 private class LegacyPluginUiModel(
   project: Project?,

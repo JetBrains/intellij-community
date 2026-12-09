@@ -16,6 +16,9 @@ targets:
   - ../../src/com/intellij/ide/plugins/RepositoryHelper.java
   - ../../src/com/intellij/ide/plugins/marketplace/MarketplaceRequests.kt
   - ../../src/com/intellij/ide/plugins/marketplace/RepositoryContentHandler.java
+  - ../../src/com/intellij/ide/plugins/unified/PluginBundleInstallDialog.kt
+  - ../../src/com/intellij/ide/plugins/unified/PluginBundleReviewUi.kt
+  - ../../src/com/intellij/ide/plugins/unified/PluginBundleUninstallDialog.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleView.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginsPageView.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
@@ -212,6 +215,23 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
     `recognizes a module provided by a later dependency`;
     `loads candidates and dependencies from a configured custom repository`
   )
+
+## Install and Uninstall
+
+- Show compact rows with plugin icons, names, and available details. Place the status or proposed source on the right.
+- Align checkboxes in one column to the left of the plugin icons. Let users click a plugin name to toggle its checkbox.
+- Explain above the rows what needs review. Label plugins and required plugins that use an alternative source.
+- Identify disabled or unavailable requirements and tell the user when the installation will skip included plugins.
+- Select available included plugins by default. Offer a source picker when multiple sources can supply a plugin.
+- Show repository hosts when they identify the sources. Shorten long URLs where needed and show the full URL in the tooltip.
+- Update the explanation, required plugins, and unresolved requirements when the user changes the selection or a source. Confirm the plan in the same dialog.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (`shows plugin rows and switches fallback sources by full URL`)
+
+- Use the same compact rows and checkbox placement for installed members in the uninstall dialog. Hide groups with no installed members.
+- Select removable included plugins by default. Leave recommended plugins clear by default.
+- Show the status of members that the user cannot select. Allow an empty selection to uninstall only the bundle.
+- Warn about installed plugins that depend on the selection. Update the warning when the selection changes.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (`uninstall defaults to removable included plugins and warns about dependents`)
 
 ## Verification
 

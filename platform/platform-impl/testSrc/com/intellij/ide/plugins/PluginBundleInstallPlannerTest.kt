@@ -1,19 +1,33 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins
 
+import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.marketplace.DependencyType
 import com.intellij.ide.plugins.marketplace.ModuleDependency
 import com.intellij.ide.plugins.marketplace.PluginContentModule
 import com.intellij.ide.plugins.marketplace.PluginModule
+import com.intellij.ide.plugins.marketplace.PluginNameAndId
 import com.intellij.ide.plugins.newui.PluginNodeModelBuilderFactory
 import com.intellij.ide.plugins.newui.PluginUiModel
+import com.intellij.ide.plugins.unified.PluginBundleInstallDialog
+import com.intellij.ide.plugins.unified.PluginBundleUninstallDialog
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.PluginId
+import com.intellij.openapi.ui.DialogPanel
+import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.util.BuildNumber
 import com.intellij.platform.pluginSystem.testFramework.PluginSetTestBuilder
 import com.intellij.platform.testFramework.plugins.installAt
 import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.platform.testFramework.plugins.pluginAlias
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.ui.ClickListener
+import com.intellij.ui.components.DropDownLink
+import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -22,9 +36,17 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.awt.event.MouseEvent
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.swing.JCheckBox
+import javax.swing.JEditorPane
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.JScrollPane
+import javax.swing.SwingUtilities
 import kotlin.io.path.writeText
+import kotlin.math.abs
 
 // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
 @TestApplication
@@ -48,6 +70,65 @@ internal class PluginBundleInstallPlannerTest {
     val incompatible = bundle(bundleId = "ruby").descriptor.copy(buildRange = PluginBundleBuildRange.parse("272", null))
     assertThat(planner.preview(incompatible)).isEqualTo(PluginBundleInstallPreview.IncompatibleBuild)
     assertThat(sources.requests).isEmpty()
+  }
+
+  @Test
+  fun `uninstall defaults to removable included plugins and warns about dependents`(): Unit = timeoutRunBlocking {
+    val included = model("included", null)
+    val recommended = model("recommended", null)
+    val bundled = object : PluginUiModel by model("bundled", null) {
+      override val isBundled: Boolean = true
+    }
+    val installed = listOf(included, recommended, bundled).associateBy { it.pluginId }
+    val item = UnifiedPluginBundleItem(descriptor = bundle(
+      included = listOf(included.pluginId.idString, bundled.pluginId.idString, "absent.included"),
+      recommended = listOf(recommended.pluginId.idString, "absent.recommended"),
+    ).descriptor)
+    val dependents = mapOf(included.pluginId to listOf(PluginNameAndId(checkNotNull(recommended.name), recommended.pluginId)))
+
+    withContext(Dispatchers.EDT) {
+      val dialog = PluginBundleUninstallDialog(JPanel(), item, installed, dependents)
+      try {
+        val firstChoice = dialog.preferredFocusedComponent as JCheckBox
+        val scrollPane = checkNotNull(UIUtil.getParentOfType(JScrollPane::class.java, firstChoice))
+        val rows = scrollPane.viewport.view
+        rows.size = rows.preferredSize
+        UIUtil.layoutRecursively(rows)
+        val checkboxes = UIUtil.uiTraverser(rows).filter(JCheckBox::class.java).toList()
+        assertThat(checkboxes.map { it.accessibleContext.accessibleName }).containsExactly(included.name, recommended.name)
+        val labels = UIUtil.uiTraverser(rows).filter(JLabel::class.java).toList()
+        assertThat(labels.map { it.text }).contains(included.name, recommended.name, bundled.name)
+          .doesNotContain("absent.included", "absent.recommended")
+        val icons = labels.filter { it.parent === rows && it.icon != null }.map { it.bounds }
+        val choices = checkboxes.map { SwingUtilities.convertRectangle(it.parent, it.bounds, rows) }
+        assertThat(icons).hasSize(3)
+        assertThat(icons.map { it.x }.distinct()).hasSize(1)
+        assertThat(choices[0].x).isEqualTo(choices[1].x)
+        for ((choice, icon) in choices.zip(listOf(icons.first(), icons.last()))) {
+          assertThat(choice.maxX).isLessThan(icon.minX)
+          assertThat(abs(choice.centerY - icon.centerY)).isLessThanOrEqualTo(1.0)
+        }
+        assertThat(dialog.selectedPlugins).containsExactly(included.pluginId)
+        val warning = IdeBundle.message("plugin.bundles.uninstall.dependents", recommended.name)
+        fun reviewText(): List<String> = UIUtil.uiTraverser(scrollPane).filter(JEditorPane::class.java)
+          .map { it.document.getText(0, it.document.length).trim() }.toList()
+
+        assertThat(reviewText()).contains(warning)
+        val recommendedLabel = labels.single { it.labelFor === checkboxes[1] }
+        recommendedLabel.dispatchEvent(ClickListener.SyntheticClickEvent(
+          recommendedLabel, 0, 0, 1, 1, 1, false, MouseEvent.BUTTON1,
+        ))
+        assertThat(dialog.selectedPlugins).containsExactly(included.pluginId, recommended.pluginId)
+        assertThat(reviewText()).doesNotContain(warning)
+
+        checkboxes.forEach { it.isSelected = false }
+        assertThat(dialog.selectedPlugins).isEmpty()
+        assertThat(dialog.isOKActionEnabled).isTrue()
+      }
+      finally {
+        dialog.close(DialogWrapper.CANCEL_EXIT_CODE)
+      }
+    }
   }
 
   @Test
@@ -113,6 +194,84 @@ internal class PluginBundleInstallPlannerTest {
       val preview = planner.preview(bundle(included = listOf(entry)).descriptor) as PluginBundleInstallPreview.Ready
       val plan = planner.resolveSelection(preview, preview.defaultSelection)
       assertThat(preview.canInstallFromBundleSource(BUNDLE_REPOSITORY, plan)).describedAs(entry).isFalse()
+    }
+  }
+
+  @Test
+  fun `shows plugin rows and switches fallback sources by full URL`(): Unit = timeoutRunBlocking {
+    val url = "https://example.com/repository/download/installers/1234567890:id/product-plugins/plugins.xml"
+    val fallback = model("fallback", url)
+    val alternative = model("fallback", OTHER_REPOSITORY).apply {
+      name = "Fallback from another source"
+    }
+    val dependency = model("helper", OTHER_REPOSITORY)
+    val preview = PluginBundleInstallPreview.Ready(
+      listOf(
+        PluginBundleInstallEntry(fallback.pluginId, true, PluginBundleEntryStatus.AVAILABLE, null, listOf(fallback, alternative)),
+        PluginBundleInstallEntry(id("missing"), true, PluginBundleEntryStatus.UNAVAILABLE, null, emptyList()),
+      ),
+    )
+    val plan = PluginBundleInstallSelection(listOf(fallback), emptyList(), emptyList())
+    val alternativePlan = PluginBundleInstallSelection(
+      listOf(alternative),
+      listOf(PluginBundleDependencyInstall(dependency, fallback.pluginId)),
+      listOf(PluginBundleDependencyProblem(
+        fallback.pluginId, PluginDependencyAnalysis.DependencyRef.of(id("disabled")), PluginBundleDependencyStatus.DISABLED,
+      )),
+    )
+    val scope = this
+
+    withContext(Dispatchers.EDT) {
+      val selections = mutableListOf<Map<PluginId, String?>>()
+      val dialog = PluginBundleInstallDialog(JPanel(), "Go", BUNDLE_REPOSITORY, preview, plan, scope) { selection ->
+        selections.add(selection)
+        alternativePlan
+      }
+      try {
+        val checkbox = dialog.preferredFocusedComponent as JCheckBox
+        val scrollPane = checkNotNull(UIUtil.getParentOfType(JScrollPane::class.java, checkbox))
+        val components = UIUtil.uiTraverser(scrollPane)
+        val content = checkNotNull(UIUtil.getParentOfType(DialogPanel::class.java, scrollPane))
+        fun reviewText(): String = UIUtil.uiTraverser(content).filter(JEditorPane::class.java)
+          .map { it.document.getText(0, it.document.length).trim() }.toList().joinToString("\n")
+        @Suppress("UNCHECKED_CAST")
+        val source = components.filter(DropDownLink::class.java).toList().single() as DropDownLink<PluginBundleInstallDialog.SourceOption>
+        val pluginName = components.filter(JLabel::class.java).toList().single { it.labelFor === checkbox }
+        assertThat(pluginName.text).isEqualTo(fallback.name)
+        assertThat(checkbox.accessibleContext.accessibleName).isEqualTo(fallback.name)
+        assertThat(checkbox.isSelected).isTrue()
+        assertThat(components.filter(JLabel::class.java).any { it.icon != null }).isTrue()
+        assertThat(source.text).isEqualTo("example.com")
+        assertThat(source.toolTipText).isEqualTo(url)
+        assertThat(source.accessibleContext.accessibleName).isEqualTo(url)
+        val alternativeSourceLabel = IdeBundle.message("plugin.bundles.install.alternative.source.label")
+        assertThat(components.filter(JLabel::class.java).map { it.text }.toList()).contains(alternativeSourceLabel)
+        assertThat(source.accessibleContext.accessibleDescription).isEqualTo(alternativeSourceLabel)
+        assertThat(reviewText()).contains(
+          IdeBundle.message("plugin.bundles.install.review.alternative.sources"),
+          IdeBundle.message("plugin.bundles.install.review.skipped"),
+        )
+
+        source.selectedItem = PluginBundleInstallDialog.SourceOption(OTHER_REPOSITORY)
+        assertThat(pluginName.text).isEqualTo(alternative.name)
+        assertThat(checkbox.accessibleContext.accessibleName).isEqualTo(alternative.name)
+        assertThat(source.text).isEqualTo("other.example.com")
+        assertThat(source.toolTipText).isEqualTo(OTHER_REPOSITORY)
+        assertThat(dialog.isOKActionEnabled).isFalse()
+        waitUntilAssertSucceeds { assertThat(dialog.isOKActionEnabled).isTrue() }
+        assertThat(selections).containsExactly(mapOf(fallback.pluginId to OTHER_REPOSITORY))
+        assertThat(components.filter(JLabel::class.java).any { it.text == dependency.name }).isTrue()
+        assertThat(components.filter(JLabel::class.java).toList().count { it.text == alternativeSourceLabel }).isEqualTo(2)
+        assertThat(reviewText()).contains(
+          IdeBundle.message("plugin.bundles.install.review.requirements"),
+          IdeBundle.message("plugin.bundles.install.dependency.disabled", alternative.name, "disabled"),
+        )
+        dialog.performOKAction()
+        assertThat(dialog.confirmedPlan).isSameAs(alternativePlan)
+      }
+      finally {
+        dialog.close(DialogWrapper.CANCEL_EXIT_CODE)
+      }
     }
   }
 
