@@ -35,6 +35,7 @@ Apply each technique that fits the action, to the code that the action reads and
 
 Each example shows the code before the action, the expected result, and the actual result of the defect.
 The examples are shorter than the code in the issues. Read the issue for the full case.
+Some issues are about a refactoring or a code generation action. The same code forms apply to inspections, quick fixes, and intentions.
 
 ### Names
 
@@ -79,7 +80,7 @@ fun outside(e: Fmt) {
 // Actual:   Fmt.build {}
 ```
 
-More issues: KTIJ-37930, KTIJ-40853.
+More issues: KTIJ-41462, KTIJ-41487, KTIJ-41107, KTIJ-37930, KTIJ-40853.
 
 ### Call forms
 
@@ -103,7 +104,7 @@ fun caseCallInChain() {
 // Actual:   no fix
 ```
 
-More issues: KTIJ-41142, KTIJ-40494.
+More issues: KTIJ-41142, KTIJ-40494, KTIJ-41383.
 
 ### Binding
 
@@ -122,7 +123,7 @@ fun c4(): String { val <caret>y: Any = "s"; return describe(y) }
 // Actual:   val y = "s", and describe(y) returns "string", not "any"
 ```
 
-More issues: KTIJ-41161.
+More issues: KTIJ-41161, KTIJ-41386, KTIJ-41154.
 
 ### Language features and modes
 
@@ -139,7 +140,7 @@ fun a6(u: User) { val (<caret>age, name) = u }
 // Actual:   (val age = name, val name = age) = u
 ```
 
-More issues: KTIJ-39208.
+More issues: KTIJ-39208, KTIJ-41457.
 
 ### Declaration kinds
 
@@ -149,7 +150,10 @@ Vary these:
 - an anonymous function and a lambda;
 - a local class and an inner class;
 - a value class and a data class;
-- an override of a library declaration.
+- an override of a library declaration;
+- a `lateinit` property;
+- a `for` loop parameter;
+- an expression body and a block body.
 
 KTIJ-41157, intention "Convert receiver to context parameter". The intention is available on an anonymous function, and the call sites become red.
 
@@ -161,7 +165,7 @@ fun useAnon() = "abc".anon()
 //           "abc".anon() is UNRESOLVED_REFERENCE
 ```
 
-More issues: KTIJ-40484, KTIJ-41382.
+More issues: KTIJ-40484, KTIJ-41382, KTIJ-41406, KTIJ-41488, KTIJ-41111.
 
 ### Types
 
@@ -171,7 +175,10 @@ Vary these:
 - a type alias;
 - a nullable type and a function type;
 - `Nothing`;
-- an unsigned literal.
+- an unsigned literal;
+- `Byte` and `Short`;
+- a `vararg` parameter;
+- the common supertype of two values, for example of two returned lambdas.
 
 KTIJ-40552, intention "Evaluate compile-time expression". The value is correct, but the unsigned suffix is lost.
 
@@ -181,14 +188,17 @@ val a: UInt = 2u + 2u
 // Actual:   val a: UInt = 4   // INITIALIZER_TYPE_MISMATCH
 ```
 
-More issues: KTIJ-40479, KTIJ-39738.
+More issues: KTIJ-40479, KTIJ-39738, KTIJ-41461, KTIJ-41090, KTIJ-41194, KTIJ-41141.
 
 ### Java
 
 Vary these:
 - a Java caller;
 - a Java overload;
-- a synthetic Java property.
+- a synthetic Java property;
+- a Java generic type and a Java collection type;
+- a Java lambda for a Kotlin `fun interface`;
+- a Java inspection on a Kotlin declaration.
 
 KTIJ-41165, intention "Convert context parameter to receiver". The intention changes the Kotlin signature, and the Java caller stays unchanged.
 
@@ -205,7 +215,7 @@ fun b9(): String = "b9($a,$b)"
 BKt.b9(new Alpha(), new Beta());
 ```
 
-More issues: KTIJ-38076.
+More issues: KTIJ-38076, KTIJ-41495, KTIJ-41496, KTIJ-41407, KTIJ-41025.
 
 ### Location
 
@@ -251,7 +261,8 @@ More issues: KTIJ-40748.
 
 Vary these:
 - a getter with a side effect;
-- a receiver expression that a bound reference evaluates.
+- a receiver expression that a bound reference evaluates;
+- an expression that can throw, for example `l[0]`.
 
 KTIJ-40829, quick fix "Remove redundant underscore entry". The fix removes a getter call, and an override of the getter has a side effect.
 The case needs `-Xname-based-destructuring=only-syntax`.
@@ -267,13 +278,14 @@ fun b1(x: Named): String { (val <caret>_ = title, val n) = x; return "$log$n" }
 // Actual: (val n) = x, and b1(Impl()) returns "1", not "T1"
 ```
 
-More issues: KTIJ-38076.
+More issues: KTIJ-38076, KTIJ-41384, KTIJ-41009.
 
 ### Kept parts
 
 Vary these:
 - the annotations, the explicit types, and the modifiers that the result must keep or must drop;
-- the visibility of a new declaration.
+- the visibility of a new declaration;
+- a private member that the result reads from another place.
 
 KTIJ-40482, intention "Convert to companion extension". The intention keeps `open` and `protected` on the new declaration, so the code is red.
 The case needs `-XXLanguage:+CompanionBlocks` and `-XXLanguage:+CompanionExtensions`.
@@ -284,7 +296,7 @@ open class B1 { open fun <caret>hook() = 1 }
 // Actual:   open companion fun B1.hook() = 1   // WRONG_MODIFIER_TARGET
 ```
 
-More issues: KTIJ-40822, KTIJ-40485.
+More issues: KTIJ-40822, KTIJ-40485, KTIJ-41488, KTIJ-41072.
 
 ### Imports and typing
 
@@ -305,6 +317,170 @@ fun noSibling(a: Int): Int = a
 ```
 
 More issues: KTIJ-39580, KTIJ-41370.
+
+### Hierarchy
+
+Apply the action to a declaration that has a base declaration or overrides. Vary these:
+- an override of an interface function and of an abstract function;
+- an `open` override with an override in a subclass;
+- the answer to the question about the base declarations.
+
+Check that each class still implements its base declarations, and that each `override` stays correct.
+
+KTIJ-41497, intention "Convert parameter to receiver", with the answer "No" for the base declarations.
+The intention removes `override`, and the class stops implementing the interface. No warning shows.
+
+```kotlin
+interface Shape { fun scale(factor: Int): Int }
+class Square(val side: Int) : Shape {
+    override fun scale(factor: Int): Int = side * factor
+}
+// Expected: a conflict, or a result that compiles
+// Actual:   fun Int.scale(): Int = side * this, and Square does not implement scale(factor: Int)
+```
+
+More issues: KTIJ-41490, KTIJ-41491, KTIJ-41492, KTIJ-41110.
+
+### Indirect usages
+
+A usage can call a declaration without its name. Vary these:
+- a constructor call through a type alias;
+- an enum entry without arguments;
+- a `this(...)` or `super(...)` delegation call, and a superclass constructor call in the class header;
+- an operator convention: an index, a `for` loop, a destructuring declaration, `+`, and `invoke`.
+
+KTIJ-41377, inspection "The opt-in annotation is redundant". The superclass constructor call in the class header needs the opt-in.
+The quick fix removes `@OptIn`, and the code becomes red.
+
+```kotlin
+@RequiresOptIn annotation class MyAnno
+open class Foo @MyAnno constructor()
+class B2 @OptIn(MyAnno::class) constructor() : Foo()
+// Expected: no warning
+// Actual:   the warning, and after the fix OPT_IN_USAGE_ERROR on Foo()
+```
+
+More issues: KTIJ-41143, KTIJ-41106, KTIJ-41494, KTIJ-41493, KTIJ-41380, KTIJ-41381.
+
+### Implicit receivers
+
+Put the code in a scope with an implicit receiver. Vary these:
+- a `with` block inside another `with` block, with receivers of different types;
+- a lambda with a receiver, such as `run`;
+- a call site where the nearest `this` has another type.
+
+Check each `this` and each implicit receiver in the result. A result can need `this@label`.
+
+KTIJ-41164, intention "Convert context parameter to receiver". The intention writes `this.` at the call site, and the nearest `this` is an `Int`.
+
+```kotlin
+context(<caret>c1: String, c2: Int)
+fun b8(p: Double): String = "b8($c1,$c2,$p)"
+fun b8User(): String = with("baz") { with(1) { b8(2.0) } }
+// Actual: with(1) { this.b8(2.0) }   // UNRESOLVED_REFERENCE_WRONG_RECEIVER
+```
+
+More issues: KTIJ-41155, KTIJ-41179, KTIJ-41375, KTIJ-41195, KTIJ-41468, KTIJ-41379.
+
+### Tokens that the parser needs
+
+When the action removes a `;`, a newline, or parentheses, check that the code has the same parse without them.
+
+KTIJ-41387, inspection "Redundant semicolon". Without the `;`, the parser reads `companion` as a modifier of the next declaration.
+The case needs `-Xcompanion-blocks-and-extensions`.
+
+```kotlin
+class Shelf {
+    private class Item;
+    companion { fun make(): Any = Item() }
+}
+// Expected: the `;` is not reported
+// Actual:   the fix removes the `;`, and the code gets "Modifier 'companion' is not applicable to 'constructor'"
+```
+
+### Result check
+
+Apply the highlighting to the result, not only the compiler. Vary these:
+- code that the result makes redundant, such as a null check or a lambda arrow;
+- a class that already has the member that the action adds.
+
+Check that the result gets no new warning, and that the action adds no second copy of a member.
+
+KTIJ-41346, intention "Add 'equals(other: C)' and call it from 'equals(Any?)'". The null check stays, and the result gets a new warning.
+The case needs `-XXLanguage:+CustomEqualsInValueClasses`.
+
+```kotlin
+@JvmInline value class NullCheck(val v: Int) {
+    override fun <caret>equals(other: Any?): Boolean {
+        if (other == null) return false
+        if (other !is NullCheck) return false
+        return v == other.v
+    }
+}
+// Expected: fun equals(other: NullCheck): Boolean { return v == other.v }
+// Actual:   the null check stays in equals(other: NullCheck), with "Condition is always 'false'"
+```
+
+More issues: KTIJ-41463, KTIJ-41127, KTIJ-41344.
+
+### Frameworks and compiler plugins
+
+Apply the action to framework code. Vary these:
+- a JPA entity, a `@MappedSuperclass`, and a Spring bean;
+- the members that a compiler plugin generates, for example with Lombok;
+- an annotation with the same short name from another package, and a type alias of a framework annotation.
+
+KTIJ-41203, inspection "Property is never used" with the Kotlin Lombok plugin. The generated `equals()` reads the property.
+After Safe Delete, the behavior of `equals()` changes.
+
+```kotlin
+@EqualsAndHashCode
+class Key(private val <caret>key: String)
+// Expected: no warning
+// Actual:   the warning, and after Safe Delete Key("a") == Key("b") is true
+```
+
+More issues: KTIJ-41256, KTIJ-41259, KTIJ-41260, KTIJ-41257.
+
+### Build files
+
+A quick fix can change a Gradle or a Maven build file. Vary these:
+- a Kotlin JVM and a Kotlin Multiplatform project;
+- a version from a parent POM or from a version catalog;
+- a dependency scope, such as `runtimeOnly`;
+- a compiler argument with a value.
+
+Check that the build file is correct, and that the build or the sync passes.
+
+KTIJ-41071, quick fix "Configure arguments for the feature: name based destructuring". The fix writes the list of the modes, not one mode.
+
+```kotlin
+value class UserX(val firstName: String, val lastName: String)
+fun l1(ux: UserX) { (<caret>val firstName, val lastName) = ux }
+// Expected: "-Xname-based-destructuring=only-syntax" in build.gradle.kts
+// Actual:   "-Xname-based-destructuring={only-syntax|name-mismatch|complete}", and the build fails
+```
+
+More issues: KTIJ-41058, KTIJ-41252, KTIJ-41200.
+
+### KDoc
+
+When the action changes a declaration, check its KDoc. Vary these:
+- the `@param` and `@receiver` tags;
+- a KDoc link to the changed declaration;
+- an import that only a KDoc link uses.
+
+KTIJ-41166, intention "Convert context parameter to receiver". The intention writes an incorrect tag.
+
+```kotlin
+/** @param c the text */
+context(<caret>c: String)
+fun b10(): Int = c.length
+// Expected: @receiver the text
+// Actual:   @param this@b10 the text
+```
+
+More issues: KTIJ-41277.
 
 ## Reuse the compiler test data
 
