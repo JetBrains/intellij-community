@@ -288,7 +288,7 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
 
   static void showPlatformUpdateDialog(@Nullable Project project, @NotNull PlatformUpdates.Loaded platformUpdateInfo) {
     if (platformUpdateInfo.getNewBuild().getDistribution() != null) {
-      UpdateChecker.updateAndShowResult(project);
+      MigrationOfferKt.runMigrationCheck(project);
       return;
     }
     PlatformUpdateDialog dialog = new PlatformUpdateDialog(project, platformUpdateInfo, true,
