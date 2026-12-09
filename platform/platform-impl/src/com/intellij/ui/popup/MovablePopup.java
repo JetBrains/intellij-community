@@ -224,6 +224,7 @@ public final class MovablePopup {
           JLayeredPane parent = ((RootPaneContainer)owner).getLayeredPane();
           if (parent != null) {
             JPanel view = new JPanel(new BorderLayout());
+            view.setOpaque(!myTransparent);
             view.setVisible(false);
             parent.add(view, JLayeredPane.POPUP_LAYER, 0);
             myView = view;

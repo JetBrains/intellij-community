@@ -16,6 +16,7 @@ import com.intellij.util.ObjectUtils;
 import com.intellij.util.SingleEdtTaskScheduler;
 import com.intellij.util.ui.MouseEventAdapter;
 import com.intellij.util.ui.MouseEventHandler;
+import com.intellij.util.ui.StartupUiUtil;
 import com.intellij.util.ui.UIUtil;
 import com.intellij.util.ui.accessibility.ScreenReader;
 import org.jetbrains.annotations.ApiStatus;
@@ -26,6 +27,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import javax.swing.CellRendererPane;
 import javax.swing.JComponent;
+import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
@@ -318,12 +320,29 @@ public abstract class AbstractExpandableItemsHandler<KeyType, ComponentType exte
       if (!RENDER_IN_POPUP) {
         myImage = createPopupContent(bounds, details.painter, clip);
       }
+      myPopup.setHeavyWeight(!canUseLightweightPopup(bounds));
       myPopup.setTransparent(clip != null);
       myPopup.setBounds(bounds);
       myPopup.onAncestorFocusLost(() -> onFocusLost());
       myPopup.setVisible(noIntersections(bounds));
       repaintKeyItem();
     }
+  }
+
+  /**
+   * Returns true on the Wayland toolkit if {@code screenBounds} fit in the layered pane of the component window.
+   * <p>
+   * It helps to fix the issue when the popup position isn't exact due to the fractional scaling,
+   * so it can be offset from the main renderer by one pixel. Lightweight popups are not affected by this issue.
+   * </p>
+   */
+  private boolean canUseLightweightPopup(@NotNull Rectangle screenBounds) {
+    if (!StartupUiUtil.isWaylandToolkit()) return false;
+    Window window = ComponentUtil.getWindow(myComponent);
+    JLayeredPane layeredPane = window instanceof RootPaneContainer container ? container.getLayeredPane() : null;
+    if (layeredPane == null || !layeredPane.isShowing()) return false;
+    Rectangle layeredPaneBounds = new Rectangle(layeredPane.getLocationOnScreen(), layeredPane.getSize());
+    return layeredPaneBounds.contains(screenBounds);
   }
 
   private BufferedImage createPopupContent(Rectangle bounds, Consumer<Graphics2D> painter, Shape clip) {
