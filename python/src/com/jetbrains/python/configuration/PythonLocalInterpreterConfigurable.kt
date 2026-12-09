@@ -18,13 +18,13 @@ import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.jetbrains.python.PyBundle
+import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.PythonSdkType
 import com.jetbrains.python.sdk.PythonSdkUpdater
 import com.jetbrains.python.sdk.associatedModulePath
 import com.jetbrains.python.sdk.baseDir
 import com.jetbrains.python.sdk.flavors.PythonSdkFlavor
 import com.jetbrains.python.sdk.flavors.conda.CondaEnvSdkFlavor
-import com.jetbrains.python.sdk.pySdkAdditionalData
 
 /**
  * Configurable for local Python interpreter.
@@ -106,20 +106,21 @@ internal class PythonLocalInterpreterConfigurable(
     }
 
     if (isSdkAssociatedWithOtherPathInitiallyAndReset || wasSdkAssociatedWithPathInitially != isSdkAssociatedWithPath) {
+      // The modificator holds its own copy of the data, and the commit writes that copy over the data of the SDK.
+      val additionalData = sdkModificator.sdkAdditionalData as PythonSdkAdditionalData
       if (isSdkAssociatedWithPath) {
         if (module != null) {
           val basePath = module.baseDir?.path ?: throw IllegalArgumentException("Module $module has no roots and can't be associated")
-          sdk.pySdkAdditionalData.associatedModulePath = basePath
+          additionalData.associatedModulePath = basePath
         }
         else {
           val projectBasePath = project.basePath
-          if (projectBasePath != null) sdk.pySdkAdditionalData.associatedModulePath = projectBasePath
+          if (projectBasePath != null) additionalData.associatedModulePath = projectBasePath
         }
       }
       else {
-        sdk.pySdkAdditionalData.associatedModulePath = null
+        additionalData.associatedModulePath = null
       }
-      sdk.sdkModificator.sdkAdditionalData = sdk.sdkAdditionalData
     }
 
     WriteAction.run<Throwable> {
