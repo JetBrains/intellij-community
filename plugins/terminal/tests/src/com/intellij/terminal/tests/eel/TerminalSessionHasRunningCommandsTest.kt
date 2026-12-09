@@ -140,9 +140,11 @@ class TerminalSessionHasRunningCommandsTest(private val eelHolder: EelHolder) {
     shellProcess: TerminalProcessHolder,
   ) {
     awaitCondition(20.seconds) {
+      if (!outputHandler.session.hasRunningCommands()) {
+        return@awaitCondition
+      }
       val processSubtree = getProcessSubtree(shellProcess)
-      val hasRunningCommands = outputHandler.session.hasRunningCommands() &&
-                               !processSubtree.contains(ONLY_IGNORABLE_CHILD_PROCESSES_DETECTED)
+      val hasRunningCommands = !processSubtree.contains(ONLY_IGNORABLE_CHILD_PROCESSES_DETECTED)
       Assertions.assertThat(hasRunningCommands)
         .describedAs(
           "Command is running (last command: $lastCommand)\n" +
@@ -178,12 +180,15 @@ class TerminalSessionHasRunningCommandsTest(private val eelHolder: EelHolder) {
   }
 
   private suspend fun awaitCondition(timeout: Duration, assertCondition: suspend () -> Unit) {
-    withTimeoutOrNull(timeout) {
+    val succeeded = withTimeoutOrNull(timeout) {
       while (!runCatching { assertCondition() }.isSuccess) {
         delay(100.milliseconds)
       }
+      true
+    } ?: false
+    if (!succeeded) {
+      assertCondition()
     }
-    assertCondition()
   }
 }
 
@@ -333,17 +338,25 @@ private suspend fun getPosixProcessSubtree(shellProcess: EelPosixProcess, eelApi
 
 @Throws(IllegalStateException::class)
 private fun buildProcessSubtree(shellPid: EelApi.Pid, stdout: String): String {
-  class ProcessInfo(val parentPid: Long, val pid: Long, val command: String, val line: String)
+  class ProcessInfo(val parentPid: Long, val pid: Long, val stat: String, val command: String, val line: String)
   val lines = stdout.trimEnd().lines()
-  val infos = lines.drop(1 /* drop "PPID PID COMMAND" header */).map { line ->
-    val parts = line.trimStart().split(Regex("\\s+"), limit = 3)
-    try {
-      ProcessInfo(parts[0].toLong(), parts[1].toLong(), parts[2].trim(), line)
+  val infos = lines.drop(1 /* drop "PPID PID STAT COMMAND" header */)
+    .filter { it.isNotBlank() }
+    .map { line ->
+      val parts = line.trimStart().split(Regex("\\s+"), limit = 4)
+      try {
+        ProcessInfo(
+          parentPid = parts[0].toLong(),
+          pid = parts[1].toLong(),
+          stat = parts[2],
+          command = parts.getOrNull(3)?.trim().orEmpty(),
+          line = line,
+        )
+      }
+      catch (e: Exception) {
+        throw IllegalStateException("Cannot parse PPID/PID/STAT/COMMAND from `ps` output line: '$line'", e)
+      }
     }
-    catch (e: Exception) {
-      throw IllegalStateException("Cannot parse PPID/PID/COMMAND from `ps` output line: '$line'", e)
-    }
-  }
   val subtreePids = mutableSetOf<Long>()
   fun visitProcessTree(pid: Long) {
     if (subtreePids.add(pid)) {
@@ -352,28 +365,40 @@ private fun buildProcessSubtree(shellPid: EelApi.Pid, stdout: String): String {
   }
   visitProcessTree(shellPid.value)
   val subtree = infos.filter { subtreePids.contains(it.pid) }
+
+  // Ignore zombie processes from async prompt helpers and the background man-page scan of fish.
+  val nonIgnorablePids = mutableSetOf<Long>()
+  fun visitNonIgnorableTree(pid: Long) {
+    if (!nonIgnorablePids.add(pid)) return
+    for (child in infos) {
+      if (child.parentPid == pid && !isIgnorableChildProcess(child.stat, child.command)) {
+        visitNonIgnorableTree(child.pid)
+      }
+    }
+  }
+  visitNonIgnorableTree(shellPid.value)
+
   return buildList {
     add("Shell pid: ${shellPid.value}")
     add(lines.first())
     addAll(subtree.map { it.line })
-    // Zombies left behind by zsh's async `(zsh)`/`(git)` prompt helpers, and fish's one-time
-    // background man-page completions scan (`create_manpage_completions.py`), are not user commands.
-    val ignorableCount = subtree.filter { it.pid != shellPid.value }
-      .count {
-        it.command == "<defunct>" ||
-        it.command == "[python3] <defunct>" ||
-        it.command.contains("create_manpage_completions.py")
-      }
-    if (ignorableCount > 0 && subtree.size == ignorableCount + 1) {
+    if (subtree.size > 1 && nonIgnorablePids.size == 1) {
       add(ONLY_IGNORABLE_CHILD_PROCESSES_DETECTED)
     }
   }.joinToString(separator = "\n")
 }
 
+private fun isIgnorableChildProcess(stat: String, command: String): Boolean {
+  return stat.startsWith('Z') ||
+         command == "<defunct>" ||
+         command.endsWith(" <defunct>") ||
+         command.contains("create_manpage_completions.py")
+}
+
 @Throws(IllegalStateException::class)
 private suspend fun buildPsCommand(eelApi: EelPosixApi): EelExecApiHelpers.SpawnProcess {
   val psExe = eelApi.exec.findExeFilesInPath("ps").firstOrNull() ?: throw IllegalStateException("Cannot find `ps` executable")
-  return eelApi.exec.spawnProcess(psExe).args("-e", "-o", "ppid,pid,command")
+  return eelApi.exec.spawnProcess(psExe).args("-e", "-o", "ppid,pid,stat,command")
 }
 
 private const val ONLY_IGNORABLE_CHILD_PROCESSES_DETECTED: String = "!!! Only ignorable child processes detected !!!"
