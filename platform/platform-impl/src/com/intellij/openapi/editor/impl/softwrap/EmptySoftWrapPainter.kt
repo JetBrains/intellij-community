@@ -5,7 +5,8 @@ import org.jetbrains.annotations.ApiStatus
 import java.awt.Graphics
 
 @ApiStatus.Internal
-@ApiStatus.Experimental
+@ApiStatus.ScheduledForRemoval
+@Deprecated("Use EditorSettings.setPaintSoftWraps(false) to hide the soft-wrap signs")
 object EmptySoftWrapPainter : SoftWrapPainter {
   override fun paint(g: Graphics, drawingType: SoftWrapDrawingType, x: Int, y: Int, lineHeight: Int): Int = 0
 
