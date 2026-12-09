@@ -10,13 +10,21 @@ import com.jetbrains.python.PyBundle
 import com.jetbrains.python.PythonHelper.REST_RUNNER
 import com.jetbrains.python.sdk.PySdkUtil
 import com.jetbrains.python.sdk.legacy.PythonSdkUtil
+import org.jetbrains.annotations.ApiStatus
 
-internal fun toHtml(text: String, virtualFile: VirtualFile, project: Project): Pair<String, String>? {
+/**
+ * Renders [text] of [virtualFile] to HTML for the preview. The pair is the HTML and the error output.
+ *
+ * The `raw` directive and the directives that insert a file are off. The preview runs JavaScript, so a raw block of a
+ * file could read the preview, and an inserted file could put a local file into it.
+ */
+@ApiStatus.Internal
+fun toHtml(text: String, virtualFile: VirtualFile, project: Project): Pair<String, String>? {
   val module = ApplicationManager.getApplication().runReadAction<Module?> {
     ProjectFileIndex.getInstance(project).getModuleForFile(virtualFile)
   } ?: return null
   val sdk = PythonSdkUtil.findPythonSdk(module) ?: return Pair("", PyBundle.message("python.sdk.no.interpreter.configured.warning"))
-  val commandLine = REST_RUNNER.newCommandLine(sdk, listOf("rst2html"))
+  val commandLine = REST_RUNNER.newCommandLine(sdk, listOf("rst2html", "--no-raw", "--no-file-insertion"))
   val output = PySdkUtil.getProcessOutput(commandLine, virtualFile.parent.path, null, 5000,
                                           text.toByteArray(Charsets.UTF_8), false)
   return if (output.isCancelled || output.isTimeout)

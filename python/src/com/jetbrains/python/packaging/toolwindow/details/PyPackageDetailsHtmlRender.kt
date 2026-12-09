@@ -52,6 +52,12 @@ internal class PyPackageDetailsHtmlRender(val project: Project, val currentInter
     }
   }
 
+  /**
+   * Renders [text] with the RST helper.
+   *
+   * A package index gives [text], so the `raw` directive and the directives that insert a file are off, as on PyPI.
+   * Their warnings are hidden, as PyPI hides them.
+   */
   private suspend fun rstToHtml(text: String, interpreter: PythonInterpreter): String {
     @Suppress("DEPRECATION") // The rst helper runs on a local CPython that the SDK table resolves.
     val localSdk = PythonSdkType.findLocalCPythonForSdk(interpreter.getSdkAPI())
@@ -68,6 +74,9 @@ internal class PyPackageDetailsHtmlRender(val project: Project, val currentInter
     pythonExecution.applyHelperPackageToPythonPath(listOf(path), helpersAwareTargetRequest)
 
     pythonExecution.addParameter("rst2html_no_code")
+    pythonExecution.addParameter("--no-raw")
+    pythonExecution.addParameter("--no-file-insertion")
+    pythonExecution.addParameter("--report=error")
     val targetProgressIndicator = TargetProgressIndicator.EMPTY
     val targetEnvironment = targetEnvironmentRequest.prepareEnvironment(targetProgressIndicator)
 
