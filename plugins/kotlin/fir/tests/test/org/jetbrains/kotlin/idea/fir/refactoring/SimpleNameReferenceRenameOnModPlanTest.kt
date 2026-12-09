@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.test.TestMetadata
 @TestRoot("refactorings/rename.k2")
 @TestMetadata("testData/rename/simpleNameReference")
 class SimpleNameReferenceRenameOnModPlanTest : SimpleNameReferenceRenameTest() {
-    override fun rename(element: PsiElement, newName: String) {
+    override fun rename(project: Project, element: PsiElement, newName: String) {
         renameOnModPlanAsRenameProcessor(project, element, newName)
     }
 }

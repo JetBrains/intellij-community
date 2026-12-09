@@ -2,59 +2,79 @@
 package org.jetbrains.kotlin.idea.fir.presentation
 
 import com.intellij.ide.IconProvider
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.util.Iconable
 import com.intellij.psi.PsiElement
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.KotlinIconProvider
 import org.jetbrains.kotlin.idea.presentation.KotlinDefaultNamedDeclarationPresentation
 import org.jetbrains.kotlin.idea.presentation.KotlinFunctionPresentation
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.awt.Component
 import java.awt.Graphics
 import javax.swing.Icon
+import kotlin.time.Duration.Companion.minutes
 
-class DeclarationPresentersTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class DeclarationPresentersTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    fun testGetIconWithNoExtraIconProviders() {
+    @Test
+    fun testGetIconWithNoExtraIconProviders(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         myFixture.configureByText("Foo.kt", "class <caret>Foo")
-        val element = myFixture.elementAtCaret as KtNamedDeclaration
+        val element = readAction { myFixture.elementAtCaret as KtNamedDeclaration }
 
-        val firstProvider = IconProvider.EXTENSION_POINT_NAME.findFirstAssignableExtension(KotlinIconProvider::class.java)!!
-        val expectedIcon = firstProvider.getIcon(element, Iconable.ICON_FLAG_VISIBILITY or Iconable.ICON_FLAG_READ_STATUS)
+        withContext(Dispatchers.EDT) {
+            val firstProvider = IconProvider.EXTENSION_POINT_NAME.findFirstAssignableExtension(KotlinIconProvider::class.java)!!
+            val expectedIcon = firstProvider.getIcon(element, Iconable.ICON_FLAG_VISIBILITY or Iconable.ICON_FLAG_READ_STATUS)
 
-        assertEquals(expectedIcon, KotlinDefaultNamedDeclarationPresentation(element).getIcon(false))
+            assertEquals(expectedIcon, KotlinDefaultNamedDeclarationPresentation(element).getIcon(false))
+        }
     }
 
-    fun testGetIconWithAdditionalIconProvider() {
+    @Test
+    fun testGetIconWithAdditionalIconProvider(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         myFixture.configureByText("Foo.kt", "class <caret>Foo")
-        val element = myFixture.elementAtCaret as KtNamedDeclaration
+        val element = readAction { myFixture.elementAtCaret as KtNamedDeclaration }
 
-        val defaultIcon = KotlinDefaultNamedDeclarationPresentation(element).getIcon(false)
+        withContext(Dispatchers.EDT) {
+            val defaultIcon = KotlinDefaultNamedDeclarationPresentation(element).getIcon(false)
 
-        val iconProvider = object : KotlinIconProvider() {
-            override fun isMatchingExpected(declaration: KtDeclaration) = false
-            var icon: Icon? = null
-            override fun getIcon(psiElement: PsiElement, flags: Int) = icon
+            val iconProvider = object : KotlinIconProvider() {
+                override fun isMatchingExpected(declaration: KtDeclaration) = false
+                var icon: Icon? = null
+                override fun getIcon(psiElement: PsiElement, flags: Int) = icon
+            }
+
+            val fakeIcon: Icon = object : Icon {
+                override fun paintIcon(c: Component?, g: Graphics?, x: Int, y: Int) {}
+                override fun getIconWidth() = 0
+                override fun getIconHeight() = 0
+            }
+
+            IconProvider.EXTENSION_POINT_NAME.point.registerExtension(iconProvider, LoadingOrder.FIRST, myFixture.testRootDisposable)
+
+            iconProvider.icon = fakeIcon
+            assertEquals(fakeIcon, KotlinDefaultNamedDeclarationPresentation(element).getIcon(false))
+
+            iconProvider.icon = null
+            assertEquals(defaultIcon, KotlinDefaultNamedDeclarationPresentation(element).getIcon(false))
         }
-
-        val fakeIcon: Icon = object : Icon {
-            override fun paintIcon(c: Component?, g: Graphics?, x: Int, y: Int) {}
-            override fun getIconWidth() = 0
-            override fun getIconHeight() = 0
-        }
-
-        IconProvider.EXTENSION_POINT_NAME.point.registerExtension(iconProvider, LoadingOrder.FIRST, testRootDisposable)
-
-        iconProvider.icon = fakeIcon
-        assertEquals(fakeIcon, KotlinDefaultNamedDeclarationPresentation(element).getIcon(false))
-
-        iconProvider.icon = null
-        assertEquals(defaultIcon, KotlinDefaultNamedDeclarationPresentation(element).getIcon(false))
     }
 
+    @Test
     fun testConstructorPresentationWithQualifiedParameterType() {
         myFixture.configureByText(
             "Test.kt",
@@ -70,17 +90,21 @@ class DeclarationPresentersTest : KotlinLightCodeInsightFixtureTestCase() {
             )
             """.trimIndent()
         )
-        val classElement = myFixture.elementAtCaret as KtNamedDeclaration
-        val primaryConstructor = (classElement as org.jetbrains.kotlin.psi.KtClass).primaryConstructor!!
-        val presentation = KotlinFunctionPresentation(primaryConstructor)
+        val classElement = runReadAction { myFixture.elementAtCaret as KtNamedDeclaration }
+        val presentableText = runReadAction {
+            val primaryConstructor = (classElement as org.jetbrains.kotlin.psi.KtClass).primaryConstructor!!
+            val presentation = KotlinFunctionPresentation(primaryConstructor)
+            presentation.presentableText
+        }
 
         // Should not be cropped/mangled when parameter type contains a dot
         assertEquals(
             "Test(String, Set<String>, Set<Wrapper.TestTypes>)",
-            presentation.presentableText
+            presentableText
         )
     }
 
+    @Test
     fun testFunctionPresentationWithQualifiedParameterType() {
         myFixture.configureByText(
             "Test.kt",
@@ -92,10 +116,17 @@ class DeclarationPresentersTest : KotlinLightCodeInsightFixtureTestCase() {
             fun <caret>foo(types: Set<Wrapper.TestTypes>) {}
             """.trimIndent()
         )
-        val function = myFixture.elementAtCaret as KtFunction
-        val presentation = KotlinFunctionPresentation(function)
+        val function = runReadAction { myFixture.elementAtCaret as KtFunction }
+        val presentableText = runReadAction {
+            val presentation = KotlinFunctionPresentation(function)
+            presentation.presentableText
+        }
 
         // Should not be cropped/mangled when parameter type contains a dot
-        assertEquals("foo(Set<Wrapper.TestTypes>)", presentation.presentableText)
+        assertEquals("foo(Set<Wrapper.TestTypes>)", presentableText)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

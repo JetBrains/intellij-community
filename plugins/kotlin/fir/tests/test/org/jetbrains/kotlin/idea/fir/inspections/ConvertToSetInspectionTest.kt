@@ -4,32 +4,50 @@ package org.jetbrains.kotlin.idea.fir.inspections
 import com.intellij.codeInsight.intention.EmptyIntentionAction
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.IdeaTestUtil
-import junit.framework.TestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeInsight.inspections.ConvertArgumentToSetInspection
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class ConvertToSetInspectionTest15 {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    fun `test regular minus`() = runTests(
+    @Test
+    fun `test regular minus`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf("Iterable<Int>", "Set<Int>", "Sequence<Int>"),
         functionNames = listOf("minus"),
         argumentTypes = listOf("Iterable<Int>", "Sequence<Int>", "Array<Int>", "ArrayList<Int>"),
         generator = ::generateFunctionCall
     )
+    }
 
-    fun `test regular minus no conversion`() = runTests(
+    @Test
+    fun `test regular minus no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf("Iterable<Int>", "Set<Int>", "Sequence<Int>"),
         functionNames = listOf("minus"),
         argumentTypes = listOf("Set<Int>", "HashSet<Int>, MutableSet<Int>"),
         generator = { parameters -> generateFunctionCall(parameters, applyConversion = false) }
     )
+    }
 
-    fun `test infix minus`() = runTests(
+    @Test
+    fun `test infix minus`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf(
             "Iterable<Int>", "Set<Int>", "Sequence<Int>",
             "Map<Int, String>", "MutableMap<Int, String>"
@@ -38,8 +56,11 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         argumentTypes = listOf("Iterable<Int>", "List<Int>", "Sequence<Int>", "Array<Int>", "ArrayList<Int>"),
         generator = ::generateInfixFunctionCall
     )
+    }
 
-    fun `test infix minus no conversion`() = runTests(
+    @Test
+    fun `test infix minus no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf(
             "Iterable<Int>", "Set<Int>", "Sequence<Int>",
             "Map<Int, String>", "MutableMap<Int, String>"
@@ -48,22 +69,30 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         argumentTypes = listOf("Set<Int>", "HashSet<Int>, MutableSet<Int>"),
         generator = { parameters -> generateInfixFunctionCall(parameters, applyConversion = false) }
     )
+    }
 
-    fun `test intersect and subtract for generic types`() = runTests(
+    @Test
+    fun `test intersect and subtract for generic types`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf("Iterable<Int>", "Set<Int>", "Array<Int>", "ArrayList<Int>"),
         functionNames = listOf("intersect"),
         argumentTypes = listOf("Iterable<Int>", "Sequence<Int>", "Array<Int>", "List<Int>", "ArrayList<Int>", "java.util.ArrayList<Int>"),
         generator = ::generateFunctionCall
     )
+    }
 
-    fun `test intersect and subtract for generic types no conversion`() = runTests(
+    @Test
+    fun `test intersect and subtract for generic types no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf("Iterable<Int>", "Set<Int>", "Array<Int>", "ArrayList<Int>"),
         functionNames = listOf("intersect", "subtract"),
         argumentTypes = listOf("Set<Int>", "HashSet<Int>, MutableSet<Int>", "LinkedList<Int>"),
         generator = { parameters -> generateFunctionCall(parameters, applyConversion = false) }
     )
+    }
 
-    fun `test intersect and subtract for primitive arrays`() {
+    @Test
+    fun `test intersect and subtract for primitive arrays`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val primitiveTypes = listOf("Byte", "Short", "Int", "Long", "Float", "Double", "Boolean", "Char")
         val functions = listOf("intersect", "subtract")
         for (primitiveType in primitiveTypes) {
@@ -81,7 +110,8 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun `test intersect and subtract for primitive arrays no conversion`() {
+    @Test
+    fun `test intersect and subtract for primitive arrays no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val primitiveTypes = listOf("Byte", "Short", "Int", "Long", "Float", "Double", "Boolean", "Char")
         val functions = listOf("intersect", "subtract")
         for (primitiveType in primitiveTypes) {
@@ -100,21 +130,28 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun `test MutableCollection removeAll and retainAll`() = runTests(
+    @Test
+    fun `test MutableCollection removeAll and retainAll`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf("MutableCollection<Int>", "MutableSet<Int>", "HashSet<Int>"),
         functionNames = listOf("removeAll" , "retainAll"),
         argumentTypes = listOf("Iterable<Int>", "Sequence<Int>", "Array<Int>", "ArrayList<Int>"),
         generator = ::generateFunctionCall
     )
+    }
 
-    fun `test MutableCollection removeAll and retainAll no conversion`() = runTests(
+    @Test
+    fun `test MutableCollection removeAll and retainAll no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        runTests(
         receiverTypes = listOf("MutableCollection<Int>", "MutableSet<Int>", "HashSet<Int>"),
         functionNames = listOf("removeAll", "retainAll"),
         argumentTypes = listOf("Set<Int>", "HashSet<Int>, MutableSet<Int>"),
         generator = { parameters -> generateInfixFunctionCall(parameters, applyConversion = false) }
     )
+    }
 
-    fun `test MutableCollection minusAssign`() {
+    @Test
+    fun `test MutableCollection minusAssign`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val receivers = listOf("MutableCollection<Int>", "MutableSet<Int>", "HashSet<Int>")
         val arguments = listOf("Iterable<Int>", "Sequence<Int>", "Array<Int>", "ArrayList<Int>")
         for (receiver in receivers) {
@@ -132,7 +169,8 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun `test MutableCollection minusAssign no conversion`() {
+    @Test
+    fun `test MutableCollection minusAssign no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val receivers = listOf("MutableCollection<Int>", "MutableSet<Int>", "HashSet<Int>")
         val arguments = listOf("Set<Int>", "HashSet<Int>, MutableSet<Int>")
         for (receiver in receivers) {
@@ -151,7 +189,8 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun `test constant initializers no conversion`() {
+    @Test
+    fun `test constant initializers no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val initializers = listOf("arrayOf", "listOf", "setOf", "sequenceOf")
         for (function in initializers) {
             doTest(CodeSample(
@@ -166,7 +205,8 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun `test empty initializers no conversion`() {
+    @Test
+    fun `test empty initializers no conversion`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val initializers = listOf("emptyArray", "emptyList", "emptySet", "emptySequence")
         for (function in initializers) {
             doTest(CodeSample(
@@ -181,7 +221,8 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun `test mutable initializers`() {
+    @Test
+    fun `test mutable initializers`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val initializers = listOf("arrayListOf", "mutableListOf")
         for (function in initializers) {
             doTest(CodeSample(
@@ -214,7 +255,7 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         val argumentType: String
     )
 
-    private fun runTests(
+    private suspend fun runTests(
         receiverTypes: List<String>,
         functionNames: List<String>,
         argumentTypes: List<String>,
@@ -231,17 +272,17 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
         examples.forEach { doTest(it) }
     }
 
-    private fun doTest(sample: CodeSample) {
+    private suspend fun doTest(sample: CodeSample) {
         val convertArgumentToSetInspection = ConvertArgumentToSetInspection()
         myFixture.enableInspections(convertArgumentToSetInspection)
 
-        assertTrue("${sample.name}: <caret> is missing", sample.before.contains("<caret>"))
+        assertTrue(sample.before.contains("<caret>"), "${sample.name}: <caret> is missing")
 
         val fileName = "foo.kt"
         val highlightDescription = KotlinBundle.message("can.convert.argument.to.set")
 
-        withCustomCompilerOptions(sample.before, project, module) {
-            ConfigLibraryUtil.configureKotlinRuntimeAndSdk(module, IdeaTestUtil.getMockJdk18())
+        withCustomCompilerOptions(sample.before, myFixture.project, myFixture.module) {
+            timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) { ConfigLibraryUtil.configureKotlinRuntimeAndSdk(myFixture.module, IdeaTestUtil.getMockJdk18()) }
             try {
                 myFixture.configureByText(fileName, sample.before)
                 val highlightInfos = myFixture.doHighlighting(HighlightSeverity.WEAK_WARNING).filter {
@@ -249,12 +290,12 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
                 }
 
                 assertTrue(
+                    sample.problemExpected == highlightInfos.isNotEmpty(),
                     if (!sample.problemExpected)
                         "${sample.name}: No problems should be detected at caret\n" +
                                 "Detected problems: ${highlightInfos.joinToString { it.description }}"
                     else
-                        "${sample.name}: Expected at least one problem at caret",
-                    sample.problemExpected == highlightInfos.isNotEmpty()
+                        "${sample.name}: Expected at least one problem at caret"
                 )
 
                 if (sample.problemExpected && highlightInfos.isNotEmpty()) {
@@ -268,20 +309,22 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
                         }
                     }
 
-                    TestCase.assertTrue(
-                        "${sample.name}: No fix action found",
-                        localFixActions.isNotEmpty()
+                    assertTrue(
+                        localFixActions.isNotEmpty(),
+                        "${sample.name}: No fix action found"
                     )
 
                     val localFixAction = localFixActions.singleOrNull()
-                    TestCase.assertTrue(
-                        "${sample.name}: More than one fix action found",
-                        localFixAction != null
+                    assertTrue(
+                        localFixAction != null,
+                        "${sample.name}: More than one fix action found"
                     )
 
                     if (localFixAction != null) {
-                        project.executeWriteCommand(localFixAction.text, null) {
-                            localFixAction.invoke(project, editor, file)
+                        timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+                            myFixture.project.executeWriteCommand(localFixAction.text, null) {
+                                localFixAction.invoke(myFixture.project, myFixture.editor, myFixture.file)
+                            }
                         }
 
                         if (sample.after != null) {
@@ -335,5 +378,9 @@ class ConvertToSetInspectionTest15 : KotlinLightCodeInsightFixtureTestCase() {
             else null,
             "${parameters.receiverType}.${parameters.functionName}(${parameters.argumentType})"
         )
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

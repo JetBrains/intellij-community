@@ -1,29 +1,38 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.editor
 
+import com.intellij.openapi.application.EDT
 import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.testFramework.EditorTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.base.test.configureCodeStyleAndRun
 import org.jetbrains.kotlin.idea.editor.KotlinEditorOptions
 import org.jetbrains.kotlin.idea.formatter.KotlinObsoleteStyleGuide
 import org.jetbrains.kotlin.idea.formatter.kotlinCommonSettings
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-@RunWith(JUnit38ClassRunner::class)
-class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class K2TypeHandlerTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
     private val dollar = '$'
 
-    fun testTypeStringTemplateStart() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateStart(): Unit = doTypeTest(
         '{',
         """val x = "$<caret>" """,
         """val x = "$dollar{}" """
     )
 
-    fun testAutoIndentGetter() = doTypeTest(
+    @Test
+    fun testAutoIndentGetter(): Unit = doTypeTest(
         ch = '(',
         beforeText = """
             val i: Int
@@ -35,7 +44,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         """.trimIndent(),
     )
 
-    fun testAutoIndentSetter() = doTypeTest(
+    @Test
+    fun testAutoIndentSetter(): Unit = doTypeTest(
         ch = '(',
         beforeText = """
             var i: Int
@@ -47,7 +57,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         """.trimIndent(),
     )
 
-    fun testAutoIndentSetterAndGetter() = doTypeTest(
+    @Test
+    fun testAutoIndentSetterAndGetter(): Unit = doTypeTest(
         ch = '(',
         beforeText = """
             var i: Int
@@ -61,7 +72,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         """.trimIndent(),
     )
 
-    fun testAutoIndentSetterAndGetter2() = doTypeTest(
+    @Test
+    fun testAutoIndentSetterAndGetter2(): Unit = doTypeTest(
         ch = '(',
         beforeText = """
             var i: Int
@@ -75,7 +87,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         """.trimIndent(),
     )
 
-    fun testAutoIndentGetterWithModifierBefore() = doTypeTest(
+    @Test
+    fun testAutoIndentGetterWithModifierBefore(): Unit = doTypeTest(
         ch = '(',
         beforeText = """
             val i: Int
@@ -87,7 +100,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         """.trimIndent(),
     )
 
-    fun testAutoIndentSetterWithModifierBefore() = doTypeTest(
+    @Test
+    fun testAutoIndentSetterWithModifierBefore(): Unit = doTypeTest(
         ch = '(',
         beforeText = """
             var i: Int
@@ -99,7 +113,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         """.trimIndent(),
     )
 
-    fun testAutoIndentRightOpenBrace() = doTypeTest(
+    @Test
+    fun testAutoIndentRightOpenBrace(): Unit = doTypeTest(
         '{',
 
         "fun test() {\n" +
@@ -111,7 +126,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testAutoIndentLeftOpenBrace() = doTypeTest(
+    @Test
+    fun testAutoIndentLeftOpenBrace(): Unit = doTypeTest(
         '{',
 
         "fun test() {\n" +
@@ -123,67 +139,78 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testTypeStringTemplateStartWithCloseBraceAfter() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateStartWithCloseBraceAfter(): Unit = doTypeTest(
         '{',
         """fun foo() { "$<caret>" }""",
         """fun foo() { "$dollar{}" }"""
     )
 
-    fun testTypeStringTemplateStartBeforeStringWithExistingDollar() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateStartBeforeStringWithExistingDollar(): Unit = doTypeTest(
         '{',
         """fun foo() { "$<caret>something" }""",
         """fun foo() { "$dollar{something" }"""
     )
 
-    fun testTypeStringTemplateStartBeforeStringWithNoDollar() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateStartBeforeStringWithNoDollar(): Unit = doTypeTest(
         "$dollar{",
         """fun foo() { "<caret>something" }""",
         """fun foo() { "$dollar{<caret>}something" }"""
     )
 
-    fun testTypeStringTemplateWithUnmatchedBrace() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateWithUnmatchedBrace(): Unit = doTypeTest(
         "$dollar{",
         """val a = "<caret>bar}foo"""",
         """val a = "$dollar{<caret>bar}foo""""
     )
 
-    fun testTypeStringTemplateWithUnmatchedBraceComplex() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateWithUnmatchedBraceComplex(): Unit = doTypeTest(
         "$dollar{",
         """val a = "<caret>bar + more}foo"""",
         """val a = "$dollar{<caret>}bar + more}foo""""
     )
 
-    fun testTypeStringTemplateStartInStringWithBraceLiterals() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateStartInStringWithBraceLiterals(): Unit = doTypeTest(
         "$dollar{",
         """val test = "{ code <caret>other }"""",
         """val test = "{ code $dollar{<caret>}other }""""
     )
 
-    fun testTypeStringTemplateStartInEmptyString() = doTypeTest(
+    @Test
+    fun testTypeStringTemplateStartInEmptyString(): Unit = doTypeTest(
         '{',
         """fun foo() { "$<caret>" }""",
         """fun foo() { "$dollar{<caret>}" }"""
     )
 
-    fun testKT3575() = doTypeTest(
+    @Test
+    fun testKT3575(): Unit = doTypeTest(
         '{',
         """val x = "$<caret>]" """,
         """val x = "$dollar{}]" """
     )
 
-    fun testAutoCloseRawStringInEnd() = doTypeTest(
+    @Test
+    fun testAutoCloseRawStringInEnd(): Unit = doTypeTest(
         '"',
         """val x = ""<caret>""",
         """val x = ""${'"'}<caret>""${'"'}"""
     )
 
-    fun testNoAutoCloseRawStringInEnd() = doTypeTest(
+    @Test
+    fun testNoAutoCloseRawStringInEnd(): Unit = doTypeTest(
         '"',
         """val x = ""${'"'}<caret>""",
         """val x = ""${'"'}""""
     )
 
-    fun testAutoCloseRawStringInMiddle() = doTypeTest(
+    @Test
+    fun testAutoCloseRawStringInMiddle(): Unit = doTypeTest(
         '"',
         """
             val x = ""<caret>
@@ -195,31 +222,36 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
             """.trimIndent()
     )
 
-    fun testNoAutoCloseBetweenMultiQuotes() = doTypeTest(
+    @Test
+    fun testNoAutoCloseBetweenMultiQuotes(): Unit = doTypeTest(
         '"',
         """val x = ""${'"'}<caret>${'"'}""/**/""",
         """val x = ""${'"'}${'"'}<caret>""/**/"""
     )
 
-    fun testNoAutoCloseBetweenMultiQuotes1() = doTypeTest(
+    @Test
+    fun testNoAutoCloseBetweenMultiQuotes1(): Unit = doTypeTest(
         '"',
         """val x = ""${'"'}"<caret>"${'"'}/**/""",
         """val x = ""${'"'}""<caret>${'"'}/**/"""
     )
 
-    fun testNoAutoCloseAfterEscape() = doTypeTest(
+    @Test
+    fun testNoAutoCloseAfterEscape(): Unit = doTypeTest(
         '"',
         """val x = "\""<caret>""",
         """val x = "\""${'"'}<caret>""""
     )
 
-    fun testAutoCloseBraceInFunctionDeclaration() = doTypeTest(
+    @Test
+    fun testAutoCloseBraceInFunctionDeclaration(): Unit = doTypeTest(
         '{',
         "fun foo() <caret>",
         "fun foo() {<caret>}"
     )
 
-    fun testAutoCloseBraceInLocalFunctionDeclaration() = doTypeTest(
+    @Test
+    fun testAutoCloseBraceInLocalFunctionDeclaration(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -231,7 +263,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testAutoCloseBraceInAssignment() = doTypeTest(
+    @Test
+    fun testAutoCloseBraceInAssignment(): Unit = doTypeTest(
         '{',
         "fun foo() {\n" +
                 "    val a = <caret>\n" +
@@ -242,7 +275,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedIfSurroundOnSameLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedIfSurroundOnSameLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -254,7 +288,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedElseSurroundOnSameLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedElseSurroundOnSameLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -266,7 +301,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedTryOnSameLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedTryOnSameLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -278,7 +314,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedCatchOnSameLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedCatchOnSameLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -290,7 +327,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedFinallyOnSameLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedFinallyOnSameLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -302,7 +340,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedWhileSurroundOnSameLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedWhileSurroundOnSameLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -314,7 +353,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedWhileSurroundOnNewLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedWhileSurroundOnNewLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -330,7 +370,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedIfSurroundOnOtherLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedIfSurroundOnOtherLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -344,7 +385,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedElseSurroundOnOtherLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedElseSurroundOnOtherLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -358,7 +400,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedTryOnOtherLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedTryOnOtherLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -372,7 +415,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedIfSurroundOnNewLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedIfSurroundOnNewLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -388,7 +432,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedElseSurroundOnNewLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedElseSurroundOnNewLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -404,7 +449,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testDoNotAutoCloseBraceInUnfinishedTryOnNewLine() = doTypeTest(
+    @Test
+    fun testDoNotAutoCloseBraceInUnfinishedTryOnNewLine(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -420,7 +466,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testAutoCloseBraceInsideFor() = doTypeTest(
+    @Test
+    fun testAutoCloseBraceInsideFor(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -434,7 +481,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testAutoCloseBraceInsideForAfterCloseParen() = doTypeTest(
+    @Test
+    fun testAutoCloseBraceInsideForAfterCloseParen(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -448,7 +496,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testAutoCloseBraceBeforeIf() = doTypeTest(
+    @Test
+    fun testAutoCloseBraceBeforeIf(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -460,7 +509,8 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testAutoCloseBraceInIfCondition() = doTypeTest(
+    @Test
+    fun testAutoCloseBraceInIfCondition(): Unit = doTypeTest(
         '{',
 
         "fun foo() {\n" +
@@ -472,60 +522,73 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 "}"
     )
 
-    fun testInsertSpaceAfterRightBraceOfNestedLambda() = doTypeTest(
+    @Test
+    fun testInsertSpaceAfterRightBraceOfNestedLambda(): Unit = doTypeTest(
         '{',
         "val t = Array(100) { Array(200) <caret>}",
         "val t = Array(100) { Array(200) {<caret>} }"
     )
 
-    fun testAutoInsertParenInStringLiteral() = doTypeTest(
+    @Test
+    fun testAutoInsertParenInStringLiteral(): Unit = doTypeTest(
         '(',
         """fun f() { println("$dollar{f<caret>}") }""",
         """fun f() { println("$dollar{f(<caret>)}") }"""
     )
 
-    fun testAutoInsertParenInCode() = doTypeTest(
+    @Test
+    fun testAutoInsertParenInCode(): Unit = doTypeTest(
         '(',
         """fun f() { val a = f<caret> }""",
         """fun f() { val a = f(<caret>) }"""
     )
 
-    fun testTypeLtInFunDeclaration() {
+    @Test
+    fun testTypeLtInFunDeclaration(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTest("fun <caret>")
     }
 
-    fun testTypeLtInOngoingConstructorCall() {
+    @Test
+    fun testTypeLtInOngoingConstructorCall(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTest("fun test() { Collection<caret> }")
     }
 
-    fun testTypeLtInClassDeclaration() {
+    @Test
+    fun testTypeLtInClassDeclaration(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTest("class Some<caret> {}")
     }
 
-    fun testTypeLtInPropertyType() {
+    @Test
+    fun testTypeLtInPropertyType(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTest("val a: List<caret> ")
     }
 
-    fun testTypeLtInExtensionFunctionReceiver() {
+    @Test
+    fun testTypeLtInExtensionFunctionReceiver(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTest("fun <T> Collection<caret> ")
     }
 
-    fun testTypeLtInFunParam() {
+    @Test
+    fun testTypeLtInFunParam(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTest("fun some(a : HashSet<caret>)")
     }
 
-    fun testTypeLtInClassDeclarationAtEndOfFile() {
+    @Test
+    fun testTypeLtInClassDeclarationAtEndOfFile(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTest("class Some<caret>")
     }
 
-    fun testTypeLtInFun() {
+    @Test
+    fun testTypeLtInFun(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTestNoAutoClose("fun some() { <<caret> }")
     }
 
-    fun testTypeLtInLess() {
+    @Test
+    fun testTypeLtInLess(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doLtGtTestNoAutoClose("fun some() { val a = 12; a <<caret> }")
     }
 
+    @Test
     fun testColonOfSuperTypeList() {
         doTypeTest(
             ':',
@@ -542,6 +605,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testColonOfSuperTypeListInObject() {
         doTypeTest(
             ':',
@@ -558,6 +622,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testColonOfSuperTypeListInCompanionObject() {
         doTypeTest(
             ':',
@@ -578,6 +643,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testColonOfSuperTypeListBeforeBody() {
         doTypeTest(
             ':',
@@ -596,6 +662,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testColonOfSuperTypeListNotNullIndent() {
         doTypeTest(
             ':',
@@ -616,6 +683,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testChainCallContinueWithDot() {
         doTypeTest(
             '.',
@@ -637,6 +705,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testChainCallContinueWithDotWithOfficialCodeStyle() {
         doTypeTest(
             '.',
@@ -657,6 +726,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testChainCallContinueWithSafeCall() {
         doTypeTest(
             '.',
@@ -678,6 +748,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testChainCallContinueWithSafeCallWithOfficialCodeStyle() {
         doTypeTest(
             '.',
@@ -699,6 +770,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testContinueWithElvis() {
         doTypeTest(
             ':',
@@ -720,6 +792,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testContinueWithElvisWithOfficialCodeStyle() {
         doTypeTest(
             ':',
@@ -740,6 +813,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testContinueWithOr() {
         doTypeTest(
             '|',
@@ -759,6 +833,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testContinueWithOrWithOfficialCodeStyle() {
         doTypeTest(
             '|',
@@ -777,6 +852,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testContinueWithAnd() {
         doTypeTest(
             '&',
@@ -795,6 +871,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testSpaceAroundRange() {
         doTypeTest(
             '.',
@@ -807,6 +884,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testIndentOnFinishedVariableEndAfterEquals() {
         doTypeTest(
             '\n',
@@ -827,6 +905,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testIndentNotFinishedVariableEndAfterEquals() {
         doTypeTest(
             '\n',
@@ -845,6 +924,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testSmartEnterBetweenOpeningAndClosingBrackets() {
         doTypeTest(
             '\n',
@@ -869,6 +949,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
             settings.ALIGN_MULTILINE_PARAMETERS_IN_CALLS = !settings.ALIGN_MULTILINE_PARAMETERS_IN_CALLS
         }
 
+    @Test
     fun testSmartEnterWithTabsOnConstructorParametersWithInvertedAlignWhenMultiline() {
         doTypeTest(
             '\n',
@@ -891,6 +972,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
+    @Test
     fun testSmartEnterWithTabsInMethodParametersWithInvertedAlignWhenMultiline() {
         doTypeTest(
             '\n',
@@ -913,6 +995,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
+    @Test
     fun testSmartEnterBetweenOpeningAndClosingBracketsWithInvertedAlignWhenMultiline() {
         doTypeTest(
             '\n',
@@ -931,37 +1014,48 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun testValInserterOnClass() =
+    @Test
+    fun testValInserterOnClass(): Unit =
         testValInserter(',', """data class xxx(val x: Int<caret>)""", """data class xxx(val x: Int,<caret>)""")
 
-    fun testValInserterOnSimpleDataClass() =
+    @Test
+    fun testValInserterOnSimpleDataClass(): Unit =
         testValInserter(',', """data class xxx(x: Int<caret>)""", """data class xxx(val x: Int,<caret>)""")
 
-    fun testValInserterOnValWithComment() =
+    @Test
+    fun testValInserterOnValWithComment(): Unit =
         testValInserter(',', """data class xxx(x: Int /*comment*/ <caret>)""", """data class xxx(val x: Int /*comment*/ ,<caret>)""")
 
-    fun testValInserterOnValWithInitializer() =
+    @Test
+    fun testValInserterOnValWithInitializer(): Unit =
         testValInserter(',', """data class xxx(x: Int = 2<caret>)""", """data class xxx(val x: Int = 2,<caret>)""")
 
-    fun testValInserterOnValWithInitializerWithOutType() =
+    @Test
+    fun testValInserterOnValWithInitializerWithOutType(): Unit =
         testValInserter(',', """data class xxx(x = 2<caret>)""", """data class xxx(x = 2,<caret>)""")
 
-    fun testValInserterOnValWithGenericType() =
+    @Test
+    fun testValInserterOnValWithGenericType(): Unit =
         testValInserter(',', """data class xxx(x: A<B><caret>)""", """data class xxx(val x: A<B>,<caret>)""")
 
-    fun testValInserterOnValWithNoType() =
+    @Test
+    fun testValInserterOnValWithNoType(): Unit =
         testValInserter(',', """data class xxx(x<caret>)""", """data class xxx(x,<caret>)""")
 
-    fun testValInserterOnValWithIncompleteGenericType() =
+    @Test
+    fun testValInserterOnValWithIncompleteGenericType(): Unit =
         testValInserter(',', """data class xxx(x: A<B,C<caret>)""", """data class xxx(x: A<B,C,<caret>)""")
 
-    fun testValInserterOnValWithInvalidComma() =
+    @Test
+    fun testValInserterOnValWithInvalidComma(): Unit =
         testValInserter(',', """data class xxx(x:<caret> A<B>)""", """data class xxx(x:,<caret> A<B>)""")
 
-    fun testValInserterOnValWithInvalidGenericType() =
+    @Test
+    fun testValInserterOnValWithInvalidGenericType(): Unit =
         testValInserter(',', """data class xxx(x: A><caret>)""", """data class xxx(x: A>,<caret>)""")
 
-    fun testValInserterOnInMultiline() =
+    @Test
+    fun testValInserterOnInMultiline(): Unit =
         testValInserter(
             ',',
             """
@@ -980,36 +1074,46 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
                 """
         )
 
-    fun testValInserterOnValInsertedInsideOtherParameters() =
+    @Test
+    fun testValInserterOnValInsertedInsideOtherParameters(): Unit =
         testValInserter(
             ',',
             """data class xxx(val a: A, b: A<caret>val c: A)""",
             """data class xxx(val a: A, val b: A,<caret>val c: A)"""
         )
 
-    fun testValInserterOnSimpleInlineClass() =
+    @Test
+    fun testValInserterOnSimpleInlineClass(): Unit =
         testValInserter(')', """inline class xxx(a: A<caret>)""", """inline class xxx(val a: A)<caret>""")
 
-    fun testValInserterOnValInsertedWithSquare() =
+    @Test
+    fun testValInserterOnValInsertedWithSquare(): Unit =
         testValInserter(')', """data class xxx(val a: A, b: A<caret>)""", """data class xxx(val a: A, val b: A)<caret>""")
 
-    fun testValInserterOnTypingMissedSquare() =
+    @Test
+    fun testValInserterOnTypingMissedSquare(): Unit =
         testValInserter(')', """data class xxx(val a: A, b: A<caret>""", """data class xxx(val a: A, val b: A)<caret>""")
 
-    fun testValInserterWithDisabledSetting() =
+    @Test
+    fun testValInserterWithDisabledSetting(): Unit =
         testValInserter(',', """data class xxx(x: Int<caret>)""", """data class xxx(x: Int,<caret>)""", inserterEnabled = false)
 
-    fun testMoveThroughGT() {
+    @Test
+    fun testMoveThroughGT(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         myFixture.configureByText("a.kt", "val a: List<Set<Int<caret>>>")
-        EditorTestUtil.performTypingAction(editor, '>')
-        EditorTestUtil.performTypingAction(editor, '>')
+        withContext(Dispatchers.EDT) {
+            EditorTestUtil.performTypingAction(myFixture.editor, '>')
+            EditorTestUtil.performTypingAction(myFixture.editor, '>')
+        }
         myFixture.checkResult("val a: List<Set<Int>><caret>")
     }
 
+    @Test
     fun testCharClosingQuote() {
         doTypeTest('\'', "val c = <caret>", "val c = ''")
     }
 
+    @Test
     fun testDontInsertExtraRBraceWithGTSymbolInTheMiddleOnTyping() {
         doTypeTest(
             ")",
@@ -1018,6 +1122,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testDontInsertExtraRBraceWithLTSymbolInTheMiddleOnTyping() {
         doTypeTest(
             ")",
@@ -1045,7 +1150,7 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
 
     private fun doTypeTest(text: String, beforeText: String, afterText: String, settingsModifier: ((CodeStyleSettings) -> Unit) = { }) {
         configureCodeStyleAndRun(
-            project,
+            myFixture.project,
             configurator = { settingsModifier(it) }) {
             myFixture.configureByText("a.kt", beforeText.trimMargin())
             for (ch in text) {
@@ -1067,14 +1172,14 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    private fun doLtGtTestNoAutoClose(initText: String) {
+    private suspend fun doLtGtTestNoAutoClose(initText: String) {
         doLtGtTest(initText, false)
     }
 
-    private fun doLtGtTest(initText: String, shouldCloseBeInsert: Boolean) {
+    private suspend fun doLtGtTest(initText: String, shouldCloseBeInsert: Boolean) {
         myFixture.configureByText("a.kt", initText)
 
-        EditorTestUtil.performTypingAction(editor, '<')
+        withContext(Dispatchers.EDT) { EditorTestUtil.performTypingAction(myFixture.editor, '<') }
         myFixture.checkResult(
             if (shouldCloseBeInsert) initText.replace("<caret>", "<<caret>>") else initText.replace(
                 "<caret>",
@@ -1082,15 +1187,19 @@ class K2TypeHandlerTest : KotlinLightCodeInsightFixtureTestCase() {
             )
         )
 
-        EditorTestUtil.performTypingAction(editor, EditorTestUtil.BACKSPACE_FAKE_CHAR)
+        withContext(Dispatchers.EDT) { EditorTestUtil.performTypingAction(myFixture.editor, EditorTestUtil.BACKSPACE_FAKE_CHAR) }
         myFixture.checkResult(initText)
     }
 
-    private fun doLtGtTest(initText: String) {
+    private suspend fun doLtGtTest(initText: String) {
         doLtGtTest(initText, true)
     }
 
     private val enableKotlinObsoleteCodeStyle: (CodeStyleSettings) -> Unit = {
         KotlinObsoleteStyleGuide.apply(it)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

@@ -2,29 +2,30 @@
 
 package org.jetbrains.kotlin.idea.fir.navigation
 
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.util.ThrowableRunnable
+import com.intellij.openapi.application.runReadAction
+import com.intellij.testFramework.fixtures.LightJavaProject
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.TestFixture
 import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
-import org.jetbrains.kotlin.idea.test.closeAndDeleteProject
-import org.jetbrains.kotlin.idea.test.runAll
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
+@TestApplication
 class NavigateToStdlibSourceRegressionTest : NavigateToLibraryRegressionTest() {
 
+    @Test
     fun testRefToAssertEquals() {
         val navigationElement = configureAndResolve("import kotlin.io.createTempDir; val x = <caret>createTempDir()")
-        assertEquals("Utils.kt", navigationElement.containingFile.name)
+        runReadAction {
+            assertEquals("Utils.kt", navigationElement.containingFile.name)
+        }
     }
 
-    override fun tearDown() {
-        runAll(
-            ThrowableRunnable { super.tearDown() },
-            ThrowableRunnable { closeAndDeleteProject() }
-        )
-    }
+    override fun projectFixture(): TestFixture<LightJavaProject> = stdlibSourcesProjectFixture
 
-    override fun getProjectDescriptor(): LightProjectDescriptor =
-        ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources()
+    companion object {
+        private val stdlibSourcesProjectFixture =
+            lightJavaProjectFixture(ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources())
+    }
 }

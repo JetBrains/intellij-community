@@ -3,12 +3,17 @@
 package org.jetbrains.kotlin.idea.fir.formatter
 
 import com.intellij.application.options.CodeStyle
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.psi.codeStyle.CodeStyleScheme
 import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager
 import com.intellij.psi.impl.source.codeStyle.json.CodeStyleSchemeJsonExporter
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jdom.Element
 import org.jetbrains.kotlin.idea.core.formatter.KotlinPackageEntry
 import org.jetbrains.kotlin.idea.formatter.KotlinObsoleteCodeStyle
@@ -20,36 +25,55 @@ import org.jetbrains.kotlin.idea.formatter.kotlinCommonSettings
 import org.jetbrains.kotlin.idea.formatter.kotlinCustomSettings
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
 
-class KotlinCodeStyleSettingsTest : LightPlatformTestCase() {
+@TestApplication
+class KotlinCodeStyleSettingsTest {
+    private val project get() = projectFixture.get()
 
-    
-
-    fun `test json export with official code style`() = doTestWithJson(KotlinStyleGuideCodeStyle.INSTANCE, "officialCodeStyle")
-    fun `test json export with obsolete code style`() = doTestWithJson(KotlinObsoleteCodeStyle.INSTANCE, "obsoleteCodeStyle")
+    @Test
+    fun `test json export with official code style`(): Unit = doTestWithJson(KotlinStyleGuideCodeStyle.INSTANCE, "officialCodeStyle")
+    @Test
+    fun `test json export with obsolete code style`(): Unit = doTestWithJson(KotlinObsoleteCodeStyle.INSTANCE, "obsoleteCodeStyle")
 
     // Default code style should be different to the obsolete one
-    fun `test compare code styles`() = compareCodeStyle { KotlinObsoleteStyleGuide.apply(it) }
-    fun `test compare different import`() = compareCodeStyle {
+    @Test
+    fun `test compare code styles`(): Unit = compareCodeStyle { KotlinObsoleteStyleGuide.apply(it) }
+    @Test
+    fun `test compare different import`(): Unit = compareCodeStyle {
         it.kotlinCustomSettings.PACKAGES_TO_USE_STAR_IMPORTS.addEntry(KotlinPackageEntry("not.my.package.name", true))
         it.kotlinCommonSettings.BRACE_STYLE = 10
     }
 
-    fun `test compare different layout`() = compareCodeStyle {
+    @Test
+    fun `test compare different layout`(): Unit = compareCodeStyle {
         it.kotlinCustomSettings.PACKAGES_IMPORT_LAYOUT.addEntry(KotlinPackageEntry("my.package.name", true))
         it.kotlinCommonSettings.BRACE_STYLE = 10
     }
 
-    fun `test write official code style scheme`() = doTestWithScheme(KotlinStyleGuideCodeStyle.INSTANCE, "officialCodeStyleScheme.xml")
-    fun `test write obsolete code style scheme`() = doTestWithScheme(KotlinObsoleteCodeStyle.INSTANCE, "obsoleteCodeStyleScheme.xml")
+    @Test
+    fun `test write official code style scheme`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTestWithScheme(KotlinStyleGuideCodeStyle.INSTANCE, "officialCodeStyleScheme.xml")
+    }
+    @Test
+    fun `test write obsolete code style scheme`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTestWithScheme(KotlinObsoleteCodeStyle.INSTANCE, "obsoleteCodeStyleScheme.xml")
+    }
 
-    fun `test read official code style scheme`() = testRead(KotlinStyleGuideCodeStyle.INSTANCE, "officialCodeStyleScheme.xml")
-    fun `test read obsolete code style scheme`() = testRead(KotlinObsoleteCodeStyle.INSTANCE, "obsoleteCodeStyleScheme.xml")
+    @Test
+    fun `test read official code style scheme`(): Unit = testRead(KotlinStyleGuideCodeStyle.INSTANCE, "officialCodeStyleScheme.xml")
+    @Test
+    fun `test read obsolete code style scheme`(): Unit = testRead(KotlinObsoleteCodeStyle.INSTANCE, "obsoleteCodeStyleScheme.xml")
     // New default when empty is the official code style
-    fun `test empty code style scheme`() = testRead(KotlinStyleGuideCodeStyle.INSTANCE, "emptyCodeStyleScheme.xml")
+    @Test
+    fun `test empty code style scheme`(): Unit = testRead(KotlinStyleGuideCodeStyle.INSTANCE, "emptyCodeStyleScheme.xml")
 
     private fun testRead(expected: KotlinPredefinedCodeStyle, fileName: String) {
 
@@ -67,9 +91,9 @@ class KotlinCodeStyleSettingsTest : LightPlatformTestCase() {
         }
     }
 
-    private fun doTestWithScheme(codeStyle: KotlinPredefinedCodeStyle, fileName: String) {
+    private suspend fun doTestWithScheme(codeStyle: KotlinPredefinedCodeStyle, fileName: String) {
         doWithTemporarySettings {
-            ProjectCodeStyleImporter.apply(project, codeStyle)
+            timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) { ProjectCodeStyleImporter.apply(project, codeStyle) }
             val optionElement = Element("code_scheme")
             optionElement.setAttribute("name", "Project")
             CodeStyle.getSettings(project).writeExternal(optionElement)
@@ -115,6 +139,9 @@ class KotlinCodeStyleSettingsTest : LightPlatformTestCase() {
         assertTrue(copyOfSettings.kotlinCustomSettings == copyOfSettings.kotlinCustomSettings)
     }
 
+    companion object {
+        private val projectFixture = projectFixture(openAfterCreation = true)
+    }
 }
 
 private fun doTestWithJson(codeStyle: KotlinPredefinedCodeStyle, fileName: String) {

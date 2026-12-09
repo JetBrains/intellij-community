@@ -2,26 +2,38 @@
 
 package org.jetbrains.kotlin.idea.fir.resolve
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.testFramework.IdeaTestUtil
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
+import org.jetbrains.kotlin.idea.test.addModuleDependency
 import org.jetbrains.kotlin.idea.test.allKotlinFiles
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.jetbrains.kotlin.idea.test.util.slashedPath
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class Java8MultiModuleHighlightingTest : AbstractMultiModuleTest() {
+@TestApplication
+class Java8MultiModuleHighlightingTest {
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, IDEA_TEST_DATA_DIR.resolve("multiModuleHighlighting").slashedPath)
 
-    override fun getTestDataDirectory() = IDEA_TEST_DATA_DIR.resolve("multiModuleHighlighting")
-
+    @Test
     fun testDifferentJdk() {
-        val module1 = module("jdk8") { IdeaTestUtil.getMockJdk18() }
-        val module2 = module("jdk6") { IdeaTestUtil.getMockJdk16() }
+        val module1 = fixture.module("jdk8") { IdeaTestUtil.getMockJdk18() }
+        val module2 = fixture.module("jdk6") { IdeaTestUtil.getMockJdk16() }
 
-        module1.addDependency(module2)
+        module1.addModuleDependency(module2)
 
-        checkFiles({ project.allKotlinFiles() }) {
-            checkHighlighting(myEditor, true, false)
+        val files = runReadAction { fixture.project.allKotlinFiles() }
+        for (file in files) {
+            fixture.configureByExistingFile(file.virtualFile!!)
+            fixture.doDoTest(true, false)
         }
+        assertTrue(files.isNotEmpty())
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }

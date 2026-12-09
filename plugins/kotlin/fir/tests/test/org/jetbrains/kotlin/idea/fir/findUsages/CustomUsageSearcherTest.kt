@@ -6,18 +6,23 @@ import com.intellij.find.findUsages.FindUsagesOptions
 import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiElement
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.usageView.UsageInfo
 import com.intellij.usages.Usage
 import com.intellij.usages.UsageInfo2UsageAdapter
 import com.intellij.util.Processor
 import org.jetbrains.kotlin.idea.KotlinFileType
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class CustomUsageSearcherTest : KotlinLightCodeInsightFixtureTestCaseBase() {
+@TestApplication
+class CustomUsageSearcherTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
+    @Test
     fun testAddCustomUsagesForKotlin() {
         val customUsageSearcher = object : CustomUsageSearcher() {
             override fun processElementUsages(element: PsiElement, processor: Processor<in Usage>, options: FindUsagesOptions) {
@@ -25,10 +30,14 @@ class CustomUsageSearcherTest : KotlinLightCodeInsightFixtureTestCaseBase() {
             }
         }
 
-        ExtensionTestUtil.maskExtensions(CustomUsageSearcher.EP_NAME, listOf<CustomUsageSearcher>(customUsageSearcher), testRootDisposable)
+        ExtensionTestUtil.maskExtensions(CustomUsageSearcher.EP_NAME, listOf<CustomUsageSearcher>(customUsageSearcher), myFixture.testRootDisposable)
         myFixture.configureByText(KotlinFileType.INSTANCE, """val <caret>selfUsed = 1""")
 
-        val usages = myFixture.getUsageViewTreeTextRepresentation(myFixture.elementAtCaret)
+        val usages = myFixture.getUsageViewTreeTextRepresentation(runReadAction { myFixture.elementAtCaret })
         assertTrue(usages.contains("val selfUsed"))
+    }
+
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST)
     }
 }

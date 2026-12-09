@@ -2,14 +2,26 @@
 
 package org.jetbrains.kotlin.idea.fir.editor
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.testFramework.EditorTestUtil
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 import java.awt.datatransfer.StringSelection
+import kotlin.time.Duration.Companion.minutes
 
-class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KDocCopyPastePreProcessorTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    fun testDefaultPaste() = doTypeTest(
+    @Test
+    fun testDefaultPaste(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             Hello
             World
@@ -26,8 +38,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testLeadingLineBreak() = doTypeTest(
+    @Test
+    fun testLeadingLineBreak(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         "\n * second line",
         """
             /**
@@ -45,8 +60,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteRightAfterAsterisks() = doTypeTest(
+    @Test
+    fun testPasteRightAfterAsterisks(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             Hello
             World
@@ -63,8 +81,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteNotAlignedText() = doTypeTest(
+    @Test
+    fun testPasteNotAlignedText(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             Hello
                  World
@@ -81,8 +102,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteFirstLineNotAlignedText() = doTypeTest(
+    @Test
+    fun testPasteFirstLineNotAlignedText(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
                   Hello
             World
@@ -99,8 +123,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteTextWithTrailingEmptyLines() = doTypeTest(
+    @Test
+    fun testPasteTextWithTrailingEmptyLines(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             Hello
             World
@@ -123,8 +150,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteTextWithLeadingEmptyLines() = doTypeTest(
+    @Test
+    fun testPasteTextWithLeadingEmptyLines(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             
             
@@ -145,8 +175,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteTextWithLeadingAndTrailingEmptyLines() = doTypeTest(
+    @Test
+    fun testPasteTextWithLeadingAndTrailingEmptyLines(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             
             
@@ -171,8 +204,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteTextWithLeadingAndTrailingEmptyLinesAndStar() = doTypeTest(
+    @Test
+    fun testPasteTextWithLeadingAndTrailingEmptyLinesAndStar(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             
             
@@ -197,8 +233,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteKotlinCode() = doTypeTest(
+    @Test
+    fun testPasteKotlinCode(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             fun main(args: Array<String>) {
                 println("Hello, world")
@@ -225,8 +264,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testPasteComplexMarkdownCode() = doTypeTest(
+    @Test
+    fun testPasteComplexMarkdownCode(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             # Heading
             
@@ -279,8 +321,11 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    fun testNonDocComment() = doTypeTest(
+    @Test
+    fun testNonDocComment(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTypeTest(
         """
             Hello
             World
@@ -297,11 +342,18 @@ class KDocCopyPastePreProcessorTest : KotlinLightCodeInsightFixtureTestCase() {
              */
         """.trimIndent()
     )
+    }
 
-    private fun doTypeTest(text: String, beforeText: String, afterText: String) {
+    private suspend fun doTypeTest(text: String, beforeText: String, afterText: String) {
         myFixture.configureByText("a.kt", beforeText.trimMargin())
-        CopyPasteManager.getInstance().setContents(StringSelection(text))
-        EditorTestUtil.performPaste(myFixture.editor)
+        withContext(Dispatchers.EDT) {
+            CopyPasteManager.getInstance().setContents(StringSelection(text))
+            EditorTestUtil.performPaste(myFixture.editor)
+        }
         myFixture.checkResult(afterText.trimMargin())
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

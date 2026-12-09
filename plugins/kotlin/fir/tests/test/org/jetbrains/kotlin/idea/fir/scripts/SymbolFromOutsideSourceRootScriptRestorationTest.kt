@@ -4,22 +4,32 @@ package org.jetbrains.kotlin.idea.fir.scripts
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.psi.PsiManager
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.name
 import org.jetbrains.kotlin.analysis.api.symbols.pointers.restoreSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
-class SymbolFromOutsideSourceRootScriptRestorationTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class SymbolFromOutsideSourceRootScriptRestorationTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    override fun runInDispatchThread(): Boolean = false
+    @TempDir
+    lateinit var tempDir: File
 
-    fun test() = runBlocking {
+    @Test
+    fun test(): Unit = runBlocking {
         val scriptFile = createScriptFileInTempDirectory()
 
         val ktFunction = readAction { scriptFile.findDescendantOfType<KtNamedFunction>() }
@@ -41,13 +51,17 @@ class SymbolFromOutsideSourceRootScriptRestorationTest : KotlinLightCodeInsightF
     }
 
     private suspend fun createScriptFileInTempDirectory(): KtFile {
-        val tmpFile = KotlinTestUtils.tmpDir("tmp").resolve("script.kts")
+        val tmpFile = tempDir.canonicalFile.resolve("script.kts")
             .apply {
                 createNewFile()
                 writeText("fun foo() = 42")
             }
         val virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(tmpFile.absolutePath)!!
-        val scriptFile = readAction { PsiManager.getInstance(project).findFile(virtualFile) as KtFile }
+        val scriptFile = readAction { PsiManager.getInstance(myFixture.project).findFile(virtualFile) as KtFile }
         return scriptFile
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

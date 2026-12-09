@@ -3,10 +3,18 @@ package org.jetbrains.kotlin.idea.fir.findUsages
 
 import com.intellij.codeInsight.highlighting.ReadWriteAccessDetector
 import com.intellij.codeInsight.highlighting.ReadWriteUtil
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.openapi.application.runReadAction
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class KotlinFindUsagesReadAccessTest: KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinFindUsagesReadAccessTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
+    @Test
     fun testKotlinReadWriteAccessFromJava() {
         myFixture.addFileToProject("Foo.kt", "class Foo { var p = 0 }")
         myFixture.configureByText("Bar.java", """class Bar {
@@ -17,6 +25,7 @@ class KotlinFindUsagesReadAccessTest: KotlinLightCodeInsightFixtureTestCase() {
         assertWriteAccess()
     }
 
+    @Test
     fun testJavaReadWriteAccessFromKotlin() {
         myFixture.addFileToProject("Foo.java", "class Foo { public Int p = 0; }")
         myFixture.configureByText("Bar.kt", """class Bar {
@@ -28,8 +37,15 @@ class KotlinFindUsagesReadAccessTest: KotlinLightCodeInsightFixtureTestCase() {
     }
 
     private fun assertWriteAccess() {
-        val primaryElement = myFixture.elementAtCaret
-        val element = myFixture.file.findElementAt(myFixture.caretOffset)!!.parent
-        assertEquals(ReadWriteAccessDetector.Access.Write, ReadWriteUtil.getReadWriteAccess(arrayOf(primaryElement), element))
+        val primaryElement = runReadAction { myFixture.elementAtCaret }
+        val access = runReadAction {
+            val element = myFixture.file.findElementAt(myFixture.caretOffset)!!.parent
+            ReadWriteUtil.getReadWriteAccess(arrayOf(primaryElement), element)
+        }
+        assertEquals(ReadWriteAccessDetector.Access.Write, access)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

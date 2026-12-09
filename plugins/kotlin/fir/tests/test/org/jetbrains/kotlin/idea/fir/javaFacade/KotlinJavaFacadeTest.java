@@ -2,6 +2,7 @@
 
 package org.jetbrains.kotlin.idea.fir.javaFacade;
 
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
@@ -13,13 +14,17 @@ import com.intellij.psi.PsiTypes;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.asJava.LightClassUtil;
 import org.jetbrains.kotlin.asJava.classes.KtLightClass;
 import org.jetbrains.kotlin.asJava.elements.KtLightMethod;
 import org.jetbrains.kotlin.idea.base.test.TestRoot;
 
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase;
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor;
 import org.jetbrains.kotlin.name.SpecialNames;
 import org.jetbrains.kotlin.psi.KtClass;
@@ -30,277 +35,349 @@ import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.test.TestMetadata;
-import org.junit.internal.runners.JUnit38ClassRunner;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import static org.jetbrains.kotlin.asJava.LightClassUtilsKt.toLightClass;
+import static org.jetbrains.kotlin.idea.test.KotlinCodeInsightFixturesKt.kotlinLightCodeInsightFixture;
+import static org.jetbrains.kotlin.idea.test.KotlinCodeInsightFixturesKt.kotlinProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestRoot("idea/tests")
 @TestMetadata("testData/javaFacade")
-@RunWith(JUnit38ClassRunner.class)
-public class KotlinJavaFacadeTest extends KotlinLightCodeInsightFixtureTestCase {
+@TestApplication
+public class KotlinJavaFacadeTest {
+    private static final LightProjectDescriptor DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance();
+    private static final TestFixture<LightJavaProject> projectFixture = kotlinProjectFixture(DESCRIPTOR);
+    private final TestFixture<LightJavaCodeInsightTestFixture> fixture = kotlinLightCodeInsightFixture(projectFixture, DESCRIPTOR, DESCRIPTOR, null);
 
-    @NotNull
-    @Override
-    protected LightProjectDescriptor getProjectDescriptor() {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance();
+    private String testName;
+
+    @BeforeEach
+    void setUp(TestInfo testInfo) {
+        testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().get().getName(), false);
     }
 
+    private String fileName() {
+        return testName + ".kt";
+    }
+
+    @Test
     public void testDoNotWrapFunFromLocalClass() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testObjectSubclassing() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testDoNotWrapFunInAnonymousObject() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapFunInClassWithoutBody() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testLocalClassSubclass() {
         doTestWrapClass();
     }
 
+    @Test
     public void testClassWithObjectLiteralInClassObjectField() {
         doTestWrapClass();
     }
 
+    @Test
     public void testClassWithObjectLiteralInConstructorProperty() {
         doTestWrapClass();
     }
 
+    @Test
     public void testClassWithObjectLiteralInFun() {
         doTestWrapClass();
     }
 
+    @Test
     public void testClassWithObjectLiteralInField() {
         doTestWrapClass();
     }
 
+    @Test
     public void testWrapFunInClassObject() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapTopLevelFun() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapFunWithDefaultParam() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapFunWithImplInInterface() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapFunWithoutImplInInterface() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapFunInObject() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapFunInObjectInObject() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testKt2764() {
         doTestWrapClass();
     }
 
+    @Test
     public void testEa37034() {
         doTestWrapClass();
     }
 
+    @Test
     public void testEa46019() {
         doTestWrapClass();
     }
 
+    @Test
     public void testEa68569() {
         doTestWrapClass();
     }
 
+    @Test
     public void testWrapTopLevelFunWithDefaultParams() {
         doTestWrapMethod(true);
     }
 
+    @Test
     public void testWrapValTopLevelProperty() {
         doTestWrapProperty(true, false);
     }
 
+    @Test
     public void testWrapVarPropertyInClass() {
         doTestWrapProperty(true, true);
     }
 
+    @Test
     public void testWrapVarPropertyWithAccessorsInInterface() {
         doTestWrapProperty(true, true);
     }
 
+    @Test
     public void testWrapVarTopLevelProperty() {
         doTestWrapProperty(true, true);
     }
 
+    @Test
     public void testWrapVarPropertyInLocalClass() {
         doTestWrapProperty(true, true);
     }
 
+    @Test
     public void testWrapVarTopLevelAccessor() {
         doTestWrapPropertyAccessor(true);
     }
 
+    @Test
     public void testWrapConstructorField() {
         doTestWrapParameter(true, true);
     }
 
+    @Test
     public void testWrapConstructorParameter() {
         doTestWrapParameter(false, false);
     }
 
+    @Test
     public void testWrapFunctionParameter() {
         doTestWrapParameter(false, false);
     }
 
+    @Test
     public void testInnerClass() throws Exception {
+        LightJavaCodeInsightTestFixture myFixture = fixture.get();
         myFixture.configureByFile(fileName());
 
-        JavaPsiFacade facade = myFixture.getJavaFacade();
-        PsiClass mirrorClass = facade.findClass("foo.Outer.Inner", GlobalSearchScope.allScope(getProject()));
+        ReadAction.run(() -> {
+            JavaPsiFacade facade = myFixture.getJavaFacade();
+            PsiClass mirrorClass = facade.findClass("foo.Outer.Inner", GlobalSearchScope.allScope(myFixture.getProject()));
 
-        assertNotNull(mirrorClass);
-        PsiMethod[] fun = mirrorClass.findMethodsByName("innerFun", false);
+            assertNotNull(mirrorClass);
+            PsiMethod[] fun = mirrorClass.findMethodsByName("innerFun", false);
 
-        assertEquals(fun[0].getReturnType(), PsiTypes.voidType());
+            assertEquals(fun[0].getReturnType(), PsiTypes.voidType());
+        });
     }
 
+    @Test
     public void testClassObject() throws Exception {
+        LightJavaCodeInsightTestFixture myFixture = fixture.get();
         myFixture.configureByFile(fileName());
 
-        JavaPsiFacade facade = myFixture.getJavaFacade();
-        PsiClass theClass = facade.findClass("foo.TheClass", GlobalSearchScope.allScope(getProject()));
+        ReadAction.run(() -> {
+            JavaPsiFacade facade = myFixture.getJavaFacade();
+            PsiClass theClass = facade.findClass("foo.TheClass", GlobalSearchScope.allScope(myFixture.getProject()));
 
-        assertNotNull(theClass);
+            assertNotNull(theClass);
 
-        PsiField classobjField = theClass.findFieldByName("$classobj", false);
-        assertNull(classobjField);
+            PsiField classobjField = theClass.findFieldByName("$classobj", false);
+            assertNull(classobjField);
 
-        String defaultCompanionObjectName = SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT.asString();
-        PsiClass classObjectClass = theClass.findInnerClassByName(defaultCompanionObjectName, false);
-        assertNotNull(classObjectClass);
-        assertEquals("foo.TheClass." + defaultCompanionObjectName, classObjectClass.getQualifiedName());
-        assertTrue(classObjectClass.hasModifierProperty(PsiModifier.STATIC));
+            String defaultCompanionObjectName = SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT.asString();
+            PsiClass classObjectClass = theClass.findInnerClassByName(defaultCompanionObjectName, false);
+            assertNotNull(classObjectClass);
+            assertEquals("foo.TheClass." + defaultCompanionObjectName, classObjectClass.getQualifiedName());
+            assertTrue(classObjectClass.hasModifierProperty(PsiModifier.STATIC));
 
-        PsiField instance = theClass.findFieldByName(defaultCompanionObjectName, false);
-        assertNotNull(instance);
-        assertEquals("foo.TheClass." + defaultCompanionObjectName, instance.getType().getCanonicalText());
-        assertTrue(instance.hasModifierProperty(PsiModifier.PUBLIC));
-        assertTrue(instance.hasModifierProperty(PsiModifier.STATIC));
-        assertTrue(instance.hasModifierProperty(PsiModifier.FINAL));
+            PsiField instance = theClass.findFieldByName(defaultCompanionObjectName, false);
+            assertNotNull(instance);
+            assertEquals("foo.TheClass." + defaultCompanionObjectName, instance.getType().getCanonicalText());
+            assertTrue(instance.hasModifierProperty(PsiModifier.PUBLIC));
+            assertTrue(instance.hasModifierProperty(PsiModifier.STATIC));
+            assertTrue(instance.hasModifierProperty(PsiModifier.FINAL));
 
-        PsiMethod[] methods = classObjectClass.findMethodsByName("getOut", false);
+            PsiMethod[] methods = classObjectClass.findMethodsByName("getOut", false);
 
-        assertEquals("java.io.PrintStream", methods[0].getReturnType().getCanonicalText());
+            assertEquals("java.io.PrintStream", methods[0].getReturnType().getCanonicalText());
+        });
     }
 
+    @Test
     public void testLightClassIsNotCreatedForBuiltins() throws Exception {
+        LightJavaCodeInsightTestFixture myFixture = fixture.get();
         myFixture.configureByFile(fileName());
 
-        PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
-        assert reference != null;
-        PsiElement element = reference.resolve();
-        assertInstanceOf(element, KtClass.class);
-        KtClass aClass = (KtClass) element;
+        ReadAction.run(() -> {
+            PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+            assert reference != null;
+            PsiElement element = reference.resolve();
+            assertInstanceOf(KtClass.class, element);
+            KtClass aClass = (KtClass) element;
 
-        PsiClass createdByWrapDelegate = toLightClass(aClass);
-        assertNull(createdByWrapDelegate);
+            PsiClass createdByWrapDelegate = toLightClass(aClass);
+            assertNull(createdByWrapDelegate);
+        });
     }
 
     private void doTestWrapMethod(boolean shouldBeWrapped) {
         KtNamedFunction ktNamedFunction = getPreparedElement(KtNamedFunction.class);
 
-        // Should not fail!
-        PsiMethod psiMethod = LightClassUtil.INSTANCE.getLightClassMethod(ktNamedFunction);
+        ReadAction.run(() -> {
+            // Should not fail!
+            PsiMethod psiMethod = LightClassUtil.INSTANCE.getLightClassMethod(ktNamedFunction);
 
-        checkDeclarationMethodWrapped(shouldBeWrapped, ktNamedFunction, psiMethod);
+            checkDeclarationMethodWrapped(shouldBeWrapped, ktNamedFunction, psiMethod);
+        });
     }
 
     private void doTestWrapParameter(boolean shouldWrapGetter, boolean shouldWrapSetter) {
         KtParameter ktParameter = getPreparedElement(KtParameter.class);
 
-        // Should not fail!
-        LightClassUtil.PropertyAccessorsPsiMethods propertyAccessors = LightClassUtil.INSTANCE.getLightClassPropertyMethods(ktParameter);
+        ReadAction.run(() -> {
+            // Should not fail!
+            LightClassUtil.PropertyAccessorsPsiMethods propertyAccessors = LightClassUtil.INSTANCE.getLightClassPropertyMethods(ktParameter);
 
-        checkDeclarationMethodWrapped(shouldWrapGetter, ktParameter, propertyAccessors.getGetter());
-        checkDeclarationMethodWrapped(shouldWrapSetter, ktParameter, propertyAccessors.getSetter());
+            checkDeclarationMethodWrapped(shouldWrapGetter, ktParameter, propertyAccessors.getGetter());
+            checkDeclarationMethodWrapped(shouldWrapSetter, ktParameter, propertyAccessors.getSetter());
+        });
     }
 
     private void doTestWrapProperty(boolean shouldWrapGetter, boolean shouldWrapSetter) {
         KtProperty ktProperty = getPreparedElement(KtProperty.class);
 
-        // Should not fail!
-        LightClassUtil.PropertyAccessorsPsiMethods propertyAccessors = LightClassUtil.INSTANCE.getLightClassPropertyMethods(ktProperty);
+        ReadAction.run(() -> {
+            // Should not fail!
+            LightClassUtil.PropertyAccessorsPsiMethods propertyAccessors = LightClassUtil.INSTANCE.getLightClassPropertyMethods(ktProperty);
 
-        checkDeclarationMethodWrapped(shouldWrapGetter, ktProperty, propertyAccessors.getGetter());
-        checkDeclarationMethodWrapped(shouldWrapSetter, ktProperty, propertyAccessors.getSetter());
+            checkDeclarationMethodWrapped(shouldWrapGetter, ktProperty, propertyAccessors.getGetter());
+            checkDeclarationMethodWrapped(shouldWrapSetter, ktProperty, propertyAccessors.getSetter());
+        });
     }
 
     private void doTestWrapPropertyAccessor(boolean shouldWrapAccessor) {
         KtPropertyAccessor ktPropertyAccessor = getPreparedElement(KtPropertyAccessor.class);
 
-        // Should not fail!
-        PsiMethod propertyAccessors = LightClassUtil.INSTANCE.getLightClassAccessorMethod(ktPropertyAccessor);
-        checkDeclarationMethodWrapped(shouldWrapAccessor,
-                                      PsiTreeUtil.getParentOfType(ktPropertyAccessor, KtProperty.class),
-                                      propertyAccessors);
+        ReadAction.run(() -> {
+            // Should not fail!
+            PsiMethod propertyAccessors = LightClassUtil.INSTANCE.getLightClassAccessorMethod(ktPropertyAccessor);
+            checkDeclarationMethodWrapped(shouldWrapAccessor,
+                                          PsiTreeUtil.getParentOfType(ktPropertyAccessor, KtProperty.class),
+                                          propertyAccessors);
+        });
     }
 
     @NotNull
     private <T extends KtElement> T getPreparedElement(Class<T> elementClass) {
+        LightJavaCodeInsightTestFixture myFixture = fixture.get();
         myFixture.configureByFile(fileName());
 
-        int offset = myFixture.getEditor().getCaretModel().getOffset();
-        PsiElement elementAt = myFixture.getFile().findElementAt(offset);
+        return ReadAction.compute(() -> {
+            int offset = myFixture.getEditor().getCaretModel().getOffset();
+            PsiElement elementAt = myFixture.getFile().findElementAt(offset);
 
-        assertNotNull("Caret should be set for tested file", elementAt);
+            assertNotNull(elementAt, "Caret should be set for tested file");
 
-        T caretElement = PsiTreeUtil.getParentOfType(elementAt, elementClass);
-        assertNotNull(
-                String.format("Caret should be placed to element of type: %s, but was at element '%s' of type %s",
-                              elementClass, elementAt, elementAt.getClass()),
-                caretElement);
+            T caretElement = PsiTreeUtil.getParentOfType(elementAt, elementClass);
+            assertNotNull(
+                    caretElement,
+                    String.format("Caret should be placed to element of type: %s, but was at element '%s' of type %s",
+                                  elementClass, elementAt, elementAt.getClass()));
 
-        return caretElement;
+            return caretElement;
+        });
     }
 
     private static void checkDeclarationMethodWrapped(boolean shouldBeWrapped, KtDeclaration declaration, PsiMethod psiMethod) {
         if (shouldBeWrapped) {
-            assertNotNull(String.format("Failed to wrap declaration '%s' to method", declaration.getText()), psiMethod);
-            assertInstanceOf(psiMethod, KtLightMethod.class);
-            assertEquals("Invalid original element for generated method", ((KtLightMethod) psiMethod).getKotlinOrigin(), declaration);
+            assertNotNull(psiMethod, String.format("Failed to wrap declaration '%s' to method", declaration.getText()));
+            assertInstanceOf(KtLightMethod.class, psiMethod);
+            assertEquals(((KtLightMethod) psiMethod).getKotlinOrigin(), declaration, "Invalid original element for generated method");
         } else {
-            assertNull("There should be no wrapper for given method", psiMethod);
+            assertNull(psiMethod, "There should be no wrapper for given method");
         }
     }
 
     private void doTestWrapClass() {
+        LightJavaCodeInsightTestFixture myFixture = fixture.get();
         myFixture.configureByFile(fileName());
 
-        int offset = myFixture.getEditor().getCaretModel().getOffset();
-        PsiElement elementAt = myFixture.getFile().findElementAt(offset);
+        ReadAction.run(() -> {
+            int offset = myFixture.getEditor().getCaretModel().getOffset();
+            PsiElement elementAt = myFixture.getFile().findElementAt(offset);
 
-        assertNotNull("Caret should be set for tested file", elementAt);
+            assertNotNull(elementAt, "Caret should be set for tested file");
 
-        KtClass ktClass = PsiTreeUtil.getParentOfType(elementAt, KtClass.class);
-        assertNotNull("Caret should be placed to class definition", ktClass);
+            KtClass ktClass = PsiTreeUtil.getParentOfType(elementAt, KtClass.class);
+            assertNotNull(ktClass, "Caret should be placed to class definition");
 
-        // Should not fail!
-        KtLightClass lightClass = toLightClass(ktClass);
+            // Should not fail!
+            KtLightClass lightClass = toLightClass(ktClass);
 
-        assertNotNull(String.format("Failed to wrap ktClass '%s' to class", ktClass.getText()), lightClass);
+            assertNotNull(lightClass, String.format("Failed to wrap ktClass '%s' to class", ktClass.getText()));
+        });
     }
 }

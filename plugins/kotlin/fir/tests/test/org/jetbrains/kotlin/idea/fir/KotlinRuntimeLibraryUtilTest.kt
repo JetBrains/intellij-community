@@ -3,11 +3,13 @@
 package org.jetbrains.kotlin.idea.fir
 
 import com.intellij.util.text.VersionComparatorUtil
-import junit.framework.TestCase
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class KotlinRuntimeLibraryUtilTest : TestCase() {
+class KotlinRuntimeLibraryUtilTest {
 
+    @Test
     fun testOutdatedRuntime() {
         outdated("1.0.0-beta1-001", "0.12.15")
         outdated("1.0.0-beta1-001", "0.152.16")
@@ -37,16 +39,16 @@ class KotlinRuntimeLibraryUtilTest : TestCase() {
     }
 
     private fun outdated(bundledRuntime: String, library: String) {
-        Assert.assertTrue(
-            "Should be outdated: bundled=$bundledRuntime, library=$library",
-            isRuntimeOutdated(library, bundledRuntime)
+        assertTrue(
+            isRuntimeOutdated(library, bundledRuntime),
+            "Should be outdated: bundled=$bundledRuntime, library=$library"
         )
     }
 
     private fun notOutdated(bundledRuntime: String, library: String) {
-        Assert.assertFalse(
-            "Should NOT be outdated: bundled=$bundledRuntime, library=$library",
-            isRuntimeOutdated(library, bundledRuntime)
+        assertFalse(
+            isRuntimeOutdated(library, bundledRuntime),
+            "Should NOT be outdated: bundled=$bundledRuntime, library=$library"
         )
     }
 }

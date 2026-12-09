@@ -3,22 +3,43 @@
 package org.jetbrains.kotlin.idea.fir.quickfix
 
 import com.intellij.codeInsight.daemon.QuickFixBundle
-import org.jetbrains.kotlin.idea.test.KotlinLightJava9ModulesCodeInsightFixtureTestCase
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.roots.ModuleRootManager
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.EditorTestUtil
+import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import org.assertj.core.api.Assertions.assertThat
+import org.intellij.lang.annotations.Language
+import org.jetbrains.kotlin.idea.test.KotlinMultiModuleJava9ProjectDescriptor
+import org.jetbrains.kotlin.idea.test.KotlinMultiModuleJava9ProjectDescriptor.ModuleDescriptor
 import org.jetbrains.kotlin.idea.test.KotlinMultiModuleJava9ProjectDescriptor.ModuleDescriptor.M2
 import org.jetbrains.kotlin.idea.test.KotlinMultiModuleJava9ProjectDescriptor.ModuleDescriptor.M3
 import org.jetbrains.kotlin.idea.test.KotlinMultiModuleJava9ProjectDescriptor.ModuleDescriptor.MAIN
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class KotlinAddRequiredModuleTest : KotlinLightJava9ModulesCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinAddRequiredModuleTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinMultiModuleJava9ProjectDescriptor)
 
     private val messageM2 = QuickFixBundle.message("module.info.add.requires.name", "M_TWO")
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUp() {
         moduleInfo("module M_TWO { exports pkgA; }", M2)
         addJavaFile("pkgA/A.java", "package pkgA; public class A {}", M2)
+    }
+
+    @AfterEach
+    fun tearDown() {
+        WriteCommandAction.runWriteCommandAction(myFixture.project) {
+            KotlinMultiModuleJava9ProjectDescriptor.deleteTestFiles(mainSourceRoot())
+        }
     }
 
     // IGNORE_K2 KTIJ-38114
@@ -47,6 +68,7 @@ class KotlinAddRequiredModuleTest : KotlinLightJava9ModulesCodeInsightFixtureTes
         )
     }
 
+    @Test
     fun testNoIdeaModuleDependency() {
         moduleInfo("module M_THREE {}", M3)
         val editedFile = addKotlinFile(
@@ -61,7 +83,7 @@ class KotlinAddRequiredModuleTest : KotlinLightJava9ModulesCodeInsightFixtureTes
         myFixture.configureFromExistingVirtualFile(editedFile)
 
         val actions = myFixture.filterAvailableIntentions(messageM2)
-        assertEmpty(actions)
+        assertThat(actions).isEmpty()
     }
 
     // IGNORE_K2 KTIJ-38114
@@ -99,4 +121,32 @@ class KotlinAddRequiredModuleTest : KotlinLightJava9ModulesCodeInsightFixtureTes
         assertNotNull(action)
         myFixture.launchAction(action)
     }
+
+    private fun mainSourceRoot(): VirtualFile = ModuleRootManager.getInstance(myFixture.module).getSourceRoots(false).single()
+
+    private fun addFile(path: String, text: String, module: ModuleDescriptor = MAIN): VirtualFile =
+        VfsTestUtil.createFile(KotlinMultiModuleJava9ProjectDescriptor.sourceRoot(module, mainSourceRoot()), path, text)
+
+    private fun addKotlinFile(path: String, @Language("kotlin") text: String, module: ModuleDescriptor = MAIN): VirtualFile =
+        addFile(path, text.toTestData(), module)
+
+    private fun addJavaFile(path: String, @Language("java") text: String, module: ModuleDescriptor = MAIN): VirtualFile =
+        addFile(path, text.toTestData(), module)
+
+    private fun moduleInfo(@Language("JAVA") text: String, module: ModuleDescriptor = MAIN): VirtualFile =
+        addFile("module-info.java", text.toTestData(), module)
+
+    private fun checkModuleInfo(@Language("JAVA") text: String) = myFixture.checkResult("module-info.java", text.toTestData(), false)
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinMultiModuleJava9ProjectDescriptor)
+    }
 }
+
+private const val IDENTIFIER_CARET = "CARET"
+private const val COMMENT_CARET_CHAR = "/*|*/"
+private const val COMMENT_CARET = "/*CARET*/"
+private val ADDITIONAL_CARET_MARKERS = arrayOf(IDENTIFIER_CARET, COMMENT_CARET_CHAR, COMMENT_CARET)
+
+private fun String.toTestData(): String =
+    ADDITIONAL_CARET_MARKERS.fold(trimIndent()) { result, marker -> result.replace(marker, EditorTestUtil.CARET_TAG, ignoreCase = true) }

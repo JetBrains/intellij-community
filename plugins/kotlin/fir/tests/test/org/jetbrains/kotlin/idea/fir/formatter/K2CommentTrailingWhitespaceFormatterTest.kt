@@ -1,23 +1,33 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.formatter
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.psi.codeStyle.CodeStyleManager
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.configureCodeStyleAndRun
 import org.jetbrains.kotlin.idea.formatter.kotlinCustomSettings
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Tests for stripping trailing whitespaces in KDoc comments, and for leaving every other kind of
  * comment untouched.
  * This is intentionally not using testdata because trailing whitespaces are stripped when comparing the files.
  */
-@RunWith(JUnit38ClassRunner::class)
-class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class K2CommentTrailingWhitespaceFormatterTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    fun testTrailingWhitespaceRemovedOnEveryKDocLine() {
+    @Test
+    fun testTrailingWhitespaceRemovedOnEveryKDocLine(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val before =
             "/**\n" +
             " * Summary line.   \n" +
@@ -43,7 +53,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(before, expected)
     }
 
-    fun testTrailingWhitespaceIsKeptWhenKDocFormattingIsDisabled() {
+    @Test
+    fun testTrailingWhitespaceIsKeptWhenKDocFormattingIsDisabled(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "/**\n" +
             " * Summary line.   \n" +
@@ -53,14 +64,15 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
             "fun foo(value: Int): Int = value"
 
         configureCodeStyleAndRun(
-            project,
+            myFixture.project,
             configurator = { it.kotlinCustomSettings.ENABLE_KDOC_FORMATTING = false },
         ) {
-            doReformatTest(text, text)
+            timeoutRunBlocking(timeout = 1.minutes) { doReformatTest(text, text) }
         }
     }
 
-    fun testTrailingWhitespaceAfterMarkdownLinks() {
+    @Test
+    fun testTrailingWhitespaceAfterMarkdownLinks(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val before =
             "/**\n" +
             " * See [Foo]  \n" +
@@ -82,7 +94,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(before, expected)
     }
 
-    fun testTrailingWhitespaceInBlockTagsWithLinks() {
+    @Test
+    fun testTrailingWhitespaceInBlockTagsWithLinks(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val before =
             "/**\n" +
             " * Summary \n" +
@@ -108,7 +121,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(before, expected)
     }
 
-    fun testTrailingWhitespaceInIndentedCodeBlock() {
+    @Test
+    fun testTrailingWhitespaceInIndentedCodeBlock(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val before =
             "/**\n" +
             " * Example:\n" +
@@ -130,7 +144,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(before, expected)
     }
 
-    fun testTrailingWhitespaceInFencedCodeBlock() {
+    @Test
+    fun testTrailingWhitespaceInFencedCodeBlock(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val before =
             "/**\n" +
             " * ```  \n" +
@@ -150,7 +165,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(before, expected)
     }
 
-    fun testInteriorWhitespaceAndOpeningLinePreserved() {
+    @Test
+    fun testInteriorWhitespaceAndOpeningLinePreserved(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val before =
             "/**  \n" +
             " * a  b  \n" +
@@ -168,7 +184,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(before, expected)
     }
 
-    fun testCleanKDocWithLinksIsUnchanged() {
+    @Test
+    fun testCleanKDocWithLinksIsUnchanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "/**\n" +
             " * Summary with [Foo].\n" +
@@ -181,7 +198,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    fun testSingleLineKDocWithLinkIsUnchanged() {
+    @Test
+    fun testSingleLineKDocWithLinkIsUnchanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "/** [Foo] */\n" +
             "fun foo() {}"
@@ -189,7 +207,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    fun testMultilineBlockCommentIsNotChanged() {
+    @Test
+    fun testMultilineBlockCommentIsNotChanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "/*\n" +
             " * Block comment summary  \n" +
@@ -202,7 +221,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    fun testMultilineBlockCommentWithoutAsterisksIsNotChanged() {
+    @Test
+    fun testMultilineBlockCommentWithoutAsterisksIsNotChanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "/*\n" +
             "   first  \n" +
@@ -213,7 +233,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    fun testSingleLineLineCommentIsNotChanged() {
+    @Test
+    fun testSingleLineLineCommentIsNotChanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // A trailing whitespace in a single-line `//` comment is part of the comment token and must be left as-is.
         val text =
             "// a single-line comment  \n" +
@@ -222,7 +243,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    fun testConsecutiveSingleLineCommentsAreNotChanged() {
+    @Test
+    fun testConsecutiveSingleLineCommentsAreNotChanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "// first line  \n" +
             "// second line  \n" +
@@ -231,7 +253,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    fun testSingleLineBlockCommentIsNotChanged() {
+    @Test
+    fun testSingleLineBlockCommentIsNotChanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "/* a single-line block comment */\n" +
             "fun foo() {}"
@@ -239,7 +262,8 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    fun testBlockCommentInsideFunctionBodyIsNotChanged() {
+    @Test
+    fun testBlockCommentInsideFunctionBodyIsNotChanged(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val text =
             "fun foo() {\n" +
             "    /*\n" +
@@ -252,12 +276,19 @@ class K2CommentTrailingWhitespaceFormatterTest : KotlinLightCodeInsightFixtureTe
         doReformatTest(text, text)
     }
 
-    private fun doReformatTest(before: String, expected: String) {
+    private suspend fun doReformatTest(before: String, expected: String) {
         val file = myFixture.configureByText("A.kt", before)
-        project.executeWriteCommand("Reformat") {
-            CodeStyleManager.getInstance(project).reformat(file)
+        val project = myFixture.project
+        withContext(Dispatchers.EDT) {
+            project.executeWriteCommand("Reformat") {
+                CodeStyleManager.getInstance(project).reformat(file)
+            }
         }
 
-        assertEquals(expected, file.text)
+        assertEquals(expected, readAction { file.text })
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

@@ -4,22 +4,21 @@ package org.jetbrains.kotlin.idea.fir.completion.commands
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo
 import com.intellij.codeInsight.lookup.LookupElementCustomPreviewHolder
 import com.intellij.modcommand.ActionContext
-import com.intellij.openapi.util.registry.Registry
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.scripting.definitions.runReadAction
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class K2CommandCompletionBackgroundTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+@RegistryKey(key = "ide.completion.command.enabled", value = "false")
+@RegistryKey(key = "ide.completion.command.force.enabled", value = "true")
+class K2CommandCompletionBackgroundTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    override fun setUp() {
-        super.setUp()
-        Registry.get("ide.completion.command.enabled").setValue(false, getTestRootDisposable())
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
-    }
-
-    override fun runInDispatchThread(): Boolean {
-        return false
-    }
-
+    @Test
     fun testSurroundWithTryCatchPreview() {
         myFixture.configureByText(
             "x.kt", """
@@ -49,6 +48,7 @@ class K2CommandCompletionBackgroundTest : KotlinLightCodeInsightFixtureTestCase(
         }
     }
 
+    @Test
     fun testOneLinePreview() {
         myFixture.configureByText(
             "A.kt", """
@@ -75,5 +75,9 @@ class K2CommandCompletionBackgroundTest : KotlinLightCodeInsightFixtureTestCase(
                     fun l(s: ()->Unit) {}
                 }""".trimIndent(), preview?.modifiedText())
         }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

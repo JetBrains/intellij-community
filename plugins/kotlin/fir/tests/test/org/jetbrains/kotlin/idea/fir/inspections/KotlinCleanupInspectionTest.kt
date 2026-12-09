@@ -4,46 +4,54 @@ package org.jetbrains.kotlin.idea.fir.inspections
 import com.intellij.analysis.AnalysisScope
 import com.intellij.codeInspection.InspectionManager
 import com.intellij.codeInspection.ex.GlobalInspectionContextBase
+import com.intellij.openapi.application.EDT
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
-import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.TestRoot
-import org.jetbrains.kotlin.idea.codeInsight.inspections.SortModifiersInspection
 import org.jetbrains.kotlin.idea.codeInsight.inspections.KotlinCleanupInspection
+import org.jetbrains.kotlin.idea.codeInsight.inspections.SortModifiersInspection
 import org.jetbrains.kotlin.idea.codeInsight.inspections.diagnosticBased.RedundantModalityModifierInspection
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
 @TestRoot("idea/tests")
 @TestMetadata("testData/inspections/cleanup")
-@RunWith(JUnit38ClassRunner::class)
-class KotlinCleanupInspectionTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinCleanupInspectionTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = descriptor)
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-
-    private fun doTest(dir: String, result: String, vararg files: String) {
+    private suspend fun doTest(dir: String, result: String, vararg files: String) {
         myFixture.enableInspections(KotlinCleanupInspection::class.java)
         myFixture.enableInspections(SortModifiersInspection::class.java)
         myFixture.enableInspections(RedundantModalityModifierInspection::class.java)
         myFixture.configureByFiles(*files.map { "$dir/$it" }.toTypedArray())
 
-        val project = myFixture.project
-        val managerEx = InspectionManager.getInstance(project)
-        val globalContext = managerEx.createNewGlobalContext() as GlobalInspectionContextBase
-        val analysisScope = AnalysisScope(myFixture.file)
-        val profile = InspectionProjectProfileManager.getInstance(project).currentProfile
-        globalContext.codeCleanup(analysisScope, profile, "Cleanup", null, true)
+        withContext(Dispatchers.EDT) {
+            val project = myFixture.project
+            val managerEx = InspectionManager.getInstance(project)
+            val globalContext = managerEx.createNewGlobalContext() as GlobalInspectionContextBase
+            val analysisScope = AnalysisScope(myFixture.file)
+            val profile = InspectionProjectProfileManager.getInstance(project).currentProfile
+            globalContext.codeCleanup(analysisScope, profile, "Cleanup", null, true)
+        }
 
         myFixture.checkResultByFile("$dir/$result")
     }
 
-    fun testBasic() {
+    @Test
+    fun testBasic(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest("basic", "basic.kt.after.k2", "basic.kt", "JavaAnn.java", "deprecatedSymbols.kt")
     }
 
-    fun testExpressionWithMultipleDeprecatedCalls() {
+    @Test
+    fun testExpressionWithMultipleDeprecatedCalls(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             "expressionWithMultipleDeprecatedCalls",
             "expressionWithMultipleDeprecatedCalls.kt.after",
@@ -51,12 +59,18 @@ class KotlinCleanupInspectionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testFileWithAnnotationToSuppressDeprecation() {
+    @Test
+    fun testFileWithAnnotationToSuppressDeprecation(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             "fileWithAnnotationToSuppressDeprecation",
             "fileWithAnnotationToSuppressDeprecation.kt.after",
             "fileWithAnnotationToSuppressDeprecation.kt",
             "deprecatedSymbols.kt"
         )
+    }
+
+    companion object {
+        private val descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(descriptor)
     }
 }

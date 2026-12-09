@@ -3,22 +3,35 @@ package org.jetbrains.kotlin.idea.fir.actions
 
 import com.intellij.ide.actions.CopyReferenceAction
 import com.intellij.ide.actions.QualifiedNameProviderUtil
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiElement
-import com.intellij.testFramework.LightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtVisitorVoid
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class QualifiedNamesTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class QualifiedNamesTest {
 
     // a test name ending with "Runtime" gets the stdlib (so `@JvmField` resolves); others keep the default descriptor
-    override fun getProjectDescriptor(): LightProjectDescriptor = getProjectDescriptorFromTestName()
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptorForMainFile = { mainFile ->
+        val testName = mainFile.nameWithoutExtension.lowercase()
+        when {
+            testName.endsWith("runtime") -> KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+            testName.endsWith("stdlib") -> ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources()
+            else -> KotlinLightProjectDescriptor.INSTANCE
+        }
+    })
 
+    @Test
     fun testClassRef() {
         myFixture.configureByText(
             "class.kt",
@@ -52,6 +65,7 @@ class QualifiedNamesTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testOnClassRef() {
         val file = myFixture.configureByText(
             "Klass.kt",
@@ -63,10 +77,14 @@ class QualifiedNamesTest : KotlinLightCodeInsightFixtureTestCase() {
                 fun m() = Kla<caret>ss()
             """.trimIndent()
         )
-        val element = file.findElementAt(myFixture.caretOffset)?.parent ?: error("Cannot find reference at caret")
-        assertEquals("foo.bar.Klass", QualifiedNameProviderUtil.getQualifiedName(element))
+        val qualifiedName = runReadAction {
+            val element = file.findElementAt(myFixture.caretOffset)?.parent ?: error("Cannot find reference at caret")
+            QualifiedNameProviderUtil.getQualifiedName(element)
+        }
+        assertEquals("foo.bar.Klass", qualifiedName)
     }
 
+    @Test
     fun testFunRef() {
         myFixture.configureByText(
             "fun.kt",
@@ -97,6 +115,7 @@ class QualifiedNamesTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testValueClassParameter() {
         myFixture.configureByText(
             "valueClass.kt",
@@ -159,6 +178,7 @@ class QualifiedNamesTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testConstructorPropertiesAndTypeAliasWithRuntime() {
         myFixture.configureByText(
             "ctor.kt",
@@ -200,16 +220,22 @@ class QualifiedNamesTest : KotlinLightCodeInsightFixtureTestCase() {
 
     private fun getQualifiedNamesForDeclarations(filter: (KtNamedDeclaration) -> Boolean = { true }): List<String?> {
         val result = ArrayList<String?>()
-        file.accept(object : KtVisitorVoid() {
-            override fun visitElement(element: PsiElement) {
-                element.acceptChildren(this)
-            }
+        runReadAction {
+            myFixture.file.accept(object : KtVisitorVoid() {
+                override fun visitElement(element: PsiElement) {
+                    element.acceptChildren(this)
+                }
 
-            override fun visitNamedDeclaration(declaration: KtNamedDeclaration) {
-                if (filter(declaration)) result.add(CopyReferenceAction.elementToFqn(declaration))
-                super.visitNamedDeclaration(declaration)
-            }
-        })
+                override fun visitNamedDeclaration(declaration: KtNamedDeclaration) {
+                    if (filter(declaration)) result.add(CopyReferenceAction.elementToFqn(declaration))
+                    super.visitNamedDeclaration(declaration)
+                }
+            })
+        }
         return result
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

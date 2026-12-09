@@ -2,16 +2,22 @@
 package org.jetbrains.kotlin.idea.fir.injection
 
 import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.annotations.NonNls
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
 /**
  * @author Bas Leijdekkers
  */
-class KotlinRegExpHighlightingTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinRegExpHighlightingTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = descriptor)
 
-    fun testUnescapedDollarSign() = doTest("\\\\\$<error descr=\"[UNRESOLVED_REFERENCE]\">A</error>")
+    @Test
+    fun testUnescapedDollarSign(): Unit = doTest("\\\\\$<error descr=\"[UNRESOLVED_REFERENCE]\">A</error>")
 
     private fun doTest(@NonNls code: String) {
         // we need this allow call here because KotlinLanguageInjectionContributor does some resolve that loads the AST
@@ -22,7 +28,9 @@ class KotlinRegExpHighlightingTest : KotlinLightCodeInsightFixtureTestCase() {
         myFixture.testHighlighting()
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    companion object {
+        private val descriptor: LightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+
+        private val projectFixture = kotlinProjectFixture(descriptor)
     }
 }

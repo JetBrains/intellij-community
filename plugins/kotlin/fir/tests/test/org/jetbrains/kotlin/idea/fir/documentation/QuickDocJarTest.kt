@@ -2,15 +2,23 @@
 package org.jetbrains.kotlin.idea.fir.documentation
 
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.platform.backend.documentation.impl.computeDocumentationBlocking
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.junit.Assert
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class QuickDocJarTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class QuickDocJarTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
+    @Test
     fun testWithSources_showsDefaults() {
         val classesRoot = JarFileSystem.getInstance().refreshAndFindFileByPath("$IDEA_TEST_DATA_DIR/lib/HasDefaults.jar!/")
         PsiTestUtil.addProjectLibrary(myFixture.module, "mylib", listOf(classesRoot), listOfNotNull(classesRoot?.findFileByRelativePath("/main/kotlin")))
@@ -25,13 +33,19 @@ class QuickDocJarTest : KotlinLightCodeInsightFixtureTestCase() {
         """.trimIndent())
         myFixture.configureFromExistingVirtualFile(psiFile.virtualFile)
 
-        val target = IdeDocumentationTargetProvider.getInstance(project)
-            .documentationTargets(editor, file, editor.caretModel.offset)
-            .firstOrNull() ?: error("No documentation target found")
-        val html = computeDocumentationBlocking(target.createPointer())?.html
+        val target = runReadAction {
+            IdeDocumentationTargetProvider.getInstance(myFixture.project)
+                .documentationTargets(myFixture.editor, myFixture.file, myFixture.editor.caretModel.offset)
+                .firstOrNull()
+        } ?: error("No documentation target found")
+        val html = computeDocumentationBlocking(runReadAction { target.createPointer() })?.html
         checkNotNull(html)
-        Assert.assertFalse(html.contains("..."))
-        Assert.assertTrue(html.contains("A_DEFAULT"))
-        Assert.assertTrue(html.contains("B_DEFAULT"))
+        assertFalse(html.contains("..."))
+        assertTrue(html.contains("A_DEFAULT"))
+        assertTrue(html.contains("B_DEFAULT"))
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

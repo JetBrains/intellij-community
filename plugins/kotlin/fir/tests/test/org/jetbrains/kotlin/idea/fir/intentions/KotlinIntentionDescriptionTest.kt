@@ -4,17 +4,14 @@ package org.jetbrains.kotlin.idea.fir.intentions
 
 import com.intellij.codeInsight.intention.IntentionActionBean
 import com.intellij.codeInsight.intention.impl.config.IntentionManagerImpl
-import com.intellij.testFramework.LightPlatformTestCase
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinIdePlugin
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class KotlinIntentionDescriptionTest : LightPlatformTestCase() {
-
-    
+@TestApplication
+class KotlinIntentionDescriptionTest {
 
     private val necessaryNormalNames = listOf("description.html", "before.kt.template", "after.kt.template")
     private val necessaryXmlNames = listOf("description.html", "before.xml.template", "after.xml.template")
@@ -25,6 +22,7 @@ class KotlinIntentionDescriptionTest : LightPlatformTestCase() {
         KotlinRoot.DIR.resolve("code-insight/descriptions/resources-en/intentionDescriptions"),
     )
 
+    @Test
     fun testDescriptionsAndShortNames() {
         val intentionTools = loadKotlinIntentions()
         val errors = StringBuilder()
@@ -51,7 +49,7 @@ class KotlinIntentionDescriptionTest : LightPlatformTestCase() {
             }
         }
 
-        UsefulTestCase.assertEmpty(errors.toString())
+        assertThat(errors.toString()).isEmpty()
     }
 
     private fun String.isMavenIntentionName() = startsWith("MavenPlugin")

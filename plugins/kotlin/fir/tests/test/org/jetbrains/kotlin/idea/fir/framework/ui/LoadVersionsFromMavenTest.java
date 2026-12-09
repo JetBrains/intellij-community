@@ -2,28 +2,39 @@
 
 package org.jetbrains.kotlin.idea.fir.framework.ui;
 
-import com.intellij.platform.testFramework.io.ExternalResourcesChecker;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
-import com.intellij.testFramework.LightIdeaTestCase;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.FixturesKt;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.text.VersionComparatorUtil;
 import org.jetbrains.kotlin.idea.framework.ui.ConfigureDialogWithModulesAndVersion;
-
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Collection;
 import java.util.Locale;
 
-@RunWith(JUnit38AssumeSupportRunner.class)
-public class LoadVersionsFromMavenTest extends LightIdeaTestCase {
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+@TestApplication
+public class LoadVersionsFromMavenTest {
+    private static final TestFixture<Project> projectFixture =
+        FixturesKt.projectFixture(FixturesKt.tempPathFixture(), OpenProjectTask.build(), true);
+
+    @Test
     public void testDownload() {
-        Collection<String> versions;
+        Collection<String> versions = null;
+        IOException loadError = null;
         try {
-            versions = ConfigureDialogWithModulesAndVersion.loadVersions(getProject(), "2.0.0");
+            versions = ConfigureDialogWithModulesAndVersion.loadVersions(projectFixture.get(), "2.0.0");
         } catch (IOException e) {
-            ExternalResourcesChecker.reportUnavailability("Kotlin artifact repository", e);
-            return;
+            loadError = e;
         }
+        IOException error = loadError;
+        assumeTrue(error == null, () -> "Resource 'Kotlin artifact repository' is not available: " + error);
 
         assertFalse(versions.isEmpty());
 
@@ -33,10 +44,5 @@ public class LoadVersionsFromMavenTest extends LightIdeaTestCase {
             assertFalse(version.toLowerCase(Locale.ROOT).contains("beta"));
             assertFalse(version.toLowerCase(Locale.ROOT).contains("rc"));
         }
-    }
-
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
     }
 }

@@ -4,17 +4,18 @@ package org.jetbrains.kotlin.idea.fir
 
 import com.intellij.psi.NonClasspathClassFinder
 import com.intellij.psi.PsiElementFinder
-import com.intellij.testFramework.LightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class RegisteredFindersTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class RegisteredFindersTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = JavaLightProjectDescriptors.JAVA_LATEST)
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_LATEST
-
+    @Test
     fun testKnownNonClasspathFinder() {
         val expectedFindersNames = setOf(
             "GantClassFinder"
@@ -27,20 +28,24 @@ class RegisteredFindersTest : KotlinLightCodeInsightFixtureTestCase() {
             "BundledGroovyClassFinder"
         )
 
-        PsiElementFinder.EP.getExtensions(project).forEach { finder ->
+        PsiElementFinder.EP.getExtensions(myFixture.project).forEach { finder ->
             if (finder is NonClasspathClassFinder) {
                 val name = finder::class.java.simpleName
                 val isKnown = expectedFindersNames.remove(name) || optionalFindersNames.contains(name)
-                Assert.assertTrue(
+                assertTrue(
+                    isKnown,
                     "Unknown finder found: $finder, class name: $name, search in $expectedFindersNames.\n" +
-                            "Consider updating KotlinJavaPsiFacade",
-                    isKnown
+                            "Consider updating KotlinJavaPsiFacade"
                 )
             }
         }
 
         expectedFindersNames.removeAll(optionalFindersNames)
 
-        Assert.assertTrue("Some finders wasn't found: $expectedFindersNames", expectedFindersNames.isEmpty())
+        assertTrue(expectedFindersNames.isEmpty(), "Some finders wasn't found: $expectedFindersNames")
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST)
     }
 }

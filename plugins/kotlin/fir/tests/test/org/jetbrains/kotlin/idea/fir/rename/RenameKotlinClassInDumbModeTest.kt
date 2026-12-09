@@ -4,9 +4,10 @@ package org.jetbrains.kotlin.idea.fir.rename
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.refactoring.actions.RenameElementAction
 import com.intellij.refactoring.actions.RenameFileAction
@@ -14,68 +15,89 @@ import com.intellij.refactoring.rename.RenameDialog
 import com.intellij.refactoring.rename.RenameHandlerRegistry
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.TestActionEvent
-import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.UiInterceptors
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-open class RenameKotlinClassInDumbModeTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+@RegistryKey(key = "rename.files.in.dumb.mode.enable", value = "true")
+open class RenameKotlinClassInDumbModeTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    override fun setUp() {
-        super.setUp()
-        Registry.get("rename.files.in.dumb.mode.enable").setValue(true, getTestRootDisposable())
-    }
-
-    fun `test rename kotlin class in dumb mode renames only parent file`() {
+    @Test
+    fun `test rename kotlin class in dumb mode renames only parent file`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         myFixture.configureByText("TestClass.kt", "class TestClass {}")
 
         val ktFile = myFixture.file as KtFile
-        val ktClass = ktFile.declarations.filterIsInstance<KtClass>().first()
+        val ktClass = readAction { ktFile.declarations.filterIsInstance<KtClass>().first() }
 
         interceptRenameDialogAndInvokeRename("RenamedClass.kt")
 
+        val project = myFixture.project
         DumbModeTestUtils.runInDumbModeSynchronously(project) {
-            runInEdtAndWait {
+            timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
                 RenameElementAction().actionPerformed(createEvent(project, ktClass))
             }
         }
 
-        assertEquals("TestClass", ktClass.name)
-        assertEquals("RenamedClass.kt", ktFile.name)
+        readAction {
+            assertEquals("TestClass", ktClass.name)
+            assertEquals("RenamedClass.kt", ktFile.name)
+        }
     }
 
-    fun `test rename file action works in dumb mode`() {
+    @Test
+    fun `test rename file action works in dumb mode`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         myFixture.configureByText("TestClass.kt", "class TestClass {}")
 
         val ktFile = myFixture.file as KtFile
-        val ktClass = ktFile.declarations.filterIsInstance<KtClass>().first()
+        val ktClass = readAction { ktFile.declarations.filterIsInstance<KtClass>().first() }
         interceptRenameDialogAndInvokeRename("RenamedFile.kt")
+        val project = myFixture.project
         DumbModeTestUtils.runInDumbModeSynchronously(project) {
-            runInEdtAndWait {
+            timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
                 RenameFileAction().actionPerformed(createEvent(project, ktClass))
             }
         }
 
-        assertEquals("TestClass", ktClass.name)
-        assertEquals("RenamedFile.kt", ktFile.name)
+        readAction {
+            assertEquals("TestClass", ktClass.name)
+            assertEquals("RenamedFile.kt", ktFile.name)
+        }
     }
 
-    fun `test rename kotlin class in dumb mode has no rename handlers`() {
+    @Test
+    fun `test rename kotlin class in dumb mode has no rename handlers`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         myFixture.configureByText("FileName.kt", "class DifferentClass {}")
 
         val ktFile = myFixture.file as KtFile
-        val ktClass = ktFile.declarations.filterIsInstance<KtClass>().first()
+        val ktClass = readAction { ktFile.declarations.filterIsInstance<KtClass>().first() }
 
+        val project = myFixture.project
         DumbModeTestUtils.runInDumbModeSynchronously(project) {
-            val dataContext = createEvent(project, ktClass).dataContext
-            val handlers = RenameHandlerRegistry.getInstance().getRenameHandlers(dataContext)
-            val usableHandlers = handlers.filter { DumbService.getInstance(project).isUsableInCurrentContext(it) }
-            assertTrue("Rename should be unavailable in dumb mode when class name differs from file", usableHandlers.isEmpty())
+            timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+                val dataContext = createEvent(project, ktClass).dataContext
+                val handlers = RenameHandlerRegistry.getInstance().getRenameHandlers(dataContext)
+                val usableHandlers = handlers.filter { DumbService.getInstance(project).isUsableInCurrentContext(it) }
+                assertTrue(usableHandlers.isEmpty(), "Rename should be unavailable in dumb mode when class name differs from file")
+            }
         }
 
-        assertEquals("DifferentClass", ktClass.name)
-        assertEquals("FileName.kt", ktFile.name)
+        readAction {
+            assertEquals("DifferentClass", ktClass.name)
+            assertEquals("FileName.kt", ktFile.name)
+        }
     }
 
     private fun interceptRenameDialogAndInvokeRename(newName: String) {
@@ -92,5 +114,9 @@ open class RenameKotlinClassInDumbModeTest : KotlinLightCodeInsightFixtureTestCa
             .add(CommonDataKeys.PSI_ELEMENT, psiElement)
             .build()
         return TestActionEvent.createTestEvent(context)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

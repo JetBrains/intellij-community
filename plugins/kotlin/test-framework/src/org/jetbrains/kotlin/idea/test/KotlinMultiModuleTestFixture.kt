@@ -12,11 +12,14 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.IdeaTestUtil
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.konan.target.TargetSupportException
@@ -74,6 +77,41 @@ class KotlinMultiModuleTestFixture internal constructor(
     override fun addHostRoot(module: Module, sourceDirInTestData: File, isTestRoot: Boolean, transformContainedFiles: ((File) -> Unit)?) {
         val tmpDir = createTempVirtualDir().toNioPath().toFile()
         addSourceRootFromTestData(module, sourceDirInTestData, isTestRoot, tmpDir, transformContainedFiles)
+    }
+
+    /**
+     * Copies the directory [dirInTestData] to a new temporary directory, and creates the Java module [moduleName] with its module file there.
+     * The copy is the content root of the module. When [addSourceRoot] is `true`, it is also the source root.
+     * It is `createModuleFromTestData` of [com.intellij.testFramework.JavaModuleTestCase]. The fixture disposes the module after the test.
+     */
+    fun createModuleFromTestData(dirInTestData: String, moduleName: String, addSourceRoot: Boolean = true): Module {
+        val moduleDir = createTempVirtualDir()
+        FileUtil.copyDir(File(dirInTestData), moduleDir.toNioPath().toFile())
+        moduleDir.refresh(false, true)
+        val module = createModule(moduleDir.toNioPath().resolve(moduleName))
+        if (addSourceRoot) {
+            PsiTestUtil.addSourceContentToRoots(module, moduleDir)
+        }
+        else {
+            PsiTestUtil.addContentRoot(module, moduleDir)
+        }
+        return module
+    }
+
+    /**
+     * Creates the module [name] from the test data directory `<test name>/<name>`, as `module` of [AbstractMultiModuleTest] does.
+     * The JDK of the module is the JDK of [sdkFactory]. When [hasTestRoot] is `true`, a copy of `<test name>/<name>Test`
+     * is a test source root of the module.
+     */
+    fun module(name: String, hasTestRoot: Boolean = false, sdkFactory: () -> Sdk = { IdeaTestUtil.getMockJdk18() }): Module {
+        val module = createModuleFromTestData(testDataPath + "${getTestName(true)}/$name", name)
+        if (hasTestRoot) {
+            addHostRoot(module, File(testDataPath + "${getTestName(true)}/${name}Test"), true, null)
+        }
+        runInEdtAndWait {
+            ConfigLibraryUtil.configureSdk(module, PluginTestCaseBase.addJdk(testRootDisposable, sdkFactory))
+        }
+        return module
     }
 }
 

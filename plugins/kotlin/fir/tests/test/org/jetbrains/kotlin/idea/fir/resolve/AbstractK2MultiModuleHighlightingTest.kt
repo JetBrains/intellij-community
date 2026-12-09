@@ -1,73 +1,107 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.resolve
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiClassOwner
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNamedElement
 import com.intellij.testFramework.PsiTestUtil
-import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
+import com.intellij.testFramework.common.timeoutRunBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KotlinAnchorModuleProvider
 import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
 import org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.K2IdeKotlinAnchorModuleProvider
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findStringWithPrefixes
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TestMetadataUtil
+import org.jetbrains.kotlin.idea.test.addModuleDependency
+import org.jetbrains.kotlin.idea.test.addModuleLibrary
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.jetbrains.kotlin.idea.test.util.slashedPath
 import org.jetbrains.kotlin.idea.util.sourceRoots
-import java.io.File
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractK2MultiModuleHighlightingTest : AbstractMultiModuleTest() {
+/**
+ * Creates the modules `dependencyModule`, `anchor` and `sourceModule` of the test, and makes `anchor` the anchor module
+ * of the library `aLibrary` of `sourceModule`.
+ * Then it resolves the reference at the caret of the library file, renames the target, and checks that the reference no longer resolves.
+ */
+abstract class AbstractK2MultiModuleHighlightingTest {
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, TestMetadataUtil.getTestData(javaClass)!!.slashedPath)
 
-    override fun getTestDataDirectory(): File {
-        return TestMetadataUtil.getTestData(javaClass)!!
+    /**
+     * Runs the test of the directory [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ timeoutRunBlocking(timeout = 1.minutes) { doTest() } }, javaClass, testDataFilePath)
     }
 
-    override fun setUpModule() {
-        //do not create top level module
-    }
-
-    override fun setUp() {
-        super.setUp()
-
+    private fun setUpModules() {
         val stdLibrary = TestKotlinArtifacts.kotlinStdlib
-        val dependencyModule = module("dependencyModule")
-        dependencyModule.addLibrary(stdLibrary.toFile())
+        val dependencyModule = fixture.module("dependencyModule")
+        dependencyModule.addModuleLibrary(stdLibrary.toFile())
 
-        val anchorModule = module("anchor")
-        anchorModule.addLibrary(stdLibrary.toFile())
+        val anchorModule = fixture.module("anchor")
+        anchorModule.addModuleLibrary(stdLibrary.toFile())
 
-        val sourceModule = module("sourceModule")
-        sourceModule.addLibrary(stdLibrary.toFile())
+        val sourceModule = fixture.module("sourceModule")
+        sourceModule.addModuleLibrary(stdLibrary.toFile())
 
         val libraryName = "aLibrary"
-        PsiTestUtil.addLibrary(sourceModule, libraryName, "$testDataPath/", arrayOf(), arrayOf("_library"))
-        anchorModule.addDependency(dependencyModule)
+        PsiTestUtil.addLibrary(sourceModule, libraryName, "${fixture.testDataPath}/", arrayOf(), arrayOf("_library"))
+        anchorModule.addModuleDependency(dependencyModule)
 
         val anchorMapping = mapOf(libraryName to anchorModule.name)
 
-        val anchorModuleProvider = KotlinAnchorModuleProvider.getInstance(project) as K2IdeKotlinAnchorModuleProvider
+        val anchorModuleProvider = KotlinAnchorModuleProvider.getInstance(fixture.project) as K2IdeKotlinAnchorModuleProvider
         anchorModuleProvider.setAnchors(anchorMapping)
     }
 
-    protected fun doTest(filePath: String) {
+    private suspend fun doTest() {
+        setUpModules()
+        val testDataPath = fixture.testDataPath
         val libraryFile = StandardFileSystems.local().refreshAndFindFileByPath("$testDataPath/_library/lib/Elem.kt")!!
-        configureByExistingFile(libraryFile)
-        val offset = editor.caretModel.offset
-        val psiReference = file.findReferenceAt(offset)!!
-        val target = psiReference.resolve()
-        assertNotNull(target)
-        target as PsiNamedElement
+        try {
+            doTest(libraryFile)
+        }
+        finally {
+            // The next test needs the caret marker in the document of the library file.
+            withContext(Dispatchers.EDT) {
+                val fileDocumentManager = FileDocumentManager.getInstance()
+                fileDocumentManager.getCachedDocument(libraryFile)?.let { fileDocumentManager.reloadFromDisk(it) }
+            }
+        }
+    }
+
+    private fun doTest(libraryFile: VirtualFile) {
+        val project = fixture.project
+        fixture.configureByExistingFile(libraryFile)
+        val psiReference = runReadAction { fixture.file!!.findReferenceAt(fixture.editor!!.caretModel.offset)!! }
+        val targetName = runReadAction {
+            val target = psiReference.resolve()
+            assertNotNull(target)
+            (target as PsiNamedElement).name
+        }
 
         val sourceModule = ModuleManager.getInstance(project).findModuleByName("sourceModule")!!
         val testFile = sourceModule.sourceRoots[0].findChild("test.txt")!!
         val text = VfsUtilCore.loadText(testFile)
 
-        assertEquals(findStringWithPrefixes(text, "// expected class:"), target.name)
+        assertEquals(findStringWithPrefixes(text, "// expected class:"), targetName)
 
         val moduleName = findStringWithPrefixes(text, "// module:")!!
         val relativePath = findStringWithPrefixes(text, "// file:")!!
@@ -79,6 +113,10 @@ abstract class AbstractK2MultiModuleHighlightingTest : AbstractMultiModuleTest()
             val psiClassOrKtClass = psiFile.classes[0].unwrapped!! as PsiNamedElement
             psiClassOrKtClass.setName("Element2")
         }
-        assertNull(psiReference.resolve())
+        assertNull(runReadAction { psiReference.resolve() })
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }

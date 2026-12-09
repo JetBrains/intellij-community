@@ -2,19 +2,17 @@
 
 package org.jetbrains.kotlin.idea.fir.kdoc
 
+import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.idea.base.test.TestRoot
 import org.jetbrains.kotlin.idea.fir.refactoring.renameOnModPlanAsRenameProcessor
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
 
 /** The tests of [KdocRenameTest], run on the ModPlan engine. */
 @TestRoot("idea/tests")
 @TestMetadata("testData/kdoc/rename")
-@RunWith(JUnit38ClassRunner::class)
 class KdocRenameOnModPlanTest : KdocRenameTest() {
-    override fun rename(element: PsiElement, newName: String) {
+    override fun rename(project: Project, element: PsiElement, newName: String) {
         renameOnModPlanAsRenameProcessor(project, element, newName)
     }
 }

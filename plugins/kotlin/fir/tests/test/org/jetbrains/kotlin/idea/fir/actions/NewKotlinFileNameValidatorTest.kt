@@ -2,69 +2,79 @@
 
 package org.jetbrains.kotlin.idea.fir.actions
 
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.actions.NewKotlinFileNameValidator
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class NewKotlinFileNameValidatorTest : LightJavaCodeInsightFixtureTestCase() {
+@TestApplication
+class NewKotlinFileNameValidatorTest {
     companion object {
         private const val EMPTY_PARTS_ERROR = "Name can't have empty parts"
         private const val EMPTY_ERROR = "Name can't be empty"
         private const val UNDERSCORE_ERROR = "Name can't consist only of underscores"
     }
 
-    
-
+    @Test
     fun testEmptyName() {
         validateName("", EMPTY_ERROR)
     }
 
+    @Test
     fun testSpaces() {
         validateName("    ", EMPTY_ERROR)
     }
 
+    @Test
     fun testEmptyEnd() {
         validateName("Foo/", EMPTY_PARTS_ERROR)
     }
 
+    @Test
     fun testEmptyPartInQualified() {
         validateName("a..b", EMPTY_PARTS_ERROR)
     }
 
+    @Test
     fun testFileWithKt() {
         validateName("test.kt", null)
     }
 
+    @Test
     fun testFileWithUnixPathKt() {
         validateName("a/b/test.kt", null)
     }
 
+    @Test
     fun testFileWithWinPathKt() {
         validateName("a\\b\\test.kt", null)
     }
 
+    @Test
     fun testSimpleFile() {
         validateName("some", null)
     }
 
+    @Test
     fun testSimpleFileWithPath() {
         validateName("a/bb\\some", null)
     }
 
+    @Test
     fun testUnderscore() {
         validateName("_", UNDERSCORE_ERROR)
         validateName("__", UNDERSCORE_ERROR)
         validateName("___", UNDERSCORE_ERROR)
     }
 
+    @Test
     fun testUnderscoreInQualified() {
         validateName("a._.b", UNDERSCORE_ERROR)
         validateName("a.__.b", UNDERSCORE_ERROR)
         validateName("a.___.b", UNDERSCORE_ERROR)
     }
 
+    @Test
     fun testValidNamesWithUnderscores() {
         validateName("_a", null)
         validateName("a_", null)
@@ -74,6 +84,6 @@ class NewKotlinFileNameValidatorTest : LightJavaCodeInsightFixtureTestCase() {
 
     private fun validateName(name: String, errorMessage: String?) {
         val actualError = NewKotlinFileNameValidator.getErrorText(name)
-        assertEquals("Invalid error message", errorMessage, actualError)
+        assertEquals(errorMessage, actualError, "Invalid error message")
     }
 }

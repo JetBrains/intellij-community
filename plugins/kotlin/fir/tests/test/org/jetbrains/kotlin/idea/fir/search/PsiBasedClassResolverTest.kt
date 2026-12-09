@@ -2,104 +2,134 @@
 
 package org.jetbrains.kotlin.idea.fir.search
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiFileFactory
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.search.PsiBasedClassResolver
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class PsiBasedClassResolverTest : KotlinLightCodeInsightFixtureTestCaseBase() {
+@TestApplication
+class PsiBasedClassResolverTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
+    @Test
     fun testSimple() {
-        Assert.assertFalse(doTest("@Test fun foo()")!!)
+        assertFalse(doTest("@Test fun foo()")!!)
     }
 
+    @Test
     fun testImported() {
-        Assert.assertTrue(doTest("import org.junit.Test\n\n@Test fun foo()")!!)
+        assertTrue(doTest("import org.junit.Test\n\n@Test fun foo()")!!)
     }
 
+    @Test
     fun testCallReference() {
-        Assert.assertNull(doTest("import org.junit.Test\n\nval c = Test()", "Test()"))
+        assertNull(doTest("import org.junit.Test\n\nval c = Test()", "Test()"))
     }
 
+    @Test
     fun testImportStar() {
-        Assert.assertTrue(doTest("import org.junit.*\n\n@Test fun foo()")!!)
+        assertTrue(doTest("import org.junit.*\n\n@Test fun foo()")!!)
     }
 
+    @Test
     fun testImportConflict() {
-        Assert.assertFalse(doTest("import org.testng.Test\n\n@Test fun foo()")!!)
+        assertFalse(doTest("import org.testng.Test\n\n@Test fun foo()")!!)
     }
 
+    @Test
     fun testImportConflictOtherName() {
-        Assert.assertTrue(doTest("import org.junit.Test\nimport org.testng.NotTest\n\n@Test fun foo()")!!)
+        assertTrue(doTest("import org.junit.Test\nimport org.testng.NotTest\n\n@Test fun foo()")!!)
     }
 
+    @Test
     fun testImportStarConflict() {
-        Assert.assertFalse(doTest("import org.testng.*\n\n@Test fun foo()")!!)
+        assertFalse(doTest("import org.testng.*\n\n@Test fun foo()")!!)
     }
 
+    @Test
     fun testImportBoth() {
-        Assert.assertNull(doTest("import org.testng.*\nimport org.junit.Test\n@Test fun foo()"))
+        assertNull(doTest("import org.testng.*\nimport org.junit.Test\n@Test fun foo()"))
     }
 
+    @Test
     fun testImportBoth2() {
-        Assert.assertNull(doTest("import org.testng.Test\nimport org.junit.*\n@Test fun foo()"))
+        assertNull(doTest("import org.testng.Test\nimport org.junit.*\n@Test fun foo()"))
     }
 
+    @Test
     fun testImportAs() {
-        Assert.assertNull(doTest("import org.junit.*\nimport java.lang.String as Test\n@Test fun foo()"))
+        assertNull(doTest("import org.junit.*\nimport java.lang.String as Test\n@Test fun foo()"))
     }
 
+    @Test
     fun testImportAsSameName() {
-        Assert.assertTrue(doTest("import org.junit.Test as Test\n@Test fun foo()")!!)
+        assertTrue(doTest("import org.junit.Test as Test\n@Test fun foo()")!!)
     }
 
+    @Test
     fun testThisPackage() {
-        Assert.assertTrue(doTest("package org.junit\n\n@Test fun foo()")!!)
+        assertTrue(doTest("package org.junit\n\n@Test fun foo()")!!)
     }
 
+    @Test
     fun testConflictPackageAmbiguity() {
-        Assert.assertNull(doTest("package org.testng\n\nimport org.junit.Test\n\n@Test fun foo()"))
+        assertNull(doTest("package org.testng\n\nimport org.junit.Test\n\n@Test fun foo()"))
     }
 
+    @Test
     fun testFqName() {
-        Assert.assertNull(doTest("val c = org.junit.Test()", "Test"))
+        assertNull(doTest("val c = org.junit.Test()", "Test"))
     }
 
+    @Test
     fun testFqNameAnn() {
-        Assert.assertNull(doTest("@org.junit.Test fun foo() { }", "@org.junit.Test"))
+        assertNull(doTest("@org.junit.Test fun foo() { }", "@org.junit.Test"))
     }
 
+    @Test
     fun testOtherFqNameAnn() {
-        Assert.assertFalse(doTest("import org.junit.Test\n@foo.bar.Test fun foo() { }", "@foo.bar.Test")!!)
+        assertFalse(doTest("import org.junit.Test\n@foo.bar.Test fun foo() { }", "@foo.bar.Test")!!)
     }
 
+    @Test
     fun testFqNameWithConflictingImport() {
-        Assert.assertNull(doTest("import org.testng.Test\n\nval c = org.junit.Test()", "org.junit.Test"))
+        assertNull(doTest("import org.testng.Test\n\nval c = org.junit.Test()", "org.junit.Test"))
     }
 
+    @Test
     fun testUserType() {
-        Assert.assertTrue(doTest("import org.junit.Test\nclass MyTest : Test()", "Test()")!!)
+        assertTrue(doTest("import org.junit.Test\nclass MyTest : Test()", "Test()")!!)
     }
 
+    @Test
     fun testUserTypeQualified() {
-        Assert.assertNull(doTest("class MyTest : org.junit.Test()", "Test()"))
+        assertNull(doTest("class MyTest : org.junit.Test()", "Test()"))
     }
 
     private fun doTest(fileText: String, marker: String = "@Test"): Boolean? {
         val resolver = PsiBasedClassResolver("org.junit.Test")
         resolver.addConflict("org.testng.Test")
-        val file = PsiFileFactory.getInstance(project).createFileFromText("foo.kt", KotlinFileType.INSTANCE, fileText) as KtFile
-        val index = fileText.indexOf(marker)
-        val ref = file.findElementAt(index + marker.indexOf("Test"))!!.getParentOfType<KtSimpleNameExpression>(false)!!
-        val canBeTargetReference = resolver.canBeTargetReference(ref)
+        val canBeTargetReference = runReadAction {
+            val file = PsiFileFactory.getInstance(myFixture.project).createFileFromText("foo.kt", KotlinFileType.INSTANCE, fileText) as KtFile
+            val index = fileText.indexOf(marker)
+            val ref = file.findElementAt(index + marker.indexOf("Test"))!!.getParentOfType<KtSimpleNameExpression>(false)!!
+            resolver.canBeTargetReference(ref)
+        }
         canBeTargetReference.ifSure { return it }
         return null
+    }
+
+    companion object {
+        private val projectFixture = lightJavaProjectFixture()
     }
 }

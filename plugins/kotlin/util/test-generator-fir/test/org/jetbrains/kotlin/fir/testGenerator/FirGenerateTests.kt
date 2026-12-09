@@ -267,7 +267,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", testDataPath = "../../idea/tests/testData", category = CODE_INSIGHT) {
-        testClass<AbstractKotlinTestNavigationTest>(indexingMode = listOf(IndexingMode.DUMB_FULL_INDEX, IndexingMode.SMART)) {
+        testClass<AbstractKotlinTestNavigationTest>(junit5 = Junit5Suite()) {
             model("navigation/navigateToTestFromView", pattern = Patterns.forRegex("^([^.]+)\\.(kt|java)$"))
         }
 
@@ -522,7 +522,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("kdoc", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractK2LiveTemplateCompletionTest> {
+        testClass<AbstractK2LiveTemplateCompletionTest>(junit5 = Junit5Suite()) {
             model("liveTemplates", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
@@ -741,7 +741,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", category = CODE_INSIGHT) {
-        testClass<AbstractK2ErrorDescriptorTest> {
+        testClass<AbstractK2ErrorDescriptorTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/editor/errorDescription", pattern = Patterns.forRegex("""^([^_]+)\.(kt|java)$"""))
         }
 
@@ -758,7 +758,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
                 excludedDirectories = listOf("dependencies")
             )
         }
-        testClass<AbstractFirQuickDocMultiplatformTest> {
+        testClass<AbstractFirQuickDocMultiplatformTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/editor/quickDoc/multiplatform", pattern = Patterns.forRegex("""^([^_]+)\.(kt|java)$"""))
         }
     }
@@ -773,23 +773,23 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", category = HIGHLIGHTING) {
-        testClass<AbstractHLImplementationSearcherTest> {
+        testClass<AbstractHLImplementationSearcherTest>(junit5 = Junit5Suite()) {
             model("search/implementations", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractScopeEnlargerTest> {
+        testClass<AbstractScopeEnlargerTest>(junit5 = Junit5Suite()) {
             model("search/scopeEnlarger", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractKotlinBuiltInsResolveScopeEnlargerTest> {
+        testClass<AbstractKotlinBuiltInsResolveScopeEnlargerTest>(junit5 = Junit5Suite()) {
             model("search/builtInsScopeEnlarger", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractK2MultiModuleHighlightingTest> {
+        testClass<AbstractK2MultiModuleHighlightingTest>(junit5 = Junit5Suite()) {
             model("resolve/anchors", isRecursive = false, pattern = Patterns.forRegex("^([^\\._]+)$"))
         }
 
-        testClass<AbstractK2KmpLightFixtureHighlightingTest> {
+        testClass<AbstractK2KmpLightFixtureHighlightingTest>(junit5 = Junit5Suite()) {
             model("kmp/highlighting", pattern = KT_WITHOUT_DOTS)
         }
     }

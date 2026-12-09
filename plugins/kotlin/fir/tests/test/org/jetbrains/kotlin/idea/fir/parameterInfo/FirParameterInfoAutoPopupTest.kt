@@ -5,37 +5,47 @@ import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.codeInsight.hint.ShowParameterInfoHandler
 import com.intellij.java.codeInsight.AbstractParameterInfoTestCase
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.EditorModificationUtilEx
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.AutoPopupParameterInfoTestUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.EditorHintFixture
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.jetbrains.kotlin.idea.test.runAll
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-@RunWith(JUnit38ClassRunner::class)
-class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class FirParameterInfoAutoPopupTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
     private lateinit var hintFixture: EditorHintFixture
     private var storedParameterInfoDelay = 0
 
-    override fun setUp() {
-        super.setUp()
-        hintFixture = EditorHintFixture(testRootDisposable)
+    @BeforeEach
+    fun setUp() {
+        hintFixture = EditorHintFixture(myFixture.testRootDisposable)
         storedParameterInfoDelay = CodeInsightSettings.getInstance().PARAMETER_INFO_DELAY
         CodeInsightSettings.getInstance().PARAMETER_INFO_DELAY = 0
     }
 
-    override fun tearDown() {
-        runAll(
-            { CodeInsightSettings.getInstance().PARAMETER_INFO_DELAY = storedParameterInfoDelay },
-            { super.tearDown() },
-        )
+    @AfterEach
+    fun tearDown() {
+        CodeInsightSettings.getInstance().PARAMETER_INFO_DELAY = storedParameterInfoDelay
     }
 
-    fun testCommaInArgumentList() = doTest(
+    @Test
+    fun testCommaInArgumentList(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(a: Int, b: Int) {}
@@ -45,8 +55,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = true,
     )
+    }
 
-    fun testCommaInEndOfLineCommentInsideLambda() = doTest(
+    @Test
+    fun testCommaInEndOfLineCommentInsideLambda(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(f: () -> Unit) {}
@@ -58,8 +71,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = false,
     )
+    }
 
-    fun testCommaInBlockCommentInsideLambda() = doTest(
+    @Test
+    fun testCommaInBlockCommentInsideLambda(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(f: () -> Unit) {}
@@ -71,8 +87,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = false,
     )
+    }
 
-    fun testCommaInKDocInsideLambda() = doTest(
+    @Test
+    fun testCommaInKDocInsideLambda(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(f: () -> Unit) {}
@@ -84,8 +103,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = false,
     )
+    }
 
-    fun testCommaAfterBlockCommentInArgumentList() = doTest(
+    @Test
+    fun testCommaAfterBlockCommentInArgumentList(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(a: Int, b: Int) {}
@@ -95,8 +117,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = true,
     )
+    }
 
-    fun testCommaAfterKDocInArgumentList() = doTest(
+    @Test
+    fun testCommaAfterKDocInArgumentList(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(a: Int, b: Int) {}
@@ -106,8 +131,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = true,
     )
+    }
 
-    fun testCommaAfterCharacterLiteralInArgumentList() = doTest(
+    @Test
+    fun testCommaAfterCharacterLiteralInArgumentList(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(a: Char, b: Char) {}
@@ -117,8 +145,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = true,
     )
+    }
 
-    fun testCommaInBlankKDocLineInsideLambda() = doTest(
+    @Test
+    fun testCommaInBlankKDocLineInsideLambda(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(f: () -> Unit) {}
@@ -132,8 +163,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = false,
     )
+    }
 
-    fun testCommaReplacesSelectionThatEndsInComment() = doTest(
+    @Test
+    fun testCommaReplacesSelectionThatEndsInComment(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         ',',
         """
             fun foo(a: Int, b: Int) {}
@@ -144,8 +178,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = true,
     )
+    }
 
-    fun testCommaAfterBlockCommentInArgumentListWithStaleParameterListStart() = doTestWithStaleParameterListStart(
+    @Test
+    fun testCommaAfterBlockCommentInArgumentListWithStaleParameterListStart(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTestWithStaleParameterListStart(
         """
             fun foo(a: Int, b: Int) {}
             fun test() {
@@ -153,8 +190,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
             }
         """,
     )
+    }
 
-    fun testCommaAfterKDocInArgumentListWithStaleParameterListStart() = doTestWithStaleParameterListStart(
+    @Test
+    fun testCommaAfterKDocInArgumentListWithStaleParameterListStart(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTestWithStaleParameterListStart(
         """
             fun foo(a: Int, b: Int) {}
             fun test() {
@@ -162,8 +202,10 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
             }
         """,
     )
+    }
 
-    fun testExplicitParameterInfoInCommentInsideLambda() {
+    @Test
+    fun testExplicitParameterInfoInCommentInsideLambda(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         myFixture.configureByText(
             "a.kt",
             """
@@ -175,13 +217,17 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
                 }
             """.trimIndent()
         )
-        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_SHOW_PARAMETER_INFO)
-        AbstractParameterInfoTestCase.waitForParameterInfo()
+        withContext(Dispatchers.EDT) {
+            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_SHOW_PARAMETER_INFO)
+            AbstractParameterInfoTestCase.waitForParameterInfo()
 
-        assertNotNull("The parameter info is expected to show", hintFixture.currentHintText)
+            assertNotNull(hintFixture.currentHintText, "The parameter info is expected to show")
+        }
     }
 
-    fun testLeftParenthesisInCommentInsideLambda() = doTest(
+    @Test
+    fun testLeftParenthesisInCommentInsideLambda(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         '(',
         """
             fun foo(f: () -> Unit) {}
@@ -193,8 +239,11 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = false,
     )
+    }
 
-    fun testLeftBraceInCommentInsideLambda() = doTest(
+    @Test
+    fun testLeftBraceInCommentInsideLambda(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        doTest(
         '{',
         """
             fun foo(f: () -> Unit) {}
@@ -206,22 +255,25 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
         """,
         isHintExpected = false,
     )
+    }
 
-    private fun doTest(c: Char, text: String, isHintExpected: Boolean) {
+    private suspend fun doTest(c: Char, text: String, isHintExpected: Boolean) {
         myFixture.configureByText("a.kt", text.trimIndent())
-        myFixture.type(c)
-        AutoPopupParameterInfoTestUtil.waitForAutoPopup(project)
-        AutoPopupParameterInfoTestUtil.waitForParameterInfoUpdate(editor)
-        AbstractParameterInfoTestCase.waitForParameterInfo()
+        withContext(Dispatchers.EDT) {
+            myFixture.type(c)
+            AutoPopupParameterInfoTestUtil.waitForAutoPopup(myFixture.project)
+            AutoPopupParameterInfoTestUtil.waitForParameterInfoUpdate(myFixture.editor)
+            AbstractParameterInfoTestCase.waitForParameterInfo()
 
-        if (isHintExpected) {
-            PlatformTestUtil.waitWithEventsDispatching(
-                "The parameter info is expected to pop up",
-                { hintFixture.currentHintText != null },
-                10,
-            )
-        } else {
-            assertNull("The parameter info is not expected to pop up", hintFixture.currentHintText)
+            if (isHintExpected) {
+                PlatformTestUtil.waitWithEventsDispatching(
+                    "The parameter info is expected to pop up",
+                    { hintFixture.currentHintText != null },
+                    10,
+                )
+            } else {
+                assertNull(hintFixture.currentHintText, "The parameter info is not expected to pop up")
+            }
         }
     }
 
@@ -229,17 +281,25 @@ class FirParameterInfoAutoPopupTest : KotlinLightCodeInsightFixtureTestCase() {
      * Inserts `,` without the typed handler and shows the parameter info with a stale parameter list start.
      * The auto-popup gets this value when it reads the caret offset before the typed character is inserted.
      */
-    private fun doTestWithStaleParameterListStart(text: String) {
+    private suspend fun doTestWithStaleParameterListStart(text: String) {
         myFixture.configureByText("a.kt", text.trimIndent())
-        val staleParameterListStart = editor.caretModel.offset - 1
-        WriteCommandAction.runWriteCommandAction(project) {
-            EditorModificationUtilEx.insertStringAtCaret(editor, ",")
+        withContext(Dispatchers.EDT) {
+            val project = myFixture.project
+            val editor = myFixture.editor
+            val staleParameterListStart = editor.caretModel.offset - 1
+            WriteCommandAction.runWriteCommandAction(project) {
+                EditorModificationUtilEx.insertStringAtCaret(editor, ",")
+            }
+            PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+            ShowParameterInfoHandler.invoke(project, editor, myFixture.file, staleParameterListStart, null, false)
+            AbstractParameterInfoTestCase.waitForParameterInfo()
+
+            assertNotNull(hintFixture.currentHintText, "The parameter info is expected to pop up")
         }
-        PsiDocumentManager.getInstance(project).commitAllDocuments()
+    }
 
-        ShowParameterInfoHandler.invoke(project, editor, file, staleParameterListStart, null, false)
-        AbstractParameterInfoTestCase.waitForParameterInfo()
-
-        assertNotNull("The parameter info is expected to pop up", hintFixture.currentHintText)
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

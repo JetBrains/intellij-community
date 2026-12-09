@@ -2,35 +2,39 @@
 
 package org.jetbrains.kotlin.idea.fir.resolve
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.testFramework.IdeaTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.config.JvmTarget
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
 import org.jetbrains.kotlin.idea.test.KotlinCompilerStandalone
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.addModuleDependency
+import org.jetbrains.kotlin.idea.test.addModuleLibrary
 import org.jetbrains.kotlin.idea.test.allKotlinFiles
-import org.junit.Ignore
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.jetbrains.kotlin.idea.test.util.slashedPath
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 
-@RunWith(JUnit38ClassRunner::class)
-class Java9MultiModuleHighlightingTest : AbstractMultiModuleTest() {
+@TestApplication
+class Java9MultiModuleHighlightingTest {
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, IDEA_TEST_DATA_DIR.resolve("multiModuleHighlighting/java9").slashedPath)
 
-    override fun getTestDataDirectory() = IDEA_TEST_DATA_DIR.resolve("multiModuleHighlighting/java9")
+    private fun module(name: String): Module = fixture.module(name, false) { IdeaTestUtil.getMockJdk9() }
 
-    private fun module(name: String): Module = super.module(name, false) { IdeaTestUtil.getMockJdk9() }
-
-    @Ignore("KT-85271")
+    // KT-85271
     fun _testSimpleModuleExportsPackage() {
-        module("main").addDependency(module("dependency"))
+        module("main").addModuleDependency(module("dependency"))
         checkHighlightingInProject()
     }
 
-    @Ignore("KT-85271")
+    // KT-85271
     fun _testSimpleLibraryExportsPackage() {
-        val sources = listOf(File(getTestDataPath(), getTestName(true) + "/library"))
+        val sources = listOf(File(fixture.testDataPath, fixture.getTestName(true) + "/library"))
         // -Xallow-kotlin-package to avoid "require kotlin.stdlib" in module-info.java
         val extraOptions = listOf(
             "-jdk-home", KotlinTestUtils.getCurrentProcessJdkHome().path,
@@ -43,70 +47,81 @@ class Java9MultiModuleHighlightingTest : AbstractMultiModuleTest() {
             options = extraOptions
         ).compile()
 
-        module("main").addLibrary(libraryJar, "library")
+        module("main").addModuleLibrary(libraryJar, "library")
         checkHighlightingInProject()
     }
 
-    @Ignore("KT-85271")
+    // KT-85271
     fun _testNamedDependsOnUnnamed() {
-        module("main").addDependency(module("dependency"))
+        module("main").addModuleDependency(module("dependency"))
         checkHighlightingInProject()
     }
 
+    @Test
     fun testUnnamedDependsOnNamed() {
-        module("main").addDependency(module("dependency"))
+        module("main").addModuleDependency(module("dependency"))
         checkHighlightingInProject()
     }
 
-    @Ignore("KT-85271")
+    // KT-85271
     fun _testDeclarationKinds() {
-        module("main").addDependency(module("dependency"))
+        module("main").addModuleDependency(module("dependency"))
         checkHighlightingInProject()
     }
 
-    @Ignore("KT-85271")
+    // KT-85271
     fun _testExportsTo() {
         val d = module("dependency")
-        module("first").addDependency(d)
-        module("second").addDependency(d)
-        module("unnamed").addDependency(d)
+        module("first").addModuleDependency(d)
+        module("second").addModuleDependency(d)
+        module("unnamed").addModuleDependency(d)
         checkHighlightingInProject()
     }
 
-    @Ignore("KT-85271")
+    // KT-85271
     fun _testExportedPackageIsInaccessibleWithoutRequires() {
-        module("main").addDependency(module("dependency"))
+        module("main").addModuleDependency(module("dependency"))
         checkHighlightingInProject()
     }
 
-    @Ignore("KT-85271")
+    // KT-85271
     fun _testTypealiasToUnexported() {
-        module("main").addDependency(module("dependency"))
+        module("main").addModuleDependency(module("dependency"))
         checkHighlightingInProject()
     }
 
+    @Test
     fun testCyclicDependency() {
         val a = module("moduleA")
         val b = module("moduleB")
         val c = module("moduleC")
-        module("main").addDependency(a).addDependency(b).addDependency(c)
+        module("main").addModuleDependency(a).addModuleDependency(b).addModuleDependency(c)
         checkHighlightingInProject()
     }
 
+    @Test
     fun testAutomaticModuleFromManifest() {
         val d = module("dependency")
-        module("automaticByManifest").addDependency(d)
+        module("automaticByManifest").addModuleDependency(d)
         checkHighlightingInProject()
     }
 
+    @Test
     fun testJavaBaseIsIncludedByDefault() {
         module("main")
         checkHighlightingInProject()
     }
 
     private fun checkHighlightingInProject() {
-        checkFiles({ project.allKotlinFiles() }) {
-            checkHighlighting(myEditor, true, false)
+        val files = runReadAction { fixture.project.allKotlinFiles() }
+        for (file in files) {
+            fixture.configureByExistingFile(file.virtualFile!!)
+            fixture.doDoTest(true, false)
         }
+        assertTrue(files.isNotEmpty())
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }

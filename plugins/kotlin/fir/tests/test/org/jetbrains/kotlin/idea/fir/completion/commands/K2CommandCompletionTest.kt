@@ -12,24 +12,39 @@ import com.intellij.codeInsight.template.impl.LiveTemplateCompletionContributor
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
 import com.intellij.modcommand.ActionContext
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.awaitPendingNavigation
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.KotlinFileType
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+@RegistryKey(key = "ide.completion.command.enabled", value = "false")
+class K2CommandCompletionTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    override fun setUp() {
-        super.setUp()
-        Registry.get("ide.completion.command.enabled").setValue(false, getTestRootDisposable())
-    }
-
-    fun testRedCompletion() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testRedCompletion(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun main() {
@@ -37,8 +52,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
         """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Change type of", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Change type of", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun main() {
@@ -48,8 +65,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testChangeSignature() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         class A { 
@@ -64,8 +82,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertNotNull(elements.firstOrNull() { element -> element.lookupString.contains("Change Sign", ignoreCase = true) })
     }
 
+    @Test
     fun testRenameParameter() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt",
             """
@@ -85,8 +104,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(TextRange(23, 24), element?.highlighting?.range)
     }
 
+    @Test
     fun testRenameMethod() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         class A { 
@@ -105,8 +125,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(TextRange(19, 22), (lookupElement as CommandCompletionLookupElement).highlighting?.range)
     }
 
+    @Test
     fun testRenameMethod2() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         class A { 
@@ -125,8 +146,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(TextRange(19, 22), (lookupElement as CommandCompletionLookupElement).highlighting?.range)
     }
 
+    @Test
     fun testRenameMethod3() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         class A { 
@@ -145,8 +167,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(TextRange(19, 22), (lookupElement as CommandCompletionLookupElement).highlighting?.range)
     }
 
+    @Test
     fun testRenameMethod4() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         class A { 
@@ -164,8 +187,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(TextRange(19, 22), (lookupElement as CommandCompletionLookupElement).highlighting?.range)
     }
 
+    @Test
     fun testRenameMethod5() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         class A { 
@@ -183,8 +207,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(TextRange(19, 22), (lookupElement as CommandCompletionLookupElement).highlighting?.range)
     }
 
+    @Test
     fun testRenameClass() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         class A<caret> { 
@@ -200,8 +225,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
     }
 
 
-    fun testFormat() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testFormat(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun main() {
@@ -209,8 +235,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }.<caret>
         """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.equals("Reformat code", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.equals("Reformat code", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun main() {
@@ -220,8 +248,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testCommentPsiElementByLine() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testCommentPsiElementByLine(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun main() {
@@ -229,8 +258,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }.<caret>
         """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Comment with line", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Comment with line", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             //fun main() {
@@ -240,8 +271,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testCommentPsiElementByBlock() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testCommentPsiElementByBlock(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun main() {
@@ -249,8 +281,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }.<caret>
         """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Comment with block", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Comment with block", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             /*
@@ -262,8 +296,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testDeletePsiElement() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testDeletePsiElement(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun main() {
@@ -271,15 +306,18 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }.<caret>
         """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Delete", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Delete", ignoreCase = true) })
+        }
         myFixture.checkResult(
             ""
         )
     }
 
-    fun testGenerate() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testGenerate(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             class A{
@@ -287,8 +325,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Generate 'Secondary", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Generate 'Secondary", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             class A{
@@ -298,8 +338,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testEmptyFile() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             val<caret>
@@ -309,8 +350,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.isNotEmpty())
     }
 
-    fun testCopyFqn() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testCopyFqn(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             class A.<caret>{
@@ -318,10 +360,12 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Copy ref", ignoreCase = true) })
-        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Copy ref", ignoreCase = true) })
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
+        }
         myFixture.checkResult(
             """
             class AA{
@@ -331,8 +375,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testCommandsOnlyGoToImplementationNotFound() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
         interface A{
@@ -344,8 +389,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertFalse(elements.any { element -> element.lookupString.contains("Go to impl", ignoreCase = true) })
     }
 
-    fun testIntroduceParameter() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testIntroduceParameter(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -353,11 +399,13 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
                 val a = "1".<caret>
             }""".trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Introduce parameter", ignoreCase = true) })
-        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Introduce parameter", ignoreCase = true) })
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+        }
         myFixture.checkResult(
             """
             fun foo(string: String) {
@@ -368,8 +416,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testExtractMethodInChainCall() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             class A {
@@ -385,8 +434,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Extract function", ignoreCase = true) })
     }
 
+    @Test
     fun testExtractMethodInChainCallWithPrefix() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             class A {
@@ -402,8 +452,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Extract function", ignoreCase = true) })
     }
 
+    @Test
     fun testExtractMethodInControlFlowForAfterLBrace() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -416,8 +467,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Extract function", ignoreCase = true) })
     }
 
+    @Test
     fun testExtractMethodInControlFlowForAfterRBrace() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -430,8 +482,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Extract function", ignoreCase = true) })
     }
 
+    @Test
     fun testExtractMethodInControlFlowIf() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -444,8 +497,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Extract function", ignoreCase = true) })
     }
 
+    @Test
     fun testExtractMethodInControlFlowIfElse() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -459,8 +513,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Extract function", ignoreCase = true) })
     }
 
+    @Test
     fun testExtractMethodInControlFlowIfElseIf() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -474,8 +529,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testInlineMethod() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testInlineMethod(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -488,8 +544,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun bar() {
@@ -498,8 +556,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testInlineMethodOnIdentifier() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testInlineMethodOnIdentifier(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo.<caret>() {
@@ -512,8 +571,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun bar() {
@@ -522,8 +583,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testInlineMethodOnRBracket() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testInlineMethodOnRBracket(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() {
@@ -536,8 +598,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun bar() {
@@ -546,8 +610,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testInlineProperty() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testInlineProperty(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun bar() {
@@ -556,8 +621,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline Property", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline Property", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun bar() {
@@ -567,8 +634,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testInlinePropertyOnDeclaration() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testInlinePropertyOnDeclaration(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun bar() {
@@ -577,8 +645,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline Property", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline Property", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun bar() {
@@ -588,8 +658,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testInlinePropertyAbstractAbsent() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             abstract class A {
@@ -601,8 +672,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertNull(elements.firstOrNull { element -> element.lookupString.contains("Inline Property", ignoreCase = true) })
     }
 
+    @Test
     fun testInlineMethodAbstractAbsent() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             abstract class A {
@@ -614,8 +686,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertNull(elements.firstOrNull { element -> element.lookupString.contains("Inline", ignoreCase = true) })
     }
 
-    fun testInlineMethodExpression() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testInlineMethodExpression(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() = 1.<caret>
@@ -625,8 +698,10 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val elements = myFixture.completeBasic()
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Inline", ignoreCase = true) })
+        }
         myFixture.checkResult(
             """
             fun bar(): Int {
@@ -635,8 +710,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testMoveMethod() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
       class Main {
@@ -653,8 +729,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.equals("Move", ignoreCase = true) })
     }
 
+    @Test
     fun testCopyClass() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
       public class Main.<caret> {
@@ -665,8 +742,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.equals("Copy", ignoreCase = true) })
     }
 
-    fun testCreateFromUsages() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+    @Test
+    fun testCreateFromUsages(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
                 fun main() {
@@ -679,10 +757,12 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
             """.trimIndent()
         )
         myFixture.type(".aaaa")
-        val elements = myFixture.completeBasic()
-        TemplateManagerImpl.setTemplateTesting(myFixture.testRootDisposable)
-        selectItem(myFixture, elements.first { element -> element.lookupString.contains("Create method", ignoreCase = true) })
-        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+        withContext(Dispatchers.EDT) {
+            val elements = myFixture.completeBasic()
+            TemplateManagerImpl.setTemplateTesting(myFixture.testRootDisposable)
+            selectItem(myFixture, elements.first { element -> element.lookupString.contains("Create method", ignoreCase = true) })
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+        }
 
         myFixture.checkResult(
             """
@@ -701,8 +781,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testNoCreateFromUsagesAfterDoubleDot() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
         enum class Color {
@@ -718,8 +799,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertNull(elements.firstOrNull { element -> element.lookupString.contains("Create method from", ignoreCase = true) })
     }
 
+    @Test
     fun testCreateFromUsagesBeforeSemiComa() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
         enum class Color {
@@ -735,8 +817,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Create method from", ignoreCase = true) })
     }
 
+    @Test
     fun testFirstCompletion() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() : String {
@@ -752,8 +835,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements[0].`as`(CommandCompletionLookupElement::class.java) != null)
     }
 
+    @Test
     fun testNoCompletionInsideStringBlock() {
-      Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+      Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
       myFixture.configureByText(
         "x.kt", """
             class A {
@@ -773,8 +857,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
       assertTrue(elements.none { it.`as`(CommandCompletionLookupElement::class.java) != null })
     }
 
+    @Test
     fun testNoCompletionInsideStringLiteral() {
-      Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+      Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
       myFixture.configureByText(
         "x.kt", """
             class A {
@@ -791,8 +876,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
       assertTrue(elements.none { it.`as`(CommandCompletionLookupElement::class.java) != null })
     }
 
+    @Test
     fun testNoCompletionInsideStringInsideInterpolation() {
-      Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+      Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
       myFixture.configureByText(
         "x.kt", """
             class A {
@@ -811,8 +897,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
       assertFalse(elements.none { it.`as`(CommandCompletionLookupElement::class.java) != null })
     }
 
+    @Test
     fun testNotFirstCompletion() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun foo() : Int {
@@ -828,8 +915,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertFalse(elements[0].`as`(CommandCompletionLookupElement::class.java) != null)
     }
 
+    @Test
     fun testOptimizeImport() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """"
           import java.util.List.<caret>
@@ -841,12 +929,14 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Optimize im", ignoreCase = true) })
     }
 
+    @Test
     fun testParameterInfo() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """"
           class A{
             fun call(a: String){}
+            
             
             fun test(){
               call(.<caret>)
@@ -858,8 +948,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertTrue(elements.any { element -> element.lookupString.contains("Parameter info", ignoreCase = true) })
     }
 
+    @Test
     fun testShowLiveTemplate() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
           class A {
@@ -873,8 +964,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertNotNull(elements.firstOrNull { element -> element.lookupString.contains("Live template", ignoreCase = true) })
     }
 
+    @Test
     fun testIntentionReplaceWithUnderscore() {
-        Registry.get("ide.completion.command.force.enabled").setValue(true, getTestRootDisposable())
+        Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
                     fun <K, T> foo(x: (K) -> T): Pair<K, T> = TODO()
@@ -886,8 +978,9 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         assertNotNull(elements.firstOrNull { element -> element.lookupString.contains("Replace explicit type with '_'", ignoreCase = true) })
     }
 
+    @Test
     fun testPostfixIterPreview() {
-        LiveTemplateCompletionContributor.setShowTemplatesInTests(true, getTestRootDisposable())
+        LiveTemplateCompletionContributor.setShowTemplatesInTests(true, myFixture.testRootDisposable)
         myFixture.configureByText(
             "x.kt", """
             fun test(list: List<String>) {
@@ -899,18 +992,23 @@ class K2CommandCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         val item = elements.first { element -> element.lookupString.contains("iter", ignoreCase = true) }
             .`as`(LookupElementCustomPreviewHolder::class.java)
         if (item == null) {
-            fail()
+            fail<Unit>()
             return
         }
-        val preview = item.preview(ActionContext.from(myFixture.editor, myFixture.file))
+        val preview = runReadAction { item.preview(ActionContext.from(myFixture.editor, myFixture.file)) }
         if (preview !is IntentionPreviewInfo.CustomDiff) {
-            fail()
+            fail<Unit>()
             return
         }
         val modifiedText = preview.modifiedText()
-        assertTrue("Expected 'string' variable in preview, got: $modifiedText", modifiedText.contains("string"))
-        assertTrue("Expected 'in list' in preview, got: $modifiedText", modifiedText.contains("in list"))
-    } }
+        assertTrue(modifiedText.contains("string"), "Expected 'string' variable in preview, got: $modifiedText")
+        assertTrue(modifiedText.contains("in list"), "Expected 'in list' in preview, got: $modifiedText")
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
+}
 
 internal fun selectItem(fixture: JavaCodeInsightTestFixture,
                         item: LookupElement,

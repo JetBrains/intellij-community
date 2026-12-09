@@ -1,34 +1,43 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.configuration
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.configuration.KotlinSetupEnvironmentNotificationProvider
-import org.junit.Test
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-@RunWith(JUnit38ClassRunner::class)
-class KotlinSetupEnvironmentNotificationProviderTest : LightJavaCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinSetupEnvironmentNotificationProviderTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
     @Test
-    fun testFileUnderSrcMainKotlin() {
+    fun testFileUnderSrcMainKotlin(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val kotlinFileRelativePath = "/main/kotlin/TestKotlin.kt"
         createKotlinFile(kotlinFileRelativePath)
         assertFileIsUnderSourceRoots(kotlinFileRelativePath, fileShouldBeUnderSourceRoots = true)
     }
 
     @Test
-    fun testFileUnderSrcTestKotlin() {
+    fun testFileUnderSrcTestKotlin(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val kotlinFileRelativePath = "/test/kotlin/TestKotlin.kt"
         createKotlinFile(kotlinFileRelativePath)
         assertFileIsUnderSourceRoots(kotlinFileRelativePath, fileShouldBeUnderSourceRoots = true)
     }
 
     @Test
-    fun testFileNotUnderSrcMainKotlin() {
+    fun testFileNotUnderSrcMainKotlin(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val kotlinFileRelativePath = "/main/kotlin_smth.kt"
         createKotlinFile(kotlinFileRelativePath)
         assertFileIsUnderSourceRoots(kotlinFileRelativePath, fileShouldBeUnderSourceRoots = false)
@@ -55,13 +64,13 @@ class KotlinSetupEnvironmentNotificationProviderTest : LightJavaCodeInsightFixtu
      * entries are saved and restored in a finally block to prevent affecting other tests.
      */
     @Test
-    fun testFileUnderSrcWhenProjectParentIsSrc() {
+    fun testFileUnderSrcWhenProjectParentIsSrc(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val kotlinFileRelativePath = "/main/kotlin/App.kt"  // src/ already exists in temp dir
         createKotlinFile(kotlinFileRelativePath)
 
         val psiFile = myFixture.configureFromTempProjectFile(kotlinFileRelativePath)
         val virtualFile = psiFile.virtualFile
-        val mainDir = virtualFile.parent?.parent ?: return
+        val mainDir = virtualFile.parent?.parent ?: return@timeoutRunBlocking
 
         val originalEntries = ModuleRootManager.getInstance(myFixture.module).contentEntries.toList()
 
@@ -85,38 +94,42 @@ class KotlinSetupEnvironmentNotificationProviderTest : LightJavaCodeInsightFixtu
     }
 
     @Test
-    fun testFileUnderSrcCommonMainKotlin() {
+    fun testFileUnderSrcCommonMainKotlin(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val kotlinFileRelativePath = "/commonMain/kotlin/TestKotlin.kt"
         createKotlinFile(kotlinFileRelativePath)
         assertFileIsUnderSourceRoots(kotlinFileRelativePath, fileShouldBeUnderSourceRoots = true)
     }
 
     @Test
-    fun testFileUnderSrcJsMainKotlin() {
+    fun testFileUnderSrcJsMainKotlin(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val kotlinFileRelativePath = "/jsMain/kotlin/TestKotlin.kt"
         createKotlinFile(kotlinFileRelativePath)
         assertFileIsUnderSourceRoots(kotlinFileRelativePath, fileShouldBeUnderSourceRoots = true)
     }
 
     @Test
-    fun testFileNotUnderKotlinSourceRoot() {
+    fun testFileNotUnderKotlinSourceRoot(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // File with .kt extension but in /resources instead of /kotlin - should not be recognized
         val kotlinFileRelativePath = "/main/resources/TestKotlin.kt"
         createKotlinFile(kotlinFileRelativePath)
         assertFileIsUnderSourceRoots(kotlinFileRelativePath, fileShouldBeUnderSourceRoots = false)
     }
 
-    private fun createKotlinFile(kotlinFileRelativePath: String) {
+    private suspend fun createKotlinFile(kotlinFileRelativePath: String) {
         val kotlinFile = myFixture.addFileToProject(kotlinFileRelativePath, "")
-        myFixture.openFileInEditor(kotlinFile.virtualFile)
+        withContext(Dispatchers.EDT) { myFixture.openFileInEditor(kotlinFile.virtualFile) }
     }
 
-    private fun assertFileIsUnderSourceRoots(kotlinFileRelativePath: String, fileShouldBeUnderSourceRoots: Boolean) {
-        val selectedEditor = FileEditorManager.getInstance(project).selectedEditor
+    private suspend fun assertFileIsUnderSourceRoots(kotlinFileRelativePath: String, fileShouldBeUnderSourceRoots: Boolean) {
+        val selectedEditor = withContext(Dispatchers.EDT) { FileEditorManager.getInstance(myFixture.project).selectedEditor }
         val selectedFile = selectedEditor?.file ?: error("file $kotlinFileRelativePath has to be in the editor")
         assertEquals(
             fileShouldBeUnderSourceRoots,
-            KotlinSetupEnvironmentNotificationProvider().fileIsUnderKotlinSourceRoot(selectedFile, project)
+            readAction { KotlinSetupEnvironmentNotificationProvider().fileIsUnderKotlinSourceRoot(selectedFile, myFixture.project) }
         )
+    }
+
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST)
     }
 }

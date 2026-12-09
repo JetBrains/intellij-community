@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.fir.search
 
 import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VirtualFile
@@ -14,20 +15,25 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
-import junit.framework.TestCase
+import com.intellij.testFramework.javaSharedModuleProjectFixture
+import com.intellij.testFramework.javaSourceRootCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.util.useScope
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
-import org.junit.Assert.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
 
-class KotlinUseScopeTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinUseScopeTest {
+    private val myFixture by javaSourceRootCodeInsightFixture(projectFixture, "")
 
-    
-
+    @Test
     fun `test all`() {
+        val project = myFixture.project
         val moduleA = PsiTestUtil.addModule(
             project,
             JavaModuleType.getModuleType(),
@@ -309,19 +315,24 @@ class KotlinUseScopeTest : JavaCodeInsightFixtureTestCase() {
         )
     }
 
-    private fun findClass(qualifier: String): PsiClass = myFixture.findClass(qualifier)
+    private fun findClass(qualifier: String): PsiClass = runReadAction { myFixture.findClass(qualifier) }
     private fun findMethod(qualifier: String, name: String): PsiMethod =
-        myFixture.findClass(qualifier).findMethodsByName(name, false).single()
+        runReadAction { myFixture.findClass(qualifier).findMethodsByName(name, false).single() }
 
     private fun findField(qualifier: String, name: String): PsiField =
-        myFixture.findClass(qualifier).findFieldByName(name, false)!!
+        runReadAction { myFixture.findClass(qualifier).findFieldByName(name, false)!! }
 
+    companion object {
+        private val projectFixture = javaSharedModuleProjectFixture()
+    }
 }
 
 private fun assertLightAndOriginalScope(element: PsiNamedElement, expected: String, expectedOriginal: String = expected) {
-    val ktElement = element.unwrapped as KtNamedDeclaration
-    TestCase.assertEquals("light: ${element.kotlinFqName.toString()}", expected, element.useScope().findFiles())
-    TestCase.assertEquals("kt: ${ktElement.fqName.toString()}", expectedOriginal, ktElement.useScope().findFiles())
+    runReadAction {
+        val ktElement = element.unwrapped as KtNamedDeclaration
+        assertEquals(expected, element.useScope().findFiles(), "light: ${element.kotlinFqName.toString()}")
+        assertEquals(expectedOriginal, ktElement.useScope().findFiles(), "kt: ${ktElement.fqName.toString()}")
+    }
 }
 
 private fun SearchScope.findFiles(): String = findFiles { vFile -> vFile.path.substringAfterLast("Module") }

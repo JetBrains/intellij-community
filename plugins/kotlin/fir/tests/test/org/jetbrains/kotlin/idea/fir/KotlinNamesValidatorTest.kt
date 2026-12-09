@@ -2,46 +2,46 @@
 package org.jetbrains.kotlin.idea.fir
 
 import com.intellij.lang.refactoring.NamesValidator
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.refactoring.KotlinNamesValidator
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class KotlinNamesValidatorTest : LightJavaCodeInsightFixtureTestCase() {
-
-    
+@TestApplication
+class KotlinNamesValidatorTest {
 
     val validator: NamesValidator = KotlinNamesValidator()
 
     private fun isKeyword(string: String) = validator.isKeyword(string, null)
     private fun isIdentifier(string: String) = validator.isIdentifier(string, null)
 
+    @Test
     fun testKeywords() {
-        Assert.assertTrue(isKeyword("val"))
-        Assert.assertTrue(isKeyword("class"))
-        Assert.assertTrue(isKeyword("fun"))
+        assertTrue(isKeyword("val"))
+        assertTrue(isKeyword("class"))
+        assertTrue(isKeyword("fun"))
 
-        Assert.assertFalse(isKeyword("constructor"))
-        Assert.assertFalse(isKeyword("123"))
-        Assert.assertFalse(isKeyword("a.c"))
-        Assert.assertFalse(isKeyword("-"))
+        assertFalse(isKeyword("constructor"))
+        assertFalse(isKeyword("123"))
+        assertFalse(isKeyword("a.c"))
+        assertFalse(isKeyword("-"))
     }
 
+    @Test
     fun testIdentifiers() {
-        Assert.assertTrue(isIdentifier("abc"))
-        Assert.assertTrue(isIdentifier("q_q"))
-        Assert.assertTrue(isIdentifier("constructor"))
-        Assert.assertTrue(isIdentifier("`val`"))
+        assertTrue(isIdentifier("abc"))
+        assertTrue(isIdentifier("q_q"))
+        assertTrue(isIdentifier("constructor"))
+        assertTrue(isIdentifier("`val`"))
 
-        Assert.assertFalse(isIdentifier("val"))
-        Assert.assertFalse(isIdentifier("class"))
-        Assert.assertFalse(isIdentifier("fun"))
-        Assert.assertFalse(isIdentifier("1"))
-        Assert.assertFalse(isIdentifier("1abc"))
-        Assert.assertFalse(isIdentifier("a.c"))
-        Assert.assertFalse(isIdentifier("-"))
-        Assert.assertFalse(isIdentifier("``"))
+        assertFalse(isIdentifier("val"))
+        assertFalse(isIdentifier("class"))
+        assertFalse(isIdentifier("fun"))
+        assertFalse(isIdentifier("1"))
+        assertFalse(isIdentifier("1abc"))
+        assertFalse(isIdentifier("a.c"))
+        assertFalse(isIdentifier("-"))
+        assertFalse(isIdentifier("``"))
     }
 }

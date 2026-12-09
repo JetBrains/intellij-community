@@ -2,28 +2,43 @@
 package org.jetbrains.kotlin.idea.fir.editor
 
 import com.intellij.codeInsight.highlighting.BraceMatchingUtil
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-@RunWith(JUnit38ClassRunner::class)
-class KotlinBraceMatcherTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinBraceMatcherTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    fun testGenericsWithInOutModifiers() {
+    @Test
+    fun testGenericsWithInOutModifiers(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doBraceMatchingTest("class A<caret><in T, out F, *>")
     }
 
-    fun testGenericsWithComplexParameters() {
+    @Test
+    fun testGenericsWithComplexParameters(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doBraceMatchingTest("class A<caret><T : List<@Ann(B::class) Int>>")
     }
 
-    private fun doBraceMatchingTest(text: String) {
+    private suspend fun doBraceMatchingTest(text: String) {
         myFixture.configureByText("a.kt", text.trimMargin())
 
-        val editor = myFixture.editor
-        val iterator = editor.highlighter.createIterator(editor.caretModel.offset)
-        val matched = BraceMatchingUtil.matchBrace(editor.document.charsSequence, myFixture.file.fileType, iterator, true)
-        Assert.assertTrue(matched)
+        val matched = withContext(Dispatchers.EDT) {
+            val editor = myFixture.editor
+            val iterator = editor.highlighter.createIterator(editor.caretModel.offset)
+            BraceMatchingUtil.matchBrace(editor.document.charsSequence, myFixture.file.fileType, iterator, true)
+        }
+        assertTrue(matched)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.test.util
 
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
@@ -22,6 +23,17 @@ fun HeavyPlatformTestCase.projectLibrary(
     classesRoot: VirtualFile? = null,
     sourcesRoot: VirtualFile? = null,
     kind: PersistentLibraryKind<*>? = null
+): LibraryEx = project.projectLibrary(libraryName, classesRoot, sourcesRoot, kind)
+
+/**
+ * Creates the project library [libraryName] with the class root [classesRoot] and the source root [sourcesRoot],
+ * and waits for the indexes.
+ */
+fun Project.projectLibrary(
+    libraryName: String = "TestLibrary",
+    classesRoot: VirtualFile? = null,
+    sourcesRoot: VirtualFile? = null,
+    kind: PersistentLibraryKind<*>? = null
 ): LibraryEx = multiRootProjectLibrary(
     libraryName = libraryName,
     classRoots = classesRoot?.let { listOf(it) } ?: emptyList(),
@@ -34,7 +46,19 @@ fun HeavyPlatformTestCase.multiRootProjectLibrary(
     classRoots: List<VirtualFile> = emptyList(),
     sourceRoots: List<VirtualFile> = emptyList(),
     kind: PersistentLibraryKind<*>? = null
+): LibraryEx = project.multiRootProjectLibrary(libraryName, classRoots, sourceRoots, kind)
+
+/**
+ * Creates the project library [libraryName] with the class roots [classRoots] and the source roots [sourceRoots],
+ * and waits for the indexes.
+ */
+fun Project.multiRootProjectLibrary(
+    libraryName: String = "TestLibrary",
+    classRoots: List<VirtualFile> = emptyList(),
+    sourceRoots: List<VirtualFile> = emptyList(),
+    kind: PersistentLibraryKind<*>? = null
 ): LibraryEx {
+    val project = this
     return runWriteAction {
         val modifiableModel = ProjectLibraryTable.getInstance(project).modifiableModel
         val library = try {
@@ -49,7 +73,7 @@ fun HeavyPlatformTestCase.multiRootProjectLibrary(
         }
         library
     }.also {
-        IndexingTestUtil.Companion.waitUntilIndexesAreReady(module.project)
+        IndexingTestUtil.Companion.waitUntilIndexesAreReady(project)
     }
 }
 

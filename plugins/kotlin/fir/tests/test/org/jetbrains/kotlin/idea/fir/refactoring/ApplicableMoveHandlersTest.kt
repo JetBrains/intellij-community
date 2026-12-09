@@ -1,21 +1,29 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.refactoring
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiElement
 import com.intellij.refactoring.move.MoveHandlerDelegate
+import com.intellij.testFramework.junit5.TestApplication
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.core.getPackage
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class ApplicableMoveHandlersTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
+    @Test
     fun testOrder() {
         val kotlinHandlers = MoveHandlerDelegate.EP_NAME.extensionList.filter { it.supportsLanguage(KotlinLanguage.INSTANCE) }
-        assertContainsOrdered(
-            kotlinHandlers.map { it::class.simpleName },
+        assertThat(kotlinHandlers.map { it::class.simpleName }).containsSubsequence(
             listOf(
                 "K2MoveHandler",
                 "MoveRelatedFilesHandler",
@@ -26,6 +34,7 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testFile() {
         val kotlinFile = myFixture.addFileToProject(
             "a/kotlinFile.kt",
@@ -37,7 +46,7 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         )
 
         val anotherFile = myFixture.addFileToProject("b/anotherFile.kt", "package b")
-        val targetDirectory = anotherFile.containingDirectory
+        val targetDirectory = runReadAction { anotherFile.containingDirectory }
         val kotlinFileAsElements: Array<PsiElement> = arrayOf(kotlinFile)
         val expectedHandlers = listOf(
             "K2MoveHandler" to null,
@@ -59,6 +68,7 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
+    @Test
     fun testClass() {
         val kotlinFile = myFixture.addFileToProject(
             "a/kotlinFile.kt",
@@ -70,8 +80,8 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         ) as KtFile
 
         val anotherFile = myFixture.addFileToProject("b/anotherFile.kt", "package b")
-        val targetDirectory = anotherFile.containingDirectory
-        val kotlinClassAsElements: Array<PsiElement> = arrayOf(kotlinFile.declarations.first() as KtClass)
+        val targetDirectory = runReadAction { anotherFile.containingDirectory }
+        val kotlinClassAsElements: Array<PsiElement> = runReadAction { arrayOf<PsiElement>(kotlinFile.declarations.first() as KtClass) }
         val declarationAndFilesHandlers = listOf(
             "K2MoveHandler" to null,
         )
@@ -100,11 +110,12 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         // to package
         assertApplicableHandlers(
             sourceElements = kotlinClassAsElements,
-            targetElement = anotherFile.containingDirectory.getPackage()!!,
+            targetElement = runReadAction { anotherFile.containingDirectory.getPackage()!! },
             expectedHandlers = declarationAndFilesHandlers,
         )
     }
 
+    @Test
     fun testFunction() {
         val kotlinFile = myFixture.addFileToProject(
             "a/kotlinFile.kt",
@@ -117,8 +128,8 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         ) as KtFile
 
         val anotherFile = myFixture.addFileToProject("b/anotherFile.kt", "package b")
-        val targetDirectory = anotherFile.containingDirectory
-        val kotlinFunctionAsElements: Array<PsiElement> = arrayOf(kotlinFile.declarations.last() as KtNamedFunction)
+        val targetDirectory = runReadAction { anotherFile.containingDirectory }
+        val kotlinFunctionAsElements: Array<PsiElement> = runReadAction { arrayOf<PsiElement>(kotlinFile.declarations.last() as KtNamedFunction) }
         val declarationAndFilesHandlers = listOf(
             "K2MoveHandler" to null,
         )
@@ -147,7 +158,7 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         // to package
         assertApplicableHandlers(
             sourceElements = kotlinFunctionAsElements,
-            targetElement = anotherFile.containingDirectory.getPackage()!!,
+            targetElement = runReadAction { anotherFile.containingDirectory.getPackage()!! },
             expectedHandlers = declarationAndFilesHandlers,
         )
     }
@@ -157,11 +168,17 @@ class ApplicableMoveHandlersTest : KotlinLightCodeInsightFixtureTestCase() {
         targetElement: PsiElement?,
         expectedHandlers: List<Pair<String, String?>>,
     ) {
-        val availableHandlers = MoveHandlerDelegate.EP_NAME.extensionList.filter {
-            it.canMove(sourceElements, targetElement, null)
-        }
+        runReadAction {
+            val availableHandlers = MoveHandlerDelegate.EP_NAME.extensionList.filter {
+                it.canMove(sourceElements, targetElement, null)
+            }
 
-        assertEquals(expectedHandlers.map { it.first }, availableHandlers.map { it::class.simpleName })
-        assertEquals(expectedHandlers.map { it.second }, availableHandlers.map { it.getActionName(sourceElements) })
+            assertEquals(expectedHandlers.map { it.first }, availableHandlers.map { it::class.simpleName })
+            assertEquals(expectedHandlers.map { it.second }, availableHandlers.map { it.getActionName(sourceElements) })
+        }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

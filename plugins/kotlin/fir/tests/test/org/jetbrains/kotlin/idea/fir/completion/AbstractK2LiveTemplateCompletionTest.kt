@@ -6,20 +6,42 @@ import com.intellij.codeInsight.lookup.LookupFocusDegree
 import com.intellij.codeInsight.lookup.impl.LookupImpl
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
-import org.jetbrains.kotlin.idea.base.test.NewLightKotlinCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.completion.test.handlers.CompletionHandlerTestBase
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractK2LiveTemplateCompletionTest : NewLightKotlinCodeInsightFixtureTestCase() {
-    override fun setUp() {
-        super.setUp()
-        TemplateManagerImpl.setTemplateTesting(testRootDisposable)
+/**
+ * Completes the `// ELEMENT:` item of the test file, which starts a live template.
+ * Then it types the `// TABS:` tabs and the `// ESCAPES:` escapes, and compares the result with the `.after` file.
+ */
+abstract class AbstractK2LiveTemplateCompletionTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ timeoutRunBlocking(timeout = 1.minutes) { doTest(it) } }, javaClass, testDataFilePath)
     }
 
-    protected fun doTest(testPath: String) {
-        myFixture.configureByDefaultFile()
+    private suspend fun doTest(testPath: String) {
+        TemplateManagerImpl.setTemplateTesting(myFixture.testRootDisposable)
+        val testFile = File(testPath)
+        myFixture.testDataPath = testFile.parent
+        myFixture.configureByFile(testFile.name)
 
-        val fileText = myFixture.file.text
+        val fileText = readAction { myFixture.file.text }
 
         val lookupString = InTextDirectivesUtils.findStringWithPrefixes(fileText, ELEMENT_PREFIX)
             ?: error("Missing // $ELEMENT_PREFIX directive")
@@ -28,24 +50,26 @@ abstract class AbstractK2LiveTemplateCompletionTest : NewLightKotlinCodeInsightF
         val tabCount = InTextDirectivesUtils.getPrefixedInt(fileText, TABS_PREFIX) ?: 0
         val escapeCount = InTextDirectivesUtils.getPrefixedInt(fileText, ESCAPES_DIRECTIVE) ?: 0
 
-        myFixture.complete(CompletionType.BASIC)
+        withContext(Dispatchers.EDT) {
+            myFixture.complete(CompletionType.BASIC)
 
-        val item = CompletionHandlerTestBase.getExistentLookupElement(project, lookupString, itemText, tailText)
-        val lookup = myFixture.lookup as? LookupImpl
-        if (item != null && lookup != null) {
-            lookup.currentItem = item
-            lookup.lookupFocusDegree = LookupFocusDegree.FOCUSED
-            lookup.finishLookup('\n')
+            val item = CompletionHandlerTestBase.getExistentLookupElement(myFixture.project, lookupString, itemText, tailText)
+            val lookup = myFixture.lookup as? LookupImpl
+            if (item != null && lookup != null) {
+                lookup.currentItem = item
+                lookup.lookupFocusDegree = LookupFocusDegree.FOCUSED
+                lookup.finishLookup('\n')
+            }
+
+            repeat(tabCount) {
+                myFixture.type("\t")
+            }
+            repeat(escapeCount) {
+                myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ESCAPE)
+            }
         }
 
-        repeat(tabCount) {
-            myFixture.type("\t")
-        }
-        repeat(escapeCount) {
-            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ESCAPE)
-        }
-
-        myFixture.checkContentByExpectedPath(".after", addSuffixAfterExtension = true)
+        myFixture.checkResultByFile(testFile.name + ".after", true)
     }
 
     private companion object {
@@ -54,5 +78,7 @@ abstract class AbstractK2LiveTemplateCompletionTest : NewLightKotlinCodeInsightF
         const val TAIL_TEXT_PREFIX = "TAIL_TEXT:"
         const val TABS_PREFIX = "TABS:"
         const val ESCAPES_DIRECTIVE = "ESCAPES:"
+
+        private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST)
     }
 }

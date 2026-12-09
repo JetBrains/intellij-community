@@ -3,16 +3,24 @@
 package org.jetbrains.kotlin.idea.fir.completion.test
 
 import com.intellij.codeInsight.lookup.Lookup
-import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.KotlinFileType
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-@RunWith(JUnit38ClassRunner::class)
-class SmartEnterCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class SmartEnterCompletionTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = JavaLightProjectDescriptors.JAVA_LATEST)
 
-    fun testBasic() {
+    @Test
+    fun testBasic(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             """
             fun foo(p:String) {}
@@ -32,7 +40,8 @@ class SmartEnterCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testEncloseCall() {
+    @Test
+    fun testEncloseCall(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             """
             fun foo(p:String) {}
@@ -54,7 +63,8 @@ class SmartEnterCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testFinishOuterCall() {
+    @Test
+    fun testFinishOuterCall(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             """
             fun foo(p:String) {}
@@ -76,7 +86,8 @@ class SmartEnterCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testIf() {
+    @Test
+    fun testIf(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             """
             fun foo(p:String): Boolean = false
@@ -98,7 +109,8 @@ class SmartEnterCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testTwoLineBinaryExpr() {
+    @Test
+    fun testTwoLineBinaryExpr(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             """
             fun foo(p:Int) {}
@@ -120,14 +132,18 @@ class SmartEnterCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun doTest(before: String, after: String) {
+    suspend fun doTest(before: String, after: String) {
         with(myFixture) {
             configureByText(KotlinFileType.INSTANCE, before)
-            completeBasic()
-            type(Lookup.COMPLETE_STATEMENT_SELECT_CHAR)
+            withContext(Dispatchers.EDT) {
+                completeBasic()
+                type(Lookup.COMPLETE_STATEMENT_SELECT_CHAR)
+            }
             checkResult(after)
         }
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_LATEST
+    companion object {
+        private val projectFixture = kotlinProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST)
+    }
 }

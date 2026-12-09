@@ -2,18 +2,26 @@
 
 package org.jetbrains.kotlin.idea.fir.intentions
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.util.descendantsOfType
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.refactoring.intentions.OperatorToFunctionConverter
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class ReplaceExplicitInvokeWithImplicitTest27 : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class ReplaceExplicitInvokeWithImplicitTest27 {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
+    @Test
     fun test() {
         val argumentsInReceiver = listOf("", "<>{}", "<>()", "()", "[]")
         val argumentsInInvoke = listOf("{}", "()", "<>()", "<>{}", "<>(){}")
@@ -64,21 +72,27 @@ class ReplaceExplicitInvokeWithImplicitTest27 : KotlinLightCodeInsightFixtureTes
         else
             "${prefixBeforeReceiver}receiver${argumentsInReceiver}${invokeArguments}$postfixAfterInvoke"
 
-        val factory = KtPsiFactory(project)
-        val expressionBefore = factory.createExpression(before)
-        val expressionAfter = factory.createExpression(after)
-        val qualifiedExpression = expressionBefore.descendantsOfType<KtDotQualifiedExpression>().firstOrNull {
-            (it.selectorExpression as? KtCallExpression)?.calleeExpression?.text == "invoke"
-        } ?: error("Invoke call not found")
+        runReadAction {
+            val factory = KtPsiFactory(myFixture.project)
+            val expressionBefore = factory.createExpression(before)
+            val expressionAfter = factory.createExpression(after)
+            val qualifiedExpression = expressionBefore.descendantsOfType<KtDotQualifiedExpression>().firstOrNull {
+                (it.selectorExpression as? KtCallExpression)?.calleeExpression?.text == "invoke"
+            } ?: error("Invoke call not found")
 
-        val expressionAfterTransformation = OperatorToFunctionConverter.replaceExplicitInvokeCallWithImplicit(qualifiedExpression)
-            ?: error("impossible convert explicit to implicit")
+            val expressionAfterTransformation = OperatorToFunctionConverter.replaceExplicitInvokeCallWithImplicit(qualifiedExpression)
+                ?: error("impossible convert explicit to implicit")
 
-        val actualExpressionToCheck = expressionAfterTransformation.parentsWithSelf.takeWhile { it !is KtProperty }.last()
-        assertEquals(
-            "Text for: '${expressionAfter.text}' ('$before' -> '$after')",
-            DebugUtil.psiTreeToString(expressionAfter, false),
-            DebugUtil.psiTreeToString(actualExpressionToCheck, false),
-        )
+            val actualExpressionToCheck = expressionAfterTransformation.parentsWithSelf.takeWhile { it !is KtProperty }.last()
+            assertEquals(
+                DebugUtil.psiTreeToString(expressionAfter, false),
+                DebugUtil.psiTreeToString(actualExpressionToCheck, false),
+                "Text for: '${expressionAfter.text}' ('$before' -> '$after')",
+            )
+        }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

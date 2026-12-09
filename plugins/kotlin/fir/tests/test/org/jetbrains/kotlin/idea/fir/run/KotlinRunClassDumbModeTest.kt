@@ -8,25 +8,34 @@ import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.impl.PresentationFactory
 import com.intellij.openapi.actionSystem.impl.Utils
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.testFramework.DumbModeTestUtils
-import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.idea.run.KotlinRunConfiguration
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Test that "run class" is calculated correctly and is available in Dumb Mode.
  */
-class KotlinRunClassDumbModeTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinRunClassDumbModeTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = descriptor)
 
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-    }
-
-    fun testTopLevelMain() {
+    @Test
+    fun testTopLevelMain(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
             code = """
             fun <caret>main(args: Array<String>) {
@@ -37,9 +46,10 @@ class KotlinRunClassDumbModeTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    fun testNestedMain() {
+    @Test
+    fun testNestedMain(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         doTest(
-            code = """ 
+            code = """
             class Main {
               class Nested {
                 companion object {
@@ -55,32 +65,37 @@ class KotlinRunClassDumbModeTest : KotlinLightCodeInsightFixtureTestCase() {
         )
     }
 
-    private fun doTest(@Language("kotlin") code: String, mainClassName: String, runClassName: String) {
+    private suspend fun doTest(@Language("kotlin") code: String, mainClassName: String, runClassName: String) {
         myFixture.configureByText("main.kt", code)
 
-        val gutterMarks = myFixture.findGuttersAtCaret()
-        assertEquals(1, gutterMarks.size)
-        val renderer = gutterMarks.first() as GutterIconRenderer
-        val group = renderer.popupMenuActions!!
+        val actions = withContext(Dispatchers.EDT) {
+            val gutterMarks = myFixture.findGuttersAtCaret()
+            assertEquals(1, gutterMarks.size)
+            val renderer = gutterMarks.first() as GutterIconRenderer
+            val group = renderer.popupMenuActions!!
 
-        val factory = PresentationFactory()
-        val actions = Utils.expandActionGroup(group, factory, DataContext.EMPTY_CONTEXT, ActionPlaces.UNKNOWN, ActionUiKind.NONE)
-            .filter { action ->
-                val text = factory.getPresentation(action).text ?: return@filter false
-                text.startsWith("Run '") && text.endsWith("'")
-            }
+            val factory = PresentationFactory()
+            Utils.expandActionGroup(group, factory, DataContext.EMPTY_CONTEXT, ActionPlaces.UNKNOWN, ActionUiKind.NONE)
+                .filter { action ->
+                    val text = factory.getPresentation(action).text ?: return@filter false
+                    text.startsWith("Run '") && text.endsWith("'")
+                }
+        }
 
-        assertEquals(actions.toString(), 1, actions.size)
+        assertEquals(1, actions.size, actions.toString())
 
+        val project = myFixture.project
         // Run the configuration while in Dumb Mode.
         DumbModeTestUtils.runInDumbModeSynchronously(project) {
-            myFixture.testAction(actions[0])
-            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+            timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+                myFixture.testAction(actions[0])
+                NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+            }
         }
 
         val selected: RunnerAndConfigurationSettings = RunManager.getInstance(project).selectedConfiguration!!
         val runConfiguration = selected.configuration
-        assertInstanceOf(runConfiguration, KotlinRunConfiguration::class.java)
+        assertInstanceOf(KotlinRunConfiguration::class.java, runConfiguration)
 
         val kotlinConf = runConfiguration as KotlinRunConfiguration
 
@@ -88,7 +103,12 @@ class KotlinRunClassDumbModeTest : KotlinLightCodeInsightFixtureTestCase() {
 
         // Verify that we can resolve the runClass while in Dumb Mode.
         DumbModeTestUtils.runInDumbModeSynchronously(project) {
-            assertEquals(runClassName, kotlinConf.runClass)
+            assertEquals(runClassName, runReadAction { kotlinConf.runClass })
         }
+    }
+
+    companion object {
+        private val descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(descriptor)
     }
 }

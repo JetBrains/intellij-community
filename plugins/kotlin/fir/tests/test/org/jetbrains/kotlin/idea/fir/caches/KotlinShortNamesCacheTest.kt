@@ -2,6 +2,7 @@
 
 package org.jetbrains.kotlin.idea.fir.caches
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
@@ -9,85 +10,86 @@ import com.intellij.psi.PsiModifier
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.PsiShortNamesCache
 import com.intellij.psi.util.PsiUtil
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.junit5.TestApplication
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.asJava.elements.KtLightField
 import org.jetbrains.kotlin.asJava.elements.KtLightMethod
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.test.TestRoot
 import org.jetbrains.kotlin.idea.caches.KotlinShortNamesCache
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.load.java.JvmAbi
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
-import kotlin.reflect.KMutableProperty0
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 @TestRoot("idea/tests")
 @TestMetadata("testData/cache")
-@RunWith(JUnit38ClassRunner::class)
-class KotlinShortNamesCacheTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinShortNamesCacheTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = descriptor)
 
     private lateinit var cacheInstance: PsiShortNamesCache
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-
-    override fun setUp() {
-        super.setUp()
-        cacheInstance = KotlinShortNamesCache(project)
+    @BeforeEach
+    fun setUp() {
+        cacheInstance = KotlinShortNamesCache(myFixture.project)
     }
 
-    override fun tearDown() {
-        runAll(
-            ThrowableRunnable { (this::cacheInstance as KMutableProperty0<GlobalSearchScope?>).set(null) },
-            ThrowableRunnable { super.tearDown() }
-        )
-    }
-
+    @Test
     fun testGetMethodsByNameIfNotMoreThanLimits() {
         myFixture.configureByFile("kotlinShortNamesCacheTestData1.kt")
-        val scope = GlobalSearchScope.allScope(project)
-        assertSize(2, cacheInstance.getMethodsByNameIfNotMoreThan("foobar", scope, 2))
-        assertSize(3, cacheInstance.getMethodsByNameIfNotMoreThan("foobar", scope, 3))
-        assertSize(3, cacheInstance.getMethodsByNameIfNotMoreThan("foobar", scope, Int.MAX_VALUE))
+        val scope = GlobalSearchScope.allScope(myFixture.project)
+        runReadAction {
+            assertThat(cacheInstance.getMethodsByNameIfNotMoreThan("foobar", scope, 2)).hasSize(2)
+            assertThat(cacheInstance.getMethodsByNameIfNotMoreThan("foobar", scope, 3)).hasSize(3)
+            assertThat(cacheInstance.getMethodsByNameIfNotMoreThan("foobar", scope, Int.MAX_VALUE)).hasSize(3)
+        }
     }
 
+    @Test
     fun testGetFieldsByNameIfNotMoreThanLimits() {
         myFixture.configureByFile("kotlinShortNamesCacheTestData1.kt")
-        val scope = GlobalSearchScope.allScope(project)
-        assertSize(2, cacheInstance.getFieldsByNameIfNotMoreThan("barfoo", scope, 2))
-        assertSize(3, cacheInstance.getFieldsByNameIfNotMoreThan("barfoo", scope, 3))
-        assertSize(3, cacheInstance.getFieldsByNameIfNotMoreThan("barfoo", scope, Int.MAX_VALUE))
+        val scope = GlobalSearchScope.allScope(myFixture.project)
+        runReadAction {
+            assertThat(cacheInstance.getFieldsByNameIfNotMoreThan("barfoo", scope, 2)).hasSize(2)
+            assertThat(cacheInstance.getFieldsByNameIfNotMoreThan("barfoo", scope, 3)).hasSize(3)
+            assertThat(cacheInstance.getFieldsByNameIfNotMoreThan("barfoo", scope, Int.MAX_VALUE)).hasSize(3)
+        }
     }
 
+    @Test
     fun testGetAllFields() {
         myFixture.configureByFile("kotlinShortNamesCacheTestData2.kt")
-        val allFieldNameList = cacheInstance.allFieldNames.asList()
-        assertContainsElements(allFieldNameList, "foobar")
-        assertContainsElements(allFieldNameList, "barfoo")
+        val allFieldNameList = runReadAction { cacheInstance.allFieldNames.asList() }
+        assertThat(allFieldNameList).contains("foobar")
+        assertThat(allFieldNameList).contains("barfoo")
     }
 
+    @Test
     fun testGetAllMethods() {
         myFixture.configureByFile("kotlinShortNamesCacheTestData2.kt")
-        val allMethodNameList = cacheInstance.allMethodNames.asList()
-        assertContainsElements(allMethodNameList, "getFoobar")
-        assertContainsElements(allMethodNameList, "getBarfoo")
-        assertContainsElements(allMethodNameList, "setFoobar")
-        assertContainsElements(allMethodNameList, "setBarfoo")
-        assertContainsElements(allMethodNameList, "method1")
-        assertContainsElements(allMethodNameList, "method2")
-        assertContainsElements(allMethodNameList, "methodInBoth")
+        val allMethodNameList = runReadAction { cacheInstance.allMethodNames.asList() }
+        assertThat(allMethodNameList).contains("getFoobar")
+        assertThat(allMethodNameList).contains("getBarfoo")
+        assertThat(allMethodNameList).contains("setFoobar")
+        assertThat(allMethodNameList).contains("setBarfoo")
+        assertThat(allMethodNameList).contains("method1")
+        assertThat(allMethodNameList).contains("method2")
+        assertThat(allMethodNameList).contains("methodInBoth")
     }
 
+    @Test
     fun testGetAllClasses() {
         myFixture.configureByFile("kotlinShortNamesCacheTestDataClasses.kt")
-        val allClassNameList = cacheInstance.allClassNames.asList()
-        assertContainsElements(allClassNameList, "C1")
-        assertContainsElements(allClassNameList, "O1")
+        val allClassNameList = runReadAction { cacheInstance.allClassNames.asList() }
+        assertThat(allClassNameList).contains("C1")
+        assertThat(allClassNameList).contains("O1")
     }
 
     fun PsiMember.fqName() = PsiUtil.getMemberQualifiedName(this)
@@ -102,17 +104,17 @@ class KotlinShortNamesCacheTest : KotlinLightCodeInsightFixtureTestCase() {
 
     fun checkMethodFound(methods: Array<PsiMethod>, stringFqName: String, static: Boolean) {
         assertNotNull(
-            "Method $stringFqName with static=$static not found\n" + methodArrayDebugToString(methods),
             methods.find {
                 stringFqName == (it as KtLightMethod).fqName().toString() && it.hasModifierProperty(PsiModifier.STATIC) == static
-            }
+            },
+            "Method $stringFqName with static=$static not found\n" + methodArrayDebugToString(methods)
         )
     }
 
     fun checkIsSingleMethodFound(scope: GlobalSearchScope, stringFqName: String, static: Boolean, query: String = shortName(stringFqName)) {
         cacheInstance.getMethodsByName(query, scope).let {
             checkMethodFound(it, stringFqName, static)
-            assertSize(1, it)
+            assertThat(it).hasSize(1)
         }
     }
 
@@ -123,7 +125,7 @@ class KotlinShortNamesCacheTest : KotlinLightCodeInsightFixtureTestCase() {
     ) {
         cacheInstance.getMethodsByName(query, scope).let {
             checkMethodFound(it, originalFqName, false)
-            assertSize(1, it)
+            assertThat(it).hasSize(1)
         }
     }
 
@@ -132,11 +134,11 @@ class KotlinShortNamesCacheTest : KotlinLightCodeInsightFixtureTestCase() {
 
         cacheInstance.getMethodsByName(JvmAbi.getterName(varName), scope).let {
             checkAccessorFound(it, getFqName, stringVarFqName, static)
-            assertSize(1, it)
+            assertThat(it).hasSize(1)
         }
         cacheInstance.getMethodsByName(JvmAbi.setterName(varName), scope).let {
             checkAccessorFound(it, setFqName, stringVarFqName, static)
-            assertSize(1, it)
+            assertThat(it).hasSize(1)
         }
     }
 
@@ -155,12 +157,12 @@ class KotlinShortNamesCacheTest : KotlinLightCodeInsightFixtureTestCase() {
         cacheInstance.getMethodsByName(JvmAbi.getterName(varName), scope).let {
             checkAccessorFound(it, delegateGetterFqName, stringVarFqName, true)
             checkAccessorFound(it, getterFqName, stringVarFqName, false)
-            assertSize(2, it)
+            assertThat(it).hasSize(2)
         }
         cacheInstance.getMethodsByName(JvmAbi.setterName(varName), scope).let {
             checkAccessorFound(it, delegateSetterFqName, stringVarFqName, true)
             checkAccessorFound(it, setterFqName, stringVarFqName, false)
-            assertSize(2, it)
+            assertThat(it).hasSize(2)
         }
     }
 
@@ -188,57 +190,62 @@ class KotlinShortNamesCacheTest : KotlinLightCodeInsightFixtureTestCase() {
     }
 
     fun checkAccessorFound(methods: Array<PsiMethod>, stringFqName: String, propertyFqName: String, static: Boolean) {
-        assertNotNull("Accessor $stringFqName property=$propertyFqName static=$static not found\n" + accessorArrayDebugToString(methods),
-                      methods.find {
+        assertNotNull(methods.find {
                           stringFqName == (it as KtLightMethod).fqName().toString()
                                   &&
                                   (it.lightMemberOrigin?.originalElement as KtProperty).fqName?.asString() == propertyFqName
                                   &&
                                   it.hasModifierProperty(PsiModifier.STATIC) == static
-                      })
+                      }, "Accessor $stringFqName property=$propertyFqName static=$static not found\n" + accessorArrayDebugToString(methods))
     }
 
+    @Test
     fun testGetMethodsByNameWithFunctions() {
         myFixture.configureByFile("kotlinShortNamesCacheTestDataMethods.kt")
-        val scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)
-        checkIsSingleMethodFound(scope, "KotlinShortNamesCacheTestDataMethodsKt.topLevelFunction", true)
-        checkIsSingleMethodFound(scope, "B1.staticMethodOfObject", true)
-        checkIsSingleMethodFound(scope, "B1.nonStaticMethodOfObject", false)
-        checkIsSingleMethodFound(scope, "C1.methodOfClass", false)
-        checkIsSingleMethodFoundCompanion(scope, "C1.Companion.staticMethodOfCompanion")
-        checkIsSingleMethodFound(scope, "C1.Companion.nonStaticMethodOfCompanion", false)
+        val scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(myFixture.module)
+        runReadAction {
+            checkIsSingleMethodFound(scope, "KotlinShortNamesCacheTestDataMethodsKt.topLevelFunction", true)
+            checkIsSingleMethodFound(scope, "B1.staticMethodOfObject", true)
+            checkIsSingleMethodFound(scope, "B1.nonStaticMethodOfObject", false)
+            checkIsSingleMethodFound(scope, "C1.methodOfClass", false)
+            checkIsSingleMethodFoundCompanion(scope, "C1.Companion.staticMethodOfCompanion")
+            checkIsSingleMethodFound(scope, "C1.Companion.nonStaticMethodOfCompanion", false)
+        }
     }
 
     fun doTestGetMethodsByNameWithAccessors(file: String) {
         myFixture.configureByFile(file)
-        val scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)
-        checkIsVarAccessorsFound(
-            scope, "topLevelVar", "KotlinShortNameCacheTestData.getTopLevelVar",
-            "KotlinShortNameCacheTestData.setTopLevelVar", true
-        )
+        val scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(myFixture.module)
+        runReadAction {
+            checkIsVarAccessorsFound(
+                scope, "topLevelVar", "KotlinShortNameCacheTestData.getTopLevelVar",
+                "KotlinShortNameCacheTestData.setTopLevelVar", true
+            )
 
-        checkIsVarAccessorsFound(scope, "B1.staticObjectVar", true)
-        checkIsVarAccessorsFound(scope, "B1.nonStaticObjectVar", false)
-        checkIsVarAccessorsFound(scope, "C1.classVar", false)
-        checkIsVarAccessorsFoundCompanion(scope, "C1.Companion.staticCompanionVar")
-        checkIsVarAccessorsFound(scope, "C1.Companion.nonStaticCompanionVar", false)
+            checkIsVarAccessorsFound(scope, "B1.staticObjectVar", true)
+            checkIsVarAccessorsFound(scope, "B1.nonStaticObjectVar", false)
+            checkIsVarAccessorsFound(scope, "C1.classVar", false)
+            checkIsVarAccessorsFoundCompanion(scope, "C1.Companion.staticCompanionVar")
+            checkIsVarAccessorsFound(scope, "C1.Companion.nonStaticCompanionVar", false)
+        }
     }
 
+    @Test
     fun testGetMethodsByNameWithDefaultPropertyAccessors() {
         doTestGetMethodsByNameWithAccessors("kotlinShortNamesCacheTestDataDefaultProperties.kt")
     }
 
+    @Test
     fun testGetMethodsByNameWithCustomPropertyAccessors() {
         doTestGetMethodsByNameWithAccessors("kotlinShortNamesCacheTestDataCustomProperties.kt")
     }
 
     fun checkFieldFound(methods: Array<PsiField>, stringFqName: String, static: Boolean) {
-        assertNotNull("Field $stringFqName with static=$static not found\n" + fieldArrayDebugToString(methods),
-                      methods.find {
+        assertNotNull(methods.find {
                           stringFqName == (it as KtLightField).fqName().toString()
                                   &&
                                   it.hasModifierProperty(PsiModifier.STATIC) == static
-                      })
+                      }, "Field $stringFqName with static=$static not found\n" + fieldArrayDebugToString(methods))
     }
 
     fun fieldArrayDebugToString(a: Array<PsiField>) = a.joinToString("\n") {
@@ -249,20 +256,28 @@ class KotlinShortNamesCacheTest : KotlinLightCodeInsightFixtureTestCase() {
     fun checkIsSingleFieldFound(scope: GlobalSearchScope, stringFqName: String, static: Boolean, query: String = shortName(stringFqName)) {
         cacheInstance.getFieldsByName(query, scope).let {
             checkFieldFound(it, stringFqName, static)
-            assertSize(1, it)
+            assertThat(it).hasSize(1)
         }
     }
 
+    @Test
     fun testGetFieldsByName() {
         myFixture.configureByFile("kotlinShortNamesCacheTestDataFields.kt")
-        val scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)
-        checkIsSingleFieldFound(scope, "KotlinShortNamesCacheTestDataFieldsKt.topLevelVar", true)
-        checkIsSingleFieldFound(scope, "B1.objectVar", true)
-        checkIsSingleFieldFound(scope, "C1.classVar", false)
-        checkIsSingleFieldFound(scope, "C1.companionVar", true)
+        val scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(myFixture.module)
+        runReadAction {
+            checkIsSingleFieldFound(scope, "KotlinShortNamesCacheTestDataFieldsKt.topLevelVar", true)
+            checkIsSingleFieldFound(scope, "B1.objectVar", true)
+            checkIsSingleFieldFound(scope, "C1.classVar", false)
+            checkIsSingleFieldFound(scope, "C1.companionVar", true)
+        }
     }
 
     private fun shortName(fqName: String): String {
         return FqName(fqName).shortName().asString()
+    }
+
+    companion object {
+        private val descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(descriptor)
     }
 }

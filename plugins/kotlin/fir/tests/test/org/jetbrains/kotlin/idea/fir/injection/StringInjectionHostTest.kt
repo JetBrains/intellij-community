@@ -2,14 +2,24 @@
 
 package org.jetbrains.kotlin.idea.fir.injection
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.util.TextRange
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class StringInjectionHostTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    fun testRegular() {
+    @Test
+    fun testRegular(): Unit = runReadAction {
         with(quoted("")) {
             checkInjection("", mapOf(0 to 1))
             assertOneLine()
@@ -26,17 +36,23 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
+    @Test
     fun testInterpolation1(): Unit = checkAllRanges("a \$b c")
+    @Test
     fun testInterpolation2(): Unit = checkAllRanges("a \${b} c")
+    @Test
     fun testInterpolation3(): Unit = checkAllRanges("a\${b}c")
+    @Test
     fun testInterpolation4(): Unit = checkAllRanges("a \${b.foo()} c")
 
-    fun testUnclosedSimpleLiteral() {
+    @Test
+    fun testUnclosedSimpleLiteral(): Unit = runReadAction {
         assertFalse(stringExpression("\"").isValidHost)
         assertFalse(stringExpression("\"a").isValidHost)
     }
 
-    fun testEscapeSequences() {
+    @Test
+    fun testEscapeSequences(): Unit = runReadAction {
         with(quoted("\\t")) {
             checkInjection("\t", mapOf(0 to 1, 1 to 3))
             assertNoInjection(TextRange(1, 2))
@@ -55,7 +71,8 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun testTripleQuotes() {
+    @Test
+    fun testTripleQuotes(): Unit = runReadAction {
         with(tripleQuoted("")) {
             checkInjection("", mapOf(0 to 3))
             assertMultiLine()
@@ -72,7 +89,8 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun testEscapeSequenceInTripleQuotes() {
+    @Test
+    fun testEscapeSequenceInTripleQuotes(): Unit = runReadAction {
         with(tripleQuoted("\\t")) {
             checkInjection("\\t", mapOf(0 to 3, 1 to 4, 2 to 5))
             checkInjection("\\", mapOf(0 to 3, 1 to 4), rangeInHost = TextRange(3, 4))
@@ -81,14 +99,16 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
-    fun testMultiLine() {
+    @Test
+    fun testMultiLine(): Unit = runReadAction {
         with(tripleQuoted("a\nb")) {
             checkInjection("a\nb", mapOf(0 to 3, 1 to 4, 2 to 5, 3 to 6))
             assertMultiLine()
         }
     }
 
-    fun testProvideOffsetsForDecodablePartOfUndecodableString() {
+    @Test
+    fun testProvideOffsetsForDecodablePartOfUndecodableString(): Unit = runReadAction {
         val undecodable = stringExpression(""""{\\d\}"""")
         val escaper = undecodable.createLiteralTextEscaper()
         val undecodableRange = undecodable.text.rangeOf("""\\d\""")
@@ -119,7 +139,7 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
     }
 
     private fun stringExpression(s: String): KtStringTemplateExpression {
-        return KtPsiFactory(project).createExpression(s) as KtStringTemplateExpression
+        return KtPsiFactory(myFixture.project).createExpression(s) as KtStringTemplateExpression
     }
 
     private fun KtStringTemplateExpression.assertNoInjection(range: TextRange): KtStringTemplateExpression {
@@ -136,7 +156,7 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
         assertFalse(createLiteralTextEscaper().isOneLine)
     }
 
-    private fun checkAllRanges(str: String) {
+    private fun checkAllRanges(str: String): Unit = runReadAction {
         with(quoted(str)) {
             checkInjection(str, (0..str.length).associateWith { it + 1 })
             assertOneLine()
@@ -162,9 +182,13 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             extendedOffsets[targetToSourceOffsets.keys.maxOrNull()!! + 1] = -1
             for ((target, source) in extendedOffsets) {
-                assertEquals("Wrong source offset for $target", source, escaper.getOffsetInHost(target, range))
+                assertEquals(source, escaper.getOffsetInHost(target, range), "Wrong source offset for $target")
             }
         }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }
 
