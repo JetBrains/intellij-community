@@ -87,7 +87,7 @@ object TestGenerator {
             appendLine("package $packageName")
             newLine()
 
-            appendImportsKotlin(getKotlinImports(suite))
+            appendImportsKotlin(getKotlinImports(suite, platform))
             appendGeneratedComment()
 
             val singleModel = suite.models.singleOrNull()
@@ -154,7 +154,7 @@ internal fun getImports(suite: TSuite, platform: KMPTestPlatform): Collection<St
     return imports
 }
 
-internal fun getKotlinImports(suite: TSuite): Collection<String> {
+internal fun getKotlinImports(suite: TSuite, platform: KMPTestPlatform): Collection<String> {
     val junit5 = suite.junit5 ?: return emptyList()
 
     val imports = sortedSetOf(
@@ -164,6 +164,9 @@ internal fun getKotlinImports(suite: TSuite): Collection<String> {
         "org.jetbrains.kotlin.test.TestMetadata",
         "org.junit.jupiter.api.Test",
     )
+    if (platform.isSpecified) {
+        imports += KMPTestPlatform::class.java.canonicalName
+    }
     imports += junit5.imports
     imports += suite.imports
 

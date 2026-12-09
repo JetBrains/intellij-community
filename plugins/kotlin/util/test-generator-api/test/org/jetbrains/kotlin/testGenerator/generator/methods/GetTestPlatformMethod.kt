@@ -21,4 +21,11 @@ class GetTestPlatformMethod(private val platform: KMPTestPlatform) : TestMethod 
             append("return ${KMPTestPlatform::class.simpleName}.${platform};")
         }
     }
+
+    /**
+     * JUnit 5 counterpart of [render]: an override of the `testPlatform` property of the base.
+     */
+    fun Code.renderKotlin() {
+        append("override val testPlatform: ${KMPTestPlatform::class.simpleName} = ${KMPTestPlatform::class.simpleName}.${platform}")
+    }
 }

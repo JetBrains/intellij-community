@@ -60,13 +60,16 @@ data class TestCaseMethod(
     /**
      * JUnit 5 counterpart of [render]: a `@Test fun` that delegates to the base's `runTest` bridge.
      * When [testMethodName] is set, the call also passes a reference to that method of the base.
+     * Without [passTestDataPath], the method calls `performTest()` of the base, as [render] does.
      */
     fun Code.renderKotlin(testMethodName: String? = null) {
         if (ignored) return
         appendLine("@Test")
         appendLine("@TestMetadata(\"$localPath\")")
         appendBlock("fun $methodName()") {
-            if (testMethodName == null) {
+            if (!passTestDataPath) {
+                append("performTest()")
+            } else if (testMethodName == null) {
                 append("runTest(\"$contentRootPath\")")
             } else {
                 append("runTest(\"$contentRootPath\", ::$testMethodName)")

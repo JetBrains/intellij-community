@@ -228,6 +228,7 @@ class SuiteElement private constructor(
      * A suite with nested suites becomes an abstract class that holds one static nested class for each nested suite,
      * so the test class names stay `Outer$Nested`, as in the JUnit 3 output. Each class with test methods gets
      * `@TestApplication` and extends the abstract base.
+     * For a specified platform, each class with test methods overrides the `testPlatform` property of the base.
      */
     fun Code.renderKotlin() {
         if (model.ignored) return
@@ -265,6 +266,11 @@ class SuiteElement private constructor(
                 appendList(nestedSuites, separator = "\n\n") { with(it) { renderKotlin() } }
             }
             else {
+                val platformMethods = methods.filterIsInstance<GetTestPlatformMethod>()
+                appendList(platformMethods, separator = "\n\n") { with(it) { renderKotlin() } }
+                if (platformMethods.isNotEmpty()) {
+                    append("\n\n")
+                }
                 appendList(methods.filterIsInstance<TestCaseMethod>(), separator = "\n\n") {
                     with(it) { renderKotlin(model.testMethodName.takeIf { name -> name != DEFAULT_TEST_METHOD_NAME }) }
                 }
