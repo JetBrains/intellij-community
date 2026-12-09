@@ -3,8 +3,9 @@
 GOTO :CMDSCRIPT
 ::CMDLITERAL
 
-# `code-gates.cmd <system> [--unused | --check]` - the code gates of a system with no lock of Bazel: the copy-paste
-# check by default, the unused check with `--unused`, and the accio check of `.accio/rules.toml` with `--check`.
+# `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check]` - the code gates of a system with no lock
+# of Bazel: the copy-paste check by default, the copy-paste check of the change of the checkout with `--changed`, the
+# unused check with `--unused`, and the accio check of `.accio/rules.toml` with `--check`.
 # `<system>` is the directory of a `.jscpd.json`, relative to the checkout root, such as `plugins/air`.
 #
 # It starts the runner of the Bazel tests of `code_gates` (`community/tools/jscpd-test`) on its command line, so the

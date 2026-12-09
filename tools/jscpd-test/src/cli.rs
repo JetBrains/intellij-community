@@ -1,11 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 //! The command line of the runner, which `community/tools/code-gates.cmd` starts:
-//! `code-gates.cmd <system> [--unused | --check]`. `<system>` is the directory of a `.jscpd.json`, relative to the
-//! checkout root.
+//! `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check]`. `<system>` is the directory of a
+//! `.jscpd.json`, relative to the checkout root.
 //!
 //! The command runs the same cases as the Bazel tests, with no Bazel: the copy-paste check by default, the unused check
-//! with `--unused`, and the accio check with `--check`. It always reads the checkout. It starts jscpd through
+//! with `--unused`, and the accio check with `--check`. `--changed` limits the copy-paste check to the change of the
+//! checkout, see the `change` module: a clone fails it only when a line of the change is in one of its places. So the
+//! check of a change stays green when only the clones of other work are in the checkout. `--base` names the commit that
+//! the change starts from. It always reads the checkout. It starts jscpd through
 //! `jscpd.cmd` and accio through `accio.cmd`, so neither tool needs Bazel once its path is in the cache of the user. It prints the failure of each
 //! case, as the test does, and writes no JUnit report. The exit code is 0 when every case passes, 1 when a case fails,
 //! and [`INFRA_EXIT`] when the command could not run.
@@ -13,6 +16,7 @@
 //! The wrapper sets `BUILD_WORKSPACE_DIRECTORY` to the checkout root, as `bt.cmd` does: the path of the binary is in a
 //! cache and says nothing about the checkout.
 
+use crate::change::Change;
 use crate::check::check_cases;
 use crate::facts::Facts;
 use crate::unused::unused_cases;
@@ -40,13 +44,16 @@ const TEST_FILE_CASE: &str = "everyRustTestFileHasAtMost1000Lines";
 const UNUSED_CASE: &str = "noUnusedDeclaration";
 const CHECK_CASE: &str = "everyRuleIsCheckedOnAFullIndex";
 
-const USAGE: &str = "usage: code-gates.cmd <directory of a .jscpd.json, relative to the checkout root> [--unused | --check]";
+const USAGE: &str = "usage: code-gates.cmd <directory of a .jscpd.json, relative to the checkout root> \
+                     [--changed [--base <commit>] | --unused | --check]";
 
 /// The check that a run does.
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub(crate) enum Gate {
     /// The copy-paste check, the default.
     CopyPaste,
+    /// The copy-paste check of the change since `base`, `--changed`, or since the merge base with `master`.
+    CopyPasteOfChange { base: Option<String> },
     /// The unused check, `--unused`.
     Unused,
     /// The accio check, `--check`.
@@ -61,18 +68,25 @@ pub(crate) struct Request {
     pub(crate) gate: Gate,
 }
 
-/// Reads the arguments: one system directory, and at most one of the flags `--unused` and `--check` before or after
-/// it.
+/// Reads the arguments: one system directory, and at most one of the flags `--changed`, `--unused` and `--check`
+/// before or after it. `--base <commit>` goes with `--changed`.
 pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
     let mut system = None;
     let mut gate = Gate::CopyPaste;
-    for arg in args {
+    let mut base = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
         match arg.as_str() {
-            flag @ ("--unused" | "--check") if gate != Gate::CopyPaste => {
+            flag @ ("--changed" | "--unused" | "--check") if gate != Gate::CopyPaste => {
                 return Err(format!("one check only, got also {flag}\n{USAGE}"));
             }
+            "--changed" => gate = Gate::CopyPasteOfChange { base: None },
             "--unused" => gate = Gate::Unused,
             "--check" => gate = Gate::Check,
+            "--base" => match args.next() {
+                Some(commit) if base.is_none() && !commit.starts_with('-') => base = Some(commit.clone()),
+                _ => return Err(format!("--base takes one commit\n{USAGE}")),
+            },
             "-h" | "--help" => return Err(USAGE.to_owned()),
             flag if flag.starts_with('-') => return Err(format!("unknown option {flag}\n{USAGE}")),
             directory if system.is_none() => system = Some(directory.trim_end_matches(['/', '\\']).to_owned()),
@@ -80,6 +94,12 @@ pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
         }
     }
     let system = system.filter(|system| !system.is_empty()).ok_or_else(|| USAGE.to_owned())?;
+    if let Some(base) = base {
+        let Gate::CopyPasteOfChange { base: slot } = &mut gate else {
+            return Err(format!("--base goes with --changed\n{USAGE}"));
+        };
+        *slot = Some(base);
+    }
     Ok(Request { system, gate })
 }
 
@@ -99,8 +119,13 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
     let facts = Facts::of_system(&system)?;
     let tools = tools_dir(&root);
     let accio = tools.join("accio.cmd");
-    let cases = match request.gate {
-        Gate::CopyPaste => copy_paste(&tools.join("jscpd.cmd"), &root, &config_file, &facts.guide)?,
+    let jscpd = tools.join("jscpd.cmd");
+    let cases = match &request.gate {
+        Gate::CopyPaste => copy_paste(&jscpd, &root, &config_file, &facts.guide, None)?,
+        Gate::CopyPasteOfChange { base } => {
+            let change = Change::of_checkout(&root, &request.system, base.as_deref())?;
+            copy_paste(&jscpd, &root, &config_file, &facts.guide, Some(&change))?
+        }
         Gate::Unused => unused_cases(&accio, &root, &system, &facts, UNUSED_CASE),
         Gate::Check => check_cases(&accio, &root, &system, CHECK_CASE, &facts.check_guide),
     };
@@ -111,8 +136,8 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
     Ok(passed)
 }
 
-/// The cases of the copy-paste check of the checkout, with a work directory of its own.
-fn copy_paste(jscpd: &Path, root: &Path, config_file: &Path, guide: &str) -> Result<Vec<Case>, Box<dyn Error>> {
+/// The cases of the copy-paste check of the checkout, or of its `change`, with a work directory of its own.
+fn copy_paste(jscpd: &Path, root: &Path, config_file: &Path, guide: &str, change: Option<&Change>) -> Result<Vec<Case>, Box<dyn Error>> {
     let work = env::temp_dir().join(format!("code-gates-{}", process::id()));
     fs::create_dir_all(&work)?;
     let scan = Scan {
@@ -121,6 +146,7 @@ fn copy_paste(jscpd: &Path, root: &Path, config_file: &Path, guide: &str) -> Res
         work: &work,
         working_copy: true,
         guide,
+        change,
     };
     let names = CaseNames {
         clone: CLONE_CASE.to_owned(),

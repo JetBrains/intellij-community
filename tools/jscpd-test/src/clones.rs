@@ -28,8 +28,8 @@ struct Side {
 /// One clone: two places of one copy.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Clone {
-    pub(crate) first: String,
-    pub(crate) second: String,
+    pub(crate) first: Place,
+    pub(crate) second: Place,
 }
 
 impl fmt::Display for Clone {
@@ -38,7 +38,21 @@ impl fmt::Display for Clone {
     }
 }
 
-/// The clones of `json`, each place as `<path>:<start>-<end>`. A path under one of `roots` is relative to it.
+/// The lines of one copy, `<path>:<start>-<end>`. The path is in slash form.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Place {
+    pub(crate) path: String,
+    pub(crate) start: u32,
+    pub(crate) end: u32,
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}-{}", self.path, self.start, self.end)
+    }
+}
+
+/// The clones of `json`. A path under one of `roots` is relative to it.
 pub(crate) fn read(json: &str, roots: &[impl AsRef<Path>]) -> serde_json::Result<Vec<Clone>> {
     let report: Report = serde_json::from_str(json)?;
     Ok(report
@@ -51,10 +65,19 @@ pub(crate) fn read(json: &str, roots: &[impl AsRef<Path>]) -> serde_json::Result
         .collect())
 }
 
-fn place(side: &Side, roots: &[impl AsRef<Path>]) -> String {
+fn place(side: &Side, roots: &[impl AsRef<Path>]) -> Place {
     let path = Path::new(&side.name);
     let relative = roots.iter().find_map(|root| path.strip_prefix(root).ok()).unwrap_or(path);
-    format!("{}:{}-{}", relative.display(), side.start, side.end)
+    Place {
+        path: slash_path(relative),
+        start: side.start,
+        end: side.end,
+    }
+}
+
+/// `path` in slash form, as a place and git name it.
+pub(crate) fn slash_path(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
 }
 
 #[cfg(test)]

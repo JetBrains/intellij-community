@@ -22,6 +22,7 @@
 //! the `cli` module.
 
 mod accio;
+mod change;
 mod check;
 mod cli;
 mod clones;
@@ -31,7 +32,8 @@ mod markers;
 mod test_files;
 mod unused;
 
-use crate::clones::Clone;
+use crate::change::Change;
+use crate::clones::{Clone, slash_path};
 use crate::config::{Config, Listing};
 use crate::facts::Facts;
 use runfiles::Runfiles;
@@ -84,13 +86,16 @@ pub(crate) struct CaseNames {
 }
 
 /// The input of a copy-paste check: the configuration file, the root that holds it, the work directory, whether the
-/// check scans the checkout, and the sentence that a clone failure prints.
+/// check scans the checkout, the sentence that a clone failure prints, and the change that the check is limited to.
 pub(crate) struct Scan<'a> {
     pub(crate) config_file: &'a Path,
     pub(crate) root: &'a Path,
     pub(crate) work: &'a Path,
     pub(crate) working_copy: bool,
     pub(crate) guide: &'a str,
+    /// With a change, each case fails only on what the change holds: a clone with a changed line in one of its places,
+    /// and a marker or a test file of a changed file. Without one, the cases check every scanned file.
+    pub(crate) change: Option<&'a Change>,
 }
 
 fn main() {
@@ -136,6 +141,7 @@ fn run() -> Result<bool, Box<dyn Error>> {
         work: &work,
         working_copy,
         guide: &facts.guide,
+        change: None,
     };
     let cases = copy_paste_cases(Command::new(jscpd), &scan, names)?;
     Ok(finish(&env_var(CLASS_ENV_VAR)?, &cases)?)
@@ -161,10 +167,16 @@ pub(crate) fn copy_paste_cases(jscpd: Command, scan: &Scan<'_>, names: CaseNames
     };
     let clone_case = Case {
         name: names.clone,
-        failure: clone_failure(jscpd, &scanned_config, scan.root, scan.work, !scan.working_copy, scan.guide),
+        failure: clone_failure(jscpd, &scanned_config, scan),
     };
     let listing = if scan.working_copy { Listing::Checkout } else { Listing::Runfiles };
-    let files = config.files(scan.config_file, listing);
+    let files = config.files(scan.config_file, listing).map(|files| match scan.change {
+        None => files,
+        Some(change) => files
+            .into_iter()
+            .filter(|file| change.has_file(&slash_path(file.strip_prefix(scan.root).unwrap_or(file))))
+            .collect(),
+    });
     let marker_case = Case {
         name: names.marker,
         failure: match &files {
@@ -211,23 +223,56 @@ fn finish(class: &str, cases: &[Case]) -> io::Result<bool> {
     Ok(cases.iter().all(|case| case.failure.is_none()))
 }
 
-/// The failure of the clone case: the run of jscpd failed, or it found clones.
-fn clone_failure(jscpd: Command, config: &Path, root: &Path, work: &Path, follow_links: bool, guide: &str) -> Option<String> {
-    match find_clones(jscpd, config, root, work, follow_links) {
-        Ok(clones) if clones.is_empty() => None,
-        Ok(clones) => {
-            let mut message = format!("jscpd found {} copy-paste clones. Remove each one by an extraction.", clones.len());
-            if !guide.is_empty() {
-                message.push(' ');
-                message.push_str(guide);
-            }
-            for clone in &clones {
-                let _ = write!(message, "\n{clone}");
-            }
-            Some(message)
-        }
-        Err(error) => Some(error.to_string()),
+/// The failure of the clone case: the run of jscpd failed, or it found clones, of the change when the scan has one.
+fn clone_failure(jscpd: Command, config: &Path, scan: &Scan<'_>) -> Option<String> {
+    let clones = match find_clones(jscpd, config, scan.root, scan.work, !scan.working_copy) {
+        Ok(clones) => clones,
+        Err(error) => return Some(error.to_string()),
+    };
+    clone_message(clones, scan.change, scan.guide)
+}
+
+/// The failure that `clones` make: each clone, or with `change` only the clones that it touches.
+fn clone_message(clones: Vec<Clone>, change: Option<&Change>, guide: &str) -> Option<String> {
+    let total = clones.len();
+    let clones: Vec<Clone> = match change {
+        None => clones,
+        Some(change) => clones
+            .into_iter()
+            .filter(|clone| {
+                [&clone.first, &clone.second]
+                    .into_iter()
+                    .any(|place| change.touches(&place.path, place.start, place.end))
+            })
+            .collect(),
+    };
+    if clones.is_empty() {
+        return None;
     }
+    let mut message = match change {
+        None => format!("jscpd found {} copy-paste clones.", clones.len()),
+        Some(change) => format!(
+            "jscpd found {} copy-paste clones with a line of the change since {}.",
+            clones.len(),
+            change.base
+        ),
+    };
+    message.push_str(" Remove each one by an extraction.");
+    if !guide.is_empty() {
+        message.push(' ');
+        message.push_str(guide);
+    }
+    for clone in &clones {
+        let _ = write!(message, "\n{clone}");
+    }
+    if total > clones.len() {
+        let _ = write!(
+            message,
+            "\n{} more clones have no line of the change. The check without --changed lists them.",
+            total - clones.len()
+        );
+    }
+    Some(message)
 }
 
 /// Runs jscpd from `root` and reads the clones of its JSON report.
