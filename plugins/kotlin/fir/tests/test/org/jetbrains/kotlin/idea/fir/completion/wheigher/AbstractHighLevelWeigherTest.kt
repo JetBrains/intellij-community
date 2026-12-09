@@ -3,31 +3,49 @@
 package org.jetbrains.kotlin.idea.fir.completion.wheigher
 
 import com.intellij.codeInsight.completion.CompletionType
-import org.jetbrains.kotlin.idea.base.test.IgnoreTests
-import org.jetbrains.kotlin.idea.base.test.k2FileName
-import org.jetbrains.kotlin.idea.completion.test.weighers.AbstractCompletionWeigherTest
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
+import org.jetbrains.kotlin.idea.completion.test.weighers.doCompletionWeigherTest
+import org.jetbrains.kotlin.idea.fir.completion.k2CompletionTestFile
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectDescriptorFromFileDirective
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractHighLevelWeigherTest(completionType: CompletionType, relativeTestDataPath: String):
-    AbstractCompletionWeigherTest(completionType, relativeTestDataPath) {
+/**
+ * Runs the K2 completion weigher tests of [doCompletionWeigherTest] with [completionType].
+ * A test reads the `.fir` file of the test when it exists. The directives of this file select the descriptor of the test.
+ */
+abstract class AbstractHighLevelWeigherTest(private val completionType: CompletionType) {
+    private val myFixture: LightJavaCodeInsightTestFixture by kotlinLightCodeInsightFixture(projectFixture, descriptorForMainFile = {
+        kotlinProjectDescriptorFromFileDirective(k2CompletionTestFile(it), DEFAULT_DESCRIPTOR)
+    })
 
-    override fun getDefaultProjectDescriptor(): KotlinLightProjectDescriptor {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({
+            timeoutRunBlocking(timeout = 1.minutes) { doCompletionWeigherTest(myFixture, completionType, k2CompletionTestFile(File(it))) }
+        }, javaClass, testDataFilePath)
     }
 
-    override val captureExceptions: Boolean = false
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
+    }
 
-    override fun fileName(): String = k2FileName(super.fileName(), testDataDirectory, IgnoreTests.FileExtension.FIR)
-
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+    companion object {
+        private val DEFAULT_DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DEFAULT_DESCRIPTOR)
     }
 }
-abstract class AbstractBasicCompletionWeigherTest : AbstractHighLevelWeigherTest(CompletionType.BASIC, "weighers/basic")
-abstract class AbstractSmartCompletionWeigherTest : AbstractHighLevelWeigherTest(CompletionType.SMART, "weighers/smart")
+
+abstract class AbstractBasicCompletionWeigherTest : AbstractHighLevelWeigherTest(CompletionType.BASIC)
+abstract class AbstractSmartCompletionWeigherTest : AbstractHighLevelWeigherTest(CompletionType.SMART)

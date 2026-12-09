@@ -2,40 +2,54 @@
 
 package org.jetbrains.kotlin.idea.fir
 
-import com.intellij.codeInsight.lookup.LookupElement
-import com.intellij.testFramework.LightProjectDescriptor
-import org.jetbrains.kotlin.idea.base.test.IgnoreTests
-import org.jetbrains.kotlin.idea.base.test.k2FileName
-import org.jetbrains.kotlin.idea.completion.test.AbstractJSBasicCompletionTestBase
+import com.intellij.codeInsight.completion.CompletionType
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
+import org.jetbrains.kotlin.idea.completion.test.KotlinCompletionTester
 import org.jetbrains.kotlin.idea.fir.completion.SerializabilityChecker
+import org.jetbrains.kotlin.idea.fir.completion.k2CompletionTestFile
+import org.jetbrains.kotlin.idea.fir.completion.runK2CompletionTest
 import org.jetbrains.kotlin.idea.test.KotlinStdJSLegacyCombinedJarProjectDescriptor
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.jetbrains.kotlin.platform.js.JsPlatforms
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractK2JsBasicCompletionLegacyStdlibTest : AbstractJSBasicCompletionTestBase() {
-    override val captureExceptions: Boolean = false
+/**
+ * Runs the K2 basic completion tests of [KotlinCompletionTester] on JS, with the legacy combined jar of the JS standard library.
+ * A test reads the `.fir` file of the test when it exists. A test file with `IGNORE_K2` must fail.
+ * Each lookup item must be serializable for the Kotlin LSP, see [SerializabilityChecker].
+ */
+abstract class AbstractK2JsBasicCompletionLegacyStdlibTest {
+    private val myFixture: LightJavaCodeInsightTestFixture
+            by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinStdJSLegacyCombinedJarProjectDescriptor)
 
-    override fun fileName(): String = k2FileName(super.fileName(), testDataDirectory, k2Extension = IgnoreTests.FileExtension.FIR)
-
-    override fun executeTest(test: () -> Unit) {
-        IgnoreTests.runTestIfNotDisabledByFileDirective(dataFile().toPath(), IgnoreTests.DIRECTIVES.IGNORE_K2) {
-            super.executeTest(test)
-            IgnoreTests.cleanUpIdenticalK2TestFile(dataFile(), k2Extension = IgnoreTests.FileExtension.FIR)
-        }
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ timeoutRunBlocking(timeout = 1.minutes) { doTest(File(it)) } }, javaClass, testDataFilePath)
     }
 
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+    private suspend fun doTest(testPath: File) {
+        val testFile = k2CompletionTestFile(testPath)
+        val tester = KotlinCompletionTester(myFixture, JsPlatforms.defaultJsPlatform, CompletionType.BASIC, checkLookupElement = {
+            SerializabilityChecker.checkLookupElement(it, myFixture.project)
+        })
+        tester.doTest(testFile, executeTest = { test -> runK2CompletionTest(testFile, cleanUpIdenticalK2File = true, test) })
     }
 
-    override fun extraLookupElementCheck(lookupElement: LookupElement) {
-        SerializabilityChecker.checkLookupElement(lookupElement, myFixture.project)
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return KotlinStdJSLegacyCombinedJarProjectDescriptor
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinStdJSLegacyCombinedJarProjectDescriptor)
     }
 }

@@ -485,22 +485,22 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", testDataPath = "../../completion/testData", category = COMPLETION) {
-        testClass<AbstractK2JvmBasicCompletionTest> {
+        testClass<AbstractK2JvmBasicCompletionTest>(junit5 = Junit5Suite()) {
             model("basic/common", pattern = KT_WITHOUT_FIR_PREFIX)
             model("basic/java", pattern = KT_WITHOUT_FIR_PREFIX)
             model("basic/skipRangeTo", pattern = KT_WITHOUT_DOTS)
             model("../../idea-fir/testData/completion/basic/common", testClassName = "CommonFir")
         }
 
-        testClass<AbstractK2TypeCodeFragmentCompletionTest> {
+        testClass<AbstractK2TypeCodeFragmentCompletionTest>(junit5 = Junit5Suite()) {
             model("basic/typeFragments", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractK2JvmBasicCompletionFullJdkTest> {
+        testClass<AbstractK2JvmBasicCompletionFullJdkTest>(junit5 = Junit5Suite()) {
             model("basic/fullJdk", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractK2JvmBasicCompletionStdlibDuplicationTest> {
+        testClass<AbstractK2JvmBasicCompletionStdlibDuplicationTest>(junit5 = Junit5Suite()) {
             model(
                 path = "stdlibDuplication/noElementDuplication",
                 pattern = KT_WITHOUT_FIR_PREFIX,
@@ -514,11 +514,12 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
                 KMPTestPlatform.NativeLinux,
                 KMPTestPlatform.CommonNativeJvm,
             ),
+            junit5 = Junit5Suite(),
         ) {
             model("basic/common", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractK2JvmBasicCompletionTest>("org.jetbrains.kotlin.idea.fir.completion.K2KDocCompletionTestGenerated") {
+        testClass<AbstractK2JvmBasicCompletionTest>("org.jetbrains.kotlin.idea.fir.completion.K2KDocCompletionTestGenerated", junit5 = Junit5Suite()) {
             model("kdoc", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
@@ -526,7 +527,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("liveTemplates", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractK2JsBasicCompletionLegacyStdlibTest> {
+        testClass<AbstractK2JsBasicCompletionLegacyStdlibTest>(junit5 = Junit5Suite()) {
             model("basic/common", pattern = KT_WITHOUT_FIR_PREFIX)
             model("../../idea-fir/testData/completion/basic/common", testClassName = "CommonFir")
         }
@@ -545,15 +546,22 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("handlers/injava", pattern = JAVA)
         }
 
-        testClass<AbstractK2CompiledKotlinInJavaCompletionTest> {
+        testClass<AbstractK2CompiledKotlinInJavaCompletionTest>(junit5 = Junit5Suite()) {
             model("inJavaWithMockLib", pattern = JAVA, isRecursive = false)
         }
 
-        testClass<AbstractK2KotlinSourceInJavaWithMockLibCompletionTest> {
+        testClass<AbstractK2KotlinSourceInJavaWithMockLibCompletionTest>(junit5 = Junit5Suite()) {
             model("inJavaWithMockLib", pattern = JAVA, isRecursive = false)
         }
 
-        testClass<AbstractK2KotlinInJavaCompletionTest> {
+        testClass<AbstractK2KotlinSourceInJavaWithMockLibCompletionTest>(
+            "org.jetbrains.kotlin.idea.fir.completion.K2KotlinSourceInJavaCompletionTestGenerated",
+            junit5 = Junit5Suite(),
+        ) {
+            model("inJavaWithMockLib", pattern = JAVA, isRecursive = false)
+        }
+
+        testClass<AbstractK2KotlinInJavaCompletionTest>(junit5 = Junit5Suite()) {
             model("inJava", pattern = JAVA, isRecursive = true)
         }
 
@@ -561,27 +569,27 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("handlers/keywords", pattern = KT_WITHOUT_DOT_AND_FIR_PREFIX)
         }
 
-        testClass<AbstractFirDumbCompletionTest> {
+        testClass<AbstractFirDumbCompletionTest>(junit5 = Junit5Suite()) {
             model("dumb")
         }
 
-        testClass<AbstractBasicCompletionWeigherTest> {
+        testClass<AbstractBasicCompletionWeigherTest>(junit5 = Junit5Suite()) {
             model("weighers/basic", pattern = KT_OR_KTS_WITHOUT_DOTS)
         }
 
-        testClass<AbstractSmartCompletionWeigherTest> {
+        testClass<AbstractSmartCompletionWeigherTest>(junit5 = Junit5Suite()) {
             model("weighers/smart", pattern = KT_OR_KTS_WITHOUT_DOTS)
         }
 
-        testClass<AbstractHighLevelMultiFileJvmBasicCompletionTest> {
+        testClass<AbstractHighLevelMultiFileJvmBasicCompletionTest>(junit5 = Junit5Suite()) {
             model("basic/multifile", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractHighLevelMultiFileSmartCompletionTest> {
+        testClass<AbstractHighLevelMultiFileSmartCompletionTest>(junit5 = Junit5Suite()) {
             model("smartMultiFile", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractK2MultiPlatformCompletionTest> {
+        testClass<AbstractK2MultiPlatformCompletionTest>(junit5 = Junit5Suite()) {
             model("multiPlatform/actualDeclaration", isRecursive = false, pattern = DIRECTORY)
             model("multiPlatform/classDeclaration", isRecursive = false, pattern = DIRECTORY)
             model("multiPlatform/functionDeclaration", isRecursive = false, pattern = DIRECTORY)
@@ -591,23 +599,23 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("handlers/charFilter", pattern = KT_WITHOUT_DOT_AND_FIR_PREFIX)
         }
 
-        testClass<AbstractFirKeywordCompletionTest> {
+        testClass<AbstractFirKeywordCompletionTest>(junit5 = Junit5Suite()) {
             model("keywords", isRecursive = false, pattern = KT_WITHOUT_FIR_PREFIX)
         }
-        testClass<AbstractFirWithLibBasicCompletionTest> {
+        testClass<AbstractFirWithLibBasicCompletionTest>(junit5 = Junit5Suite()) {
             model("basic/withLib", isRecursive = false, pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractFirWithMppStdlibCompletionTest> {
+        testClass<AbstractFirWithMppStdlibCompletionTest>(junit5 = Junit5Suite()) {
             model("basic/stdlibWithCommon", isRecursive = false, pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
-        testClass<AbstractK2SmartCompletionTest> {
+        testClass<AbstractK2SmartCompletionTest>(junit5 = Junit5Suite()) {
             model("smart", pattern = KT_WITHOUT_FIR_PREFIX)
         }
 
         // Smart completion does not work in K2, see KTIJ-26166
-        testClass<AbstractK2CompletionIncrementalResolveTest> {
+        testClass<AbstractK2CompletionIncrementalResolveTest>(junit5 = Junit5Suite()) {
             model("incrementalResolve", excludedDirectories = listOf("smart"))
         }
     }
@@ -795,7 +803,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", category = COMPLETION) {
-        testClass<AbstractK2JvmBasicCompletionTestWithResolveExtension> {
+        testClass<AbstractK2JvmBasicCompletionTestWithResolveExtension>(junit5 = Junit5Suite()) {
             model("extensions/completion", pattern = KT_WITHOUT_DOTS)
         }
     }

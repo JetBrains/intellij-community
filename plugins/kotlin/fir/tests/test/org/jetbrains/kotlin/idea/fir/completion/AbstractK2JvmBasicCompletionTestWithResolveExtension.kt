@@ -1,16 +1,19 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.fir.completion
 
-import com.intellij.testFramework.common.runAll
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.resolve.extensions.KaResolveExtensionProvider
 import org.jetbrains.kotlin.idea.fir.extensions.KtResolveExtensionProviderForTests
-import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.BeforeEach
 
+/**
+ * Runs the tests of [AbstractK2JvmBasicCompletionTest] with the declarations of [KtResolveExtensionProviderForTests].
+ * The provider reads them from the `data.xml` file of the project.
+ */
 abstract class AbstractK2JvmBasicCompletionTestWithResolveExtension : AbstractK2JvmBasicCompletionTest() {
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun registerResolveExtension() {
         myFixture.addFileToProject("data.xml",
         """
             <xml>
@@ -24,14 +27,7 @@ abstract class AbstractK2JvmBasicCompletionTestWithResolveExtension : AbstractK2
         """.trimIndent())
 
         @OptIn(KaExperimentalApi::class)
-        project.extensionArea.getExtensionPoint(KaResolveExtensionProvider.EP_NAME)
-            .registerExtension(KtResolveExtensionProviderForTests(), testRootDisposable)
-    }
-
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() }
-        )
+        myFixture.project.extensionArea.getExtensionPoint(KaResolveExtensionProvider.EP_NAME)
+            .registerExtension(KtResolveExtensionProviderForTests(), myFixture.testRootDisposable)
     }
 }

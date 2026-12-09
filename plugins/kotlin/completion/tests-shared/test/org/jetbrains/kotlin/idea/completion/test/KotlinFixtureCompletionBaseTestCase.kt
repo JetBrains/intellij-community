@@ -5,25 +5,20 @@ package org.jetbrains.kotlin.idea.completion.test
 import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.codeInsight.completion.CompletionType
 import com.intellij.codeInsight.lookup.LookupElement
-import com.intellij.codeInsight.template.impl.LiveTemplateCompletionContributor
-import com.intellij.openapi.util.io.FileUtil
-import org.jetbrains.kotlin.idea.base.test.IgnoreTests
-import org.jetbrains.kotlin.idea.test.CONFIGURE_LIBRARY_PREFIX
-import org.jetbrains.kotlin.idea.test.CompilerTestDirectives
-import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.jetbrains.kotlin.idea.test.configureRegistryAndRun
 import org.jetbrains.kotlin.idea.test.runAll
-import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.platform.TargetPlatform
-import java.io.File
 
+/**
+ * The JUnit 3 base of [org.jetbrains.kotlin.idea.completion.test.handlers.AbstractCompletionMultiFileHandlerTest].
+ * A JUnit 6 completion test uses [KotlinCompletionTester].
+ */
 abstract class KotlinFixtureCompletionBaseTestCase : KotlinLightCodeInsightFixtureTestCase() {
     abstract fun getPlatform(): TargetPlatform
 
     override fun setUp() {
         super.setUp()
-        CodeInsightSettings.getInstance().EXCLUDED_PACKAGES = arrayOf("excludedPackage", "somePackage.ExcludedClass")
+        CodeInsightSettings.getInstance().EXCLUDED_PACKAGES = COMPLETION_TEST_EXCLUDED_PACKAGES
     }
 
     override fun tearDown() {
@@ -41,51 +36,4 @@ abstract class KotlinFixtureCompletionBaseTestCase : KotlinLightCodeInsightFixtu
     protected open fun extraLookupElementCheck(lookupElement: LookupElement) {}
 
     protected abstract fun defaultCompletionType(): CompletionType
-    protected open fun defaultInvocationCount(): Int = 0
-
-    protected open fun handleTestPath(path: String): File = File(path)
-
-    open fun doTest(testPath: String) {
-        val actualTestFile = handleTestPath(dataFilePath(fileName()))
-        configureFixture(actualTestFile.path)
-
-        val fileText = FileUtil.loadFile(actualTestFile, true)
-
-        configureRegistryAndRun(project, fileText) {
-            withCustomCompilerOptions(fileText, project, module) {
-                assertTrue("\"<caret>\" is missing in file \"$testPath\"", fileText.contains("<caret>"))
-                ConfigLibraryUtil.configureLibrariesByDirective(module, fileText)
-
-                executeTest {
-                    if (ExpectedCompletionUtils.shouldRunHighlightingBeforeCompletion(fileText)) {
-                        myFixture.doHighlighting()
-                    }
-                    if (ExpectedCompletionUtils.isWithLiveTemplates(fileText)) {
-                        LiveTemplateCompletionContributor.setShowTemplatesInTests(true, myFixture.testRootDisposable)
-                    }
-                    testCompletion(
-                        fileText,
-                        getPlatform(),
-                        { completionType, count -> complete(completionType, count) },
-                        defaultCompletionType(),
-                        defaultInvocationCount(),
-                        additionalValidDirectives = CompilerTestDirectives.ALL_COMPILER_TEST_DIRECTIVES
-                                + listOf(
-                            IgnoreTests.DIRECTIVES.FIR_IDENTICAL, IgnoreTests.DIRECTIVES.IGNORE_K2,
-                        )
-                                + listOf(CONFIGURE_LIBRARY_PREFIX, "WITH_STDLIB")
-                                + listOf("PLATFORM:", "FILE:", "MAIN") // Supporting Multiplatform directives
-                    )
-                }
-            }
-        }
-    }
-
-    protected open fun executeTest(test: () -> Unit) {
-        test()
-    }
-
-    protected open fun configureFixture(testPath: String) {
-        myFixture.configureByFile(File(testPath).name)
-    }
 }

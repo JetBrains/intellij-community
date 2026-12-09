@@ -184,11 +184,11 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
             model("handlers/runtimeCast")
         }
 
-        testClass<AbstractK2CodeFragmentCompletionTest> {
+        testClass<AbstractK2CodeFragmentCompletionTest>(junit5 = Junit5Suite()) {
             model("basic/codeFragments", pattern = KT)
         }
 
-        testClass<AbstractK2MultiplatformCodeFragmentCompletionTest> {
+        testClass<AbstractK2MultiplatformCodeFragmentCompletionTest>(junit5 = Junit5Suite()) {
             model("basic/codeFragmentsMultiplatform", pattern = KT)
         }
     }

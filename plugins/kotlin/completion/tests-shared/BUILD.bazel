@@ -50,6 +50,8 @@ jvm_library(
         "//jps/model-api:model",
         "//platform/util:util-ui",
         "//libraries/junit4",
+        "//libraries/junit6",
+        "//libraries/kotlinx/coroutines/core",
         "//plugins/kotlin/completion/impl-k2:kotlin-completion-impl",
     ],
 )
