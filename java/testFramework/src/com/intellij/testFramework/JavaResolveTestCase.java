@@ -13,6 +13,10 @@ import com.intellij.psi.PsiReference;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * @deprecated Use {@link com.intellij.codeInsight.HeavyJavaCodeInsightFixture#configureReferenceByFile} in a JUnit 5 test.
+ */
+@Deprecated
 public abstract class JavaResolveTestCase extends JavaPsiTestCase {
   protected static final String MARKER = "<ref>";
 

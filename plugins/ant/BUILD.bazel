@@ -179,7 +179,6 @@ jvm_library(
         # do not sort,
         "//java/openapi:java",
         "//java/testFramework",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",

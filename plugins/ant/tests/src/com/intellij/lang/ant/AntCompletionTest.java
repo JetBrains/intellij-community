@@ -8,27 +8,55 @@ import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.codeInsight.lookup.impl.LookupManagerImpl;
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestDataFile;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.List;
 
-public class AntCompletionTest extends LightJavaCodeInsightTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("ant") + "/tests/data/psi/completion/";
+@TestApplication
+public class AntCompletionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String myTestMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    myTestMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(PluginPathManager.getPluginHomePath("ant") + "/tests/data/psi/completion/");
   }
 
-  @Override
-  protected void configureByFile(@NotNull @TestDataFile @NonNls String relativePath) {
-    super.configureByFile(relativePath);
-    AntSupport.markFileAsAntFile(getVFile(), getFile().getProject(), true);
+  private String getTestName(boolean lowercaseFirstLetter) {
+    return PlatformTestUtil.getTestName(myTestMethodName, lowercaseFirstLetter);
   }
 
+  private void configureByFile(@NotNull @TestDataFile @NonNls String relativePath) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(relativePath);
+    VirtualFile file = myFixture.getFile().getVirtualFile();
+    EdtTestUtil.runInEdtAndWait(() -> AntSupport.markFileAsAntFile(file, myFixture.getProject(), true));
+  }
+
+  private void checkResultByFile(@NotNull String expectedFilePath) {
+    codeInsightFixture.get().checkResultByFile(expectedFilePath);
+  }
+
+  @Test
   public void testSimpleProperty() {
     configureByFile("test1.xml");
     performNormalCompletion();
@@ -37,6 +65,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     select();
   }
 
+  @Test
   public void testSimplePropertyWithDot1() {
     configureByFile("test2.xml");
     performNormalCompletion();
@@ -45,6 +74,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     select();
   }
 
+  @Test
   public void testSimplePropertyWithDot2() {
     configureByFile("test4.xml");
     performNormalCompletion();
@@ -53,6 +83,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     select();
   }
 
+  @Test
   public void testSimplePropertyWithDot3() {
     configureByFile("/test5.xml");
     performNormalCompletion();
@@ -61,6 +92,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     select();
   }
 
+  @Test
   public void testReplace1() {
     configureByFile("test10.xml");
     performNormalCompletion();
@@ -69,6 +101,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     checkResultByFile("test10-out.xml");
   }
 
+  @Test
   public void testSimplePropertyWithDot4() {
     configureByFile("/test6.xml");
     performNormalCompletion();
@@ -77,6 +110,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     select();
   }
 
+  @Test
   public void testSimplePropertyWithDotAndMulityReference() {
     configureByFile("test7.xml");
     performNormalCompletion();
@@ -86,6 +120,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     select();
   }
 
+  @Test
   public void testSimplePropertyWithNoPrefix() {
     configureByFile("test3.xml");
     performNormalCompletion();
@@ -94,6 +129,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     select();
   }
 
+  @Test
   public void testInsertion1() {
     configureByFile("test8.xml");
     performNormalCompletion();
@@ -101,18 +137,21 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     checkResultByFile("/test8-out.xml");
   }
 
+  @Test
   public void testInsertion2() {
     configureByFile("test9.xml");
     performNormalCompletion();
     checkResultByFile("/test8-out.xml");
   }
 
+  @Test
   public void testTargetCompletion() {
     configureByFile("targetCompletion.xml");
     performNormalCompletion();
     checkResultByFile("/targetCompletion-out.xml");
   }
 
+  @Test
   public void testTargetCompletion2() {
     final String filePath = "targetCompletion2.xml";
 
@@ -123,6 +162,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     checkResultByFile("/targetCompletion2-out.xml");
   }
 
+  @Test
   public void testEntityCompletion() {
     configureByFile("EntityCompletion.xml");
     performNormalCompletion();
@@ -130,6 +170,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     checkResultByFile("EntityCompletion-out.xml");
   }
 
+  @Test
   public void testRestrictedTagCompletion() {
     configureByFile("RestrictedTagCompletion.xml");
     performNormalCompletion();
@@ -139,26 +180,30 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     checkResultByFile("RestrictedTagCompletion-out.xml");
   }
 
+  @Test
   public void testTargetAttributesCompletion() {
     final String testName = getTestName(false);
     configureByFile(testName + ".xml");
     performNormalCompletion();
 
     final LookupElement[] lookupItems = getItems();
-    assertNotNull("Target attributes should be present", lookupItems);
+    assertNotNull(lookupItems, "Target attributes should be present");
     assertTrue(lookupItems.length > 0);
 
     checkResultByFile(testName + "-out.xml");
   }
 
+  @Test
   public void testEndTagCompletion() {
     doTest();
   }
 
+  @Test
   public void testTargetIfAttrEasterEgg() {
     doTest();
   }
 
+  @Test
   public void testTargetUnlessAttrEasterEgg() {
     doTest();
   }
@@ -173,6 +218,7 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
     doTest();
   }
 
+  @Test
   public void testMacrodefNestedElement() {
     doTest();
   }
@@ -189,20 +235,23 @@ public class AntCompletionTest extends LightJavaCodeInsightTestCase {
   }
 
   private void performNormalCompletion() {
-    new CodeCompletionHandlerBase(CompletionType.BASIC).invokeCompletion(getProject(), getEditor());
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(
+      () -> new CodeCompletionHandlerBase(CompletionType.BASIC).invokeCompletion(myFixture.getProject(), myFixture.getEditor()));
   }
 
   private void select(char completionChar, LookupElement item) {
-    ((LookupManagerImpl)LookupManager.getInstance(getProject())).forceSelection(completionChar, item);
+    Project project = codeInsightFixture.get().getProject();
+    EdtTestUtil.runInEdtAndWait(() -> ((LookupManagerImpl)LookupManager.getInstance(project)).forceSelection(completionChar, item));
   }
 
   private LookupElement getSelected() {
-    final Lookup lookup = LookupManager.getInstance(getProject()).getActiveLookup();
+    final Lookup lookup = LookupManager.getInstance(codeInsightFixture.get().getProject()).getActiveLookup();
     return lookup.getCurrentItem();
   }
 
   private LookupElement @NotNull [] getItems() {
-    final List<LookupElement> list = LookupManager.getInstance(getProject()).getActiveLookup().getItems();
+    final List<LookupElement> list = LookupManager.getInstance(codeInsightFixture.get().getProject()).getActiveLookup().getItems();
     return list.toArray(LookupElement.EMPTY_ARRAY);
   }
 

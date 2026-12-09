@@ -17,22 +17,29 @@
 package com.intellij.lang.ant;
 
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
-import com.intellij.testFramework.fixtures.JavaTestFixtureFactory;
-import com.intellij.testFramework.fixtures.TestFixtureBuilder;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
 /**
  * @author Maxim.Mossienko
  */
-public class AntMultiFileCompletionTest extends UsefulTestCase {
-  private CodeInsightTestFixture myFixture;
+@TestApplication
+public class AntMultiFileCompletionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
-  protected String getTestDataPath() {
+  private static String getTestDataPath() {
     return PluginPathManager.getPluginHomePath("ant") + "/tests/data/psi/completion/";
   }
 
+  @Test
   public void testPropertyCompletion() {
     final String testName = "PropertyCompletion";
     doTestFor(
@@ -41,10 +48,11 @@ public class AntMultiFileCompletionTest extends UsefulTestCase {
     );
   }
 
+  @Test
   public void testPropertyCompletion2() {
     final String testName = "PropertyCompletion2";
     final String[] fileNames = new String [] { testName + ".xml", "PropertyCompletion.properties" };
-    myFixture.testCompletionTyping(fileNames, ".pro\n", testName + "_after.xml");
+    codeInsightFixture.get().testCompletionTyping(fileNames, ".pro\n", testName + "_after.xml");
   }
 
   private void doTestFor(final String[] fileNames, final String ext) {
@@ -54,30 +62,11 @@ public class AntMultiFileCompletionTest extends UsefulTestCase {
       if (fileNames[i].indexOf('.') == -1) fileNames[i] += "."+ext;
     }
 
-    myFixture.testCompletion(fileNames, initialTest + "_after." + ext);
+    codeInsightFixture.get().testCompletion(fileNames, initialTest + "_after." + ext);
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    final JavaTestFixtureFactory fixtureFactory = JavaTestFixtureFactory.getFixtureFactory();
-    final TestFixtureBuilder<IdeaProjectTestFixture> testFixtureBuilder = fixtureFactory.createLightFixtureBuilder(getTestName(false));
-    myFixture = fixtureFactory.createCodeInsightFixture(testFixtureBuilder.getFixture());
-    myFixture.setTestDataPath(getTestDataPath());
-    myFixture.setUp();
-  }
-
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myFixture.tearDown();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myFixture = null;
-      super.tearDown();
-    }
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
   }
 }

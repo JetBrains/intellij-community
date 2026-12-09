@@ -5,17 +5,33 @@ import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUiKind;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.testFramework.TestDataProvider;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Test;
 
-@RunWith(JUnit4.class)
-public class AddAntBuildFileTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.sourceRootFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class AddAntBuildFileTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+  private static final TestFixture<Module> moduleFixture = moduleFixture(projectFixture);
+  private final TestFixture<PsiDirectory> sourceRootFixture = sourceRootFixture(moduleFixture);
+
+  private VirtualFile getSourceRoot() {
+    return sourceRootFixture.get().getVirtualFile();
+  }
   @Test
   public void testEnabledOnAntProjectFile() {
     final VirtualFile file = VfsTestUtil.createFile(getSourceRoot(), "build.xml", """
@@ -68,14 +84,14 @@ public class AddAntBuildFileTest extends LightPlatformTestCase {
   private @NotNull AnActionEvent doUpdate(VirtualFile file) {
     final AddAntBuildFile action = new AddAntBuildFile();
     final VirtualFile[] files = {file};
-    final TestDataProvider provider = new TestDataProvider(getProject());
+    final TestDataProvider provider = new TestDataProvider(projectFixture.get());
     final AnActionEvent event = AnActionEvent.createEvent(action, dataId -> {
       if (CommonDataKeys.VIRTUAL_FILE_ARRAY.is(dataId)) {
         return files;
       }
       return provider.getData(dataId);
     }, null, ActionPlaces.PROJECT_VIEW_POPUP, ActionUiKind.NONE, null);
-    action.update(event);
+    ReadAction.runBlocking(() -> action.update(event));
     return event;
   }
 }

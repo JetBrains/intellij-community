@@ -18,19 +18,22 @@ package com.intellij.lang.ant;
 import com.intellij.lang.ant.dom.PropertiesProvider;
 import com.intellij.lang.ant.dom.PropertyExpander;
 import com.intellij.psi.PsiElement;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 /**
  * @author Eugene Zhuravlev
  */
-public class AntPropertyExpansionTest extends TestCase{
+public class AntPropertyExpansionTest {
 
 
+  @Test
   public void testPropertyExpand() {
     //<property name="a" value="aValue"/>
     //<property name="b" value="${a}bValue"/>
