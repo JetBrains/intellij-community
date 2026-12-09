@@ -1539,6 +1539,30 @@ abstract class SharedK2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("optInStillUsed.kt")
+        fun testOptInStillUsed() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/optInStillUsed.kt")
+        }
+
+        @Test
+        @TestMetadata("redundantOptIn.kt")
+        fun testRedundantOptIn() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/redundantOptIn.kt")
+        }
+
+        @Test
+        @TestMetadata("redundantOptInHierarchy.kt")
+        fun testRedundantOptInHierarchy() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/redundantOptInHierarchy.kt")
+        }
+
+        @Test
+        @TestMetadata("redundantOptInWithOtherMarker.kt")
+        fun testRedundantOptInWithOtherMarker() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/redundantOptInWithOtherMarker.kt")
+        }
+
+        @Test
         @TestMetadata("simple.kt")
         fun testSimple() {
             runTest("testData/intentions/convertWillBecomeValueToValueClass/simple.kt")

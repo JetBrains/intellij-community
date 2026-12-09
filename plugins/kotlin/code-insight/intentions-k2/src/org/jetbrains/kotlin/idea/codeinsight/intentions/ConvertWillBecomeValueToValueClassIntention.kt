@@ -9,38 +9,55 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
+import org.jetbrains.kotlin.analysis.api.evaluation.evaluateAsAnnotationValue
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.classId
+import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
 import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
+import org.jetbrains.kotlin.idea.base.psi.deleteValueArgument
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinApplicableModCommandAction
+import org.jetbrains.kotlin.idea.codeinsights.impl.base.collectUsedOptInMarkers
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
 import org.jetbrains.kotlin.idea.search.ExpectActualUtils.collectAllExpectAndActualDeclaration
 import org.jetbrains.kotlin.idea.searching.inheritors.DirectKotlinClassInheritorsSearch
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtClassLiteralExpression
+import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.endOffset
+import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
+import org.jetbrains.kotlin.resolve.checkers.OptInNames
 
 /**
  * Converts a `@WillBecomeValue` class to a `value class`, together with its `@WillBecomeValue` superclasses and subclasses.
  * Thus no value class extends an identity class, and no identity class extends a value class.
+ * The intention also removes `ExperimentalValueClassesApi` from the `@OptIn` of a converted class, when only `@WillBecomeValue` needs it.
  */
 internal class ConvertWillBecomeValueToValueClassIntention :
     KotlinApplicableModCommandAction<KtClass, ConvertWillBecomeValueToValueClassIntention.Context>(KtClass::class) {
 
     /**
      * @property classes the classes in the original files, not in the copy of [invoke].
+     * @property redundantOptInArguments the `ExperimentalValueClassesApi::class` arguments of the `@OptIn` entries of [classes]
+     * that the conversion makes redundant.
      */
     class Context(
         val classes: List<KtClass>,
+        val redundantOptInArguments: List<KtValueArgument>,
     )
 
     override fun getFamilyName(): @IntentionFamilyName String =
@@ -105,7 +122,26 @@ internal class ConvertWillBecomeValueToValueClassIntention :
             .flatMap { declaration -> declaration.collectAllExpectAndActualDeclaration(withSelf = true).filterIsInstance<KtClass>() }
             .distinct()
         if (allClasses.any { !it.canConvert() }) return null
-        return Context(allClasses)
+        return Context(allClasses, allClasses.mapNotNull { findRedundantOptInArgument(it) })
+    }
+
+    /**
+     * Gives the `ExperimentalValueClassesApi::class` argument of the `@OptIn` of [declaration],
+     * when no code of [declaration] except `@WillBecomeValue` uses an API with this marker.
+     */
+    private fun findRedundantOptInArgument(declaration: KtClass): KtValueArgument? {
+        val willBecomeValue = declaration.willBecomeValueAnnotation() ?: return null
+        return analyze(declaration) {
+            val argument = declaration.annotationEntries
+                .filter { it.typeReference?.type?.classId == OptInNames.OPT_IN_CLASS_ID }
+                .flatMap { it.valueArguments.filterIsInstance<KtValueArgument>() }
+                .firstOrNull { argument ->
+                    val literal = argument.getArgumentExpression() as? KtClassLiteralExpression ?: return@firstOrNull false
+                    (literal.evaluateAsAnnotationValue() as? KaAnnotationValue.ClassLiteralValue)?.classId == experimentalValueClassesApiClassId
+                } ?: return@analyze null
+            val usedMarkers = collectUsedOptInMarkers(declaration, excludedEntries = setOf(willBecomeValue))
+            argument.takeIf { experimentalValueClassesApiClassId !in usedMarkers }
+        }
     }
 
     /**
@@ -144,9 +180,21 @@ internal class ConvertWillBecomeValueToValueClassIntention :
     ) {
         // The updater gives a writable copy only before the first change
         val classes = elementContext.classes.map(updater::getWritable)
+        val optInArguments = elementContext.redundantOptInArguments.map(updater::getWritable)
         for (declaration in classes) {
             declaration.willBecomeValueAnnotation()?.delete()
             declaration.addModifierKeyword(KtTokens.VALUE_KEYWORD)
         }
+        for (argument in optInArguments) {
+            val entry = argument.getStrictParentOfType<KtAnnotationEntry>() ?: continue
+            if (entry.valueArguments.size == 1) {
+                entry.delete()
+            } else {
+                entry.valueArgumentList?.deleteValueArgument(argument)
+            }
+        }
     }
+
+    private val experimentalValueClassesApiClassId: ClassId =
+        ClassId(StandardClassIds.BASE_KOTLIN_PACKAGE, Name.identifier("ExperimentalValueClassesApi"))
 }

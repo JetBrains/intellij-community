@@ -37,6 +37,7 @@ import org.jetbrains.kotlin.idea.references.readWriteAccess
 import org.jetbrains.kotlin.idea.util.resolveSuccessfulExpressionCall
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall
@@ -56,10 +57,12 @@ private val OLD_EXPERIMENTAL_CLASS_ID = ClassId.topLevel(FqNames.OptInFqNames.OL
 /**
  * Gives the opt-in markers that the code of [owner] uses: the markers of the declarations that it refers to, overrides or extends.
  * An `@OptIn` of [owner] with another marker is not necessary.
+ *
+ * @param excludedEntries the annotation entries of [owner] whose code is not examined, for example, an entry that a change removes.
  */
-fun collectUsedOptInMarkers(owner: KtElement): Set<ClassId> {
+fun collectUsedOptInMarkers(owner: KtElement, excludedEntries: Set<KtAnnotationEntry> = emptySet()): Set<ClassId> {
     val markerCollector = MarkerCollector(owner.languageVersionSettings.apiVersion)
-    owner.accept(OptInMarkerVisitor(), markerCollector)
+    owner.accept(OptInMarkerVisitor(excludedEntries), markerCollector)
     return markerCollector.foundMarkers
 }
 
@@ -196,7 +199,12 @@ private class MarkerCollector(private val moduleApiVersion: ApiVersion) {
     }
 }
 
-private class OptInMarkerVisitor : KtTreeVisitor<MarkerCollector>() {
+private class OptInMarkerVisitor(private val excludedEntries: Set<KtAnnotationEntry>) : KtTreeVisitor<MarkerCollector>() {
+    override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry, markerCollector: MarkerCollector): Void? {
+        if (annotationEntry in excludedEntries) return null
+        return super.visitAnnotationEntry(annotationEntry, markerCollector)
+    }
+
     override fun visitNamedDeclaration(declaration: KtNamedDeclaration, markerCollector: MarkerCollector): Void? {
         analyze(declaration) {
             markerCollector.collectMarkers(declaration)
