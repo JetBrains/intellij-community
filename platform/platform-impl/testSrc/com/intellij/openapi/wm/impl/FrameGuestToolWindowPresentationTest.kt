@@ -19,11 +19,13 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.MessageType
+import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.MultiProjectToolWindowFactory
 import com.intellij.openapi.wm.RegisterToolWindowTask
@@ -52,6 +54,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.InternalDecoratorImpl
+import com.intellij.toolWindow.ShowMoreToolWindowsAction
 import com.intellij.toolWindow.ToolWindowButtonManager
 import com.intellij.toolWindow.ToolWindowEventSource
 import com.intellij.toolWindow.ToolWindowHeader
@@ -61,6 +64,7 @@ import com.intellij.toolWindow.ToolWindowProjectSelector
 import com.intellij.toolWindow.ToolWindowProjectSelectorTabs
 import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
+import com.intellij.ui.popup.PopupFactoryImpl
 import com.intellij.util.ref.GCWatcher
 import com.intellij.util.ui.StatusText
 import com.intellij.util.ui.UIUtil
@@ -1429,8 +1433,39 @@ internal class FrameGuestToolWindowPresentationTest {
     assertThat(presenting.stripeButton).describedAs("the tool window was in the More menu all the time").isNull()
   }
 
+  @Test
+  fun `the More button of a frame with the active frame guest lists no tool window with a stripe button`() = onEdt {
+    val managers = createManagers(isNewUi = true)
+    managers.register(first)
+    val presenting = managers.owner.getEntry(ID)!!
+    assertThat(presenting.stripeButton).isNull()
+    // the data context of the frame gives the active project, which is a frame guest
+    assertThat(moreButtonIds(managers.owner, first)).contains(ID)
+
+    // the request of the user, as from the More menu
+    managers.owner.showToolWindow(ID)
+
+    assertThat(presenting.stripeButton).isNotNull()
+    assertThat(moreButtonIds(managers.owner, first)).doesNotContain(ID)
+  }
+
   /** The ids of the tool windows that the More menu of the frame owner lists: the available ones without a stripe button. */
   private fun moreMenuIds(): List<String> = ToolWindowsGroup.getToolWindowActions(owner, true).map { it.toolWindowId }
+
+  /** The ids of the tool windows in the popup of the More button on the left stripe of [manager], for an event with [project]. */
+  private fun moreButtonIds(manager: ToolWindowManagerImpl, project: Project): List<String> {
+    val button = (buttonManager(manager) as ToolWindowPaneNewButtonManager).getMoreButton(ToolWindowAnchor.LEFT)
+    // the popup expands its actions in the background, so the context must be an async one
+    val context = SimpleDataContext.getProjectContext(project)
+    val event = AnActionEvent.createEvent(context, null, ActionPlaces.TOOLWINDOW_TOOLBAR_BAR, ActionUiKind.TOOLBAR, null)
+    val popup = (button.action as ShowMoreToolWindowsAction).createPopup(event) as ListPopup
+    try {
+      return popup.listStep.values.mapNotNull { ((it as PopupFactoryImpl.ActionItem).action as? ActivateToolWindowAction)?.toolWindowId }
+    }
+    finally {
+      Disposer.dispose(popup)
+    }
+  }
 
   @Test
   fun `an entry of a frame guest does not bring back a stripe button that the user removed`() = onEdt {

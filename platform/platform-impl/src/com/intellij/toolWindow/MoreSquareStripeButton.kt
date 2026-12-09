@@ -20,6 +20,7 @@ import com.intellij.openapi.util.ScalableIcon
 import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.ex.ToolWindowManagerEx
 import com.intellij.openapi.wm.impl.AbstractSquareStripeButton
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.getStripeToolbarButtonIconSize
 import com.intellij.openapi.wm.impl.getStripeToolbarButtonSize
 import com.intellij.openapi.wm.impl.getToolWindowManagerForEvent
@@ -111,7 +112,8 @@ class ShowMoreToolWindowsAction(private val toolWindowToolbar: ToolWindowToolbar
   }
 
   fun createPopup(e: AnActionEvent): JBPopup? {
-    val actions = ToolWindowsGroup.getToolWindowActions(e.project ?: return null, true)
+    val project = IdeFrameGuests.frameOwnerOf(e) ?: return null
+    val actions = ToolWindowsGroup.getToolWindowActions(project, true)
     val popup = JBPopupFactory.getInstance().createActionGroupPopup(null, DefaultActionGroup(actions), e.dataContext, null, true)
     popup.setMinimumSize(Dimension(minPopupWidth, -1))
     PopupUtil.addToggledStateListener(popup, e.presentation)
@@ -133,8 +135,13 @@ internal abstract class AbstractMoreSquareStripeButton(action: AnAction, minimum
     updateState(dataContext.getData(CommonDataKeys.PROJECT))
   }
 
+  /**
+   * Shows the button when the More menu has a tool window. [project] is any project of the frame.
+   * The button reads the tool windows of its frame owner.
+   */
   fun updateState(project: Project?) {
-    val available = project != null && isAvailable(project)
+    val frameOwner = project?.let(IdeFrameGuests::frameOwnerOf)
+    val available = frameOwner != null && isAvailable(frameOwner)
 
     myPresentation.isEnabledAndVisible = available
     isEnabled = available
