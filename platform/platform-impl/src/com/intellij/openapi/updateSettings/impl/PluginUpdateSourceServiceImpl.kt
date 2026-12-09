@@ -49,7 +49,7 @@ fun resetPluginUpdateSources() {
 }
 
 @State(name = PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_COMPONENT,
-       storages = [Storage("pluginUpdateSources.xml", roamingType = RoamingType.DISABLED)])
+       storages = [Storage(PluginUpdateSourceConfigMerger.STORAGE_FILE_NAME, roamingType = RoamingType.DISABLED)])
 internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
                                                SerializablePersistentStateComponent<PluginUpdateSourceServiceImpl.State>(State()) {
 
@@ -75,6 +75,11 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
       return state.sources.entries.associate { entry ->
         PluginId.getId(entry.key) to entry.value.toPluginSourceId()
       }
+    }
+
+    internal fun createPreApplicationMarketplaceXmlRepository(): XmlSerializableRepository {
+      val host = normalizeHost(null)
+      return Repository(host, isMarketplace = true, isNightlyRepository = false).toXmlSerializableRepository()
     }
   }
 

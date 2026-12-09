@@ -48,6 +48,7 @@ import com.intellij.openapi.project.impl.P3SupportKt;
 import com.intellij.openapi.project.impl.shared.P3DynamicPluginSynchronizerKt;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.updateSettings.impl.PluginDownloader;
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Predicates;
@@ -906,7 +907,7 @@ public final class ConfigImportHelper {
   ) throws IOException {
     var log = options.log;
 
-    // Copy everything except plugins.
+    // Copy everything except plugins and their update sources.
     // The filter prevents web token reuse and accidental overwrite of files already created by this instance (port/lock/tokens etc.).
     Files.walkFileTree(oldConfigDir, new SimpleFileVisitor<>() {
       @Override
@@ -978,6 +979,12 @@ public final class ConfigImportHelper {
         Files.deleteIfExists(actionScript);
       }
     }
+
+    var importedPluginIds = new HashSet<>(pluginMigration.copiedPluginIds());
+    importedPluginIds.addAll(pluginMigration.installedPendingPluginIds());
+    PluginUpdateSourceConfigMerger.INSTANCE.mergeImportedSources(
+      oldConfigDir, newConfigDir, importedPluginIds, pluginMigration.downloadedPluginIds()
+    );
 
     updateVMOptions(newConfigDir, oldConfigDir, log);
     return pluginMigration;
@@ -1887,7 +1894,8 @@ public final class ConfigImportHelper {
 
     if (parent.getFileName().toString().equals(PathManager.OPTIONS_DIRECTORY) &&
         oldConfig.equals(parent.getParent()) &&
-        fileName.toString().equals(P3DynamicPluginSynchronizerKt.DYNAMIC_PLUGINS_SYNCHRONIZER_FILE_NAME)) {
+        (fileName.toString().equals(P3DynamicPluginSynchronizerKt.DYNAMIC_PLUGINS_SYNCHRONIZER_FILE_NAME) ||
+         fileName.toString().equals(PluginUpdateSourceConfigMerger.STORAGE_FILE_NAME))) {
       return true;
     }
 

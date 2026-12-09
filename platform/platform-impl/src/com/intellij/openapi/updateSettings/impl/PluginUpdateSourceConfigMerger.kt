@@ -2,6 +2,7 @@
 package com.intellij.openapi.updateSettings.impl
 
 import com.intellij.configurationStore.ForeignSettingsRoots
+import com.intellij.configurationStore.ForeignStateReader
 import com.intellij.configurationStore.ForeignStateReader.candidateFiles
 import com.intellij.configurationStore.deserializeState
 import com.intellij.configurationStore.serializeObjectInto
@@ -27,6 +28,7 @@ import java.nio.file.StandardCopyOption
 @ApiStatus.Internal
 object PluginUpdateSourceConfigMerger {
   internal const val PLUGIN_UPDATE_SOURCES_COMPONENT = "PluginUpdateSources"
+  const val STORAGE_FILE_NAME: String = "pluginUpdateSources.xml"
 
   @OptIn(LowLevelLocalMachineAccess::class)
   fun getConfigFile(configDir: Path): Path? {
@@ -41,7 +43,7 @@ object PluginUpdateSourceConfigMerger {
     }
   }
 
-  private fun readXMLs(configFile: Path, truncateOtherComponents: Boolean): SerializedConfig? {
+  private fun readXMLs(configFile: Path): SerializedConfig? {
     val text = try {
       ComponentStorageUtil.loadTextContent(configFile)
     }
@@ -59,7 +61,7 @@ object PluginUpdateSourceConfigMerger {
       thisLogger().warn("Cannot parse $configFile", e)
       return null
     }
-    val fullFile = if (truncateOtherComponents) root else root.clone()
+    val fullFile = root.clone()
     val component = ComponentStorageUtil.loadComponents(root, null)[PLUGIN_UPDATE_SOURCES_COMPONENT]
     return SerializedConfig(fullFile, component)
   }
@@ -67,22 +69,35 @@ object PluginUpdateSourceConfigMerger {
   private data class SerializedConfig(val fullFile: Element, val state: Element?)
 
   @Throws(IOException::class)
-  fun mergeImportedSources(sourceConfigDir: Path, destinationConfigDir: Path, importedPluginIds: Set<PluginId>) {
-    if (importedPluginIds.isEmpty()) return
-
-    val sourceFile = getConfigFile(sourceConfigDir) ?: return
+  fun mergeImportedSources(
+    sourceConfigDir: Path,
+    destinationConfigDir: Path,
+    importedPluginIds: Set<PluginId>,
+    downloadedFromMarketplace: Set<PluginId> = emptySet(),
+  ) {
+    if (importedPluginIds.isEmpty() && downloadedFromMarketplace.isEmpty()) return
     val destinationFile = getConfigFile(destinationConfigDir) ?: return
 
-    @Suppress("DestructuringDeclaration")
-    val sourceElements = readXMLs(sourceFile, true) ?: return
-    val sourceState = deserializeState(sourceElements.state, PluginUpdateSourceServiceImpl.State::class.java) ?: return
-    val sourcesToImport = importedPluginIds.mapNotNull { pluginId ->
-      val id = pluginId.idString
-      sourceState.sources[id]?.let { id to it }
-    }.toMap()
+    val sourcesFromOldConfig =
+      ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java, sourceConfigDir)?.sources.orEmpty()
+    val sourcesToImport = buildMap {
+      for (pluginId in importedPluginIds) {
+        val id = pluginId.idString
+        val source = sourcesFromOldConfig[id] ?: continue
+        put(id, source)
+      }
+
+      if(downloadedFromMarketplace.isNotEmpty()) {
+        val source = PluginUpdateSourceServiceImpl.createPreApplicationMarketplaceXmlRepository()
+        for (pluginId in downloadedFromMarketplace) {
+          put(pluginId.idString, source)
+        }
+      }
+    }
+
     if (sourcesToImport.isEmpty()) return
 
-    val destinationElements = readXMLs(destinationFile, false)
+    val destinationElements = readXMLs(destinationFile)
     val destinationState = deserializeState(destinationElements?.state, PluginUpdateSourceServiceImpl.State::class.java)?.sources
 
     val mergedSources = destinationState.orEmpty() + sourcesToImport

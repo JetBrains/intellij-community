@@ -22,6 +22,10 @@ import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.observable.util.setSystemProperty
 import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSource
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceService
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceServiceImpl
 import com.intellij.openapi.updateSettings.impl.UpdateOptions
 import com.intellij.openapi.util.BuildNumber
 import com.intellij.openapi.util.JDOMUtil
@@ -47,8 +51,10 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Condition
+import org.jdom.Element
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
@@ -336,6 +342,9 @@ class ConfigImportHelperTest {
 
     configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir).isDirectoryContaining { it.name == "my-plugin-new.jar" }
+    val marketplaceSource = PluginUpdateSourceService.getInstance().createMarketplacePluginUpdateSourceId()
+    assertThat(PluginUpdateSourceServiceImpl.readEarly(newConfigDir))
+      .containsExactlyEntriesOf(mapOf(PluginId.getId("my-plugin") to marketplaceSource))
   }
 
   @Test fun `keep incompatible plugin if can't download compatible`() {
@@ -493,6 +502,9 @@ class ConfigImportHelperTest {
       StartupActionScriptManager.DeleteCommand(removedPlugin),
     )
     StartupActionScriptManager.saveActionScript(commands, oldPluginsTempDir.resolve(StartupActionScriptManager.ACTION_SCRIPT_FILE))
+    val repository = "https://old.example.com/plugins.xml"
+    val source = PluginUpdateSourceService.getInstance().createCustomRepositoryPluginUpdateSourceId(repository)
+    writePluginUpdateSourcesForTest(oldConfigDir, source, "installed", "ignored", "removed")
 
     val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins").createDirectories()
@@ -505,6 +517,8 @@ class ConfigImportHelperTest {
     assertThat(newPluginsDir.listDirectoryEntries()).containsExactlyInAnyOrder(
       newPluginsDir.resolve("existing.txt"), newPluginsDir.resolve("installed.jar")
     )
+    assertThat(PluginUpdateSourceServiceImpl.readEarly(newConfigDir))
+      .containsExactlyEntriesOf(mapOf(PluginId.getId("installed") to source))
   }
 
   @Test fun `do not migrate plugins to existing directory`() {
@@ -859,6 +873,10 @@ class ConfigImportHelperTest {
     spec("update", "1.0").buildMainJar(oldPluginsDir.resolve("update.jar"))
     spec("migrate", "1.0").buildMainJar(oldPluginsDir.resolve("migrate.jar"))
     spec("disabled", "1.0").buildMainJar(oldPluginsDir.resolve("disabled.jar"))
+    val sourceService = PluginUpdateSourceService.getInstance()
+    val oldRepository = "https://old.example.com/plugins.xml"
+    val oldSource = sourceService.createCustomRepositoryPluginUpdateSourceId(oldRepository)
+    writePluginUpdateSourcesForTest(oldConfigDir, oldSource, "broken", "update", "migrate", "disabled", "existing")
 
     val repoDir = configImport.newTempDir("repo")
     spec("broken", "1.1").buildMainJar(repoDir.resolve("broken.jar"))
@@ -869,10 +887,14 @@ class ConfigImportHelperTest {
 
     val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
+    val existingRepository = "https://destination.example.com/plugins.xml"
+    val existingSource = sourceService.createCustomRepositoryPluginUpdateSourceId(existingRepository)
+    writePluginUpdateSourcesForTest(newConfigDir, existingSource, "existing")
 
     val updateRequests = AtomicInteger()
     val metadataRequests = AtomicInteger()
     val server = createTestServer(testRootDisposable)
+    val downloadUrl = server.url.trimEnd('/') + "/download"
     server.createContext("/files/brokenPlugins.json") { handler ->
       handler.sendResponseHeaders(200, 0)
       handler.responseBody.writer().use {
@@ -918,7 +940,7 @@ class ConfigImportHelperTest {
       object : MarketplaceCustomizationService {
         override fun usesJetBrainsPluginRepository(): Boolean = true
         override fun getPluginManagerUrl(): String = server.url
-        override fun getPluginDownloadUrl(): String = server.url.trimEnd('/') + "/download"
+        override fun getPluginDownloadUrl(): String = downloadUrl
         override fun getPluginsListUrl(): String = throw AssertionError("unexpected")
         override fun getPluginHomepageUrl(pluginId: PluginId): String = throw AssertionError("unexpected")
       },
@@ -944,6 +966,14 @@ class ConfigImportHelperTest {
     assertThat(newPluginsDir.resolve("update.jar")).hasSameBinaryContentAs((if (updateIncompatibleOnly) oldPluginsDir else repoDir).resolve("update.jar"))
     assertThat(newPluginsDir.resolve("migrate.jar")).hasSameBinaryContentAs(oldPluginsDir.resolve("migrate.jar"))
     assertThat(newPluginsDir.resolve("disabled.jar")).hasSameBinaryContentAs((if (updateIncompatibleOnly) oldPluginsDir else repoDir).resolve("disabled.jar"))
+
+    val replacementSource = if (updateIncompatibleOnly) oldSource else sourceService.createMarketplacePluginUpdateSourceId()
+    assertThat(PluginUpdateSourceServiceImpl.readEarly(newConfigDir)).containsExactlyInAnyOrderEntriesOf(mapOf(
+      PluginId.getId("update") to replacementSource,
+      PluginId.getId("disabled") to replacementSource,
+      migratedId to oldSource,
+      PluginId.getId("existing") to existingSource,
+    ))
   }
 
   private fun createTestServer(disposable: Disposable): HttpServer {
@@ -952,5 +982,17 @@ class ConfigImportHelperTest {
     server.start()
     disposable.whenDisposed { server.stop(0) }
     return server
+  }
+
+  private fun writePluginUpdateSourcesForTest(
+    configDir: Path,
+    source: PluginUpdateSource,
+    vararg pluginId: String,
+  ) {
+    val configFile = PluginUpdateSourceConfigMerger.getConfigFile(configDir)
+    assertNotNull(configFile)
+    val sources = pluginId.associate { PluginId.getId(it) to source }
+    PluginUpdateSourceConfigMerger.writeState(PluginUpdateSourceServiceImpl.State.fromSources(sources),
+                                              configFile, Element("application"))
   }
 }
