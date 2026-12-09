@@ -10,6 +10,6 @@ class J {
     }
 
     private fun nullable4(): ArrayList<String?> {
-        return ArrayList<String?>()
+        return ArrayList()
     }
 }

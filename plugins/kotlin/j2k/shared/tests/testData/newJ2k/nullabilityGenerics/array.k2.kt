@@ -26,7 +26,7 @@ internal class ArrayMethodCall {
     }
 
     private fun strings2(): Array<String?> {
-        return arrayOfNulls<String>(0)
+        return arrayOfNulls(0)
     }
 }
 

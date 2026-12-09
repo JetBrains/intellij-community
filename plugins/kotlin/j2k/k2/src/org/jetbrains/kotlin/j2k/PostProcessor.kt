@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.j2k.postProcessings.K2ShortenReferenceProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.MergePropertyWithConstructorParameterProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.OptimizeImportsProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveExplicitPropertyTypeProcessing
+import org.jetbrains.kotlin.j2k.postProcessings.RemoveExplicitTypeArgumentsProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveRedundantEmptyLinesProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.argumentTypeMismatchProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.assignmentTypeMismatchProcessing
@@ -163,6 +164,11 @@ private val processings: List<NamedPostProcessingGroup> = listOf(
             RemoveRedundantEmptyLinesProcessing(),
             FormatCodeProcessing()
         )
+    ),
+
+    NamedPostProcessingGroup(
+        KotlinJ2kBundle.message("processing.step.removing.redundant.type.arguments"),
+        listOf(RemoveExplicitTypeArgumentsProcessing())
     ),
 
     NamedPostProcessingGroup(
