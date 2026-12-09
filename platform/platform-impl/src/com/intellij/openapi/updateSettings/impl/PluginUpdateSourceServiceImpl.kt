@@ -7,6 +7,7 @@ import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.plugins.RepositoryHelper
 import com.intellij.ide.plugins.marketplace.utils.MarketplaceCustomizationService
 import com.intellij.ide.plugins.newui.PluginUiModel
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.components.SerializablePersistentStateComponent
 import com.intellij.openapi.components.State
@@ -33,6 +34,7 @@ import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
 import java.io.IOException
+import java.nio.file.Path
 import java.util.Random
 
 internal const val REGISTRY_KEY_DISABLE_UPDATE_SOURCES_FOR_INTERNAL_USERS =
@@ -46,7 +48,8 @@ fun resetPluginUpdateSources() {
   PluginUpdateSourceServiceImpl.getImplInstance().resetPluginUpdateSources()
 }
 
-@State(name = "PluginUpdateSources", storages = [Storage("pluginUpdateSources.xml", roamingType = RoamingType.DISABLED)])
+@State(name = PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_COMPONENT,
+       storages = [Storage("pluginUpdateSources.xml", roamingType = RoamingType.DISABLED)])
 internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
                                                SerializablePersistentStateComponent<PluginUpdateSourceServiceImpl.State>(State()) {
 
@@ -61,8 +64,13 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
      */
     @JvmStatic
     @Throws(IOException::class)
-    fun readEarly(): Map<PluginId, PluginUpdateSource> {
-      val state = ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java)
+    fun readEarly(): Map<PluginId, PluginUpdateSource> = readSources(PathManager.getConfigDir())
+
+    @TestOnly
+    internal fun readEarly(configDir: Path): Map<PluginId, PluginUpdateSource> = readSources(configDir)
+
+    private fun readSources(configDir: Path): Map<PluginId, PluginUpdateSource> {
+      val state = ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java, configDir)
                   ?: return emptyMap()
       return state.sources.entries.associate { entry ->
         PluginId.getId(entry.key) to entry.value.toPluginSourceId()
@@ -198,7 +206,15 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
   internal data class State(
     @JvmField @XMap(propertyElementName = "sources", entryTagName = "entry", keyAttributeName = "pluginId")
     val sources: Map<String, XmlSerializableRepository> = emptyMap(),
-  )
+  ) {
+    companion object {
+      @Suppress("CustomComponentDestructuringMigration")
+      @TestOnly
+      internal fun fromSources(sources: Map<PluginId, PluginUpdateSource>): State {
+        return State(sources.entries.associate { (pluginId, source) -> pluginId.idString to source.toXmlSerializableRepository() })
+      }
+    }
+  }
 }
 
 @Serializable
