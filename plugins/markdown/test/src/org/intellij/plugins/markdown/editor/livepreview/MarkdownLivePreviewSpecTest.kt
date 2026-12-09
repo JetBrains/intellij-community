@@ -248,6 +248,16 @@ class MarkdownLivePreviewSpecTest {
   }
 
   @Test
+  fun testHtmlCommentsAreConcealed() {
+    val content = "Text <!-- inline --> text\n\n<!--\nblock\n-->\n\n<div>\n<!-- nested -->\n</div>\n\n" +
+                  "<div title=\"HTML comments start with <!--\">\nVisible text <!-- todo -->\n</div>\n\n<!-- open"
+    val comments = listOf("<!-- inline -->", "<!--\nblock\n-->")
+    assertEquals(comments, concealed(content))
+    assertEquals(comments, revealRanges(content))
+    assertThat(elements(content)).allMatch { it is MarkdownLivePreviewSpec.HtmlComment }
+  }
+
+  @Test
   fun testHtmlWithoutImageHasNoImageSpecs() {
     assertThat(images("<image src=\"a.png\">")).isEmpty()
     assertThat(images("<img alt=\"x\">")).isEmpty()
@@ -1029,6 +1039,7 @@ class MarkdownLivePreviewSpecTest {
     is MarkdownLivePreviewSpec.CodeFenceLayout -> listOf(openingMarker)
     is MarkdownLivePreviewSpec.CodeFont -> emptyList()
     is MarkdownLivePreviewSpec.Bullet -> listOf(range)
+    is MarkdownLivePreviewSpec.HtmlComment -> listOf(range)
     is MarkdownLivePreviewSpec.TaskCheckbox -> listOf(range)
     is MarkdownLivePreviewSpec.ListIndent -> emptyList()
     is MarkdownLivePreviewSpec.Table -> listOf(separatorFold)

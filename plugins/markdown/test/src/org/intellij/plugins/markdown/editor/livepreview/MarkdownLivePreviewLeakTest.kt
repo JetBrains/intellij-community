@@ -112,6 +112,8 @@ internal class MarkdownLivePreviewLeakTest {
       |---|---|
       | c | d |
 
+      <!-- comment -->
+
       after
     """.trimIndent()
   }

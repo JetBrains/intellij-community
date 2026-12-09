@@ -7,8 +7,8 @@ import com.intellij.ide.ui.LafManagerListener
 import com.intellij.idea.TestFor
 import com.intellij.markdown.frontend.editor.livepreview.CodeFenceRenderingService
 import com.intellij.markdown.frontend.editor.livepreview.CodeFenceView
-import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewAlertTitleInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownBlockQuotePainter
+import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewAlertTitleInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewCheckboxInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewCodePaddingInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewImageInlayRenderer
@@ -53,6 +53,8 @@ import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
+import com.intellij.openapi.fileEditor.FileEditorStateLevel
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
@@ -84,7 +86,6 @@ import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.publishSpecsAndWait
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -324,6 +325,100 @@ class MarkdownLivePreviewFoldingTest {
     waitForCurrentSpecs()
     assertThat(headingFolds()).isEmpty()
     assertFalse(spacer.isValid)
+  }
+
+  @Test
+  fun testHeadingAtTheCaretStaysRenderedUntilTheCaretMoves(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "# title\n\ntext"
+    configure("<caret>$content")
+    assertThat(headingFolds()).hasSize(1)
+    assertFalse(isCaretEnabled())
+    moveCaretTo(content.length)
+    assertTrue(isCaretEnabled())
+    moveCaretTo(0)
+    assertThat(headingFolds()).isEmpty()
+  }
+
+  @Test
+  fun testHeadingAtTheCaretStaysRenderedWhenTheEditorStateIsRestored(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("<caret># title\n\ntext")
+    val editor = myFixture.editor
+    val provider = TextEditorProvider.getInstance()
+    provider.setStateImpl(myFixture.project, editor, provider.getStateImpl(myFixture.project, editor, FileEditorStateLevel.FULL), false)
+    assertThat(headingFolds()).hasSize(1)
+  }
+
+  @Test
+  fun testCommentAtTheCaretStaysHiddenUntilTheCaretMoves(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val comment = "<!--\ncomment\n-->"
+    val content = "$comment\n\ntext"
+    configure("<caret>$content")
+    assertEquals(listOf(comment to "<!--...-->"), concealedWithPlaceholders())
+    assertTrue(concealedLivePreviewRegions(myFixture.editor).all { it.getUserData(FoldingKeys.PLACEHOLDER_ATTRIBUTES) == MarkdownHighlighterColors.COMMENT })
+    assertFalse(isCaretEnabled())
+    moveCaretTo(content.length)
+    moveCaretTo(0)
+    assertThat(concealed()).isEmpty()
+  }
+
+  @Test
+  fun testCaretInCommentExpandsTheCollapsedHtmlFold(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("<!--\ncomment\n-->\n\ntext<caret>")
+    val editor = myFixture.editor
+    EditorTestUtil.buildInitialFoldingsInBackground(editor)
+    val htmlFold = editor.foldingModel.allFoldRegions.single { it.startOffset == "<!--".length }
+    editor.foldingModel.runBatchFoldingOperation { htmlFold.isExpanded = false }
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    assertTrue(htmlFold.isExpanded)
+    moveCaretTo(0)
+    assertThat(concealed()).isEmpty()
+    assertTrue(htmlFold.isExpanded)
+  }
+
+  @Test
+  fun testDeleteWithStaleSpecsDeletesOneCommentCharacter(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "<!--\ncomment\n-->\n\ntext"
+    configure("<caret>$content")
+    writeCommandAction(myFixture.project).run<Throwable> {
+      myFixture.editor.document.insertString(content.length, "!")
+    }
+    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)
+    myFixture.checkResult("${content.drop(1)}!")
+  }
+
+  @Test
+  fun testFirstClickAtTheCaretRevealsTheComment(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val comment = "<!--\ncomment\n-->"
+    configure("<caret>$comment\n\ntext")
+    assertEquals(listOf(comment), concealed())
+    val editor = myFixture.editor as EditorImpl
+    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
+    EditorMouseFixture(editor).clickAt(0, 0)
+    assertEquals(0, editor.caretModel.offset)
+    assertThat(concealed()).isEmpty()
+  }
+
+  @Test
+  fun testEscapeAndScrollBeforeFirstCaretMoveKeepHeadingRendered(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("<caret># title\n\ntext")
+    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ESCAPE)
+    myFixture.performEditorAction("EditorScrollDown")
+    assertThat(headingFolds()).hasSize(1)
+  }
+
+  @Test
+  fun testDeleteBeforeFirstCaretMoveDeletesOneHeadingCharacter(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("<caret># title\n\ntext")
+    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)
+    myFixture.checkResult(" title\n\ntext")
+  }
+
+  @Test
+  fun testRightArrowBeforeFirstCaretMoveEntersHeadingSource(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("<caret># title\n\ntext")
+    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT)
+    assertEquals(1, myFixture.editor.caretModel.offset)
+    assertThat(headingFolds()).isEmpty()
   }
 
   @Test
@@ -833,7 +928,7 @@ class MarkdownLivePreviewFoldingTest {
   @Test
   fun testEveryCaretOffsetAroundAnElement(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "**bold** x"
-    configure(content)
+    configure("$content<caret>")
     val elementEnd = content.indexOf(" x")
     for (offset in 0..content.length) {
       moveCaretTo(offset)
@@ -1583,12 +1678,26 @@ class MarkdownLivePreviewFoldingTest {
     showTablePictures()
     assertEquals(emptyList<Inlay<*>>(), tablePictures())
     assertEquals(0, myFixture.editor.caretModel.offset)
+    assertTrue(isCaretEnabled())
 
     myFixture.editor.caretModel.moveToOffset(table.length + 1)
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     MarkdownLivePreviewReconciler.getExisting(myFixture.editor)!!.reconcileNow()
     assertEquals(1, tablePictures().size)
     assertEquals(0, myFixture.editor.offsetToXY(table.length + 1).x)
+  }
+
+  @Test
+  fun testClickOnTablePictureOnTheFirstLineMovesTheCaretToTheClickedCell(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "| a | b |\n|---|---|\n| c | d |\n\nafter"
+    configure("$content<caret>")
+    showTablePictures()
+    val bounds = tablePictures().single().bounds!!
+
+    EditorMouseFixture(myFixture.editor as EditorImpl).clickAtXY(bounds.x + bounds.width / 4, bounds.y + bounds.height * 3 / 4)
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    assertEquals(content.indexOf("c |"), myFixture.editor.caretModel.offset)
+    assertEquals(emptyList<Inlay<*>>(), tablePictures())
   }
 
   @Test
@@ -3277,6 +3386,13 @@ class MarkdownLivePreviewFoldingTest {
   /** The background that the editor paints under the character at [offset], merged from all of its highlighters. */
   private fun backgroundAt(offset: Int): Color? =
     IterationState(myFixture.editor as EditorEx, offset, offset + 1, null, false, false, false, false).mergedAttributes.backgroundColor
+
+  private fun isCaretEnabled(): Boolean {
+    val editor = myFixture.editor as EditorEx
+    val enabled = editor.setCaretEnabled(true)
+    editor.setCaretEnabled(enabled)
+    return enabled
+  }
 
   private fun headingFolds(): List<CustomFoldRegion> =
     myFixture.editor.foldingModel.allFoldRegions.filterIsInstance<CustomFoldRegion>().sortedBy { it.startOffset }

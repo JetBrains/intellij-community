@@ -103,6 +103,7 @@ fun computeLivePreviewSpecs(file: PsiFile, editor: Editor, configuration: Markdo
         MarkdownElementTypes.CODE_FENCE ->
           listOfNotNull(it.toDecorationSpecs(editor, configuration), it.toCodeFontSpec()) + it.toFenceSpecs()
         MarkdownElementTypes.HTML_BLOCK, MarkdownTokenTypes.HTML_TAG ->
+          listOfNotNull(it.toHtmlCommentSpec()) +
           if (configuration.isProhibited(MarkdownLivePreviewConfiguration.IMAGES) || it.isInsideTable() || it.isInsideHeader()) emptyList()
           else MarkdownLivePreviewImageSpecProvider.EP_NAME.extensionList.flatMap { provider -> provider.getImageSpecs(it, editor) }
         else -> listOfNotNull(it.toDecorationSpecs(editor, configuration))
@@ -598,6 +599,13 @@ private fun PsiElement.inlineConceal(vararg conceals: TextRange): MarkdownLivePr
     textRange.toMarkdownLivePreviewRange(),
     ranges.map { it.toMarkdownLivePreviewRange() },
   )
+}
+
+/** The comment spec of an HTML block or an inline HTML tag that is one closed HTML comment. */
+private fun PsiElement.toHtmlCommentSpec(): MarkdownLivePreviewSpec.HtmlComment? {
+  val text = node.chars.trimEnd()
+  if (!text.startsWith("<!--") || !text.endsWith("-->") || text.indexOf("-->", 4) != text.length - 3) return null
+  return MarkdownLivePreviewSpec.HtmlComment(TextRange.from(textRange.startOffset, text.length).toMarkdownLivePreviewRange())
 }
 
 private fun PsiElement.childList(): List<PsiElement> = node.getChildren(null).map { it.psi }

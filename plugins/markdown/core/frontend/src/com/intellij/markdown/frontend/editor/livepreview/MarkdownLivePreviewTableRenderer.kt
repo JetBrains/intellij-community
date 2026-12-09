@@ -510,21 +510,7 @@ private class TableSpacer(val height: Int) : EditorCustomElementRenderer {
   override fun calcHeightInPixels(inlay: Inlay<*>): Int = height
 }
 
-private val TABLE_RENDERER = Key.create<MarkdownLivePreviewTableRenderer>("markdown.live.preview.table.renderer")
-
-/** Delete and Backspace next to a pictured table first show its source, see [MarkdownLivePreviewTableRenderer.revealAtEdge]. */
-internal abstract class MarkdownLivePreviewTableEdgeHandler(private val original: EditorActionHandler, private val forward: Boolean) : EditorActionHandler() {
-  override fun doExecute(editor: Editor, caret: Caret?, dataContext: DataContext?) {
-    if (editor.getUserData(TABLE_RENDERER)?.revealAtEdge(forward) == true) return
-    original.execute(editor, caret, dataContext)
-  }
-
-  override fun isEnabledForCaret(editor: Editor, caret: Caret, dataContext: DataContext?): Boolean = original.isEnabled(editor, caret, dataContext)
-}
-
-internal class MarkdownLivePreviewTableDeleteHandler(original: EditorActionHandler) : MarkdownLivePreviewTableEdgeHandler(original, forward = true)
-
-internal class MarkdownLivePreviewTableBackspaceHandler(original: EditorActionHandler) : MarkdownLivePreviewTableEdgeHandler(original, forward = false)
+internal val TABLE_RENDERER = Key.create<MarkdownLivePreviewTableRenderer>("markdown.live.preview.table.renderer")
 
 /** End and Shift+End on the line above a pictured table stay on that line, see [MarkdownLivePreviewTableRenderer.moveToLineEndAbovePicture]. */
 internal abstract class MarkdownLivePreviewTableLineEndBaseHandler(private val original: EditorActionHandler, private val withSelection: Boolean) : EditorActionHandler() {

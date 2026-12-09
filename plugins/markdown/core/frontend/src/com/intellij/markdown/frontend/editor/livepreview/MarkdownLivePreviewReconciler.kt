@@ -2,6 +2,12 @@
 package com.intellij.markdown.frontend.editor.livepreview
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.actionSystem.ex.AnActionListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -9,12 +15,18 @@ import com.intellij.openapi.editor.Caret
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.FoldRegion
+import com.intellij.openapi.editor.actionSystem.EditorAction
+import com.intellij.openapi.editor.actionSystem.EditorActionHandler
+import com.intellij.openapi.editor.actions.InactiveEditorAction
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.event.BulkAwareDocumentListener
 import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.event.EditorMouseEvent
+import com.intellij.openapi.editor.event.EditorMouseEventArea
+import com.intellij.openapi.editor.event.EditorMouseListener
 import com.intellij.openapi.editor.event.SelectionEvent
 import com.intellij.openapi.editor.event.SelectionListener
 import com.intellij.openapi.editor.ex.EditorEx
@@ -61,6 +73,12 @@ class MarkdownLivePreviewReconciler private constructor(
   /** Completes when [reconcileNow] first brings a presentation to the editor. */
   private val presented = CompletableDeferred<Unit>()
 
+  /** Becomes true when a caret position or a selection first changes after [presented] completes, or before the first editor action. */
+  private var caretMoved = false
+
+  /** True while we disable the caret painting, because a caret rests on an owned fold before [caretMoved]. */
+  private var caretDisabled = false
+
   /** Set while we are mutating folds ourselves, so our own listeners do not reenter. */
   private var updating = false
   private var reconcileScheduled = false
@@ -69,12 +87,17 @@ class MarkdownLivePreviewReconciler private constructor(
   init {
     Disposer.register(this, presentationFactory)
     editor.caretModel.addCaretListener(object : CaretListener {
-      override fun caretPositionChanged(event: CaretEvent) = onCaretChanged()
-      override fun caretAdded(event: CaretEvent) = onCaretChanged()
-      override fun caretRemoved(event: CaretEvent) = onCaretChanged()
+      override fun caretPositionChanged(event: CaretEvent) = onCaretChanged(event.oldPosition != event.newPosition)
+      override fun caretAdded(event: CaretEvent) = onCaretChanged(true)
+      override fun caretRemoved(event: CaretEvent) = onCaretChanged(true)
     }, this)
     editor.selectionModel.addSelectionListener(object : SelectionListener {
-      override fun selectionChanged(event: SelectionEvent) = onCaretChanged()
+      override fun selectionChanged(event: SelectionEvent) = onCaretChanged(!event.oldRanges.contentEquals(event.newRanges))
+    }, this)
+    editor.addEditorMouseListener(object : EditorMouseListener {
+      override fun mouseReleased(event: EditorMouseEvent) {
+        if (!caretMoved && !event.isConsumed && event.area == EditorMouseEventArea.EDITING_AREA) markCaretMoved()
+      }
     }, this)
     editor.document.addDocumentListener(object : BulkAwareDocumentListener {
       override fun documentChangedNonBulk(event: DocumentEvent) = scheduleReconcile()
@@ -86,6 +109,13 @@ class MarkdownLivePreviewReconciler private constructor(
     editor.addPropertyChangeListener({ scheduleReconcile() }, this)
     ApplicationManager.getApplication().messageBus.connect(this).subscribe(EditorColorsManager.TOPIC, EditorColorsListener {
       scheduleReconcile()
+    })
+    ApplicationManager.getApplication().messageBus.connect(this).subscribe(AnActionListener.TOPIC, object : AnActionListener {
+      override fun beforeActionPerformed(action: AnAction, event: AnActionEvent) {
+        if (caretMoved || action !is EditorAction || action is InactiveEditorAction || event.getData(CommonDataKeys.EDITOR) !== editor) return
+        if (event.actionManager.getId(action) == IdeActions.ACTION_EDITOR_ESCAPE) return
+        markCaretMoved()
+      }
     })
     editor.softWrapModel.addSoftWrapChangeListener(object : SoftWrapChangeListener {
       override fun softWrapsChanged() = scheduleReconcile()
@@ -143,6 +173,7 @@ class MarkdownLivePreviewReconciler private constructor(
       presentationFactory.reconcile(presentation)
     }
     revealedElements = revealed
+    updateCaretPainting()
     presented.complete(Unit)
   }
 
@@ -151,6 +182,8 @@ class MarkdownLivePreviewReconciler private constructor(
     presentation = null
     val cleanup = Runnable {
       if (!editor.isDisposed) runEditorUpdate { removeOwned(ownedRegions.keys.toList()) }
+      if (caretDisabled && !editor.isDisposed) editor.setCaretEnabled(true)
+      caretDisabled = false
       ownedRegions.clear()
     }
     val application = ApplicationManager.getApplication()
@@ -247,9 +280,47 @@ class MarkdownLivePreviewReconciler private constructor(
     return failed
   }
 
-  private fun onCaretChanged() {
+  private fun markCaretMoved() {
+    caretMoved = true
     revealNow()
+    updateCaretPainting()
+  }
+
+  /** Removes each owned fold that holds the character to delete, or ends right before it. Only a caret without a selection counts. */
+  @RequiresEdt
+  internal fun revealBeforeDeletion(forward: Boolean) {
+    if (updating || editor.isDisposed || disposed) return
+    val foldingModel = editor.foldingModel
+    val ranges = editor.caretModel.allCarets.filterNot { it.hasSelection() }
+      .flatMap { caret ->
+        val deleted = if (forward) caret.offset else caret.offset - 1
+        listOfNotNull(foldingModel.getCollapsedRegionAtOffset(deleted - 1), foldingModel.getCollapsedRegionAtOffset(deleted))
+      }
+      .mapNotNullTo(LinkedHashSet()) { region -> ownedRegions.entries.firstOrNull { it.value.region === region }?.key }
+    if (ranges.isNotEmpty()) runEditorUpdate { removeOwned(ranges) }
+  }
+
+  private fun onCaretChanged(moved: Boolean) {
+    if (moved && !updating && presented.isCompleted) caretMoved = true
+    revealNow()
+    updateCaretPainting()
     scheduleReconcile()
+  }
+
+  private fun updateCaretPainting() {
+    val hide = !caretMoved && editor.caretModel.allCarets.any { isOnOwnedFold(it.offset) }
+    if (hide && !caretDisabled) {
+      caretDisabled = editor.setCaretEnabled(false)
+    }
+    else if (!hide && caretDisabled) {
+      caretDisabled = false
+      editor.setCaretEnabled(true)
+    }
+  }
+
+  private fun isOnOwnedFold(offset: Int): Boolean {
+    val region = editor.foldingModel.getCollapsedRegionAtOffset(offset) ?: return false
+    return ownedRegions[region.currentRange()]?.region === region
   }
 
   /** Removes the regions of every element a caret or selection has just reached. */
@@ -285,6 +356,7 @@ class MarkdownLivePreviewReconciler private constructor(
       presentationFactory.reconcile(null)
     }
     revealedElements = emptySet()
+    updateCaretPainting()
   }
 
   internal fun scheduleReconcile() {
@@ -308,11 +380,15 @@ class MarkdownLivePreviewReconciler private constructor(
    *
    * Every caret is considered, which covers multiple carets and column selection alike: a column selection
    * is one caret per visual line, each with its own selection.
+   *
+   * Until [caretMoved], a caret at the start of an element does not reveal it. So a file opens with the element at the caret rendered.
    */
   private fun findRevealedElements(presentation: MarkdownLivePreviewPresentation): Set<MarkdownLivePreviewElementPresentation> {
     val revealed = HashSet<MarkdownLivePreviewElementPresentation>()
     for (caret in editor.caretModel.allCarets) {
-      revealed.addAll(intersecting(presentation, caret.selectionStart, caret.selectionEnd))
+      val end = caret.selectionEnd
+      intersecting(presentation, caret.selectionStart, end)
+        .filterTo(revealed) { caretMoved || it.spec.range.startOffset < end }
     }
     return revealed
   }
@@ -452,3 +528,21 @@ class MarkdownLivePreviewReconciler private constructor(
 }
 
 private fun FoldRegion.currentRange(): TextRange = TextRange(startOffset, endOffset)
+
+/**
+ * Delete and Backspace next to a pictured table show its source and change no text, see [MarkdownLivePreviewTableRenderer.revealAtEdge].
+ * Otherwise they first show the folds at the deleted character, see [MarkdownLivePreviewReconciler.revealBeforeDeletion].
+ */
+internal abstract class MarkdownLivePreviewDeletionHandler(private val original: EditorActionHandler, private val forward: Boolean) : EditorActionHandler() {
+  override fun doExecute(editor: Editor, caret: Caret?, dataContext: DataContext?) {
+    if (editor.getUserData(TABLE_RENDERER)?.revealAtEdge(forward) == true) return
+    MarkdownLivePreviewReconciler.getExisting(editor)?.revealBeforeDeletion(forward)
+    original.execute(editor, caret, dataContext)
+  }
+
+  override fun isEnabledForCaret(editor: Editor, caret: Caret, dataContext: DataContext?): Boolean = original.isEnabled(editor, caret, dataContext)
+}
+
+internal class MarkdownLivePreviewDeleteHandler(original: EditorActionHandler) : MarkdownLivePreviewDeletionHandler(original, forward = true)
+
+internal class MarkdownLivePreviewBackspaceHandler(original: EditorActionHandler) : MarkdownLivePreviewDeletionHandler(original, forward = false)

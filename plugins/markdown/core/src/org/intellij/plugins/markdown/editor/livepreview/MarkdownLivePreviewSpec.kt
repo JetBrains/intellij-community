@@ -264,6 +264,10 @@ sealed interface MarkdownLivePreviewSpec {
     val placeholderText: String,
   ) : MarkdownLivePreviewSpec
 
+  /** Replaces an HTML comment with `<!--...-->` in the comment color until a caret touches [range]. */
+  @Serializable
+  data class HtmlComment(override val range: MarkdownLivePreviewRange) : MarkdownLivePreviewSpec
+
   /** Replaces a task marker with a checkbox until a caret touches the marker. */
   @Serializable
   data class TaskCheckbox(

@@ -40,12 +40,10 @@
     <editorFactoryListener implementation="com.intellij.markdown.frontend.editor.tables.ui.alignment.MarkdownTableAlignmentController$Listener"/>
     <editorFactoryListener implementation="com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewEditorListener"/>
     <editorActionHandler action="EditorBackSpace"
-                         implementationClass="com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewHeadingBackspaceHandler"/>
-    <editorActionHandler action="EditorBackSpace"
-                         implementationClass="com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewTableBackspaceHandler"
+                         implementationClass="com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewBackspaceHandler"
                          order="first"/>
     <editorActionHandler action="EditorDelete"
-                         implementationClass="com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewTableDeleteHandler"
+                         implementationClass="com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewDeleteHandler"
                          order="first"/>
     <editorActionHandler action="EditorLineEnd"
                          implementationClass="com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewTableLineEndHandler"
