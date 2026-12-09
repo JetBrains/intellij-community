@@ -34,12 +34,18 @@ import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.HashSetQueue;
 import com.intellij.util.containers.MultiMap;
+import com.intellij.workspaceModel.core.fileIndex.FileSetSearchScope;
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet;
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetWithCustomData;
+import com.intellij.workspaceModel.core.fileIndex.impl.ModuleRelatedRootData;
+import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -52,11 +58,13 @@ import java.util.stream.Collectors;
 @ApiStatus.Internal
 public final class ModuleWithDependentsScope extends GlobalSearchScope implements VirtualFileEnumerationAware,
                                                                                   CodeInsightContextAwareSearchScope,
-                                                                                  ActualCodeInsightContextInfo {
+                                                                                  ActualCodeInsightContextInfo,
+                                                                                  FileSetSearchScope {
   private final Set<Module> myRootModules;
   private final ProjectFileIndex myProjectFileIndex;
   private final Set<Module> myModules = new HashSet<>();
   private final Set<Module> myProductionOnTestModules = new HashSet<>();
+  private volatile Collection<WorkspaceFileSet> myFileSets;
   private static final Key<CachedValue<VirtualFileEnumeration>> CACHED_FILE_ID_ENUMERATIONS_KEY =
     Key.create("CACHED_FILE_ID_ENUMERATIONS");
 
@@ -209,6 +217,30 @@ public final class ModuleWithDependentsScope extends GlobalSearchScope implement
     return ContainerUtil.intersects(modules, myModules) && (!fromTests ||
                                                             ContainerUtil.intersects(modules, myProductionOnTestModules) ||
                                                             TestSourcesFilter.isTestSources(file, Objects.requireNonNull(getProject())));
+  }
+
+  /**
+   * Returns the content file sets of the modules of the scope.
+   * {@code contains} takes the module of a file from a content file set, so each file of the scope is in one of them.
+   * The scope visits each file set of the project one time and keeps the result.
+   */
+  @Override
+  public @NotNull Collection<WorkspaceFileSet> fileSets() {
+    Collection<WorkspaceFileSet> fileSets = myFileSets;
+    if (fileSets == null) {
+      List<WorkspaceFileSet> collected = new ArrayList<>();
+      WorkspaceFileIndexEx.getInstance(Objects.requireNonNull(getProject())).visitFileSets((fileSet, entityPointer) -> {
+        if (fileSet.getKind().isContent() &&
+            fileSet instanceof WorkspaceFileSetWithCustomData<?> fileSetWithData &&
+            fileSetWithData.getData() instanceof ModuleRelatedRootData moduleData &&
+            myModules.contains(moduleData.getModule())) {
+          collected.add(fileSet);
+        }
+      });
+      fileSets = collected;
+      myFileSets = fileSets;
+    }
+    return fileSets;
   }
 
   @Override

@@ -21,6 +21,9 @@ import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathsList;
+import com.intellij.util.containers.ContainerUtil;
+import com.intellij.workspaceModel.core.fileIndex.FileSetSearchScope;
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -232,6 +235,28 @@ public class ModuleScopesTest {
 
     GlobalSearchScope deps = m.getModuleWithDependentsScope();
     assertTrue(deps.contains(file));
+  }
+
+  @Test
+  public void testModuleWithDependentsScopeTellsTheFileSetsOfItsModules() {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    Module m = fixture.createModule(Path.of("m.iml"));
+    Module dependent = fixture.createModule(Path.of("dependent.iml"));
+    Module other = fixture.createModule(Path.of("other.iml"));
+    ModuleRootModificationUtil.addDependency(dependent, m, DependencyScope.COMPILE, false);
+
+    VirtualFile mRoot = myFixture.findOrCreateDir("m");
+    PsiTestUtil.addSourceContentToRoots(m, mRoot);
+    VirtualFile dependentRoot = myFixture.findOrCreateDir("dependent");
+    PsiTestUtil.addSourceContentToRoots(dependent, dependentRoot);
+    VirtualFile otherRoot = myFixture.findOrCreateDir("other");
+    PsiTestUtil.addSourceContentToRoots(other, otherRoot);
+
+    for (GlobalSearchScope scope : List.of(m.getModuleWithDependentsScope(), m.getModuleTestsWithDependentsScope())) {
+      List<VirtualFile> roots = ReadAction.computeBlocking(
+        () -> ContainerUtil.map(((FileSetSearchScope)scope).fileSets(), WorkspaceFileSet::getRoot));
+      assertThat(roots).contains(mRoot, dependentRoot).doesNotContain(otherRoot);
+    }
   }
 
   @Test
