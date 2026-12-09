@@ -51,6 +51,18 @@ class KotlinLambdaAsyncMethodFilter(
     }
 
     override fun getCallingExpressionLines() = methodFilter.callingExpressionLines
+
+    internal fun shouldStepIntoDefaultMethod(
+        process: DebugProcessImpl,
+        location: Location,
+        frameProxy: StackFrameProxyImpl,
+    ): Boolean {
+        if (!DexDebugFacility.isDex(location.virtualMachine())) return false
+        if (location.safeMethod()?.isSyntheticMethodForDefaultParameters() != true) return false
+        if (!methodFilter.locationMatches(process, location, frameProxy)) return false
+        return frameProxy.getLambdaReference() == null
+    }
+
     override fun locationMatches(process: DebugProcessImpl, location: Location): Boolean {
         return locationMatches(process, location, null)
     }

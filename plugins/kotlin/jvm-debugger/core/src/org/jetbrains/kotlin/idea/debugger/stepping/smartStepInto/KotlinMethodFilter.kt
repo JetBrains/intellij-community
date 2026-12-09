@@ -40,6 +40,7 @@ import org.jetbrains.kotlin.idea.debugger.core.nameMatchesUpToDollar
 import org.jetbrains.kotlin.load.java.JvmAbi
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
+import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypesAndPredicate
 
@@ -166,7 +167,8 @@ fun getCurrentDeclaration(sourcePosition: SourcePosition, currentLine: Int, meth
     // See IDEA-373171.
     val declaration = elementAt?.getParentOfTypesAndPredicate(false, KtDeclaration::class.java) {
         !(it is KtProperty && it.isLocal) &&
-                it !is KtDestructuringDeclaration
+                it !is KtDestructuringDeclaration &&
+                !(it is KtParameter && !it.hasValOrVar())
     } ?: return null
     if (declaration is KtProperty) {
         // Smart step into visitor provides accessor element as a declaration
