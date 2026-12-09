@@ -43,7 +43,7 @@
   </actions>
   <extensions defaultExtensionNs="com.intellij">
     <!-- "ask" means "ask user"-->
-    <registryKey defaultValue="[off*|on|ask]" description="Load project structure from pyproject.toml" key="intellij.python.pyproject.model"
+    <registryKey defaultValue="[off|on*|ask]" description="Load project structure from pyproject.toml" key="intellij.python.pyproject.model"
                  restartRequired="true"/>
     <registryKey defaultValue="false" key="python.pyproject.model.owns.modules"
                  description="The pyproject.toml model owns its modules: it renames them and syncs all their dependencies and roots"/>
