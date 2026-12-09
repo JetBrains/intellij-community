@@ -6,6 +6,7 @@ import androidx.compose.ui.util.fastRoundToInt
 import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
 import com.intellij.platform.icons.impl.rendering.SizeVariantCache
 import com.intellij.platform.icons.impl.rendering.SizeVariants
+import com.intellij.platform.icons.impl.rendering.zoom
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
 import com.intellij.platform.icons.rendering.ImageModifiers
 import com.intellij.platform.icons.rendering.ScalingContext
@@ -37,9 +38,8 @@ internal class ComposePainterImageResource(
         val loader = variantLoader ?: return painter
         val painted = SizeVariants.paintedSize(this.width, this.height, width, height, scaling) ?: return painter
         val policy = (modifiers as? DefaultImageModifiers)?.sizeVariantPolicy ?: SizeVariantPolicy.Exact
-        // Compose has no IDE zoom: the context scale holds only the scale of the icon
         val (variantWidth, variantHeight) =
-            SizeVariants.chooseVariant(policy, painted, zoom = 1.0, this.width, this.height) { w, h ->
+            SizeVariants.chooseVariant(policy, painted, scaling.zoom.toDouble(), this.width, this.height) { w, h ->
                 variant(loader, w, h) != null
             } ?: return painter
         return variant(loader, variantWidth, variantHeight) ?: painter

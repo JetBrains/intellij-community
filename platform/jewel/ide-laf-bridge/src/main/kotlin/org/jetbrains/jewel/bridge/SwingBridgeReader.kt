@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.sp
 import com.intellij.ide.ui.LafFlowService
 import com.intellij.ide.ui.UISettings
 import com.intellij.ide.ui.UISettingsListener
+import com.intellij.ide.ui.UISettingsUtils
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
@@ -72,10 +73,20 @@ internal class SwingBridgeReader {
         return BridgeThemeData(
             themeDefinition = themeDefinition,
             componentStyling = createBridgeComponentStyling(themeDefinition),
+            ideScale = UISettingsUtils.getInstance().currentIdeScale,
         )
     }
 
-    internal data class BridgeThemeData(val themeDefinition: ThemeDefinition, val componentStyling: ComponentStyling) {
+    /** A snapshot of the IDE theme for [SwingBridgeTheme][org.jetbrains.jewel.bridge.theme.SwingBridgeTheme]. */
+    internal data class BridgeThemeData(
+        val themeDefinition: ThemeDefinition,
+        val componentStyling: ComponentStyling,
+        /**
+         * The IDE zoom. The reader divides the fonts and the metrics of the theme by it, and the theme multiplies the
+         * density by it. A change of the zoom alone thus gives a new snapshot, and the theme applies the new density.
+         */
+        val ideScale: Float,
+    ) {
         companion object Companion {
             val DEFAULT = run {
                 // Note that the line height on this textStyle is not properly computed, but it's fine as this default
@@ -92,6 +103,7 @@ internal class SwingBridgeReader {
                 BridgeThemeData(
                     themeDefinition = themeDefinition,
                     componentStyling = createBridgeComponentStyling(themeDefinition),
+                    ideScale = 1f,
                 )
             }
         }

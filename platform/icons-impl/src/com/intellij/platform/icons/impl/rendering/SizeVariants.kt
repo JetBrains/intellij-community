@@ -2,21 +2,13 @@
 package com.intellij.platform.icons.impl.rendering
 
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
+import com.intellij.platform.icons.rendering.PaintedSize
 import com.intellij.platform.icons.rendering.ScalingContext
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import org.jetbrains.annotations.ApiStatus
-
-/**
- * The logical size that an image is painted at: the device pixels divided by the screen density, before the rounding to
- * device pixels. It contains the IDE zoom.
- */
-@ApiStatus.Internal
-class PaintedSize(val width: Double, val height: Double) {
-    override fun toString(): String = "PaintedSize(width=$width, height=$height)"
-}
 
 /**
  * `@WxH` size variants (`icon@20x20.svg` next to `icon.svg`), chosen per [SizeVariantPolicy]. The Swing and the Compose
