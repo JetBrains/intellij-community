@@ -3,6 +3,7 @@ package org.jetbrains.fir.uast.test
 
 import com.intellij.platform.uast.testFramework.common.PossibleSourceTypesTestBase
 import com.intellij.platform.uast.testFramework.common.allUElementSubtypes
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.uast.UCallableReferenceExpression
 import org.jetbrains.uast.UClass
@@ -12,9 +13,10 @@ import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.UQualifiedReferenceExpression
 import org.jetbrains.uast.USimpleNameReferenceExpression
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class KotlinPossibleSourceTypesTest : AbstractFirUastTest(), PossibleSourceTypesTestBase {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
@@ -34,10 +36,10 @@ class KotlinPossibleSourceTypesTest : AbstractFirUastTest(), PossibleSourceTypes
     }
 
     @Test
-    fun testAnnotationComplex() = doCheck("AnnotationComplex.kt")
+    fun testAnnotationComplex(): Unit = doCheck("AnnotationComplex.kt")
 
     @Test
-    fun testAnnotationParameters() = doCheck("AnnotationParameters.kt")
+    fun testAnnotationParameters(): Unit = doCheck("AnnotationParameters.kt")
 
     // KTIJ-38551
     fun _testAnonymous() = doCheck("Anonymous.kt")
@@ -46,43 +48,43 @@ class KotlinPossibleSourceTypesTest : AbstractFirUastTest(), PossibleSourceTypes
     fun _testBitwise() = doCheck("Bitwise.kt")
 
     @Test
-    fun testClassAnnotation() = doCheck("ClassAnnotation.kt")
+    fun testClassAnnotation(): Unit = doCheck("ClassAnnotation.kt")
 
     // KTIJ-38551
     fun _testConstructors() = doCheck("Constructors.kt")
 
     @Test
-    fun testConstructorDelegate() = doCheck("ConstructorDelegate.kt")
+    fun testConstructorDelegate(): Unit = doCheck("ConstructorDelegate.kt")
 
     @Test
-    fun testDefaultImpls() = doCheck("DefaultImpls.kt")
+    fun testDefaultImpls(): Unit = doCheck("DefaultImpls.kt")
 
     @Test
-    fun testDefaultParameterValues() = doCheck("DefaultParameterValues.kt")
+    fun testDefaultParameterValues(): Unit = doCheck("DefaultParameterValues.kt")
 
     @Test
-    fun testDelegate() = doCheck("Delegate.kt")
+    fun testDelegate(): Unit = doCheck("Delegate.kt")
 
     @Test
-    fun testDeprecatedHidden() = doCheck("DeprecatedHidden.kt")
+    fun testDeprecatedHidden(): Unit = doCheck("DeprecatedHidden.kt")
 
     // KTIJ-38551
     fun _testDestructuringDeclaration() = doCheck("DestructuringDeclaration.kt")
 
     @Test
-    fun testElvis() = doCheck("Elvis.kt")
+    fun testElvis(): Unit = doCheck("Elvis.kt")
 
     @Test
-    fun testEnumValueMembers() = doCheck("EnumValueMembers.kt")
+    fun testEnumValueMembers(): Unit = doCheck("EnumValueMembers.kt")
 
     @Test
-    fun testEnumValuesConstructors() = doCheck("EnumValuesConstructors.kt")
+    fun testEnumValuesConstructors(): Unit = doCheck("EnumValuesConstructors.kt")
 
     // KTIJ-38551
     fun _testIfStatement() = doCheck("IfStatement.kt")
 
     @Test
-    fun testInnerClasses() = doCheck("InnerClasses.kt")
+    fun testInnerClasses(): Unit = doCheck("InnerClasses.kt")
 
     // KTIJ-38551
     fun _testLambdaReturn() = doCheck("LambdaReturn.kt")
@@ -97,46 +99,46 @@ class KotlinPossibleSourceTypesTest : AbstractFirUastTest(), PossibleSourceTypes
     fun _testLocalVariableWithAnnotation() = doCheck("LocalVariableWithAnnotation.kt")
 
     @Test
-    fun testParameterPropertyWithAnnotation() = doCheck("ParameterPropertyWithAnnotation.kt")
+    fun testParameterPropertyWithAnnotation(): Unit = doCheck("ParameterPropertyWithAnnotation.kt")
 
     @Test
-    fun testParametersWithDefaultValues() = doCheck("ParametersWithDefaultValues.kt")
+    fun testParametersWithDefaultValues(): Unit = doCheck("ParametersWithDefaultValues.kt")
 
     @Test
-    fun testParametersDisorder() = doCheck("ParametersDisorder.kt")
+    fun testParametersDisorder(): Unit = doCheck("ParametersDisorder.kt")
 
     @Test
-    fun testPropertyAccessors() = doCheck("PropertyAccessors.kt")
+    fun testPropertyAccessors(): Unit = doCheck("PropertyAccessors.kt")
 
     @Test
-    fun testPropertyInitializer() = doCheck("PropertyInitializer.kt")
+    fun testPropertyInitializer(): Unit = doCheck("PropertyInitializer.kt")
 
     @Test
-    fun testPropertyInitializerWithoutSetter() = doCheck("PropertyInitializerWithoutSetter.kt")
+    fun testPropertyInitializerWithoutSetter(): Unit = doCheck("PropertyInitializerWithoutSetter.kt")
 
     @Test
-    fun testPropertyWithAnnotation() = doCheck("PropertyWithAnnotation.kt")
+    fun testPropertyWithAnnotation(): Unit = doCheck("PropertyWithAnnotation.kt")
 
     @Test
-    fun testReceiverFun() = doCheck("ReceiverFun.kt")
+    fun testReceiverFun(): Unit = doCheck("ReceiverFun.kt")
 
     @Test
-    fun testReified() = doCheck("Reified.kt")
+    fun testReified(): Unit = doCheck("Reified.kt")
 
     @Test
-    fun testReifiedParameters() = doCheck("ReifiedParameters.kt")
+    fun testReifiedParameters(): Unit = doCheck("ReifiedParameters.kt")
 
     @Test
-    fun testReifiedReturnType() = doCheck("ReifiedReturnType.kt")
+    fun testReifiedReturnType(): Unit = doCheck("ReifiedReturnType.kt")
 
     @Test
-    fun testQualifiedConstructorCall() = doCheck("QualifiedConstructorCall.kt")
+    fun testQualifiedConstructorCall(): Unit = doCheck("QualifiedConstructorCall.kt")
 
     @Test
-    fun testSimple() = doCheck("Simple.kt")
+    fun testSimple(): Unit = doCheck("Simple.kt")
 
     @Test
-    fun testStringTemplate() = doCheck("StringTemplate.kt")
+    fun testStringTemplate(): Unit = doCheck("StringTemplate.kt")
 
     // KTIJ-38551
     fun _testStringTemplateComplex() = doCheck("StringTemplateComplex.kt")
@@ -145,19 +147,19 @@ class KotlinPossibleSourceTypesTest : AbstractFirUastTest(), PossibleSourceTypes
     fun _testStringTemplateComplexForUInjectionHost() = doCheck("StringTemplateComplexForUInjectionHost.kt")
 
     @Test
-    fun testSuperCalls() = doCheck("SuperCalls.kt")
+    fun testSuperCalls(): Unit = doCheck("SuperCalls.kt")
 
     @Test
-    fun testSuspend() = doCheck("Suspend.kt")
+    fun testSuspend(): Unit = doCheck("Suspend.kt")
 
     @Test
-    fun testTryCatch() = doCheck("TryCatch.kt")
+    fun testTryCatch(): Unit = doCheck("TryCatch.kt")
 
     // KTIJ-38551
     fun _testTypeReferences() = doCheck("TypeReferences.kt")
 
     @Test
-    fun testUnexpectedContainer() = doCheck("UnexpectedContainerException.kt")
+    fun testUnexpectedContainer(): Unit = doCheck("UnexpectedContainerException.kt")
 
     // KTIJ-38551
     fun _testWhenAndDestructing() = doCheck("WhenAndDestructing.kt")
@@ -166,5 +168,5 @@ class KotlinPossibleSourceTypesTest : AbstractFirUastTest(), PossibleSourceTypes
     fun _testWhenIs() = doCheck("WhenIs.kt")
 
     @Test
-    fun testWhenStringLiteral() = doCheck("WhenStringLiteral.kt")
+    fun testWhenStringLiteral(): Unit = doCheck("WhenStringLiteral.kt")
 }

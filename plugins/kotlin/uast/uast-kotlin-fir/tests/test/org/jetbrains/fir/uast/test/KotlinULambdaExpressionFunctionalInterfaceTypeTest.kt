@@ -2,14 +2,20 @@
 
 package org.jetbrains.fir.uast.test
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.uast.UFile
 import org.jetbrains.uast.ULambdaExpression
 import org.jetbrains.uast.getContainingUMethod
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
 import org.jetbrains.uast.visitor.AbstractUastVisitor
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.nio.file.Path
 
+@TestApplication
 class KotlinULambdaExpressionFunctionalInterfaceTypeTest : AbstractFirUastTest() {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
@@ -26,7 +32,7 @@ class KotlinULambdaExpressionFunctionalInterfaceTypeTest : AbstractFirUastTest()
                         ?: fail("Could not find comment with type")
                     val actualSam = node.functionalInterfaceType?.canonicalText
 
-                    assertEquals("Unexpected canonical text", samText, actualSam)
+                    assertEquals(samText, actualSam, "Unexpected canonical text")
                 }.onFailure {
                     errors += "${node.getContainingUMethod()?.name}: ${it.message}"
                 }
@@ -36,10 +42,11 @@ class KotlinULambdaExpressionFunctionalInterfaceTypeTest : AbstractFirUastTest()
         })
 
         assertTrue(
-            errors.joinToString(separator = "\n", postfix = "", prefix = "") { it },
-            errors.isEmpty()
+            errors.isEmpty(),
+            errors.joinToString(separator = "\n", postfix = "", prefix = "") { it }
         )
     }
 
-    fun `test ULambdaExpression functionalInterfaceType`() = doCheck("LambdaExpressionFunctionalInterfaceType.kt")
+    @Test
+    fun `test ULambdaExpression functionalInterfaceType`(): Unit = doCheck("LambdaExpressionFunctionalInterfaceType.kt")
 }

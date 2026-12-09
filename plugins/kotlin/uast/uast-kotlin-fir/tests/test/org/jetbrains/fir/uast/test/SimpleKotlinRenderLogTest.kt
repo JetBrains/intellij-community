@@ -1,14 +1,16 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.fir.uast.test
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.uast.UElement
 import org.jetbrains.uast.UFile
 import org.jetbrains.uast.test.kotlin.AbstractKotlinRenderLogTest
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class SimpleKotlinRenderLogTest : AbstractFirUastTest(), AbstractKotlinRenderLogTest {
     override fun checkLeak(node: UElement) {
     }
@@ -16,110 +18,110 @@ class SimpleKotlinRenderLogTest : AbstractFirUastTest(), AbstractKotlinRenderLog
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
 
     override fun check(fileName: String, file: UFile) {
-        super<AbstractKotlinRenderLogTest>.check(getTestName(/* lowercaseFirstLetter = */ false), file)
+        super<AbstractKotlinRenderLogTest>.check(testName, file)
     }
 
     @Test
-    fun testLocalDeclarations() = doCheck("LocalDeclarations.kt")
+    fun testLocalDeclarations(): Unit = doCheck("LocalDeclarations.kt")
 
     @Test
-    fun testSimple() = doCheck("Simple.kt")
+    fun testSimple(): Unit = doCheck("Simple.kt")
 
     @Test
-    fun testWhenIs() = doCheck("WhenIs.kt")
+    fun testWhenIs(): Unit = doCheck("WhenIs.kt")
 
     @Test
-    fun testWhenElse() = doCheck("WhenElse.kt")
+    fun testWhenElse(): Unit = doCheck("WhenElse.kt")
 
     @Test
-    fun testDefaultImpls() = doCheck("DefaultImpls.kt")
+    fun testDefaultImpls(): Unit = doCheck("DefaultImpls.kt")
 
     @Test
-    fun testBitwise() = doCheck("Bitwise.kt")
+    fun testBitwise(): Unit = doCheck("Bitwise.kt")
 
     @Test
-    fun testElvis() = doCheck("Elvis.kt")
+    fun testElvis(): Unit = doCheck("Elvis.kt")
 
     @Test
-    fun testPropertyAccessors() = doCheck("PropertyAccessors.kt")
+    fun testPropertyAccessors(): Unit = doCheck("PropertyAccessors.kt")
 
     @Test
-    fun testPropertyInitializer() = doCheck("PropertyInitializer.kt")
+    fun testPropertyInitializer(): Unit = doCheck("PropertyInitializer.kt")
 
     @Test
-    fun testPropertyInitializerWithoutSetter() = doCheck("PropertyInitializerWithoutSetter.kt")
+    fun testPropertyInitializerWithoutSetter(): Unit = doCheck("PropertyInitializerWithoutSetter.kt")
 
     @Test
-    fun testAnnotationParameters() = doCheck("AnnotationParameters.kt")
+    fun testAnnotationParameters(): Unit = doCheck("AnnotationParameters.kt")
 
     @Test
-    fun testEnumValueMembers() = doCheck("EnumValueMembers.kt")
+    fun testEnumValueMembers(): Unit = doCheck("EnumValueMembers.kt")
 
     @Test
-    fun testEnumValuesConstructors() = doCheck("EnumValuesConstructors.kt")
+    fun testEnumValuesConstructors(): Unit = doCheck("EnumValuesConstructors.kt")
 
     @Test
-    fun testStringTemplate() = doCheck("StringTemplate.kt")
+    fun testStringTemplate(): Unit = doCheck("StringTemplate.kt")
 
     @Test
-    fun testStringTemplateComplex() = doCheck("StringTemplateComplex.kt")
+    fun testStringTemplateComplex(): Unit = doCheck("StringTemplateComplex.kt")
 
     @Test
-    fun testStringTemplateComplexForUInjectionHost() = doCheck("StringTemplateComplexForUInjectionHost.kt")
+    fun testStringTemplateComplexForUInjectionHost(): Unit = doCheck("StringTemplateComplexForUInjectionHost.kt")
 
     @Test
-    fun testQualifiedConstructorCall() = doCheck("QualifiedConstructorCall.kt")
+    fun testQualifiedConstructorCall(): Unit = doCheck("QualifiedConstructorCall.kt")
 
     @Test
-    fun testLocalVariableWithAnnotation() = doCheck("LocalVariableWithAnnotation.kt")
+    fun testLocalVariableWithAnnotation(): Unit = doCheck("LocalVariableWithAnnotation.kt")
 
     @Test
-    fun testPropertyWithAnnotation() = doCheck("PropertyWithAnnotation.kt")
+    fun testPropertyWithAnnotation(): Unit = doCheck("PropertyWithAnnotation.kt")
 
     @Test
-    fun testIfStatement() = doCheck("IfStatement.kt")
+    fun testIfStatement(): Unit = doCheck("IfStatement.kt")
 
     @Test
-    fun testInnerClasses() = doCheck("InnerClasses.kt")
+    fun testInnerClasses(): Unit = doCheck("InnerClasses.kt")
 
     // KTIJ-38566
     fun _testSimpleScript() = doCheck("SimpleScript.kt") { testName, file -> check(testName, file, false) }
 
     @Test
-    fun testDestructuringDeclaration() = doCheck("DestructuringDeclaration.kt")
+    fun testDestructuringDeclaration(): Unit = doCheck("DestructuringDeclaration.kt")
 
     @Test
-    fun testDefaultParameterValues() = doCheck("DefaultParameterValues.kt")
+    fun testDefaultParameterValues(): Unit = doCheck("DefaultParameterValues.kt")
 
     @Test
-    fun testParameterPropertyWithAnnotation() = doCheck("ParameterPropertyWithAnnotation.kt")
+    fun testParameterPropertyWithAnnotation(): Unit = doCheck("ParameterPropertyWithAnnotation.kt")
 
     @Test
-    fun testParametersWithDefaultValues() = doCheck("ParametersWithDefaultValues.kt")
+    fun testParametersWithDefaultValues(): Unit = doCheck("ParametersWithDefaultValues.kt")
 
     @Test
-    fun testUnexpectedContainerException() = doCheck("UnexpectedContainerException.kt")
+    fun testUnexpectedContainerException(): Unit = doCheck("UnexpectedContainerException.kt")
 
     @Test
-    fun testWhenStringLiteral() = doCheck("WhenStringLiteral.kt")
+    fun testWhenStringLiteral(): Unit = doCheck("WhenStringLiteral.kt")
 
     // KTIJ-38566
     fun _testWhenAndDestructing() = doCheck("WhenAndDestructing.kt") { testName, file -> check(testName, file, false) }
 
     @Test
-    fun testSuperCalls() = doCheck("SuperCalls.kt")
+    fun testSuperCalls(): Unit = doCheck("SuperCalls.kt")
 
     @Test
-    fun testConstructors() = doCheck("Constructors.kt")
+    fun testConstructors(): Unit = doCheck("Constructors.kt")
 
     @Test
-    fun testReceiverFun() = doCheck("ReceiverFun.kt")
+    fun testReceiverFun(): Unit = doCheck("ReceiverFun.kt")
 
     @Test
-    fun testAnonymous() = doCheck("Anonymous.kt")
+    fun testAnonymous(): Unit = doCheck("Anonymous.kt")
 
     @Test
-    fun testAnnotationComplex() = doCheck("AnnotationComplex.kt")
+    fun testAnnotationComplex(): Unit = doCheck("AnnotationComplex.kt")
 
     // KTIJ-38566
     fun _testParametersDisorder() = doCheck("ParametersDisorder.kt") { testName, file ->
@@ -128,50 +130,50 @@ class SimpleKotlinRenderLogTest : AbstractFirUastTest(), AbstractKotlinRenderLog
     }
 
     @Test
-    fun testLambdas() = doCheck("Lambdas.kt")
+    fun testLambdas(): Unit = doCheck("Lambdas.kt")
 
     @Test
-    fun testTypeReferences() = doCheck("TypeReferences.kt")
+    fun testTypeReferences(): Unit = doCheck("TypeReferences.kt")
 
     @Test
-    fun testDelegate() = doCheck("Delegate.kt")
+    fun testDelegate(): Unit = doCheck("Delegate.kt")
 
     @Test
-    fun testConstructorDelegate() = doCheck("ConstructorDelegate.kt")
+    fun testConstructorDelegate(): Unit = doCheck("ConstructorDelegate.kt")
 
     @Test
-    fun testLambdaReturn() = doCheck("LambdaReturn.kt")
+    fun testLambdaReturn(): Unit = doCheck("LambdaReturn.kt")
 
     @Test
-    fun testReified() = doCheck("Reified.kt")
+    fun testReified(): Unit = doCheck("Reified.kt")
 
     @Test
-    fun testReifiedReturnType() = doCheck("ReifiedReturnType.kt")
+    fun testReifiedReturnType(): Unit = doCheck("ReifiedReturnType.kt")
 
     // KTIJ-38566
     fun _testReifiedParameters() = doCheck("ReifiedParameters.kt")
 
     @Test
-    fun testSuspend() = doCheck("Suspend.kt")
+    fun testSuspend(): Unit = doCheck("Suspend.kt")
 
     @Test
-    fun testDeprecatedHidden() = doCheck("DeprecatedHidden.kt")
+    fun testDeprecatedHidden(): Unit = doCheck("DeprecatedHidden.kt")
 
     @Test
-    fun testTryCatch() = doCheck("TryCatch.kt")
+    fun testTryCatch(): Unit = doCheck("TryCatch.kt")
 
     @Test
-    fun testAnnotatedExpressions() = doCheck("AnnotatedExpressions.kt")
+    fun testAnnotatedExpressions(): Unit = doCheck("AnnotatedExpressions.kt")
 
     @Test
-    fun testNonTrivialIdentifiers() = doCheck("NonTrivialIdentifiers.kt")
+    fun testNonTrivialIdentifiers(): Unit = doCheck("NonTrivialIdentifiers.kt")
 
     @Test
-    fun testTypeAliasExpansionWithOtherAliasInArgument() = doCheck("TypeAliasExpansionWithOtherAliasInArgument.kt")
+    fun testTypeAliasExpansionWithOtherAliasInArgument(): Unit = doCheck("TypeAliasExpansionWithOtherAliasInArgument.kt")
 
     @Test
-    fun testComments() = doCheck("Comments.kt")
+    fun testComments(): Unit = doCheck("Comments.kt")
 
     @Test
-    fun testBrokenDataClass() = doCheck("BrokenDataClass.kt")
+    fun testBrokenDataClass(): Unit = doCheck("BrokenDataClass.kt")
 }

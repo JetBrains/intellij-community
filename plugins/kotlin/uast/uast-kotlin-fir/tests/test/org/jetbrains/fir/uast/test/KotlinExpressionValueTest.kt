@@ -2,8 +2,10 @@
 
 package org.jetbrains.fir.uast.test
 
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class KotlinExpressionValueTest : AbstractKotlinExpressionValueTest() {
 
     @Test

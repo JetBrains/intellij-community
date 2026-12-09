@@ -3,6 +3,7 @@
 package org.jetbrains.fir.uast.test
 
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.psi.KtClass
@@ -17,8 +18,14 @@ import org.jetbrains.uast.UFile
 import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.UParameter
 import org.jetbrains.uast.UastLanguagePlugin
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.nio.file.Path
 
+
+@TestApplication
 class FirUastAlternativesTest : AbstractFirUastTest() {
 
     override val testBasePath: Path = KotlinRoot.PATH.resolve("uast")
@@ -31,6 +38,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
         return index
     }
 
+    @Test
     fun testPropertyAlternatives() {
         doCheck("uast-kotlin/tests/testData/ManyAlternatives.kt") { _, file ->
             val index = file.findIndexOfElement("writebleProp")
@@ -75,6 +83,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
     }
 
 
+    @Test
     fun testParamAndPropertylternatives() {
         doCheck("uast-kotlin/tests/testData/ManyAlternatives.kt") { _, file ->
             val index = file.findIndexOfElement("paramAndProp")
@@ -82,7 +91,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
             val plugin = UastLanguagePlugin.byLanguage(ktProperty.language)!!
 
             plugin.convertToAlternatives<UElement>(ktProperty, arrayOf(UField::class.java)).let {
-                assertInstanceOf(it.single(), UField::class.java)
+                assertInstanceOf(UField::class.java, it.single())
                 assertEquals(
                     "@org.jetbrains.annotations.NotNull private final var paramAndProp: java.lang.String",
                     it.joinToString(transform = UElement::asRenderString)
@@ -90,7 +99,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
             }
 
             plugin.convertToAlternatives<UElement>(ktProperty, arrayOf(UParameter::class.java)).let {
-                assertInstanceOf(it.single(), UParameter::class.java)
+                assertInstanceOf(UParameter::class.java, it.single())
                 assertEquals(
                     "@org.jetbrains.annotations.NotNull var paramAndProp: java.lang.String",
                     it.joinToString(transform = UElement::asRenderString)
@@ -109,6 +118,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
         }
     }
 
+    @Test
     fun testJustParamAlternatives() {
         doCheck("uast-kotlin/tests/testData/ManyAlternatives.kt") { _, file ->
             val index = file.findIndexOfElement("justParam")
@@ -120,7 +130,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
             }
 
             plugin.convertToAlternatives<UElement>(ktProperty, arrayOf(UParameter::class.java)).let {
-                assertInstanceOf(it.single(), UParameter::class.java)
+                assertInstanceOf(UParameter::class.java, it.single())
                 assertEquals(
                     "@org.jetbrains.annotations.NotNull var justParam: int",
                     it.joinToString(transform = UElement::asRenderString)
@@ -137,6 +147,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
         }
     }
 
+    @Test
     fun testPrimaryConstructorAlternatives() {
         doCheck("uast-kotlin/tests/testData/ManyAlternatives.kt") { _, file ->
             val index = file.findIndexOfElement("ClassA")
@@ -166,6 +177,7 @@ class FirUastAlternativesTest : AbstractFirUastTest() {
         }
     }
 
+    @Test
     fun testStaticMethodAlternatives() {
         doCheck("uast-kotlin/tests/testData/ManyAlternatives.kt") { name, file ->
             val index = file.findIndexOfElement("foo")

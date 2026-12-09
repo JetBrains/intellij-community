@@ -5,15 +5,17 @@ package org.jetbrains.fir.uast.test
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiRecursiveElementVisitor
 import com.intellij.testFramework.assertEqualsToFile
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.uast.UElement
 import org.jetbrains.uast.UFile
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
 import org.jetbrains.uast.toUElement
 import org.jetbrains.uast.visitor.UastVisitor
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class KotlinUastNonVisitorConversionsTest : AbstractFirUastTest() {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
@@ -45,51 +47,51 @@ class KotlinUastNonVisitorConversionsTest : AbstractFirUastTest() {
             }
         })
 
-        assertEqualsToFile("MissedElements", testBasePath.resolve("${getTestName(false)}.missed.txt").toFile(), missedText.toString())
+        assertEqualsToFile("MissedElements", testBasePath.resolve("${testName}.missed.txt").toFile(), missedText.toString())
     }
 
     @Test
-    fun testClassAnnotation() = doCheck("ClassAnnotation.kt")
+    fun testClassAnnotation(): Unit = doCheck("ClassAnnotation.kt")
 
     @Test
-    fun testLocalDeclarations() = doCheck("LocalDeclarations.kt")
+    fun testLocalDeclarations(): Unit = doCheck("LocalDeclarations.kt")
 
     @Test
-    fun testComments() = doCheck("Comments.kt")
+    fun testComments(): Unit = doCheck("Comments.kt")
 
     @Test
-    fun testConstructors() = doCheck("Constructors.kt")
+    fun testConstructors(): Unit = doCheck("Constructors.kt")
 
     @Test
-    fun testSimpleAnnotated() = doCheck("SimpleAnnotated.kt")
+    fun testSimpleAnnotated(): Unit = doCheck("SimpleAnnotated.kt")
 
     @Test
-    fun testAnonymous() = doCheck("Anonymous.kt")
+    fun testAnonymous(): Unit = doCheck("Anonymous.kt")
 
     @Test
-    fun testAnnotationParameters() = doCheck("AnnotationParameters.kt")
+    fun testAnnotationParameters(): Unit = doCheck("AnnotationParameters.kt")
 
     @Test
-    fun testLambdas() = doCheck("Lambdas.kt")
+    fun testLambdas(): Unit = doCheck("Lambdas.kt")
 
     @Test
-    fun testSuperCalls() = doCheck("SuperCalls.kt")
+    fun testSuperCalls(): Unit = doCheck("SuperCalls.kt")
 
     @Test
-    fun testPropertyInitializer() = doCheck("PropertyInitializer.kt")
+    fun testPropertyInitializer(): Unit = doCheck("PropertyInitializer.kt")
 
     @Test
-    fun testEnumValuesConstructors() = doCheck("EnumValuesConstructors.kt")
+    fun testEnumValuesConstructors(): Unit = doCheck("EnumValuesConstructors.kt")
 
     @Test
-    fun testNonTrivialIdentifiers() = doCheck("NonTrivialIdentifiers.kt")
+    fun testNonTrivialIdentifiers(): Unit = doCheck("NonTrivialIdentifiers.kt")
 
     @Test
-    fun testBrokenDataClass() = doCheck("BrokenDataClass.kt")
+    fun testBrokenDataClass(): Unit = doCheck("BrokenDataClass.kt")
 
     @Test
-    fun testBrokenGeneric() = doCheck("BrokenGeneric.kt")
+    fun testBrokenGeneric(): Unit = doCheck("BrokenGeneric.kt")
 
     @Test
-    fun testTryCatch() = doCheck("TryCatch.kt")
+    fun testTryCatch(): Unit = doCheck("TryCatch.kt")
 }

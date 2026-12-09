@@ -4,6 +4,7 @@ package org.jetbrains.fir.uast.test
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.psi.KtFile
@@ -14,16 +15,19 @@ import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.UastLanguagePlugin
 import org.jetbrains.uast.test.env.kotlin.assertEqualsToFile
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class MultiplesRequiredTypesTest : AbstractFirUastTest() {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
 
-    fun testInnerClasses() = doCheck("InnerClasses.kt")
+    @Test
+    fun testInnerClasses(): Unit = doCheck("InnerClasses.kt")
 
     override fun check(filePath: String, file: UFile) {
-        val valuesFile = testBasePath.resolve("${getTestName(false)}.splog.txt").toFile()
+        val valuesFile = testBasePath.resolve("${testName}.splog.txt").toFile()
         assertEqualsToFile("MultiplesTargetConversionResult", valuesFile, file.asMultiplesTargetConversionResult())
     }
 

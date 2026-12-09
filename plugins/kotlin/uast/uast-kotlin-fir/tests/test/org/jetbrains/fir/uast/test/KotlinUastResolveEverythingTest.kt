@@ -2,14 +2,16 @@
 
 package org.jetbrains.fir.uast.test
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.uast.UFile
 import org.jetbrains.uast.test.common.kotlin.resolvableWithTargets
 import org.jetbrains.uast.test.env.kotlin.assertEqualsToFile
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class KotlinUastResolveEverythingTest : AbstractFirUastTest() {
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
 
@@ -19,38 +21,38 @@ class KotlinUastResolveEverythingTest : AbstractFirUastTest() {
     }
 
     @Test
-    fun testClassAnnotation() = doCheck("ClassAnnotation.kt")
+    fun testClassAnnotation(): Unit = doCheck("ClassAnnotation.kt")
 
     @Test
-    fun testLocalDeclarations() = doCheck("LocalDeclarations.kt")
+    fun testLocalDeclarations(): Unit = doCheck("LocalDeclarations.kt")
 
     @Test
-    fun testConstructors() = doCheck("Constructors.kt")
+    fun testConstructors(): Unit = doCheck("Constructors.kt")
 
     @Test
-    fun testSimpleAnnotated() = doCheck("SimpleAnnotated.kt")
+    fun testSimpleAnnotated(): Unit = doCheck("SimpleAnnotated.kt")
 
     @Test
-    fun testAnonymous() = doCheck("Anonymous.kt")
+    fun testAnonymous(): Unit = doCheck("Anonymous.kt")
 
     @Test
-    fun testTypeReferences() = doCheck("TypeReferences.kt")
+    fun testTypeReferences(): Unit = doCheck("TypeReferences.kt")
 
     @Test
-    fun testImports() = doCheck("Imports.kt")
+    fun testImports(): Unit = doCheck("Imports.kt")
 
     @Test
-    fun testReifiedResolve() = doCheck("ReifiedResolve.kt")
+    fun testReifiedResolve(): Unit = doCheck("ReifiedResolve.kt")
 
     @Test
-    fun testResolve() = doCheck("Resolve.kt")
+    fun testResolve(): Unit = doCheck("Resolve.kt")
 
     @Test
-    fun testPropertyReferences() = doCheck("PropertyReferences.kt")
+    fun testPropertyReferences(): Unit = doCheck("PropertyReferences.kt")
 
     @Test
-    fun testTypeAliasConstructorReference() = doCheck("TypeAliasConstructorReference.kt")
+    fun testTypeAliasConstructorReference(): Unit = doCheck("TypeAliasConstructorReference.kt")
 
     @Test
-    fun testComments() = doCheck("Comments.kt")
+    fun testComments(): Unit = doCheck("Comments.kt")
 }

@@ -17,6 +17,7 @@ import com.intellij.psi.registerUastReferenceProvider
 import com.intellij.psi.uastInjectionHostReferenceProvider
 import com.intellij.psi.util.PropertyUtil
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.runInEdtAndWait
 import junit.framework.TestCase
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.uast.UCallExpression
@@ -76,7 +77,9 @@ interface UastReferenceTestBase {
                 """.trimIndent()
             )
 
-            myFixture.renameElementAtCaret("myRenamedField")
+            runInEdtAndWait {
+                myFixture.renameElementAtCaret("myRenamedField")
+            }
 
             myFixture.checkResult(
                 """
@@ -141,7 +144,9 @@ interface UastReferenceTestBase {
                 """.trimIndent()
             )
 
-            myFixture.renameElementAtCaret("Greeting")
+            runInEdtAndWait {
+                myFixture.renameElementAtCaret("Greeting")
+            }
 
             myFixture.checkResult(
                 """

@@ -2,38 +2,40 @@
 
 package org.jetbrains.fir.uast.test
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class KotlinUastTypesTest : AbstractFirUastTypesTest() {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
 
     @Test
-    fun testLocalDeclarations() = doCheck("LocalDeclarations.kt")
+    fun testLocalDeclarations(): Unit = doCheck("LocalDeclarations.kt")
 
     @Test
-    fun testUnexpectedContainerException() = doCheck("UnexpectedContainerException.kt")
+    fun testUnexpectedContainerException(): Unit = doCheck("UnexpectedContainerException.kt")
 
     @Test
-    fun testCycleInTypeParameters() = doCheck("CycleInTypeParameters.kt")
+    fun testCycleInTypeParameters(): Unit = doCheck("CycleInTypeParameters.kt")
 
     @Test
-    fun testEa101715() = doCheck("ea101715.kt")
+    fun testEa101715(): Unit = doCheck("ea101715.kt")
 
     @Test
-    fun testStringTemplate() = doCheck("StringTemplate.kt")
+    fun testStringTemplate(): Unit = doCheck("StringTemplate.kt")
 
     @Test
-    fun testStringTemplateComplex() = doCheck("StringTemplateComplex.kt")
+    fun testStringTemplateComplex(): Unit = doCheck("StringTemplateComplex.kt")
 
     @Test
-    fun testInferenceInsideUnresolvedConstructor() = doCheck("InferenceInsideUnresolvedConstructor.kt")
+    fun testInferenceInsideUnresolvedConstructor(): Unit = doCheck("InferenceInsideUnresolvedConstructor.kt")
 
     @Test
-    fun testInnerNonFixedTypeVariable() = doCheck("InnerNonFixedTypeVariable.kt")
+    fun testInnerNonFixedTypeVariable(): Unit = doCheck("InnerNonFixedTypeVariable.kt")
 
     @Test
-    fun testAnnotatedTypes() = doCheck("AnnotatedTypes.kt")
+    fun testAnnotatedTypes(): Unit = doCheck("AnnotatedTypes.kt")
 }

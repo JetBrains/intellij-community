@@ -11,8 +11,4 @@ abstract class AbstractFirUastValuesTest : AbstractFirUastTest(), UastValuesTest
     override fun check(filePath: String, file: UFile) {
         super.check(filePath, file)
     }
-
-    fun doTest(filePath: String) {
-        doCheck(filePath)
-    }
 }

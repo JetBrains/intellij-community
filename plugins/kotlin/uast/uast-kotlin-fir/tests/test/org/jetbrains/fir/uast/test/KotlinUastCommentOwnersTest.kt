@@ -2,17 +2,19 @@
 
 package org.jetbrains.fir.uast.test
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class KotlinUastCommentOwnersTest : AbstractFirUastCommentsTest() {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
 
     @Test
-    fun testCommentOwners() = doCheck("CommentOwners.kt")
+    fun testCommentOwners(): Unit = doCheck("CommentOwners.kt")
 
     @Test
-    fun testComments() = doCheck("Comments.kt")
+    fun testComments(): Unit = doCheck("Comments.kt")
 }

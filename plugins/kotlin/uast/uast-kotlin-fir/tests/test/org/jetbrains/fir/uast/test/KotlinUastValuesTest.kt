@@ -2,29 +2,31 @@
 
 package org.jetbrains.fir.uast.test
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class KotlinUastValuesTest : AbstractFirUastValuesTest() {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
 
     @Test
-    fun testAssertion() = doCheck("Assertion.kt")
+    fun testAssertion(): Unit = doCheck("Assertion.kt")
 
     @Test
-    fun testDelegate() = doCheck("Delegate.kt")
+    fun testDelegate(): Unit = doCheck("Delegate.kt")
 
     @Test
-    fun testIn() = doCheck("In.kt")
+    fun testIn(): Unit = doCheck("In.kt")
 
     @Test
-    fun testLocalDeclarations() = doCheck("LocalDeclarations.kt")
+    fun testLocalDeclarations(): Unit = doCheck("LocalDeclarations.kt")
 
     @Test
-    fun testSimple() = doCheck("Simple.kt")
+    fun testSimple(): Unit = doCheck("Simple.kt")
 
     @Test
-    fun testStringTemplateComplex() = doCheck("StringTemplateComplex.kt")
+    fun testStringTemplateComplex(): Unit = doCheck("StringTemplateComplex.kt")
 }

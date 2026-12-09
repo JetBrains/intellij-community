@@ -801,37 +801,37 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("uast/uast-kotlin-fir/tests") {
-        testClass<AbstractFirUastDeclarationTest> {
+        testClass<AbstractFirUastDeclarationTest>(junit5 = Junit5Suite()) {
             model("declaration", pattern = KT_OR_KTS)
         }
 
-        testClass<AbstractFirUastTypesTest> {
+        testClass<AbstractFirUastTypesTest>(junit5 = Junit5Suite()) {
             model("type")
         }
 
-        testClass<AbstractFirUastValuesTest> {
+        testClass<AbstractFirUastValuesTest>(junit5 = Junit5Suite()) {
             model("value")
         }
     }
 
     testGroup("uast/uast-kotlin-fir/tests", testDataPath = "../../uast-kotlin/tests/testData") {
-        testClass<AbstractFirLegacyUastDeclarationTest> {
+        testClass<AbstractFirLegacyUastDeclarationTest>(junit5 = Junit5Suite()) {
             model("")
         }
 
-        testClass<AbstractFirLegacyUastIdentifiersTest> {
+        testClass<AbstractFirLegacyUastIdentifiersTest>(junit5 = Junit5Suite()) {
             model("")
         }
 
-        testClass<AbstractFirLegacyUastResolveEverythingTest> {
+        testClass<AbstractFirLegacyUastResolveEverythingTest>(junit5 = Junit5Suite()) {
             model("")
         }
 
-        testClass<AbstractFirLegacyUastTypesTest> {
+        testClass<AbstractFirLegacyUastTypesTest>(junit5 = Junit5Suite()) {
             model("")
         }
 
-        testClass<AbstractFirLegacyUastValuesTest> {
+        testClass<AbstractFirLegacyUastValuesTest>(junit5 = Junit5Suite()) {
             model("")
         }
     }

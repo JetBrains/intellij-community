@@ -4,33 +4,37 @@ package org.jetbrains.fir.uast.test
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.fir.uast.test.env.kotlin.AbstractFirUastTest
 import org.jetbrains.kotlin.idea.KotlinLanguage
-import org.jetbrains.kotlin.idea.test.JUnit3RunnerWithInners
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.uast.DEFAULT_TYPES_LIST
 import org.jetbrains.uast.UFile
 import org.jetbrains.uast.UastLanguagePlugin
 import org.jetbrains.uast.test.env.kotlin.assertEqualsToFile
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-@RunWith(JUnit3RunnerWithInners::class)
+@TestApplication
 class AlternativesRenderLogTest : AbstractFirUastTest() {
 
     override val testBasePath: Path = TEST_KOTLIN_MODEL_PATH
 
-    fun testClassAnnotation() = doCheck("ClassAnnotation.kt")
+    @Test
+    fun testClassAnnotation(): Unit = doCheck("ClassAnnotation.kt")
 
-    fun testInnerClasses() = doCheck("InnerClasses.kt")
+    @Test
+    fun testInnerClasses(): Unit = doCheck("InnerClasses.kt")
 
-    fun testLocalDeclarations() = doCheck("LocalDeclarations.kt")
+    @Test
+    fun testLocalDeclarations(): Unit = doCheck("LocalDeclarations.kt")
 
-    fun testParameterPropertyWithAnnotation() = doCheck("ParameterPropertyWithAnnotation.kt")
+    @Test
+    fun testParameterPropertyWithAnnotation(): Unit = doCheck("ParameterPropertyWithAnnotation.kt")
 
     override fun check(filePath: String, file: UFile) {
-        val valuesFile = testBasePath.resolve("${getTestName(false)}.altlog.txt")
+        val valuesFile = testBasePath.resolve("${testName}.altlog.txt")
         assertEqualsToFile("alternatives conversion result", valuesFile.toFile(), file.asMultiplesTargetConversionResult())
     }
 

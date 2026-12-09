@@ -1,26 +1,29 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.fir.uast.test
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.platform.uast.testFramework.env.findUElementByTextFromPsi
 import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiType
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
-import org.jetbrains.kotlin.idea.test.KotlinLightMultiplatformCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinMultiPlatformProjectDescriptor
 import org.jetbrains.kotlin.idea.test.KotlinMultiPlatformProjectDescriptor.PlatformDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightMultiplatformCodeInsightFixture
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.toUElementOfType
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class FirUastMultiplatformResolveTest : KotlinLightMultiplatformCodeInsightFixtureTestCase() {
+@TestApplication
+class FirUastMultiplatformResolveTest {
 
-    override fun getProjectDescriptor(): KotlinMultiPlatformProjectDescriptor = KotlinMultiPlatformProjectDescriptor.COMMON_ONLY
+    private val myFixture by kotlinLightMultiplatformCodeInsightFixture(KotlinMultiPlatformProjectDescriptor.COMMON_ONLY)
 
+    @Test
     fun testExpectClassSuperTypeCall() {
         doTest(
             $$"""
@@ -32,6 +35,7 @@ class FirUastMultiplatformResolveTest : KotlinLightMultiplatformCodeInsightFixtu
         )
     }
 
+    @Test
     fun testExpectClassConstructorCall() {
         doTest(
             """fun fail(): Nothing = throw IllegalStateException("Something went wrong")""",
@@ -39,6 +43,7 @@ class FirUastMultiplatformResolveTest : KotlinLightMultiplatformCodeInsightFixtu
         )
     }
 
+    @Test
     fun testGenericExpectClassConstructorCall() {
         doTest(
             "fun cache(): HashMap<String, Int> = HashMap()",
@@ -46,6 +51,7 @@ class FirUastMultiplatformResolveTest : KotlinLightMultiplatformCodeInsightFixtu
         )
     }
 
+    @Test
     fun testTopLevelFunctionWithoutJvmFacade() {
         doTest(
             "fun scope() = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)",
@@ -53,6 +59,7 @@ class FirUastMultiplatformResolveTest : KotlinLightMultiplatformCodeInsightFixtu
         )
     }
 
+    @Test
     fun testReifiedTypeOfCall() {
         doTest(
             """
@@ -64,20 +71,25 @@ class FirUastMultiplatformResolveTest : KotlinLightMultiplatformCodeInsightFixtu
         )
     }
 
+    @Test
     fun testImplicitDelegationCallOfSecondaryConstructor() {
         configureCommonFile("class Sample { constructor() }")
 
-        val delegationCall = PsiTreeUtil.findChildOfType(myFixture.file, KtConstructorDelegationCall::class.java)
-        assertNotNull("No constructor delegation call", delegationCall)
-        val call = delegationCall.toUElementOfType<UCallExpression>()
-        assertNotNull("The constructor delegation call is not converted to UAST", call)
-        checkResolvedMethod(call!!, "the implicit constructor delegation call")
+        runReadAction {
+            val delegationCall = PsiTreeUtil.findChildOfType(myFixture.file, KtConstructorDelegationCall::class.java)
+            assertNotNull(delegationCall, "No constructor delegation call")
+            val call = delegationCall.toUElementOfType<UCallExpression>()
+            assertNotNull(call, "The constructor delegation call is not converted to UAST")
+            checkResolvedMethod(call!!, "the implicit constructor delegation call")
+        }
     }
 
     private fun doTest(@Language("kotlin") fileText: String, @Language("kotlin") callText: String) {
         configureCommonFile(fileText)
-        val call = myFixture.file.findUElementByTextFromPsi<UCallExpression>(callText)
-        checkResolvedMethod(call, "'$callText'")
+        runReadAction {
+            val call = myFixture.file.findUElementByTextFromPsi<UCallExpression>(callText)
+            checkResolvedMethod(call, "'$callText'")
+        }
     }
 
     private fun configureCommonFile(@Language("kotlin") fileText: String) {
@@ -88,14 +100,14 @@ class FirUastMultiplatformResolveTest : KotlinLightMultiplatformCodeInsightFixtu
 
     private fun checkResolvedMethod(call: UCallExpression, callDescription: String) {
         val method = call.resolve()
-        assertNotNull("$callDescription is not resolved", method)
+        assertNotNull(method, "$callDescription is not resolved")
         method!!
 
         resolveClassReference(method.returnType)
         for (parameter in method.parameterList.parameters) {
             resolveClassReference(parameter.type)
         }
-        assertNotNull("${method::class.simpleName} for $callDescription has no containing file", method.containingFile)
+        assertNotNull(method.containingFile, "${method::class.simpleName} for $callDescription has no containing file")
     }
 
     private fun resolveClassReference(type: PsiType?) {

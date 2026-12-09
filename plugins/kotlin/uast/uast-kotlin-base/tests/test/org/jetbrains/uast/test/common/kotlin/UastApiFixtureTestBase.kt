@@ -2,6 +2,7 @@
 package org.jetbrains.uast.test.common.kotlin
 
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runReadAction
 import com.intellij.platform.uast.testFramework.env.findElementByTextFromPsi
 import com.intellij.platform.uast.testFramework.env.findUElementByTextFromPsi
 import com.intellij.psi.PsiArrayInitializerMemberValue
@@ -89,16 +90,18 @@ interface UastApiFixtureTestBase {
         """
         )
 
-        val uFile = myFixture.file.toUElement()!!
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
 
-        TestCase.assertEquals(
-            "java.util.List<?>",
-            uFile.findElementByTextFromPsi<UExpression>("arr[0]").getExpressionType()?.canonicalText
-        )
-        TestCase.assertEquals(
-            "java.util.List<?>",
-            uFile.findElementByTextFromPsi<UExpression>("lst[0]").getExpressionType()?.canonicalText
-        )
+            TestCase.assertEquals(
+                "java.util.List<?>",
+                uFile.findElementByTextFromPsi<UExpression>("arr[0]").getExpressionType()?.canonicalText
+            )
+            TestCase.assertEquals(
+                "java.util.List<?>",
+                uFile.findElementByTextFromPsi<UExpression>("lst[0]").getExpressionType()?.canonicalText
+            )
+        }
     }
 
     fun checkArgumentForParameter_smartcast(myFixture: JavaCodeInsightTestFixture) {
@@ -117,12 +120,14 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
-            .orFail("cant convert to UCallExpression")
-        val arg = uCallExpression.getArgumentForParameter(0)
-        TestCase.assertNotNull(arg)
-        TestCase.assertTrue(arg is USimpleNameReferenceExpression)
-        TestCase.assertEquals("a", (arg as? USimpleNameReferenceExpression)?.resolvedName)
+        runReadAction {
+            val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
+                .orFail("cant convert to UCallExpression")
+            val arg = uCallExpression.getArgumentForParameter(0)
+            TestCase.assertNotNull(arg)
+            TestCase.assertTrue(arg is USimpleNameReferenceExpression)
+            TestCase.assertEquals("a", (arg as? USimpleNameReferenceExpression)?.resolvedName)
+        }
     }
 
     fun checkCallableReferenceWithGeneric(myFixture: JavaCodeInsightTestFixture) {
@@ -136,27 +141,29 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        val expectedQualifierTypes = listOf(
-            "NonGenericClass",
-            "GenericClass<java.lang.String>",
-        )
-        val expectedQualifiedExpressionKind = listOf(
-            USimpleNameReferenceExpression::class,
-            UCallExpression::class, // Type<TypeArgument> is parsed as KtCallElement
-        )
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitCallableReferenceExpression(node: UCallableReferenceExpression): Boolean {
-                    TestCase.assertEquals(expectedQualifierTypes[count], node.qualifierType?.canonicalText)
-                    TestCase.assertTrue(expectedQualifiedExpressionKind[count].isInstance(node.qualifierExpression))
-                    count++
-                    return super.visitCallableReferenceExpression(node)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            val expectedQualifierTypes = listOf(
+                "NonGenericClass",
+                "GenericClass<java.lang.String>",
+            )
+            val expectedQualifiedExpressionKind = listOf(
+                USimpleNameReferenceExpression::class,
+                UCallExpression::class, // Type<TypeArgument> is parsed as KtCallElement
+            )
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitCallableReferenceExpression(node: UCallableReferenceExpression): Boolean {
+                        TestCase.assertEquals(expectedQualifierTypes[count], node.qualifierType?.canonicalText)
+                        TestCase.assertTrue(expectedQualifiedExpressionKind[count].isInstance(node.qualifierExpression))
+                        count++
+                        return super.visitCallableReferenceExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(2, count)
+            )
+            TestCase.assertEquals(2, count)
+        }
     }
 
     fun checkCallableReferenceWithGeneric_convertedToSAM(myFixture: JavaCodeInsightTestFixture, isK2: Boolean) {
@@ -173,34 +180,36 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        val expectedQualifierTypes = listOf(
-            "GenericClass<java.lang.Object>",
-            "GenericClass<java.lang.String>",
-            "GenericClass<java.lang.Object>",
-            "GenericClass<java.lang.String>",
-        )
-        // In K2, for SAM conversion to Runnable, method references are resolved as
-        // () -> Unit and then mapped to Function0<? extends Unit>.
-        val func = if (isK2) "kotlin.jvm.functions.Function0" else "kotlin.reflect.KFunction"
-        val expectedExpressionTypes = listOf(
-            "$func<? extends kotlin.Unit>",
-            "$func<? extends kotlin.Unit>",
-            "kotlin.reflect.KFunction<? extends java.lang.Object>",
-            "kotlin.reflect.KFunction<? extends java.lang.String>",
-        )
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitCallableReferenceExpression(node: UCallableReferenceExpression): Boolean {
-                    TestCase.assertEquals(expectedQualifierTypes[count], node.qualifierType?.canonicalText)
-                    TestCase.assertEquals(expectedExpressionTypes[count], node.getExpressionType()?.canonicalText)
-                    count++
-                    return super.visitCallableReferenceExpression(node)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            val expectedQualifierTypes = listOf(
+                "GenericClass<java.lang.Object>",
+                "GenericClass<java.lang.String>",
+                "GenericClass<java.lang.Object>",
+                "GenericClass<java.lang.String>",
+            )
+            // In K2, for SAM conversion to Runnable, method references are resolved as
+            // () -> Unit and then mapped to Function0<? extends Unit>.
+            val func = if (isK2) "kotlin.jvm.functions.Function0" else "kotlin.reflect.KFunction"
+            val expectedExpressionTypes = listOf(
+                "$func<? extends kotlin.Unit>",
+                "$func<? extends kotlin.Unit>",
+                "kotlin.reflect.KFunction<? extends java.lang.Object>",
+                "kotlin.reflect.KFunction<? extends java.lang.String>",
+            )
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitCallableReferenceExpression(node: UCallableReferenceExpression): Boolean {
+                        TestCase.assertEquals(expectedQualifierTypes[count], node.qualifierType?.canonicalText)
+                        TestCase.assertEquals(expectedExpressionTypes[count], node.getExpressionType()?.canonicalText)
+                        count++
+                        return super.visitCallableReferenceExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(4, count)
+            )
+            TestCase.assertEquals(4, count)
+        }
     }
 
     fun checkDivByZero(myFixture: JavaCodeInsightTestFixture) {
@@ -210,11 +219,13 @@ interface UastApiFixtureTestBase {
         """
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val p = uFile.findElementByTextFromPsi<UVariable>("p", strict = false)
-        TestCase.assertNotNull("can't convert property p", p)
-        TestCase.assertNotNull("can't find property initializer", p.uastInitializer)
-        TestCase.assertNull("Should not see ArithmeticException", p.uastInitializer?.evaluate())
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val p = uFile.findElementByTextFromPsi<UVariable>("p", strict = false)
+            TestCase.assertNotNull("can't convert property p", p)
+            TestCase.assertNotNull("can't find property initializer", p.uastInitializer)
+            TestCase.assertNull("Should not see ArithmeticException", p.uastInitializer?.evaluate())
+        }
     }
 
     fun checkDetailsOfDeprecatedHidden(myFixture: JavaCodeInsightTestFixture) {
@@ -233,36 +244,38 @@ interface UastApiFixtureTestBase {
         """
         )
 
-        val uFile = myFixture.file.toUElement()!!
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
 
-        val test1 = uFile.findElementByTextFromPsi<UMethod>("test1", strict = false)
-        TestCase.assertNotNull("can't convert function test1", test1)
-        // KTIJ-18716
-        TestCase.assertTrue("Warning level, hasAnnotation", test1.javaPsi.hasAnnotation("kotlin.Deprecated"))
-        // KTIJ-18039
-        TestCase.assertTrue("Warning level, isDeprecated", test1.javaPsi.isDeprecated)
-        // KTIJ-18720
-        TestCase.assertTrue("Warning level, public", test1.javaPsi.hasModifierProperty(PsiModifier.PUBLIC))
-        // KTIJ-23807
-        TestCase.assertTrue("Warning level, nullability", test1.javaPsi.annotations.none { it.isNullnessAnnotation })
+            val test1 = uFile.findElementByTextFromPsi<UMethod>("test1", strict = false)
+            TestCase.assertNotNull("can't convert function test1", test1)
+            // KTIJ-18716
+            TestCase.assertTrue("Warning level, hasAnnotation", test1.javaPsi.hasAnnotation("kotlin.Deprecated"))
+            // KTIJ-18039
+            TestCase.assertTrue("Warning level, isDeprecated", test1.javaPsi.isDeprecated)
+            // KTIJ-18720
+            TestCase.assertTrue("Warning level, public", test1.javaPsi.hasModifierProperty(PsiModifier.PUBLIC))
+            // KTIJ-23807
+            TestCase.assertTrue("Warning level, nullability", test1.javaPsi.annotations.none { it.isNullnessAnnotation })
 
-        val test2 = uFile.findElementByTextFromPsi<UMethod>("test2", strict = false)
-        TestCase.assertNotNull("can't convert function test2", test2)
-        // KTIJ-18716
-        TestCase.assertTrue("Hidden level, hasAnnotation", test2.javaPsi.hasAnnotation("kotlin.Deprecated"))
-        // KTIJ-18039
-        TestCase.assertTrue("Hidden level, isDeprecated", test2.javaPsi.isDeprecated)
-        // KTIJ-18720
-        TestCase.assertTrue("Hidden level, public", test2.javaPsi.hasModifierProperty(PsiModifier.PUBLIC))
-        // KTIJ-23807
-        TestCase.assertNotNull("Hidden level, nullability", test2.javaPsi.annotations.singleOrNull { it.isNullnessAnnotation })
+            val test2 = uFile.findElementByTextFromPsi<UMethod>("test2", strict = false)
+            TestCase.assertNotNull("can't convert function test2", test2)
+            // KTIJ-18716
+            TestCase.assertTrue("Hidden level, hasAnnotation", test2.javaPsi.hasAnnotation("kotlin.Deprecated"))
+            // KTIJ-18039
+            TestCase.assertTrue("Hidden level, isDeprecated", test2.javaPsi.isDeprecated)
+            // KTIJ-18720
+            TestCase.assertTrue("Hidden level, public", test2.javaPsi.hasModifierProperty(PsiModifier.PUBLIC))
+            // KTIJ-23807
+            TestCase.assertNotNull("Hidden level, nullability", test2.javaPsi.annotations.singleOrNull { it.isNullnessAnnotation })
 
-        val testClass = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
-        TestCase.assertNotNull("can't convert class Test", testClass)
-        testClass.methods.forEach { mtd ->
-            if (mtd.sourcePsi is KtConstructor<*>) {
-                // KTIJ-20200
-                TestCase.assertTrue("$mtd should be marked as a constructor", mtd.isConstructor)
+            val testClass = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
+            TestCase.assertNotNull("can't convert class Test", testClass)
+            testClass.methods.forEach { mtd ->
+                if (mtd.sourcePsi is KtConstructor<*>) {
+                    // KTIJ-20200
+                    TestCase.assertTrue("$mtd should be marked as a constructor", mtd.isConstructor)
+                }
             }
         }
     }
@@ -301,14 +314,16 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
 
-        val before = uFile.findElementByTextFromPsi<UMethod>("before", strict = false)
-            .orFail("cant convert to UMethod: before")
-        val after = uFile.findElementByTextFromPsi<UMethod>("after", strict = false)
-            .orFail("cant convert to UMethod: after")
+            val before = uFile.findElementByTextFromPsi<UMethod>("before", strict = false)
+                .orFail("cant convert to UMethod: before")
+            val after = uFile.findElementByTextFromPsi<UMethod>("after", strict = false)
+                .orFail("cant convert to UMethod: after")
 
-        compareDeprecatedHidden(before, after, Nullable::class.java.name)
+            compareDeprecatedHidden(before, after, Nullable::class.java.name)
+        }
     }
 
     fun checkTypesOfDeprecatedHiddenSuspend(myFixture: JavaCodeInsightTestFixture) {
@@ -328,21 +343,23 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
 
-        val awaitBefore = uFile.findElementByTextFromPsi<UMethod>("awaitBefore", strict = false)
-            .orFail("cant convert to UMethod: awaitBefore")
-        val awaitAfter = uFile.findElementByTextFromPsi<UMethod>("awaitAfter", strict = false)
-            .orFail("cant convert to UMethod: awaitAfter")
+            val awaitBefore = uFile.findElementByTextFromPsi<UMethod>("awaitBefore", strict = false)
+                .orFail("cant convert to UMethod: awaitBefore")
+            val awaitAfter = uFile.findElementByTextFromPsi<UMethod>("awaitAfter", strict = false)
+                .orFail("cant convert to UMethod: awaitAfter")
 
-        compareDeprecatedHidden(awaitBefore, awaitAfter, NotNull::class.java.name)
+            compareDeprecatedHidden(awaitBefore, awaitAfter, NotNull::class.java.name)
 
-        val readBefore = uFile.findElementByTextFromPsi<UMethod>("readCharacteristicBefore", strict = false)
-            .orFail("cant convert to UMethod: readCharacteristicBefore")
-        val readAfter = uFile.findElementByTextFromPsi<UMethod>("readCharacteristicAfter", strict = false)
-            .orFail("cant convert to UMethod: readCharacteristicAfter")
+            val readBefore = uFile.findElementByTextFromPsi<UMethod>("readCharacteristicBefore", strict = false)
+                .orFail("cant convert to UMethod: readCharacteristicBefore")
+            val readAfter = uFile.findElementByTextFromPsi<UMethod>("readCharacteristicAfter", strict = false)
+                .orFail("cant convert to UMethod: readCharacteristicAfter")
 
-        compareDeprecatedHidden(readBefore, readAfter, NotNull::class.java.name)
+            compareDeprecatedHidden(readBefore, readAfter, NotNull::class.java.name)
+        }
     }
 
     fun checkTypesOfDeprecatedHiddenProperty_noAccessor(myFixture: JavaCodeInsightTestFixture) {
@@ -356,9 +373,11 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
-        compareDeprecatedHiddenProperty(test, NotNull::class.java.name)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
+            compareDeprecatedHiddenProperty(test, NotNull::class.java.name)
+        }
     }
 
     fun checkTypesOfDeprecatedHiddenProperty_getter(myFixture: JavaCodeInsightTestFixture) {
@@ -374,9 +393,11 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
-        compareDeprecatedHiddenProperty(test, Nullable::class.java.name)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
+            compareDeprecatedHiddenProperty(test, Nullable::class.java.name)
+        }
     }
 
     fun checkTypesOfDeprecatedHiddenProperty_setter(myFixture: JavaCodeInsightTestFixture) {
@@ -400,9 +421,11 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
-        compareDeprecatedHiddenProperty(test, Nullable::class.java.name)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
+            compareDeprecatedHiddenProperty(test, Nullable::class.java.name)
+        }
     }
 
     fun checkTypesOfDeprecatedHiddenProperty_accessors(myFixture: JavaCodeInsightTestFixture) {
@@ -428,9 +451,11 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
-        compareDeprecatedHiddenProperty(test, Nullable::class.java.name)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val test = uFile.findElementByTextFromPsi<UClass>("Test", strict = false)
+            compareDeprecatedHiddenProperty(test, Nullable::class.java.name)
+        }
     }
 
     fun checkTypeOfUnresolvedErrorInThrowExpression(myFixture: JavaCodeInsightTestFixture) {
@@ -449,18 +474,20 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        var count = 0
-        myFixture.file.toUElement()!!.accept(
-            object : AbstractUastVisitor() {
-                override fun visitThrowExpression(node: UThrowExpression): Boolean {
-                    val unresolvedThrowType = node.thrownExpression.getExpressionType()
-                    TestCase.assertNull(unresolvedThrowType)
-                    count++
-                    return super.visitThrowExpression(node)
+        runReadAction {
+            var count = 0
+            myFixture.file.toUElement()!!.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitThrowExpression(node: UThrowExpression): Boolean {
+                        val unresolvedThrowType = node.thrownExpression.getExpressionType()
+                        TestCase.assertNull(unresolvedThrowType)
+                        count++
+                        return super.visitThrowExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(2, count)
+            )
+            TestCase.assertEquals(2, count)
+        }
     }
 
     private fun compareDeprecatedHiddenProperty(test: UClass, nullness: String) {
@@ -522,26 +549,28 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
 
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitMethod(node: UMethod): Boolean {
-                if (!node.name.startsWith("navArgs")) return super.visitMethod(node)
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitMethod(node: UMethod): Boolean {
+                    if (!node.name.startsWith("navArgs")) return super.visitMethod(node)
 
-                TestCase.assertEquals("NavArgsLazy<Args>", node.javaPsi.returnType?.canonicalText)
+                    TestCase.assertEquals("NavArgsLazy<Args>", node.javaPsi.returnType?.canonicalText)
 
-                val annotations = node.javaPsi.annotations
-                TestCase.assertEquals(1, annotations.size)
-                val annotation = annotations.single()
-                if (node.name.endsWith("Nullable")) {
-                    TestCase.assertTrue(annotation.isNullable)
-                } else {
-                    TestCase.assertTrue(annotation.isNotNull)
+                    val annotations = node.javaPsi.annotations
+                    TestCase.assertEquals(1, annotations.size)
+                    val annotation = annotations.single()
+                    if (node.name.endsWith("Nullable")) {
+                        TestCase.assertTrue(annotation.isNullable)
+                    } else {
+                        TestCase.assertTrue(annotation.isNotNull)
+                    }
+
+                    return super.visitMethod(node)
                 }
-
-                return super.visitMethod(node)
-            }
-        })
+            })
+        }
     }
 
     fun checkReifiedTypeNullability_generic(myFixture: JavaCodeInsightTestFixture) {
@@ -552,21 +581,23 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
 
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitMethod(node: UMethod): Boolean {
-                val annotations = node.javaPsi.annotations
-                TestCase.assertTrue(annotations.isEmpty())
-                return super.visitMethod(node)
-            }
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitMethod(node: UMethod): Boolean {
+                    val annotations = node.javaPsi.annotations
+                    TestCase.assertTrue(annotations.isEmpty())
+                    return super.visitMethod(node)
+                }
 
-            override fun visitParameter(node: UParameter): Boolean {
-                val annotations = (node.javaPsi as? PsiParameter)?.annotations
-                TestCase.assertTrue(annotations?.isEmpty() == true)
-                return super.visitParameter(node)
-            }
-        })
+                override fun visitParameter(node: UParameter): Boolean {
+                    val annotations = (node.javaPsi as? PsiParameter)?.annotations
+                    TestCase.assertTrue(annotations?.isEmpty() == true)
+                    return super.visitParameter(node)
+                }
+            })
+        }
     }
 
     fun checkInheritedGenericTypeNullability(myFixture: JavaCodeInsightTestFixture) {
@@ -601,69 +632,71 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val service = ApplicationManager.getApplication().getService(BaseKotlinUastResolveProviderService::class.java)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val service = ApplicationManager.getApplication().getService(BaseKotlinUastResolveProviderService::class.java)
 
-        uFile.accept(object : AbstractUastVisitor() {
-            var currentMethod: UMethod? = null
+            uFile.accept(object : AbstractUastVisitor() {
+                var currentMethod: UMethod? = null
 
-            override fun visitMethod(node: UMethod): Boolean {
-                if (node.isConstructor) {
+                override fun visitMethod(node: UMethod): Boolean {
+                    if (node.isConstructor) {
+                        return super.visitMethod(node)
+                    }
+                    currentMethod = node
                     return super.visitMethod(node)
                 }
-                currentMethod = node
-                return super.visitMethod(node)
-            }
 
-            override fun afterVisitMethod(node: UMethod) {
-                currentMethod = null
-            }
+                override fun afterVisitMethod(node: UMethod) {
+                    currentMethod = null
+                }
 
-            override fun visitParameter(node: UParameter): Boolean {
-                if (currentMethod == null) {
+                override fun visitParameter(node: UParameter): Boolean {
+                    if (currentMethod == null) {
+                        return super.visitParameter(node)
+                    }
+
+                    val name = currentMethod!!.name
+                    val annotations = node.uAnnotations
+                    if (name.endsWith("Nullable")) {
+                        // explicitNullable or ...ExplicitNullable
+                        checkNullableAnnotation(annotations)
+                    } else if (name == "inheritedNullability") {
+                        val className = (currentMethod!!.uastParent as UClass).name!!
+                        if (className.startsWith("NonNull")) {
+                            // non-null upper bound (T: Any)
+                            checkNonNullAnnotation(annotations)
+                        } else {
+                            TestCase.assertTrue(annotations.isEmpty())
+                            TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
+                        }
+                    } else {
+                        // ...Inherited
+                        if (name.contains("NonNull")) {
+                            // non-null upper bound (T: Any)
+                            checkNonNullAnnotation(annotations)
+                        } else {
+                            TestCase.assertTrue(annotations.isEmpty())
+                            TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
+                        }
+                    }
+
                     return super.visitParameter(node)
                 }
 
-                val name = currentMethod!!.name
-                val annotations = node.uAnnotations
-                if (name.endsWith("Nullable")) {
-                    // explicitNullable or ...ExplicitNullable
-                    checkNullableAnnotation(annotations)
-                } else if (name == "inheritedNullability") {
-                    val className = (currentMethod!!.uastParent as UClass).name!!
-                    if (className.startsWith("NonNull")) {
-                        // non-null upper bound (T: Any)
-                        checkNonNullAnnotation(annotations)
-                    } else {
-                        TestCase.assertTrue(annotations.isEmpty())
-                        TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
-                    }
-                } else {
-                    // ...Inherited
-                    if (name.contains("NonNull")) {
-                        // non-null upper bound (T: Any)
-                        checkNonNullAnnotation(annotations)
-                    } else {
-                        TestCase.assertTrue(annotations.isEmpty())
-                        TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
-                    }
+                private fun checkNonNullAnnotation(annotations: List<UAnnotation>) {
+                    TestCase.assertEquals(1, annotations.size)
+                    val annotation = annotations.single()
+                    TestCase.assertTrue(annotation.isNotNull)
                 }
 
-                return super.visitParameter(node)
-            }
-
-            private fun checkNonNullAnnotation(annotations: List<UAnnotation>) {
-                TestCase.assertEquals(1, annotations.size)
-                val annotation = annotations.single()
-                TestCase.assertTrue(annotation.isNotNull)
-            }
-
-            private fun checkNullableAnnotation(annotations: List<UAnnotation>) {
-                TestCase.assertEquals(1, annotations.size)
-                val annotation = annotations.single()
-                TestCase.assertTrue(annotation.isNullable)
-            }
-        })
+                private fun checkNullableAnnotation(annotations: List<UAnnotation>) {
+                    TestCase.assertEquals(1, annotations.size)
+                    val annotation = annotations.single()
+                    TestCase.assertTrue(annotation.isNullable)
+                }
+            })
+        }
     }
 
     fun checkInheritedGenericTypeNullability_propertyAndAccessor(myFixture: JavaCodeInsightTestFixture) {
@@ -680,33 +713,35 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val service = ApplicationManager.getApplication().getService(BaseKotlinUastResolveProviderService::class.java)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val service = ApplicationManager.getApplication().getService(BaseKotlinUastResolveProviderService::class.java)
 
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitField(node: UField): Boolean {
-                TestCase.assertTrue(node.uAnnotations.isEmpty())
-                TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
-                return super.visitField(node)
-            }
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitField(node: UField): Boolean {
+                    TestCase.assertTrue(node.uAnnotations.isEmpty())
+                    TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
+                    return super.visitField(node)
+                }
 
-            override fun visitMethod(node: UMethod): Boolean {
-                if (node.isConstructor) {
+                override fun visitMethod(node: UMethod): Boolean {
+                    if (node.isConstructor) {
+                        return super.visitMethod(node)
+                    }
+                    TestCase.assertTrue(node.uAnnotations.isEmpty())
+                    TestCase.assertTrue(
+                        node.returnType == PsiTypes.voidType() || service.hasInheritedGenericType(node.sourcePsi!!)
+                    )
                     return super.visitMethod(node)
                 }
-                TestCase.assertTrue(node.uAnnotations.isEmpty())
-                TestCase.assertTrue(
-                    node.returnType == PsiTypes.voidType() || service.hasInheritedGenericType(node.sourcePsi!!)
-                )
-                return super.visitMethod(node)
-            }
 
-            override fun visitParameter(node: UParameter): Boolean {
-                TestCase.assertTrue(node.uAnnotations.isEmpty())
-                TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
-                return super.visitParameter(node)
-            }
-        })
+                override fun visitParameter(node: UParameter): Boolean {
+                    TestCase.assertTrue(node.uAnnotations.isEmpty())
+                    TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
+                    return super.visitParameter(node)
+                }
+            })
+        }
     }
 
     fun checkGenericTypeNullability_reified(myFixture: JavaCodeInsightTestFixture) {
@@ -717,24 +752,26 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val service = ApplicationManager.getApplication().getService(BaseKotlinUastResolveProviderService::class.java)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val service = ApplicationManager.getApplication().getService(BaseKotlinUastResolveProviderService::class.java)
 
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitMethod(node: UMethod): Boolean {
-                TestCase.assertTrue(node.uAnnotations.isEmpty())
-                TestCase.assertTrue(
-                    node.returnType == PsiTypes.voidType() || service.hasInheritedGenericType(node.sourcePsi!!)
-                )
-                return super.visitMethod(node)
-            }
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitMethod(node: UMethod): Boolean {
+                    TestCase.assertTrue(node.uAnnotations.isEmpty())
+                    TestCase.assertTrue(
+                        node.returnType == PsiTypes.voidType() || service.hasInheritedGenericType(node.sourcePsi!!)
+                    )
+                    return super.visitMethod(node)
+                }
 
-            override fun visitParameter(node: UParameter): Boolean {
-                TestCase.assertTrue(node.uAnnotations.isEmpty())
-                TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
-                return super.visitParameter(node)
-            }
-        })
+                override fun visitParameter(node: UParameter): Boolean {
+                    TestCase.assertTrue(node.uAnnotations.isEmpty())
+                    TestCase.assertTrue(service.hasInheritedGenericType(node.sourcePsi!!))
+                    return super.visitParameter(node)
+                }
+            })
+        }
     }
 
     fun checkGenericParameterSubtype(myFixture: JavaCodeInsightTestFixture) {
@@ -751,13 +788,15 @@ interface UastApiFixtureTestBase {
                 } 
             """.trimIndent()
         )
-        val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
-            .orFail("cant convert to UCallExpression")
-        val resolved = uCallExpression.resolve()
-        TestCase.assertNotNull(resolved)
-        TestCase.assertEquals("genericFunction", resolved!!.name)
-        val param = resolved.parameterList.parameters[0]
-        TestCase.assertTrue(InheritanceUtil.isInheritor(param.type, "MyContext"))
+        runReadAction {
+            val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
+                .orFail("cant convert to UCallExpression")
+            val resolved = uCallExpression.resolve()
+            TestCase.assertNotNull(resolved)
+            TestCase.assertEquals("genericFunction", resolved!!.name)
+            val param = resolved.parameterList.parameters[0]
+            TestCase.assertTrue(InheritanceUtil.isInheritor(param.type, "MyContext"))
+        }
     }
 
     fun checkImplicitReceiverType(myFixture: JavaCodeInsightTestFixture) {
@@ -778,10 +817,12 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
-            .orFail("cant convert to UCallExpression")
-        TestCase.assertEquals("putString", uCallExpression.methodName)
-        TestCase.assertEquals("MyBundle", uCallExpression.receiverType?.canonicalText)
+        runReadAction {
+            val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
+                .orFail("cant convert to UCallExpression")
+            TestCase.assertEquals("putString", uCallExpression.methodName)
+            TestCase.assertEquals("MyBundle", uCallExpression.receiverType?.canonicalText)
+        }
     }
 
     fun checkSubstitutedReceiverType(myFixture: JavaCodeInsightTestFixture) {
@@ -798,10 +839,12 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
-            .orFail("cant convert to UCallExpression")
-        TestCase.assertEquals("use", uCallExpression.methodName)
-        TestCase.assertEquals("java.lang.String", uCallExpression.receiverType?.canonicalText)
+        runReadAction {
+            val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
+                .orFail("cant convert to UCallExpression")
+            TestCase.assertEquals("use", uCallExpression.methodName)
+            TestCase.assertEquals("java.lang.String", uCallExpression.receiverType?.canonicalText)
+        }
     }
 
     fun checkJavaStaticMethodReceiverType(myFixture: JavaCodeInsightTestFixture) {
@@ -827,10 +870,12 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
-            .orFail("cant convert to UCallExpression")
-        TestCase.assertEquals("getController", uCallExpression.methodName)
-        TestCase.assertNull(uCallExpression.receiverType)
+        runReadAction {
+            val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
+                .orFail("cant convert to UCallExpression")
+            TestCase.assertEquals("getController", uCallExpression.methodName)
+            TestCase.assertNull(uCallExpression.receiverType)
+        }
     }
 
     fun checkUnderscoreOperatorForTypeArguments(myFixture: JavaCodeInsightTestFixture) {
@@ -870,28 +915,30 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.methodName != "run") return super.visitCallExpression(node)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.methodName != "run") return super.visitCallExpression(node)
 
-                TestCase.assertEquals(2, node.typeArgumentCount)
-                val firstTypeArg = node.typeArguments[0]
-                val secondTypeArg = node.typeArguments[1]
+                    TestCase.assertEquals(2, node.typeArgumentCount)
+                    val firstTypeArg = node.typeArguments[0]
+                    val secondTypeArg = node.typeArguments[1]
 
-                when (firstTypeArg.canonicalText) {
-                    "SomeImplementation" -> {
-                        TestCase.assertEquals("java.lang.String", secondTypeArg.canonicalText)
+                    when (firstTypeArg.canonicalText) {
+                        "SomeImplementation" -> {
+                            TestCase.assertEquals("java.lang.String", secondTypeArg.canonicalText)
+                        }
+                        "OtherImplementation" -> {
+                            TestCase.assertEquals("java.lang.Integer", secondTypeArg.canonicalText)
+                        }
+                        else -> TestCase.assertFalse("Unexpected $firstTypeArg", true)
                     }
-                    "OtherImplementation" -> {
-                        TestCase.assertEquals("java.lang.Integer", secondTypeArg.canonicalText)
-                    }
-                    else -> TestCase.assertFalse("Unexpected $firstTypeArg", true)
+
+                    return super.visitCallExpression(node)
                 }
-
-                return super.visitCallExpression(node)
-            }
-        })
+            })
+        }
     }
 
     fun checkCallKindOfSamConstructor(myFixture: JavaCodeInsightTestFixture) {
@@ -901,11 +948,13 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val uCallExpression = uFile.findElementByTextFromPsi<UCallExpression>("Runnable", strict = false)
-            .orFail("cant convert to UCallExpression")
-        TestCase.assertEquals("Runnable", uCallExpression.methodName)
-        TestCase.assertEquals(UastCallKind.CONSTRUCTOR_CALL, uCallExpression.kind)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val uCallExpression = uFile.findElementByTextFromPsi<UCallExpression>("Runnable", strict = false)
+                .orFail("cant convert to UCallExpression")
+            TestCase.assertEquals("Runnable", uCallExpression.methodName)
+            TestCase.assertEquals(UastCallKind.CONSTRUCTOR_CALL, uCallExpression.kind)
+        }
     }
 
     // Regression test from KT-59564
@@ -922,19 +971,21 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitForEachExpression(node: UForEachExpression): Boolean {
-                when (val exp = node.iteratedValue.skipParenthesizedExprDown()) {
-                    is UBinaryExpression -> {
-                        TestCase.assertEquals("kotlin.ranges.IntProgression", exp.getExpressionType()?.canonicalText)
-                        TestCase.assertEquals("kotlin.ranges.IntRange", exp.leftOperand.getExpressionType()?.canonicalText)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitForEachExpression(node: UForEachExpression): Boolean {
+                    when (val exp = node.iteratedValue.skipParenthesizedExprDown()) {
+                        is UBinaryExpression -> {
+                            TestCase.assertEquals("kotlin.ranges.IntProgression", exp.getExpressionType()?.canonicalText)
+                            TestCase.assertEquals("kotlin.ranges.IntRange", exp.leftOperand.getExpressionType()?.canonicalText)
+                        }
                     }
-                }
 
-                return super.visitForEachExpression(node)
-            }
-        })
+                    return super.visitForEachExpression(node)
+                }
+            })
+        }
     }
 
     // Regression test from KTIJ-23503
@@ -955,24 +1006,26 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val errorType = "<ErrorType>"
-        val expectedPsiTypes = setOf("Outer.Inner", errorType)
-        myFixture.file.accept(object : PsiRecursiveElementVisitor() {
-            override fun visitElement(element: PsiElement) {
-                // Mimic what [IconLineMarkerProvider#collectSlowLineMarkers] does.
-                element.toUElementOfType<UCallExpression>()?.let {
-                    val expressionType = it.getExpressionType()?.canonicalText ?: errorType
-                    TestCase.assertTrue(
-                        expressionType,
-                        expressionType in expectedPsiTypes ||
-                                // FE1.0 outputs Outer.no_name_in_PSI_hashcode.Inner
-                                (expressionType.startsWith("Outer.") && expressionType.endsWith(".Inner"))
-                    )
-                }
+        runReadAction {
+            val errorType = "<ErrorType>"
+            val expectedPsiTypes = setOf("Outer.Inner", errorType)
+            myFixture.file.accept(object : PsiRecursiveElementVisitor() {
+                override fun visitElement(element: PsiElement) {
+                    // Mimic what [IconLineMarkerProvider#collectSlowLineMarkers] does.
+                    element.toUElementOfType<UCallExpression>()?.let {
+                        val expressionType = it.getExpressionType()?.canonicalText ?: errorType
+                        TestCase.assertTrue(
+                            expressionType,
+                            expressionType in expectedPsiTypes ||
+                                    // FE1.0 outputs Outer.no_name_in_PSI_hashcode.Inner
+                                    (expressionType.startsWith("Outer.") && expressionType.endsWith(".Inner"))
+                        )
+                    }
 
-                super.visitElement(element)
-            }
-        })
+                    super.visitElement(element)
+                }
+            })
+        }
     }
 
     fun checkExpressionTypeForCallToInternalOperator(myFixture: JavaCodeInsightTestFixture) {
@@ -1006,35 +1059,37 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
 
-        val binaryOperators = setOf("inc", "dec")
+            val binaryOperators = setOf("inc", "dec")
 
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.isConstructorCall()) return super.visitCallExpression(node)
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.isConstructorCall()) return super.visitCallExpression(node)
 
-                if (node.methodName in binaryOperators) {
-                    TestCase.assertEquals("OtherDependency", node.getExpressionType()?.canonicalText)
-                } else {
-                    TestCase.assertEquals("java.lang.Object", node.getExpressionType()?.canonicalText)
+                    if (node.methodName in binaryOperators) {
+                        TestCase.assertEquals("OtherDependency", node.getExpressionType()?.canonicalText)
+                    } else {
+                        TestCase.assertEquals("java.lang.Object", node.getExpressionType()?.canonicalText)
+                    }
+
+                    return super.visitCallExpression(node)
                 }
 
-                return super.visitCallExpression(node)
-            }
+                override fun visitPrefixExpression(node: UPrefixExpression): Boolean {
+                    TestCase.assertEquals("java.lang.Object", node.getExpressionType()?.canonicalText)
 
-            override fun visitPrefixExpression(node: UPrefixExpression): Boolean {
-                TestCase.assertEquals("java.lang.Object", node.getExpressionType()?.canonicalText)
+                    return super.visitPrefixExpression(node)
+                }
 
-                return super.visitPrefixExpression(node)
-            }
+                override fun visitPostfixExpression(node: UPostfixExpression): Boolean {
+                    TestCase.assertEquals("OtherDependency", node.getExpressionType()?.canonicalText)
 
-            override fun visitPostfixExpression(node: UPostfixExpression): Boolean {
-                TestCase.assertEquals("OtherDependency", node.getExpressionType()?.canonicalText)
-
-                return super.visitPostfixExpression(node)
-            }
-        })
+                    return super.visitPostfixExpression(node)
+                }
+            })
+        }
     }
 
     fun checkExpressionTypeForConstructorDelegationCall(myFixture: JavaCodeInsightTestFixture) {
@@ -1060,18 +1115,20 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        var count = 0
-        myFixture.file.toUElement()!!.accept(
-            object : AbstractUastVisitor() {
-                override fun visitCallExpression(node: UCallExpression): Boolean {
-                    val t = node.getExpressionType()
-                    TestCase.assertNull(node.sourcePsi?.text ?: "<no source PSI>", t)
-                    count++
-                    return super.visitCallExpression(node)
+        runReadAction {
+            var count = 0
+            myFixture.file.toUElement()!!.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitCallExpression(node: UCallExpression): Boolean {
+                        val t = node.getExpressionType()
+                        TestCase.assertNull(node.sourcePsi?.text ?: "<no source PSI>", t)
+                        count++
+                        return super.visitCallExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(5, count)
+            )
+            TestCase.assertEquals(5, count)
+        }
     }
 
     fun checkFlexibleFunctionalInterfaceType(myFixture: JavaCodeInsightTestFixture) {
@@ -1103,10 +1160,12 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val uLambdaExpression = uFile.findElementByTextFromPsi<ULambdaExpression>("{ dummy() }")
-            .orFail("cant convert to ULambdaExpression")
-        TestCase.assertEquals("test.pkg.ThrowingRunnable", uLambdaExpression.functionalInterfaceType?.canonicalText)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val uLambdaExpression = uFile.findElementByTextFromPsi<ULambdaExpression>("{ dummy() }")
+                .orFail("cant convert to ULambdaExpression")
+            TestCase.assertEquals("test.pkg.ThrowingRunnable", uLambdaExpression.functionalInterfaceType?.canonicalText)
+        }
     }
 
     fun checkInvokedLambdaBody(myFixture: JavaCodeInsightTestFixture) {
@@ -1132,44 +1191,46 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        var unusedLambda: ULambdaExpression? = null
-        var invokedLambda: ULambdaExpression? = null
-        uFile.accept(object : AbstractUastVisitor() {
-            private var containingUMethod: UMethod? = null
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var unusedLambda: ULambdaExpression? = null
+            var invokedLambda: ULambdaExpression? = null
+            uFile.accept(object : AbstractUastVisitor() {
+                private var containingUMethod: UMethod? = null
 
-            override fun visitMethod(node: UMethod): Boolean {
-                containingUMethod = node
-                return super.visitMethod(node)
-            }
-
-            override fun afterVisitMethod(node: UMethod) {
-                containingUMethod = null
-                super.afterVisitMethod(node)
-            }
-
-            override fun visitLambdaExpression(node: ULambdaExpression): Boolean {
-                if (containingUMethod?.name == "unusedLambda") {
-                    unusedLambda = node
+                override fun visitMethod(node: UMethod): Boolean {
+                    containingUMethod = node
+                    return super.visitMethod(node)
                 }
 
-                return super.visitLambdaExpression(node)
-            }
+                override fun afterVisitMethod(node: UMethod) {
+                    containingUMethod = null
+                    super.afterVisitMethod(node)
+                }
 
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.methodName != OperatorNameConventions.INVOKE.identifier) return super.visitCallExpression(node)
+                override fun visitLambdaExpression(node: ULambdaExpression): Boolean {
+                    if (containingUMethod?.name == "unusedLambda") {
+                        unusedLambda = node
+                    }
 
-                val receiver = node.receiver
-                TestCase.assertNotNull(receiver)
-                TestCase.assertTrue(receiver is ULambdaExpression)
-                invokedLambda = receiver as ULambdaExpression
+                    return super.visitLambdaExpression(node)
+                }
 
-                return super.visitCallExpression(node)
-            }
-        })
-        TestCase.assertNotNull(unusedLambda)
-        TestCase.assertNotNull(invokedLambda)
-        TestCase.assertEquals(unusedLambda!!.asRecursiveLogString(), invokedLambda!!.asRecursiveLogString())
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.methodName != OperatorNameConventions.INVOKE.identifier) return super.visitCallExpression(node)
+
+                    val receiver = node.receiver
+                    TestCase.assertNotNull(receiver)
+                    TestCase.assertTrue(receiver is ULambdaExpression)
+                    invokedLambda = receiver as ULambdaExpression
+
+                    return super.visitCallExpression(node)
+                }
+            })
+            TestCase.assertNotNull(unusedLambda)
+            TestCase.assertNotNull(invokedLambda)
+            TestCase.assertEquals(unusedLambda!!.asRecursiveLogString(), invokedLambda!!.asRecursiveLogString())
+        }
     }
 
     fun checkInvokedLambdaViaFunctionCall(myFixture: JavaCodeInsightTestFixture) {
@@ -1182,30 +1243,32 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val f = myFixture.file.findUElementByTextFromPsi<UCallExpression>("f()()")
-            .orFail("cant convert to UCallExpression")
-        var txt = f.sourcePsi?.text
-        var rcv = f.receiver
-        TestCase.assertNotNull(txt, rcv)
-        TestCase.assertTrue(txt, rcv is UCallExpression)
-        TestCase.assertEquals(txt, "f()", rcv?.sourcePsi?.text)
-        TestCase.assertEquals(
-           txt,
-           "kotlin.jvm.functions.Function0<? extends kotlin.Unit>",
-           rcv?.getExpressionType()?.canonicalText
-        )
-        val p = myFixture.file.findUElementByTextFromPsi<UCallExpression>("p()")
-            .orFail("cant convert to UCallExpression")
-        txt = p.sourcePsi?.text
-        rcv = p.receiver
-        TestCase.assertNotNull(txt, rcv)
-        TestCase.assertTrue(txt, rcv is UReferenceExpression)
-        TestCase.assertEquals(txt, "p", rcv?.sourcePsi?.text)
-        TestCase.assertEquals(
-            txt,
-            "kotlin.jvm.functions.Function0<kotlin.Unit>",
-            (rcv?.tryResolve() as? PsiVariable)?.type?.canonicalText
-        )
+        runReadAction {
+            val f = myFixture.file.findUElementByTextFromPsi<UCallExpression>("f()()")
+                .orFail("cant convert to UCallExpression")
+            var txt = f.sourcePsi?.text
+            var rcv = f.receiver
+            TestCase.assertNotNull(txt, rcv)
+            TestCase.assertTrue(txt, rcv is UCallExpression)
+            TestCase.assertEquals(txt, "f()", rcv?.sourcePsi?.text)
+            TestCase.assertEquals(
+               txt,
+               "kotlin.jvm.functions.Function0<? extends kotlin.Unit>",
+               rcv?.getExpressionType()?.canonicalText
+            )
+            val p = myFixture.file.findUElementByTextFromPsi<UCallExpression>("p()")
+                .orFail("cant convert to UCallExpression")
+            txt = p.sourcePsi?.text
+            rcv = p.receiver
+            TestCase.assertNotNull(txt, rcv)
+            TestCase.assertTrue(txt, rcv is UReferenceExpression)
+            TestCase.assertEquals(txt, "p", rcv?.sourcePsi?.text)
+            TestCase.assertEquals(
+                txt,
+                "kotlin.jvm.functions.Function0<kotlin.Unit>",
+                (rcv?.tryResolve() as? PsiVariable)?.type?.canonicalText
+            )
+        }
     }
 
     fun checkImplicitReceiver(myFixture: JavaCodeInsightTestFixture) {
@@ -1239,50 +1302,52 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val names = listOf("overall", "foo", "bar", "baz")
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.methodName !in names)
+        runReadAction {
+            val names = listOf("overall", "foo", "bar", "baz")
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.methodName !in names)
+                        return super.visitCallExpression(node)
+
+                    val rcvType = node.receiverType
+                    TestCase.assertEquals(
+                        node.sourcePsi?.text,
+                        when (node.methodName) {
+                            "overall" -> "BiggerIntent"
+                            "baz" -> "Test"
+                            else -> "MyIntent"
+                        },
+                        rcvType?.canonicalText
+                    )
+
+                    val rcv = node.receiver
+                    TestCase.assertNotNull(node.sourcePsi?.text, rcv)
+
+                    TestCase.assertEquals(
+                        node.sourcePsi?.text,
+                        rcvType?.canonicalText,
+                        rcv?.getExpressionType()?.canonicalText
+                    )
+
+                    val resolvedRcv = (rcv as? UResolvable)?.resolve()
+                    TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
+                    TestCase.assertTrue(
+                        node.sourcePsi?.text,
+                        if (node.methodName == "baz") {
+                            resolvedRcv is PsiClass
+                        } else {
+                            resolvedRcv is PsiParameter
+                        }
+                    )
+
+                    count++
                     return super.visitCallExpression(node)
-
-                val rcvType = node.receiverType
-                TestCase.assertEquals(
-                    node.sourcePsi?.text,
-                    when (node.methodName) {
-                        "overall" -> "BiggerIntent"
-                        "baz" -> "Test"
-                        else -> "MyIntent"
-                    },
-                    rcvType?.canonicalText
-                )
-
-                val rcv = node.receiver
-                TestCase.assertNotNull(node.sourcePsi?.text, rcv)
-
-                TestCase.assertEquals(
-                    node.sourcePsi?.text,
-                    rcvType?.canonicalText,
-                    rcv?.getExpressionType()?.canonicalText
-                )
-
-                val resolvedRcv = (rcv as? UResolvable)?.resolve()
-                TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
-                TestCase.assertTrue(
-                    node.sourcePsi?.text,
-                    if (node.methodName == "baz") {
-                        resolvedRcv is PsiClass
-                    } else {
-                        resolvedRcv is PsiParameter
-                    }
-                )
-
-                count++
-                return super.visitCallExpression(node)
-            }
-        })
-        TestCase.assertEquals(6, count)
+                }
+            })
+            TestCase.assertEquals(6, count)
+        }
     }
 
     fun checkImplicitReceiver_extensionFunction(myFixture: JavaCodeInsightTestFixture) {
@@ -1297,24 +1362,26 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.methodName != "foo") {
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.methodName != "foo") {
+                        return super.visitCallExpression(node)
+                    }
+                    val rcv = node.receiver
+                    TestCase.assertNotNull(node.sourcePsi?.text, rcv)
+                    val resolvedRcv = (rcv as? UResolvable)?.resolve()
+                    TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
+                    TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
+
+                    count++
                     return super.visitCallExpression(node)
                 }
-                val rcv = node.receiver
-                TestCase.assertNotNull(node.sourcePsi?.text, rcv)
-                val resolvedRcv = (rcv as? UResolvable)?.resolve()
-                TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
-                TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
-
-                count++
-                return super.visitCallExpression(node)
-            }
-        })
-        TestCase.assertEquals(1, count)
+            })
+            TestCase.assertEquals(1, count)
+        }
     }
 
     fun checkImplicitReceiver_insideInterface(myFixture: JavaCodeInsightTestFixture) {
@@ -1331,24 +1398,26 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.methodName != "foo") {
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.methodName != "foo") {
+                        return super.visitCallExpression(node)
+                    }
+                    val rcv = node.receiver
+                    TestCase.assertNotNull(node.sourcePsi?.text, rcv)
+                    val resolvedRcv = (rcv as? UResolvable)?.resolve()
+                    TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
+                    TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
+
+                    count++
                     return super.visitCallExpression(node)
                 }
-                val rcv = node.receiver
-                TestCase.assertNotNull(node.sourcePsi?.text, rcv)
-                val resolvedRcv = (rcv as? UResolvable)?.resolve()
-                TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
-                TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
-
-                count++
-                return super.visitCallExpression(node)
-            }
-        })
-        TestCase.assertEquals(1, count)
+            })
+            TestCase.assertEquals(1, count)
+        }
     }
 
     fun checkImplicitReceiver_interfaceHierarchy(myFixture: JavaCodeInsightTestFixture) {
@@ -1369,24 +1438,26 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.methodName != "aaa") {
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.methodName != "aaa") {
+                        return super.visitCallExpression(node)
+                    }
+                    val rcv = node.receiver
+                    TestCase.assertNotNull(node.sourcePsi?.text, rcv)
+                    val resolvedRcv = (rcv as? UResolvable)?.resolve()
+                    TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
+                    TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
+
+                    count++
                     return super.visitCallExpression(node)
                 }
-                val rcv = node.receiver
-                TestCase.assertNotNull(node.sourcePsi?.text, rcv)
-                val resolvedRcv = (rcv as? UResolvable)?.resolve()
-                TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
-                TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
-
-                count++
-                return super.visitCallExpression(node)
-            }
-        })
-        TestCase.assertEquals(1, count)
+            })
+            TestCase.assertEquals(1, count)
+        }
     }
 
     fun checkImplicitReceiver_interfaceHierarchy_smartcast(myFixture: JavaCodeInsightTestFixture) {
@@ -1411,41 +1482,43 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        uFile.accept(object : AbstractUastVisitor() {
-            val lambdas: MutableList<ULambdaExpression> = mutableListOf()
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            uFile.accept(object : AbstractUastVisitor() {
+                val lambdas: MutableList<ULambdaExpression> = mutableListOf()
 
-            override fun visitLambdaExpression(node: ULambdaExpression): Boolean {
-                lambdas.add(node)
-                return super.visitLambdaExpression(node)
-            }
+                override fun visitLambdaExpression(node: ULambdaExpression): Boolean {
+                    lambdas.add(node)
+                    return super.visitLambdaExpression(node)
+                }
 
-            override fun afterVisitLambdaExpression(node: ULambdaExpression) {
-                lambdas.remove(node)
-                super.afterVisitLambdaExpression(node)
-            }
+                override fun afterVisitLambdaExpression(node: ULambdaExpression) {
+                    lambdas.remove(node)
+                    super.afterVisitLambdaExpression(node)
+                }
 
-            override fun visitCallExpression(node: UCallExpression): Boolean {
-                if (node.methodName != "bbb") {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (node.methodName != "bbb") {
+                        return super.visitCallExpression(node)
+                    }
+                    val rcv = node.receiver
+                    TestCase.assertNotNull(node.sourcePsi?.text, rcv)
+                    val resolvedRcv = (rcv as? UResolvable)?.resolve()
+                    TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
+                    TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
+                    // Not outer, inner; hence pick the last one in the stack.
+                    val lambda = lambdas.lastOrNull()
+                    TestCase.assertNotNull(lambda)
+                    // TODO: KTIJ-32596
+                    // TestCase.assertEquals(node.sourcePsi?.text, lambda!!.parameters.firstOrNull()?.javaPsi, resolvedRcv)
+
+                    count++
                     return super.visitCallExpression(node)
                 }
-                val rcv = node.receiver
-                TestCase.assertNotNull(node.sourcePsi?.text, rcv)
-                val resolvedRcv = (rcv as? UResolvable)?.resolve()
-                TestCase.assertNotNull(node.sourcePsi?.text, resolvedRcv)
-                TestCase.assertTrue(node.sourcePsi?.text, resolvedRcv is PsiParameter)
-                // Not outer, inner; hence pick the last one in the stack.
-                val lambda = lambdas.lastOrNull()
-                TestCase.assertNotNull(lambda)
-                // TODO: KTIJ-32596
-                // TestCase.assertEquals(node.sourcePsi?.text, lambda!!.parameters.firstOrNull()?.javaPsi, resolvedRcv)
-
-                count++
-                return super.visitCallExpression(node)
-            }
-        })
-        TestCase.assertEquals(1, count)
+            })
+            TestCase.assertEquals(1, count)
+        }
     }
 
     fun checkLambdaImplicitParameters(myFixture: JavaCodeInsightTestFixture) {
@@ -1491,53 +1564,55 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        uFile.accept(object : AbstractUastVisitor() {
-            override fun visitLambdaExpression(node: ULambdaExpression): Boolean {
-                val parameters = node.parameters
-                val methodName = (node.uastParent as? UCallExpression)?.methodName
-                TestCase.assertNotNull(methodName)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            uFile.accept(object : AbstractUastVisitor() {
+                override fun visitLambdaExpression(node: ULambdaExpression): Boolean {
+                    val parameters = node.parameters
+                    val methodName = (node.uastParent as? UCallExpression)?.methodName
+                    TestCase.assertNotNull(methodName)
 
-                when (methodName!!) {
-                    "fun0Consumer" -> {
-                        TestCase.assertTrue(parameters.isEmpty())
+                    when (methodName!!) {
+                        "fun0Consumer" -> {
+                            TestCase.assertTrue(parameters.isEmpty())
+                        }
+                        "fun1Consumer" -> {
+                            TestCase.assertEquals(1, parameters.size)
+                            val it = parameters.single()
+                            TestCase.assertEquals("it", it.name)
+                            TestCase.assertEquals("int", it.type.canonicalText)
+                        }
+                        "fun1ExtConsumer" -> {
+                            TestCase.assertEquals(1, parameters.size)
+                            val it = parameters.single()
+                            TestCase.assertEquals("<this>", it.name)
+                            TestCase.assertEquals("int", it.type.canonicalText)
+                        }
+                        "fun2Consumer" -> {
+                            TestCase.assertEquals(2, parameters.size)
+                            val p1 = parameters[0]
+                            TestCase.assertEquals("p1", p1.name)
+                            TestCase.assertEquals("int", p1.type.canonicalText)
+                            val p2 = parameters[1]
+                            TestCase.assertEquals("p2", p2.name)
+                            TestCase.assertEquals("java.lang.String", p2.type.canonicalText)
+                        }
+                        "fun2ExtConsumer" -> {
+                            TestCase.assertEquals(2, parameters.size)
+                            val p1 = parameters[0]
+                            TestCase.assertEquals("<this>", p1.name)
+                            TestCase.assertEquals("int", p1.type.canonicalText)
+                            val p2 = parameters[1]
+                            TestCase.assertEquals("it", p2.name)
+                            TestCase.assertEquals("java.lang.String", p2.type.canonicalText)
+                        }
+                        else -> TestCase.assertFalse("Unexpected $methodName", true)
                     }
-                    "fun1Consumer" -> {
-                        TestCase.assertEquals(1, parameters.size)
-                        val it = parameters.single()
-                        TestCase.assertEquals("it", it.name)
-                        TestCase.assertEquals("int", it.type.canonicalText)
-                    }
-                    "fun1ExtConsumer" -> {
-                        TestCase.assertEquals(1, parameters.size)
-                        val it = parameters.single()
-                        TestCase.assertEquals("<this>", it.name)
-                        TestCase.assertEquals("int", it.type.canonicalText)
-                    }
-                    "fun2Consumer" -> {
-                        TestCase.assertEquals(2, parameters.size)
-                        val p1 = parameters[0]
-                        TestCase.assertEquals("p1", p1.name)
-                        TestCase.assertEquals("int", p1.type.canonicalText)
-                        val p2 = parameters[1]
-                        TestCase.assertEquals("p2", p2.name)
-                        TestCase.assertEquals("java.lang.String", p2.type.canonicalText)
-                    }
-                    "fun2ExtConsumer" -> {
-                        TestCase.assertEquals(2, parameters.size)
-                        val p1 = parameters[0]
-                        TestCase.assertEquals("<this>", p1.name)
-                        TestCase.assertEquals("int", p1.type.canonicalText)
-                        val p2 = parameters[1]
-                        TestCase.assertEquals("it", p2.name)
-                        TestCase.assertEquals("java.lang.String", p2.type.canonicalText)
-                    }
-                    else -> TestCase.assertFalse("Unexpected $methodName", true)
+
+                    return super.visitLambdaExpression(node)
                 }
-
-                return super.visitLambdaExpression(node)
-            }
-        })
+            })
+        }
     }
 
     fun checkLambdaBodyAsParentOfDestructuringDeclaration(myFixture: JavaCodeInsightTestFixture) {
@@ -1551,15 +1626,17 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val destructuringDeclaration =
-            myFixture.file.findElementAt(myFixture.caretOffset)
-                ?.getParentOfType<KtDestructuringDeclaration>(strict = true)
-                .orFail("Cannot find KtDestructuringDeclaration")
+        runReadAction {
+            val destructuringDeclaration =
+                myFixture.file.findElementAt(myFixture.caretOffset)
+                    ?.getParentOfType<KtDestructuringDeclaration>(strict = true)
+                    .orFail("Cannot find KtDestructuringDeclaration")
 
-        val uDestructuringDeclaration =
-            destructuringDeclaration.toUElement().orFail("Cannot convert to KotlinUDestructuringDeclarationExpression")
+            val uDestructuringDeclaration =
+                destructuringDeclaration.toUElement().orFail("Cannot convert to KotlinUDestructuringDeclarationExpression")
 
-        TestCase.assertNotNull(uDestructuringDeclaration.uastParent)
+            TestCase.assertNotNull(uDestructuringDeclaration.uastParent)
+        }
     }
 
     fun checkUnclosedLazyValueBody(myFixture: JavaCodeInsightTestFixture) {
@@ -1574,14 +1651,16 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val functionDeclaration =
-            myFixture.file.findElementAt(myFixture.caretOffset)
-                ?.getParentOfType<KtNamedFunction>(strict = false)
-                .orFail("Cannot find KtNamedFunction")
+        runReadAction {
+            val functionDeclaration =
+                myFixture.file.findElementAt(myFixture.caretOffset)
+                    ?.getParentOfType<KtNamedFunction>(strict = false)
+                    .orFail("Cannot find KtNamedFunction")
 
-        val uFunctionDeclaration = functionDeclaration.toUElement().orFail("Cannot convert to UElement")
+            val uFunctionDeclaration = functionDeclaration.toUElement().orFail("Cannot convert to UElement")
 
-        TestCase.assertNotNull(uFunctionDeclaration.uastParent)
+            TestCase.assertNotNull(uFunctionDeclaration.uastParent)
+        }
     }
 
     fun checkIdentifierOfNullableExtensionReceiver(myFixture: JavaCodeInsightTestFixture) {
@@ -1602,12 +1681,14 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val withOrder = uFile.findElementByTextFromPsi<UMethod>("withOrder", strict = false)
-            .orFail("can't convert extension function: withOrder")
-        val extensionReceiver = withOrder.uastParameters.first()
-        val identifier = extensionReceiver.uastAnchor as? UIdentifier
-        TestCase.assertNotNull(identifier)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val withOrder = uFile.findElementByTextFromPsi<UMethod>("withOrder", strict = false)
+                .orFail("can't convert extension function: withOrder")
+            val extensionReceiver = withOrder.uastParameters.first()
+            val identifier = extensionReceiver.uastAnchor as? UIdentifier
+            TestCase.assertNotNull(identifier)
+        }
     }
 
     fun checkReceiverTypeOfExtensionFunction(myFixture: JavaCodeInsightTestFixture) {
@@ -1623,9 +1704,11 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
-            .orFail("cant convert to UCallExpression")
-        TestCase.assertEquals("Foo", uCallExpression.receiverType?.canonicalText)
+        runReadAction {
+            val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
+                .orFail("cant convert to UCallExpression")
+            TestCase.assertEquals("Foo", uCallExpression.receiverType?.canonicalText)
+        }
     }
 
     fun checkReceiverTypeOfExtensionFunction_superType(myFixture: JavaCodeInsightTestFixture) {
@@ -1642,9 +1725,11 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
-            .orFail("cant convert to UCallExpression")
-        TestCase.assertEquals("Bar", uCallExpression.receiverType?.canonicalText)
+        runReadAction {
+            val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
+                .orFail("cant convert to UCallExpression")
+            TestCase.assertEquals("Bar", uCallExpression.receiverType?.canonicalText)
+        }
     }
 
     fun checkSourcePsiOfLazyPropertyAccessor(myFixture: JavaCodeInsightTestFixture) {
@@ -1660,18 +1745,20 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitMethod(node: UMethod): Boolean {
-                    if (node.isConstructor) {
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitMethod(node: UMethod): Boolean {
+                        if (node.isConstructor) {
+                            return super.visitMethod(node)
+                        }
+                        TestCase.assertTrue(node.sourcePsi?.text, node.sourcePsi is KtPropertyAccessor)
                         return super.visitMethod(node)
                     }
-                    TestCase.assertTrue(node.sourcePsi?.text, node.sourcePsi is KtPropertyAccessor)
-                    return super.visitMethod(node)
                 }
-            }
-        )
+            )
+        }
     }
 
     fun checkTextRangeOfLocalVariable(myFixture: JavaCodeInsightTestFixture) {
@@ -1689,22 +1776,24 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val nameReferenceExpression = myFixture.file.findElementAt(myFixture.caretOffset)
-            ?.getParentOfType<KtNameReferenceExpression>(strict = true)
-            .orFail("Cannot find KtNameReferenceExpression")
+        runReadAction {
+            val nameReferenceExpression = myFixture.file.findElementAt(myFixture.caretOffset)
+                ?.getParentOfType<KtNameReferenceExpression>(strict = true)
+                .orFail("Cannot find KtNameReferenceExpression")
 
-        val uNameReferenceExpression = nameReferenceExpression.toUElementOfType<USimpleNameReferenceExpression>()
-            .orFail("Cannot convert to KotlinUSimpleReferenceExpression")
+            val uNameReferenceExpression = nameReferenceExpression.toUElementOfType<USimpleNameReferenceExpression>()
+                .orFail("Cannot convert to KotlinUSimpleReferenceExpression")
 
-        val localPsiVariable = uNameReferenceExpression.resolve()
-            .orFail("Cannot find the local variable")
+            val localPsiVariable = uNameReferenceExpression.resolve()
+                .orFail("Cannot find the local variable")
 
-        // val bar = ...
-        TestCase.assertNotNull(localPsiVariable.textRange)
-        // boo(p = bar)
-        TestCase.assertNotNull(uNameReferenceExpression.textRange)
+            // val bar = ...
+            TestCase.assertNotNull(localPsiVariable.textRange)
+            // boo(p = bar)
+            TestCase.assertNotNull(uNameReferenceExpression.textRange)
 
-        TestCase.assertNotSame(localPsiVariable.textRange, uNameReferenceExpression.textRange)
+            TestCase.assertNotSame(localPsiVariable.textRange, uNameReferenceExpression.textRange)
+        }
     }
 
     fun checkNameReferenceVisitInConstructorCall(myFixture: JavaCodeInsightTestFixture) {
@@ -1716,34 +1805,36 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                var inConstructorCall: Boolean = false
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    var inConstructorCall: Boolean = false
 
-                override fun visitCallExpression(node: UCallExpression): Boolean {
-                    if (node.isConstructorCall()) {
-                        inConstructorCall = true
+                    override fun visitCallExpression(node: UCallExpression): Boolean {
+                        if (node.isConstructorCall()) {
+                            inConstructorCall = true
+                        }
+                        return super.visitCallExpression(node)
                     }
-                    return super.visitCallExpression(node)
-                }
 
-                override fun afterVisitCallExpression(node: UCallExpression) {
-                    inConstructorCall = false
-                    super.afterVisitCallExpression(node)
-                }
-
-                override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression): Boolean {
-                    if (inConstructorCall) {
-                        count++
-                        TestCase.assertEquals("Foo", node.resolvedName)
+                    override fun afterVisitCallExpression(node: UCallExpression) {
+                        inConstructorCall = false
+                        super.afterVisitCallExpression(node)
                     }
-                    return super.visitSimpleNameReferenceExpression(node)
+
+                    override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression): Boolean {
+                        if (inConstructorCall) {
+                            count++
+                            TestCase.assertEquals("Foo", node.resolvedName)
+                        }
+                        return super.visitSimpleNameReferenceExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(1, count)
+            )
+            TestCase.assertEquals(1, count)
+        }
     }
 
     fun checkNoArgConstructorSourcePsi(myFixture: JavaCodeInsightTestFixture) {
@@ -1810,43 +1901,45 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        val expectedMultipleConstructors = listOf(
-            "MultipleVisibleConstructors",
-            "MultipleVisibleConstructorsBothSecondary",
-            "MultipleVisibleConstructorsNotFromSuperclass",
-            "MultipleVisibleConstructorsFromSuperclass",
-            "ConstructorWithAllDefaultArgsAndSecondaryConstructor",
-            "ConstructorWithSomeDefaultArgsAndSecondaryConstructor",
-        )
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitClass(node: UClass): Boolean {
-                    val count = node.getNonPrivateConstructorCount()
-                    if (node.name in expectedMultipleConstructors) {
-                        TestCase.assertTrue("${node.name}: $count", count > 1)
-                    } else {
-                        TestCase.assertEquals("${node.name}: $count", 1, count)
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            val expectedMultipleConstructors = listOf(
+                "MultipleVisibleConstructors",
+                "MultipleVisibleConstructorsBothSecondary",
+                "MultipleVisibleConstructorsNotFromSuperclass",
+                "MultipleVisibleConstructorsFromSuperclass",
+                "ConstructorWithAllDefaultArgsAndSecondaryConstructor",
+                "ConstructorWithSomeDefaultArgsAndSecondaryConstructor",
+            )
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitClass(node: UClass): Boolean {
+                        val count = node.getNonPrivateConstructorCount()
+                        if (node.name in expectedMultipleConstructors) {
+                            TestCase.assertTrue("${node.name}: $count", count > 1)
+                        } else {
+                            TestCase.assertEquals("${node.name}: $count", 1, count)
+                        }
+                        return super.visitClass(node)
                     }
-                    return super.visitClass(node)
-                }
 
-                private fun UClass.getNonPrivateConstructorCount(): Int {
-                    val declaredSourceConstructors =
-                        this.methods
-                            .filter { it.isConstructor && it.sourcePsi != null }
-                            .distinctBy { System.identityHashCode(it.sourcePsi) }
-                    return declaredSourceConstructors.count {
-                        it.visibility != UastVisibility.PRIVATE && !hasInternalModifier(it)
+                    private fun UClass.getNonPrivateConstructorCount(): Int {
+                        val declaredSourceConstructors =
+                            this.methods
+                                .filter { it.isConstructor && it.sourcePsi != null }
+                                .distinctBy { System.identityHashCode(it.sourcePsi) }
+                        return declaredSourceConstructors.count {
+                            it.visibility != UastVisibility.PRIVATE && !hasInternalModifier(it)
+                        }
+                    }
+
+                    private fun hasInternalModifier(owner: PsiModifierListOwner): Boolean {
+                        val sourcePsi = if (owner is UElement) owner.sourcePsi else owner.unwrapped
+                        return sourcePsi is KtModifierListOwner && sourcePsi.hasModifier(KtTokens.INTERNAL_KEYWORD)
                     }
                 }
-
-                private fun hasInternalModifier(owner: PsiModifierListOwner): Boolean {
-                    val sourcePsi = if (owner is UElement) owner.sourcePsi else owner.unwrapped
-                    return sourcePsi is KtModifierListOwner && sourcePsi.hasModifier(KtTokens.INTERNAL_KEYWORD)
-                }
-            }
-        )
+            )
+        }
     }
 
     fun checkDataClassCopy(myFixture: JavaCodeInsightTestFixture) {
@@ -1858,13 +1951,15 @@ interface UastApiFixtureTestBase {
                 )
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        val foo = uFile.classes.single()
-        val copy = foo.methods.find { it.name == "copy" }
-        TestCase.assertNotNull(copy)
-        TestCase.assertFalse(copy!!.isConstructor)
-        TestCase.assertTrue(copy !is KotlinConstructorUMethod)
-        TestCase.assertEquals(1, foo.methods.count { it.isConstructor })
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            val foo = uFile.classes.single()
+            val copy = foo.methods.find { it.name == "copy" }
+            TestCase.assertNotNull(copy)
+            TestCase.assertFalse(copy!!.isConstructor)
+            TestCase.assertTrue(copy !is KotlinConstructorUMethod)
+            TestCase.assertEquals(1, foo.methods.count { it.isConstructor })
+        }
     }
 
     fun checkNullLiteral(myFixture: JavaCodeInsightTestFixture) {
@@ -1875,19 +1970,21 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        var count = 0
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitLiteralExpression(node: ULiteralExpression): Boolean {
-                    TestCase.assertTrue(node.isNull)
-                    TestCase.assertEquals("null", node.getExpressionType()?.canonicalText)
-                    count++
-                    return super.visitLiteralExpression(node)
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            var count = 0
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitLiteralExpression(node: ULiteralExpression): Boolean {
+                        TestCase.assertTrue(node.isNull)
+                        TestCase.assertEquals("null", node.getExpressionType()?.canonicalText)
+                        count++
+                        return super.visitLiteralExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(1, count)
+            )
+            TestCase.assertEquals(1, count)
+        }
     }
 
     fun checkStringConcatInAnnotationValue(myFixture: JavaCodeInsightTestFixture) {
@@ -1916,16 +2013,18 @@ interface UastApiFixtureTestBase {
                 fun t<caret>est() {}
             """.trimIndent()
         )
-        val uMethod = myFixture.file.findElementAt(myFixture.caretOffset).toUElement()?.getParentOfType<UMethod>()
-            .orFail("cant convert to UMethod")
-        TestCase.assertNotNull(uMethod)
-        val anno = uMethod.annotations.single()
-        val attributeValue = anno.findAttributeValue("password")
-        TestCase.assertNotNull(attributeValue)
-        val initializer = (attributeValue as PsiArrayInitializerMemberValue).initializers.single()
-        val uExpression = initializer.toUElementOfType<UExpression>()
-        val uEval = uExpression?.evaluate()
-        TestCase.assertEquals("nananananana, batman", uEval)
+        runReadAction {
+            val uMethod = myFixture.file.findElementAt(myFixture.caretOffset).toUElement()?.getParentOfType<UMethod>()
+                .orFail("cant convert to UMethod")
+            TestCase.assertNotNull(uMethod)
+            val anno = uMethod.annotations.single()
+            val attributeValue = anno.findAttributeValue("password")
+            TestCase.assertNotNull(attributeValue)
+            val initializer = (attributeValue as PsiArrayInitializerMemberValue).initializers.single()
+            val uExpression = initializer.toUElementOfType<UExpression>()
+            val uEval = uExpression?.evaluate()
+            TestCase.assertEquals("nananananana, batman", uEval)
+        }
     }
 
     fun checkLocalPropertyInitializerEvaluation_String(myFixture: JavaCodeInsightTestFixture) {
@@ -1948,27 +2047,29 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        val names = listOf("foo", "bar", "na", "batman")
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression): Boolean {
-                    val eval = node.evaluate()
-                    TestCase.assertTrue(eval?.toString() ?: "<null>", eval in names)
-                    return super.visitSimpleNameReferenceExpression(node)
-                }
-
-                override fun visitReturnExpression(node: UReturnExpression): Boolean {
-                    val eval = node.returnExpression?.evaluate()
-                    if ((node.jumpTarget as? UMethod)?.name == "poly") {
-                        TestCase.assertEquals(eval?.toString() ?: "<null>", "nananananananana, batman", eval)
-                    } else {
-                        TestCase.assertEquals(eval?.toString() ?: "<null>", "foobar", eval)
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            val names = listOf("foo", "bar", "na", "batman")
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression): Boolean {
+                        val eval = node.evaluate()
+                        TestCase.assertTrue(eval?.toString() ?: "<null>", eval in names)
+                        return super.visitSimpleNameReferenceExpression(node)
                     }
-                    return super.visitReturnExpression(node)
+
+                    override fun visitReturnExpression(node: UReturnExpression): Boolean {
+                        val eval = node.returnExpression?.evaluate()
+                        if ((node.jumpTarget as? UMethod)?.name == "poly") {
+                            TestCase.assertEquals(eval?.toString() ?: "<null>", "nananananananana, batman", eval)
+                        } else {
+                            TestCase.assertEquals(eval?.toString() ?: "<null>", "foobar", eval)
+                        }
+                        return super.visitReturnExpression(node)
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     fun checkLocalPropertyInitializerEvaluation_Numeric(myFixture: JavaCodeInsightTestFixture) {
@@ -1990,16 +2091,18 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitBinaryExpression(node: UBinaryExpression): Boolean {
-                    val eval = node.evaluate()
-                    TestCase.assertEquals(node.sourcePsi?.text, 42, eval)
-                    return super.visitBinaryExpression(node)
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitBinaryExpression(node: UBinaryExpression): Boolean {
+                        val eval = node.evaluate()
+                        TestCase.assertEquals(node.sourcePsi?.text, 42, eval)
+                        return super.visitBinaryExpression(node)
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     fun checkEnumAsAnnotationAttributeValueEvaluation(myFixture: JavaCodeInsightTestFixture) {
@@ -2044,31 +2147,33 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitClass(node: UClass): Boolean {
-                    if (node.name?.startsWith("LiteralEnumValueFrom") != true)
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitClass(node: UClass): Boolean {
+                        if (node.name?.startsWith("LiteralEnumValueFrom") != true)
+                            return super.visitClass(node)
+
+                        val anno = node.findAnnotation("JavaAnnotation") ?: node.findAnnotation("KotlinAnnotation")
+                        TestCase.assertNotNull(anno)
+                        val enumValue = anno!!.findAttributeValue("enumValue")
+                        TestCase.assertNotNull(enumValue)
+                        val eval = enumValue!!.evaluate()
+                        TestCase.assertNotNull(eval)
+                        if (eval is Pair<*, *>) {
+                            // K1
+                            TestCase.assertEquals("EXPECTED_VALUE", eval.second.toString())
+                        } else {
+                            // K2
+                            TestCase.assertEquals("EXPECTED_VALUE", (eval as PsiEnumConstant).name)
+                        }
+
                         return super.visitClass(node)
-
-                    val anno = node.findAnnotation("JavaAnnotation") ?: node.findAnnotation("KotlinAnnotation")
-                    TestCase.assertNotNull(anno)
-                    val enumValue = anno!!.findAttributeValue("enumValue")
-                    TestCase.assertNotNull(enumValue)
-                    val eval = enumValue!!.evaluate()
-                    TestCase.assertNotNull(eval)
-                    if (eval is Pair<*, *>) {
-                        // K1
-                        TestCase.assertEquals("EXPECTED_VALUE", eval.second.toString())
-                    } else {
-                        // K2
-                        TestCase.assertEquals("EXPECTED_VALUE", (eval as PsiEnumConstant).name)
                     }
-
-                    return super.visitClass(node)
                 }
-            }
-        )
+            )
+        }
     }
 
     fun checkJavaConstantEvaluation(myFixture: JavaCodeInsightTestFixture) {
@@ -2095,20 +2200,22 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitCallExpression(node: UCallExpression): Boolean {
-                    val arg = node.valueArguments.getOrNull(0) ?: return super.visitCallExpression(node)
-                    val r = (arg as? USimpleNameReferenceExpression)?.resolve()
-                        ?: (arg as? UQualifiedReferenceExpression)?.resolve()
-                    TestCase.assertTrue(node.sourcePsi?.text, r is PsiField)
-                    val e = arg.evaluate()
-                    TestCase.assertEquals(node.sourcePsi?.text, "clipboard", e)
-                    return super.visitCallExpression(node)
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitCallExpression(node: UCallExpression): Boolean {
+                        val arg = node.valueArguments.getOrNull(0) ?: return super.visitCallExpression(node)
+                        val r = (arg as? USimpleNameReferenceExpression)?.resolve()
+                            ?: (arg as? UQualifiedReferenceExpression)?.resolve()
+                        TestCase.assertTrue(node.sourcePsi?.text, r is PsiField)
+                        val e = arg.evaluate()
+                        TestCase.assertEquals(node.sourcePsi?.text, "clipboard", e)
+                        return super.visitCallExpression(node)
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     fun checkAnnotationOnMemberWithValueClassInSignature(myFixture: JavaCodeInsightTestFixture) {
@@ -2128,40 +2235,42 @@ interface UastApiFixtureTestBase {
                 }
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitMethod(node: UMethod): Boolean {
-                    if (node.name != "test")
+        runReadAction {
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitMethod(node: UMethod): Boolean {
+                        if (node.name != "test")
+                            return super.visitMethod(node)
+
+                        val uAnno = node.uAnnotations.find { it.qualifiedName == "MySuppress" }
+                        TestCase.assertNotNull(uAnno)
+                        TestCase.assertEquals("MySuppress", uAnno!!.qualifiedName)
+
+                        val uAttr = uAnno.findAttributeValue("message")
+                        TestCase.assertEquals("Somehow", uAttr?.evaluate())
+                        val jAttr = uAnno.javaPsi!!.findAttributeValue("message")
+                        TestCase.assertEquals("Somehow", (jAttr as? PsiLiteral)?.value)
+
+                        val psiAnno = node.getAnnotation("MySuppress")
+                        TestCase.assertNotNull(psiAnno)
+                        TestCase.assertEquals("MySuppress", psiAnno!!.qualifiedName)
+                        TestCase.assertEquals(psiAnno.qualifiedName, uAnno.javaPsi?.qualifiedName)
+
+                        val pAttr = psiAnno.findAttributeValue("message")
+                        TestCase.assertEquals("Somehow", (pAttr as? PsiLiteral)?.value)
+
+                        val javaPsiAnno = node.javaPsi.getAnnotation("MySuppress")
+                        TestCase.assertNotNull(javaPsiAnno)
+                        TestCase.assertEquals("MySuppress", javaPsiAnno!!.qualifiedName)
+
+                        TestCase.assertEquals(psiAnno, javaPsiAnno)
+
                         return super.visitMethod(node)
-
-                    val uAnno = node.uAnnotations.find { it.qualifiedName == "MySuppress" }
-                    TestCase.assertNotNull(uAnno)
-                    TestCase.assertEquals("MySuppress", uAnno!!.qualifiedName)
-
-                    val uAttr = uAnno.findAttributeValue("message")
-                    TestCase.assertEquals("Somehow", uAttr?.evaluate())
-                    val jAttr = uAnno.javaPsi!!.findAttributeValue("message")
-                    TestCase.assertEquals("Somehow", (jAttr as? PsiLiteral)?.value)
-
-                    val psiAnno = node.getAnnotation("MySuppress")
-                    TestCase.assertNotNull(psiAnno)
-                    TestCase.assertEquals("MySuppress", psiAnno!!.qualifiedName)
-                    TestCase.assertEquals(psiAnno.qualifiedName, uAnno.javaPsi?.qualifiedName)
-
-                    val pAttr = psiAnno.findAttributeValue("message")
-                    TestCase.assertEquals("Somehow", (pAttr as? PsiLiteral)?.value)
-
-                    val javaPsiAnno = node.javaPsi.getAnnotation("MySuppress")
-                    TestCase.assertNotNull(javaPsiAnno)
-                    TestCase.assertEquals("MySuppress", javaPsiAnno!!.qualifiedName)
-
-                    TestCase.assertEquals(psiAnno, javaPsiAnno)
-
-                    return super.visitMethod(node)
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     fun checkAnnotationOnPropertyWithValueClassInSignature(myFixture: JavaCodeInsightTestFixture) {
@@ -2188,61 +2297,63 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val annoName = "test.pkg.Anno"
-        var count = 0
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitField(node: UField): Boolean {
-                    if (!node.name.startsWith("with"))
+        runReadAction {
+            val annoName = "test.pkg.Anno"
+            var count = 0
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitField(node: UField): Boolean {
+                        if (!node.name.startsWith("with"))
+                            return super.visitField(node)
+
+                        val sAnnos = node.sourceAnnotations?.filter { it.qualifiedName == annoName }
+                        TestCase.assertEquals(node.name, 1, sAnnos?.size)
+
+                        val uAnnos = node.uAnnotations.filter { it.qualifiedName == annoName }
+                        TestCase.assertEquals(node.name, 0, uAnnos.size)
+
+                        val jAnnos = (node.javaPsi as? PsiField)?.annotations?.filter { it.qualifiedName == annoName }
+                        TestCase.assertEquals(node.name, 0, jAnnos?.size)
+
+                        count++
                         return super.visitField(node)
+                    }
 
-                    val sAnnos = node.sourceAnnotations?.filter { it.qualifiedName == annoName }
-                    TestCase.assertEquals(node.name, 1, sAnnos?.size)
+                    override fun visitMethod(node: UMethod): Boolean {
+                        if (!node.name.startsWith("getWith"))
+                            return super.visitMethod(node)
 
-                    val uAnnos = node.uAnnotations.filter { it.qualifiedName == annoName }
-                    TestCase.assertEquals(node.name, 0, uAnnos.size)
+                        val expected = if (node.name.endsWith("AnnoOnGetter")) 1 else 0
 
-                    val jAnnos = (node.javaPsi as? PsiField)?.annotations?.filter { it.qualifiedName == annoName }
-                    TestCase.assertEquals(node.name, 0, jAnnos?.size)
+                        val uAnnos = node.uAnnotations.filter { it.qualifiedName == annoName }
+                        TestCase.assertEquals(node.name, expected, uAnnos.size)
 
-                    count++
-                    return super.visitField(node)
-                }
+                        val uAttr = uAnnos.singleOrNull()?.attributeValues?.find { it.name == "value" }
+                        if (expected > 0) {
+                            TestCase.assertNotNull(uAttr)
+                        } else {
+                            TestCase.assertNull(uAttr)
+                        }
 
-                override fun visitMethod(node: UMethod): Boolean {
-                    if (!node.name.startsWith("getWith"))
+                        val jAnnos = node.javaPsi.annotations.filter { it.qualifiedName == annoName }
+                        TestCase.assertEquals(node.name, expected, jAnnos.size)
+
+                        val jAttr = jAnnos.singleOrNull()?.findAttribute("value")
+                        if (expected > 0) {
+                            TestCase.assertNotNull(jAttr)
+                        } else {
+                            TestCase.assertNull(jAttr)
+                        }
+
+                        count++
                         return super.visitMethod(node)
-
-                    val expected = if (node.name.endsWith("AnnoOnGetter")) 1 else 0
-
-                    val uAnnos = node.uAnnotations.filter { it.qualifiedName == annoName }
-                    TestCase.assertEquals(node.name, expected, uAnnos.size)
-
-                    val uAttr = uAnnos.singleOrNull()?.attributeValues?.find { it.name == "value" }
-                    if (expected > 0) {
-                        TestCase.assertNotNull(uAttr)
-                    } else {
-                        TestCase.assertNull(uAttr)
                     }
-
-                    val jAnnos = node.javaPsi.annotations.filter { it.qualifiedName == annoName }
-                    TestCase.assertEquals(node.name, expected, jAnnos.size)
-
-                    val jAttr = jAnnos.singleOrNull()?.findAttribute("value")
-                    if (expected > 0) {
-                        TestCase.assertNotNull(jAttr)
-                    } else {
-                        TestCase.assertNull(jAttr)
-                    }
-
-                    count++
-                    return super.visitMethod(node)
                 }
-            }
-        )
-        // 5 fields and 5 getters
-        TestCase.assertEquals(10, count)
+            )
+            // 5 fields and 5 getters
+            TestCase.assertEquals(10, count)
+        }
     }
 
     fun checkAnnotationOnJvmSynthetic(myFixture: JavaCodeInsightTestFixture) {
@@ -2264,30 +2375,32 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val annoName = "test.pkg.Anno"
-        var count = 0
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitMethod(node: UMethod): Boolean {
-                    if (node.name != "foo")
+        runReadAction {
+            val annoName = "test.pkg.Anno"
+            var count = 0
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitMethod(node: UMethod): Boolean {
+                        if (node.name != "foo")
+                            return super.visitMethod(node)
+
+                        val uAnnos = node.uAnnotations.filter { it.qualifiedName == annoName }
+                        TestCase.assertEquals(node.name, 1, uAnnos.size)
+
+                        val jAnnos = node.javaPsi.annotations.filter { it.qualifiedName == annoName }
+                        TestCase.assertEquals(node.name, 1, jAnnos.size)
+
+                        val attr = jAnnos.single().findAttribute("value")
+                        TestCase.assertNotNull(attr)
+
+                        count++
                         return super.visitMethod(node)
-
-                    val uAnnos = node.uAnnotations.filter { it.qualifiedName == annoName }
-                    TestCase.assertEquals(node.name, 1, uAnnos.size)
-
-                    val jAnnos = node.javaPsi.annotations.filter { it.qualifiedName == annoName }
-                    TestCase.assertEquals(node.name, 1, jAnnos.size)
-
-                    val attr = jAnnos.single().findAttribute("value")
-                    TestCase.assertNotNull(attr)
-
-                    count++
-                    return super.visitMethod(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(1, count)
+            )
+            TestCase.assertEquals(1, count)
+        }
     }
 
     fun checkAnnotationOnReifiedInlineAndBackToUAnnotation(myFixture: JavaCodeInsightTestFixture) {
@@ -2322,50 +2435,52 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        var count = 0
-        val uFile = myFixture.file.toUElementOfType<UFile>()!!
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                private var currentMethod: UMethod? = null
+        runReadAction {
+            var count = 0
+            val uFile = myFixture.file.toUElementOfType<UFile>()!!
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    private var currentMethod: UMethod? = null
 
-                override fun visitMethod(node: UMethod): Boolean {
-                    currentMethod = node
-                    return super.visitMethod(node)
-                }
-
-                override fun afterVisitMethod(node: UMethod) {
-                    currentMethod = null
-                    super.afterVisitMethod(node)
-                }
-
-                override fun visitCallExpression(node: UCallExpression): Boolean {
-                    if (currentMethod?.name != "usage") {
-                        return super.visitCallExpression(node)
+                    override fun visitMethod(node: UMethod): Boolean {
+                        currentMethod = node
+                        return super.visitMethod(node)
                     }
 
-                    // E.g., Example()
-                    if (node.isConstructorCall()) {
-                        return super.visitCallExpression(node)
+                    override fun afterVisitMethod(node: UMethod) {
+                        currentMethod = null
+                        super.afterVisitMethod(node)
                     }
 
-                    val resolved = node.resolve()
-                        ?: return super.visitCallExpression(node)
+                    override fun visitCallExpression(node: UCallExpression): Boolean {
+                        if (currentMethod?.name != "usage") {
+                            return super.visitCallExpression(node)
+                        }
 
-                    // PsiAnnotation on the resolved call, even including reified inline, i.e., fake PSI
-                    val anno = resolved.annotations.find { it.qualifiedName == "CheckResult" }
-                    TestCase.assertNotNull(node.sourcePsi?.text, anno)
-                    // Converting that back to UAnnotation
-                    val uAnno =
-                        UastFacade.convertElement(anno!!, node.uastParent, UAnnotation::class.java) as? UAnnotation
-                    TestCase.assertNotNull(node.sourcePsi?.text, uAnno)
-                    TestCase.assertEquals(anno.qualifiedName, uAnno!!.qualifiedName)
+                        // E.g., Example()
+                        if (node.isConstructorCall()) {
+                            return super.visitCallExpression(node)
+                        }
 
-                    count++
-                    return super.visitCallExpression(node)
+                        val resolved = node.resolve()
+                            ?: return super.visitCallExpression(node)
+
+                        // PsiAnnotation on the resolved call, even including reified inline, i.e., fake PSI
+                        val anno = resolved.annotations.find { it.qualifiedName == "CheckResult" }
+                        TestCase.assertNotNull(node.sourcePsi?.text, anno)
+                        // Converting that back to UAnnotation
+                        val uAnno =
+                            UastFacade.convertElement(anno!!, node.uastParent, UAnnotation::class.java) as? UAnnotation
+                        TestCase.assertNotNull(node.sourcePsi?.text, uAnno)
+                        TestCase.assertEquals(anno.qualifiedName, uAnno!!.qualifiedName)
+
+                        count++
+                        return super.visitCallExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(3, count)
+            )
+            TestCase.assertEquals(3, count)
+        }
     }
 
     fun checkTypealiasAnnotation(myFixture: JavaCodeInsightTestFixture) {
@@ -2402,13 +2517,15 @@ interface UastApiFixtureTestBase {
             """.trimIndent()
         )
 
-        val uFile = myFixture.file.toUElement()!!
-        val foo = uFile.findElementByTextFromPsi<UMethod>("foo", strict = false)
-            .orFail("cant convert to UMethod: foo")
-        val anno = foo.findAnnotation("org.junit.Test")
-        TestCase.assertNotNull(anno)
-        val expected = anno!!.findDeclaredAttributeValue("expected") as? UClassLiteralExpression
-        TestCase.assertEquals("java.lang.Throwable", expected?.type?.canonicalText)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val foo = uFile.findElementByTextFromPsi<UMethod>("foo", strict = false)
+                .orFail("cant convert to UMethod: foo")
+            val anno = foo.findAnnotation("org.junit.Test")
+            TestCase.assertNotNull(anno)
+            val expected = anno!!.findDeclaredAttributeValue("expected") as? UClassLiteralExpression
+            TestCase.assertEquals("java.lang.Throwable", expected?.type?.canonicalText)
+        }
     }
 
     fun checkAttributeValueWithExtraParenthesis(myFixture: JavaCodeInsightTestFixture) {
@@ -2420,17 +2537,19 @@ interface UastApiFixtureTestBase {
                 fun foo() {}
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        val foo = uFile.findElementByTextFromPsi<UMethod>("foo", strict = false)
-            .orFail("cant convert to UMethod: foo")
-        val anno = foo.uAnnotations.single()
-        val attr = anno.findAttributeValue("replaceWith")
-        TestCase.assertNotNull(attr)
-        val replaceWith = ((attr as? UParenthesizedExpression)?.expression ?: attr) as? UCallExpression
-        TestCase.assertNotNull(replaceWith)
-        val literal = replaceWith!!.valueArguments.getOrNull(0)?.evaluate()
-        TestCase.assertNotNull(literal)
-        TestCase.assertEquals("bar()", literal)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            val foo = uFile.findElementByTextFromPsi<UMethod>("foo", strict = false)
+                .orFail("cant convert to UMethod: foo")
+            val anno = foo.uAnnotations.single()
+            val attr = anno.findAttributeValue("replaceWith")
+            TestCase.assertNotNull(attr)
+            val replaceWith = ((attr as? UParenthesizedExpression)?.expression ?: attr) as? UCallExpression
+            TestCase.assertNotNull(replaceWith)
+            val literal = replaceWith!!.valueArguments.getOrNull(0)?.evaluate()
+            TestCase.assertNotNull(literal)
+            TestCase.assertEquals("bar()", literal)
+        }
     }
 
     fun checkMathPi(myFixture: JavaCodeInsightTestFixture) {
@@ -2449,34 +2568,36 @@ interface UastApiFixtureTestBase {
                 class Bar
             """.trimIndent()
         )
-        val uFile = myFixture.file.toUElement()!!
-        var count = 0
-        uFile.accept(
-            object : AbstractUastVisitor() {
-                override fun visitClass(node: UClass): Boolean {
-                    if (node.isAnnotationType)
+        runReadAction {
+            val uFile = myFixture.file.toUElement()!!
+            var count = 0
+            uFile.accept(
+                object : AbstractUastVisitor() {
+                    override fun visitClass(node: UClass): Boolean {
+                        if (node.isAnnotationType)
+                            return super.visitClass(node)
+
+                        val anno = node.uAnnotations.single()
+                        val attr = anno.findAttributeValue("x")
+                        TestCase.assertNotNull(attr)
+                        val eval = attr!!.evaluate()
+                        if (node.name == "Foo") {
+                            TestCase.assertEquals(-PI, eval)
+                        } else {
+                            TestCase.assertEquals(2 * PI, eval)
+                        }
                         return super.visitClass(node)
-
-                    val anno = node.uAnnotations.single()
-                    val attr = anno.findAttributeValue("x")
-                    TestCase.assertNotNull(attr)
-                    val eval = attr!!.evaluate()
-                    if (node.name == "Foo") {
-                        TestCase.assertEquals(-PI, eval)
-                    } else {
-                        TestCase.assertEquals(2 * PI, eval)
                     }
-                    return super.visitClass(node)
-                }
 
-                override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression): Boolean {
-                    val eval = node.evaluate()
-                    TestCase.assertEquals(PI, eval)
-                    count++
-                    return super.visitSimpleNameReferenceExpression(node)
+                    override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression): Boolean {
+                        val eval = node.evaluate()
+                        TestCase.assertEquals(PI, eval)
+                        count++
+                        return super.visitSimpleNameReferenceExpression(node)
+                    }
                 }
-            }
-        )
-        TestCase.assertEquals(2, count)
+            )
+            TestCase.assertEquals(2, count)
+        }
     }
 }

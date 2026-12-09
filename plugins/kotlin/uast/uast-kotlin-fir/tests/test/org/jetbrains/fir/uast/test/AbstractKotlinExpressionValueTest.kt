@@ -9,6 +9,8 @@ import org.jetbrains.uast.UFile
 import org.jetbrains.uast.evaluation.uValueOf
 import org.jetbrains.uast.test.kotlin.TEST_KOTLIN_MODEL_PATH
 import org.jetbrains.uast.visitor.UastVisitor
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Path
 
 abstract class AbstractKotlinExpressionValueTest : AbstractFirUastTest() {
@@ -37,6 +39,6 @@ abstract class AbstractKotlinExpressionValueTest : AbstractFirUastTest() {
                 return false
             }
         })
-        assertTrue("No values found, add some /* constant = ... */ to the input file", valuesFound > 0)
+        assertTrue(valuesFound > 0, "No values found, add some /* constant = ... */ to the input file")
     }
 }
