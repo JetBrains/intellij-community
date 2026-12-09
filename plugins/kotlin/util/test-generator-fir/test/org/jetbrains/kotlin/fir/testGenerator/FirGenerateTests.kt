@@ -702,7 +702,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", testDataPath = "../../idea/tests/testData/findUsages", category = FIND_USAGES) {
-        testClass<AbstractFindUsagesFirTest> {
+        testClass<AbstractFindUsagesFirTest>(junit5 = Junit5Suite()) {
             model("kotlin", pattern = Patterns.forRegex("""^(.+)\.0\.(kt|kts)$"""))
             model("java", pattern = Patterns.forRegex("""^(.+)\.0\.java$"""))
             model("propertyFiles", pattern = Patterns.forRegex("""^(.+)\.0\.properties$"""))
@@ -715,35 +715,36 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
                 //KMPTestPlatform.CommonNativeJvm, TODO should be enabled after KTIJ-29715 is fixed
             ),
             generatedPackagePostfix = "kmpFindUsages",
+            junit5 = Junit5Suite(),
         ) {
             model("kotlin", pattern = Patterns.forRegex("""^(.+)\.0\.(kt|kts)$"""))
         }
 
-        testClass<AbstractFindUsagesWithDisableComponentSearchFirTest> {
+        testClass<AbstractFindUsagesWithDisableComponentSearchFirTest>(junit5 = Junit5Suite()) {
             model("kotlin/conventions/components", pattern = Patterns.forRegex("""^(.+)\.0\.(kt|kts)$"""))
         }
 
-        testClass<AbstractKotlinFindUsagesWithLibraryFirTest> {
+        testClass<AbstractKotlinFindUsagesWithLibraryFirTest>(junit5 = Junit5Suite()) {
             model("libraryUsages", pattern = Patterns.forRegex("""^(.+)\.0\.(kt|java)$"""))
         }
 
-        testClass<AbstractKotlinFindUsagesWithStdlibFirTest> {
+        testClass<AbstractKotlinFindUsagesWithStdlibFirTest>(junit5 = Junit5Suite()) {
             model("stdlibUsages", pattern = Patterns.forRegex("""^(.+)\.0\.kt$"""))
         }
 
-        testClass<AbstractKotlinGroupUsagesBySimilarityFirTest> {
+        testClass<AbstractKotlinGroupUsagesBySimilarityFirTest>(junit5 = Junit5Suite()) {
             model("similarity/grouping", pattern = KT)
         }
 
-        testClass<AbstractKotlinGroupUsagesBySimilarityFeaturesFirTest> {
+        testClass<AbstractKotlinGroupUsagesBySimilarityFeaturesFirTest>(junit5 = Junit5Suite()) {
             model("similarity/features", pattern = KT)
         }
 
-        testClass<AbstractKotlinScriptFindUsagesFirTest> {
+        testClass<AbstractKotlinScriptFindUsagesFirTest>(junit5 = Junit5Suite()) {
             model("kotlinScript", pattern = Patterns.forRegex("""^(.+)\.0\.kts$"""))
         }
 
-        testClass<AbstractFindUsagesMultiModuleFirTest> {
+        testClass<AbstractFindUsagesMultiModuleFirTest>(junit5 = Junit5Suite()) {
             model("../multiModuleFindUsages", isRecursive = false, pattern = DIRECTORY)
         }
     }

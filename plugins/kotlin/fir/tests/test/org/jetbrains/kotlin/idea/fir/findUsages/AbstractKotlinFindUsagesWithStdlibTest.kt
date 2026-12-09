@@ -1,21 +1,34 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.fir.findUsages
 
-import org.jetbrains.kotlin.findUsages.AbstractKotlinFindUsagesWithStdlibTest
-import org.jetbrains.kotlin.idea.test.Diagnostic
-import org.jetbrains.kotlin.idea.test.runAll
-import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.idea.test.KotlinJdkAndMultiplatformStdlibDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
 
-abstract class AbstractKotlinFindUsagesWithStdlibFirTest : AbstractKotlinFindUsagesWithStdlibTest() {
-    override fun getDiagnosticProvider(): (KtFile) -> List<Diagnostic> = k2DiagnosticProviderForFindUsages()
+/**
+ * Runs the K2 find usages tests of [doFirFindUsagesTest] on a module with the JDK and the multiplatform standard library.
+ */
+abstract class AbstractKotlinFindUsagesWithStdlibFirTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        runFindUsagesTest(javaClass, testDataFilePath) { path -> doFirFindUsagesTest(myFixture, path) }
     }
 
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
+    }
+
+    companion object {
+        private val DESCRIPTOR = KotlinJdkAndMultiplatformStdlibDescriptor.JDK_AND_MULTIPLATFORM_STDLIB
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
 }

@@ -8,8 +8,9 @@ import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.kotlin.findUsages.AbstractFindUsagesTest
+import org.jetbrains.kotlin.findUsages.FindUsageTestType
 import org.jetbrains.kotlin.findUsages.KotlinFindUsageConfigurator
+import org.jetbrains.kotlin.findUsages.doFindUsageTest
 import org.jetbrains.kotlin.idea.test.Diagnostic
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TestMetadataUtil
@@ -40,18 +41,18 @@ abstract class AbstractFindUsagesWithCompilerReferenceIndexTest : KotlinCompiler
     }
 
     protected fun doTest(path: String) {
-        val criType = AbstractFindUsagesTest.Companion.FindUsageTestType.FIR_CRI
+        val criType = FindUsageTestType.FIR_CRI
         runCatching {
             timeoutRunBlocking(timeout = 10.minutes) {
                 withContext(Dispatchers.EDT) {
-                    AbstractFindUsagesTest.Companion.doFindUsageTest<PsiElement>(
+                    doFindUsageTest<PsiElement>(
                         path,
                         configurator = KotlinFindUsageConfigurator.Companion.fromFixture(myFixture),
                         testType = criType,
                         ignoreLog = ignoreLog,
                         testPlatform = KMPTestPlatform.Unspecified,
                         executionWrapper = { findUsageTest ->
-                            findUsageTest(AbstractFindUsagesTest.Companion.FindUsageTestType.FIR)
+                            findUsageTest(FindUsageTestType.FIR)
 
                             installCompiler()
                             rebuildProject()
