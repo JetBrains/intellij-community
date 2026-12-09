@@ -37,7 +37,7 @@ public final class JavaMissingImportProvider implements McpMissingImportProvider
       List<@NotNull McpImportCandidate> candidates = new ArrayList<>();
       for (PsiMember target : found.targets()) {
         McpImportCandidate candidate = target instanceof PsiClass psiClass ? createClassCandidate(psiClass) : createStaticCandidate(target);
-        if(candidate == null) continue;
+        if (candidate == null) continue;
         candidates.add(candidate);
       }
       missingImports.add(new McpMissingImport(found.name(), found.offset(), candidates));
@@ -47,13 +47,13 @@ public final class JavaMissingImportProvider implements McpMissingImportProvider
 
   private static @Nullable McpImportCandidate createClassCandidate(@NotNull PsiClass psiClass) {
     String qualifiedName = psiClass.getQualifiedName();
-    if(qualifiedName == null) return null;
+    if (qualifiedName == null) return null;
     return new McpImportCandidate(qualifiedName, findSource(psiClass), psiClass.isDeprecated(), false);
   }
 
   private static @Nullable McpImportCandidate createStaticCandidate(@NotNull PsiMember member) {
     PsiClass aClass = member.getContainingClass();
-    if(aClass == null) return null;
+    if (aClass == null) return null;
     String className = aClass.getQualifiedName();
     boolean deprecated = member instanceof PsiMethod method ? method.isDeprecated()
                                                             : member instanceof PsiField field && field.isDeprecated();
