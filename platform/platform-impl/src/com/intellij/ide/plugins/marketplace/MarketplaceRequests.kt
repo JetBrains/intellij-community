@@ -967,10 +967,12 @@ class MarketplaceRequests(private val coroutineScope: CoroutineScope) : PluginIn
       ?.let { loadPluginModel(pluginId.idString, it, indicator) }
   }
 
-  fun getCompatibleUpdateByModule(module: String): PluginId? {
+  fun getCompatibleUpdateByModule(module: String): PluginId? = getCompatibleUpdateByModule(module, null)
+
+  internal fun getCompatibleUpdateByModule(module: String, build: BuildNumber?): PluginId? {
     try {
       val params = mapOf(
-        "build" to ApplicationInfoImpl.orFromPluginCompatibleBuild(null),
+        "build" to ApplicationInfoImpl.orFromPluginCompatibleBuild(build),
         "module" to module,
         "os" to buildOsParameter(),
         "arch" to CpuArch.CURRENT.name
@@ -992,6 +994,7 @@ class MarketplaceRequests(private val coroutineScope: CoroutineScope) : PluginIn
         ?.let { PluginId.getId(it) }
     }
     catch (e: Exception) {
+      rethrowControlFlowException(e)
       LOG.infoOrDebug("Can not get compatible update by module from Marketplace", e)
       return null
     }

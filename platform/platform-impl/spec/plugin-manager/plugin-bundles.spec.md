@@ -5,6 +5,8 @@ targets:
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptor.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorFile.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorReader.kt
+  - ../../src/com/intellij/ide/plugins/PluginBundleInstallPlanner.kt
+  - ../../src/com/intellij/ide/plugins/PluginBundleInstallSources.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleRegistry.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleRepository.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleUpdateSources.kt
@@ -12,6 +14,7 @@ targets:
   - ../../src/com/intellij/ide/plugins/marketplace/MarketplaceRequests.kt
   - ../../src/com/intellij/ide/plugins/marketplace/RepositoryContentHandler.java
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt
@@ -134,10 +137,42 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 - Store the configured repository URL, including its query, in local IDE settings by bundle ID.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt (`restores update sources by bundle ID`)
 
+## First Install Preview
+
+- Check the installed record before querying repositories. Report the bundle as already installed when its ID exists.
+- Reject a descriptor that is incompatible with the target build.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (
+    `reports installed bundles before reading repositories`
+  )
+
+- Report installed, disabled, available, or unavailable for each entry. Preserve descriptor order.
+- Select available included entries by default.
+- Use the bundle repository when it offers an eligible version. Otherwise, offer compatible candidates from the other configured sources.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (
+    `shows inventory and selects missing included plugins from eligible sources`;
+    `loads candidates and dependencies from a configured custom repository`
+  )
+
+- Resolve the published required dependencies for the selected entries. Include dependencies of required content modules.
+- Treat `<depends>` entries as plugin ID references. Resolve installed providers by plugin ID or alias.
+- Use the selected plugin version's published modules to check a module requirement.
+- List each additional install once and identify a plugin that requires it. Report disabled or unavailable dependencies.
+- Accept only selections that match an available entry and repository in the preview.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (
+    `resolves selected dependencies and lists additional installs once`;
+    `reports unavailable and disabled dependencies and rejects invalid selections`;
+    `resolves depends entries through installed plugin aliases`;
+    `requires a plugin ID for a depends entry that matches a content module name`;
+    `uses the module published by the planned plugin version`;
+    `recognizes a module provided by a later dependency`;
+    `loads candidates and dependencies from a configured custom repository`
+  )
+
 ## Verification
 
 ```shell
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleDescriptorReaderTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleInstallPlannerTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRepositoryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRegistryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleUpdateSourcesTest

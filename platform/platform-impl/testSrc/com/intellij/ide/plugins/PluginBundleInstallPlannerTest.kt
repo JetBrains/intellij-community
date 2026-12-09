@@ -1,0 +1,348 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.ide.plugins
+
+import com.intellij.ide.plugins.marketplace.DependencyType
+import com.intellij.ide.plugins.marketplace.ModuleDependency
+import com.intellij.ide.plugins.marketplace.PluginContentModule
+import com.intellij.ide.plugins.marketplace.PluginModule
+import com.intellij.ide.plugins.newui.PluginNodeModelBuilderFactory
+import com.intellij.ide.plugins.newui.PluginUiModel
+import com.intellij.openapi.extensions.PluginId
+import com.intellij.openapi.util.BuildNumber
+import com.intellij.platform.pluginSystem.testFramework.PluginSetTestBuilder
+import com.intellij.platform.testFramework.plugins.installAt
+import com.intellij.platform.testFramework.plugins.plugin
+import com.intellij.platform.testFramework.plugins.pluginAlias
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.writeText
+
+// @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
+@TestApplication
+internal class PluginBundleInstallPlannerTest {
+  @TempDir
+  lateinit var directory: Path
+
+  private val build = BuildNumber.fromString("271.100")!!
+  private val registry get() = PluginBundleRegistry(directory)
+
+  @Test
+  fun `reports installed bundles before reading repositories`() {
+    val installed = bundle()
+    assertThat(registry.registerIfAbsent(installed)).isTrue()
+    val sources = TestSources()
+    val planner = planner(sources)
+
+    assertThat(planner.preview(installed.descriptor)).isEqualTo(PluginBundleInstallPreview.AlreadyInstalled(installed.descriptor))
+    val newer = installed.descriptor.copy(version = "2.0")
+    assertThat(planner.preview(newer)).isEqualTo(PluginBundleInstallPreview.AlreadyInstalled(installed.descriptor))
+    val incompatible = bundle(bundleId = "ruby").descriptor.copy(buildRange = PluginBundleBuildRange.parse("272", null))
+    assertThat(planner.preview(incompatible)).isEqualTo(PluginBundleInstallPreview.IncompatibleBuild)
+    assertThat(sources.requests).isEmpty()
+  }
+
+  @Test
+  fun `shows inventory and selects missing included plugins from eligible sources`() {
+    val inventory = inventory("installed", "disabled", disabled = listOf("disabled"))
+    val preferred = model("primary", BUNDLE_REPOSITORY)
+    val fallback = model("fallback", null)
+    val alternate = model("fallback", OTHER_REPOSITORY)
+    val recommended = model("recommended", BUNDLE_REPOSITORY)
+    val sources = TestSources(preferred, model("primary", null), fallback, alternate, recommended)
+    val planner = planner(sources, inventory)
+    val descriptor = bundle(
+      included = listOf("installed", "disabled", "primary", "fallback", "missing"),
+      recommended = listOf("recommended"),
+    ).descriptor
+
+    val preview = planner.preview(descriptor) as PluginBundleInstallPreview.Ready
+    assertThat(preview.entries.map { it.status }).containsExactly(
+      PluginBundleEntryStatus.INSTALLED, PluginBundleEntryStatus.DISABLED, PluginBundleEntryStatus.AVAILABLE,
+      PluginBundleEntryStatus.AVAILABLE, PluginBundleEntryStatus.UNAVAILABLE, PluginBundleEntryStatus.AVAILABLE,
+    )
+    assertThat(preview.entries[2].candidates).containsExactly(preferred)
+    assertThat(preview.entries[3].candidates).containsExactly(fallback, alternate)
+    assertThat(preview.defaultSelection)
+      .containsExactlyEntriesOf(linkedMapOf(id("primary") to BUNDLE_REPOSITORY, id("fallback") to null))
+    assertThat(sources.requests.first().second)
+      .containsExactlyInAnyOrder(id("primary"), id("fallback"), id("missing"), id("recommended"))
+    assertThat(sources.requests.drop(1).flatMap { it.second }).doesNotContain(id("primary"), id("recommended"))
+
+    val selection = preview.defaultSelection + (id("fallback") to OTHER_REPOSITORY) + (id("recommended") to BUNDLE_REPOSITORY)
+    assertThat(planner.resolveSelection(preview, selection).selected).containsExactly(preferred, alternate, recommended)
+    assertThat(registry.list()).isEmpty()
+  }
+
+  @Test
+  fun `allows direct install when the bundle source can supply the plan`() {
+    val root = model("root", BUNDLE_REPOSITORY, "helper")
+    val helper = model("helper", BUNDLE_REPOSITORY)
+    val sources = TestSources(root, helper, model("recommended", BUNDLE_REPOSITORY))
+    val planner = planner(sources, inventory("installed", disabled = emptyList()))
+    val descriptor = bundle(included = listOf("installed", "root"), recommended = listOf("recommended")).descriptor
+
+    val preview = planner.preview(descriptor, includeRecommended = false) as PluginBundleInstallPreview.Ready
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+
+    assertThat(sources.requests).containsExactly(BUNDLE_REPOSITORY to setOf(root.pluginId), BUNDLE_REPOSITORY to setOf(helper.pluginId))
+    assertThat(plan.selected).containsExactly(root)
+    assertThat(plan.additional.single().plugin).isSameAs(helper)
+    assertThat(plan.pluginsInInstallOrder()).containsExactly(helper, root)
+    assertThat(preview.canInstallFromBundleSource(BUNDLE_REPOSITORY, plan)).isTrue()
+  }
+
+  @Test
+  fun `requires review when the bundle source cannot supply the plan`() {
+    val sources = TestSources(
+      model("fallback", null),
+      model("needs-fallback", BUNDLE_REPOSITORY, "fallback"),
+      model("needs-missing", BUNDLE_REPOSITORY, "missing"),
+    )
+    val planner = planner(sources, inventory("disabled", disabled = listOf("disabled")))
+
+    for (entry in listOf("fallback", "needs-fallback", "needs-missing", "missing", "disabled")) {
+      val preview = planner.preview(bundle(included = listOf(entry)).descriptor) as PluginBundleInstallPreview.Ready
+      val plan = planner.resolveSelection(preview, preview.defaultSelection)
+      assertThat(preview.canInstallFromBundleSource(BUNDLE_REPOSITORY, plan)).describedAs(entry).isFalse()
+    }
+  }
+
+  @Test
+  fun `resolves selected dependencies and lists additional installs once`() {
+    val root = model("root", BUNDLE_REPOSITORY, "toolkit").apply {
+      addDependency(id("optional"), true)
+      mainModuleDependencies = listOf(ModuleDependency(type = DependencyType.MODULE, moduleName = "runtime.module"))
+    }
+    val toolkit = model("toolkit", BUNDLE_REPOSITORY).apply {
+      contentModules = listOf(PluginContentModule("toolkit.core", "required"), PluginContentModule("toolkit.optional", "optional"))
+      modules = listOf(
+        PluginModule("toolkit.core", listOf(ModuleDependency(type = DependencyType.PLUGIN, pluginId = "helper"))),
+        PluginModule("toolkit.optional", listOf(ModuleDependency(type = DependencyType.PLUGIN, pluginId = "ignored"))),
+      )
+    }
+    val runtime = model("runtime", null).apply {
+      contentModules = listOf(PluginContentModule("runtime.module", "required"))
+    }
+    val helper = model("helper", OTHER_REPOSITORY, "root", "toolkit")
+    val sources = TestSources(root, toolkit, runtime, helper, model("optional", BUNDLE_REPOSITORY), model("ignored", BUNDLE_REPOSITORY))
+    sources.moduleOwners["runtime.module"] = runtime.pluginId
+    val planner = planner(sources)
+    val preview = planner.preview(
+      bundle(included = listOf("root"), recommended = listOf("toolkit")).descriptor,
+    ) as PluginBundleInstallPreview.Ready
+
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+
+    assertThat(plan.selected).containsExactly(root)
+    assertThat(plan.additional).containsExactly(
+      PluginBundleDependencyInstall(toolkit, root.pluginId),
+      PluginBundleDependencyInstall(runtime, root.pluginId),
+      PluginBundleDependencyInstall(helper, toolkit.pluginId),
+    )
+    assertThat(plan.problems).isEmpty()
+    assertThat(registry.list()).isEmpty()
+  }
+
+  @Test
+  fun `reports unavailable and disabled dependencies and rejects invalid selections`() {
+    val inventory = inventory("installed", "disabled", disabled = listOf("disabled"))
+    val root = model("root", BUNDLE_REPOSITORY, "installed", "disabled", "missing")
+    val planner = planner(TestSources(root), inventory)
+    val preview = planner.preview(bundle(included = listOf("root", "unavailable")).descriptor) as PluginBundleInstallPreview.Ready
+
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+    assertThat(plan.additional).isEmpty()
+    assertThat(plan.problems.map { it.status })
+      .containsExactly(PluginBundleDependencyStatus.DISABLED, PluginBundleDependencyStatus.UNAVAILABLE)
+    assertThat(plan.problems.map { it.dependency }).containsExactly(
+      PluginDependencyAnalysis.DependencyRef.of(id("disabled")), PluginDependencyAnalysis.DependencyRef.of(id("missing")),
+    )
+    assertThatThrownBy { planner.resolveSelection(preview, mapOf(id("root") to OTHER_REPOSITORY)) }
+      .isInstanceOf(IllegalArgumentException::class.java)
+    assertThatThrownBy { planner.resolveSelection(preview, mapOf(id("unavailable") to null)) }
+      .isInstanceOf(IllegalArgumentException::class.java)
+    assertThatThrownBy { planner.resolveSelection(preview, mapOf(id("unknown") to null)) }
+      .isInstanceOf(IllegalArgumentException::class.java)
+  }
+
+  @Test
+  fun `resolves depends entries through installed plugin aliases`() {
+    val plugins = Files.createDirectory(directory.resolve("installed-plugins"))
+    plugin("runtime") { pluginAlias("example.runtime") }.installAt(plugins)
+    plugin("disabled-runtime") { pluginAlias("example.disabled") }.installAt(plugins)
+    val inventory = PluginSetTestBuilder.fromPath(plugins).withDisabledPlugins("disabled-runtime")
+      .build(configureClassLoaders = false)
+    val root = model("root", BUNDLE_REPOSITORY, "example.runtime", "example.disabled")
+    val sources = TestSources(root)
+    val planner = planner(sources, inventory)
+    val preview = planner.preview(bundle(included = listOf("root")).descriptor) as PluginBundleInstallPreview.Ready
+
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+
+    assertThat(plan.additional).isEmpty()
+    assertThat(plan.problems).containsExactly(
+      PluginBundleDependencyProblem(
+        root.pluginId, PluginDependencyAnalysis.DependencyRef.of(id("example.disabled")), PluginBundleDependencyStatus.DISABLED,
+      ),
+    )
+    assertThat(sources.requests).containsExactly(BUNDLE_REPOSITORY to setOf(root.pluginId))
+  }
+
+  @Test
+  fun `requires a plugin ID for a depends entry that matches a content module name`() {
+    val root = model("root", BUNDLE_REPOSITORY, "runtime.module")
+    val runtime = model("runtime", BUNDLE_REPOSITORY).apply {
+      contentModules = listOf(PluginContentModule("runtime.module", "required"))
+    }
+    val sources = TestSources(root, runtime)
+    sources.moduleOwners["runtime.module"] = runtime.pluginId
+    val planner = planner(sources)
+    val preview = planner.preview(bundle(included = listOf("root"), recommended = listOf("runtime")).descriptor)
+      as PluginBundleInstallPreview.Ready
+    val problem = PluginBundleDependencyProblem(
+      root.pluginId, PluginDependencyAnalysis.DependencyRef.of(id("runtime.module")), PluginBundleDependencyStatus.UNAVAILABLE,
+    )
+
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+    assertThat(plan.additional).isEmpty()
+    assertThat(plan.problems).containsExactly(problem)
+
+    val planWithSelectedRuntime = planner.resolveSelection(preview, preview.defaultSelection + (runtime.pluginId to BUNDLE_REPOSITORY))
+    assertThat(planWithSelectedRuntime.problems).containsExactly(problem)
+  }
+
+  @Test
+  fun `uses the module published by the planned plugin version`() {
+    val root = model("root", BUNDLE_REPOSITORY).apply {
+      mainModuleDependencies = listOf(ModuleDependency(type = DependencyType.MODULE, moduleName = "runtime.module"))
+    }
+    val customRuntime = model("runtime", BUNDLE_REPOSITORY)
+    val marketplaceRuntime = model("runtime", null).apply {
+      contentModules = listOf(PluginContentModule("runtime.module", "required"))
+    }
+    val sources = TestSources(root, customRuntime, marketplaceRuntime)
+    sources.moduleOwners["runtime.module"] = marketplaceRuntime.pluginId
+    val planner = planner(sources)
+    val preview = planner.preview(bundle(included = listOf("root", "runtime")).descriptor) as PluginBundleInstallPreview.Ready
+
+    val planWithSelectedRuntime = planner.resolveSelection(preview, preview.defaultSelection)
+    assertThat(planWithSelectedRuntime.additional).isEmpty()
+    assertThat(planWithSelectedRuntime.problems.single().status).isEqualTo(PluginBundleDependencyStatus.UNAVAILABLE)
+
+    val planWithoutSelectedRuntime = planner.resolveSelection(preview, mapOf(root.pluginId to BUNDLE_REPOSITORY))
+    assertThat(planWithoutSelectedRuntime.additional).containsExactly(PluginBundleDependencyInstall(marketplaceRuntime, root.pluginId))
+    assertThat(planWithoutSelectedRuntime.problems).isEmpty()
+  }
+
+  @Test
+  fun `recognizes a module provided by a later dependency`() {
+    val root = model("root", BUNDLE_REPOSITORY).apply {
+      mainModuleDependencies = listOf(
+        ModuleDependency(type = DependencyType.MODULE, moduleName = "runtime.module"),
+        ModuleDependency(type = DependencyType.PLUGIN, pluginId = "runtime"),
+      )
+    }
+    val runtime = model("runtime", BUNDLE_REPOSITORY).apply {
+      contentModules = listOf(PluginContentModule("runtime.module", "required"))
+    }
+    val planner = planner(TestSources(root, runtime))
+    val preview = planner.preview(bundle(included = listOf("root")).descriptor) as PluginBundleInstallPreview.Ready
+
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+
+    assertThat(plan.additional).containsExactly(PluginBundleDependencyInstall(runtime, root.pluginId))
+    assertThat(plan.problems).isEmpty()
+  }
+
+  @Test
+  fun `loads candidates and dependencies from a configured custom repository`() {
+    val repository = directory.resolve("repo.xml")
+    repository.writeText("""
+      <plugin-repository>
+        <idea-plugin>
+          <id>root</id><name>Root</name><version>1.0</version><download-url>root.zip</download-url><depends>helper</depends>
+        </idea-plugin>
+        <idea-plugin>
+          <id>helper</id><name>Helper</name><version>1.0</version><download-url>helper.zip</download-url>
+        </idea-plugin>
+      </plugin-repository>
+    """.trimIndent())
+    val repositoryUrl = repository.toUri().toString()
+    val planner = PluginBundleInstallPlanner(registry, emptyPluginSet(), build, repositoryUrl)
+    val preview = planner.preview(bundle(included = listOf("root")).descriptor) as PluginBundleInstallPreview.Ready
+
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+    assertThat(plan.selected.map { it.pluginId }).containsExactly(id("root"))
+    val helper = plan.additional.single()
+    assertThat(helper.plugin.pluginId).isEqualTo(id("helper"))
+    assertThat(helper.plugin.repositoryName).isEqualTo(repositoryUrl)
+    assertThat(plan.problems).isEmpty()
+  }
+
+  private fun planner(sources: TestSources, plugins: PluginSet = emptyPluginSet()): PluginBundleInstallPlanner =
+    PluginBundleInstallPlanner(registry, plugins, build, BUNDLE_REPOSITORY, sources)
+
+  private fun emptyPluginSet(): PluginSet = PluginSetTestBuilder.fromDescriptors { emptyList() }.build(configureClassLoaders = false)
+
+  private fun inventory(vararg ids: String, disabled: List<String>): PluginSet {
+    val plugins = Files.createDirectory(directory.resolve("installed-plugins"))
+    for (id in ids) {
+      plugin(id) { name = id }.installAt(plugins)
+    }
+    return PluginSetTestBuilder.fromPath(plugins).withDisabledPlugins(*disabled.toTypedArray())
+      .build(configureClassLoaders = false)
+  }
+
+  private fun bundle(
+    bundleId: String = "go",
+    included: List<String> = emptyList(),
+    recommended: List<String> = emptyList(),
+  ): PluginBundleDescriptorFile {
+    val json = buildJsonObject {
+      put("id", bundleId)
+      put("name", "Go")
+      put("vendor", "JetBrains")
+      put("version", "1.0")
+      put("description", "Go tools")
+      put("included", JsonArray(included.map(::JsonPrimitive)))
+      put("recommended", JsonArray(recommended.map(::JsonPrimitive)))
+    }
+    return json.toString().byteInputStream().use(PluginBundleDescriptorFile::read)
+  }
+}
+
+private class TestSources(vararg plugins: PluginUiModel) : PluginBundleInstallSources {
+  private val plugins = plugins.toList()
+  val requests = mutableListOf<Pair<String?, Set<PluginId>>>()
+  val moduleOwners = mutableMapOf<String, PluginId>()
+  override val repositoryUrls: List<String?> = listOf(BUNDLE_REPOSITORY, null, OTHER_REPOSITORY)
+
+  override fun findPlugins(repositoryUrl: String?, ids: Set<PluginId>): List<PluginUiModel> {
+    requests.add(repositoryUrl to ids)
+    return plugins.filter { it.repositoryName == repositoryUrl && it.pluginId in ids }
+  }
+
+  override fun findModuleOwner(moduleName: String): PluginId? = moduleOwners[moduleName]
+}
+
+private fun model(name: String, repositoryUrl: String?, vararg dependencies: String): PluginUiModel =
+  PluginNodeModelBuilderFactory.createBuilder(id(name)).apply {
+    setName(name)
+    setVersion("1.0")
+    if (repositoryUrl != null) setRepositoryName(repositoryUrl)
+    for (dependency in dependencies) addDependency(dependency, false)
+  }.build()
+
+private fun id(name: String): PluginId = PluginId.getId(name)
+
+private const val BUNDLE_REPOSITORY = "https://bundle.example.com/repo.xml"
+private const val OTHER_REPOSITORY = "https://other.example.com/repo.xml"
