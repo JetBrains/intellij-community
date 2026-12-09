@@ -130,6 +130,7 @@ import com.jetbrains.python.psi.types.PyTypeChecker.containsAny
 import com.jetbrains.python.psi.types.PyTypeChecker.explainMismatch
 import com.jetbrains.python.psi.types.PyTypeChecker.getTargetTypeFromTupleAssignment
 import com.jetbrains.python.psi.types.PyTypeChecker.hasGenerics
+import com.jetbrains.python.psi.types.PyTypeChecker.collectGenerics
 import com.jetbrains.python.psi.types.PyTypeChecker.isUnknown
 import com.jetbrains.python.psi.types.PyTypeChecker.match
 import com.jetbrains.python.psi.types.PyTypeChecker.substitute
@@ -160,6 +161,7 @@ import com.jetbrains.python.psi.types.isAnyOrUnknown
 import com.jetbrains.python.psi.types.isNoneType
 import com.jetbrains.python.psi.types.isObject
 import com.jetbrains.python.psi.types.isUnknown
+import com.jetbrains.python.psi.types.PyCallableParameterListTypeImpl
 import com.jetbrains.python.pyi.PyiUtil.isOverload
 import org.jetbrains.annotations.PropertyKey
 import kotlin.math.min
@@ -2196,6 +2198,13 @@ open class PyTypeCheckerInspection : PyInspection() {
       val allArguments = positionalArguments + keywordArguments
 
       val paramSpecType = getParamSpecTypeFromContainerParameters(keywordContainer, positionalContainer)
+      if (paramSpecType != null && isLeftUnboundByDynamicArgument(paramSpecType, regularMappedParameters, substitutions)) {
+        // As for the return type, an unbound ParamSpec of the call accepts any arguments
+        val anyParameters = PyCallableParameterListTypeImpl(listOf(
+          PyCallableParameterImpl.positionalContainerNonPsi("args", PyAnyType.unknown),
+          PyCallableParameterImpl.keywordContainerNonPsi("kwargs", PyAnyType.unknown)))
+        substitutions = substitutions.addToCopy(paramSpecs = mapOf(paramSpecType to anyParameters))
+      }
       if (paramSpecType != null) {
         // Keyword arguments for positional parameters preceding *args: P.args
         // might shadow the values in ParamSpec, causing runtime errors. Report them when P is unsubstituted.
@@ -2244,6 +2253,20 @@ open class PyTypeCheckerInspection : PyInspection() {
         mapping.unmappedParameters,
         mapping.unmappedArguments,
       )
+    }
+
+    /** Returns true if no argument binds [paramSpec] because the callable argument for it has an unknown or `Any` type. */
+    private fun isLeftUnboundByDynamicArgument(
+      paramSpec: PyParamSpecType,
+      regularMappedParameters: Map<PyExpression, PyCallableParameter>,
+      substitutions: GenericSubstitutions,
+    ): Boolean {
+      if (substitutions.paramSpecs[paramSpec] != null) return false
+      return regularMappedParameters.any { [argument, parameter] ->
+        val parameterGenerics = parameter.getArgumentType(myTypeEvalContext).collectGenerics(myTypeEvalContext)
+        val argumentType = myTypeEvalContext.getType(argument)
+        paramSpec in parameterGenerics.paramSpecs && argumentType.isAnyOrUnknown
+      }
     }
 
     private fun analyzeParamSpec(

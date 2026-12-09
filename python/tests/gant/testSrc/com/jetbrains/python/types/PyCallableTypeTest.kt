@@ -3797,6 +3797,29 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class ParamSpecConcatenateTypeChecker {
     @Test
+    @TestFor(issues = ["PY-94832"])
+    fun `callable of an unknown type accepts any arguments for its ParamSpec`() = test("""
+      from typing import Any, Callable, Concatenate, ParamSpec
+
+      P = ParamSpec("P")
+
+      def call(func: Callable[P, Any], /, *args: P.args, **kwargs: P.kwargs) -> None: ...
+      def call_prefixed(func: Callable[Concatenate[int, P], Any], *args: P.args, **kwargs: P.kwargs) -> None: ...
+      def known(a: int) -> None: ...
+
+      def call_optional(func: Callable[P, Any] | None, *args: P.args, **kwargs: P.kwargs) -> None: ...
+
+      def user(fn, a, any_fn: Any):
+          call(fn, a, key=a)
+          call(fn, *a, **a)
+          call(fn, 1, name="value")
+          call(any_fn, 1, name="value")
+          call_prefixed(fn, 1, "x", name="value")
+          call_optional(fn, 1)
+          call(known, 1, 2) # WARNING Unexpected argument (from ParamSpec 'P')
+      """.trimIndent())
+
+    @Test
     @TestFor(issues = ["PY-49935"])
     fun `ParamSpec example call site argument check`() = test("""
       from typing import Callable, ParamSpec
