@@ -3,12 +3,14 @@
 
 package com.intellij.ide.ui.laf
 
+import com.intellij.diagnostic.PluginException
 import com.intellij.diagnostic.runActivity
 import com.intellij.ide.ui.TargetUIType
 import com.intellij.ide.ui.UITheme
 import com.intellij.ide.ui.UIThemeProvider
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.util.concurrency.SynchronizedClearableLazy
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -124,7 +126,13 @@ class UiThemeProviderListManager {
   }
 
   internal fun themeProviderAdded(provider: UIThemeProvider, pluginDescriptor: PluginDescriptor): LafEntry? {
-    if (findLaFByProviderId(provider) != null) {
+    val id = provider.id
+    if (id == null) {
+      thisLogger().warn(PluginException("Theme provider has no id (path=${provider.path}, pluginDescriptor=$pluginDescriptor)",
+                                        pluginDescriptor.pluginId))
+      return null
+    }
+    if (findLaFById(id) != null) {
       // provider is already registered
       return null
     }
