@@ -549,6 +549,7 @@ private val expectedKryoRegistration = """
   com.intellij.platform.workspace.storage.impl.indices.VirtualFileIndex
   [I
   kotlin.Pair
+  com.intellij.platform.workspace.storage.impl.indices.TwoPropertiesVfu
   com.intellij.platform.workspace.storage.impl.serialization.SerializableEntityId
   com.intellij.platform.workspace.storage.impl.RefsTable
   com.intellij.platform.workspace.storage.impl.references.ImmutableOneToOneContainer

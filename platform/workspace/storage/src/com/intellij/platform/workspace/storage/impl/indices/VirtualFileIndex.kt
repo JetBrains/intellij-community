@@ -30,15 +30,17 @@ import org.jetbrains.annotations.TestOnly
 
 /**
  * EntityId2Vfu may contain these possible variants, due to memory optimization:
- * 1) `PersistentMap<EntityId, Pair<String, VirtualFileUrl>>`
- * 2) `PersistentMap<EntityId, Pair<String, PersistentSet<VirtualFileUrl>>>`
- * 3) `PersistentMap<EntityId, PersistentMap<String, VirtualFileUrl>>`
- * 4) `PersistentMap<EntityId, PersistentMap<String, PersistentSet<VirtualFileUrl>>>`
- *
+ * 1) `PersistentMap<EntityId, Pair<String, VfuInfo>>` 1 property
+ * 2) `PersistentMap<EntityId, TwoPropertiesVfu>` 2 properties
+ * 3) `PersistentMap<EntityId, PersistentMap<String, VfuInfo> >>` 3 and more properties
+ * where `VfuInfo = VirtualFileUrl | PersistentSet<VirtualFileUrl>` 1 vfu or many vfus
+ * 
  * In other words:
- * * `VfuInfo = VirtualFileUrl | PersistentSet<VirtualFileUrl>`
- * * `Property2VfuInfo = Pair<String, VfuInfo> | PersistentMap<String, VfuInfo>`
+ * * `Property2VfuInfo = Pair<String, VfuInfo> | TwoPropertiesVfu | PersistentMap<String, VfuInfo>`
  * * `EntityId2Vfu = PersistentMap<EntityId, Property2VfuInfo>`
+ * 
+ * 2 properties case is important for entities like `ContentRootEntity`, `ExcludeUrlEntity`, etc. where there is one `@IndexVfu` property
+ * and `entitySource` also likely has a vfu
  */
 internal typealias EntityId2Vfu = PersistentMap<Long, Any>
 internal typealias Vfu2EntityId = Object2ObjectOpenCustomHashMap<VirtualFileUrl, Object2LongWithDefaultMap<EntityIdWithProperty>>
@@ -59,6 +61,10 @@ public open class VirtualFileIndex internal constructor(
     return entityId2VirtualFileUrl[id]?.let { property2VirtualFileUrlValue ->
       when (property2VirtualFileUrlValue) {
         is Map<*, *> -> property2VirtualFileUrlValue.values.fold(HashSet()) { result, value -> result.addAll(getVirtualFileUrl(value!!)); result }
+        is TwoPropertiesVfu -> HashSet<VirtualFileUrl>().apply {
+          addAll(getVirtualFileUrl(property2VirtualFileUrlValue.firstVfu))
+          addAll(getVirtualFileUrl(property2VirtualFileUrlValue.secondVfu))
+        }
         is Pair<*, *> -> getVirtualFileUrl(property2VirtualFileUrlValue.second!!)
         else -> throw WrongProperty2VfuInfoTypeException(property2VirtualFileUrlValue::class.java.canonicalName)
       }
@@ -72,6 +78,10 @@ public open class VirtualFileIndex internal constructor(
           result[it.key as String] = getVirtualFileUrl(it.value!!)
           result
         }
+        is TwoPropertiesVfu -> mapOf(
+          property2VirtualFileUrlValue.firstProperty to getVirtualFileUrl(property2VirtualFileUrlValue.firstVfu),
+          property2VirtualFileUrlValue.secondProperty to getVirtualFileUrl(property2VirtualFileUrlValue.secondVfu),
+        )
         is Pair<*, *> -> mapOf(property2VirtualFileUrlValue.first as String to getVirtualFileUrl(property2VirtualFileUrlValue.second!!))
         else -> throw WrongProperty2VfuInfoTypeException(property2VirtualFileUrlValue::class.java.canonicalName)
       }
@@ -104,7 +114,7 @@ public open class VirtualFileIndex internal constructor(
 
   internal fun assertConsistency() {
     val existingVfuInFirstMap = HashSet<VirtualFileUrl>()
-    entityId2VirtualFileUrl.forEach { (entityId, property2Vfu) ->
+    entityId2VirtualFileUrl.forEach { [entityId, property2Vfu] ->
       fun assertProperty2Vfu(property: String, vfus: Any) {
         val vfuSet = if (vfus is Set<*>) (vfus as Set<VirtualFileUrl>) else setOf(vfus as VirtualFileUrl)
         for (vfu in vfuSet) {
@@ -123,7 +133,19 @@ public open class VirtualFileIndex internal constructor(
       }
 
       when (property2Vfu) {
-        is Map<*, *> -> property2Vfu.forEach { (property, vfus) -> assertProperty2Vfu(property as String, vfus!!) }
+        is Map<*, *> -> {
+          assert(property2Vfu.size > 2) {
+            "Map with ${property2Vfu.size} entries should be compacted for EntityId: ${entityId.asString()}"
+          }
+          property2Vfu.forEach { [property, vfus] -> assertProperty2Vfu(property as String, vfus!!) }
+        }
+        is TwoPropertiesVfu -> {
+          assert(property2Vfu.firstProperty != property2Vfu.secondProperty) {
+            "Duplicate property ${property2Vfu.firstProperty} in TwoPropertiesVfu for EntityId: ${entityId.asString()}"
+          }
+          assertProperty2Vfu(property2Vfu.firstProperty, property2Vfu.firstVfu)
+          assertProperty2Vfu(property2Vfu.secondProperty, property2Vfu.secondVfu)
+        }
         is Pair<*, *> -> assertProperty2Vfu(property2Vfu.first as String, property2Vfu.second!!)
         else -> throw WrongProperty2VfuInfoTypeException(property2Vfu::class.java.canonicalName)
       }
@@ -231,15 +253,39 @@ public open class VirtualFileIndex internal constructor(
             val existingVfu = property2Vfu[propertyName]
             if (existingVfu != null) {
               val cleanedVfu = cleanExistingVfu(existingVfu)
-              val newPropertyVfu = if (cleanedVfu == null) {
-                property2Vfu.removing(propertyName)
-              } else {
+              val newPropertyVfu: Any? = if (cleanedVfu == null) {
+                compactProperty2Vfu(property2Vfu.removing(propertyName))
+              }
+              else {
                 property2Vfu.putting(propertyName, cleanedVfu)
               }
-              if (newPropertyVfu.isEmpty()) {
+              if (newPropertyVfu == null) {
                 entityId2VirtualFileUrl = entityId2VirtualFileUrl.removing(id)
-              } else {
+              }
+              else {
                 entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, newPropertyVfu)
+              }
+            }
+          }
+          is TwoPropertiesVfu -> {
+            when (propertyName) {
+              property2Vfu.firstProperty -> {
+                val cleanedVfu = cleanExistingVfu(property2Vfu.firstVfu)
+                if (cleanedVfu == null) {
+                  entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, Pair(property2Vfu.secondProperty, property2Vfu.secondVfu))
+                }
+                else if (cleanedVfu !== property2Vfu.firstVfu) {
+                  entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, property2Vfu.copy(firstVfu = cleanedVfu))
+                }
+              }
+              property2Vfu.secondProperty -> {
+                val cleanedVfu = cleanExistingVfu(property2Vfu.secondVfu)
+                if (cleanedVfu == null) {
+                  entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, Pair(property2Vfu.firstProperty, property2Vfu.firstVfu))
+                }
+                else if (cleanedVfu !== property2Vfu.secondVfu) {
+                  entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, property2Vfu.copy(secondVfu = cleanedVfu))
+                }
               }
             }
           }
@@ -249,10 +295,10 @@ public open class VirtualFileIndex internal constructor(
               val cleanedVfu = cleanExistingVfu(property2Vfu.second!!)
               if (cleanedVfu == null) {
                 entityId2VirtualFileUrl = entityId2VirtualFileUrl.removing(id)
-              } else {
+              }
+              else {
                 entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, Pair(propertyName, cleanedVfu))
               }
-              
             }
           }
           else -> throw WrongProperty2VfuInfoTypeException(property2Vfu::class.java.canonicalName)
@@ -290,6 +336,10 @@ public open class VirtualFileIndex internal constructor(
       entityId2VirtualFileUrl = entityId2VirtualFileUrl.removing(id)
       when (removedProperty2Vfu) {
         is Pair<*, *> -> removeFromVfu2EntityIdMap(id, removedProperty2Vfu.first as String, removedProperty2Vfu.second!!)
+        is TwoPropertiesVfu -> {
+          removeFromVfu2EntityIdMap(id, removedProperty2Vfu.firstProperty, removedProperty2Vfu.firstVfu)
+          removeFromVfu2EntityIdMap(id, removedProperty2Vfu.secondProperty, removedProperty2Vfu.secondVfu)
+        }
         is Map<*, *> -> removedProperty2Vfu.forEach { (property, vfu) ->
           removeFromVfu2EntityIdMap(id, property as String, vfu!!)
         }
@@ -363,10 +413,29 @@ public open class VirtualFileIndex internal constructor(
               property2Vfu.putting(propertyName, newVfu)
             }
           }
+          is TwoPropertiesVfu -> {
+            when (propertyName) {
+              property2Vfu.firstProperty -> {
+                val newVfu = addVfuToExisting(property2Vfu.firstVfu, virtualFileUrl)
+                property2Vfu.copy(firstVfu = newVfu)
+              }
+              property2Vfu.secondProperty -> {
+                val newVfu = addVfuToExisting(property2Vfu.secondVfu, virtualFileUrl)
+                property2Vfu.copy(secondVfu = newVfu)
+              }
+              else -> {
+                persistentHashMapOf(
+                  property2Vfu.firstProperty to property2Vfu.firstVfu,
+                  property2Vfu.secondProperty to property2Vfu.secondVfu,
+                  propertyName to virtualFileUrl,
+                )
+              }
+            }
+          }
           is Pair<*, *> -> {
             property2Vfu as Pair<String, Any>
             if (property2Vfu.first != propertyName) {
-              persistentHashMapOf(property2Vfu, propertyName to virtualFileUrl)
+              TwoPropertiesVfu(property2Vfu.first, property2Vfu.second, propertyName, virtualFileUrl)
             }
             else {
               val newVfu = addVfuToExisting(property2Vfu.second, virtualFileUrl)
@@ -390,13 +459,26 @@ public open class VirtualFileIndex internal constructor(
         is Map<*, *> -> {
           property2vfu as PersistentMap<String, Any>
           val removedVfu = property2vfu[propertyName] ?: return
-          val newProperty2Vfu = property2vfu.removing(propertyName)
-          if (newProperty2Vfu.isEmpty()) {
+          val newProperty2Vfu = compactProperty2Vfu(property2vfu.removing(propertyName))
+          if (newProperty2Vfu == null) {
             entityId2VirtualFileUrl = entityId2VirtualFileUrl.removing(id)
-          } else {
+          }
+          else {
             entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, newProperty2Vfu)
           }
           removeFromVfu2EntityIdMap(id, propertyName, removedVfu)
+        }
+        is TwoPropertiesVfu -> {
+          when (propertyName) {
+            property2vfu.firstProperty -> {
+              entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, Pair(property2vfu.secondProperty, property2vfu.secondVfu))
+              removeFromVfu2EntityIdMap(id, propertyName, property2vfu.firstVfu)
+            }
+            property2vfu.secondProperty -> {
+              entityId2VirtualFileUrl = entityId2VirtualFileUrl.putting(id, Pair(property2vfu.firstProperty, property2vfu.firstVfu))
+              removeFromVfu2EntityIdMap(id, propertyName, property2vfu.secondVfu)
+            }
+          }
         }
         is Pair<*, *> -> {
           val existingPropertyName = property2vfu.first as String
@@ -405,6 +487,24 @@ public open class VirtualFileIndex internal constructor(
           removeFromVfu2EntityIdMap(id, propertyName, property2vfu.second!!)
         }
         else -> throw WrongProperty2VfuInfoTypeException(property2vfu::class.java.canonicalName)
+      }
+    }
+
+    private fun compactProperty2Vfu(map: PersistentMap<String, Any>): Any? {
+      return when (map.size) {
+        0 -> null
+        // should probably not happen, since 2 should be stored in TwoPropertiesVfu, so it should not go down to 1 from map
+        1 -> {
+          val entry = map.entries.single()
+          Pair(entry.key, entry.value)
+        }
+        2 -> {
+          val iterator = map.entries.iterator()
+          val first = iterator.next()
+          val second = iterator.next()
+          TwoPropertiesVfu(first.key, first.value, second.key, second.value)
+        }
+        else -> map
       }
     }
 
@@ -472,6 +572,16 @@ public open class VirtualFileIndex internal constructor(
   }
 }
 
+/**
+ * Special case for 2 properties with vfus. Likely an entity with one @IndexVfu property and entitySource with vfu
+ */
+internal data class TwoPropertiesVfu(
+  val firstProperty: String,
+  val firstVfu: Any,
+  val secondProperty: String,
+  val secondVfu: Any,
+)
+
 internal data class EntityIdWithProperty(val entityId: EntityId, val propertyName: String) {
   override fun toString(): String {
     return "${entityId.asString()}_$propertyName"
@@ -513,4 +623,4 @@ private class WrongVfuInfoTypeException(encounteredType: String) :
   RuntimeException("VirtualFileUrl should be stored as an instance or in a set, but $encounteredType was found")
 
 private class WrongProperty2VfuInfoTypeException(encounteredType: String) :
-  RuntimeException("Property to VirtualFileUrl mapping should be stored as a pair or in a map, but $encounteredType was found")
+  RuntimeException("Property to VirtualFileUrl mapping should be stored as a pair, TwoPropertiesVfu, or a map, but $encounteredType was found")

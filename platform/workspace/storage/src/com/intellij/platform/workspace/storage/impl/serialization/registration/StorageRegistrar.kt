@@ -27,6 +27,7 @@ import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceS
 import com.intellij.platform.workspace.storage.impl.indices.EntityStorageInternalIndex
 import com.intellij.platform.workspace.storage.impl.indices.ImmutableMultimapStorageIndex
 import com.intellij.platform.workspace.storage.impl.indices.SymbolicIdInternalIndex
+import com.intellij.platform.workspace.storage.impl.indices.TwoPropertiesVfu
 import com.intellij.platform.workspace.storage.impl.indices.VirtualFileIndex
 import com.intellij.platform.workspace.storage.impl.references.ImmutableAbstractOneToOneContainer
 import com.intellij.platform.workspace.storage.impl.references.ImmutableOneToAbstractManyContainer
@@ -134,6 +135,7 @@ internal class StorageClassesRegistrar(
     kryo.register(SymbolicIdInternalIndex::class.java)
     kryo.register(IntArray::class.java)
     kryo.register(Pair::class.java)
+    kryo.register(TwoPropertiesVfu::class.java)
     kryo.register(ImmutableMultimapStorageIndex::class.java)
     kryo.register(SerializableEntityId::class.java)
 
