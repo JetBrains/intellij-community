@@ -37,12 +37,9 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
     String shebang = ShShebangParserUtil.getShebangExecutable((ShFile)psiFile);
     if (shebang != null) {
       Pair<String, String> result = parseInterpreterAndOptions(shebang);
-      configuration.setInterpreterPath(result.first);
-      configuration.setInterpreterOptions(result.second);
+      configuration.setInterpreterFromFile(result.first, result.second);
     } else {
-      configuration.setInterpreterPath(
-        ShShellDetection.getDefaultShell(psiFile.getProject())
-      );
+      configuration.setInterpreterFromFile(ShShellDetection.getDefaultShell(psiFile.getProject()), "");
     }
     configuration.setScriptWorkingDirectory(virtualFile.getParent().getPath());
     configuration.setName(virtualFile.getPresentableName());

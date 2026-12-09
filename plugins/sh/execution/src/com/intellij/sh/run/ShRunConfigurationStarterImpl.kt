@@ -56,7 +56,8 @@ internal class ShRunConfigurationStarterImpl(
    * Finds or creates a run configuration for [file].
    *
    * A shell file runs by its shebang or by the default shell. A file of another language runs by its shebang.
-   * A found configuration keeps its interpreter.
+   * A found temporary configuration gets the interpreter of the current shebang, unless the user changed its interpreter.
+   * A found saved configuration keeps its interpreter.
    * Newly created configurations are temporary.
    * The configuration is selected according to the run manager's context-selection policy.
    *
@@ -67,9 +68,12 @@ internal class ShRunConfigurationStarterImpl(
     registrationMutex.withLock {
       val script = readAction { readScriptFile(file) } ?: return@withLock null
       val settings = withContext(Dispatchers.IO) {
-        script.existing ?: createScriptFileConfiguration(script).also {
-          setInterpreter(it.configuration as ShRunConfiguration, script)
+        val existing = script.existing
+        val settings = existing ?: createScriptFileConfiguration(script)
+        if (existing == null || existing.isTemporary && (existing.configuration as ShRunConfiguration).isInterpreterFromFile) {
+          setInterpreter(settings.configuration as ShRunConfiguration, script)
         }
+        settings
       }
 
       registerAndSelectIfNeeded(settings)
@@ -123,8 +127,7 @@ internal class ShRunConfigurationStarterImpl(
       script.isShellFile -> ShShebangParserUtil.parseInterpreterAndOptions(shebang).let { it.first to it.second }
       else -> ShShebangParserUtil.splitAtFirstWhitespace(shebang).let { it.first to it.second }
     }
-    configuration.interpreterPath = interpreter
-    configuration.interpreterOptions = options
+    configuration.setInterpreterFromFile(interpreter, options)
   }
 
   /**
