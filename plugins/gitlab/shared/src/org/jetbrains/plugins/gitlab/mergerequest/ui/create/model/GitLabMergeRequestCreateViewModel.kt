@@ -34,8 +34,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -241,12 +243,11 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private val branchHashesFlow: Flow<GitLabLocalRepository.BranchHashes?> =
-    combine(localRepository.changes.withInitial(Unit), branchState) { _, state -> state }
-      .map { state ->
-        state ?: return@map null
-        localRepository.findBranchHashes(state.headBranch, state.baseBranch)
+    branchState
+      .flatMapLatest { state ->
+        if (state == null) flowOf(null) else localRepository.branchHashes(state.headBranch, state.baseBranch)
       }
-      .distinctUntilChangedBy { it }
+      .distinctUntilChanged()
 
   override val commits: StateFlow<Result<List<CodeReviewCommit>>?> = branchHashesFlow.transformLatest { branchHashes ->
     val baseRevision = branchHashes?.baseHash

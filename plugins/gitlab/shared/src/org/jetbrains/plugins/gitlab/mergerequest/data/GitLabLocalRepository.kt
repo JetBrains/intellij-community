@@ -33,11 +33,6 @@ interface GitLabLocalRepository {
   val root: FilePath
 
   /**
-   * Emits when the local repository changes.
-   */
-  val changes: Flow<Unit>
-
-  /**
    * Builds the path of a changed file from a path relative to the repository root.
    */
   fun filePath(relativePath: String): FilePath
@@ -48,9 +43,11 @@ interface GitLabLocalRepository {
   fun revisionNumber(sha: String): ShortVcsRevisionNumber
 
   /**
-   * Whether the local branch of the merge request has the head that the server knows, or `null` when this is unknown.
+   * Whether the local branch of the merge request has the head that the server knows, re-emitted when the repository changes.
+   * The flow emits `null` when this is unknown.
+   * It reads the branches of the repository and their hashes. It runs no git command.
    */
-  fun isInSync(details: GitLabMergeRequestFullDetails): Boolean?
+  fun isInSync(details: GitLabMergeRequestFullDetails): Flow<Boolean?>
 
   /**
    * Fetches the [revisions] of the merge request, when the repository does not have them.
@@ -149,9 +146,10 @@ interface GitLabLocalRepository {
 
   /**
    * The commits at the tips of [headBranch] and [baseBranch], read from one state of the repository.
+   * The flow emits the current hashes at once, and emits again when they change.
    * It reads the branches of the repository and their hashes. It runs no git command.
    */
-  suspend fun findBranchHashes(headBranch: GitBranch, baseBranch: GitBranch): BranchHashes
+  fun branchHashes(headBranch: GitBranch, baseBranch: GitBranch): Flow<BranchHashes>
 
   /**
    * Loads the commits that [headRevision] has and [baseRevision] does not have. This runs `git log`.
