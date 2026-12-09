@@ -20,6 +20,7 @@ import com.intellij.platform.debugger.impl.rpc.toRpc
 import com.intellij.platform.debugger.impl.rpc.xExpression
 import com.intellij.platform.project.projectId
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.xdebugger.XDebuggerUtil
 import com.intellij.xdebugger.XExpression
 import com.intellij.xdebugger.XSourcePosition
 import com.intellij.xdebugger.evaluation.EvaluationMode
@@ -94,10 +95,16 @@ private class FrontendXDebuggerEditorsProvider(
     return Language.findLanguageByID("ThinClientLanguage")?.associatedFileType ?: FileTypes.PLAIN_TEXT
   }
 
+  /**
+   * Takes the text from the frontend [document] and the other parts of the expression from the backend.
+   *
+   * The backend reports its expression after a round trip, so its text can lag behind the typed text.
+   */
   override fun createExpression(project: Project, document: Document, language: Language?, mode: EvaluationMode): XExpression {
-    val xExpression = documentState[document]?.xExpression
-    if (xExpression != null) return xExpression
-    return super.createExpression(project, document, language, mode)
+    val backendExpression = documentState[document]?.xExpression ?: return super.createExpression(project, document, language, mode)
+    val text = document.text
+    if (backendExpression.expression == text) return backendExpression
+    return XDebuggerUtil.getInstance().createExpression(text, backendExpression.language, backendExpression.customInfo, backendExpression.mode)
   }
 
   override fun getSupportedLanguagesAsync(project: Project, sourcePosition: XSourcePosition?): CompletableFuture<@Unmodifiable Collection<Language>> {
