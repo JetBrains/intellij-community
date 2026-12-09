@@ -1,0 +1,1 @@
+(t as Derived<String>).funInDerived(<caret>)

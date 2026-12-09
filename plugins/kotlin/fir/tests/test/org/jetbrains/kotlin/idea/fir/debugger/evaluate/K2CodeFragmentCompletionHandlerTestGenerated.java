@@ -23,6 +23,11 @@ public class K2CodeFragmentCompletionHandlerTestGenerated extends AbstractK2Code
         KotlinTestUtils.runTest(this::doTest, this, testDataFilePath);
     }
 
+    @TestMetadata("CastDefinitelyNonNullTypeParameter.kt")
+    public void testCastDefinitelyNonNullTypeParameter() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastDefinitelyNonNullTypeParameter.kt");
+    }
+
     @TestMetadata("CastFunctionWithParams.kt")
     public void testCastFunctionWithParams() throws Exception {
         runTest("../../completion/testData/handlers/runtimeCast/CastFunctionWithParams.kt");
@@ -56,6 +61,16 @@ public class K2CodeFragmentCompletionHandlerTestGenerated extends AbstractK2Code
     @TestMetadata("CastToIntersectionConjunct.kt")
     public void testCastToIntersectionConjunct() throws Exception {
         runTest("../../completion/testData/handlers/runtimeCast/CastToIntersectionConjunct.kt");
+    }
+
+    @TestMetadata("CastTypeParameterWithInferredTypeArgument.kt")
+    public void testCastTypeParameterWithInferredTypeArgument() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastTypeParameterWithInferredTypeArgument.kt");
+    }
+
+    @TestMetadata("CastTypeParameterWithTransitiveBound.kt")
+    public void testCastTypeParameterWithTransitiveBound() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastTypeParameterWithTransitiveBound.kt");
     }
 
     @TestMetadata("CastWithAnonymousTypeArgument.kt")

@@ -286,22 +286,26 @@ private fun KaType.canBeNamedInCodeFragmentCast(): Boolean =
 context(_: KaSession)
 internal fun inferRuntimeTypeArguments(runtimeType: KaType, declaredType: KaType): KaType {
     val runtimeClass = (runtimeType as? KaClassType)?.symbol as? KaClassSymbol ?: return runtimeType
-    val declaredClassType = declaredType.lowerBoundIfFlexible() as? KaClassType ?: return runtimeType
-    val declaredClass = declaredClassType.expandedSymbol ?: return runtimeType
-    val superType = (sequenceOf(runtimeClass.defaultType) + runtimeClass.defaultType.allSupertypes)
-        .map { it.lowerBoundIfFlexible() }
-        .firstOrNull { it.expandedSymbol == declaredClass } as? KaClassType ?: return runtimeType
+    val runtimeSupertypes = (sequenceOf(runtimeClass.defaultType) + runtimeClass.defaultType.allSupertypes)
+        .mapNotNull { it.lowerBoundIfFlexible() as? KaClassType }
+        .toList()
+    val declaredClassTypes = (sequenceOf(declaredType) + declaredType.allSupertypes)
+        .mapNotNull { it.lowerBoundIfFlexible() as? KaClassType }
 
-    val inferredTypes = superType.typeArguments.zip(declaredClassType.typeArguments)
-        .mapIndexedNotNull { index, (superTypeArgument, declaredTypeArgument) ->
-            if (declaredClass.typeParameters.getOrNull(index)?.variance != Variance.INVARIANT) return@mapIndexedNotNull null
+    val inferredTypes = mutableMapOf<Name, KaType>()
+    for (declaredClassType in declaredClassTypes) {
+        val declaredClass = declaredClassType.expandedSymbol ?: continue
+        val superType = runtimeSupertypes.firstOrNull { it.expandedSymbol == declaredClass } ?: continue
+        superType.typeArguments.zip(declaredClassType.typeArguments).forEachIndexed { index, (superTypeArgument, declaredTypeArgument) ->
+            if (declaredClass.typeParameters.getOrNull(index)?.variance != Variance.INVARIANT) return@forEachIndexed
             val parameterType = superTypeArgument.type?.lowerBoundIfFlexible() as? KaTypeParameterType
-            if (parameterType == null || parameterType.isMarkedNullable) return@mapIndexedNotNull null
+            if (parameterType == null || parameterType.isMarkedNullable) return@forEachIndexed
             val declaredArgumentType = (declaredTypeArgument as? KaTypeArgumentWithVariance)
                 ?.takeIf { it.variance == Variance.INVARIANT }
-                ?.type ?: return@mapIndexedNotNull null
-            parameterType.name to declaredArgumentType
-        }.toMap()
+                ?.type ?: return@forEachIndexed
+            inferredTypes.putIfAbsent(parameterType.name, declaredArgumentType)
+        }
+    }
     if (inferredTypes.isEmpty()) return runtimeType
 
     return typeCreator.classType(runtimeClass) {
