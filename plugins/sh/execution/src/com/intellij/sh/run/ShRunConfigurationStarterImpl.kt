@@ -16,9 +16,17 @@ import com.intellij.sh.psi.ShFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal class ShRunConfigurationStarterImpl(private val project: Project) : ShRunConfigurationStarter {
+
+  /**
+   * Serializes configuration lookup, creation, and registration
+   * to avoid creating duplicate configurations.
+   */
+  private val registrationMutex = Mutex()
 
   /**
    * @return true if a run configuration was found or created and its execution
@@ -40,17 +48,18 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * The read action only reads [file] and finds the configuration.
    * The creation of a configuration and the default shell can call the environment of the project, so they run after the read action.
    */
-  internal suspend fun prepare(file: PsiFile): RunnerAndConfigurationSettings? {
-    val script = readAction { readScriptFile(file) } ?: return null
-    val settings = withContext(Dispatchers.IO) {
-      script.existing ?: createScriptFileConfiguration(script).also {
-        setInterpreter(it.configuration as ShRunConfiguration, script.shebang)
+  internal suspend fun prepare(file: PsiFile): RunnerAndConfigurationSettings? =
+    registrationMutex.withLock {
+      val script = readAction { readScriptFile(file) } ?: return@withLock null
+      val settings = withContext(Dispatchers.IO) {
+        script.existing ?: createScriptFileConfiguration(script).also {
+          setInterpreter(it.configuration as ShRunConfiguration, script.shebang)
+        }
       }
-    }
 
-    registerAndSelectIfNeeded(settings)
-    return settings
-  }
+      registerAndSelectIfNeeded(settings)
+      settings
+    }
 
   private fun readScriptFile(file: PsiFile): ScriptFileContext? {
     if (!file.isValid) return null
