@@ -33,6 +33,7 @@ import com.intellij.openapi.editor.impl.event.EditorEventMulticasterImpl
 import com.intellij.openapi.editor.impl.view.EditorPainter
 import com.intellij.openapi.editor.impl.warmup.scheduleHighlighterWarmUp
 import com.intellij.openapi.editor.impl.warmup.warmUpEditorClasses
+import com.intellij.openapi.editor.impl.warmup.warmUpEditorPaintFonts
 import com.intellij.openapi.editor.impl.zombie.Necropolis
 import com.intellij.openapi.editor.registry.EditorRegistryService
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -77,6 +78,12 @@ class EditorFactoryImpl(private val coroutineScope: CoroutineScope) : EditorFact
     catch (e: Exception) {
       rethrowControlFlowException(e)
       LOG.warn("Cannot prepare editor classes", e)
+    }
+    if (!ApplicationManager.getApplication().isHeadlessEnvironment) {
+      // The first paint of an editor needs these fonts, not its creation, so the preparation does not wait for them
+      this@EditorFactoryImpl.coroutineScope.launch(Dispatchers.IO + CoroutineName("editor paint fonts preparation")) {
+        warmUpEditorPaintFonts()
+      }
     }
   }
 

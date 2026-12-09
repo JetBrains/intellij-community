@@ -9,6 +9,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.EditorBundle
 import com.intellij.openapi.editor.actionSystem.EditorActionHandlerBean
 import com.intellij.openapi.editor.event.EditorFactoryListener
+import com.intellij.openapi.editor.impl.view.EditorFontWarmUp
 import com.intellij.openapi.editor.markup.InspectionWidgetActionProvider
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
@@ -45,9 +46,11 @@ internal val EDITOR_CLASSES: WarmUpClassList by lazy {
  * Loads the classes and the bundles that the EDT otherwise loads when it creates the first editor.
  * It also loads the editor action handler classes, which the first key event in the editor otherwise loads,
  * and creates the lookup customizers, which the first lookup otherwise creates on the EDT.
+ * It measures the fonts of the editor constructor, which the first editor otherwise does on the EDT.
  * The initialize section runs first and alone, because the EDT initializes the same classes when it creates an editor,
  * and a second initialization order can reach a class initialization deadlock.
  * The other steps only load classes, read files or create extensions, so they run in parallel.
+ * The font steps also initialize the classes that measure the fonts.
  */
 @RequiresBackgroundThread
 internal suspend fun warmUpEditorClasses(listenerPoint: ExtensionPointName<EditorFactoryListener>) {
@@ -56,6 +59,7 @@ internal suspend fun warmUpEditorClasses(listenerPoint: ExtensionPointName<Edito
   coroutineScope {
     launch { warmUpClasses(EDITOR_CLASSES.loadOnly, initialize = false) { classLoader } }
     launch { warmUpInspectionWidgetBundles() }
+    launch { warmUpFontMetrics() }
     launch { warmUpExtensionClasses(listenerPoint, "editor factory listener") }
     launch { warmUpExtensionClasses(INSPECTION_WIDGET_ACTION_PROVIDER_EP, "inspection widget action provider") }
     launch {
@@ -93,6 +97,34 @@ private fun warmUpInspectionWidgetBundles() {
   catch (e: Throwable) {
     rethrowControlFlowException(e)
     LOG.warn("Cannot read the inspection widget bundles", e)
+  }
+}
+
+/**
+ * Measures the fonts that an editor measures in its constructor. The first measurement of a font reads the font file.
+ */
+private fun warmUpFontMetrics() {
+  try {
+    EditorFontWarmUp.warmUpConstructorFonts()
+  }
+  catch (e: Throwable) {
+    rethrowControlFlowException(e)
+    LOG.warn("Cannot measure the fonts of the editor constructor", e)
+  }
+}
+
+/**
+ * Measures the fonts that an editor measures after its constructor, for its first paint.
+ * The creation of an editor does not need them, so [warmUpEditorClasses] leaves them out and nobody waits for this call.
+ */
+@RequiresBackgroundThread
+internal fun warmUpEditorPaintFonts() {
+  try {
+    EditorFontWarmUp.warmUpPaintFonts()
+  }
+  catch (e: Throwable) {
+    rethrowControlFlowException(e)
+    LOG.warn("Cannot measure the fonts of the editor paint", e)
   }
 }
 
