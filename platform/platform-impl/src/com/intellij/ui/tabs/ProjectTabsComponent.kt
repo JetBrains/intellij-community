@@ -599,13 +599,17 @@ abstract class ProjectTabsComponent(
     override fun setTabActions(group: ActionGroup?) {
       super.setTabActions(group)
       val panel = actionPanel ?: return
+      val parent = panel.parent
+      parent.remove(panel)
+      val wrapper = object : Wrapper(panel) {
+        override fun getPreferredSize(): Dimension = panel.preferredSize
+      }
       if (SystemInfoRt.isMac) {
-        val parent = panel.parent
-        parent.remove(panel)
-        parent.add(object : Wrapper(panel) {
-          override fun getPreferredSize(): Dimension = panel.preferredSize
-        }, BorderLayout.WEST)
+        parent.add(wrapper, BorderLayout.WEST)
         panel.border = JBUI.Borders.emptyLeft(6)
+      }
+      else {
+        parent.add(wrapper, BorderLayout.EAST)
       }
       panel.isVisible = !showCloseActionOnHover()
     }
