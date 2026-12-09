@@ -701,6 +701,9 @@ class SettingsImpl internal constructor(
         EditorSettingsState::myIsSmoothCaretBlinking.name -> {
           editor.restartCaretBlinking()
         }
+        EditorSettingsState::myPaintSoftWraps.name -> {
+          editor.component.repaint()
+        }
         EditorSettingsState::myStickyLinesShownForLanguage.name -> {
           editor.stickyLinesForLangChanged(event)
         }

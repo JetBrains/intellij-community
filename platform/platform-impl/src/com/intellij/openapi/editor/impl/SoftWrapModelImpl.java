@@ -384,6 +384,9 @@ public final class SoftWrapModelImpl extends InlayModel.SimpleAdapter
 
   @Override
   public int getMinDrawingWidthInPixels(@NotNull SoftWrapDrawingType drawingType) {
+    if (!editor.getSettings().isPaintSoftWraps()) {
+      return 0;
+    }
     return myPainter.getMinDrawingWidth(drawingType);
   }
 

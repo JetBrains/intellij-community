@@ -20,6 +20,7 @@ import com.intellij.openapi.editor.ex.util.EditorUtil;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.SoftWrapEngine;
 import com.intellij.openapi.editor.impl.TextChangeImpl;
+import com.intellij.openapi.editor.impl.softwrap.SoftWrapDrawingType;
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapHelper;
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapHelper.DocumentChange;
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapImpl;
@@ -92,6 +93,8 @@ public final class SoftWrapApplianceManager implements Dumpable {
   private IncrementalCacheUpdateEvent    myEventBeingProcessed;
   private boolean                        myCustomIndentUsedLastTime;
   private int                            myCustomIndentValueUsedLastTime;
+  private int                            mySignWidthBeforeLineFeedUsedLastTime;
+  private int                            mySignWidthAfterSoftWrapUsedLastTime;
   private int                            myVisibleAreaWidth;
   private boolean                        myInProgress;
   private String                         myLastRecalculationReason;
@@ -174,6 +177,7 @@ public final class SoftWrapApplianceManager implements Dumpable {
     myVisibleAreaWidth = myAvailableWidth;
     myCustomIndentUsedLastTime = myEditor.getSettings().isUseCustomSoftWrapIndent();
     myCustomIndentValueUsedLastTime = myEditor.getSettings().getCustomSoftWrapIndent();
+    updateSignWidths();
     recalculateSoftWraps(reason);
   }
 
@@ -227,6 +231,8 @@ public final class SoftWrapApplianceManager implements Dumpable {
           event,
           myLineWrapPositionStrategy,
           myVisibleAreaWidth,
+          mySignWidthBeforeLineFeedUsedLastTime,
+          mySignWidthAfterSoftWrapUsedLastTime,
           myCustomIndentUsedLastTime ? myCustomIndentValueUsedLastTime : -1
         ).generate();
       }
@@ -314,6 +320,10 @@ public final class SoftWrapApplianceManager implements Dumpable {
     }
     myCustomIndentUsedLastTime = useCustomIndent;
     myCustomIndentValueUsedLastTime = currentCustomIndent;
+    // The space for the soft-wrap signs is a part of the indent and of the wrap width.
+    if (updateSignWidths()) {
+      indentChanged = true;
+    }
 
     // Check if we need to recalculate soft wraps due to visible area width change.
     int currentVisibleAreaWidth = myAvailableWidth;
@@ -333,7 +343,7 @@ public final class SoftWrapApplianceManager implements Dumpable {
     // I.e. we have an endless EDT activity that stops only when editor is re-sized in a way to avoid vertical scroll bar.
     // That's why we don't recalculate soft wraps when visual area width is changed to the vertical scroll bar width value assuming
     // that such a situation is triggered by the scroll bar (dis)appearance.
-    if (currentVisibleAreaWidth - myVisibleAreaWidth == getVerticalScrollBarWidth()) {
+    if (!indentChanged && currentVisibleAreaWidth - myVisibleAreaWidth == getVerticalScrollBarWidth()) {
       myVisibleAreaWidth = currentVisibleAreaWidth;
       return recalculateSoftWraps(reason + " (indent unchanged, width changed by scrollbar)");
     }
@@ -380,6 +390,25 @@ public final class SoftWrapApplianceManager implements Dumpable {
       int visualLine = 1 + myEditor.yToVisualLine(visibleAreaTopY);
       myLastTopLeftCornerOffset = myEditor.visualLineStartOffset(visualLine);
     }
+  }
+
+  /**
+   * Stores the current space for the soft-wrap signs.
+   * Stores nothing before the editor gets its width.
+   *
+   * @return {@code true} if the stored space changed
+   */
+  private boolean updateSignWidths() {
+    if (myAvailableWidth == QUICK_DUMMY_WRAPPING) {
+      return false;
+    }
+    var softWrapModel = myEditor.getSoftWrapModel();
+    int beforeLineFeed = softWrapModel.getMinDrawingWidthInPixels(SoftWrapDrawingType.BEFORE_SOFT_WRAP_LINE_FEED);
+    int afterSoftWrap = softWrapModel.getMinDrawingWidthInPixels(SoftWrapDrawingType.AFTER_SOFT_WRAP);
+    boolean changed = beforeLineFeed != mySignWidthBeforeLineFeedUsedLastTime || afterSoftWrap != mySignWidthAfterSoftWrapUsedLastTime;
+    mySignWidthBeforeLineFeedUsedLastTime = beforeLineFeed;
+    mySignWidthAfterSoftWrapUsedLastTime = afterSoftWrap;
+    return changed;
   }
 
   private int getNumberOfSoftWrapsBefore(int offset) {
@@ -463,9 +492,10 @@ public final class SoftWrapApplianceManager implements Dumpable {
   @Override
   public @NotNull String dumpState() {
     return String.format(
-      "recalculation in progress: %b; event being processed: %s, available width: %d, visible width: %d, dirty: %b" +
-      " last recalculation reason: %s",
-      myInProgress, myEventBeingProcessed, myAvailableWidth, myVisibleAreaWidth, myIsDirty, myLastRecalculationReason
+      "recalculation in progress: %b; event being processed: %s, available width: %d, visible width: %d," +
+      " sign widths before line feed: %d, after soft wrap: %d, dirty: %b last recalculation reason: %s",
+      myInProgress, myEventBeingProcessed, myAvailableWidth, myVisibleAreaWidth,
+      mySignWidthBeforeLineFeedUsedLastTime, mySignWidthAfterSoftWrapUsedLastTime, myIsDirty, myLastRecalculationReason
     );
   }
 

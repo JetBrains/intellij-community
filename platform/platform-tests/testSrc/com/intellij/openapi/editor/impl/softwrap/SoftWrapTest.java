@@ -10,6 +10,7 @@ import com.intellij.openapi.editor.colors.impl.FontPreferencesImpl;
 import com.intellij.openapi.editor.ex.SoftWrapChangeListener;
 import com.intellij.openapi.editor.ex.SoftWrapModelEx;
 import com.intellij.openapi.editor.impl.EditorModelFixture;
+import com.intellij.openapi.editor.impl.SoftWrapModelImpl;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.EditorTestUtil;
@@ -18,6 +19,7 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -34,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
 public class SoftWrapTest {
+  private static final int CHAR_WIDTH = EditorModelFixture.TEST_CHAR_WIDTH;
+
   @SuppressWarnings("deprecation")
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
@@ -103,6 +107,82 @@ public class SoftWrapTest {
 
       assertTrue(changes.get() > 0, "Soft wraps were not reset");
     });
+  }
+
+  @Test
+  public void testHiddenSignsReserveNoSpace() {
+    myFixture.runTest(() -> {
+      Editor editor = initWrappedText("aaaa bbbb cccc dddd eeee", false, false);
+      assertEquals(List.of(10, 20), softWrapOffsets(editor));
+      assertEquals(List.of(0, 0), wrappedLineStartXs(editor));
+    });
+  }
+
+  @Test
+  public void testHiddenSignsKeepTheCustomIndent() {
+    myFixture.runTest(() -> {
+      Editor editor = initWrappedText("  aaaa bbbb", false, true);
+      assertEquals(List.of((2 + 1) * CHAR_WIDTH), wrappedLineStartXs(editor));
+    });
+  }
+
+  @Test
+  public void testChangeOfPaintSoftWrapsChangesTheLayout() {
+    myFixture.runTest(() -> {
+      Editor editor = initWrappedText("aaaa bbbb cccc dddd eeee", true, false);
+      assertEquals(List.of(9, 15), softWrapOffsets(editor));
+      assertEquals(List.of(CHAR_WIDTH, CHAR_WIDTH), wrappedLineStartXs(editor));
+      editor.getSettings().setPaintSoftWraps(false);
+      assertEquals(List.of(10, 20), softWrapOffsets(editor));
+      assertEquals(List.of(0, 0), wrappedLineStartXs(editor));
+      editor.getSettings().setPaintSoftWraps(true);
+      assertEquals(List.of(9, 15), softWrapOffsets(editor));
+      assertEquals(List.of(CHAR_WIDTH, CHAR_WIDTH), wrappedLineStartXs(editor));
+    });
+  }
+
+  @Test
+  public void testHiddenSignsGiveNoSpaceToTheMouse() {
+    myFixture.runTest(() -> {
+      Editor editor = initWrappedText("aaaa bbbb cccc dddd eeee", false, false);
+      int wrapOffset = softWrapOffsets(editor).getFirst();
+      int y = editor.offsetToXY(wrapOffset).y;
+      assertEquals(wrapOffset, editor.logicalPositionToOffset(editor.xyToLogicalPosition(new Point(CHAR_WIDTH / 2 - 1, y))));
+      assertEquals(wrapOffset + 1, editor.logicalPositionToOffset(editor.xyToLogicalPosition(new Point(CHAR_WIDTH / 2 + 1, y))));
+    });
+  }
+
+  /**
+   * Opens {@code text} in an editor that is 10 characters wide.
+   * Each soft-wrap sign is 1 character wide, and the custom soft-wrap indent is 1 character.
+   */
+  private Editor initWrappedText(String text, boolean paintSoftWraps, boolean useCustomSoftWrapIndent) {
+    myFixture.init(text, PlainTextFileType.INSTANCE);
+    Editor editor = myFixture.getEditor();
+    editor.getSettings().setPaintSoftWraps(paintSoftWraps);
+    editor.getSettings().setCustomSoftWrapIndent(1);
+    EditorTestUtil.configureSoftWraps(editor, 10 * CHAR_WIDTH + 1, 1000, CHAR_WIDTH, useCustomSoftWrapIndent);
+    return editor;
+  }
+
+  /**
+   * Returns the start offsets of the soft wraps that the next mapping of the editor uses.
+   */
+  private static List<Integer> softWrapOffsets(Editor editor) {
+    ((SoftWrapModelImpl)editor.getSoftWrapModel()).prepareToMapping();
+    List<Integer> result = new ArrayList<>();
+    for (SoftWrap wrap : editor.getSoftWrapModel().getSoftWrapsForRange(0, editor.getDocument().getTextLength())) {
+      result.add(wrap.getStart());
+    }
+    return result;
+  }
+
+  private static List<Integer> wrappedLineStartXs(Editor editor) {
+    List<Integer> result = new ArrayList<>();
+    for (int offset : softWrapOffsets(editor)) {
+      result.add(editor.offsetToXY(offset).x);
+    }
+    return result;
   }
 
   private static final String TAGS_PATTERN = "(<fold(\\stext='([^']*)')?>)|(</fold>)|<wrap>";

@@ -8,7 +8,6 @@ import com.intellij.openapi.editor.SoftWrap;
 import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.DocumentTextUtil;
 import com.intellij.openapi.editor.impl.softwrap.CustomWrapToSoftWrapAdapter;
-import com.intellij.openapi.editor.impl.softwrap.SoftWrapDrawingType;
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapHelper;
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapImpl;
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapPainter;
@@ -80,6 +79,8 @@ public final class SoftWrapEngine {
     @NotNull IncrementalCacheUpdateEvent event,
     @Nullable LineWrapPositionStrategy lineWrapStrategy,
     int visibleWidth,
+    int signWidthBeforeLineFeed, // the space for the sign at the end of a soft-wrapped visual line
+    int signWidthAfterSoftWrap, // the space for the sign at the start of the next visual line
     int relativeIndent
   ) {
     myEditor = editor;
@@ -91,8 +92,8 @@ public final class SoftWrapEngine {
     myDataMapper = dataMapper;
     myPainter = painter;
     myVisibleWidth = visibleWidth;
-    myMaxWidthAtWrap = visibleWidth - painter.getMinDrawingWidth(SoftWrapDrawingType.BEFORE_SOFT_WRAP_LINE_FEED);
-    mySoftWrapWidth = painter.getMinDrawingWidth(SoftWrapDrawingType.AFTER_SOFT_WRAP);
+    myMaxWidthAtWrap = visibleWidth - signWidthBeforeLineFeed;
+    mySoftWrapWidth = signWidthAfterSoftWrap;
     myEvent = event;
     myRelativeIndent = relativeIndent;
     myLineWrapPositionStrategy = lineWrapStrategy;

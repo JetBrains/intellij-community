@@ -60,10 +60,11 @@ public interface SoftWrapModelEx extends SoftWrapModel {
   int paint(@NotNull Graphics g, @NotNull SoftWrapDrawingType drawingType, int x, int y, int lineHeight);
 
   /**
-   * Allows to ask for the minimal width in pixels required for painting of the given type.
+   * Returns the width in pixels that the editor reserves for the soft-wrap sign of the given type.
+   * The width is 0 when {@link EditorSettings#isPaintSoftWraps()} returns {@code false}.
    *
    * @param drawingType   target drawing type
-   * @return              width in pixels required for the painting of the given type
+   * @return              width in pixels reserved for the sign of the given type
    */
   int getMinDrawingWidthInPixels(@NotNull SoftWrapDrawingType drawingType);
 

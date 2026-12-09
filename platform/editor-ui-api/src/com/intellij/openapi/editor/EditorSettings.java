@@ -203,9 +203,22 @@ public interface EditorSettings {
   void setUseSoftWraps(boolean use);
   boolean isAllSoftWrapsShown();
 
+  /**
+   * Returns {@code true} if the editor can paint the soft-wrap signs.
+   * {@link #isAllSoftWrapsShown()} selects the lines that show a sign.
+   * <p>
+   * When this method returns {@code false}, the editor reserves no space for the signs.
+   * The soft-wrapped parts of a line then start at the soft-wrap indent.
+   */
   default boolean isPaintSoftWraps() {
     return true;
   }
+
+  /**
+   * Sets whether the editor paints the soft-wrap signs and reserves space for them.
+   *
+   * @see #isPaintSoftWraps()
+   */
   default void setPaintSoftWraps(boolean val) {}
 
   boolean isUseCustomSoftWrapIndent();
