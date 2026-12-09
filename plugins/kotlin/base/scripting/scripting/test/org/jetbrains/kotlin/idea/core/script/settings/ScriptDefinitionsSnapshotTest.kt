@@ -10,6 +10,7 @@ import com.intellij.util.ThrowableRunnable
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.kotlin.idea.core.script.definitions.ScriptDefinitionDiscoverySource
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import java.awt.Component
 import kotlin.script.experimental.templates.ScriptWithArgs
 
 class ScriptDefinitionsSnapshotTest : KotlinLightCodeInsightFixtureTestCase() {
@@ -118,6 +119,22 @@ class ScriptDefinitionsSnapshotTest : KotlinLightCodeInsightFixtureTestCase() {
             listOf("com.example.A", "com.example.B", "com.example.C", "com.example.D"),
             readScriptDefinitionsSnapshot(project).definitionClasses,
         )
+    }
+
+    /**
+     * The settings dialog creates the page on a background thread, so the constructor must touch no Swing component.
+     * A headless application skips the AWT thread assertion, so the test reads the fields of the page instead.
+     */
+    fun `test the constructor creates no UI component`() {
+        val configurable = KotlinScriptingSettingsConfigurable(project)
+        val uiFields = KotlinScriptingSettingsConfigurable::class.java.declaredFields
+            .filter { field ->
+                field.isAccessible = true
+                field.get(configurable) is Component
+            }
+            .map { it.name }
+
+        assertEmpty("Only createComponent() runs on the EDT, so each UI component belongs there", uiFields)
     }
 
     fun `test apply shows the definitions of the applied class names`() {

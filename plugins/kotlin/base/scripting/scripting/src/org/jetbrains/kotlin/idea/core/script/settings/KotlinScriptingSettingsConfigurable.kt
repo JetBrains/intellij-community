@@ -73,6 +73,9 @@ private val reloadDisabledTooltip: HtmlChunk
 
 internal const val DISCOVERY_DOCUMENTATION_URL: String = "https://kotlinlang.org/docs/custom-script-deps-tutorial.html"
 
+/** The clean state of a page that shows nothing yet. */
+private fun emptySnapshot(): ScriptDefinitionsSnapshot = ScriptDefinitionsSnapshot(emptyList(), emptyList(), emptyList())
+
 /**
  * The settings page owns its scroll pane, so the page always takes the width of the viewport. A wider
  * page would push the Reload button past the right edge.
@@ -80,60 +83,58 @@ internal const val DISCOVERY_DOCUMENTATION_URL: String = "https://kotlinlang.org
 internal class KotlinScriptingSettingsConfigurable(val project: Project) : SearchableConfigurable, Configurable.NoScroll,
                                                                          Configurable.NoMargin {
 
-    private val tableView = TableView(ScriptDefinitionTable(mutableListOf())).apply {
-        // A header and a column grid read as a spreadsheet. A definition row carries its own detail.
-        tableHeader = null
-        showVerticalLines = false
-        rowHeight = JBUI.scale(DEFINITION_ROW_HEIGHT)
-        setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
-        setEmptyState(KotlinBundle.message("status.text.no.definitions"))
-        emptyText.isShowAboveCenter = false
-    }
+    private var appliedSnapshot = emptySnapshot()
 
-    private val definitionClassesModel = CollectionListModel<String>()
-    private val classpathModel = CollectionListModel<String>()
-
-    private val definitionClassesList = JBList(definitionClassesModel).apply {
-        selectionMode = ListSelectionModel.SINGLE_SELECTION
-        cellRenderer = definitionListRenderer()
-        setEmptyState(KotlinBaseScriptingBundle.message("manual.loading.definition.classes.empty"))
-        emptyText.isShowAboveCenter = false
-    }
-
-    private val classpathList = JBList(classpathModel).apply {
-        selectionMode = ListSelectionModel.MULTIPLE_INTERVAL_SELECTION
-        cellRenderer = definitionListRenderer()
-        setEmptyState(KotlinBaseScriptingBundle.message("manual.loading.definition.classpath.empty"))
-        emptyText.isShowAboveCenter = false
-    }
-
-    private val definitionClassesPanel: JComponent = ToolbarDecorator.createDecorator(definitionClassesList)
-        .setAddAction { addDefinitionClass() }
-        .setEditAction { editDefinitionClass() }
-        .disableUpDownActions()
-        .createPanel()
-
-    private val classpathPanel: JComponent = ToolbarDecorator.createDecorator(classpathList)
-        .setAddAction { addClasspathEntries(chooseJars()) }
-        .setAddActionName(KotlinBaseScriptingBundle.message("manual.loading.definition.classpath.add.jar"))
-        .addExtraAction(AddClasspathDirectoryAction())
-        .setEditAction { editClasspathEntry() }
-        .disableUpDownActions()
-        .createPanel()
-
-    private val reloadButton = JButton(
-        KotlinBaseScriptingBundle.message("script.definitions.reload.button"), AllIcons.Actions.Refresh
-    ).apply {
-        addActionListener { reloadDefinitions() }
-    }
-
-    private val reloadButtonPanel = Wrapper(reloadButton).apply {
-        setToolTipText(reloadDisabledTooltip)
-    }
-
-    private var appliedSnapshot = ScriptDefinitionsSnapshot(emptyList(), emptyList(), emptyList())
+    /**
+     * The platform can create the page on a background thread, and calls [createComponent] on the EDT.
+     * Each Swing component of the page and each model it listens to therefore starts in [createComponent].
+     */
+    private lateinit var tableView: TableView<ScriptDefinitionTableModel>
+    private lateinit var definitionClassesModel: CollectionListModel<String>
+    private lateinit var classpathModel: CollectionListModel<String>
+    private lateinit var definitionClassesList: JBList<String>
+    private lateinit var classpathList: JBList<String>
+    private lateinit var reloadButton: JButton
+    private lateinit var reloadButtonPanel: Wrapper
 
     override fun createComponent(): JComponent {
+        appliedSnapshot = emptySnapshot()
+        tableView = createTableView()
+        definitionClassesModel = CollectionListModel()
+        classpathModel = CollectionListModel()
+        definitionClassesList = createDefinitionList(
+            definitionClassesModel,
+            ListSelectionModel.SINGLE_SELECTION,
+            KotlinBaseScriptingBundle.message("manual.loading.definition.classes.empty"),
+        )
+        classpathList = createDefinitionList(
+            classpathModel,
+            ListSelectionModel.MULTIPLE_INTERVAL_SELECTION,
+            KotlinBaseScriptingBundle.message("manual.loading.definition.classpath.empty"),
+        )
+        reloadButton = JButton(
+            KotlinBaseScriptingBundle.message("script.definitions.reload.button"), AllIcons.Actions.Refresh
+        ).apply {
+            addActionListener { reloadDefinitions() }
+        }
+        reloadButtonPanel = Wrapper(reloadButton).apply {
+            setToolTipText(reloadDisabledTooltip)
+        }
+
+        val definitionClassesPanel: JComponent = ToolbarDecorator.createDecorator(definitionClassesList)
+            .setAddAction { addDefinitionClass() }
+            .setEditAction { editDefinitionClass() }
+            .disableUpDownActions()
+            .createPanel()
+
+        val classpathPanel: JComponent = ToolbarDecorator.createDecorator(classpathList)
+            .setAddAction { addClasspathEntries(chooseJars()) }
+            .setAddActionName(KotlinBaseScriptingBundle.message("manual.loading.definition.classpath.add.jar"))
+            .addExtraAction(AddClasspathDirectoryAction())
+            .setEditAction { editClasspathEntry() }
+            .disableUpDownActions()
+            .createPanel()
+
         val panel = panel {
             customizeSpacingConfiguration(object : IntelliJSpacingConfiguration() {
                 override val verticalComponentGap: Int = 0
@@ -329,6 +330,27 @@ internal class KotlinScriptingSettingsConfigurable(val project: Project) : Searc
             comment(hintText).resizableColumn()
         }.customize(UnscaledGapsY(top = 16))
         row { cell(editor).align(AlignX.FILL) }.customize(UnscaledGapsY(top = 4))
+    }
+
+    private fun createTableView(): TableView<ScriptDefinitionTableModel> = TableView(ScriptDefinitionTable(mutableListOf())).apply {
+        // A header and a column grid read as a spreadsheet. A definition row carries its own detail.
+        tableHeader = null
+        showVerticalLines = false
+        rowHeight = JBUI.scale(DEFINITION_ROW_HEIGHT)
+        setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
+        setEmptyState(KotlinBundle.message("status.text.no.definitions"))
+        emptyText.isShowAboveCenter = false
+    }
+
+    private fun createDefinitionList(
+        model: CollectionListModel<String>,
+        selectionMode: Int,
+        @NlsContexts.StatusText emptyState: String,
+    ): JBList<String> = JBList(model).apply {
+        this.selectionMode = selectionMode
+        cellRenderer = definitionListRenderer()
+        setEmptyState(emptyState)
+        emptyText.isShowAboveCenter = false
     }
 
     private fun definitionListRenderer(): DefaultListCellRenderer = object : DefaultListCellRenderer() {
