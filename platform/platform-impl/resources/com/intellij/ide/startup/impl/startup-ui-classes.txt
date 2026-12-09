@@ -3409,7 +3409,6 @@ com.intellij.util.io.keyStorage.AppendableStorageBackedByResizableMappedFile$3
 com.intellij.internal.statistic.updater.StatisticsJobsScheduler$execute$1
 com.intellij.util.io.keyStorage.AppendableStorageBackedByResizableMappedFile$1
 com.intellij.platform.ijent.community.impl.IjentMessageBusAdapter$execute$2
-com.intellij.openapi.editor.impl.softwrap.SoftWrapSignFontPreloader
 com.intellij.ide.ui.UIThemeBeanKt
 com.intellij.util.io.LimitedInputStream
 com.intellij.openapi.vfs.newvfs.persistent.PersistentFSRecordsStorageFactory$OverMMappedFile
@@ -3426,7 +3425,6 @@ sun.security.ssl.SSLCipher$T11BlockReadCipherGenerator
 sun.security.ssl.SSLCipher$T11BlockWriteCipherGenerator
 com.intellij.openapi.vfs.newvfs.persistent.PersistentFSRecordsOverMMappedFile
 javax.crypto.JceSecurityManager
-com.intellij.openapi.editor.impl.softwrap.SoftWrapSignFontPreloader$execute$1
 com.intellij.internal.statistic.service.fus.collectors.FUStateUsagesLogger$Companion
 java.lang.ExceptionInInitializerError
 com.intellij.openapi.editor.ex.EditorSettingsExternalizable
