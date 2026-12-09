@@ -32,11 +32,13 @@ import com.intellij.openapi.editor.impl.view.FontLayoutService;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.editor.markup.TextAttributes;
+import com.intellij.openapi.editor.toolbar.floating.EditorFloatingToolbar;
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader;
 import com.intellij.openapi.ide.CopyPasteManager;
 import com.intellij.openapi.options.advanced.AdvancedSettings;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.registry.Registry;
@@ -53,15 +55,19 @@ import com.intellij.testFramework.fixtures.EditorMouseFixture;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.ExperimentalUI;
+import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.DocumentUtil;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.Issue;
 
+import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.JViewport;
 import java.awt.AWTEvent;
@@ -1629,6 +1635,45 @@ public class EditorImplTest {
         for (var editor : editors) {
           editorFactory.releaseEditor(editor);
         }
+      }
+    });
+  }
+
+  @Test
+  public void testFloatingToolbarStaysLeftOfViewportBorderStrip() {
+    myFixture.runTest(() -> {
+      myFixture.initText("line\n".repeat(200));
+      var editor = (EditorImpl)myFixture.getEditor();
+      var scrollPane = (JBScrollPane)editor.getScrollPane();
+      scrollPane.setViewportBorder(null);
+      scrollPane.setOverlappingScrollBar(true);
+      var layeredPane = (JLayeredPane)scrollPane.getParent();
+      var toolbar = new EditorFloatingToolbar(editor);
+      var toolbarMargin = 20; // the gap between the toolbar and the scroll bar in EditorImpl
+      try {
+        layeredPane.add(toolbar, JLayeredPane.POPUP_LAYER);
+        var component = editor.getComponent();
+        component.setSize(800, 600);
+        UIUtil.layoutRecursively(component);
+        var scrollBarWidth = scrollPane.getVerticalScrollBar().getWidth();
+        assertTrue(scrollBarWidth > 0, "the scroll bar is expected to be visible");
+        assertEquals(
+          layeredPane.getWidth() - scrollBarWidth - toolbarMargin,
+          toolbar.getX() + toolbar.getWidth(),
+          "the toolbar is expected to end left of the scroll bar"
+        );
+        scrollPane.setViewportBorder(BorderFactory.createEmptyBorder(0, 0, 0, 120));
+        scrollPane.doLayout();
+        var viewport = scrollPane.getViewport();
+        var stripLeft = scrollPane.getX() + viewport.getX() + viewport.getWidth();
+        assertEquals(
+          stripLeft - toolbarMargin,
+          toolbar.getX() + toolbar.getWidth(),
+          "the toolbar is expected to end left of the strip after a layout of the scroll pane alone"
+        );
+      }
+      finally {
+        Disposer.dispose(toolbar);
       }
     });
   }
