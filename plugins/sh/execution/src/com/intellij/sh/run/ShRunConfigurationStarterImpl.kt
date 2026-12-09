@@ -55,7 +55,8 @@ internal class ShRunConfigurationStarterImpl(
   /**
    * Finds or creates a run configuration for [file].
    *
-   * A shell file runs by its shebang or by the default shell. A found configuration keeps its interpreter.
+   * A shell file runs by its shebang or by the default shell. A file of another language runs by its shebang.
+   * A found configuration keeps its interpreter.
    * Newly created configurations are temporary.
    * The configuration is selected according to the run manager's context-selection policy.
    *
@@ -67,7 +68,7 @@ internal class ShRunConfigurationStarterImpl(
       val script = readAction { readScriptFile(file) } ?: return@withLock null
       val settings = withContext(Dispatchers.IO) {
         script.existing ?: createScriptFileConfiguration(script).also {
-          setInterpreter(it.configuration as ShRunConfiguration, script.shebang)
+          setInterpreter(it.configuration as ShRunConfiguration, script)
         }
       }
 
@@ -77,8 +78,13 @@ internal class ShRunConfigurationStarterImpl(
 
   private fun readScriptFile(file: PsiFile): ScriptFileContext? {
     if (!file.isValid) return null
-    if (file !is ShFile || !ShRunConfigurationProducer.isRunnableScriptFile(file)) return null
-    val shebang = ShShebangParserUtil.getShebangExecutable(file)
+    val shebang = when (file) {
+      is ShFile -> {
+        if (!ShRunConfigurationProducer.isRunnableScriptFile(file)) return null
+        ShShebangParserUtil.getShebangExecutable(file)
+      }
+      else -> ShShebangParserUtil.readShebang(file) ?: return null
+    }
 
     val virtualFile = file.virtualFile ?: return null
     if (virtualFile is LightVirtualFile) return null
@@ -88,7 +94,7 @@ internal class ShRunConfigurationStarterImpl(
       val configuration = it.configuration as ShRunConfiguration
       configuration.isExecuteScriptFile && ShRunConfigurationProducer.hasScriptFile(configuration, virtualFile)
     }
-    return ScriptFileContext(virtualFile.path, directory.path, virtualFile.presentableName, shebang, existing)
+    return ScriptFileContext(virtualFile.path, directory.path, virtualFile.presentableName, shebang, file is ShFile, existing)
   }
 
   /** The first call in a project also creates the configuration template. */
@@ -104,17 +110,21 @@ internal class ShRunConfigurationStarterImpl(
     return settings
   }
 
-  /** A `null` [shebang] gives the default shell without options. */
+  /**
+   * A shell file without a shebang gets the default shell without options. A shell file splits its shebang as the context menu does.
+   * A file of another language takes the first word of its shebang as the interpreter and the other words as the options.
+   * So `#!/usr/bin/env -S uv run --script` gives `/usr/bin/env` with `-S uv run --script`.
+   */
   @RequiresBackgroundThread
-  private fun setInterpreter(configuration: ShRunConfiguration, shebang: String?) {
-    if (shebang == null) {
-      configuration.interpreterPath = getDefaultShell(project)
-      configuration.interpreterOptions = ""
-      return
+  private fun setInterpreter(configuration: ShRunConfiguration, script: ScriptFileContext) {
+    val shebang = script.shebang
+    val (interpreter, options) = when {
+      shebang == null -> getDefaultShell(project) to ""
+      script.isShellFile -> ShShebangParserUtil.parseInterpreterAndOptions(shebang).let { it.first to it.second }
+      else -> ShShebangParserUtil.splitAtFirstWhitespace(shebang).let { it.first to it.second }
     }
-    val interpreterAndOptions = ShShebangParserUtil.parseInterpreterAndOptions(shebang)
-    configuration.interpreterPath = interpreterAndOptions.first
-    configuration.interpreterOptions = interpreterAndOptions.second
+    configuration.interpreterPath = interpreter
+    configuration.interpreterOptions = options
   }
 
   /**
@@ -204,5 +214,6 @@ private class ScriptFileContext(
   val directory: String,
   val name: @NlsSafe String,
   val shebang: String?,
+  val isShellFile: Boolean,
   val existing: RunnerAndConfigurationSettings?,
 )

@@ -4,13 +4,17 @@ package com.intellij.sh.parser;
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiFile;
 import com.intellij.sh.ShTypes;
 import com.intellij.sh.psi.ShFile;
 import com.intellij.util.PathUtil;
+import kotlin.text.CharsKt;
+import kotlin.text.StringsKt;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,6 +55,40 @@ public final class ShShebangParserUtil {
       }
     }
     return Pair.create(shebang, "");
+  }
+
+  /**
+   * Splits a shebang (without the {@code #!} prefix) at its first whitespace character.
+   * The interpreter is the text before it, and the options are the trimmed text after it.
+   */
+  public static @NotNull Pair<String, String> splitAtFirstWhitespace(@NotNull String shebang) {
+    int end = -1;
+    for (int i = 0; i < shebang.length(); i++) {
+      if (CharsKt.isWhitespace(shebang.charAt(i))) {
+        end = i;
+        break;
+      }
+    }
+    return end < 0 ? Pair.create(shebang, "") : Pair.create(shebang.substring(0, end), StringsKt.trim(shebang.substring(end)).toString());
+  }
+
+  /**
+   * Reads the shebang of a file of any language from the first line of its document.
+   * Returns the text after the {@code #!} prefix, trimmed, or {@code null} if the file has no shebang.
+   * Call it under a read action.
+   */
+  public static @Nullable String readShebang(@NotNull PsiFile file) {
+    Document document = file.getViewProvider().getDocument();
+    if (document == null) return null;
+    CharSequence text = document.getImmutableCharSequence();
+    int lineEnd = 0;
+    while (lineEnd < text.length() && text.charAt(lineEnd) != '\n' && text.charAt(lineEnd) != '\r') {
+      lineEnd++;
+    }
+    String firstLine = text.subSequence(0, lineEnd).toString();
+    if (!firstLine.startsWith(PREFIX)) return null;
+    String shebang = StringsKt.trim(firstLine.substring(PREFIX.length())).toString();
+    return shebang.isEmpty() ? null : shebang;
   }
 
   public static @NotNull @NlsSafe String getInterpreter(@NotNull ShFile file,
