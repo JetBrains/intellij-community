@@ -96,6 +96,8 @@ public class LocalFileSystemImpl
 
   private final DiskQueryRelay<VirtualFile, String[]> myChildrenGetter = new DiskQueryRelay<>(dir -> listChildren(dir));
   private final DiskQueryRelay<VirtualFile, Object> myContentGetter = new DiskQueryRelay<>(file -> readContent(file));
+  private final CheckedDiskQueryRelay<Pair<VirtualFile, Integer>, byte[], IOException> myContentPrefixGetter =
+    CheckedDiskQueryRelay.create(pair -> readContentPrefix(pair.first, pair.second));
   private final CheckedDiskQueryRelay<VirtualFile, FileAttributes, FileStateUnknownException> myAttributeGetter =
     CheckedDiskQueryRelay.create(file -> readAttributesOrThrow(file));
   private final CheckedDiskQueryRelay<Pair<VirtualFile, @Nullable Set<String>>, Map<String, FileAttributes>, FileStateUnknownException> myChildrenAttrGetter =
@@ -415,6 +417,24 @@ public class LocalFileSystemImpl
     var result = myContentGetter.accessDiskWithCheckCanceled(file);
     if (result instanceof IOException e) throw e;
     return (byte[])result;
+  }
+
+  @Override
+  public byte @NotNull [] contentPrefixToByteArray(@NotNull VirtualFile file, int prefixLength) throws IOException {
+    return myContentPrefixGetter.accessDiskWithCheckCanceled(Pair.createNonNull(file, prefixLength));
+  }
+
+  private byte[] readContentPrefix(@NotNull VirtualFile file, int prefixLength) throws IOException {
+    if (prefixLength > 0) {
+      // Eel can read the prefix in a single request, while [(open + read) + close] are >=2 round-trips
+      var nioPath = Path.of(toIoPath(file));
+      checkNotSpecialFile(file, nioPath);
+      var prefix = LocalFileSystemEelUtil.readFilePrefixWithEel(nioPath, prefixLength);
+      if (prefix != null) {
+        return prefix;
+      }
+    }
+    return super.contentPrefixToByteArray(file, prefixLength);
   }
 
   @Override

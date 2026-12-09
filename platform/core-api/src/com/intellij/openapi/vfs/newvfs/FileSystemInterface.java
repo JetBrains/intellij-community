@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.Collections;
 
 public interface FileSystemInterface {
@@ -98,6 +99,28 @@ public interface FileSystemInterface {
 
   /** Does NOT strip the BOM from the beginning of the stream, unlike the {@link VirtualFile#getInputStream()} */
   @NotNull InputStream getInputStream(@NotNull VirtualFile file) throws IOException;
+
+  /**
+   * Same as {@link #contentsToByteArray(VirtualFile)}, but returns only the first {@code prefixLength} bytes of the file content
+   * (fewer, if the file is shorter). Does NOT strip the BOM, like {@link #getInputStream(VirtualFile)}.
+   * <p/>
+   * On file systems with long roundtrip time (e.g. remote file systems) this method could be implemented with a single
+   * round-trip, while default implementation via {@link #getInputStream(VirtualFile)} requires >=2 roundtrips.
+   */
+  @ApiStatus.Internal
+  default byte @NotNull [] contentPrefixToByteArray(@NotNull VirtualFile file, int prefixLength) throws IOException {
+    try (InputStream stream = getInputStream(file)) {
+      byte[] buffer = new byte[prefixLength];
+      int total = 0;
+      // core-api is Java 8: no InputStream.readNBytes()
+      while (total < prefixLength) {
+        int n = stream.read(buffer, total, prefixLength - total);
+        if (n < 0) break;
+        total += n;
+      }
+      return total == prefixLength ? buffer : Arrays.copyOf(buffer, total);
+    }
+  }
 
   /** Does NOT add the BOM to the beginning of the stream, unlike the {@link VirtualFile#getOutputStream(Object)} */
   @NotNull OutputStream getOutputStream(@NotNull VirtualFile file, Object requestor, long modStamp, long timeStamp) throws IOException;

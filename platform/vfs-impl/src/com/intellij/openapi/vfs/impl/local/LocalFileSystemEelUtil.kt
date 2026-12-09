@@ -12,6 +12,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.openapi.vfs.newvfs.FileStateUnknownException
 import com.intellij.openapi.vfs.newvfs.FileSystemUnavailableException
+import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.eel.channels.EelDelicateApi
 import com.intellij.platform.eel.fs.EelFileInfo
@@ -157,6 +158,44 @@ fun withPrefetchForRemoteRoots(roots: Collection<@JvmWildcard VirtualFile>, bloc
  */
 @OptIn(EelDelicateApi::class)
 internal fun readWholeFileIfNotTooLargeWithEel(path: Path): ByteArray? {
+  val [eelDescriptor, eelPath] = remoteEelTargetForContentLoading(path) ?: return null
+
+  val limit = FileSizeLimit.getContentLoadLimit(FileUtilRt.getExtension(path.fileName.toString()))
+
+  val result = eelDescriptor.fsBlocking {
+    try {
+      val eelApi = eelDescriptor.toEelApi()
+      eelApi.fs.readFile(eelPath).limit(limit).failFastIfBeyondLimit(true).getOrThrowFileSystemException()
+    }
+    catch (err: FileSystemException) {
+      throw err.cause.takeIf { it is FileTooBigException } ?: err
+    }
+  }
+
+  return result.bytes.toByteArray()
+}
+
+/**
+ * Reads at most [length] first bytes of [path] in a single request.
+ * The result is shorter than [length] if the file is shorter.
+ *
+ * @return `null` if [path] is not served by a remote Eel, so the caller should read the file in a usual way
+ */
+@OptIn(EelDelicateApi::class)
+internal fun readFilePrefixWithEel(path: Path, length: Int): ByteArray? {
+  val [eelDescriptor, eelPath] = remoteEelTargetForContentLoading(path) ?: return null
+
+  val result = eelDescriptor.fsBlocking {
+    eelDescriptor.toEelApi().fs.readFile(eelPath).limit(length).getOrThrowFileSystemException()
+  }
+
+  return result.bytes.toByteArray()
+}
+
+/**
+ * @return the descriptor and the Eel path of [path] if its content is better loaded with a dedicated Eel request, `null` otherwise
+ */
+private fun remoteEelTargetForContentLoading(path: Path): Pair<EelDescriptor, EelPath>? {
   if (!Registry.`is`("vfs.try.eel.for.content.loading", false)) {
     return null
   }
@@ -174,19 +213,7 @@ internal fun readWholeFileIfNotTooLargeWithEel(path: Path): ByteArray? {
     return null
   }
 
-  val limit = FileSizeLimit.getContentLoadLimit(FileUtilRt.getExtension(path.fileName.toString()))
-
-  val result = eelDescriptor.fsBlocking {
-    try {
-      val eelApi = eelDescriptor.toEelApi()
-      eelApi.fs.readFile(eelPath).limit(limit).failFastIfBeyondLimit(true).getOrThrowFileSystemException()
-    }
-    catch (err: FileSystemException) {
-      throw err.cause.takeIf { it is FileTooBigException } ?: err
-    }
-  }
-
-  return result.bytes.toByteArray()
+  return eelDescriptor to eelPath
 }
 
 internal fun toEelPath(parent: VirtualFile, childName: String): EelPath? =
