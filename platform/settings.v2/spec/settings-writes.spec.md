@@ -5,6 +5,8 @@ style: plain-1
 targets:
   - ../src/com/intellij/platform/settings/v2/SettingsVault.kt
   - ../src/com/intellij/platform/settings/v2/SettingsMutationBuilder.kt
+  - ../src/com/intellij/platform/settings/v2/ProjectSettingsSeeder.kt
+  - ../shared/src/com/intellij/platform/settings/v2/impl/providers/ProjectSettingsSeederImpl.kt
   - ../src/com/intellij/platform/settings/v2/SettingsApi.kt
   - ../src/com/intellij/platform/settings/v2/SettingsBlockingApi.kt
   - ../src/com/intellij/platform/settings/v2/LayerProvider.kt
@@ -125,6 +127,30 @@ A batch applies several writes and slot operations as one atomic change.
 - A stored value that does not parse must count as a stored value for `setIfUnset`.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsSetIfUnsetTest.kt
 
+### The creation seed
+
+- The creation seed must write the environmental project file of a project that is not open, before the call
+  returns. See [ADR 0146F1](../adr/0146F1-a-creation-seed-writes-the-environmental-project-file-of-a-project-before-its-first-open.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+- The seed must merge its entries into the stored file. The other stored entries must stay.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+- The seed must store its values in any case, as `store` does.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+- The seed must be dropped with a warning when the project has no base path, or when a project with the same base
+  path is open.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+- The seed must be dropped with a warning when the stored file does not parse. It must not replace the stored
+  content.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+- A seed of a read-only key must fail with `ReadOnlySettingsException`, and an invalid value with
+  `SettingsValidationException`.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+- The seed must reject a key that the environmental layer or the project context does not accept, and a slotted
+  key.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+- The first load of a project on the directory must install the seeded values.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsCreationSeedTest.kt
+
 ### Asynchronous writes
 
 - `SettingsKey.setAsync` and `SettingsMutationBuilder.applyAsync` must return at once, on any thread, also on the EDT. The vault applies the write later.
@@ -217,7 +243,9 @@ A batch applies several writes and slot operations as one atomic change.
 ## Open Questions / Risks
 
 - A mutation while a project opens, before the platform lists the project as open, is dropped. See
-  [ADR 0155](../adr/0155-a-mutation-at-a-context-of-a-project-that-is-not-open-is-dropped.md).
+  [ADR 0155](../adr/0155-a-mutation-at-a-context-of-a-project-that-is-not-open-is-dropped.md). For a created
+  project before its first open, the creation seed covers the window. See
+  [ADR 0146F1](../adr/0146F1-a-creation-seed-writes-the-environmental-project-file-of-a-project-before-its-first-open.md).
 - A write that climbs past a refusing layer silently widens its scope. It is not settled whether it should fail
   instead.
 - An external edit of a config file while a save is pending is lost.
