@@ -234,17 +234,17 @@ class SettingsSyncBridge(
 
     settingsLog.logExistingSettings()
     try {
-      // We need to create this remote file before the first sync, otherwise the settings value (even if persisted) will be overwritten by
-      // the sync-server-side value when `com.intellij.settingsSync.AbstractServerCommunicator#currentSnapshotFilePath` applies
-      // the remote config received in the first sync.
-      val fileExists = withRemoteCommunicator { isFileExists(CROSS_IDE_SYNC_MARKER_FILE) }
-      if (SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled) {
-        if (!fileExists)
-          withRemoteCommunicator { createFile(CROSS_IDE_SYNC_MARKER_FILE, "") }
-      }
-      else {
-        if (fileExists)
-          withRemoteCommunicator { deleteFile(CROSS_IDE_SYNC_MARKER_FILE) }
+      if (initMode == InitMode.PushToServer) {
+        // Save the selected cross-IDE scope before the first sync.
+        val fileExists = withRemoteCommunicator { isFileExists(CROSS_IDE_SYNC_MARKER_FILE) }
+        if (SettingsSyncLocalSettings.getInstance().isCrossIdeSyncEnabled) {
+          if (!fileExists)
+            withRemoteCommunicator { createFile(CROSS_IDE_SYNC_MARKER_FILE, "") }
+        }
+        else {
+          if (fileExists)
+            withRemoteCommunicator { deleteFile(CROSS_IDE_SYNC_MARKER_FILE) }
+        }
       }
       // we call updateOnSuccess, because the suspend methods below will be suspended on modality (if settings dialog is opened)
       // but we need to show the status in the configurable. By that time, we already know that communication was successful
