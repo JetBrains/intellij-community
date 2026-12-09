@@ -328,8 +328,14 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
 
     PlatformUpdates platformUpdateInfo = result.updates();
     PluginUpdatesModel pluginUpdatesModel = result.pluginUpdates();
-    if (result.decision().getMigration() != null || result.decision().getMigrationInstalling()) {
-      // the migration is not a usual update: the update check offers it in its own dialog, or shows nothing while it installs
+    PlatformUpdates.Loaded migration = result.decision().getMigration();
+    if (migration != null) {
+      setPlatformUpdateInfo(migration);
+      IdeUpdateWidgetState.getInstance().onUpdateFound(isReleaseChannel(migration));
+      return migration;
+    }
+    if (result.decision().getMigrationInstalling()) {
+      // the update check shows nothing while the migration distribution installs
       clearUpdatesInfo();
       UpdateChecker.updateAndShowResult(project);
       return null;
