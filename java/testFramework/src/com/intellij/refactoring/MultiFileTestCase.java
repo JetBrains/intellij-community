@@ -19,7 +19,11 @@ import java.io.IOException;
 
 /**
  * Heavy weight: creates project for each test method. Consider using {@link LightMultiFileTestCase} instead
+ *
+ * @deprecated Use the JUnit 6 fixture {@link com.intellij.codeInsight.HeavyJavaCodeInsightFixture} and its
+ * {@link com.intellij.codeInsight.HeavyJavaCodeInsightFixture#doMultiFileTest doMultiFileTest} method.
  */
+@Deprecated
 public abstract class MultiFileTestCase extends JavaCodeInsightTestCase {
   protected boolean myDoCompare = true;
 
