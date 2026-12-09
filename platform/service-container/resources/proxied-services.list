@@ -55,6 +55,7 @@ com.intellij.lang.javascript.psi.JSIndexingDataHolderSupport
 com.intellij.lang.javascript.psi.ecma6.JSTypeDeclarationProvider
 com.intellij.lang.javascript.psi.ecmal4.XmlBackedJSClassFactory
 com.intellij.lang.javascript.psi.resolve.JSModuleReferenceContributorSupport
+com.intellij.lang.javascript.psi.resolve.JSResolveService
 com.intellij.lang.javascript.psi.stubs.JSBaseTypesIndexSupport
 com.intellij.lang.javascript.psi.stubs.JSGenericsIndexSupport
 com.intellij.lang.javascript.settings.JSRootConfiguration
