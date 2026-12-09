@@ -97,7 +97,7 @@ suspend fun <P : PathHolder> sortForExistingEnvironment(
               return@groupBy Group.REDUNDANT // Foreign SDK
             }
           }
-          else if (it.pythonInterpreterWrapper.pythonInterpreter.getSdkAPI().pySdkAdditionalData.associatedModulePath != null) {
+          else if (it.pythonInterpreterWrapper.pythonInterpreter.getSdkAPI().associatedModulePath != null) {
             // module == null, associated path != null: associated sdk can't be used without a module
             return@groupBy Group.REDUNDANT
           }
