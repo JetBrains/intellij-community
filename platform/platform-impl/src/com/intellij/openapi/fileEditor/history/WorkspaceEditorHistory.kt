@@ -12,13 +12,12 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.pointers.VirtualFilePointer
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerManager
-import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
+import com.intellij.openapi.workspace.impl.memberKey
 import com.intellij.util.asDisposable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable
@@ -79,7 +78,7 @@ class WorkspaceEditorHistory(private val workspace: Workspace, coroutineScope: C
    */
   @Synchronized
   fun register(project: Project, seed: List<VirtualFile>) {
-    val key = keyOf(project)
+    val key = workspace.memberKey(project)
     for (record in records) {
       if (record.key == key && (record.project == null || record.project === project)) {
         record.project = project
@@ -118,7 +117,7 @@ class WorkspaceEditorHistory(private val workspace: Workspace, coroutineScope: C
   fun moveToTop(project: Project, file: VirtualFile) {
     val url = file.url
     val index = records.indexOfFirst { it.project === project && it.pointer.url == url }
-    records.add(if (index < 0) newRecord(keyOf(project), file, project) else records.removeAt(index))
+    records.add(if (index < 0) newRecord(workspace.memberKey(project), file, project) else records.removeAt(index))
     trim()
   }
 
@@ -206,11 +205,5 @@ class WorkspaceEditorHistory(private val workspace: Workspace, coroutineScope: C
     while (records.size > limit) {
       Disposer.dispose(records.removeAt(0).disposable)
     }
-  }
-
-  /** The key of [project] in this order: `null` for the host project of [workspace], the system-independent `basePath` else. */
-  @OptIn(LegacyWorkspaceHostApi::class)
-  private fun keyOf(project: Project): String? {
-    return if (project === workspace.hostProject) null else project.basePath?.let(FileUtil::toSystemIndependentName)
   }
 }
