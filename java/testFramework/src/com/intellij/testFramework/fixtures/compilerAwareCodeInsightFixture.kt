@@ -7,6 +7,7 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.CompilerTester
 import com.intellij.testFramework.IdeaTestUtil
+import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
@@ -14,6 +15,7 @@ import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
+import java.util.function.Consumer
 import kotlin.io.path.readText
 
 /**
@@ -21,6 +23,7 @@ import kotlin.io.path.readText
  * Declare the result as an instance field.
  *
  * The code insight fixture comes from [javaModuleCodeInsightFixture], and its module has [moduleLanguageLevel].
+ * [tune] gets the module builder after the language level is set and before the project opens, as `tuneFixture` of the JUnit 3 base.
  * After the setup, the project language level is 11, as in the JUnit 3 base.
  * [testDataPath] is the absolute test data path.
  */
@@ -29,8 +32,12 @@ import kotlin.io.path.readText
 fun compilerAwareCodeInsightFixture(
   testDataPath: String,
   moduleLanguageLevel: LanguageLevel = LanguageLevel.JDK_11,
+  tune: Consumer<JavaModuleFixtureBuilder<*>> = Consumer { },
 ): TestFixture<CompilerAwareCodeInsightFixture> = testFixture("compilerAwareCodeInsightFixture") { context ->
-  val codeInsightFixture = javaModuleCodeInsightFixture(testDataPath, tune = { it.setLanguageLevel(moduleLanguageLevel) }).init()
+  val codeInsightFixture = javaModuleCodeInsightFixture(testDataPath, tune = {
+    it.setLanguageLevel(moduleLanguageLevel)
+    tune.accept(it)
+  }).init()
   IdeaTestUtil.setProjectLanguageLevel(codeInsightFixture.project, LanguageLevel.JDK_11)
   val fixture = CompilerAwareCodeInsightFixture(codeInsightFixture, context.extensionContext.requiredTestMethod.name)
   initialized(fixture) {
