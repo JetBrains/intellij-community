@@ -1,12 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins.marketplace;
 
+import com.intellij.ide.plugins.PluginBundleRepositoryRecord;
 import com.intellij.ide.plugins.PluginManager;
 import com.intellij.ide.plugins.newui.PluginUiModel;
 import com.intellij.ide.plugins.newui.PluginUiModelBuilder;
 import com.intellij.ide.plugins.newui.PluginUiModelBuilderFactory;
 import com.intellij.openapi.extensions.PluginId;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
@@ -17,6 +19,7 @@ import java.util.List;
 
 import static java.util.Objects.requireNonNullElse;
 
+// @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
 /// Plugin repository XML parser. Supports both `updatePlugins.xml` (official) and `updates.xml` (TeamCity) formats.
 final class RepositoryContentHandler extends DefaultHandler {
   private static final String CATEGORY = "category";
@@ -46,6 +49,10 @@ final class RepositoryContentHandler extends DefaultHandler {
 
   private final StringBuilder currentValue = new StringBuilder();
   private final PluginUiModelBuilderFactory factory;
+  private final List<PluginBundleRepositoryRecord> bundleRecords = new ArrayList<>();
+  private @Nullable PluginBundleRepositoryRecord bundleRecord;
+  private int depth;
+  private boolean bundleRepository;
   private PluginUiModelBuilder builder = null;
   private List<PluginUiModel> plugins;
   private List<String> categories;
@@ -59,6 +66,10 @@ final class RepositoryContentHandler extends DefaultHandler {
     return plugins == null ? Collections.emptyList() : plugins;
   }
 
+  @NotNull List<PluginBundleRepositoryRecord> getBundleRecords() {
+    return bundleRecords;
+  }
+
   @Override
   public void startDocument() {
     plugins = new ArrayList<>();
@@ -67,6 +78,17 @@ final class RepositoryContentHandler extends DefaultHandler {
 
   @Override
   public void startElement(String namespaceURI, String localName, String qName, Attributes attributes) throws SAXException {
+    depth++;
+    if (depth == 1) bundleRepository = qName.equals("plugin-repository");
+    if (bundleRepository && depth == 2 && qName.equals("bundle")) {
+      bundleRecord = new PluginBundleRepositoryRecord(attributes);
+      return;
+    }
+    if (bundleRecord != null) {
+      if (depth == 3) bundleRecord.addPlugin(qName, attributes.getValue(ID));
+      return;
+    }
+
     if (qName.equals(CATEGORY)) {
       var category = attributes.getValue(NAME);
       categories.addLast(requireNonNullElse(category, "unknown"));
@@ -106,6 +128,15 @@ final class RepositoryContentHandler extends DefaultHandler {
 
   @Override
   public void endElement(String namespaceURI, String localName, String qName) throws SAXException {
+    int elementDepth = depth--;
+    if (bundleRecord != null) {
+      if (elementDepth == 2) {
+        bundleRecords.add(bundleRecord);
+        bundleRecord = null;
+      }
+      return;
+    }
+
     var currentValueString = currentValue.toString();
     currentValue.setLength(0);
 
@@ -135,7 +166,7 @@ final class RepositoryContentHandler extends DefaultHandler {
 
   @Override
   public void characters(char[] ch, int start, int length) {
-    currentValue.append(ch, start, length);
+    if (bundleRecord == null) currentValue.append(ch, start, length);
   }
 
   private String buildCategoryName() {

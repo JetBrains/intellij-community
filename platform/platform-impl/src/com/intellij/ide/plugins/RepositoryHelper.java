@@ -52,6 +52,7 @@ import static com.intellij.ide.plugins.RepositoryHelper.CustomPluginRepositorySo
 import static com.intellij.ide.plugins.RepositoryHelper.CustomPluginRepositorySource.UPDATE_SETTINGS_PROVIDERS;
 import static com.intellij.ide.plugins.marketplace.utils.MarketplaceUrlsKt.buildOsParameter;
 
+// @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
 public final class RepositoryHelper {
   private static final Logger LOG = Logger.getInstance(RepositoryHelper.class);
 
@@ -112,42 +113,65 @@ public final class RepositoryHelper {
     @Nullable ProgressIndicator indicator,
     @NotNull PluginUiModelBuilderFactory factory
   ) throws IOException {
-    Path pluginListFile;
-    Url url;
-    if (repositoryUrl == null) {
-      if (ApplicationInfoImpl.getShadowInstance().usesJetBrainsPluginRepository()) {
-        LOG.error("Using deprecated API for getting plugins from Marketplace");
-      }
-      var base = MarketplaceCustomizationService.getInstance().getPluginsListUrl();
-      url = Urls.newFromEncoded(base).addParameters(Map.of("uuid", PluginDownloader.getMarketplaceDownloadsUUID()));
-      pluginListFile = Paths.get(PathManager.getPluginsPath(), PLUGIN_LIST_FILE);
-    }
-    else {
-      url = Urls.newFromEncoded(repositoryUrl);
-      pluginListFile = null;
+    if (repositoryUrl != null) {
+      return loadCustomRepository(repositoryUrl, build, indicator, factory).plugins();
     }
 
+    if (ApplicationInfoImpl.getShadowInstance().usesJetBrainsPluginRepository()) {
+      LOG.error("Using deprecated API for getting plugins from Marketplace");
+    }
+    var base = MarketplaceCustomizationService.getInstance().getPluginsListUrl();
+    var url = prepareRepositoryRequest(
+      Urls.newFromEncoded(base).addParameters(Map.of("uuid", PluginDownloader.getMarketplaceDownloadsUUID())), build, indicator
+    );
+    var pluginListFile = Paths.get(PathManager.getPluginsPath(), PLUGIN_LIST_FILE);
+    var message = IdeBundle.message("progress.downloading.list.of.plugins", url.getAuthority());
+    var plugins = MarketplaceRequests.readOrUpdateFile(
+      pluginListFile, url.toExternalForm(), indicator, message, input -> MarketplaceRequests.parsePluginList(input, factory)
+    );
+    return process(plugins, build != null ? build : PluginManagerCore.getBuildNumber(), null);
+  }
+
+  static @NotNull CustomRepositoryContent loadCustomRepository(
+    @NotNull String repositoryUrl,
+    @Nullable BuildNumber build,
+    @Nullable ProgressIndicator indicator,
+    @NotNull PluginUiModelBuilderFactory factory
+  ) throws IOException {
+    var url = prepareRepositoryRequest(Urls.newFromEncoded(repositoryUrl), build, indicator);
+    var message = IdeBundle.message("progress.downloading.list.of.plugins", url.getAuthority());
+    return MarketplaceRequests.readOrUpdateFile(null, url.toExternalForm(), indicator, message, input -> {
+      var content = MarketplaceRequests.parseRepositoryContent(input, factory);
+      var targetBuild = build != null ? build : PluginManagerCore.getBuildNumber();
+      var plugins = process(content.getPlugins(), targetBuild, repositoryUrl);
+      var bundles = PluginBundleRepository.processRecords(content.getBundleRecords(), repositoryUrl, targetBuild);
+      return new CustomRepositoryContent(plugins, bundles.getBundles(), bundles.getErrors());
+    });
+  }
+
+  record CustomRepositoryContent(
+    @NotNull List<PluginUiModel> plugins,
+    @NotNull List<PluginBundleRepositoryEntry> bundles,
+    @NotNull List<String> bundleErrors
+  ) { }
+
+  private static @NotNull Url prepareRepositoryRequest(
+    @NotNull Url url,
+    @Nullable BuildNumber build,
+    @Nullable ProgressIndicator indicator
+  ) {
     if (!URLUtil.FILE_PROTOCOL.equals(url.getScheme())) {
-      url = url
-        .addParameters(Map.of(
-          "build", ApplicationInfoImpl.orFromPluginCompatibleBuild(build),
-          "os", buildOsParameter(),
-          "arch", CpuArch.CURRENT.name()
-        ));
+      url = url.addParameters(Map.of(
+        "build", ApplicationInfoImpl.orFromPluginCompatibleBuild(build),
+        "os", buildOsParameter(),
+        "arch", CpuArch.CURRENT.name()
+      ));
     }
-
     if (indicator != null) {
       indicator.setText2(IdeBundle.message("progress.connecting.to.plugin.manager", url.getAuthority()));
     }
-
-    String urlTarget = url.toExternalForm();
-    LOG.debug("Downloading list of plugins from " + urlTarget);
-
-    var message = IdeBundle.message("progress.downloading.list.of.plugins", url.getAuthority());
-    var descriptors = MarketplaceRequests.readOrUpdateFile(
-      pluginListFile, urlTarget, indicator, message, input -> MarketplaceRequests.parsePluginList(input, factory)
-    );
-    return process(descriptors, build != null ? build : PluginManagerCore.getBuildNumber(), repositoryUrl);
+    LOG.debug("Downloading list of plugins from " + url.toExternalForm());
+    return url;
   }
 
   private static List<PluginUiModel> process(List<PluginUiModel> uiModels, BuildNumber build, @Nullable String repositoryUrl) {

@@ -2,7 +2,9 @@
 package com.intellij.ide.plugins.marketplace
 
 import com.intellij.diagnostic.LoadingState
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.IdeBundle
+import com.intellij.ide.plugins.PluginBundleRepositoryRecord
 import com.intellij.ide.plugins.PluginInfoProvider
 import com.intellij.ide.plugins.PluginNode
 import com.intellij.ide.plugins.auth.PluginRepositoryAuthService
@@ -98,6 +100,12 @@ private val objectMapper: ObjectMapper by lazy {
     .build()
 }
 
+internal data class ParsedRepositoryContent(
+  val plugins: List<PluginUiModel>,
+  val bundleRecords: List<PluginBundleRepositoryRecord>,
+)
+
+// @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
 @OptIn(DelicateCoroutinesApi::class)
 @ApiStatus.Internal
 class MarketplaceRequests(private val coroutineScope: CoroutineScope) : PluginInfoProvider {
@@ -110,15 +118,19 @@ class MarketplaceRequests(private val coroutineScope: CoroutineScope) : PluginIn
     @JvmStatic
     fun getInstance(): MarketplaceRequests = PluginInfoProvider.getInstance() as MarketplaceRequests
 
-    @Suppress("HttpUrlsUsage")
     @JvmStatic
     @JvmOverloads
     fun parsePluginList(
       input: InputStream,
       pluginBuilderFactory: PluginUiModelBuilderFactory = PluginUiModelBuilderFactory.getInstance(),
-    ): List<PluginUiModel> {
+    ): List<PluginUiModel> = parseRepositoryContent(input, pluginBuilderFactory).plugins
+
+    @JvmStatic
+    @JvmName("parseRepositoryContent")
+    @Suppress("HttpUrlsUsage")
+    internal fun parseRepositoryContent(input: InputStream, factory: PluginUiModelBuilderFactory): ParsedRepositoryContent {
       try {
-        val handler = RepositoryContentHandler(pluginBuilderFactory)
+        val handler = RepositoryContentHandler(factory)
 
         val spf = SAXParserFactory.newDefaultInstance()
         spf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -128,9 +140,10 @@ class MarketplaceRequests(private val coroutineScope: CoroutineScope) : PluginIn
         val parser = spf.newSAXParser()
 
         parser.parse(InputSource(input), handler)
-        return handler.pluginsList
+        return ParsedRepositoryContent(handler.pluginsList, handler.bundleRecords)
       }
       catch (e: Exception) {
+        rethrowControlFlowException(e)
         when (e) {
           is ParserConfigurationException, is SAXException, is RuntimeException -> throw IOException(e)
           else -> throw e

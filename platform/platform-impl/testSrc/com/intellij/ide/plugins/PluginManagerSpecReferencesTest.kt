@@ -29,6 +29,7 @@ class PluginManagerSpecReferencesTest {
           "Purpose",
           "Scope",
           "Descriptor",
+          "Custom Repositories",
           "Verification",
           "Open Questions",
         ),

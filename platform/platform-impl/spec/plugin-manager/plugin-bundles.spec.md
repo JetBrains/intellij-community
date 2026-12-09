@@ -3,8 +3,14 @@ name: Plugin Bundles
 description: Behavior of plugin bundles in the Plugin Manager.
 targets:
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptor.kt
+  - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorFile.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorReader.kt
+  - ../../src/com/intellij/ide/plugins/PluginBundleRepository.kt
+  - ../../src/com/intellij/ide/plugins/RepositoryHelper.java
+  - ../../src/com/intellij/ide/plugins/marketplace/MarketplaceRequests.kt
+  - ../../src/com/intellij/ide/plugins/marketplace/RepositoryContentHandler.java
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt
 ---
 
 # Plugin Bundles
@@ -58,10 +64,55 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
     `rejects invalid embedded icons`
   )
 
+## Custom Repositories
+
+### Repository Index
+
+- List each `<bundle>` as a direct child of `<plugin-repository>`. Require nonblank `id`, `name`, `vendor`, `version`, and `download-url` attributes.
+- Apply the same ID pattern as in the JSON descriptor.
+- The `since-build`, `until-build`, and `replaces` attributes are optional. The build bounds follow the descriptor rules.
+- List plugin IDs in direct `<included-plugin id="…"/>` and `<recommended-plugin id="…"/>` children. The reader preserves their order and treats an omitted list as empty.
+- Load the plugin list and bundle records from one XML response in one pass. The caller selects the part it needs.
+- The plugin-only API returns plugin entries from mixed XML and an empty list from a repository with only bundle entries.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt (
+    `returns plugins and bundles from a mixed repository`;
+    `selects the latest compatible version for each bundle ID`;
+    `reports invalid bundle records and continues reading`;
+    `resolves descriptor links from the configured repository URL`
+  )
+
+### Discovery
+
+- Select the latest compatible version of each bundle ID in one repository. Compare versions as the plugin reader does.
+- Report invalid bundle records with their record number. Continue reading the other records. Each plugin ID can appear once across the two entry lists.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt (
+    `selects the latest compatible version for each bundle ID`;
+    `reports invalid bundle records and continues reading`
+  )
+
+- Resolve relative `download-url` links against the configured XML URL, including when the XML request redirects.
+- Accept absolute links and local `file:` repositories.
+- Keep the configured XML URL as the bundle source.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt (
+    `selects the latest compatible version for each bundle ID`;
+    `loads a descriptor on demand from a local repository`;
+    `resolves descriptor links from the configured repository URL`
+  )
+
+### Descriptor Retrieval
+
+- Fetch the linked JSON when a caller requests the descriptor. Read the description, icon, and product code from the JSON.
+- Reject invalid JSON and descriptors that fail validation. Require matching IDs, versions, normalized build bounds, and ordered plugin lists.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt (
+    `loads a descriptor on demand from a local repository`;
+    `rejects invalid descriptors and mismatches with repository records`
+  )
+
 ## Verification
 
 ```shell
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleDescriptorReaderTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRepositoryTest
 ```
 
 ## Open Questions
