@@ -23,6 +23,7 @@ import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.eel.EelDescriptor;
 import com.intellij.platform.eel.EelOsFamily;
+import com.intellij.platform.eel.path.EelPath;
 import com.intellij.platform.eel.provider.EelNioBridgeServiceKt;
 import com.intellij.platform.eel.provider.LocalEelDescriptor;
 import com.intellij.sh.ShBundle;
@@ -48,7 +49,7 @@ final class ShRunConfigurationProfileState implements RunProfileState {
 
   @Override
   public @Nullable ExecutionResult execute(Executor executor, @NotNull ProgramRunner<?> runner) throws ExecutionException {
-    final EelDescriptor eelDescriptor = computeEelDescriptor();
+    final EelDescriptor eelDescriptor = myRunConfiguration.computeEelDescriptor();
 
     if (myRunConfiguration.isExecuteInTerminal() && !isRunBeforeConfig()) {
       ShRunner shRunner = ApplicationManager.getApplication().getService(ShRunner.class);
@@ -115,7 +116,7 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     commandLine.withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE);
     commandLine.withWorkingDirectory(Path.of(myRunConfiguration.getScriptWorkingDirectory()));
 
-    commandLine.setExePath(convertPathUsingEel(myRunConfiguration.getInterpreterPath(), eelDescriptor));
+    commandLine.setExePath(interpreterPath(eelDescriptor));
     if (StringUtil.isNotEmpty(myRunConfiguration.getInterpreterOptions())) {
       commandLine.addParameters(ParametersListUtil.parse(myRunConfiguration.getInterpreterOptions()));
     }
@@ -149,7 +150,7 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     Map<String, String> envs = myRunConfiguration.getEnvData().getEnvs();
     EelOsFamily osFamily = eelDescriptor.getOsFamily();
     if (myRunConfiguration.isExecuteScriptFile()) {
-      return ShTerminalCommandBuilder.scriptFileCommand(convertPathUsingEel(myRunConfiguration.getInterpreterPath(), eelDescriptor),
+      return ShTerminalCommandBuilder.scriptFileCommand(interpreterPath(eelDescriptor),
                                                         myRunConfiguration.getInterpreterOptions(),
                                                         convertPathUsingEel(myRunConfiguration.getScriptPath(), eelDescriptor),
                                                         myRunConfiguration.getScriptOptions(),
@@ -158,32 +159,14 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     return ShTerminalCommandBuilder.scriptTextCommand(myRunConfiguration.getScriptText(), envs, osFamily);
   }
 
-  private EelDescriptor computeEelDescriptor() {
-    EelDescriptor eelDescriptor = null;
-
-    if (!myRunConfiguration.getScriptWorkingDirectory().isEmpty()) {
-      eelDescriptor = nullizeIfLocal(getEelDescriptor(Path.of(myRunConfiguration.getScriptWorkingDirectory())));
-    }
-
-    if (eelDescriptor == null && !myRunConfiguration.getInterpreterPath().isEmpty()) {
-      eelDescriptor = nullizeIfLocal(getEelDescriptor(Path.of(myRunConfiguration.getInterpreterPath())));
-    }
-
-    if (eelDescriptor == null) {
-      return getEelDescriptor(myProject);
-    }
-    else {
-      return eelDescriptor;
-    }
-  }
-
-  private static @Nullable EelDescriptor nullizeIfLocal(@NotNull EelDescriptor eelDescriptor) {
-    if (eelDescriptor == LocalEelDescriptor.INSTANCE) {
-      return null;
-    }
-    else {
-      return eelDescriptor;
-    }
+  /**
+   * The interpreter path in the spelling of the environment that runs the script.
+   * A path that is not an absolute path there, such as {@code bash} or {@code /bin/bash} on a Windows host, keeps its spelling.
+   * The shell resolves it, as {@link ShRunFileAction} does.
+   */
+  private @NotNull String interpreterPath(@NotNull EelDescriptor eelDescriptor) {
+    EelPath interpreterPath = myRunConfiguration.getInterpreterEelPath(eelDescriptor);
+    return interpreterPath != null ? interpreterPath.toString() : myRunConfiguration.getInterpreterPath();
   }
 
   private static String convertPathUsingEel(@NotNull String path, @NotNull EelDescriptor eelDescriptor) {

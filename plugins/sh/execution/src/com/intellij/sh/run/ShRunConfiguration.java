@@ -22,6 +22,11 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.eel.EelDescriptor;
+import com.intellij.platform.eel.path.EelPath;
+import com.intellij.platform.eel.path.EelPathException;
+import com.intellij.platform.eel.provider.EelNioBridgeServiceKt;
+import com.intellij.platform.eel.provider.LocalEelDescriptor;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.refactoring.listeners.RefactoringElementAdapter;
@@ -38,6 +43,7 @@ import java.nio.file.Path;
 
 import static com.intellij.openapi.util.io.FileUtil.toSystemDependentName;
 import static com.intellij.openapi.util.text.StringUtilRt.notNullize;
+import static com.intellij.platform.eel.provider.EelProviderUtil.getEelDescriptor;
 import static com.intellij.sh.ShBundle.message;
 
 public final class ShRunConfiguration extends LocatableConfigurationBase
@@ -91,16 +97,21 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
         throw new RuntimeConfigurationError(message("sh.run.script.not.found"));
       }
       if (StringUtil.isNotEmpty(myInterpreterPath) || isInterpreterRequired()) {
-        Path interpreterPath = toPathOrNull(myInterpreterPath);
+        EelPath interpreterPath = getInterpreterEelPath(computeEelDescriptor());
         if (interpreterPath == null) {
-          throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
+          if (!isTerminalShellPath(myInterpreterPath)) {
+            throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
+          }
         }
-        PathVerdict interpreter = cache.getVerdict(interpreterPath);
-        if (Boolean.FALSE.equals(interpreter.getExists())) {
-          throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
-        }
-        if (Boolean.FALSE.equals(interpreter.getExecutable())) {
-          throw new RuntimeConfigurationError(message("sh.run.interpreter.should.be.executable"));
+        else {
+          Path interpreterNioPath = toNioPathOrNull(interpreterPath);
+          PathVerdict interpreter = interpreterNioPath != null ? cache.getVerdict(interpreterNioPath) : null;
+          if (interpreter != null && Boolean.FALSE.equals(interpreter.getExists())) {
+            throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
+          }
+          if (interpreter != null && Boolean.FALSE.equals(interpreter.getExecutable())) {
+            throw new RuntimeConfigurationError(message("sh.run.interpreter.should.be.executable"));
+          }
         }
       }
     }
@@ -142,6 +153,72 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   @Override
   public boolean isGeneratedName() {
     return getOptions().isNameGenerated() && (suggestedName() != null || myScriptPath.isBlank());
+  }
+
+  /**
+   * Tells if the terminal shell resolves {@code path} in its own environment. A shebang path such as {@code /bin/bash} is not absolute
+   * on a Windows host, so the host has no file to check. The terminal of Git Bash resolves it.
+   * A command name such as {@code zsh} or {@code powershell.exe} has no directory. The shell finds it on {@code PATH}.
+   * The default shell of the terminal settings can be such a name.
+   * The check uses this method only when the path is not an absolute path of the target environment.
+   */
+  private boolean isTerminalShellPath(@NotNull String path) {
+    if (!myExecuteInTerminal) return false;
+    if (isCommandName(path)) return true;
+    if (!path.startsWith("/")) return false;
+    Path hostPath = toPathOrNull(path);
+    return hostPath != null && !hostPath.isAbsolute();
+  }
+
+  /** Tells if {@code path} is a command name: it has no directory and no arguments. */
+  private static boolean isCommandName(@NotNull String path) {
+    return !path.isEmpty() && path.chars().noneMatch(c -> c == '/' || c == '\\' || Character.isWhitespace(c));
+  }
+
+  /**
+   * The environment that runs the configuration: the environment of the working directory, then of the interpreter path,
+   * then of the project.
+   */
+  @NotNull EelDescriptor computeEelDescriptor() {
+    EelDescriptor eelDescriptor = nullizeIfLocal(toPathOrNull(myScriptWorkingDirectory));
+    if (eelDescriptor == null) {
+      eelDescriptor = nullizeIfLocal(toPathOrNull(myInterpreterPath));
+    }
+    return eelDescriptor != null ? eelDescriptor : getEelDescriptor(getProject());
+  }
+
+  private static @Nullable EelDescriptor nullizeIfLocal(@Nullable Path path) {
+    if (path == null) return null;
+    EelDescriptor eelDescriptor = getEelDescriptor(path);
+    return eelDescriptor == LocalEelDescriptor.INSTANCE ? null : eelDescriptor;
+  }
+
+  /**
+   * The interpreter path in the {@code target} environment. The path can be a nio path of the host that routes to {@code target}.
+   * It can also be a path in the spelling of {@code target}, such as the {@code /usr/bin/env} of a shebang in a container.
+   * Returns {@code null} when the path is not an absolute path of {@code target}, for example a plain name such as {@code bash}.
+   */
+  @Nullable EelPath getInterpreterEelPath(@NotNull EelDescriptor target) {
+    Path hostPath = toPathOrNull(myInterpreterPath);
+    try {
+      if (hostPath != null && hostPath.isAbsolute() && getEelDescriptor(hostPath).equals(target)) {
+        return EelNioBridgeServiceKt.asEelPath(hostPath);
+      }
+      return EelPath.parse(myInterpreterPath, target);
+    }
+    catch (EelPathException e) {
+      return null;
+    }
+  }
+
+  /** The nio path of {@code path} for the file checks, or {@code null} when the host has no file system of its environment. */
+  private static @Nullable Path toNioPathOrNull(@NotNull EelPath path) {
+    try {
+      return EelNioBridgeServiceKt.asNioPath(path);
+    }
+    catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   private static @Nullable Path toPathOrNull(@NotNull String path) {
