@@ -13,7 +13,7 @@ object KotlinVersionTestsProperty : KotlinTestsResolvableProperty<KotlinVersionT
     @Suppress("unused") // passed using environment variables
     enum class Value(override val versionAlias: String, override val version: String) : ValueFromEnvironment {
         MinSupported("MIN", "1.7.21"),
-        LatestStable("STABLE", KotlinGradlePluginVersions.V_2_3_0.toString()),
+        LatestStable("STABLE", KotlinGradlePluginVersions.V_2_5_0.toString()),
         LatestPinned("LATEST_PINNED", KotlinGradlePluginVersions.latestPinned.toString()),
         Latest("LATEST", KotlinGradlePluginVersions.latestBootstrap.toString()),
     }
