@@ -15,18 +15,33 @@
  */
 package com.intellij.tasks.integration;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.tasks.Task;
-import com.intellij.tasks.TaskManagerTestCase;
 import com.intellij.tasks.TaskType;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.trac.TracRepository;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Dmitry Avdeev
  */
-public class TracIntegrationTest extends TaskManagerTestCase {
+@TestApplication
+public class TracIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
 
   private TracRepository myRepository;
 
+  @Test
   public void testTracEncoding() throws Exception {
 
     Task task = myRepository.findTask("5");
@@ -34,15 +49,15 @@ public class TracIntegrationTest extends TaskManagerTestCase {
     assertEquals("Artikel k\u00f6nnen nicht in den Warenkorb gelegt werden", task.getSummary());
   }
 
+  @Test
   public void testGetUnknownType() throws Exception {
     Task task = myRepository.findTask("5");
     assertNotNull(task);
     assertEquals(TaskType.BUG, task.getType());
   }
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
     myRepository = new TracRepository();
     myRepository.setUrl("http://trackers-tests.labs.intellij.net:8012/trac-12-p-1/login/rpc");
     myRepository.setPassword("buildtest");

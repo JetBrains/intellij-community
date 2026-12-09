@@ -1,17 +1,31 @@
 package com.intellij.tasks.integration;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.tasks.Task;
 import com.intellij.tasks.generic.GenericRepository;
 import com.intellij.tasks.generic.GenericRepositoryType;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.tasks.impl.TaskManagerImpl;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
 import static com.intellij.tasks.TaskTestUtil.TaskBuilder;
 import static com.intellij.tasks.TaskTestUtil.assertTasksEqual;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 
 /**
  * @author Mikhail Golubev
  */
-public class SprintlyIntegrationTest extends GenericSubtypeTestCase {
+@TestApplication
+public class SprintlyIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
+  private GenericRepository myRepository;
+
   private static final String TASK_LIST_RESPONSE = """
     [
        {
@@ -152,6 +166,7 @@ public class SprintlyIntegrationTest extends GenericSubtypeTestCase {
     }
     """;
 
+  @Test
   public void testParsingTaskList() throws Exception {
     Task[] tasks = myRepository.getActiveResponseHandler().parseIssues(TASK_LIST_RESPONSE, 50);
     assertTasksEqual(new Task[]{
@@ -168,6 +183,7 @@ public class SprintlyIntegrationTest extends GenericSubtypeTestCase {
     }, tasks);
   }
 
+  @Test
   public void testParsingSingleTask() throws Exception {
     Task task = myRepository.getActiveResponseHandler().parseIssue(SINGLE_TASK_RESPONSE);
     assertTasksEqual(
@@ -179,9 +195,9 @@ public class SprintlyIntegrationTest extends GenericSubtypeTestCase {
       task);
   }
 
-  @NotNull
-  @Override
-  protected GenericRepository createRepository(GenericRepositoryType genericType) {
-    return (GenericRepository)genericType.new SprintlyRepository().createRepository();
+  @BeforeEach
+  void setUp() {
+    final GenericRepositoryType genericType = new GenericRepositoryType();
+    myRepository = (GenericRepository)genericType.new SprintlyRepository().createRepository();
   }
 }

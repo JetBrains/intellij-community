@@ -13,7 +13,9 @@ import java.util.TimeZone;
 
 /**
  * @author Dmitry Avdeev
+ * @deprecated Use the JUnit 6 fixture {@link TaskManagerFixture#taskManagerFixture} with a project fixture.
  */
+@Deprecated
 public abstract class TaskManagerTestCase extends LightPlatformTestCase {
   protected static final SimpleDateFormat SHORT_TIMESTAMP_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm");
   static {

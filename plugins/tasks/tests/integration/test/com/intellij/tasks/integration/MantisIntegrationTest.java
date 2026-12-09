@@ -1,17 +1,33 @@
 package com.intellij.tasks.integration;
 
 import com.intellij.openapi.progress.EmptyProgressIndicator;
+import com.intellij.openapi.project.Project;
 import com.intellij.tasks.Task;
-import com.intellij.tasks.TaskManagerTestCase;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.mantis.MantisFilter;
 import com.intellij.tasks.mantis.MantisProject;
 import com.intellij.tasks.mantis.MantisRepository;
 import com.intellij.tasks.mantis.MantisRepositoryType;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.xmlb.XmlSerializer;
 import org.apache.commons.httpclient.HttpClient;
 import org.apache.commons.httpclient.methods.GetMethod;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class MantisIntegrationTest extends TaskManagerTestCase {
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class MantisIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
   public static final String MANTIS_1_2_11_TEST_SERVER_URL = "http://trackers-tests.labs.intellij.net:8142/";
 
   private MantisRepository myRepository;
@@ -55,6 +71,7 @@ public class MantisIntegrationTest extends TaskManagerTestCase {
     assertEquals(method.getStatusCode(), 200);
   }
 
+  @Test
   public void testSerialization() {
     MantisRepository repository = new MantisRepository();
     repository.setCurrentProject(new MantisProject());
@@ -62,9 +79,8 @@ public class MantisIntegrationTest extends TaskManagerTestCase {
     XmlSerializer.serialize(repository);
   }
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
     myRepository = new MantisRepository(new MantisRepositoryType());
     myRepository.setUrl(MANTIS_1_2_11_TEST_SERVER_URL);
     myRepository.setUsername("deva");

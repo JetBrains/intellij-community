@@ -4,29 +4,29 @@ package com.intellij.tasks.integration;
 import com.intellij.openapi.diagnostic.LogLevel;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.platform.testFramework.io.ExternalResourcesChecker;
 import com.intellij.tasks.CustomTaskState;
 import com.intellij.tasks.Task;
-import com.intellij.tasks.TaskManagerTestCase;
 import com.intellij.tasks.TaskState;
 import com.intellij.tasks.TaskType;
 import com.intellij.tasks.impl.LocalTaskImpl;
 import com.intellij.tasks.impl.RequestFailedException;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.impl.httpclient.TaskResponseUtil;
-import com.intellij.tasks.youtrack.YouTrackIntellisense;
 import com.intellij.tasks.youtrack.YouTrackIntellisense.CompletionItem;
 import com.intellij.tasks.youtrack.YouTrackIntellisense.HighlightRange;
+import com.intellij.tasks.youtrack.YouTrackIntellisense;
 import com.intellij.tasks.youtrack.YouTrackRepository;
 import com.intellij.tasks.youtrack.YouTrackRepositoryType;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
-import com.intellij.util.ExceptionUtil;
-import com.intellij.util.ThrowableRunnable;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -40,8 +40,22 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.TimeZone;
 
-@RunWith(JUnit38AssumeSupportRunner.class)
-public class YouTrackIntegrationTest extends TaskManagerTestCase {
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class YouTrackIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
   private static final String APPLICATION_PASSWORD = System.getProperty("tasks.tests.youtrack.application.password");
   private static final String SERVER_URL = "https://yt-ij-integration-tests.myjetbrains.com/youtrack";
 
@@ -56,9 +70,11 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
 
   private YouTrackRepository myRepository;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @RegisterExtension
+  static final ServerUnavailabilityHandler serverUnavailability = new ServerUnavailabilityHandler(SERVER_URL);
+
+  @BeforeEach
+  void setUp() throws Exception {
     myRepository = new YouTrackRepository(new YouTrackRepositoryType());
     myRepository.setUrl(SERVER_URL);
     myRepository.setUsername("root");
@@ -68,6 +84,7 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     Logger.getInstance("org.apache.http").setLevel(LogLevel.DEBUG);
   }
 
+  @Test
   public void testDefaultQueryResults() throws Exception {
     Task[] results = myRepository.getIssues("", 0, 10, false);
     Task assignedOpenBug = ContainerUtil.find(results, task -> task.getId().equals(Issues.ASSIGNED_OPEN_BUG));
@@ -83,6 +100,7 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     assertNull(unassignedOpen);
   }
 
+  @Test
   public void testCustomQueryResults() throws Exception {
     Task[] results = myRepository.getIssues("#Task", 0, 10, false);
     Task assignedOpenBug = ContainerUtil.find(results, task -> task.getId().equals(Issues.ASSIGNED_OPEN_BUG));
@@ -98,22 +116,26 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     assertNull(unassignedOpen);
   }
 
+  @Test
   public void testInvalidQueryDoNotCauseRequestFailedExceptions() throws Exception {
     try {
       Task[] results = myRepository.getIssues("#Tas", 0, 10, false);
-      assertEmpty(results);
+      assertThat(results).isEmpty();
     }
     catch (RequestFailedException e) {
       fail("Invalid query errors should be suppressed, but '" + e.getMessage() + "' was thrown");
     }
   }
 
+  @Test
   public void testDirectIssueIdQuery() throws Exception {
     Task[] results = myRepository.getIssues("#" + Issues.ASSIGNED_OPEN_BUG, 0, 10, false);
-    Task onlyTask = assertOneElement(results);
+    assertThat(results).hasSize(1);
+    Task onlyTask = results[0];
     assertEquals(Issues.ASSIGNED_OPEN_BUG, onlyTask.getId());
   }
 
+  @Test
   public void testFetchingSingleOpenIssue() throws Exception {
     Task task = myRepository.findTask(Issues.ASSIGNED_OPEN_BUG);
     assertEquals(Issues.ASSIGNED_OPEN_BUG, task.getId());
@@ -139,6 +161,7 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     assertFalse(task.isClosed());
   }
 
+  @Test
   public void testFetchingSingleClosedIssue() throws Exception {
     Task task = myRepository.findTask(Issues.ASSIGNED_CLOSED_BUG);
     assertEquals(Issues.ASSIGNED_CLOSED_BUG, task.getId());
@@ -165,6 +188,7 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     assertTrue(task.isClosed());
   }
 
+  @Test
   public void testUpdatingIssueState() throws Exception {
     Task task = myRepository.findTask(Issues.FOR_STATE_UPDATING);
     try {
@@ -184,6 +208,7 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     }
   }
 
+  @Test
   public void testUpdatingTimeSpent() throws Exception {
     Task task = myRepository.findTask(Issues.FOR_TIME_TRACKING);
     assertNotNull(task);
@@ -192,6 +217,7 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     myRepository.updateTimeSpent(localTask, "0h 10m", "From unit tests");
   }
 
+  @Test
   public void testWrappingErrors() throws Exception {
     Task task = myRepository.findTask(Issues.FOR_STATE_UPDATING);
     try {
@@ -209,26 +235,28 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     }
   }
 
+  @Test
   public void testPagination() throws Exception {
     myRepository.setDefaultSearch("project: PGN sort by: created asc");
 
     Task[] firstPage = myRepository.getIssues(null, 0, 5, false);
-    assertSize(5, firstPage);
-    assertContainsOrdered(ContainerUtil.map(firstPage, Task::getId), "PGN-1", "PGN-2", "PGN-3", "PGN-4", "PGN-5");
+    assertThat(firstPage).hasSize(5);
+    assertThat(ContainerUtil.map(firstPage, Task::getId)).containsSubsequence("PGN-1", "PGN-2", "PGN-3", "PGN-4", "PGN-5");
 
     Task[] secondPage = myRepository.getIssues(null, 5, 5, false);
-    assertSize(5, secondPage);
-    assertContainsOrdered(ContainerUtil.map(secondPage, Task::getId), "PGN-6", "PGN-7", "PGN-8", "PGN-9", "PGN-10");
+    assertThat(secondPage).hasSize(5);
+    assertThat(ContainerUtil.map(secondPage, Task::getId)).containsSubsequence("PGN-6", "PGN-7", "PGN-8", "PGN-9", "PGN-10");
 
     Task[] thirdPage = myRepository.getIssues(null, 10, 5, false);
-    assertSize(2, thirdPage);
-    assertContainsOrdered(ContainerUtil.map(thirdPage, Task::getId), "PGN-11", "PGN-12");
+    assertThat(thirdPage).hasSize(2);
+    assertThat(ContainerUtil.map(thirdPage, Task::getId)).containsSubsequence("PGN-11", "PGN-12");
   }
 
+  @Test
   public void testSearchQueryHighlighting() throws Exception {
     YouTrackIntellisense intellisense = new YouTrackIntellisense(myRepository);
     List<HighlightRange> ranges = intellisense.fetchHighlighting("for: me #Unresolved", 5);
-    assertSize(3, ranges);
+    assertThat(ranges).hasSize(3);
 
     assertEquals(TextRange.create(0, 3), ranges.get(0).getTextRange());
     assertEquals("field-name", ranges.get(0).getStyleClass());
@@ -243,11 +271,12 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
     assertEquals(DefaultLanguageHighlighterColors.CONSTANT.getDefaultAttributes(), ranges.get(2).getTextAttributes());
   }
 
+  @Test
   public void testSearchQueryCompletion() throws Exception {
     YouTrackIntellisense intellisense = new YouTrackIntellisense(myRepository);
     List<CompletionItem> completionItems = intellisense.fetchCompletion("type: ", 6);
     List<String> variants = ContainerUtil.map(completionItems, item -> item.getOption());
-    assertContainsElements(variants, "Bug", "Task", "Feature");
+    assertThat(variants).contains("Bug", "Task", "Feature");
     CompletionItem bugState = ContainerUtil.find(completionItems, item -> item.getOption().equals("Bug"));
     assertTrue(bugState.getDescription().contains("Type in"));
   }
@@ -274,19 +303,6 @@ public class YouTrackIntegrationTest extends TaskManagerTestCase {
       .send(request, HttpResponse.BodyHandlers.ofString());
     if (response.statusCode() != 200) {
       throw new RuntimeException("Setting " + issueId + " state to " + stateName + " failed with response:" + response.body());
-    }
-  }
-
-  @Override
-  protected void runTestRunnable(@NotNull ThrowableRunnable<Throwable> testRunnable) throws Throwable {
-    try {
-      super.runTestRunnable(testRunnable);
-    }
-    catch (Throwable e) {
-      if (ExceptionUtil.causedBy(e, IOException.class)) {
-        ExternalResourcesChecker.reportUnavailability(SERVER_URL, e);
-      }
-      throw e;
     }
   }
 }

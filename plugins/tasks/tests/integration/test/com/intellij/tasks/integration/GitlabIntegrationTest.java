@@ -3,40 +3,55 @@ package com.intellij.tasks.integration;
 
 import com.google.gson.Gson;
 import com.intellij.configurationStore.XmlSerializer;
-import com.intellij.platform.testFramework.io.ExternalResourcesChecker;
+import com.intellij.openapi.project.Project;
 import com.intellij.tasks.Task;
-import com.intellij.tasks.TaskManagerTestCase;
 import com.intellij.tasks.gitlab.GitlabRepository;
 import com.intellij.tasks.gitlab.GitlabRepositoryType;
 import com.intellij.tasks.gitlab.GitlabTask;
 import com.intellij.tasks.gitlab.model.GitlabIssue;
 import com.intellij.tasks.gitlab.model.GitlabProject;
 import com.intellij.tasks.impl.LocalTaskImpl;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.impl.TaskUtil;
 import com.intellij.tasks.impl.gson.TaskGsonUtil;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
-import com.intellij.util.ExceptionUtil;
-import com.intellij.util.ThrowableRunnable;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import one.util.streamex.StreamEx;
 import org.jdom.Element;
-import org.jetbrains.annotations.NotNull;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Mikhail Golubev
  */
-@RunWith(JUnit38AssumeSupportRunner.class)
-public class GitlabIntegrationTest extends TaskManagerTestCase {
+@TestApplication
+public class GitlabIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
   private static final Gson GSON = TaskGsonUtil.createDefaultBuilder().create();
   private static final String SERVER_URL = System.getProperty("tasks.tests.gitlab.server");
   private static final String TOKEN = System.getProperty("tasks.tests.gitlab.password");
   private GitlabRepository myRepository;
 
+  @RegisterExtension
+  static final ServerUnavailabilityHandler serverUnavailability = new ServerUnavailabilityHandler("GitLab test server " + SERVER_URL);
+
+  @Test
   public void testCommitMessageFormat() {
     String issueJson = """
       {
@@ -73,23 +88,25 @@ public class GitlabIntegrationTest extends TaskManagerTestCase {
     assertEquals("2 #2 Sample title", changeListComment);
   }
 
+  @Test
   public void testIssueFilteringByState() throws Exception {
     final GitlabProject project = ContainerUtil.find(myRepository.fetchProjects(), p -> p.getName().equals("Issue Filtering Tests"));
     assertNotNull(project);
     myRepository.setCurrentProject(project);
 
     final Task[] allIssues = myRepository.getIssues("", 0, 20, true);
-    assertSize(2, allIssues);
+    assertThat(allIssues).hasSize(2);
     assertNotNull(ContainerUtil.find(allIssues, task -> task.isClosed() && task.getSummary().equals("Closed Issue #1")));
     assertNotNull(ContainerUtil.find(allIssues, task -> !task.isClosed() && task.getSummary().equals("Opened Issue #1")));
 
     final Task[] openedIssues = myRepository.getIssues("", 0, 20, false);
-    assertSize(1, openedIssues);
+    assertThat(openedIssues).hasSize(1);
     assertFalse(openedIssues[0].isClosed());
     assertEquals("Opened Issue #1", openedIssues[0].getSummary());
   }
 
   // IDEA-136499
+  @Test
   public void testPresentableId() throws Exception {
     final GitlabIssue issue = myRepository.fetchIssue(9 /* ID Formatting Tests */, 1);
     assertNotNull(issue);
@@ -107,6 +124,7 @@ public class GitlabIntegrationTest extends TaskManagerTestCase {
     assertEquals("#1 First issue", myRepository.getTaskComment(task));
   }
 
+  @Test
   public void testUpdatingTimeSpent() throws Exception {
     final int issueID = 3 + (int)(Math.random() * 10);
     final GitlabIssue issue = myRepository.fetchIssue(8 /* Time Tracking Tests */, issueID);
@@ -122,6 +140,7 @@ public class GitlabIntegrationTest extends TaskManagerTestCase {
   }
 
   // IDEA-198199
+  @Test
   public void testUnspecifiedProjectIdSerialized() {
     myRepository.setCurrentProject(GitlabRepository.UNSPECIFIED_PROJECT);
     final List<Element> options = XmlSerializer.serialize(myRepository).getChildren("option");
@@ -133,24 +152,10 @@ public class GitlabIntegrationTest extends TaskManagerTestCase {
     assertEquals("-1", serializedId);
   }
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
     myRepository = (GitlabRepository)new GitlabRepositoryType().createRepository();
     myRepository.setUrl(SERVER_URL);
     myRepository.setPassword(TOKEN);
-  }
-
-  @Override
-  protected void runTestRunnable(@NotNull ThrowableRunnable<Throwable> testRunnable) throws Throwable {
-    try {
-      super.runTestRunnable(testRunnable);
-    }
-    catch (Throwable e) {
-      if (ExceptionUtil.causedBy(e, IOException.class)) {
-        ExternalResourcesChecker.reportUnavailability("GitLab test server " + SERVER_URL, e);
-      }
-      throw e;
-    }
   }
 }

@@ -3,9 +3,8 @@ package com.intellij.tasks.integration;
 
 import com.google.gson.Gson;
 import com.intellij.configurationStore.XmlSerializer;
-import com.intellij.platform.testFramework.io.ExternalResourcesChecker;
+import com.intellij.openapi.project.Project;
 import com.intellij.tasks.Task;
-import com.intellij.tasks.TaskManagerTestCase;
 import com.intellij.tasks.TaskRepository;
 import com.intellij.tasks.TaskType;
 import com.intellij.tasks.core.forgejo.ForgejoRepository;
@@ -14,46 +13,65 @@ import com.intellij.tasks.core.forgejo.ForgejoTask;
 import com.intellij.tasks.core.forgejo.model.ForgejoIssue;
 import com.intellij.tasks.core.forgejo.model.ForgejoProject;
 import com.intellij.tasks.impl.LocalTaskImpl;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.impl.TaskUtil;
 import com.intellij.tasks.impl.gson.TaskGsonUtil;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
-import com.intellij.util.ExceptionUtil;
-import com.intellij.util.ThrowableRunnable;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import one.util.streamex.StreamEx;
 import org.jdom.Element;
-import org.jetbrains.annotations.NotNull;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 
-@RunWith(JUnit38AssumeSupportRunner.class)
-public class ForgejoIntegrationTest extends TaskManagerTestCase {
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ForgejoIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
   private static final Gson GSON = TaskGsonUtil.createDefaultBuilder().create();
   private static final String SERVER_URL = System.getProperty("tasks.tests.forgejo.server");
   private static final String TOKEN = System.getProperty("tasks.tests.forgejo.token");
   private ForgejoRepository myRepository;
 
+  @RegisterExtension
+  static final ServerUnavailabilityHandler serverUnavailability = new ServerUnavailabilityHandler("Forgejo test server " + SERVER_URL);
+
   // region Server-dependent tests
 
+  @Test
   public void testIssueFilteringByState() throws Exception {
     final ForgejoProject project = ContainerUtil.find(myRepository.fetchRepos(), p -> "Issue-Filtering-Tests".equals(p.getName()));
     assertNotNull(project);
     myRepository.setCurrentProject(project);
 
     final Task[] allIssues = myRepository.getIssues("", 0, 20, true);
-    assertSize(2, allIssues);
+    assertThat(allIssues).hasSize(2);
     assertNotNull(ContainerUtil.find(allIssues, task -> task.isClosed() && task.getSummary().equals("Closed Issue #1")));
     assertNotNull(ContainerUtil.find(allIssues, task -> !task.isClosed() && task.getSummary().equals("Opened Issue #1")));
 
     final Task[] openedIssues = myRepository.getIssues("", 0, 20, false);
-    assertSize(1, openedIssues);
+    assertThat(openedIssues).hasSize(1);
     assertFalse(openedIssues[0].isClosed());
     assertEquals("Opened Issue #1", openedIssues[0].getSummary());
   }
 
+  @Test
   public void testFetchIssue() throws Exception {
     myRepository.fetchRepos();
     final ForgejoIssue issue = myRepository.fetchIssue("yopox/test-repo", 1);
@@ -63,6 +81,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertNotNull(issue.getState());
   }
 
+  @Test
   public void testUpdatingTimeSpent() throws Exception {
     final ForgejoProject project = ContainerUtil.find(myRepository.fetchRepos(),
                                                       p -> "Time-Tracking-Tests".equals(p.getName()));
@@ -82,6 +101,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // region Issue JSON parsing
 
+  @Test
   public void testIssueJsonAllFields() {
     String issueJson = """
       {
@@ -119,6 +139,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("https://forgejo.tasks-tests.example.com/org/repo", repo.getHtmlUrl());
   }
 
+  @Test
   public void testIssueJsonNullOptionalFields() {
     String issueJson = """
       {
@@ -143,6 +164,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertNull(issue.getRepository());
   }
 
+  @Test
   public void testIssueJsonOpenState() {
     String issueJson = """
       {
@@ -158,6 +180,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("open", issue.getState());
   }
 
+  @Test
   public void testIssueJsonClosedState() {
     String issueJson = """
       {
@@ -173,6 +196,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("closed", issue.getState());
   }
 
+  @Test
   public void testMultipleIssuesParsing() {
     String issuesJson = """
       [
@@ -200,6 +224,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // region Project JSON parsing
 
+  @Test
   public void testProjectJsonAllFields() {
     String projectJson = """
       {
@@ -216,6 +241,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("https://forgejo.tasks-tests.example.com/myorg/my-project", project.getHtmlUrl());
   }
 
+  @Test
   public void testProjectEquality() {
     ForgejoProject p1 = GSON.fromJson("""
       {"id": 10, "name": "a"}""", ForgejoProject.class);
@@ -229,6 +255,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals(p1.hashCode(), p2.hashCode());
   }
 
+  @Test
   public void testMultipleProjectsParsing() {
     String projectsJson = """
       [
@@ -246,6 +273,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // region ForgejoTask adapter
 
+  @Test
   public void testTaskAdapterOpenIssue() {
     ForgejoIssue issue = parseIssue(50, 3, "Test issue", "Description here", "open",
                                     "https://forgejo.tasks-tests.example.com/user/repo/issues/3");
@@ -266,6 +294,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals(myRepository, task.getRepository());
   }
 
+  @Test
   public void testTaskAdapterClosedIssue() {
     ForgejoIssue issue = parseIssue(60, 5, "Closed issue", "", "closed",
                                     "https://forgejo.tasks-tests.example.com/user/repo/issues/5");
@@ -273,6 +302,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertTrue(task.isClosed());
   }
 
+  @Test
   public void testTaskAdapterNullDescription() {
     String issueJson = """
       {
@@ -284,6 +314,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertNull(task.getDescription());
   }
 
+  @Test
   public void testTaskAdapterNullIssueUrl() {
     String issueJson = """
       {
@@ -295,12 +326,14 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertNull(task.getIssueUrl());
   }
 
+  @Test
   public void testTaskAdapterEmptyComments() {
     ForgejoIssue issue = parseIssue(1, 1, "t", "", "open", null);
     ForgejoTask task = new ForgejoTask(myRepository, issue);
     assertEquals(0, task.getComments().length);
   }
 
+  @Test
   public void testTaskProjectFromRepository() {
     ForgejoProject project = GSON.fromJson("""
       {"id": 9, "name": "repo", "full_name": "user/repo"}""", ForgejoProject.class);
@@ -312,6 +345,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("user/repo", task.getProject());
   }
 
+  @Test
   public void testTaskProjectFromIssueRepositoryField() {
     String issueJson = """
       {
@@ -323,6 +357,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("org/r", task.getProject());
   }
 
+  @Test
   public void testTaskProjectNullWhenUnknown() {
     ForgejoIssue issue = parseIssue(1, 1, "t", "", "open", null);
     ForgejoTask task = new ForgejoTask(myRepository, issue);
@@ -333,6 +368,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // region Commit message format
 
+  @Test
   public void testCommitMessageFormat() {
     ForgejoIssue issue = parseIssue(1, 42, "Fix login bug", "Users cannot login with SSO", "open",
                                     "https://forgejo.tasks-tests.example.com/myuser/myrepo/issues/42");
@@ -349,6 +385,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("myuser/myrepo 42 #42 Fix login bug", changeListComment);
   }
 
+  @Test
   public void testCommitMessageFormatWithUnknownProject() {
     ForgejoIssue issue = parseIssue(1, 42, "Fix login bug", "", "open", null);
 
@@ -362,6 +399,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("42 #42 Fix login bug", changeListComment);
   }
 
+  @Test
   public void testDefaultCommitMessage() {
     ForgejoIssue issue = parseIssue(4, 1, "First issue", "", "open",
                                     "https://forgejo.tasks-tests.example.com/user/repo/issues/1");
@@ -380,16 +418,19 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // region Repository configuration
 
+  @Test
   public void testRestApiPathPrefix() {
     assertEquals("/api/v1/", myRepository.getRestApiPathPrefix());
   }
 
+  @Test
   public void testRestApiUrl() {
     myRepository.setUrl("https://forgejo.tasks-tests.example.com");
     assertEquals("https://forgejo.tasks-tests.example.com/api/v1/repos/owner/repo/issues",
                  myRepository.getRestApiUrl("repos", "owner", "repo", "issues"));
   }
 
+  @Test
   public void testIsConfiguredRequiresPassword() {
     myRepository.setUrl("https://forgejo.tasks-tests.example.com");
     myRepository.setPassword("some-token");
@@ -402,6 +443,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertFalse(myRepository.isConfigured());
   }
 
+  @Test
   public void testExtractId() {
     assertEquals("123", myRepository.extractId("123"));
     assertEquals("1", myRepository.extractId("1"));
@@ -410,6 +452,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertNull(myRepository.extractId(""));
   }
 
+  @Test
   public void testPresentableName() {
     myRepository.setUrl("https://forgejo.tasks-tests.example.com");
     assertEquals("https://forgejo.tasks-tests.example.com", myRepository.getPresentableName());
@@ -423,6 +466,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("https://forgejo.tasks-tests.example.com", myRepository.getPresentableName());
   }
 
+  @Test
   public void testClone() {
     ForgejoProject project = GSON.fromJson("""
       {"id": 1, "name": "repo", "full_name": "user/repo"}""", ForgejoProject.class);
@@ -436,6 +480,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals(1, cloned.getProjects().size());
   }
 
+  @Test
   public void testTimeManagementFeatureEnabled() {
     assertTrue(myRepository.isSupported(TaskRepository.TIME_MANAGEMENT));
   }
@@ -444,6 +489,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // region XML serialization
 
+  @Test
   public void testUnspecifiedProjectIdSerialized() {
     myRepository.setCurrentProject(ForgejoRepository.UNSPECIFIED_PROJECT);
     final List<Element> options = XmlSerializer.serialize(myRepository).getChildren("option");
@@ -455,6 +501,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertEquals("-1", serializedId);
   }
 
+  @Test
   public void testProjectSerialized() {
     ForgejoProject project = new ForgejoProject();
     project.setId(42);
@@ -471,6 +518,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertNull(projectElement.getAttributeValue("fullName"));
   }
 
+  @Test
   public void testProjectDeserializedWithFullName() {
     ForgejoProject project = new ForgejoProject();
     project.setId(1);
@@ -490,6 +538,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // region Full API response parsing (with extra fields ignored by GSON)
 
+  @Test
   public void testFullApiIssueResponse() {
     String issueJson = """
       {
@@ -541,6 +590,7 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
     assertFalse(task.isClosed());
   }
 
+  @Test
   public void testFullApiProjectResponse() {
     String projectJson = """
       {
@@ -597,24 +647,10 @@ public class ForgejoIntegrationTest extends TaskManagerTestCase {
 
   // endregion
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
     myRepository = (ForgejoRepository)new ForgejoRepositoryType().createRepository();
     myRepository.setUrl(SERVER_URL);
     myRepository.setPassword(TOKEN);
-  }
-
-  @Override
-  protected void runTestRunnable(@NotNull ThrowableRunnable<Throwable> testRunnable) throws Throwable {
-    try {
-      super.runTestRunnable(testRunnable);
-    }
-    catch (Throwable e) {
-      if (ExceptionUtil.causedBy(e, IOException.class)) {
-        ExternalResourcesChecker.reportUnavailability("Forgejo test server " + SERVER_URL, e);
-      }
-      throw e;
-    }
   }
 }

@@ -19,21 +19,23 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Couple;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.platform.testFramework.io.ExternalResourcesChecker;
 import com.intellij.tasks.CustomTaskState;
 import com.intellij.tasks.Task;
 import com.intellij.tasks.TaskBundle;
-import com.intellij.tasks.TaskManagerTestCase;
 import com.intellij.tasks.TaskState;
 import com.intellij.tasks.config.TaskSettings;
 import com.intellij.tasks.impl.LocalTaskImpl;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.impl.TaskUtil;
 import com.intellij.tasks.jira.JiraRepository;
 import com.intellij.tasks.jira.JiraRepositoryType;
 import com.intellij.tasks.jira.JiraVersion;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.apache.commons.httpclient.HttpClient;
 import org.apache.commons.httpclient.methods.GetMethod;
 import org.apache.commons.httpclient.methods.PostMethod;
@@ -44,8 +46,8 @@ import org.apache.xmlrpc.XmlRpcRequest;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assume;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.net.URL;
@@ -55,14 +57,27 @@ import java.util.Hashtable;
 import java.util.Map;
 import java.util.Vector;
 
+import static com.intellij.tasks.TaskManagerFixture.SHORT_TIMESTAMP_FORMAT;
+import static com.intellij.tasks.TaskManagerFixture.generateWorkItemDuration;
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
 import static com.intellij.tasks.jira.JiraRemoteApi.ApiType.REST_2_0;
 import static com.intellij.tasks.jira.JiraRemoteApi.ApiType.REST_2_0_ALPHA;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * @author Dmitry Avdeev
  */
-@RunWith(JUnit38AssumeSupportRunner.class)
-public class JiraIntegrationTest extends TaskManagerTestCase {
+@TestApplication
+public class JiraIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
 
   /**
    * JIRA 4.4.5, REST API 2.0.alpha1
@@ -78,6 +93,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
 
   private JiraRepository myRepository;
 
+  @Test
   public void testGerman() throws Exception {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -89,6 +105,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     assertFalse(issues[0].isClosed());
   }
 
+  @Test
   public void testLogin() {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -100,6 +117,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     assertEquals(TaskBundle.message("failure.login"), exception.getMessage());
   }
 
+  @Test
   public void testVersionDiscovery() throws Exception {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
     assumeServerAccessible(JIRA_4_TEST_SERVER_URL);
@@ -110,6 +128,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     assertEquals(REST_2_0_ALPHA, myRepository.discoverApiVersion().getType());
   }
 
+  @Test
   public void testJqlQuery() throws Exception {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -124,6 +143,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
   /**
    * Should return null, not throw exceptions by contact.
    */
+  @Test
   public void testIssueNotExists() throws Exception {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -133,6 +153,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
   /**
    * If query string looks like task ID, separate request will be made to download issue.
    */
+  @Test
   public void testFindSingleIssue() throws Exception {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -144,6 +165,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
   /**
    * Holds only for JIRA > 5.x.x
    */
+  @Test
   public void testExtractedErrorMessage() {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -160,6 +182,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
   // Our test servers poorly handles frequent state updates of single dedicated issue. As a workaround
   // we create new issue for every test run (via XML-RPC API in JIRA 4.x and REST API in JIRA 5+)
 
+  @Test
   public void testSetTaskStateInJira5() throws Exception {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -196,6 +219,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     }
   }
 
+  @Test
   public void testSetTaskStateInJira4() throws Exception {
     assumeServerAccessible(JIRA_4_TEST_SERVER_URL);
 
@@ -231,6 +255,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     assertEquals(TaskState.IN_PROGRESS, updated.getState());
   }
 
+  @Test
   public void testSetTimeSpend() throws Exception {
     assumeServerAccessible(JIRA_5_TEST_SERVER_URL);
 
@@ -238,7 +263,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     myRepository.setUrl(JIRA_5_TEST_SERVER_URL);
     final String issueId = createIssueViaRestApi("BTTTU", "Test issue for time tracking updates (" + SHORT_TIMESTAMP_FORMAT.format(new Date()) + ")");
     final Task task = myRepository.findTask(issueId);
-    assertNotNull("Test task not found", task);
+    assertNotNull(task, "Test task not found");
 
     // timestamp as comment
     final String comment = "Timestamp: " + TaskUtil.formatDate(new Date());
@@ -258,15 +283,15 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     assertEquals((hours * 60 + minutes) * 60, last.get("timeSpentSeconds").getAsInt());
   }
 
+  @Test
   public void testParseVersionNumbers() {
     assertEquals("6.1.9", new JiraVersion("6.1-OD-09-WN").toString());
     assertEquals("5.0.6", new JiraVersion("5.0.6").toString());
     assertEquals("4.4.5", new JiraVersion("4.4.5").toString());
   }
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
     TaskSettings.getInstance().CONNECTION_TIMEOUT = 20000;
     myRepository = new JiraRepository(new JiraRepositoryType());
     myRepository.setUrl(JIRA_5_TEST_SERVER_URL);
@@ -279,7 +304,7 @@ public class JiraIntegrationTest extends TaskManagerTestCase {
     boolean accessible = false;
     try {
       accessible = myRepository.getHttpClient().executeMethod(method) == 200;
-      Assume.assumeTrue("Server '" + myRepository.getUrl() + "' is inaccessible", accessible);
+      assumeTrue(accessible, "Server '" + myRepository.getUrl() + "' is inaccessible");
     }
     catch (IOException e) {
       ExternalResourcesChecker.reportUnavailability(baseUrl, e);

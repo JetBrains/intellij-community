@@ -1,7 +1,9 @@
 package com.intellij.tasks.live;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.tasks.CustomTaskState;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.trello.TrelloRepository;
 import com.intellij.tasks.trello.TrelloRepositoryType;
 import com.intellij.tasks.trello.TrelloTask;
@@ -11,26 +13,44 @@ import com.intellij.tasks.trello.model.TrelloLabel;
 import com.intellij.tasks.trello.model.TrelloList;
 import com.intellij.tasks.trello.model.TrelloModel;
 import com.intellij.tasks.trello.model.TrelloUser;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.Function;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.xmlb.XmlSerializer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
 import static com.intellij.tasks.trello.model.TrelloLabel.LabelColor.BLACK;
 import static com.intellij.tasks.trello.model.TrelloLabel.LabelColor.LIME;
 import static com.intellij.tasks.trello.model.TrelloLabel.LabelColor.PINK;
 import static com.intellij.tasks.trello.model.TrelloLabel.LabelColor.SKY;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Mikhail Golubev
  */
-public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloRepository> {
+@TestApplication
+public class TrelloIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
+  private TrelloRepository myRepository;
 
   // Basic functionality (searching, filtering, etc.)
   private static final String BASIC_FUNCTIONALITY_BOARD_NAME = "Basic Functionality";
@@ -55,45 +75,43 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
   private static final String IN_PROGRESS_LIST_ID = "54b3e0ebf5035aaddcbe15b4";
   private static final String FEATURE_CARD_ID = "54b3e0efed4db033b634cd39";
 
-  @Override
-  protected TrelloRepository createRepository() throws Exception {
-    try {
-      TrelloRepository repository = new TrelloRepository(new TrelloRepositoryType());
-      String token = System.getProperty("tasks.tests.trello.token");
-      assertTrue("Authorization token is not set", !StringUtil.isEmpty(token));
-      repository.setPassword(token);
-      TrelloUser user = repository.fetchUserByToken();
-      assertNotNull(user);
-      repository.setCurrentUser(user);
-      return repository;
-    }
-    catch (AssertionError ae){
-      tearDown();
-      throw ae;
-    }
+  @BeforeEach
+  void setUp() throws Exception {
+    TrelloRepository repository = new TrelloRepository(new TrelloRepositoryType());
+    String token = System.getProperty("tasks.tests.trello.token");
+    assertTrue(!StringUtil.isEmpty(token), "Authorization token is not set");
+    repository.setPassword(token);
+    TrelloUser user = repository.fetchUserByToken();
+    assertNotNull(user);
+    repository.setCurrentUser(user);
+    myRepository = repository;
   }
 
   // TODO Check closed tasks exclusion
   // TODO Check various cards visibility corner cases
 
+  @Test
   public void testFetchBoard() throws Exception {
     TrelloBoard board = myRepository.fetchBoardById(BASIC_FUNCTIONALITY_BOARD_ID);
     assertNotNull(board);
     assertEquals(BASIC_FUNCTIONALITY_BOARD_NAME, board.getName());
   }
 
+  @Test
   public void testFetchList() throws Exception {
     TrelloList list = myRepository.fetchListById(LIST_1_1_ID);
     assertNotNull(list);
     assertEquals(LIST_1_1_NAME, list.getName());
   }
 
+  @Test
   public void testFetchCard() throws Exception {
     TrelloCard card = myRepository.fetchCardById(CARD_1_1_1_ID);
     assertNotNull(card);
     assertEquals(CARD_1_1_1_NAME, card.getName());
   }
 
+  @Test
   public void testFetchBoardsOfUser() throws Exception {
     List<TrelloBoard> boards = myRepository.fetchUserBoards();
     assertEquals(3, boards.size());
@@ -101,6 +119,7 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
                        BASIC_FUNCTIONALITY_BOARD_NAME, LABELS_AND_COLORS_BOARD_NAME, STATE_UPDATES_BOARD_NAME);
   }
 
+  @Test
   public void testFetchListsOfBoard() throws Exception {
     TrelloBoard selectedBoard = myRepository.fetchBoardById(BASIC_FUNCTIONALITY_BOARD_ID);
     assertNotNull(selectedBoard);
@@ -125,12 +144,14 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
     return myRepository.fetchCards(100, withClosed);
   }
 
+  @Test
   public void testFetchingCardsOfUser() throws Exception {
     myRepository.setIncludeAllCards(true);
     List<TrelloCard> cards = fetchCards(null, null, true);
     assertObjectsNamed("All cards assigned to user should be included", cards, "Card 1-1-1");
   }
 
+  @Test
   public void testFetchingCardsOfBoard() throws Exception {
     myRepository.setIncludeAllCards(true);
     List<TrelloCard> cards = fetchCards(BASIC_FUNCTIONALITY_BOARD_ID, null, true);
@@ -138,6 +159,7 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
                        cards, "Card 1-1-1", "Card 1-1-2", "Card 1-2-1", "Card 1-3-1", "Archived Card");
   }
 
+  @Test
   public void testCardsFilteringByMembership() throws Exception {
     myRepository.setIncludeAllCards(true);
     List<TrelloCard> allCards = fetchCards(BASIC_FUNCTIONALITY_BOARD_ID, LIST_1_1_ID, true);
@@ -148,6 +170,7 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
     assertObjectsNamed("Only cards of the list assigned to user should be included", assignedCards, "Card 1-1-1");
   }
 
+  @Test
   public void testCardsFilteringByStatus() throws Exception {
     myRepository.setIncludeAllCards(true);
     List<TrelloCard> allCards = fetchCards(BASIC_FUNCTIONALITY_BOARD_ID, LIST_1_1_NAME, true);
@@ -159,6 +182,7 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
     assertFalse(card.isVisible());
   }
 
+  @Test
   public void testTestConnection() {
     assertNull(myRepository.createCancellableConnection().call());
 
@@ -168,6 +192,7 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
     assertTrue(error.getMessage().contains("Unauthorized"));
   }
 
+  @Test
   public void testLabelsAndColors() throws Exception {
     final TrelloCard card = myRepository.fetchCardById(COLORED_CARD_ID);
     assertNotNull(card);
@@ -175,22 +200,24 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
 
     assertEquals(6, labels.size());
     final Set<String> labelNames = ContainerUtil.map2Set(labels, TrelloLabel::getName);
-    assertSameElements(labelNames, "Sky colored label", "Boring label", "Dull label", "");
+    assertThat(labelNames).containsExactlyInAnyOrder("Sky colored label", "Boring label", "Dull label", "");
 
     assertEquals(EnumSet.of(SKY, LIME, PINK, BLACK), card.getColors());
   }
   
   // EA-81551
+  @Test
   public void testAllLabelsWithoutColor() throws Exception {
     final TrelloCard card = myRepository.fetchCardById(CARD_WITH_COLORLESS_LABELS_ID);
     assertNotNull(card);
     final List<TrelloLabel> labels = card.getLabels();
-    assertSize(2, labels);
+    assertThat(labels).hasSize(2);
     final List<String> labelNames = ContainerUtil.map(labels, TrelloLabel::getName);
-    assertSameElements(labelNames, "Boring label", "Dull label");
-    assertEmpty(card.getColors());
+    assertThat(labelNames).containsExactlyInAnyOrder("Boring label", "Dull label");
+    assertThat(card.getColors()).isEmpty();
   }
 
+  @Test
   public void testStateUpdates() throws Exception {
     TrelloCard card = myRepository.fetchCardById(FEATURE_CARD_ID);
     assertNotNull(card);
@@ -229,6 +256,7 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
   }
 
   // IDEA-139903
+  @Test
   public void testCardBoardLocalNumber() throws Exception {
     final TrelloCard card = myRepository.fetchCardById(CARD_1_1_1_ID);
     assertNotNull(card);
@@ -239,11 +267,12 @@ public class TrelloIntegrationTest extends LiveIntegrationTestCase<TrelloReposit
   private static void assertObjectsNamed(@NotNull String message,
                                          @NotNull Collection<? extends TrelloModel> objects,
                                          String @NotNull ... names) {
-    assertEquals(message, ContainerUtil.newHashSet(names), ContainerUtil.map2Set(objects,
-                                                                                 (Function<TrelloModel, String>)model -> model.getName()));
+    assertEquals(ContainerUtil.newHashSet(names), ContainerUtil.map2Set(objects,
+                                                                        (Function<TrelloModel, String>)model -> model.getName()), message);
   }
 
   // IDEA-187507
+  @Test
   public void testSerialization() {
     final TrelloRepository repository = new TrelloRepository(new TrelloRepositoryType());
     final TrelloBoard board = new TrelloBoard();

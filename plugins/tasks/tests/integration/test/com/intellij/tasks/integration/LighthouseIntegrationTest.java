@@ -2,14 +2,28 @@
 package com.intellij.tasks.integration;
 
 import com.intellij.configurationStore.XmlSerializer;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.JDOMUtil;
-import com.intellij.tasks.TaskManagerTestCase;
+import com.intellij.tasks.impl.TaskManagerImpl;
 import com.intellij.tasks.lighthouse.LighthouseRepository;
 import com.intellij.tasks.lighthouse.LighthouseRepositoryType;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jdom.Element;
+import org.junit.jupiter.api.Test;
 
-public class LighthouseIntegrationTest extends TaskManagerTestCase {
+import static com.intellij.tasks.TaskManagerFixture.taskManagerFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+@TestApplication
+public class LighthouseIntegrationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private final TestFixture<TaskManagerImpl> taskManagerFixture = taskManagerFixture(projectFixture);
+
   // IDEA-206557
+  @Test
   public void testApiTokenNotStoredInSettings() {
     final LighthouseRepository repository = new LighthouseRepository(new LighthouseRepositoryType());
     // We need to save something different from the defaults apart from transient password/token,
