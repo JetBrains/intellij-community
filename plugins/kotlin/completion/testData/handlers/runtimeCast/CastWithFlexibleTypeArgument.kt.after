@@ -1,0 +1,1 @@
+(l as ArrayList<String>).ensureCapacity(<caret>)

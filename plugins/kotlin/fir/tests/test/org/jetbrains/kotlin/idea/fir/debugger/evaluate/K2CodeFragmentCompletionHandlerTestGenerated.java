@@ -83,6 +83,11 @@ public class K2CodeFragmentCompletionHandlerTestGenerated extends AbstractK2Code
         runTest("../../completion/testData/handlers/runtimeCast/CastWithCovariantBaseClass.kt");
     }
 
+    @TestMetadata("CastWithFlexibleTypeArgument.kt")
+    public void testCastWithFlexibleTypeArgument() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastWithFlexibleTypeArgument.kt");
+    }
+
     @TestMetadata("CastWithInferredTypeArgument.kt")
     public void testCastWithInferredTypeArgument() throws Exception {
         runTest("../../completion/testData/handlers/runtimeCast/CastWithInferredTypeArgument.kt");
@@ -91,6 +96,11 @@ public class K2CodeFragmentCompletionHandlerTestGenerated extends AbstractK2Code
     @TestMetadata("CastWithInferredTypeArgumentThroughIntermediateClass.kt")
     public void testCastWithInferredTypeArgumentThroughIntermediateClass() throws Exception {
         runTest("../../completion/testData/handlers/runtimeCast/CastWithInferredTypeArgumentThroughIntermediateClass.kt");
+    }
+
+    @TestMetadata("CastWithNestedFlexibleTypeArgument.kt")
+    public void testCastWithNestedFlexibleTypeArgument() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastWithNestedFlexibleTypeArgument.kt");
     }
 
     @TestMetadata("CastWithNullableSupertypeArgument.kt")
