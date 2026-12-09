@@ -3,6 +3,7 @@ package org.jetbrains.intellij.build
 
 import com.intellij.testFramework.common.timeoutRunBlocking
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.intellij.build.dev.ClassicDevRun
 import org.jetbrains.intellij.build.dev.LayoutAsset
 import org.jetbrains.intellij.build.dev.LayoutAssetMapping
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
@@ -99,13 +100,37 @@ class NativeBinFilesCopyTest {
       listOf(copyNativeBinFileToDir(source, dir.resolve("bin").createDirectories()))
     }
 
-    val copied = copyDeclaredOsSpecificFiles(platformLayout, distributionDir, OsFamily.LINUX, JvmArchitecture.x64, context)
-    val otherPlatform = copyDeclaredOsSpecificFiles(platformLayout, distributionDir, OsFamily.MACOS, JvmArchitecture.x64, context)
+    val copied = copyDeclaredOsSpecificFiles(platformLayout, distributionDir, OsFamily.LINUX, JvmArchitecture.x64, context, classicDev = false)
+    val otherPlatform = copyDeclaredOsSpecificFiles(platformLayout, distributionDir, OsFamily.MACOS, JvmArchitecture.x64, context, classicDev = false)
 
     assertThat(copied).containsExactly(distributionDir.resolve("bin/restarter"))
     assertThat(distributionDir.resolve("bin/restarter")).hasContent("restarter bytes")
     assertThat(otherPlatform).isEmpty()
     verifyNoInteractions(context)
+  }
+
+  @Test
+  fun `the classic dev build skips the os-specific files of a spec that it does not run`(@TempDir tempDir: Path) {
+    val source = tempDir.resolve("download/lldb").also {
+      it.parent.createDirectories()
+      it.writeText("lldb bytes")
+    }
+    val context = mock(BuildContext::class.java)
+    val platformLayout = PlatformLayout()
+    val spec = testDistFileSpec("lldb").copy(classicDev = ClassicDevRun.SKIP)
+    platformLayout.withOsSpecificFiles(OsFamily.WINDOWS, JvmArchitecture.x64, spec) { dir, _ ->
+      listOf(copyNativeBinFileToDir(source, dir.resolve("bin").createDirectories()))
+    }
+    val devDir = tempDir.resolve("dev").createDirectories()
+    val productionDir = tempDir.resolve("production").createDirectories()
+
+    val devCopied = copyDeclaredOsSpecificFiles(platformLayout, devDir, OsFamily.WINDOWS, JvmArchitecture.x64, context, classicDev = true)
+    val productionCopied = copyDeclaredOsSpecificFiles(platformLayout, productionDir, OsFamily.WINDOWS, JvmArchitecture.x64, context, classicDev = false)
+
+    assertThat(devCopied).isEmpty()
+    assertThat(devDir.resolve("bin/lldb")).doesNotExist()
+    assertThat(productionCopied).containsExactly(productionDir.resolve("bin/lldb"))
+    assertThat(productionDir.resolve("bin/lldb")).hasContent("lldb bytes")
   }
 
   @Test

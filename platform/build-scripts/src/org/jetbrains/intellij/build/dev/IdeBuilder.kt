@@ -44,6 +44,7 @@ import org.jetbrains.intellij.build.impl.PLUGIN_CLASSPATH
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.collectAllPluginClasspathDirs
 import org.jetbrains.intellij.build.impl.collectCoScrambleEntries
+import org.jetbrains.intellij.build.impl.copyDeclaredOsSpecificFiles
 import org.jetbrains.intellij.build.impl.copyDistFiles
 import org.jetbrains.intellij.build.impl.createDevBuildCompilationContext
 import org.jetbrains.intellij.build.impl.createIdeaPropertyFile
@@ -632,7 +633,14 @@ private fun layOutNativeBinFiles(
   context: BuildContext,
 ): List<Path> {
   val copied = osDistributionBuilder.copyNativeBinFiles(binDir, arch) +
-               osDistributionBuilder.copyDeclaredOsSpecificFiles(runDir, arch, declaredIn, context)
+               copyDeclaredOsSpecificFiles(
+                 platformLayout = declaredIn,
+                 distributionDir = runDir,
+                 os = osDistributionBuilder.targetOs,
+                 arch = arch,
+                 context = context,
+                 classicDev = true,
+               )
   val executableMatchers = osDistributionBuilder.generateExecutableFilesMatchers(includeRuntime = false, arch = arch).keys
   for (file in copied) {
     val relativePath = runDir.relativize(file)

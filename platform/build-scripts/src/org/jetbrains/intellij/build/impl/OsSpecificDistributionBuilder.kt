@@ -126,7 +126,14 @@ interface OsSpecificDistributionBuilder {
    * an earlier copy, deletes nothing.
    */
   fun copyDeclaredOsSpecificFiles(distributionDir: Path, arch: JvmArchitecture, platformLayout: PlatformLayout, context: BuildContext): List<Path> {
-    return copyDeclaredOsSpecificFiles(platformLayout = platformLayout, distributionDir = distributionDir, os = targetOs, arch = arch, context = context)
+    return copyDeclaredOsSpecificFiles(
+      platformLayout = platformLayout,
+      distributionDir = distributionDir,
+      os = targetOs,
+      arch = arch,
+      context = context,
+      classicDev = false,
+    )
   }
 
   fun buildArtifacts(osAndArchSpecificDistPath: Path, arch: JvmArchitecture)

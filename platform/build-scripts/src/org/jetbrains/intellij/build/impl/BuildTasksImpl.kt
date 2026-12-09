@@ -1327,7 +1327,10 @@ internal fun registerPlatformDistFiles(platformLayout: PlatformLayout, context: 
 /**
  * Copies the files the platform layout declares with a [PlatformDistFilePlacement.OsSpecificFiles] placement for
  * [os] and [arch] into [distributionDir], and returns the files it wrote. The OS builders call it beside their `bin`
- * copy in production; a complete dev build calls it through [OsSpecificDistributionBuilder.copyDeclaredOsSpecificFiles].
+ * copy in production, through [OsSpecificDistributionBuilder.copyDeclaredOsSpecificFiles].
+ *
+ * A complete dev build calls it with [classicDev]. Then it skips a declaration that the classic dev build does not run,
+ * see [org.jetbrains.intellij.build.dev.LayoutAssetSpec.runsInClassicDev].
  */
 internal fun copyDeclaredOsSpecificFiles(
   platformLayout: PlatformLayout,
@@ -1335,9 +1338,13 @@ internal fun copyDeclaredOsSpecificFiles(
   os: OsFamily,
   arch: JvmArchitecture,
   context: BuildContext,
+  classicDev: Boolean,
 ): List<Path> {
   val declarations = platformLayout.distFileDeclarations[os to arch] ?: return emptyList()
   return declarations.flatMap { declaration ->
+    if (classicDev && !declaration.layoutAssetSpec.runsInClassicDev()) {
+      return@flatMap emptyList()
+    }
     (declaration.placement as? PlatformDistFilePlacement.OsSpecificFiles)?.copy?.invoke(distributionDir, context) ?: emptyList()
   }
 }
