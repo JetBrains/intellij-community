@@ -49,7 +49,6 @@ import javax.swing.JComponent
 import javax.swing.JFrame
 import javax.swing.JRootPane
 import javax.swing.SwingUtilities
-import kotlin.math.abs
 
 @ApiStatus.Internal
 class IdeFrameImpl : JFrame(), IdeFrame, UiDataProvider, DisposableWindow {
@@ -58,6 +57,8 @@ class IdeFrameImpl : JFrame(), IdeFrame, UiDataProvider, DisposableWindow {
     val activeFrame: Window?
       get() = getFrames().firstOrNull { it.isActive }
   }
+
+  private val clickActivationDetector = FrameClickActivationDetector()
 
   private val mouseActivationWatcher = object : IdeEventQueue.NonLockedEventDispatcher, Disposable {
     override fun dispatch(e: AWTEvent): Boolean {
@@ -94,12 +95,13 @@ class IdeFrameImpl : JFrame(), IdeFrame, UiDataProvider, DisposableWindow {
   // the early project frame applies the saved title decoration before the settings are loaded
   internal var nativeTitleDecided: Boolean = false
 
-  private var lastInactiveMouseXAbs: Int = 0
-  private var lastInactiveMouseYAbs: Int = 0
-  private var mouseNotPressedYetSinceLastActivation: Boolean = false
-  @ApiStatus.Internal
-  var wasJustActivatedByClick: Boolean = false
-    private set
+  /**
+   * Whether the last mouse press activated this frame.
+   * See [FrameClickActivationDetector] for the heuristic.
+   */
+  @get:ApiStatus.Internal
+  val wasJustActivatedByClick: Boolean
+    get() = clickActivationDetector.wasJustActivatedByClick
 
   private var isDisposed = false
 
@@ -358,41 +360,17 @@ class IdeFrameImpl : JFrame(), IdeFrame, UiDataProvider, DisposableWindow {
     }
   }
 
-  /**
-   * Detects whether the frame was activated by a mouse click
-   *
-   * When the frame is activated, it's impossible to tell the reason,
-   * as the JRE doesn't report it, and if the frame was activated by a mouse click,
-   * the mouse-pressed event may not even be in the queue yet.
-   *
-   * Therefore, we detect it using heuristics: we record the mouse coordinates
-   * when the frame is inactive and then compare them with the mouse coordinates
-   * when the first mouse-pressed event arrives after frame activation.
-   * If the coordinates are close enough, the click is likely to be the cause of the activation.
-   *
-   * This heuristic doesn't work in the case when the user alt-tabs into the frame
-   * and then clicks the mouse without moving it much.
-   * But it's a highly unlikely sequence of events, and we're willing to accept false positives in such cases.
-   */
   private fun detectWindowActivationByMousePressed(e: AWTEvent) {
     if (e.source != this) return
     when (e.id) {
       MouseEvent.MOUSE_MOVED -> {
         e as MouseEvent
-        if (!isActive) {
-          lastInactiveMouseXAbs = e.xOnScreen
-          lastInactiveMouseYAbs = e.yOnScreen
-        }
+        clickActivationDetector.mouseMoved(e.xOnScreen, e.yOnScreen, isActive)
       }
-      WindowEvent.WINDOW_ACTIVATED -> {
-        mouseNotPressedYetSinceLastActivation = true
-      }
+      WindowEvent.WINDOW_ACTIVATED -> clickActivationDetector.frameActivated()
       MouseEvent.MOUSE_PRESSED -> {
         e as MouseEvent
-        wasJustActivatedByClick =
-          mouseNotPressedYetSinceLastActivation &&
-          isClose(e.xOnScreen, e.yOnScreen, lastInactiveMouseXAbs, lastInactiveMouseYAbs)
-        mouseNotPressedYetSinceLastActivation = false
+        clickActivationDetector.mousePressed(e.xOnScreen, e.yOnScreen)
       }
     }
   }
@@ -413,11 +391,6 @@ class IdeFrameImpl : JFrame(), IdeFrame, UiDataProvider, DisposableWindow {
       Throwable("IdeFrameImpl.reshape(x=$x, y=$y, width=$width, height=$height)")
     }
   }
-}
-
-private fun isClose(x1: Int, y1: Int, x2: Int, y2: Int): Boolean {
-  val threshold = 3
-  return abs(x1 - x2) <= threshold && abs(y1 - y2) <= threshold
 }
 
 private class EventLogger(private val frame: IdeFrameImpl, private val log: Logger) : ComponentAdapter() {
