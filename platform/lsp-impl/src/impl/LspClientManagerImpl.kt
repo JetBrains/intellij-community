@@ -6,6 +6,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.readAndEdtWriteAction
 import com.intellij.openapi.components.serviceAsync
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.PluginDescriptor
@@ -533,9 +534,16 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
   companion object {
     fun getInstanceImpl(project: Project): LspClientManagerImpl = LspClientManager.getInstance(project) as LspClientManagerImpl
 
+    /**
+     * The manager of [project], or `null` if nothing has created it yet: then no client of the project runs.
+     * The listeners that run for each open project use it, so that a file system or document event doesn't create the manager.
+     */
+    internal fun getInstanceIfCreated(project: Project): LspClientManagerImpl? =
+      project.serviceIfCreated<LspClientManager>() as LspClientManagerImpl?
+
     internal inline fun forEachRunningClientInEachProject(file:VirtualFile?=null, action: (LspClientImpl) -> Unit) {
       ProjectManager.getInstance().openProjects.forEach { project ->
-        getInstanceImpl(project).lspClients.forEach { client ->
+        getInstanceIfCreated(project)?.lspClients?.forEach { client ->
           if (client.state == LspServerState.Running &&
               (file == null || client.isFileOpened(file) && client.isSupportedFile(file))) {
             action(client)
@@ -546,7 +554,7 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
 
     internal fun isAnyServerRunning(): Boolean =
       ProjectManager.getInstance().openProjects.any { project ->
-        getInstanceImpl(project).lspClients.any { it.state == LspServerState.Running }
+        getInstanceIfCreated(project)?.lspClients?.any { it.state == LspServerState.Running } == true
       }
   }
 }
