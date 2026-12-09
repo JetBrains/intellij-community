@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.idea.test.withImplicitPackagePrefix
 import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 
+@Deprecated("Use KotlinHighlightingMetaInfoTester with kotlinLightCodeInsightFixture in a JUnit 6 test.")
 abstract class AbstractHighlightingMetaInfoTest : KotlinMultiFileLightCodeInsightFixtureTestCase() {
     protected val HIGHLIGHTING_EXTENSION = "highlighting"
 
