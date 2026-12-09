@@ -10,6 +10,9 @@ import com.intellij.platform.eel.ReadResult
 import com.intellij.platform.eel.SafeDeferred
 import com.intellij.platform.eel.channels.EelReceiveChannel
 import com.intellij.platform.eel.channels.EelReceiveChannelException
+import com.intellij.platform.eel.fs.stat
+import com.intellij.platform.eel.getOrNull
+import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.eel.provider.withEelApi
 import com.intellij.platform.eel.spawnProcess
@@ -121,16 +124,28 @@ private fun failure(
 }
 
 private suspend fun spawn(api: EelApi, executable: String, arguments: List<String>): SpawnOutcome {
-  val path = api.exec.where(executable) ?: return SpawnOutcome.Refused(missingExecutable(api, executable, arguments))
+  val path = findStartable(api, executable) ?: return SpawnOutcome.Refused(missingExecutable(api, executable, arguments))
   return try {
     SpawnOutcome.Started(api.exec.spawnProcess(path).args(arguments).eelIt())
   }
   catch (e: ExecuteProcessException) {
-    when (api.exec.where(executable)) {
+    when (findStartable(api, executable)) {
       null -> SpawnOutcome.Refused(missingExecutable(api, executable, arguments))
       else -> SpawnOutcome.Refused(failure(engineCommandLine(executable, arguments), e.message, EngineResult.Failure.Kind.NOT_STARTED))
     }
   }
+}
+
+/**
+ * Returns the path to start, or null when the executable is absent.
+ *
+ * `where` skips a file that the OS cannot start, for example a file with no execute permission on POSIX.
+ * An absolute path to an existing file counts as found. The spawn then reports why the OS cannot start it.
+ */
+private suspend fun findStartable(api: EelApi, executable: String): String? {
+  api.exec.where(executable)?.let { return it.toString() }
+  val path = EelPath.parseOrNull(executable, api.descriptor) ?: return null
+  return if (api.fs.stat(path).resolveAndFollow().eelIt().getOrNull() != null) executable else null
 }
 
 private fun missingExecutable(api: EelApi, executable: String, arguments: List<String>): EngineResult.MissingPrerequisite =
