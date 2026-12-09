@@ -67,6 +67,8 @@
 
     <group id="NonModalWelcomeNewProjectGroup"/>
 
+    <group id="NonModalWelcomeNewInMenuPluginsGroup"/>
+
     <reference ref="SaveFileAsTemplate">
       <add-to-group group-id="FileMenu" anchor="after" relative-to-action="FileOtherSettingsGroup"/>
     </reference>

@@ -2,6 +2,7 @@
 package com.intellij.ide.welcomeScreen
 
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -49,6 +50,19 @@ object WelcomeUtils {
     }
 
     group.add(ActionManager.getInstance().getAction("NonModalWelcomeScreen.LeftTabActions.New"), Constraints.FIRST)
+  }
+
+  /**
+   * Returns the group whose actions are the New submenu of the File menu in the welcome [project].
+   * A product registers the group `NonModalWelcomeNewInMenuGroup` to get this submenu.
+   * Returns null for another project, and when the product registers no such group. Then the submenu has the platform actions.
+   */
+  @JvmStatic
+  fun getWelcomeProjectNewInMenuGroup(project: Project?): ActionGroup? {
+    if (project == null || !isWelcomeProject(project)) {
+      return null
+    }
+    return ActionManager.getInstance().getAction("NonModalWelcomeNewInMenuGroup") as? ActionGroup
   }
 
   fun getGotoWelcomeProjectAction(): AnAction? {

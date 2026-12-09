@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions;
 
+import com.intellij.ide.welcomeScreen.WelcomeUtils;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
@@ -38,6 +39,9 @@ public final class NewActionGroup extends ActionGroup implements ActionWithDeleg
   @Override
   public AnAction @NotNull [] getChildren(@Nullable AnActionEvent e) {
     boolean addG2 = e == null || ActionPlaces.isMainMenuOrActionSearch(e.getPlace());
+    ActionGroup welcomeGroup = e != null && addG2 ? WelcomeUtils.getWelcomeProjectNewInMenuGroup(e.getProject()) : null;
+    if (welcomeGroup != null) return new AnAction[]{welcomeGroup};
+
     AnAction g1 = ActionManager.getInstance().getAction(IdeActions.GROUP_WEIGHING_NEW);
     AnAction g2 = addG2 ? ActionManager.getInstance().getAction(PROJECT_OR_MODULE_GROUP_ID) : null;
 
