@@ -49,7 +49,7 @@ abstract class VcsShowToolWindowTabAction : DumbAwareAction() {
     @JvmStatic
     fun activateVcsTab(project: Project, tabName: @NonNls String, isToggle: Boolean) {
       val toolWindow = ChangesViewContentManager.getToolWindowFor(project, tabName) ?: return
-      val contentManager = ChangesViewContentManager.getInstance(project) as ChangesViewContentManager
+      val contentManager = ChangesViewContentManager.getInstance(toolWindow) as ChangesViewContentManager
 
       val isToolWindowActive = toolWindow.isActive
       val isContentSelected = contentManager.isContentSelected(tabName)

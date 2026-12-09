@@ -243,6 +243,15 @@ class ChangesViewContentManager private constructor(private val project: Project
     @JvmStatic
     fun getInstance(project: Project): ChangesViewContentI = project.service<ChangesViewContentI>()
 
+    /**
+     * The content manager that holds the content of [toolWindow].
+     *
+     * A presented tool window belongs to its frame owner, not to a frame guest that asks for it, see
+     * `MultiProjectToolWindowFactory`. This gives the manager of [ToolWindow.getProject], which is always the right one.
+     */
+    @JvmStatic
+    fun getInstance(toolWindow: ToolWindow): ChangesViewContentI = getInstance(toolWindow.project)
+
     fun getInstanceImpl(project: Project): ChangesViewContentManager? =
       getInstance(project) as? ChangesViewContentManager
 

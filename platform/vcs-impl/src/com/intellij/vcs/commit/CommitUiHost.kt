@@ -75,8 +75,9 @@ private class CommitToolWindowHost(private val project: Project) : CommitUiHost 
   }
 
   override fun show(onShown: () -> Unit) {
-    ChangesViewContentManager.getInstance(project).selectContent(LOCAL_CHANGES)
-    getVcsToolWindow()?.activate(onShown, false)
+    val toolWindow = getVcsToolWindow() ?: return
+    ChangesViewContentManager.getInstance(toolWindow).selectContent(LOCAL_CHANGES)
+    toolWindow.activate(onShown, false)
   }
 
   override fun hide(isOnCommit: Boolean) {
@@ -124,7 +125,7 @@ object VcsToolWindowTabs {
     ToolWindowManager.getInstance(project).invokeLater {
       val toolWindow = getToolWindowFor(project, tabName) ?: return@invokeLater
       toolWindow.activate({
-                            val contentManager = ChangesViewContentManager.getInstance(project) as ChangesViewContentManager
+                            val contentManager = ChangesViewContentManager.getInstance(toolWindow) as ChangesViewContentManager
                             val content = contentManager.findContent(tabName) ?: return@activate
 
                             contentManager.setSelectedContent(content, true)

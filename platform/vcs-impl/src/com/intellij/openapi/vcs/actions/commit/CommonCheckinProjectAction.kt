@@ -14,6 +14,7 @@ import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.changes.ChangesViewWorkflowManager
 import com.intellij.openapi.vcs.changes.ui.ChangesViewContentManager
 import com.intellij.openapi.vcs.changes.ui.ChangesViewContentManager.Companion.LOCAL_CHANGES
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.vcs.commit.CommitMode
 import com.intellij.vcs.commit.getProjectCommitMode
 import com.intellij.vcsUtil.VcsUtil.getFilePath
@@ -92,7 +93,7 @@ class ToggleChangesViewCommitUiAction : DumbAwareToggleAction() {
   }
 
   override fun setSelected(e: AnActionEvent, state: Boolean) {
-    val workflowHandler = ChangesViewWorkflowManager.getInstance(e.project!!).commitWorkflowHandler
+    val workflowHandler = ChangesViewWorkflowManager.getInstance(IdeFrameGuests.frameOwnerOf(e.project!!)).commitWorkflowHandler
     if (workflowHandler != null && workflowHandler.isActive) {
       workflowHandler.deactivate(false)
     }
@@ -103,7 +104,9 @@ class ToggleChangesViewCommitUiAction : DumbAwareToggleAction() {
 }
 
 private fun performCheckinProjectAction(e: AnActionEvent) {
-  val project = e.project!!
+  // The Commit tool window belongs to the frame owner, see `MultiProjectToolWindowFactory`. A frame guest must commit
+  // through the owner, or it builds a commit state that the shown tool window never reads.
+  val project = IdeFrameGuests.frameOwnerOf(e.project!!)
   val roots = getAllCommittableRoots(project)
 
   val initialChangelist = CheckinActionUtil.getInitiallySelectedChangeList(project, e)

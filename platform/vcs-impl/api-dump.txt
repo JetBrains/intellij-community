@@ -1971,6 +1971,7 @@ f:com.intellij.openapi.vcs.changes.ui.ChangesViewContentManager
 - findContents(java.util.function.Predicate):java.util.List
 - getActiveComponent(java.lang.Class):java.lang.Object
 - sf:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.vcs.changes.ui.ChangesViewContentI
+- sf:getInstance(com.intellij.openapi.wm.ToolWindow):com.intellij.openapi.vcs.changes.ui.ChangesViewContentI
 - sf:getToolWindowFor(com.intellij.openapi.project.Project,java.lang.String):com.intellij.openapi.wm.ToolWindow
 - sf:getToolWindowIdFor(com.intellij.openapi.project.Project,java.lang.String):java.lang.String
 - f:isContentSelected(java.lang.String):Z
@@ -1983,6 +1984,7 @@ f:com.intellij.openapi.vcs.changes.ui.ChangesViewContentManager
 - sf:shouldHaveSplitterDiffPreview(com.intellij.openapi.project.Project,Z):Z
 f:com.intellij.openapi.vcs.changes.ui.ChangesViewContentManager$Companion
 - f:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.vcs.changes.ui.ChangesViewContentI
+- f:getInstance(com.intellij.openapi.wm.ToolWindow):com.intellij.openapi.vcs.changes.ui.ChangesViewContentI
 - f:getInstanceImpl(com.intellij.openapi.project.Project):com.intellij.openapi.vcs.changes.ui.ChangesViewContentManager
 - f:getToolWindowFor(com.intellij.openapi.project.Project,java.lang.String):com.intellij.openapi.wm.ToolWindow
 - f:getToolWindowIdFor(com.intellij.openapi.project.Project,java.lang.String):java.lang.String
