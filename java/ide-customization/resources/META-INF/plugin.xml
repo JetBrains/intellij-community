@@ -55,5 +55,12 @@
       <separator/>
       <reference ref="Idea.WelcomeScreen.NewFileGroup"/>
     </group>
+    <group id="NonModalWelcomeNewInMenuGroup" searchable="false">
+      <reference ref="NewProjectOrModuleGroup"/>
+      <separator/>
+      <reference ref="Idea.WelcomeScreen.NewFileGroup"/>
+      <separator/>
+      <reference ref="NonModalWelcomeNewInMenuPluginsGroup"/>
+    </group>
   </actions>
 </idea-plugin>
