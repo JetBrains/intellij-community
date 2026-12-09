@@ -1958,6 +1958,59 @@ abstract class HighLevelQuickFixTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/quickfix/addInlineToValueClass")
+    class AddInlineToValueClass : AbstractHighLevelQuickFixTest() {
+        @Test
+        @TestMetadata("backticks.kt")
+        fun testBackticks() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/backticks.kt")
+        }
+
+        @Test
+        @TestMetadata("explicitInline.kt")
+        fun testExplicitInline() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/explicitInline.kt")
+        }
+
+        @Test
+        @TestMetadata("fixAll.kt")
+        fun testFixAll() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/fixAll.kt")
+        }
+
+        @Test
+        @TestMetadata("fullValueClasses.kt")
+        fun testFullValueClasses() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/fullValueClasses.kt")
+        }
+
+        @Test
+        @TestMetadata("jvmInline.kt")
+        fun testJvmInline() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/jvmInline.kt")
+        }
+
+        @Test
+        @TestMetadata("keptModifiersAndAnnotations.kt")
+        fun testKeptModifiersAndAnnotations() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/keptModifiersAndAnnotations.kt")
+        }
+
+        @Test
+        @TestMetadata("multiField.kt")
+        fun testMultiField() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/multiField.kt")
+        }
+
+        @Test
+        @TestMetadata("simple.kt")
+        fun testSimple() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/simple.kt")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/addIsToWhenCondition")
     class AddIsToWhenCondition : AbstractHighLevelQuickFixTest() {
         @Test

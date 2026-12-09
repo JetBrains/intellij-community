@@ -41,6 +41,7 @@ internal fun MutableTWorkspace.generateK2FixTests() {
             model("$idea/quickfix/addInitializer", pattern = pattern)
             model("$idea/quickfix/addInline", pattern = pattern)
             model("$idea/quickfix/addInlineToReifiedFunctionFix", pattern = pattern)
+            model("$idea/quickfix/addInlineToValueClass", pattern = pattern)
             model("$idea/quickfix/addIsToWhenCondition", pattern = pattern)
             model("$idea/quickfix/addJvmInline", pattern = pattern)
             model("$idea/quickfix/addJvmStaticAnnotation", pattern = pattern)

@@ -165,6 +165,8 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
         registerFactory(RemoveReturnLabelFixFactory.removeReturnLabelFixFactory)
         registerFactory(RemoveRedundantReturnFixFactory.removeRedundantReturnFixFactory)
         registerFactory(AddJvmInlineAnnotationFixFactory.addJvmInlineAnnotationFixFactory)
+        registerFactory(AddInlineModifierToValueClassFixFactories.inlineValueClassWithoutExplicitInlineErrorFactory)
+        registerFactory(AddInlineModifierToValueClassFixFactories.inlineValueClassWithoutExplicitInlineWarningFactory)
         registerFactory(RemoveNoConstructorFixFactory.removeNoConstructorFixFactory)
         registerFactory(ArgumentTypeMismatchFactory.addArrayOfTypeFixFactory)
         registerFactory(ArgumentTypeMismatchFactory.wrapWithArrayLiteralFixFactory)
