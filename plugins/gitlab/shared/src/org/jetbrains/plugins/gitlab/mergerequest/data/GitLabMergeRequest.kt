@@ -238,7 +238,7 @@ internal class LoadedGitLabMergeRequest(
     }
 
     cs.launch {
-      details.flatMapLatest { currentDetails ->
+      details.distinctUntilChangedBy(SyncCheckFields::of).flatMapLatest { currentDetails ->
         localRepository.isInSync(currentDetails)
       }.distinctUntilChanged().filterNotNull().collectLatest {
         if (!it) {
@@ -465,5 +465,20 @@ internal class LoadedGitLabMergeRequest(
 
   companion object {
     private val REQUEST_ATTEMPTS_LIMIT_NUMBER = GitLabRegistry.getRequestPollingAttempts()
+  }
+
+  /**
+   * The fields of the details that [GitLabLocalRepository.isInSync] reads.
+   * A reload of the details with the same fields does not start the check again.
+   */
+  private data class SyncCheckFields(
+    val sourceProject: GitLabMergeRequestFullDetails.ProjectDetails?,
+    val sourceBranch: String,
+    val headSha: String?,
+  ) {
+    companion object {
+      fun of(details: GitLabMergeRequestFullDetails): SyncCheckFields =
+        SyncCheckFields(details.sourceProject, details.sourceBranch, details.diffRefs?.headSha)
+    }
   }
 }

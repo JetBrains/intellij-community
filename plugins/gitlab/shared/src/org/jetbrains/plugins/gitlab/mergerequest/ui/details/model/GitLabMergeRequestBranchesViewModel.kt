@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -56,9 +57,10 @@ internal class GitLabMergeRequestBranchesViewModel(
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  override val isCheckedOut: StateFlow<Boolean> = mergeRequest.details.flatMapLatest { details ->
-    localRepository.isCheckedOut(details)
-  }.stateIn(cs, SharingStarted.Eagerly, false)
+  override val isCheckedOut: StateFlow<Boolean> = mergeRequest.details
+    .distinctUntilChangedBy(CheckoutCheckFields::of)
+    .flatMapLatest { details -> localRepository.isCheckedOut(details) }
+    .stateIn(cs, SharingStarted.Eagerly, false)
 
   private val _showBranchesRequests = MutableSharedFlow<CodeReviewBranches>()
   override val showBranchesRequests: SharedFlow<CodeReviewBranches> = _showBranchesRequests
@@ -103,6 +105,24 @@ internal class GitLabMergeRequestBranchesViewModel(
         details.targetBranch,
         details.sourceProject != null
       ))
+    }
+  }
+
+  /**
+   * The fields of the details that [GitLabLocalRepository.isCheckedOut] reads.
+   * A reload of the details with the same fields does not start the check again.
+   * With no source project, the check compares the head with the special ref of the merge request.
+   * A fetch can move that ref with no repository event, so then each change of the details starts the check again.
+   */
+  private data class CheckoutCheckFields(
+    val iid: String,
+    val sourceProject: GitLabMergeRequestFullDetails.ProjectDetails?,
+    val sourceBranch: String,
+    val specialRefDetails: GitLabMergeRequestFullDetails?,
+  ) {
+    companion object {
+      fun of(details: GitLabMergeRequestFullDetails): CheckoutCheckFields =
+        CheckoutCheckFields(details.iid, details.sourceProject, details.sourceBranch, details.takeIf { it.sourceProject == null })
     }
   }
 }

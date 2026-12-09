@@ -45,6 +45,7 @@ interface GitLabLocalRepository {
   /**
    * Whether the local branch of the merge request has the head that the server knows, re-emitted when the repository changes.
    * The flow emits `null` when this is unknown.
+   * It reads the source project, the source branch and the head SHA of [details].
    * It reads the branches of the repository and their hashes. It runs no git command.
    */
   fun isInSync(details: GitLabMergeRequestFullDetails): Flow<Boolean?>
@@ -76,7 +77,7 @@ interface GitLabLocalRepository {
 
   /**
    * Whether the current branch tracks the source branch of the merge request, re-emitted when the repository changes.
-   * It reads the branches of the repository.
+   * It reads the IID, the source project and the source branch of [details], and the branches of the repository.
    * For a merge request with no source project, it compares the head with the special ref of the merge request.
    * This check runs a git command.
    */
