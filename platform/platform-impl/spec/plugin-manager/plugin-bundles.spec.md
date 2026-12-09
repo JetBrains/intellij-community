@@ -103,7 +103,8 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 ### Discovery
 
 - Select the latest compatible version of each bundle ID in one repository. Compare versions as the plugin reader does.
-- Report invalid bundle records with their record number. Continue reading the other records. Each plugin ID can appear once across the two entry lists.
+- Log the configured repository URL with its query. Include each invalid record number and reason. Continue reading the other records.
+- Each plugin ID can appear once across the two entry lists.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt (
     `selects the latest compatible version for each bundle ID`;
     `reports invalid bundle records and continues reading`

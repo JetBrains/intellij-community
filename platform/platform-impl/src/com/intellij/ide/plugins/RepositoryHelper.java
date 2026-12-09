@@ -145,7 +145,12 @@ public final class RepositoryHelper {
       var targetBuild = build != null ? build : PluginManagerCore.getBuildNumber();
       var plugins = process(content.getPlugins(), targetBuild, repositoryUrl);
       var bundles = PluginBundleRepository.processRecords(content.getBundleRecords(), repositoryUrl, targetBuild);
-      return new CustomRepositoryContent(plugins, bundles.getBundles(), bundles.getErrors());
+      var bundleErrors = bundles.getErrors();
+      if (!bundleErrors.isEmpty()) {
+        LOG.warn("Invalid bundle records in repository '" + repositoryUrl + "'\n" +
+                 String.join("\n", bundleErrors));
+      }
+      return new CustomRepositoryContent(plugins, bundles.getBundles(), bundleErrors);
     });
   }
 

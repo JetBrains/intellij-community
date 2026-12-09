@@ -4,6 +4,7 @@ package com.intellij.ide.plugins
 import com.intellij.ide.plugins.newui.PluginNodeModelBuilderFactory
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.util.BuildNumber
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.junit5.TestApplication
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
@@ -84,8 +85,9 @@ internal class PluginBundleRepositoryTest {
   }
 
   @Test
+  @Suppress("HttpUrlsUsage")
   fun `reports invalid bundle records and continues reading`() {
-    val url = writeRepository(
+    val xml = repositoryXml(
       bundleRecord("2.0", entries = """<included-plugin/><recommended-plugin id="example.go"/>"""),
       bundleRecord("3.0", entries = """<included-plugin id="example.go"/><recommended-plugin id="example.go"/>"""),
       bundleRecord("4.0", downloadUrl = "ftp://example.com/go.json"),
@@ -94,9 +96,30 @@ internal class PluginBundleRepositoryTest {
       bundleRecord("7.0", bundleId = "team/go"),
       bundleRecord("8.0", bundleId = ""),
       bundleRecord("1.0"),
-    )
+    ).toByteArray()
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/repo.xml") { exchange ->
+      exchange.sendResponseHeaders(200, xml.size.toLong())
+      exchange.responseBody.use { it.write(xml) }
+    }
+    val url = "http://127.0.0.1:${server.address.port}/repo.xml?channel=eap"
 
-    val result = loadRepository(url)
+    val warnings = mutableListOf<String>()
+    server.start()
+    val result = try {
+      LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
+        override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+          if (category == "#${RepositoryHelper::class.java.name}" && message.startsWith("Invalid bundle records")) {
+            warnings.add(message)
+            return false
+          }
+          return true
+        }
+      }).use { loadRepository(url) }
+    }
+    finally {
+      server.stop(0)
+    }
     assertThat(result.bundles.map { it.version }).containsExactly("1.0")
     assertThat(result.bundleErrors).hasSize(7)
     assertThat(result.bundleErrors[0]).contains("record 1", "included-plugin[0]")
@@ -106,6 +129,7 @@ internal class PluginBundleRepositoryTest {
     assertThat(result.bundleErrors[4]).contains("record 5", "download-url")
     assertThat(result.bundleErrors[5]).contains("record 6", "Bundle id")
     assertThat(result.bundleErrors[6]).contains("record 7", "attribute 'id'")
+    assertThat(warnings).containsExactly("Invalid bundle records in repository '$url'\n${result.bundleErrors.joinToString("\n")}")
   }
 
   @Test
