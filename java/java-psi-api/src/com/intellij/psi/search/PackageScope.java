@@ -16,14 +16,18 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiPackage;
 import com.intellij.util.Query;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
-public class PackageScope extends GlobalSearchScope {
+public class PackageScope extends GlobalSearchScope implements RootBoundSearchScope {
   private final Set<VirtualFile> myDirs;
   /**
    * The URL of each directory of {@link #myDirs}. An environment can represent one file by more than one
@@ -137,6 +141,19 @@ public class PackageScope extends GlobalSearchScope {
     }
     if (myFiles.contains(file)) return true;
     return !myFileUrls.isEmpty() && myFileUrls.contains(file.getUrl());
+  }
+
+  /**
+   * Returns the directories and the single files of the package.
+   * Returns {@code null} when a file outside them can be in the scope: a package prefix of a source root can put any file into a subpackage.
+   */
+  @ApiStatus.Internal
+  @Override
+  public @Nullable Collection<@NotNull VirtualFile> getBoundRoots() {
+    if (myPartOfPackagePrefix && myIncludeSubpackages) return null;
+    List<VirtualFile> roots = new ArrayList<>(myDirs);
+    roots.addAll(myFiles);
+    return roots;
   }
 
   @Override

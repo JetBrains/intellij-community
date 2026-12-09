@@ -6,6 +6,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -51,6 +52,15 @@ public final class GlobalSearchScopeUtil {
         .flatMap(s -> flattenUnionScope(s).stream()).collect(Collectors.toList());
     }
     return Collections.singletonList(scope);
+  }
+
+  /**
+   * Returns the scope that a file type restriction narrows, or {@code scope} itself when it is no such restriction.
+   * Each file of {@code scope} is in the result.
+   */
+  @ApiStatus.Internal
+  public static @NotNull GlobalSearchScope withoutFileTypeRestriction(@NotNull GlobalSearchScope scope) {
+    return scope instanceof FileTypeRestrictionScope ? ((FileTypeRestrictionScope)scope).getDelegate() : scope;
   }
 
   /**
