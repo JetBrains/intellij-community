@@ -29,6 +29,10 @@
                  restartRequired="false"
                  description="Python tool windows are available at startup"/>
   </extensions>
+  <applicationListeners>
+    <listener class="com.intellij.python.community.common.PythonTechnologyListener"
+              topic="com.intellij.openapi.extensions.TechnologyFilterListener"/>
+  </applicationListeners>
   <actions>
     <group id="Python.NewInterpreter.Extra" popup="false"/>
   </actions>
