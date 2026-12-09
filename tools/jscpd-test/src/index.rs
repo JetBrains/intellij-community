@@ -77,10 +77,6 @@ impl Measures {
 }
 
 /// The CPU time and the largest resident set of the child processes that ended.
-#[cfg_attr(
-    not(unix),
-    expect(dead_code, reason = "only `getrusage` of a Unix host gives the usage of the child processes")
-)]
 struct ChildUsage {
     cpu_ms: u64,
     max_rss_mb: u64,
