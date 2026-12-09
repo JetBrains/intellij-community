@@ -29,6 +29,7 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalCommandStartedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCompletionFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalInitialStateEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptStartedEvent
@@ -324,10 +325,8 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `a shell session starts without a current directory`(): Unit = runSessionTest { _, connector, collector ->
-    // The title change makes both emulators report the state.
-    connector.feed("${ESC}]0;My Title${BEL}")
-    val event = collector.awaitEvent<TerminalStateChangedEvent> { it.state.windowTitle == "My Title" }
+  fun `a shell session starts without a current directory`(): Unit = runSessionTest { _, _, collector ->
+    val event = collector.awaitEvent<TerminalStateChangedEvent>()
     assertThat(event.state.currentDirectory)
       .describedAs("a shell can start in another directory than the requested one")
       .isNull()
@@ -335,10 +334,27 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
 
   @Test
   fun `a non-shell session reports the directory where the process started`(): Unit =
-    runSessionTest(processType = TerminalProcessType.NON_SHELL) { _, connector, collector ->
-      connector.feed("${ESC}]0;My Title${BEL}")
-      val event = collector.awaitEvent<TerminalStateChangedEvent> { it.state.windowTitle == "My Title" }
+    runSessionTest(processType = TerminalProcessType.NON_SHELL) { _, _, collector ->
+      val event = collector.awaitEvent<TerminalStateChangedEvent>()
       assertThat(event.state.currentDirectory)
+        .describedAs("the loopback process starts in the user home directory")
+        .isEqualTo(System.getProperty("user.home"))
+    }
+
+  @Test
+  fun `a state-aware non-shell session reports the directory where the process started`(): Unit =
+    runSessionTest(isLowLevelSession = false, processType = TerminalProcessType.NON_SHELL) { _, _, collector ->
+      val directory = collector.awaitEvent<TerminalOutputEvent> {
+        (it is TerminalInitialStateEvent && it.sessionState.currentDirectory != null) ||
+        (it is TerminalStateChangedEvent && it.state.currentDirectory != null)
+      }.let { event ->
+        when (event) {
+          is TerminalInitialStateEvent -> event.sessionState.currentDirectory
+          is TerminalStateChangedEvent -> event.state.currentDirectory
+          else -> null
+        }
+      }
+      assertThat(directory)
         .describedAs("the loopback process starts in the user home directory")
         .isEqualTo(System.getProperty("user.home"))
     }

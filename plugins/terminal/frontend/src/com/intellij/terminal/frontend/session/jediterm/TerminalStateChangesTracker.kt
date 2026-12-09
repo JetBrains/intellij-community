@@ -7,12 +7,13 @@ import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 
 /**
  * Tracks [TerminalState] changes and provides updates only when the state has actually changed since the last request.
+ * The first [getStateUpdate] call emits [initialState], so a subscriber receives the initial state before any mode changes.
  *
  * Thread safety: all access must be under [com.jediterm.terminal.model.TerminalTextBuffer] lock.
  */
 internal class TerminalStateChangesTracker(initialState: TerminalState) {
   private var currentState: TerminalState = initialState
-  private var lastSentState: TerminalState = initialState
+  private var lastSentState: TerminalState? = null
 
   /** Update state lazily. The change will be picked up by the next [getStateUpdate] call. */
   inline fun updateState(updater: (TerminalState) -> TerminalState) {
