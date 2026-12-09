@@ -47,7 +47,8 @@ class PyMockPatchTargetReferenceSet(
     return buildList {
       for ((index, segment) in segments.withIndex()) {
         val range = TextRange(currentOffset, currentOffset + segment.length)
-        add(PyMockSegmentReference(element, range, segments, index, createAllowed))
+        // `create=True` and `raising=False` cover only the last attribute: the path to its owner must exist
+        add(PyMockSegmentReference(element, range, segments, index, createAllowed && index == segments.lastIndex))
         currentOffset += segment.length + 1  // +1 for the '.' separator
       }
     }.toTypedArray()

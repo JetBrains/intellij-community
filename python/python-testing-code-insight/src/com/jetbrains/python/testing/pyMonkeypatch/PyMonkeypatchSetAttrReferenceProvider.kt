@@ -6,9 +6,13 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiReferenceProvider
 import com.intellij.util.ProcessingContext
 import com.jetbrains.python.psi.PyArgumentList
+import com.jetbrains.python.psi.PyBoolLiteralExpression
 import com.jetbrains.python.psi.PyCallExpression
+import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyKeywordArgument
+import com.jetbrains.python.psi.PyQualifiedExpression
 import com.jetbrains.python.psi.PyStringLiteralExpression
+import com.jetbrains.python.psi.impl.PyPsiUtils
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.testing.pyMock.PyMockPatchTargetReferenceSet
 import com.jetbrains.python.testing.pyMock.PyPatchedAttributeReference
@@ -38,21 +42,32 @@ internal class PyMonkeypatchSetAttrReferenceProvider : PsiReferenceProvider() {
     val callExpr = findMonkeypatchAttrCall(str) ?: return emptyArray()
     val args = callExpr.argumentList?.arguments ?: return emptyArray()
     val positionalArgs = args.filter { it !is PyKeywordArgument }
+    val createAllowed = isRaisingFalse(callExpr, isDottedForm = positionalArgs.firstOrNull() is PyStringLiteralExpression)
 
     // Form 1: monkeypatch.setattr("dotted.path", value) — string is the first positional arg
     if (positionalArgs.firstOrNull() == str) {
-      return PyMockPatchTargetReferenceSet(str, false).createReferences()
+      return PyMockPatchTargetReferenceSet(str, createAllowed).createReferences()
     }
 
     // Form 2: monkeypatch.setattr(obj, "attr", value) — string is the second positional arg
     // Only applies when the first arg is NOT a string (otherwise it's the dotted-path form)
     val target = positionalArgs.firstOrNull()
     if (positionalArgs.getOrNull(1) == str && target != null && target !is PyStringLiteralExpression) {
-      return arrayOf(PyPatchedAttributeReference(str, target, createAllowed = false))
+      return arrayOf(PyPatchedAttributeReference(str, target, createAllowed))
     }
 
     return emptyArray()
   }
+}
+
+/** With `raising=False`, `setattr` creates a missing attribute and `delattr` skips it, so a missing one is no error. */
+private fun isRaisingFalse(callExpr: PyCallExpression, isDottedForm: Boolean): Boolean {
+  val isSetAttr = (callExpr.callee as? PyQualifiedExpression)?.referencedName == "setattr"
+  // `setattr(target, name, value, raising)` and `delattr(target, name, raising)`; the dotted form has no `name`
+  val raisingIndex = (if (isSetAttr) 3 else 2) - (if (isDottedForm) 1 else 0)
+  val raising = callExpr.getArgument(raisingIndex, "raising", PyExpression::class.java)
+  val raisingValue = PyPsiUtils.flattenParens(raising) as? PyBoolLiteralExpression
+  return raisingValue?.value == false
 }
 
 /**
