@@ -57,6 +57,7 @@ import com.intellij.openapi.fileEditor.history.PROVIDER_ELEMENT
 import com.intellij.openapi.fileEditor.history.SELECTED_ATTRIBUTE_VALUE
 import com.intellij.openapi.fileEditor.history.STATE_ELEMENT
 import com.intellij.openapi.fileEditor.impl.skeleton.EditorSkeletonNew
+import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonFadeIn
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.TextEditorImpl
 import com.intellij.openapi.project.DumbService
@@ -984,6 +985,15 @@ open class EditorComposite internal constructor(
   open val component: JComponent
     get() = compositePanel
 
+  /**
+   * Makes the editor skeleton of the composite continue [fadeIn] of the startup skeleton, see [EditorsSplitters.startupSkeletonFadeIn].
+   * Call it before the composite shows.
+   */
+  @RequiresEdt
+  internal fun continueSkeletonFadeIn(fadeIn: EditorSkeletonFadeIn) {
+    compositePanel.continueSkeletonFadeIn(fadeIn)
+  }
+
   open val focusComponent: JComponent?
     /**
      * @return component which represents the component that is supposed to be focusable
@@ -1197,6 +1207,8 @@ internal class EditorCompositePanel(@JvmField val composite: EditorComposite) : 
 
   private val skeletonScope = composite.coroutineScope.childScope("Editor Skeleton")
 
+  private var skeleton: EditorSkeletonNew? = null
+
   init {
     installSkeleton()
     addFocusListener(object : FocusAdapter() {
@@ -1244,9 +1256,19 @@ internal class EditorCompositePanel(@JvmField val composite: EditorComposite) : 
   }
 
   private fun addSkeleton(fadeInMs: Long) {
-    val skeleton = EditorSkeletonNew(skeletonScope, composite.project, fadeInMs)
+    val skeleton = EditorSkeletonNew(skeletonScope, composite.project, EditorSkeletonFadeIn(fadeInMs))
+    this.skeleton = skeleton
     add(skeleton, BorderLayout.CENTER)
     skeleton.start()
+  }
+
+  /**
+   * Makes the skeleton of the panel continue [fadeIn] of the skeleton that the panel replaces.
+   * Call it before the panel shows. A panel without a skeleton ignores the call.
+   */
+  @RequiresEdt
+  fun continueSkeletonFadeIn(fadeIn: EditorSkeletonFadeIn) {
+    skeleton?.continueFadeIn(fadeIn)
   }
 
   override fun updateUI() {
@@ -1258,6 +1280,7 @@ internal class EditorCompositePanel(@JvmField val composite: EditorComposite) : 
 
   fun setComponent(newComponent: JComponent, focusComponent: () -> JComponent?) {
     skeletonScope.cancel()
+    skeleton = null
     removeAll()
 
     val scrollPanes = UIUtil.uiTraverser(newComponent)

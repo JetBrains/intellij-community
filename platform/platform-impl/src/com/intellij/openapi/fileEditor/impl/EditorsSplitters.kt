@@ -48,6 +48,7 @@ import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.StartupContent
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonFadeIn
 import com.intellij.openapi.fileEditor.impl.text.FileEditorDropHandler
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
@@ -259,6 +260,12 @@ open class EditorsSplitters internal constructor(
   private val state = AtomicReference<EditorSplitterState?>()
 
   private var emptyStatePresentationReady: Boolean = true
+
+  /**
+   * The skeleton of the saved layout until the startup restore ends, see [showStartupSkeleton]. Only the EDT writes it.
+   */
+  @Volatile
+  private var startupSkeleton: EditorsSplittersStartupSkeleton? = null
 
   // the first paint after the startup restore is reported to the startup timeline
   private var reportStartupPaint = false
@@ -478,6 +485,7 @@ open class EditorsSplitters internal constructor(
    */
   @RequiresEdt
   internal fun finishStartupEditorRestore() {
+    disposeStartupSkeleton()
     emptyStatePresentationReady = true
     if (!coroutineScope.isActive) {
       return
@@ -806,7 +814,16 @@ open class EditorsSplitters internal constructor(
     writeExternal(element = element, delayedStates = emptyMap())
   }
 
+  /**
+   * Adds the state of the editor windows to [element].
+   * While the startup skeleton shows, it adds the saved state that the skeleton shows.
+   */
   internal fun writeExternal(element: Element, delayedStates: Map<EditorComposite, FileEntry>) {
+    val skeleton = startupSkeleton
+    if (skeleton != null) {
+      skeleton.writeSavedState(element)
+      return
+    }
     val component = editorRootComponent() ?: return
     try {
       element.addContent(writePanel(component, delayedStates))
@@ -870,6 +887,48 @@ open class EditorsSplitters internal constructor(
     createEditors(state)
   }
 
+  /**
+   * Shows the startup skeleton of [state] until the startup restore of [state] ends, see [EditorsSplittersStartupSkeleton].
+   * [savedState] is the element that [state] was read from.
+   * The frame calls it when it puts this area into the frame, before the project is ready for the restore.
+   * Nothing happens when the area shows a component already, or when [state] has no editor to restore.
+   */
+  @RequiresEdt
+  internal fun showStartupSkeleton(state: EditorSplitterState, savedState: Element) {
+    if (startupSkeleton != null || editorRootComponent() != null || !shouldDelayEmptyStatePresentation(state) ||
+        !EditorSkeletonPolicy.shouldShowStartupSkeleton(manager.project)) {
+      return
+    }
+    val skeleton = EditorsSplittersStartupSkeleton.create(
+      state = state,
+      savedState = savedState,
+      project = manager.project,
+      parentScope = coroutineScope,
+    )
+    startupSkeleton = skeleton
+    val root = skeleton.root.component
+    // the same constraint and background as the editor root that the restore adds, see `createEditors`
+    add(root, EDITOR_ROOT_COMPONENT_CONSTRAINT)
+    InternalUICustomization.getInstance()?.installEditorBackground(root)
+    revalidate()
+    repaint()
+    skeleton.start()
+  }
+
+  /**
+   * The fade-in of the startup skeleton while it shows, or `null`.
+   * The selected composite of each restored window continues it, so the window replaces a leaf of the skeleton without a jump.
+   */
+  internal val startupSkeletonFadeIn: EditorSkeletonFadeIn?
+    get() = startupSkeleton?.fadeIn
+
+  @RequiresEdt
+  private fun disposeStartupSkeleton() {
+    val skeleton = startupSkeleton ?: return
+    skeleton.dispose()
+    startupSkeleton = null
+  }
+
   /** Hides the empty state before [createEditors] restores [state], in the EDT event that already runs. */
   @RequiresEdt
   internal fun markStartupEditorRestorePending(state: EditorSplitterState) {
@@ -897,6 +956,7 @@ open class EditorsSplitters internal constructor(
       UiBuilder(splitters = this, isLazyComposite = System.getProperty("idea.delayed.editor.composite", "true").toBoolean())
         .process(
           state = state,
+          skeleton = startupSkeleton?.root,
           requestFocus = true,
           addChild = {
             addEditorComponent(it)
@@ -1580,6 +1640,7 @@ private fun writePanel(component: Component, delayedStates: Map<EditorComposite,
       ClientProperty.get(window.tabbedPane.component, JBTabsImpl.SIDE_TABS_SIZE_LIMIT_KEY)?.let { limit ->
         result.setAttribute(JBTabsImpl.SIDE_TABS_SIZE_LIMIT_KEY.toString(), limit.toString())
       }
+      measureCompositeInsets(window)?.let { result.setAttribute(COMPOSITE_INSETS_ATTRIBUTE, it) }
       writeWindow(result = result, window = window, delayedStates = delayedStates)
       result
     }
@@ -1630,6 +1691,12 @@ internal class EditorSplitterStateLeaf(element: Element, storedIdeFingerprint: I
 
   @JvmField
   val tabSizeLimit: Int = element.getAttributeValue(JBTabsImpl.SIDE_TABS_SIZE_LIMIT_KEY.toString())?.toIntOrNull() ?: -1
+
+  /**
+   * The unscaled insets of the selected composite in the window, see [COMPOSITE_INSETS_ATTRIBUTE], or `null`.
+   */
+  @JvmField
+  val compositeInsets: FloatArray? = parseCompositeInsets(element.getAttributeValue(COMPOSITE_INSETS_ATTRIBUTE))
 }
 
 @Internal
@@ -1676,7 +1743,16 @@ class EditorSplitterState(element: Element) {
 }
 
 private class UiBuilder(private val splitters: EditorsSplitters, private val isLazyComposite: Boolean) {
-  suspend fun process(state: EditorSplitterState, requestFocus: Boolean, addChild: (child: JComponent) -> Unit) {
+  /**
+   * Builds the editor windows of [state]. [skeleton] is the node of the startup skeleton for [state], or `null`.
+   * A split takes the splitter of its node, so the restore replaces only the leaves of the skeleton.
+   */
+  suspend fun process(
+    state: EditorSplitterState,
+    skeleton: EditorsSplittersStartupSkeleton.Node? = null,
+    requestFocus: Boolean,
+    addChild: (child: JComponent) -> Unit,
+  ) {
     val splitState = state.splitters
     if (splitState == null) {
       val leaf = state.leaf
@@ -1707,20 +1783,28 @@ private class UiBuilder(private val splitters: EditorsSplitters, private val isL
       )
     }
     else {
-      val splitter = withContext(Dispatchers.EDT) {
-        val splitter = createSplitter(
-          isVertical = splitState.isVertical,
-          proportion = splitState.proportion,
-          minProp = 0.1f,
-          maxProp = 0.9f,
-        )
-        splitter.putClientProperty(EditorsSplitters.SPLITTER_KEY, true)
-        addChild(splitter)
-        splitter
+      val skeletonSplit = when (skeleton) {
+        is EditorsSplittersStartupSkeleton.Split -> skeleton.takeIf { it.state === state }
+        is EditorsSplittersStartupSkeleton.Leaf, null -> null
+      }
+      val (splitter, takenSplit) = withContext(Dispatchers.EDT) {
+        // the splitter of the skeleton is still in place unless the area was cleared before the restore
+        val takenSplit = skeletonSplit?.takeIf { it.splitter.parent != null }
+        if (takenSplit != null) {
+          takenSplit.splitter to takenSplit
+        } else {
+          val splitter = createEditorsSplitter(splitState)
+          addChild(splitter)
+          splitter to null
+        }
       }
 
-      process(state = splitState.firstSplitter, requestFocus = requestFocus) { splitter.firstComponent = it }
-      process(state = splitState.secondSplitter, requestFocus = requestFocus) { splitter.secondComponent = it }
+      process(state = splitState.firstSplitter, skeleton = takenSplit?.first, requestFocus = requestFocus) {
+        splitter.firstComponent = it
+      }
+      process(state = splitState.secondSplitter, skeleton = takenSplit?.second, requestFocus = requestFocus) {
+        splitter.secondComponent = it
+      }
     }
   }
 
@@ -2245,6 +2329,15 @@ private fun getSplittersToActivate(activeWindow: Window, project: Project?): Edi
     }
   }
   return getSplittersForProject(activeWindow, project)
+}
+
+/**
+ * Creates the splitter of the saved [split] as the restore creates it, see `UiBuilder`.
+ */
+internal fun createEditorsSplitter(split: EditorSplitterStateSplitter): Splitter {
+  val splitter = createSplitter(isVertical = split.isVertical, proportion = split.proportion, minProp = 0.1f, maxProp = 0.9f)
+  splitter.putClientProperty(EditorsSplitters.SPLITTER_KEY, true)
+  return splitter
 }
 
 @Internal

@@ -9949,6 +9949,15 @@ com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonDirectRend
 com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonWindowTarget
 com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonRenderThread
 com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonRenderThread$renderLoop$1
+com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonFadeIn
+com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonColorManager$Origin
+com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
+com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton$Companion
+com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton$Node
+com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton$Split
+com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton$Leaf
+com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeletonKt
+com.intellij.openapi.fileEditor.impl.StartupSkeletonLeafPanel
 com.intellij.platform.diagnostic.telemetry.exporters.Span
 com.intellij.platform.diagnostic.telemetry.exporters.Span$Companion
 com.intellij.psi.LanguageSubstitutors
@@ -9991,6 +10000,9 @@ com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonBl
 com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonBlock$Width
 com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonPanel$WhenMappings
 com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonSpace
+com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonShapes
+com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonShapes$Builder
+com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonShapes$ClippedShape
 com.intellij.openapi.vfs.encoding.EncodingProjectManagerImpl$2
 com.intellij.platform.diagnostic.telemetry.exporters.InstrumentationScope$Companion
 kotlinx.coroutines.flow.FlowKt__LimitKt$drop$$inlined$unsafeFlow$1

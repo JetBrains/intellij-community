@@ -241,7 +241,7 @@ open class FileEditorManagerImpl(
   }
 
   // temporarily used during initialization
-  private val state: AtomicReference<EditorSplitterState?> = AtomicReference<EditorSplitterState?>()
+  private val state: AtomicReference<LoadedEditorState?> = AtomicReference<LoadedEditorState?>()
 
   lateinit var mainSplitters: EditorsSplitters
     private set
@@ -499,7 +499,17 @@ open class FileEditorManagerImpl(
   @ApiStatus.Internal
   suspend fun init(): kotlin.Pair<EditorsSplitters, EditorSplitterState?> {
     initJob.join()
-    return mainSplitters to state.getAndSet(null)
+    return mainSplitters to state.getAndSet(null)?.splitterState
+  }
+
+  /**
+   * Shows the startup skeleton of the saved editor state in [mainSplitters], see [EditorsSplitters.showStartupSkeleton].
+   * The frame calls it when it puts [mainSplitters] into the frame. The state stays for [init].
+   */
+  @RequiresEdt
+  internal fun showStartupSkeleton() {
+    val loadedState = state.get() ?: return
+    mainSplitters.showStartupSkeleton(state = loadedState.splitterState, savedState = loadedState.element)
   }
 
   @ApiStatus.Internal
@@ -2352,7 +2362,8 @@ open class FileEditorManagerImpl(
   }
 
   override fun loadState(state: Element) {
-    this.state.set(EditorSplitterState(state).takeIf { it.leaf != null || it.splitters != null })
+    val splitterState = EditorSplitterState(state).takeIf { it.leaf != null || it.splitters != null }
+    this.state.set(splitterState?.let { LoadedEditorState(splitterState = it, element = state) })
   }
 
   open fun getComposite(editor: FileEditor): EditorComposite? {
@@ -2774,6 +2785,10 @@ open class FileEditorManagerImpl(
         }
 
         createdComposites.add(composite)
+        if (fileEntry.currentInTab) {
+          // the selected tab replaces a leaf of the startup skeleton, and a later tab starts its own fade-in
+          window.owner.startupSkeletonFadeIn?.let(composite::continueSkeletonFadeIn)
+        }
         composite.preparationVisibleInStatusBar = false
         val isInitializedNow = fileEntry.currentInTab || !isLazyComposite
         if (isInitializedNow) {
@@ -3348,6 +3363,11 @@ data class TabToOpenOnStartup(
 ) {
   val composite: EditorComposite get() = tab.composite
 }
+
+/**
+ * The saved editor state that [FileEditorManagerImpl.loadState] read, and the element that it read it from.
+ */
+private class LoadedEditorState(val splitterState: EditorSplitterState, val element: Element)
 
 @ApiStatus.Internal
 interface EditorCompositeProvider {

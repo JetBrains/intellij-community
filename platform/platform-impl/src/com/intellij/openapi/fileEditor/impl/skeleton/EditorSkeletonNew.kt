@@ -6,8 +6,10 @@ import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileEditor.impl.skeleton.layout.Editor
 import com.intellij.openapi.fileEditor.impl.skeleton.layout.Gutter
 import com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonPanel
+import com.intellij.openapi.fileEditor.impl.skeleton.layout.components.EditorSkeletonShapes
 import com.intellij.openapi.fileEditor.impl.skeleton.layout.components.Layout.HORIZONTAL
 import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonColorManager
+import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonFadeIn
 import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonFrames
 import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonRenderer
 import com.intellij.openapi.fileEditor.impl.skeleton.rendering.SkeletonFrameColor
@@ -27,18 +29,18 @@ import kotlin.math.ceil
 
 /**
  * Shows a file editor skeleton with a renderer selected for the current toolkit.
- * The skeleton fades in over [fadeInMs], then pulses unless the UI is simplified.
+ * The skeleton follows [fadeIn], then pulses unless the UI is simplified.
  *
  * Any thread can create the skeleton. The skeleton shows nothing until [start] runs on the EDT.
  */
 internal class EditorSkeletonNew(
   private val cs: CoroutineScope,
   project: Project,
-  fadeInMs: Long,
+  fadeIn: EditorSkeletonFadeIn,
 ) : JComponent() {
   private val colorManager = EditorSkeletonColorManager(
     background = schemeBackground(),
-    fadeInMs = fadeInMs,
+    fadeIn = fadeIn,
     pulseEnabled = !DrawUtil.isSimplifiedUI(),
     pulseDurationMs = Registry.intValue("editor.skeleton.animation.duration.ms", 1500).toLong(),
   )
@@ -51,6 +53,9 @@ internal class EditorSkeletonNew(
     }
   }
   private val renderer: EditorSkeletonRenderer = EditorSkeletonRenderer.create(frames)
+
+  @Volatile
+  private var shapes: EditorSkeletonShapes? = null // the shapes of the last painted size
 
   init {
     project.messageBus.connect(cs).subscribe(EditorColorsManager.TOPIC, EditorColorsListener {
@@ -72,6 +77,13 @@ internal class EditorSkeletonNew(
     renderer.startRendering(cs)
   }
 
+  /**
+   * Makes the skeleton continue [fadeIn] of the skeleton that it replaces. Call it before the skeleton shows its first frame.
+   */
+  fun continueFadeIn(fadeIn: EditorSkeletonFadeIn) {
+    colorManager.continueFadeIn(fadeIn)
+  }
+
   private fun schemeBackground(): Color {
     return EditorColorsManager.getInstance().globalScheme.defaultBackground
   }
@@ -88,8 +100,18 @@ internal class EditorSkeletonNew(
       graphics.color = colors.blocks
       val scaledWidth = ceil(width / scale.toDouble()).toInt()
       val scaledHeight = ceil(height / scale.toDouble()).toInt()
-      SKELETON_PANEL.paint(graphics, 0, 0, scaledWidth, scaledHeight)
+      shapesOf(scaledWidth, scaledHeight).paint(graphics)
     }
+  }
+
+  private fun shapesOf(width: Int, height: Int): EditorSkeletonShapes {
+    val cached = shapes
+    if (cached != null && cached.width == width && cached.height == height) {
+      return cached
+    }
+    val created = SKELETON_PANEL.shapes(width, height)
+    shapes = created
+    return created
   }
 }
 

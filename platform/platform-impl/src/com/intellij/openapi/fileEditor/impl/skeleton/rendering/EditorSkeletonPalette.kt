@@ -15,13 +15,20 @@ internal class EditorSkeletonPalette(val background: Color) {
 
   /**
    * Returns the color of the blocks in [state].
+   *
+   * Below full opacity, the blocks are translucent.
+   * On an opaque [background], the result is the opaque color that the translucent blocks show on [background].
    */
   fun blocksColor(state: EditorSkeletonFrameState): Color {
     val color = ramp.colorAt(state.fadeProgress)
     if (state.opacity >= 1.0) {
       return color
     }
-    return ColorUtil.withAlpha(color, state.opacity)
+    val translucent = ColorUtil.withAlpha(color, state.opacity)
+    if (background.alpha < OPAQUE_ALPHA) {
+      return translucent
+    }
+    return ColorUtil.alphaBlending(translucent, background)
   }
 
   private fun createRamp(): EditorSkeletonOklab.Ramp {
@@ -31,3 +38,4 @@ internal class EditorSkeletonPalette(val background: Color) {
 }
 
 private const val SKELETON_LIGHTNESS_DELTA = 0.13
+private const val OPAQUE_ALPHA = 255

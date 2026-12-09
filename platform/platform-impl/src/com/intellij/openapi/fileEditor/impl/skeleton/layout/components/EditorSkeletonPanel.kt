@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.impl.skeleton.layout.components
 
-import java.awt.Graphics2D
+import java.awt.Rectangle
 
 internal class EditorSkeletonPanel private constructor(
   private val children: List<EditorSkeletonComponent>,
@@ -23,27 +23,37 @@ internal class EditorSkeletonPanel private constructor(
     Layout.HORIZONTAL -> children.maxOfOrNull { it.preferredHeight } ?: 0
   }
 
-  override fun paintComponent(g: Graphics2D, width: Int, height: Int) {
-    padding.paintBorder(g, width, height)
-    val contentWidth = padding.contentWidth(width)
-    val contentHeight = padding.contentHeight(height)
+  /**
+   * Returns the shapes of the panel with the size [width] by [height] at the origin.
+   */
+  fun shapes(width: Int, height: Int): EditorSkeletonShapes {
+    val builder = EditorSkeletonShapes.Builder(width, height)
+    addShapes(builder, 0, 0, width, height, Rectangle(0, 0, width, height))
+    return builder.build()
+  }
+
+  override fun addComponentShapes(shapes: EditorSkeletonShapes.Builder, bounds: Rectangle, clip: Rectangle) {
+    padding.addBorder(shapes, bounds, clip)
+    val childClip = clip.intersection(bounds)
+    val contentWidth = padding.contentWidth(bounds.width)
+    val contentHeight = padding.contentHeight(bounds.height)
     var x = padding.leftInset
     var y = padding.topInset
     for ((index, child) in children.withIndex()) {
       when (layout) {
         Layout.HORIZONTAL -> {
           val childWidth = if (fillLast && index == children.lastIndex) {
-            padding.contentWidth(width, x)
+            padding.contentWidth(bounds.width, x)
           } else {
             child.preferredWidth
           }
-          child.paint(g, x, y, childWidth, contentHeight)
+          child.addShapes(shapes, bounds.x + x, bounds.y + y, childWidth, contentHeight, childClip)
           x += childWidth + gap
         }
         Layout.VERTICAL -> {
           val childWidth = if (rightAligned) child.preferredWidth else contentWidth
           val childX = if (rightAligned) padding.leftInset + contentWidth - childWidth else padding.leftInset
-          child.paint(g, childX, y, childWidth, child.preferredHeight)
+          child.addShapes(shapes, bounds.x + childX, bounds.y + y, childWidth, child.preferredHeight, childClip)
           y += child.preferredHeight + gap
         }
       }

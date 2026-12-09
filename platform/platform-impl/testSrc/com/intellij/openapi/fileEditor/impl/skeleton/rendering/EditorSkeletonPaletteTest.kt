@@ -27,10 +27,23 @@ internal class EditorSkeletonPaletteTest {
   }
 
   @Test
-  fun `a pulse below full opacity makes the blocks translucent`() {
+  fun `a pulse below full opacity gives the color of translucent blocks on the background`() {
     val palette = EditorSkeletonPalette(DARK_BACKGROUND)
+    assertThat(palette.blocksColor(EditorSkeletonFrameState(fadeProgress = 1.0, opacity = 0.3))).isEqualTo(Color(0x27282B))
+  }
+
+  @Test
+  fun `two pulse states that show the same pixels give equal colors`() {
+    val palette = EditorSkeletonPalette(DARK_BACKGROUND)
+    val first = palette.blocksColor(EditorSkeletonFrameState(fadeProgress = 1.0, opacity = 0.3))
+    val second = palette.blocksColor(EditorSkeletonFrameState(fadeProgress = 1.0, opacity = 0.302))
+    assertThat(second).isEqualTo(first)
+  }
+
+  @Test
+  fun `a pulse on a translucent background makes the blocks translucent`() {
+    val palette = EditorSkeletonPalette(Color(0x1E, 0x1F, 0x22, 0x80))
     val color = palette.blocksColor(EditorSkeletonFrameState(fadeProgress = 1.0, opacity = 0.3))
-    assertThat(color.rgb and 0xFFFFFF).isEqualTo(0x3E3F43)
     assertThat(color.alpha).isEqualTo(76)
   }
 }
