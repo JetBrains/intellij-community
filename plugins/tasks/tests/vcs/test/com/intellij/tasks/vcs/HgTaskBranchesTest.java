@@ -8,7 +8,7 @@ import com.intellij.openapi.vcs.impl.ProjectLevelVcsManagerImpl;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.testFramework.junit5.TestApplication;
 import hg4idea.test.HgExecutor;
-import hg4idea.test.HgPlatformTest;
+import hg4idea.test.HgPlatformTestContext;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,7 +48,7 @@ public class HgTaskBranchesTest extends TaskBranchesTest {
     String tempDirectory = myTempDir.toString();
     String root = tempDirectory + "/" + name;
     assertTrue(new File(root).mkdirs());
-    HgPlatformTest.initRepo(root);
+    HgPlatformTestContext.initRepo(root);
     touch("a.txt");
     hg("add a.txt");
     hg("commit -m another -u abc");

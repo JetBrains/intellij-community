@@ -16,7 +16,7 @@
 package hg4idea.test.version;
 
 import com.intellij.openapi.vcs.VcsTestUtil;
-import hg4idea.test.HgPlatformTest;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.util.HgVersion;
 
 import java.lang.reflect.Field;
@@ -24,7 +24,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-public class HgVersionTest extends HgPlatformTest {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class HgVersionTest {
 
   //todo: should be changed to Junit Parameterized tests
   private static final TestHgVersion[] commonTests = {
@@ -42,6 +46,7 @@ public class HgVersionTest extends HgPlatformTest {
     new TestHgVersion("Mercurial Distributed SCM (version 2.7+93-f959b60e3025)", 2, 7, 0)
   };
 
+  @Test
   public void testParseSupported() throws Exception {
     for (TestHgVersion test : commonTests) {
       HgVersion version = HgVersion.parseVersionAndExtensionInfo(test.output, Collections.emptyList());
@@ -50,6 +55,7 @@ public class HgVersionTest extends HgPlatformTest {
     }
   }
 
+  @Test
   public void testParseUnsupported() throws Exception {
     TestHgVersion unsupportedVersion = new TestHgVersion("Mercurial Distributed SCM (version 1.5.1)", 1, 5, 1);
     HgVersion parsedVersion =
@@ -58,12 +64,14 @@ public class HgVersionTest extends HgPlatformTest {
     assertFalse(parsedVersion.isSupported());
   }
 
+  @Test
   public void testParseImportExtensionsError() {
     List<String> errorLines = Arrays.asList("*** failed to import extension hgcr-gui: No module named hgcr-gui",
                                             "*** failed to import extension hgcr-gui-qt: No module named hgcr-gui-qt");
     VcsTestUtil.assertEqualCollections(HgVersion.parseUnsupportedExtensions(errorLines), Arrays.asList("hgcr-gui", "hgcr-gui-qt"));
   }
 
+  @Test
   public void testParseImportDeprecatedExtensionsError() {
     List<String> errorLines = Arrays.asList("*** failed to import extension kilnpath from" +
                                             " C:\\Users\\Developer\\AppData\\Local\\KilnExtensions\\kilnpath.py:" +

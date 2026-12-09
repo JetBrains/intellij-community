@@ -29,7 +29,7 @@ import com.intellij.testFramework.vcs.VcsTestFixture;
 import com.intellij.vcsUtil.VcsUtil;
 import com.intellij.vfs.AsyncVfsEventsPostProcessorImpl;
 import hg4idea.test.HgExecutor;
-import hg4idea.test.HgPlatformTest;
+import hg4idea.test.HgPlatformTestContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
@@ -53,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Create it with {@link #hgSingleUserFixture()} or {@link #hgCollaborativeFixture()},
  * and put {@code @TestApplication} on the test class.
  * <p>
- * Prefer {@link HgPlatformTest} for a new test.
+ * Prefer {@link HgPlatformTestContext#hgPlatformContextFixture()} for a new test.
  */
 @TestOnly
 public final class HgFixture {

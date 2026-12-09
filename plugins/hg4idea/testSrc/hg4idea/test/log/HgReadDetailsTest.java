@@ -3,13 +3,18 @@ package hg4idea.test.log;
 
 import com.intellij.openapi.util.Couple;
 import com.intellij.openapi.vcs.VcsException;
+import com.intellij.openapi.vcs.VcsTestUtil;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ContentRevision;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.vcs.log.VcsFullCommitDetails;
-import hg4idea.test.HgPlatformTest;
+import hg4idea.test.HgPlatformTestContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.command.HgWorkingCopyRevisionsCommand;
 import org.zmlx.hg4idea.log.HgLogProvider;
 
@@ -24,29 +29,29 @@ import java.util.function.Function;
 import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.overwrite;
 import static hg4idea.test.HgExecutor.hg;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
 import static hg4idea.test.log.HgUserFilterTest.findLogProvider;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class HgReadDetailsTest extends HgPlatformTest {
+@TestApplication
+public class HgReadDetailsTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
   private HgLogProvider myProvider;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myProvider = findLogProvider(myProject);
-    cd(getOrCreateProjectBaseDir());
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
+    myProvider = findLogProvider(context.getProject());
+    cd(context.getProjectRoot());
   }
 
-  @Override
-  public void tearDown() {
-    myProvider = null;
-    super.tearDown();
-  }
-
+  @Test
   public void testReadFullDetailsByHash() throws IOException, VcsException {
+    HgPlatformTestContext context = hgFixture.get();
     Map<String, String> commits = generateCommits();
     List<VcsFullCommitDetails> details = new ArrayList<>();
-    myProvider.readFullDetails(getProjectRoot(), new ArrayList<>(commits.keySet()), details::add);
-    assertSameElements(ContainerUtil.map(details, d -> d.getFullMessage() + "\n" + getChanges(d)), commits.values());
+    myProvider.readFullDetails(context.getProjectRoot(), new ArrayList<>(commits.keySet()), details::add);
+    VcsTestUtil.assertEqualCollections(ContainerUtil.map(details, d -> d.getFullMessage() + "\n" + getChanges(d)), commits.values());
   }
 
   @NotNull
@@ -73,12 +78,13 @@ public class HgReadDetailsTest extends HgPlatformTest {
       Couple<String> commit = commit(i);
       commits.put(commit.first, commit.second);
     }
-    assertEquals("Expected to create " + nCommits + " but created " + commits, nCommits, commits.size());
+    assertEquals(nCommits, commits.size(), "Expected to create " + nCommits + " but created " + commits);
     return commits;
   }
 
   @NotNull
   private Couple<String> commit(int i) throws IOException {
+    HgPlatformTestContext context = hgFixture.get();
     StringBuilder changedFiles = new StringBuilder();
 
     String file = "original.txt";
@@ -99,18 +105,19 @@ public class HgReadDetailsTest extends HgPlatformTest {
       addFile(file, changedFiles);
     }
 
-    getOrCreateProjectBaseDir().refresh(false, true);
+    context.getProjectRoot().refresh(false, true);
 
     String message = "commit " + i + " subject\n\ncommit " + i + " body";
     hg("commit -m '" + message + "'");
 
-    return Couple.of(new HgWorkingCopyRevisionsCommand(myProject).tip(getOrCreateProjectBaseDir()).getChangeset(),
+    return Couple.of(new HgWorkingCopyRevisionsCommand(context.getProject()).tip(context.getProjectRoot()).getChangeset(),
                      message + "\n" + changedFiles);
   }
 
   @NotNull
   private File getFile(@NotNull String name) {
-    return new File(myProject.getBasePath(), name);
+    HgPlatformTestContext context = hgFixture.get();
+    return new File(context.getProject().getBasePath(), name);
   }
 
   private static void renameFile(@NotNull String original, @NotNull String renamed, @NotNull StringBuilder changedFiles) {

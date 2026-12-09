@@ -3,6 +3,9 @@ package hg4idea.test;
 
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgFile;
 import org.zmlx.hg4idea.HgFileRevision;
 import org.zmlx.hg4idea.command.HgCommitCommand;
@@ -18,33 +21,41 @@ import java.util.List;
 
 import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.echo;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class HgEncodingTest extends HgPlatformTest {
+@TestApplication
+public class HgEncodingTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
   //test for  default EncodingProject settings
+  @Test
   public void testCommitUtfMessage() throws HgCommandException, VcsException {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     echo("file.txt", "lalala");
-    HgRepository hgRepo = HgRepositoryImpl.getInstance(myRepository, myProject, myProject);
-    HgCommitCommand commitCommand = new HgCommitCommand(myProject, hgRepo, "сообщение");
+    HgRepository hgRepo = HgRepositoryImpl.getInstance(context.getRepository(), context.getProject(), context.getProject());
+    HgCommitCommand commitCommand = new HgCommitCommand(context.getProject(), hgRepo, "сообщение");
     commitCommand.executeInCurrentThread();
   }
 
   //test SpecialCharacters in commit message for default EncodingProject settings
+  @Test
   public void testUtfMessageInHistoryWithSpecialCharacters() throws HgCommandException, VcsException {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     String fileName = "file.txt";
     echo(fileName, "lalala");
-    Charset charset = HgEncodingUtil.getDefaultCharset(myProject);
+    Charset charset = HgEncodingUtil.getDefaultCharset(context.getProject());
     String comment = "öäüß";
-    HgRepository hgRepo = HgRepositoryImpl.getInstance(myRepository, myProject, myProject);
-    HgCommitCommand commitCommand = new HgCommitCommand(myProject, hgRepo, comment);
+    HgRepository hgRepo = HgRepositoryImpl.getInstance(context.getRepository(), context.getProject(), context.getProject());
+    HgCommitCommand commitCommand = new HgCommitCommand(context.getProject(), hgRepo, comment);
     commitCommand.executeInCurrentThread();
-    HgLogCommand logCommand = new HgLogCommand(myProject);
-    myRepository.refresh(false, true);
-    VirtualFile file = myRepository.findChild(fileName);
+    HgLogCommand logCommand = new HgLogCommand(context.getProject());
+    context.getRepository().refresh(false, true);
+    VirtualFile file = context.getRepository().findChild(fileName);
     assert file != null;
-    List<HgFileRevision> revisions = logCommand.execute(new HgFile(myProject, file), 1, false);
+    List<HgFileRevision> revisions = logCommand.execute(new HgFile(context.getProject(), file), 1, false);
     HgFileRevision rev = revisions.get(0);
     assertEquals(new String(comment.getBytes(charset), StandardCharsets.UTF_8), rev.getCommitMessage());
   }

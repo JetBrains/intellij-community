@@ -17,17 +17,18 @@ package org.zmlx.hg4idea.push;
 
 import com.intellij.execution.process.ProcessOutput;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.zmlx.hg4idea.execution.HgCommandResult;
 
 import java.util.Collection;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{0}")
+@MethodSource("createData")
 public class HgPushParseTest {
 
   @NotNull private final String myOutput;
@@ -39,7 +40,6 @@ public class HgPushParseTest {
     myExpected = expected;
   }
 
-  @Parameterized.Parameters(name = "{0}")
   public static Collection<Object[]> createData() {
     return List.of(new Object[][]{
       {"DEFAULT_1", """
@@ -73,7 +73,7 @@ remote: kiln: successfully pushed 4 changesets""", 4}
   public void testValid() {
     ProcessOutput processOutput = new ProcessOutput(0);
     processOutput.appendStdout(myOutput);
-    assertEquals(" Wrong commits number for " + myOutput, myExpected,
-                 HgPusher.getNumberOfPushedCommits(new HgCommandResult(processOutput)));
+    assertEquals(myExpected, HgPusher.getNumberOfPushedCommits(new HgCommandResult(processOutput)),
+                 " Wrong commits number for " + myOutput);
   }
 }

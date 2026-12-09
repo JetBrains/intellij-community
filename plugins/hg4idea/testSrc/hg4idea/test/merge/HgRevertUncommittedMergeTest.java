@@ -15,7 +15,10 @@
  */
 package hg4idea.test.merge;
 
-import hg4idea.test.HgPlatformTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import hg4idea.test.HgPlatformTestContext;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.command.HgRevertCommand;
 import org.zmlx.hg4idea.execution.HgCommandResult;
 import org.zmlx.hg4idea.util.HgErrorUtil;
@@ -27,11 +30,17 @@ import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static hg4idea.test.HgExecutor.hg;
 import static hg4idea.test.HgExecutor.hgMergeWith;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class HgRevertUncommittedMergeTest extends HgPlatformTest {
+@TestApplication
+public class HgRevertUncommittedMergeTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
+  @Test
   public void testRevertAfterMerge() {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     hg("branch branchA");
     String aFile = "A.txt";
     touch(aFile, "a");
@@ -42,8 +51,8 @@ public class HgRevertUncommittedMergeTest extends HgPlatformTest {
     hg("add " + aFile);
     hg("commit -m 'create file in default branch'");
     hgMergeWith("branchA");
-    HgCommandResult revertResult = new HgRevertCommand(myProject)
-      .execute(myRepository, Collections.singleton(new File(myRepository.getPath(), aFile).getAbsolutePath()), null, false);
+    HgCommandResult revertResult = new HgRevertCommand(context.getProject())
+      .execute(context.getRepository(), Collections.singleton(new File(context.getRepository().getPath(), aFile).getAbsolutePath()), null, false);
     assertTrue(HgErrorUtil.hasUncommittedChangesConflict(revertResult));
   }
 }

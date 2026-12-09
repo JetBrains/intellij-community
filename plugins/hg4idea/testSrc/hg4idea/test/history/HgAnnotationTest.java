@@ -17,8 +17,12 @@ package hg4idea.test.history;
 
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.annotate.FileAnnotation;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.vcsUtil.VcsUtil;
-import hg4idea.test.HgPlatformTest;
+import hg4idea.test.HgPlatformTestContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgRevisionNumber;
 import org.zmlx.hg4idea.provider.annotate.HgAnnotationProvider;
 
@@ -28,8 +32,13 @@ import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.echo;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static hg4idea.test.HgExecutor.hg;
+import static hg4idea.test.HgPlatformTestContext.appendToHgrc;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class HgAnnotationTest extends HgPlatformTest {
+@TestApplication
+public class HgAnnotationTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
   HgAnnotationProvider myHgAnnotationProvider;
 
   static final String aName = "a.txt";
@@ -37,44 +46,46 @@ public class HgAnnotationTest extends HgPlatformTest {
   static final String cName = "c.txt";
   static final String dName = "d.txt";
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    cd(myRepository);
-    appendToHgrc(myRepository, """
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
+    appendToHgrc(context.getRepository(), """
       [extensions]
       largefiles=!
       """);
     touch(aName, "a1");
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     hg("add " + aName);
     hg("commit -m revision1");
-    myHgAnnotationProvider = new HgAnnotationProvider(myProject);
+    myHgAnnotationProvider = new HgAnnotationProvider(context.getProject());
   }
   // hg has a bug with status --copies command for this case: create a and b, simultaneously rename a->c,b->d; then c->b;d->a;
   //after that hg status --copies -r 1 "a" will return "a", but should return "b"; So we need to do renames in separated commits
 
+  @Test
   public void testAnnotationForCircleRename() throws VcsException {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     echo(aName, "2");
     hg("mv " + aName + " " + cName);
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     hg("commit -m revision2");
     touch(bName, "b1");
     hg("add " + bName);
     hg("commit -m revision3");
     echo(bName, "2");
     hg("mv " + bName + " " + dName);
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     hg("commit -m revision4");
     echo(cName, "3");
     hg("mv " + cName + " " + bName);
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     echo(dName, "3");
     hg("mv " + dName + " " + aName);
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     hg("commit -m revision5");
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     checkAnnotation(aName, "5", "b123");
     checkAnnotation(dName, "4", "b12");
     checkAnnotation(bName, "3", "b1");
@@ -84,8 +95,9 @@ public class HgAnnotationTest extends HgPlatformTest {
   }
 
   private void checkAnnotation(String name, String revisionNum, String expectedContent) throws VcsException {
+    HgPlatformTestContext context = hgFixture.get();
     FileAnnotation fileAnnotation = myHgAnnotationProvider
-      .annotate(VcsUtil.getFilePath(new File(myRepository.getPath(), name)), HgRevisionNumber.getInstance(revisionNum, revisionNum));
+      .annotate(VcsUtil.getFilePath(new File(context.getRepository().getPath(), name)), HgRevisionNumber.getInstance(revisionNum, revisionNum));
     final HgRevisionNumber actualRevisionNumber = (HgRevisionNumber)fileAnnotation.getLineRevisionNumber(0);
     assert actualRevisionNumber != null;
     assertEquals(revisionNum, actualRevisionNumber.getRevision());

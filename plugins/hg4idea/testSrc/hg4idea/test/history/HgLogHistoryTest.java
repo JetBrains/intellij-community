@@ -18,10 +18,13 @@ package hg4idea.test.history;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.VcsTestUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.vcs.log.Hash;
 import com.intellij.vcs.log.impl.HashImpl;
-import hg4idea.test.HgPlatformTest;
+import hg4idea.test.HgPlatformTestContext;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.log.HgHistoryUtil;
 
 import java.util.Arrays;
@@ -31,13 +34,18 @@ import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.echo;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static hg4idea.test.HgExecutor.hg;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
 
-public class HgLogHistoryTest extends HgPlatformTest {
+@TestApplication
+public class HgLogHistoryTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
+  @Test
   public void testContainedInBranchesInLogInfos() throws VcsException {
-    createBookmarksAndBranches(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    createBookmarksAndBranches(context.getRepository());
     Hash testHashForFirstCommit = HashImpl.build("0");
-    Collection<String> branches = HgHistoryUtil.getDescendingHeadsOfBranches(myProject, myRepository, testHashForFirstCommit);
+    Collection<String> branches = HgHistoryUtil.getDescendingHeadsOfBranches(context.getProject(), context.getRepository(), testHashForFirstCommit);
     //B_Bookmark should not be listed - it is inactive and not head//
     VcsTestUtil.assertEqualCollections(branches, Arrays.asList("default", "branchA", "branchB", "A_BookMark", "C_BookMark"));
   }

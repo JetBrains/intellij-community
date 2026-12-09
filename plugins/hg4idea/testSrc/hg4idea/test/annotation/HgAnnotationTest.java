@@ -4,8 +4,13 @@ package hg4idea.test.annotation;
 import com.intellij.openapi.util.Clock;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.text.DateFormatUtil;
-import hg4idea.test.HgPlatformTest;
+import hg4idea.test.HgPlatformTestContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgFile;
 import org.zmlx.hg4idea.command.HgAnnotateCommand;
 import org.zmlx.hg4idea.provider.annotate.HgAnnotation;
@@ -21,22 +26,27 @@ import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.echo;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static hg4idea.test.HgExecutor.hg;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class HgAnnotationTest extends HgPlatformTest {
+@TestApplication
+public class HgAnnotationTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
+
   private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z");
   private static final String firstCreatedFile = "file.txt";
   private static final String author1 = "a.bacaba@jetbrains.com";
   private static final String author2 = "bacaba.a";
   private static final String defaultAuthor = "John Doe <John.Doe@example.com>";
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
     Calendar calendar = Calendar.getInstance();
     calendar.set(2005, Calendar.DECEMBER, 24, 15, 10);
     Date time = calendar.getTime();
     Clock.setTime(time);
-    cd(myRepository);
+    cd(context.getRepository());
     String dateArg = " -d '" + DATE_FORMAT.format(time) + "'";
     echo(firstCreatedFile, "a\n");
     hg("commit -m modify -u '" + defaultAuthor + "'" + dateArg);
@@ -46,28 +56,22 @@ public class HgAnnotationTest extends HgPlatformTest {
     hg("commit -m modify2 -u " + author2 + dateArg);
   }
 
-  @Override
-  protected void tearDown() {
-    try {
-      Clock.reset();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    Clock.reset();
   }
 
+  @Test
   public void testAnnotationWithVerboseOption() {
-    myRepository.refresh(false, true);
-    final VirtualFile file = myRepository.findFileByRelativePath(firstCreatedFile);
+    HgPlatformTestContext context = hgFixture.get();
+    context.getRepository().refresh(false, true);
+    final VirtualFile file = context.getRepository().findFileByRelativePath(firstCreatedFile);
     assert file != null;
     List<String> users = Arrays.asList(defaultAuthor, author1, author2);
-    final HgFile hgFile = new HgFile(myRepository, VfsUtilCore.virtualToIoFile(file));
+    final HgFile hgFile = new HgFile(context.getRepository(), VfsUtilCore.virtualToIoFile(file));
     final String date = DateFormatUtil.formatPrettyDate(Clock.getTime());
     List<HgAnnotationLine> annotationLines =
-      new HgAnnotateCommand(myProject).execute(hgFile, null);
+      new HgAnnotateCommand(context.getProject()).execute(hgFile, null);
     for (int i = 0; i < annotationLines.size(); ++i) {
       HgAnnotationLine line = annotationLines.get(i);
       assertEquals(users.get(i), line.get(HgAnnotation.FIELD.USER));
@@ -75,30 +79,33 @@ public class HgAnnotationTest extends HgPlatformTest {
     }
   }
 
+  @Test
   public void testAnnotationWithIgnoredWhitespaces() {
     annotationWithWhitespaceOption(true);
   }
 
+  @Test
   public void testAnnotationWithoutIgnoredWhitespaces() {
     annotationWithWhitespaceOption(false);
   }
 
   private void annotationWithWhitespaceOption(boolean ignoreWhitespaces) {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     String whitespaceFile = "whitespaces.txt";
     touch(whitespaceFile, "not whitespaces");
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     String whiteSpaceAuthor = "Mr.Whitespace";
-    final VirtualFile file = myRepository.findFileByRelativePath(whitespaceFile);
+    final VirtualFile file = context.getRepository().findFileByRelativePath(whitespaceFile);
     assert file != null;
     hg("add " + whitespaceFile);
     hg("commit -m modify -u '" + defaultAuthor + "'");
     echo(whitespaceFile, "    ");//add several whitespaces
     hg("commit -m whitespaces -u '" + whiteSpaceAuthor + "'");
-    final HgFile hgFile = new HgFile(myRepository, VfsUtilCore.virtualToIoFile(file));
-    myVcs.getProjectSettings().setIgnoreWhitespacesInAnnotations(ignoreWhitespaces);
+    final HgFile hgFile = new HgFile(context.getRepository(), VfsUtilCore.virtualToIoFile(file));
+    context.getVcs().getProjectSettings().setIgnoreWhitespacesInAnnotations(ignoreWhitespaces);
     List<HgAnnotationLine> annotationLines =
-      new HgAnnotateCommand(myProject).execute(hgFile, null);
+      new HgAnnotateCommand(context.getProject()).execute(hgFile, null);
     HgAnnotationLine line = annotationLines.get(0);
     assertEquals(ignoreWhitespaces ? defaultAuthor : whiteSpaceAuthor, line.get(HgAnnotation.FIELD.USER));
   }

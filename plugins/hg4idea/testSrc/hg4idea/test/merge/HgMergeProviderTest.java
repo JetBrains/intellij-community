@@ -7,9 +7,13 @@ import com.intellij.openapi.vcs.merge.MergeData;
 import com.intellij.openapi.vcs.merge.MergeProvider;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.EdtTestUtil;
-import hg4idea.test.HgPlatformTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import hg4idea.test.HgPlatformTestContext;
 import hg4idea.test.HgTestUtil;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgVcs;
 
 import java.nio.charset.StandardCharsets;
@@ -20,22 +24,29 @@ import static com.intellij.openapi.vcs.Executor.touch;
 import static hg4idea.test.HgExecutor.hg;
 import static hg4idea.test.HgExecutor.hgMergeWith;
 import static hg4idea.test.HgExecutor.updateProject;
+import static hg4idea.test.HgPlatformTestContext.COMMIT_MESSAGE;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public class HgMergeProviderTest extends HgPlatformTest {
+@TestApplication
+public class HgMergeProviderTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
   protected MergeProvider myMergeProvider;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
 
-    HgVcs vcs = HgVcs.getInstance(myProject);
+    HgVcs vcs = HgVcs.getInstance(context.getProject());
     assertNotNull(vcs);
     myMergeProvider = vcs.getMergeProvider();
     assertNotNull(myMergeProvider);
   }
 
+  @Test
   public void testMerge2BranchesIfFileCreatedSeparatelyInBoth() throws Exception {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     hg("branch branchA");
     hg("commit -m 'create branchA' ");
     String aFile = "A.txt";
@@ -47,12 +58,14 @@ public class HgMergeProviderTest extends HgPlatformTest {
     hg("add " + aFile);
     hg("commit -m 'create file in default branch'");
     hgMergeWith("branchA");
-    myRepository.refresh(false, true);
-    verifyMergeData(myRepository.findChild(aFile), "", "default", "a");
+    context.getRepository().refresh(false, true);
+    verifyMergeData(context.getRepository().findChild(aFile), "", "default", "a");
   }
 
+  @Test
   public void testMerge2Branches() throws Exception {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     String aFile = "A.txt";
     touch(aFile, "base");
     hg("add " + aFile);
@@ -65,21 +78,23 @@ public class HgMergeProviderTest extends HgPlatformTest {
     echo(aFile, " modify with b");
     hg("commit -m 'modify file in default'");
     hgMergeWith("branchA");
-    myRepository.refresh(false, true);
-    verifyMergeData(myRepository.findChild(aFile), "base", "base modify with b", "base modify with a");
+    context.getRepository().refresh(false, true);
+    verifyMergeData(context.getRepository().findChild(aFile), "base", "base modify with b", "base modify with a");
   }
 
+  @Test
   public void testMergeWithCommittedLocalChange() throws Exception {
-    prepareSecondRepository();
+    HgPlatformTestContext context = hgFixture.get();
+    context.prepareSecondRepository();
     final Pair<VirtualFile, VirtualFile> files = prepareFileInBothRepositories();
     final VirtualFile parentFile = files.first;
     final VirtualFile childFile = files.second;
     //Edit the file in parent repository, commit the change.
-    cd(myRepository);
+    cd(context.getRepository());
     HgTestUtil.printToFile(parentFile, "server");
     hg("commit -m " + COMMIT_MESSAGE);
     //Edit the file in child repository, commit the change.
-    cd(myChildRepo);
+    cd(context.getChildRepo());
     HgTestUtil.printToFile(childFile, "local");
     hg("commit -m " + COMMIT_MESSAGE);
     updateProject();
@@ -87,66 +102,72 @@ public class HgMergeProviderTest extends HgPlatformTest {
     verifyMergeData(childFile, "basic", "local", "server");
   }
 
+  @Test
   public void testMergeWithUncommittedLocalChange() throws Exception {
-    prepareSecondRepository();
+    HgPlatformTestContext context = hgFixture.get();
+    context.prepareSecondRepository();
     final Pair<VirtualFile, VirtualFile> files = prepareFileInBothRepositories();
     final VirtualFile parentFile = files.first;
     final VirtualFile childFile = files.second;
     //Edit the file in parent repository, commit the change.
-    cd(myRepository);
+    cd(context.getRepository());
     HgTestUtil.printToFile(parentFile, "server");
     hg("commit -m " + COMMIT_MESSAGE);
 
     // Edit the file in child repository, don't commit the change.
-    cd(myChildRepo);
+    cd(context.getChildRepo());
     HgTestUtil.printToFile(childFile, "local");
     updateProject();
     //uncommitted conflicting change
     verifyMergeData(childFile, "basic", "local", "server");
   }
 
+  @Test
   public void testFileAddedAndCommitted() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
     // this is needed to have the same root changeset - otherwise conflicting root changeset will cause
     // an error during 'hg pull': "abort: repository is unrelated"
-    prepareSecondRepository();
+    context.prepareSecondRepository();
     prepareFileInBothRepositories();
     //Add a file in parent repository, commit.
-    cd(myRepository);
+    cd(context.getRepository());
     String bFile = "B.txt";
     touch(bFile, "server");
     hg("add " + bFile);
     hg("commit -m " + COMMIT_MESSAGE);
     //Add a file with the same name, but different content in child repository, commit.
-    cd(myChildRepo);
+    cd(context.getChildRepo());
     touch(bFile, "local");
-    myChildRepo.refresh(false, true);
+    context.getChildRepo().refresh(false, true);
     hg("add " + bFile);
     hg("commit -m " + COMMIT_MESSAGE);
 
     updateProject();
 
-    verifyMergeData(myChildRepo.findChild(bFile), "", "local", "server");
+    verifyMergeData(context.getChildRepo().findChild(bFile), "", "local", "server");
   }
 
+  @Test
   public void testFileAddedNotCommitted() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
     // this is needed to have the same root changeset - otherwise conflicting root changeset will cause
     // an error during 'hg pull': "abort: repository is unrelated"
-    prepareSecondRepository();
+    context.prepareSecondRepository();
     prepareFileInBothRepositories();
     // Add a file in parent repository, commit.
-    cd(myRepository);
+    cd(context.getRepository());
     String bFile = "B.txt";
     touch(bFile, "server");
     hg("add " + bFile);
     hg("commit -m " + COMMIT_MESSAGE);
     //Add a file with the same name, but different content in child repository, don't commit.
-    cd(myChildRepo);
+    cd(context.getChildRepo());
     touch(bFile, "local");
-    myChildRepo.refresh(false, true);
+    context.getChildRepo().refresh(false, true);
     hg("add " + bFile);
 
     updateProject();
-    verifyMergeData(myChildRepo.findChild(bFile), "", "local", "server");
+    verifyMergeData(context.getChildRepo().findChild(bFile), "", "local", "server");
   }
 
 
@@ -156,20 +177,21 @@ public class HgMergeProviderTest extends HgPlatformTest {
    * @return References to the files in parent and child repositories respectively.
    */
   private Pair<VirtualFile, VirtualFile> prepareFileInBothRepositories() {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     String aFile = "A.txt";
     touch(aFile, "basic");
     hg("add " + aFile);
     hg("commit -m 'create file' ");
     hg("update");
-    myRepository.refresh(false, true);
-    final VirtualFile parentFile = myRepository.findChild(aFile);
-    assertNotNull("Can't find " + aFile + " in parent repo!", parentFile);
-    cd(myChildRepo);
+    context.getRepository().refresh(false, true);
+    final VirtualFile parentFile = context.getRepository().findChild(aFile);
+    assertNotNull(parentFile, "Can't find " + aFile + " in parent repo!");
+    cd(context.getChildRepo());
     hg("pull");
     hg("update");
-    myChildRepo.refresh(false, true);
-    final VirtualFile childFile = myChildRepo.findChild(aFile);
+    context.getChildRepo().refresh(false, true);
+    final VirtualFile childFile = context.getChildRepo().findChild(aFile);
     return Pair.create(parentFile, childFile);
   }
 
@@ -184,6 +206,6 @@ public class HgMergeProviderTest extends HgPlatformTest {
   }
 
   private static void assertEquals(String s, byte[] bytes) {
-    Assert.assertEquals(new String(bytes, StandardCharsets.UTF_8), s);
+    Assertions.assertEquals(new String(bytes, StandardCharsets.UTF_8), s);
   }
 }

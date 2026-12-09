@@ -17,7 +17,11 @@ package hg4idea.test.commit;
 
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vfs.VfsUtilCore;
-import hg4idea.test.HgPlatformTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import hg4idea.test.HgPlatformTestContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgFile;
 import org.zmlx.hg4idea.HgFileRevision;
 import org.zmlx.hg4idea.command.HgCommitCommand;
@@ -32,13 +36,18 @@ import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.echo;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static hg4idea.test.HgExecutor.hg;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class HgCommitTest extends HgPlatformTest {
+@TestApplication
+public class HgCommitTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    cd(myRepository);
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     String abFile = "AB.txt";
     touch(abFile, "base");
     hg("add " + abFile);
@@ -46,14 +55,16 @@ public class HgCommitTest extends HgPlatformTest {
     echo(abFile, "text for amend");
   }
 
+  @Test
   public void testAmendCommit() throws HgCommandException, VcsException {
+    HgPlatformTestContext context = hgFixture.get();
     String changedCommit = "anotherCommit";
-    HgLogCommand logCommand = new HgLogCommand(myProject);
+    HgLogCommand logCommand = new HgLogCommand(context.getProject());
     logCommand.setLogFile(false);
-    HgFile hgFile = new HgFile(myRepository, VfsUtilCore.virtualToIoFile(myRepository));
+    HgFile hgFile = new HgFile(context.getRepository(), VfsUtilCore.virtualToIoFile(context.getRepository()));
     List<HgFileRevision> revisions = logCommand.execute(hgFile, -1, false);
-    HgRepository hgRepo = HgRepositoryImpl.getInstance(myRepository, myProject, myProject);
-    HgCommitCommand commit = new HgCommitCommand(myProject, hgRepo, changedCommit, true);
+    HgRepository hgRepo = HgRepositoryImpl.getInstance(context.getRepository(), context.getProject(), context.getProject());
+    HgCommitCommand commit = new HgCommitCommand(context.getProject(), hgRepo, changedCommit, true);
     commit.executeInCurrentThread();
     List<HgFileRevision> revisionsAfterAmendCommit = logCommand.execute(hgFile, -1, false);
     assertTrue(revisions.size() == revisionsAfterAmendCommit.size());

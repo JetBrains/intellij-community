@@ -21,7 +21,7 @@ import com.intellij.openapi.vcs.changes.ChangeListManagerImpl;
 import com.intellij.openapi.vcs.changes.LocalChangeList;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.EdtTestUtil;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,8 +29,8 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * The ChangeListManagerImpl extension with some useful helper methods for tests.
@@ -70,7 +70,7 @@ public class HgTestChangeListManager {
       filesInChangeList.add(c.getVirtualFile());
     }
     for (VirtualFile f : files) {
-      Assert.assertTrue(filesInChangeList.contains(f));
+      Assertions.assertTrue(filesInChangeList.contains(f));
     }
   }
 

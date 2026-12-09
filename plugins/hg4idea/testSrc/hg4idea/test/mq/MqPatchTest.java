@@ -16,14 +16,18 @@
 package hg4idea.test.mq;
 
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.EmptyConsumer;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.vcs.log.Hash;
 import com.intellij.vcs.log.TimedVcsCommit;
-import hg4idea.test.HgPlatformTest;
+import hg4idea.test.HgPlatformTestContext;
 import hg4idea.test.HgTestUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgNameWithHashInfo;
 import org.zmlx.hg4idea.command.mq.HgQImportCommand;
 import org.zmlx.hg4idea.command.mq.HgQNewCommand;
@@ -42,8 +46,15 @@ import static com.intellij.openapi.vcs.Executor.append;
 import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static hg4idea.test.HgExecutor.hg;
+import static hg4idea.test.HgPlatformTestContext.appendToHgrc;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static hg4idea.test.HgPlatformTestContext.updateRepoConfig;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public class MqPatchTest extends HgPlatformTest {
+@TestApplication
+public class MqPatchTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
   private static final String SUBJECT = "mqCommand executed!";
   private static final String MESSAGE = SUBJECT + "\nDont worry!";
@@ -52,31 +63,33 @@ public class MqPatchTest extends HgPlatformTest {
   private HgRepository myHgRepository;
   private VirtualFile myMqPatchDir;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    cd(myRepository);
-    appendToHgrc(myRepository, """
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
+    appendToHgrc(context.getRepository(), """
       [extensions]
       mq=
       """);
-    HgTestUtil.updateDirectoryMappings(myProject, myRepository);
-    updateRepoConfig(myProject, myRepository);
+    HgTestUtil.updateDirectoryMappings(context.getProject(), context.getRepository());
+    updateRepoConfig(context.getProject(), context.getRepository());
 
     hg("qinit");
     hg("branch " + BRANCH);
     touch(FILENAME, "f1");
-    myRepository.refresh(false, true);
+    context.getRepository().refresh(false, true);
     hg("add " + FILENAME);
     hg("commit -m '" + MESSAGE + "'");
-    HgTestUtil.updateDirectoryMappings(myProject, myRepository);
-    myHgRepository = HgUtil.getRepositoryManager(myProject).getRepositoryForRoot(myRepository);
+    HgTestUtil.updateDirectoryMappings(context.getProject(), context.getRepository());
+    myHgRepository = HgUtil.getRepositoryManager(context.getProject()).getRepositoryForRoot(context.getRepository());
     assert myHgRepository != null;
     myMqPatchDir = myHgRepository.getHgDir().findChild("patches");
   }
 
+  @Test
   public void testMqPatchInfoAfterQImport() {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     HgQImportCommand importCommand = new HgQImportCommand(myHgRepository);
     importCommand.executeInCurrentThread("tip");
     MqPatchDetails patchDetails = updateAndGetDetails();
@@ -84,28 +97,32 @@ public class MqPatchTest extends HgPlatformTest {
     assertEqualsCommitInfo(tipCommitDetailsFromLog, patchDetails);
   }
 
+  @Test
   public void testMqPatchInfoAfterQNew() throws Exception {
-    cd(myRepository);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getRepository());
     append(FILENAME, "modify");
-    myRepository.refresh(false,true);
-    new HgQNewCommand(myProject, myHgRepository, MESSAGE, false).executeInCurrentThread();
-    myRepository.refresh(false,true);
+    context.getRepository().refresh(false,true);
+    new HgQNewCommand(context.getProject(), myHgRepository, MESSAGE, false).executeInCurrentThread();
+    context.getRepository().refresh(false,true);
     MqPatchDetails patchDetails = updateAndGetDetails();
     assertEqualsCommitInfo(null, patchDetails);
   }
 
   @NotNull
   private MqPatchDetails updateAndGetDetails() {
+    HgPlatformTestContext context = hgFixture.get();
     myHgRepository.update();
     List<HgNameWithHashInfo> appliedPatches = myHgRepository.getMQAppliedPatches();
     assertEquals(1, appliedPatches.size());
     String patchName = ContainerUtil.getFirstItem(HgUtil.getNamesWithoutHashes(appliedPatches));
     assertNotNull(patchName);
-    return HgMqAdditionalPatchReader.readMqPatchInfo(myRepository, getFileByPatchName(patchName));
+    return HgMqAdditionalPatchReader.readMqPatchInfo(context.getRepository(), getFileByPatchName(patchName));
   }
 
   private TimedVcsCommit getLastRevisionDetails() {
-    return ContainerUtil.getFirstItem(HgHistoryUtil.readAllHashes(myProject, myRepository, EmptyConsumer.getInstance(), Arrays.asList("-r", "tip")));
+    HgPlatformTestContext context = hgFixture.get();
+    return ContainerUtil.getFirstItem(HgHistoryUtil.readAllHashes(context.getProject(), context.getRepository(), EmptyConsumer.getInstance(), Arrays.asList("-r", "tip")));
   }
 
   private File getFileByPatchName(@NotNull String patchName) {

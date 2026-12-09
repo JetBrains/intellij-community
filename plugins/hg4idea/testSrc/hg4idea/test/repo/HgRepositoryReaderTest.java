@@ -19,8 +19,12 @@ import com.intellij.dvcs.DvcsUtil;
 import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.VcsTestUtil;
-import hg4idea.test.HgPlatformTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import hg4idea.test.HgPlatformTestContext;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.repo.HgRepositoryReader;
 import org.zmlx.hg4idea.util.HgUtil;
 
@@ -30,8 +34,13 @@ import java.util.Collection;
 import java.util.HashSet;
 
 import static com.intellij.openapi.vcs.Executor.debug;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class HgRepositoryReaderTest extends HgPlatformTest {
+@TestApplication
+public class HgRepositoryReaderTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
   @NotNull private HgRepositoryReader myRepositoryReader;
   @NotNull private File myHgDir;
@@ -40,10 +49,10 @@ public class HgRepositoryReaderTest extends HgPlatformTest {
   @NotNull private Collection<String> myTags;
   @NotNull private Collection<String> myLocalTags;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myHgDir = new File(myRepository.getPath(), ".hg");
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
+    myHgDir = new File(context.getRepository().getPath(), ".hg");
     assertTrue(myHgDir.exists());
     File pluginRoot = new File(PluginPathManager.getPluginHomePath("hg4idea"));
 
@@ -65,17 +74,19 @@ public class HgRepositoryReaderTest extends HgPlatformTest {
     FileUtil.copy(testTagFile, new File(myHgDir.getParentFile(), ".hgtags"));
     FileUtil.copy(testLocalTagFile, new File(myHgDir, "localtags"));
 
-    myRepositoryReader = new HgRepositoryReader(myVcs, myHgDir);
+    myRepositoryReader = new HgRepositoryReader(context.getVcs(), myHgDir);
     myBranches = readBranches();
     myBookmarks = readRefs(testBookmarkFile);
     myTags = readRefs(testTagFile);
     myLocalTags = readRefs(testLocalTagFile);
   }
 
+  @Test
   public void testCurrentRecision() {
     assertEquals("33ef48b940a9797973c3becd9d3a181593f5b57a", myRepositoryReader.readCurrentRevision());
   }
 
+  @Test
   public void testTip() {
     File cacheDir = new File(myHgDir, "cache");
     assertTrue(cacheDir.exists());
@@ -85,26 +96,31 @@ public class HgRepositoryReaderTest extends HgPlatformTest {
     assertEquals("25e44c95b2612e3cdf29a704dabf82c77066cb67", myRepositoryReader.readCurrentTipRevision());
   }
 
+  @Test
   public void testCurrentBranch() {
     String currentBranch = myRepositoryReader.readCurrentBranch();
     assertEquals("firstBranch", currentBranch);
   }
 
+  @Test
   public void testBranches() {
     Collection<String> branches = myRepositoryReader.readBranches().keySet();
     VcsTestUtil.assertEqualCollections(branches, myBranches);
   }
 
+  @Test
   public void testBookmarks() {
     Collection<String> bookmarks = HgUtil.getNamesWithoutHashes(myRepositoryReader.readBookmarks());
     VcsTestUtil.assertEqualCollections(bookmarks, myBookmarks);
   }
 
+  @Test
   public void testTags() {
     Collection<String> tags = HgUtil.getNamesWithoutHashes(myRepositoryReader.readTags());
     VcsTestUtil.assertEqualCollections(tags, myTags);
   }
 
+  @Test
   public void testLocalTags() {
     Collection<String> localTags = HgUtil.getNamesWithoutHashes(myRepositoryReader.readLocalTags());
     VcsTestUtil.assertEqualCollections(localTags, myLocalTags);
@@ -124,6 +140,7 @@ public class HgRepositoryReaderTest extends HgPlatformTest {
   }
 
 
+  @Test
   public void testCurrentBookmark() {
     assertEquals("B_BookMark", myRepositoryReader.readCurrentBookmark());
   }

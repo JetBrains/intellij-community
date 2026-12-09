@@ -15,12 +15,14 @@
  */
 package hg4idea.test.validator;
 
-import hg4idea.test.HgPlatformTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import hg4idea.test.HgPlatformTestContext;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.zmlx.hg4idea.repo.HgRepository;
 import org.zmlx.hg4idea.repo.HgRepositoryImpl;
 import org.zmlx.hg4idea.util.HgBranchReferenceValidator;
@@ -31,9 +33,15 @@ import java.util.List;
 import static com.intellij.openapi.vcs.Executor.cd;
 import static com.intellij.openapi.vcs.Executor.echo;
 import static hg4idea.test.HgExecutor.hg;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@RunWith(Parameterized.class)
-public class HgReferenceValidatorTest extends HgPlatformTest {
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("createData")
+public class HgReferenceValidatorTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
   private HgBranchReferenceValidator myValidator;
   private static final String BRANCH_NAME = "ABranch";
@@ -42,12 +50,13 @@ public class HgReferenceValidatorTest extends HgPlatformTest {
   @NotNull private final String myBranchName;
   private final boolean myExpected;
 
-  @Before
-  public void before() {
-    HgRepository hgRepository = HgRepositoryImpl.getInstance(myRepository, myProject, myProject);
+  @BeforeEach
+  void before() {
+    HgPlatformTestContext context = hgFixture.get();
+    HgRepository hgRepository = HgRepositoryImpl.getInstance(context.getRepository(), context.getProject(), context.getProject());
     assertNotNull(hgRepository);
     myValidator = new HgBranchReferenceValidator(hgRepository);
-    cd(myRepository);
+    cd(context.getRepository());
     hg("branch '" + BRANCH_NAME + "'");
     String firstFile = "file.txt";
     echo(firstFile, BRANCH_NAME);
@@ -63,7 +72,6 @@ public class HgReferenceValidatorTest extends HgPlatformTest {
   }
 
 
-  @Parameterized.Parameters(name = "{0}")
   public static Collection<Object[]> createData() {
     return List.of(new Object[][]{
       {"WORD", "branch", true},
@@ -87,7 +95,7 @@ public class HgReferenceValidatorTest extends HgPlatformTest {
 
   @Test
   public void testValid() {
-    assertEquals(" Wrong validation for " + myBranchName, myExpected, myValidator.checkInput(myBranchName));
-    assertEquals(" Should be valid " + myBranchName, myExpected, myValidator.canClose(myBranchName));
+    assertEquals(myExpected, myValidator.checkInput(myBranchName), " Wrong validation for " + myBranchName);
+    assertEquals(myExpected, myValidator.canClose(myBranchName), " Should be valid " + myBranchName);
   }
 }

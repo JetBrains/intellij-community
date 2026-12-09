@@ -17,7 +17,11 @@ package hg4idea.test.config;
 
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.VcsTestUtil;
-import hg4idea.test.HgPlatformTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import hg4idea.test.HgPlatformTestContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.util.HgUtil;
 
 import java.io.IOException;
@@ -25,37 +29,44 @@ import java.util.Arrays;
 import java.util.Collection;
 
 import static com.intellij.openapi.vcs.Executor.cd;
+import static hg4idea.test.HgPlatformTestContext.appendToHgrc;
+import static hg4idea.test.HgPlatformTestContext.hgPlatformContextFixture;
+import static hg4idea.test.HgPlatformTestContext.updateRepoConfig;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class HgConfigTest extends HgPlatformTest {
+@TestApplication
+public class HgConfigTest {
+  private final TestFixture<HgPlatformTestContext> hgFixture = hgPlatformContextFixture();
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    try {
-      prepareSecondRepository();
-    }
-    catch (Exception | Error e) {
-      tearDown();
-      throw e;
-    }
+  @BeforeEach
+  void setUp() throws Exception {
+    HgPlatformTestContext context = hgFixture.get();
+    context.prepareSecondRepository();
   }
 
+  @Test
   public void testDefaultPathInClonedRepo() {
-    cd(myChildRepo);
-    updateRepoConfig(myProject, myChildRepo);
-    final String defaultPath = HgUtil.getRepositoryDefaultPath(myProject, myChildRepo);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getChildRepo());
+    updateRepoConfig(context.getProject(), context.getChildRepo());
+    final String defaultPath = HgUtil.getRepositoryDefaultPath(context.getProject(), context.getChildRepo());
     assertNotNull(defaultPath);
-    assertEquals(myRepository.getPath(),
+    assertEquals(context.getRepository().getPath(),
                  FileUtil.toSystemIndependentName(defaultPath));
   }
 
+  @Test
   public void testPushPathInClonedRepo() throws IOException {
     checkDefaultPushPath();
   }
 
+  @Test
   public void testPushPathInClonedRepoWithDebugOption() throws IOException {
-    cd(myChildRepo);
-    appendToHgrc(myChildRepo, """
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getChildRepo());
+    appendToHgrc(context.getChildRepo(), """
 
       [ui]
       debug=True""");
@@ -63,50 +74,57 @@ public class HgConfigTest extends HgPlatformTest {
   }
 
   private void checkDefaultPushPath() throws IOException {
-    cd(myChildRepo);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getChildRepo());
     String pushPath = "somePath";
-    appendToHgrc(myChildRepo, "\n[paths]\n" +
+    appendToHgrc(context.getChildRepo(), "\n[paths]\n" +
                               "default-push = " + pushPath);
-    appendToHgrc(myChildRepo, "\n[paths]\n" +
+    appendToHgrc(context.getChildRepo(), "\n[paths]\n" +
                               "default:pushurl = " + pushPath);
-    updateRepoConfig(myProject, myChildRepo);
-    final String defaultPushPath = HgUtil.getRepositoryDefaultPushPath(myProject, myChildRepo);
+    updateRepoConfig(context.getProject(), context.getChildRepo());
+    final String defaultPushPath = HgUtil.getRepositoryDefaultPushPath(context.getProject(), context.getChildRepo());
     assertNotNull(defaultPushPath);
-    String absolutePath = FileUtil.toSystemIndependentName(myChildRepo.getPath() + "/" + pushPath);
+    String absolutePath = FileUtil.toSystemIndependentName(context.getChildRepo().getPath() + "/" + pushPath);
     // after default-push config deprecation around version 3.7 ,hg reports the same value that is contained in hgrc file
     assertTrue(absolutePath.contains(FileUtil.toSystemIndependentName(defaultPushPath)));
   }
 
+  @Test
   public void testPushPathWithoutAppropriateConfig() {
-    cd(myChildRepo);
-    final String defaultPushPath = HgUtil.getRepositoryDefaultPushPath(myProject, myChildRepo);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getChildRepo());
+    final String defaultPushPath = HgUtil.getRepositoryDefaultPushPath(context.getProject(), context.getChildRepo());
     assertNotNull(defaultPushPath);
-    assertEquals(myRepository.getPath(),
+    assertEquals(context.getRepository().getPath(),
                  FileUtil.toSystemIndependentName(defaultPushPath));
   }
 
+  @Test
   public void testMultiPathConfig() throws IOException {
-    cd(myChildRepo);
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getChildRepo());
     final String path1 = "https://bitbucket.org/nadushnik/hgtestrepo";
     final String path2 = "https://bitbucket.org/nadushnik/javarepo";
     final String path3 = "https://bitbucket.org/nadushnik/hgTestRepo2";
-    appendToHgrc(myChildRepo, "\n[paths]" +
+    appendToHgrc(context.getChildRepo(), "\n[paths]" +
                               "\npath1=" + path1 +
                               "\npath2=" + path2 +
                               "\npath3=" + path3);
-    updateRepoConfig(myProject, myChildRepo);
-    final Collection<String> paths = HgUtil.getRepositoryPaths(myProject, myChildRepo);
-    final Collection<String> expectedPaths = Arrays.asList(FileUtil.toSystemDependentName(myRepository.getPath()), path1, path2, path3);
+    updateRepoConfig(context.getProject(), context.getChildRepo());
+    final Collection<String> paths = HgUtil.getRepositoryPaths(context.getProject(), context.getChildRepo());
+    final Collection<String> expectedPaths = Arrays.asList(FileUtil.toSystemDependentName(context.getRepository().getPath()), path1, path2, path3);
     VcsTestUtil.assertEqualCollections(paths, expectedPaths);
   }
 
+  @Test
   public void testLargeExtensionInClonedRepo() throws IOException {
-    cd(myChildRepo);
-    appendToHgrc(myChildRepo, """
+    HgPlatformTestContext context = hgFixture.get();
+    cd(context.getChildRepo());
+    appendToHgrc(context.getChildRepo(), """
 
       [extensions]
       largefiles =""");
-    updateRepoConfig(myProject, myChildRepo);
-    assertNotNull(HgUtil.getConfig(myProject, myChildRepo, "extensions", "largefiles"));
+    updateRepoConfig(context.getProject(), context.getChildRepo());
+    assertNotNull(HgUtil.getConfig(context.getProject(), context.getChildRepo(), "extensions", "largefiles"));
   }
 }
