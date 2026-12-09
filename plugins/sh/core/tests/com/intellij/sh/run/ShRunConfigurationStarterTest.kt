@@ -15,6 +15,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
+import com.intellij.platform.project.projectId
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -226,6 +227,26 @@ internal class ShRunConfigurationStarterTest {
 
       assertThat(starter.prepareCommand("echo test", directory, "README.md: bash", "bash")).isSameAs(settings)
       assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+      }
+    }
+  }
+
+  @Test
+  fun `the API of the frontend adds the command configuration to the project of the id`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    service<ShRunConfigurationStarterApi>().addCommand(project.projectId(), "echo api", directory, "README.md: bash", "bash")
+    val settings = runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).single()
+    try {
+      val configuration = settings.configuration as ShRunConfiguration
+      assertThat(settings.isTemporary).isTrue()
+      assertThat(configuration.isMarkdownCodeBlock).isTrue()
+      assertThat(configuration.scriptText).isEqualTo("echo api")
+      assertThat(configuration.scriptTextShell).isEqualTo("bash")
     }
     finally {
       withContext(Dispatchers.EDT) {

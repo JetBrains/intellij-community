@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
-import com.intellij.codeWithMe.ClientId
-import com.intellij.codeWithMe.asContextElement
 import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
@@ -21,17 +19,12 @@ import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal class ShRunConfigurationStarterImpl(
-  private val project: Project,
-  private val coroutineScope: CoroutineScope,
-) : ShRunConfigurationStarter {
+internal class ShRunConfigurationStarterImpl(private val project: Project) : ShRunConfigurationStarter {
 
   /**
    * Serializes configuration lookup, creation, and registration
@@ -49,10 +42,8 @@ internal class ShRunConfigurationStarterImpl(
     return true
   }
 
-  override fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
-    coroutineScope.launch(ClientId.current.asContextElement()) {
-      prepareCommand(command, workingDirectory, name, shell)
-    }
+  override suspend fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
+    prepareCommand(command, workingDirectory, name, shell)
   }
 
   /**

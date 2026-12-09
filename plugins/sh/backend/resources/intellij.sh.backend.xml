@@ -1,6 +1,7 @@
 <idea-plugin>
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
+    <module name="fleet.rpc"/>
     <module name="intellij.libraries.gson"/>
     <module name="intellij.libraries.kotlinx.collections.immutable"/>
     <module name="intellij.platform.analysis"/>
@@ -24,6 +25,7 @@
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.refactoring"/>
+    <module name="intellij.platform.rpc.backend"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.usageView"/>
     <module name="intellij.platform.util.ex"/>
@@ -57,6 +59,8 @@
     <localInspection language="Shell Script" shortName="ShellCheck" enabledByDefault="true"
                      bundle="messages.ShBundle" groupKey="sh.shell.script" key="display.name.shell.check"
                      level="ERROR" unfair="true" implementationClass="com.intellij.sh.backend.shellcheck.ShShellcheckInspection"/>
+    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.sh.backend.run.ShRunConfigurationStarterApiProvider"
+                                            apiInterfaces="com.intellij.sh.run.ShRunConfigurationStarterApi"/>
     <virtualFileCustomDataProvider implementation="com.intellij.sh.codeStyle.ShCodeStyleSettingsCustomDataSynchronizer"/>
     <completion.contributor id="shShebang" language="Shell Script"
                             implementationClass="com.intellij.sh.backend.completion.ShShebangCompletionContributor"

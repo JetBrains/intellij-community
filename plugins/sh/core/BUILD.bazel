@@ -70,6 +70,11 @@ jvm_library(
         "//platform/analysis-api:analysis",
         "//platform/projectModel-api:projectModel",
         "//platform/core-impl",
+        "@lib//:kotlin-stdlib",
+        "//platform/kernel/rpc.lite",
+        "//platform/platform-impl/rpc",
+        "//platform/project/shared:project",
+        "//libraries/kotlinx/serialization/core",
     ],
 )
 ### auto-generated section `build intellij.sh.core` end
@@ -151,6 +156,8 @@ jvm_library(
         "//platform/productMode",
         "//libraries/assertj-core",
         "//platform/util/jdom",
+        "//platform/project/shared:project",
+        "//platform/kernel/rpc.lite",
     ],
 )
 ### auto-generated section `build intellij.sh.tests` end

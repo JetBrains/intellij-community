@@ -2,7 +2,7 @@
 package com.intellij.sh.markdown
 
 import com.intellij.lang.Language
-import com.intellij.openapi.components.serviceOrNull
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -10,7 +10,6 @@ import com.intellij.platform.eel.provider.utils.EelPathUtils
 import com.intellij.sh.ShBundle
 import com.intellij.sh.ShLanguage
 import com.intellij.sh.run.ShCommandTitleUtil
-import com.intellij.sh.run.ShRunConfigurationStarter
 import com.intellij.sh.run.ShSelectedTerminalRunner
 import com.intellij.util.PathUtil
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.MarkdownCodeFenceRunner
@@ -30,9 +29,8 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
       val sourceFileUrl = context.sourceFileUrl
       val fenceLanguage = context.fenceLanguage?.let(CodeFenceLanguageGuesser::languageOf)
       val shell = fenceLanguage?.lowercase()?.takeIf { it == "bash" || it == "sh" || it == "zsh" }
-      val starter = project.serviceOrNull<ShRunConfigurationStarter>()
       fun addConfiguration(workingDirectory: String) {
-        starter?.addCommand(command, workingDirectory, configurationName(sourceFileUrl, fenceLanguage), shell)
+        project.service<ShMarkdownRunConfigurations>().add(command, workingDirectory, configurationName(sourceFileUrl, fenceLanguage), shell)
       }
       fun createTerminal(workingDirectory: String) {
         addConfiguration(workingDirectory)

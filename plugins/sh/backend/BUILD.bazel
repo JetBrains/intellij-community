@@ -62,6 +62,8 @@ jvm_library(
         "//platform/util/concurrency",
         "//platform/util:util-ui",
         "//platform/util-ex",
+        "//fleet/rpc",
+        "//platform/kernel/rpc.backend",
     ],
 )
 ### auto-generated section `build intellij.sh.backend` end

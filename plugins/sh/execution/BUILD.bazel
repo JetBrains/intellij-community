@@ -46,6 +46,8 @@ jvm_library(
         "//platform/lang-impl",
         "//platform/consoleView",
         "//platform/forms_rt:java-guiForms-rt",
+        "//platform/project/shared:project",
+        "//platform/kernel/rpc.lite",
     ],
 )
 ### auto-generated section `build intellij.sh.execution` end

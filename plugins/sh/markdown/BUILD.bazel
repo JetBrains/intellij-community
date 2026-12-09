@@ -41,6 +41,7 @@ jvm_library(
         "//platform/eel-provider",
         "//platform/platform-api:ide",
         "//platform/kernel/rpc.lite",
+        "//platform/project/shared:project",
         "//platform/util",
     ],
 )

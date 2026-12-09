@@ -14,7 +14,9 @@
     <module name="intellij.platform.ide"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.lang.impl"/>
+    <module name="intellij.platform.project"/>
     <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.rpc.lite"/>
     <module name="intellij.platform.util.ui"/>
     <module name="intellij.sh.core"/>
   </dependencies>
@@ -31,6 +33,8 @@
     <runConfigurationBeforeRunProviderDelegate implementation="com.intellij.sh.run.ShBeforeRunProviderDelegate"/>
     <projectService serviceInterface="com.intellij.sh.run.ShRunConfigurationStarter"
                     serviceImplementation="com.intellij.sh.run.ShRunConfigurationStarterImpl"/>
+    <applicationService serviceInterface="com.intellij.sh.run.ShRunConfigurationStarterApi"
+                        serviceImplementation="com.intellij.sh.run.ShRunConfigurationStarterApiImpl"/>
     <execution.editConfigurationsDialogCustomizer implementation="com.intellij.sh.run.ShEditConfigurationsDialogCustomizer"/>
     <registryKey key="sh.run.configuration.new.editor" defaultValue="true" restartRequired="false"
                  description="Shows the new editor of the Shell Script run configuration"/>
