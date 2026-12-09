@@ -53,7 +53,7 @@ public final class PublicConstructorInspection extends BaseInspection {
       }
       PsiMethod[] constructors = aClass.getConstructors();
       for (PsiMethod constructor : constructors) {
-        if (!constructor.hasModifierProperty(PsiModifier.PUBLIC)) {
+        if (!constructor.isPhysical() || !constructor.hasModifierProperty(PsiModifier.PUBLIC)) {
           continue;
         }
         if (SerializationUtils.isExternalizable(aClass) && constructor.getParameterList().isEmpty()) {
