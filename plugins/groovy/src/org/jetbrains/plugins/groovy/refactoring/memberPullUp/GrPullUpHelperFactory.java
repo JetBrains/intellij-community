@@ -24,4 +24,9 @@ public final class GrPullUpHelperFactory implements PullUpHelperFactory{
   public PullUpHelper createPullUpHelper(PullUpData data) {
     return new GrPullUpHelper(data);
   }
+
+  @Override
+  public boolean isModPlanSupported() {
+    return true;
+  }
 }

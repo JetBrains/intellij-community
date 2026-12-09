@@ -214,7 +214,7 @@ public class GrPullUpHelper implements PullUpHelper<MemberInfo> {
   public void updateUsage(PsiElement element) {
     if (element instanceof GrReferenceExpression) {
       GrExpression qualifierExpression = ((GrReferenceExpression)element).getQualifierExpression();
-      if (qualifierExpression instanceof GrReferenceExpression && ((GrReferenceExpression)qualifierExpression).resolve() == mySourceClass) {
+      if (qualifierExpression instanceof GrReferenceExpression && ((GrReferenceExpression)qualifierExpression).isReferenceTo(mySourceClass)) {
         ((GrReferenceExpression)qualifierExpression).bindToElement(myTargetSuperClass);
       }
     }
@@ -254,7 +254,8 @@ public class GrPullUpHelper implements PullUpHelper<MemberInfo> {
 
     final boolean isOriginalMethodAbstract =
       method.hasModifierProperty(PsiModifier.ABSTRACT) || method.hasModifierProperty(PsiModifier.DEFAULT);
-    if (myTargetSuperClass.isInterface() || info.isToAbstract()) {
+    boolean isStaticToInterface = method.hasModifierProperty(PsiModifier.STATIC) && myTargetSuperClass.isInterface();
+    if ((myTargetSuperClass.isInterface() && !isStaticToInterface) || info.isToAbstract()) {
       GroovyChangeContextUtil.clearContextInfo(method);
       RefactoringUtil.makeMethodAbstract(myTargetSuperClass, methodCopy);
       if (myTargetSuperClass.isInterface()) {
@@ -511,6 +512,10 @@ public class GrPullUpHelper implements PullUpHelper<MemberInfo> {
     fixReferencesToStatic(field);
     if (myTargetSuperClass.isInterface()) {
       PsiUtil.setModifierProperty(field, PsiModifier.PUBLIC, true);
+    }
+    else if (field.hasModifierProperty(PsiModifier.FINAL) && field.getInitializerGroovy() == null) {
+      // The helper moves no assignment (see moveFieldInitializations), so the assignments stay in the source class.
+      PsiUtil.setModifierProperty(field, PsiModifier.FINAL, false);
     }
     final PsiMember movedElement = (PsiMember)myTargetSuperClass.add(convertFieldToLanguage(field, myTargetSuperClass.getLanguage()));
     myMembersAfterMove.add(movedElement);
