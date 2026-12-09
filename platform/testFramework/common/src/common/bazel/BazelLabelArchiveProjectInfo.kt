@@ -17,7 +17,7 @@ data class BazelLabelArchiveProjectInfo(
 ) {
   /**
    * Unpacks the archive and returns the project home. Under `bazel test` it extracts into `TEST_TMPDIR`, which only
-   * grows: prefer [withUnpackedProject], which frees it.
+   * grows: prefer [withUnpackedProject], which frees it, or call [deleteUnpackedProject].
    */
   fun unpackProject(): Path {
     val label = BazelLabel.fromString(bazelLabel)
@@ -51,8 +51,11 @@ data class BazelLabelArchiveProjectInfo(
     }
   }
 
-  @PublishedApi
-  internal fun deleteUnpackedProject() {
+  /**
+   * Deletes the extraction of [unpackProject] under `bazel test`. Outside Bazel the extraction is the shared download cache, so it stays.
+   * Use it when more than one test shares one extraction.
+   */
+  fun deleteUnpackedProject() {
     if (BazelTestUtil.isUnderBazelTest) {
       deleteTestDir(bazelTestExtractionTarget())
     }
