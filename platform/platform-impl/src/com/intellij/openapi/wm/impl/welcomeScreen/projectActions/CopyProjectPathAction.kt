@@ -18,7 +18,7 @@ class CopyProjectPathAction : RecentProjectsWelcomeScreenActionBase() {
 
   override fun update(event: AnActionEvent) {
     val item = getSelectedItem(event)
-    event.presentation.isEnabled = item is RecentProjectItem
+    event.presentation.isEnabled = item is RecentProjectItem && item.pathToDisplay != null
     event.presentation.isVisible = item !is ProviderRecentProjectItem
   }
 

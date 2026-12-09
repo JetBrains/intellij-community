@@ -57,7 +57,7 @@ internal class OpenInTerminal : RecentProjectsWelcomeScreenActionBase() {
 
 private fun RecentProjectTreeItem.getProjectPath(): String? {
   return when (this) {
-    is RecentProjectItem -> projectPath
+    is RecentProjectItem -> projectPath.takeIf { pathToDisplay != null }
     is ProviderRecentProjectItem -> projectPath
     else -> null
   }

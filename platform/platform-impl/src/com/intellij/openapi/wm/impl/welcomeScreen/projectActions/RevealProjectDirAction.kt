@@ -15,7 +15,7 @@ import kotlin.io.path.isDirectory
 @Suppress("ActionPresentationInstantiatedInCtor")
 class RevealProjectDirAction : DumbAwareAction(RevealFileAction.getActionName()), LightEditCompatible, ActionRemoteBehaviorSpecification.Disabled {
   override fun update(e: AnActionEvent) {
-    val hasItemsToOpen = getSelectedItems(e)?.any { it is RecentProjectItem } == true
+    val hasItemsToOpen = getSelectedItems(e)?.any { it is RecentProjectItem && it.pathToDisplay != null } == true
     e.presentation.isEnabled = RevealFileAction.isDirectoryOpenSupported() && hasItemsToOpen
     e.presentation.isVisible = hasItemsToOpen
   }
@@ -23,7 +23,7 @@ class RevealProjectDirAction : DumbAwareAction(RevealFileAction.getActionName())
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
 
   override fun actionPerformed(e: AnActionEvent) {
-    getSelectedItems(e)?.filterIsInstance<RecentProjectItem>()?.forEach { item ->
+    getSelectedItems(e)?.filterIsInstance<RecentProjectItem>()?.filter { it.pathToDisplay != null }?.forEach { item ->
       val projectPath = Path.of(item.projectPath)
       when {
         RevealFileAction.isSupported() -> RevealFileAction.openFile(projectPath)

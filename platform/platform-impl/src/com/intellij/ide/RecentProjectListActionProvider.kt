@@ -306,6 +306,7 @@ open class RecentProjectListActionProvider {
       vcsActionsEnabled = vcsActionsEnabled(reopenProjectAction.projectPath),
       activationTimestamp = reopenProjectAction.activationTimestamp,
       projectGroup = projectGroup,
+      pathToDisplay = reopenProjectAction.projectPathToDisplay,
     )
   }
 

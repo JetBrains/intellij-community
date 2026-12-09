@@ -69,18 +69,20 @@ private fun convertToJumpTasks(actions: List<AnAction>): List<JumpTask> {
       continue
     }
 
+    // a project with no path to display has no path in its tooltip either, see ProjectToolbarWidgetPresentable.projectPathToDisplay
+    val showsPath = action.projectPathToDisplay != null
     val taskTitle: String
     val taskTooltip: String
     val presentationText = action.projectDisplayName
     if (presentationText.isNotBlank()) {
       taskTitle = presentationText
-      taskTooltip = "$presentationText ($projectPathSystem)"
+      taskTooltip = if (showsPath) "$presentationText ($projectPathSystem)" else presentationText
     }
     else {
       val projectName = action.projectNameToDisplay
       if (!projectName.isBlank()) {
         taskTitle = projectName
-        taskTooltip = "$projectName ($projectPathSystem)"
+        taskTooltip = if (showsPath) "$projectName ($projectPathSystem)" else projectName
       }
       else {
         taskTitle = projectPathSystem

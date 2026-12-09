@@ -674,12 +674,11 @@ class RecentProjectFilteringTree internal constructor(
 
       fun customizeComponent(item: RecentProjectItem, rowHovered: Boolean): JComponent {
         val isProjectValid = isProjectPathValid(item.projectPath)
-        val projectPath = FileUtil.getLocationRelativeToUserHome(PathUtil.toSystemDependentName(item.projectPath), false)
+        // a row with no path to display has no path in its tooltip either, see RecentProjectItem.pathToDisplay
+        val projectPath = item.pathToDisplay
         val projectIcon = recentProjectsManager.getProjectIcon(item.projectPath, isProjectValid, unscaledProjectIconSize())
-        val tooltip = when {
-          isProjectValid -> PathUtil.toSystemDependentName(projectPath)
-          else -> PathUtil.toSystemDependentName(projectPath) + " " + IdeBundle.message("recent.project.unavailable")
-        }
+        val unavailable = if (isProjectValid) null else IdeBundle.message("recent.project.unavailable")
+        val tooltip = listOfNotNull(projectPath?.let(PathUtil::toSystemDependentName), unavailable).joinToString(" ").ifEmpty { null }
         customizeComponent(displayName = item.displayName,
                            projectPath = projectPath,
                            branchName = item.branchName,

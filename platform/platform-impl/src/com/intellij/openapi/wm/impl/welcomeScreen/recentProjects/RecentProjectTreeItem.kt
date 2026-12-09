@@ -25,6 +25,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.wm.impl.headertoolbar.ProjectToolbarWidgetPresentable
 import com.intellij.openapi.wm.impl.welcomeScreen.FlatWelcomeFrame
 import com.intellij.openapi.wm.impl.welcomeScreen.ProjectDetector
 import com.intellij.openapi.wm.impl.welcomeScreen.cloneableProjects.CloneableProjectsService
@@ -38,6 +39,7 @@ import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.BitUtil
+import com.intellij.util.PathUtil
 import com.intellij.util.SystemProperties
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -104,6 +106,12 @@ internal data class RecentProjectItem(
   val vcsActionsEnabled: Boolean = false,
   val projectGroup: ProjectGroup?,
   val activationTimestamp: Long?,
+  /**
+   * The path that the row shows below the name and in its tooltip, and that the search finds the row by. `null` for a project
+   * whose path the product does not show, see [ProjectToolbarWidgetPresentable.projectPathToDisplay]: the row shows only the
+   * name, and the actions that show the path are off for it.
+   */
+  @NlsSafe val pathToDisplay: String? = FileUtil.getLocationRelativeToUserHome(PathUtil.toSystemDependentName(projectPath), false),
 ) : RecentProjectTreeItem {
   override fun displayName(): String = displayName
 
@@ -183,12 +191,15 @@ internal data class RecentProjectItem(
   }
 
   fun searchName(): String {
+    val groupName = RecentProjectsManagerBase.getInstanceEx().findGroup(projectPath)?.name.orEmpty()
+    if (pathToDisplay == null) {
+      return "$groupName $displayName"
+    }
     val home = SystemProperties.getUserHome()
     var path = projectPath
     if (FileUtil.startsWith(path, home)) {
       path = path.substring(home.length)
     }
-    val groupName = RecentProjectsManagerBase.getInstanceEx().findGroup(projectPath)?.name.orEmpty()
     return "$groupName $path $displayName"
   }
 }
