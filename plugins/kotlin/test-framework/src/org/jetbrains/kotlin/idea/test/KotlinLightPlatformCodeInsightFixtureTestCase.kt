@@ -7,6 +7,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import java.io.File
 
+@Deprecated("Use kotlinProjectFixture and kotlinLightCodeInsightFixture in a JUnit 5 test.")
 abstract class KotlinLightPlatformCodeInsightFixtureTestCase : BasePlatformTestCase() {
 
     override fun setUp() {

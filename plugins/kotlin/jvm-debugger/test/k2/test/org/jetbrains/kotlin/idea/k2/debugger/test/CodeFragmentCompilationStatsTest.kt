@@ -1,28 +1,35 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.debugger.test
 
-import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentCompilationStats
-import org.jetbrains.kotlin.idea.test.KotlinLightPlatformCodeInsightFixtureTestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.minutes
 
 // KTIJ-15594, KTIJ-19974: a write action during the analysis of a code fragment (a breakpoint condition) restarts the
 // analysis instead of failing the evaluation with ProcessCanceledException
-class CodeFragmentCompilationStatsTest : KotlinLightPlatformCodeInsightFixtureTestCase() {
+@TestApplication
+class CodeFragmentCompilationStatsTest {
 
-    fun testAnalysisInterruptedByWriteActionIsRestarted() {
+    @Test
+    fun testAnalysisInterruptedByWriteActionIsRestarted(): Unit = timeoutRunBlocking(1.minutes) {
         val stats = CodeFragmentCompilationStats()
         val firstAttemptStarted = CountDownLatch(1)
 
         val future = AppExecutorUtil.getAppExecutorService().submit(analysisCancellingFirstAttempt(stats, firstAttemptStarted))
 
-        assertTrue("The analysis did not start", firstAttemptStarted.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+        assertTrue(firstAttemptStarted.await(TIMEOUT_MS, TimeUnit.MILLISECONDS), "The analysis did not start")
         runEmptyWriteAction()
 
         val result = PlatformTestUtil.waitForFuture(future, TIMEOUT_MS)
@@ -31,9 +38,8 @@ class CodeFragmentCompilationStatsTest : KotlinLightPlatformCodeInsightFixtureTe
         assertTrue(stats.analysisTimeMs >= 0)
     }
 
-    // No lambdas in the test method: JUnit 3 takes their synthetic methods "test...\$lambda\$N" for tests.
-    private fun runEmptyWriteAction() {
-        WriteAction.run<Throwable> { }
+    private suspend fun runEmptyWriteAction() {
+        edtWriteAction { }
     }
 
     private fun analysisCancellingFirstAttempt(

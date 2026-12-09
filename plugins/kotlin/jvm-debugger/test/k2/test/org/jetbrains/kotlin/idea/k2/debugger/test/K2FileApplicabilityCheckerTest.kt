@@ -3,14 +3,27 @@ package org.jetbrains.kotlin.idea.k2.debugger.test
 
 import com.intellij.debugger.impl.DebuggerUtilsEx
 import com.intellij.debugger.mockJDI.MockVirtualMachine
-import kotlinx.coroutines.runBlocking
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.debugger.core.FileApplicabilityChecker
-import org.jetbrains.kotlin.idea.test.KotlinLightPlatformCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class K2FileApplicabilityCheckerTest : KotlinLightPlatformCodeInsightFixtureTestCase() {
+@TestApplication
+class K2FileApplicabilityCheckerTest {
+    companion object {
+        private val projectFixture = kotlinProjectFixture(LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR)
+    }
 
-    fun testGeneratedLambdaMethodDoesNotMatchTopLevelFunctionWithSamePrefix() = runBlocking {
+    private val project get() = projectFixture.get().project
+
+    @Test
+    fun testGeneratedLambdaMethodDoesNotMatchTopLevelFunctionWithSamePrefix(): Unit = timeoutRunBlocking(1.minutes) {
         val actualText = """
             package sample
 
@@ -21,18 +34,21 @@ class K2FileApplicabilityCheckerTest : KotlinLightPlatformCodeInsightFixtureTest
             }
         """.trimIndent()
 
-        val psiFactory = KtPsiFactory(project)
-        val actualFile = psiFactory.createFile("a.kt", actualText)
-        val competingFile = psiFactory.createFile(
-            "a.kt",
-            """
-                    package sample
+        val (actualFile, competingFile) = readAction {
+            val psiFactory = KtPsiFactory(project)
+            val actualFile = psiFactory.createFile("a.kt", actualText)
+            val competingFile = psiFactory.createFile(
+                "a.kt",
+                """
+                        package sample
 
-                    fun generateAdaptedCallableReference() {
-                        val competing = 1 // LOCATION
-                    }
-                """.trimIndent()
-        )
+                        fun generateAdaptedCallableReference() {
+                            val competing = 1 // LOCATION
+                        }
+                    """.trimIndent()
+            )
+            actualFile to competingFile
+        }
 
         val locationIndex = actualText.lines().indexOfFirst { "LOCATION" in it }
         check(locationIndex >= 0) { "Marker '${"LOCATION"}' not found" }

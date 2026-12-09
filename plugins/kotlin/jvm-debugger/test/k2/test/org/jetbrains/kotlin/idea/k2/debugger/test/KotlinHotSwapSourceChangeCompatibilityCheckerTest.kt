@@ -9,20 +9,27 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.xdebugger.impl.hotswap.HotSwapChangesCompatibility
 import com.intellij.xdebugger.impl.hotswap.SourceFileChange
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.debugger.core.hotswap.KotlinHotSwapSourceChangeCompatibilityChecker
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-class KotlinHotSwapSourceChangeCompatibilityCheckerTest : KotlinLightCodeInsightFixtureTestCase() {
-  override fun getProjectDescriptor(): LightProjectDescriptor = LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class KotlinHotSwapSourceChangeCompatibilityCheckerTest {
+  companion object {
+    private val projectFixture = kotlinProjectFixture(LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR)
+  }
+
+  private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR)
+  private val project get() = myFixture.project
 
   @Test
   fun `body code changed`() {
@@ -940,13 +947,13 @@ class KotlinHotSwapSourceChangeCompatibilityCheckerTest : KotlinLightCodeInsight
   }
 
   private fun assertCompatible(name: String, before: String, after: String) {
-    assertSame(name, HotSwapChangesCompatibility.Compatible, classify(before, after))
+    assertSame(HotSwapChangesCompatibility.Compatible, classify(before, after), name)
   }
 
   private fun assertIncompatible(name: String, before: String, after: String, reason: String) {
     val compatibility = classify(before, after)
-    assertTrue("$name: expected incompatible, got $compatibility", compatibility is HotSwapChangesCompatibility.Incompatible)
-    assertEquals(name, reason, (compatibility as HotSwapChangesCompatibility.Incompatible).reason)
+    assertTrue(compatibility is HotSwapChangesCompatibility.Incompatible, "$name: expected incompatible, got $compatibility")
+    assertEquals(reason, (compatibility as HotSwapChangesCompatibility.Incompatible).reason, name)
   }
 
   private fun assertUnknownOnOldFileFailure(before: String, after: String) {
