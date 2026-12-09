@@ -14,7 +14,6 @@ f:git4idea.annotate.GitAnnotationProvider
 - f:create(com.intellij.openapi.vfs.VirtualFile,java.lang.String,java.lang.String,java.util.List,java.util.List):git4idea.changes.GitBranchComparisonResult
 f:git4idea.changes.GitBranchComparisonResultUtilKt
 - *sf:createVcsChange(com.intellij.openapi.vcs.changes.RefComparisonChange,com.intellij.openapi.project.Project):com.intellij.openapi.vcs.changes.Change
-- *sf:getDiffComputer(git4idea.changes.GitTextFilePatchWithHistory):com.intellij.diff.util.DiffUserDataKeysEx$DiffComputer
 *:git4idea.checkout.GitCheckoutListener
 - com.intellij.openapi.vcs.CheckoutProvider$Listener
 - *sf:Companion:git4idea.checkout.GitCheckoutListener$Companion

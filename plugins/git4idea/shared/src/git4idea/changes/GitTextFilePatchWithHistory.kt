@@ -1,11 +1,16 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.changes
 
+import com.intellij.diff.comparison.ComparisonManagerImpl.getInstanceImpl
+import com.intellij.diff.comparison.iterables.DiffIterableUtil
+import com.intellij.diff.tools.util.text.LineOffsetsUtil
+import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.diff.util.Range
 import com.intellij.diff.util.Side
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diff.impl.patch.PatchHunkUtil
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
+import com.intellij.openapi.vcs.ex.isValidRanges
 import org.jetbrains.annotations.ApiStatus
 import kotlin.math.floor
 
@@ -200,5 +205,30 @@ class GitTextFilePatchWithHistory(val patch: TextFilePatch, val isCumulative: Bo
 
   companion object {
     private val LOG = logger<GitTextFilePatchWithHistory>()
+  }
+}
+
+@ApiStatus.Experimental
+fun GitTextFilePatchWithHistory.getDiffComputer(): DiffUserDataKeysEx.DiffComputer? {
+  if (patch.hunks.isEmpty()) {
+    logger<GitBranchComparisonResult>().info("Empty diff in patch $patch")
+    return null
+  }
+  val diffRanges = patch.hunks.map(PatchHunkUtil::getChangeOnlyRanges).flatten()
+  return DiffUserDataKeysEx.DiffComputer { text1, text2, policy, innerChanges, indicator ->
+    val comparisonManager = getInstanceImpl()
+    val lineOffsets1 = LineOffsetsUtil.create(text1)
+    val lineOffsets2 = LineOffsetsUtil.create(text2)
+
+    if (!isValidRanges(text1, text2, lineOffsets1, lineOffsets2, diffRanges)) {
+      // TODO: exception with attachments
+      error("Invalid diff line ranges for ${patch.filePath} in ${patch.afterVersionId!!}")
+    }
+    val iterable = DiffIterableUtil.create(diffRanges, lineOffsets1.lineCount,
+                                           lineOffsets2.lineCount)
+    DiffIterableUtil.iterateAll(iterable).map {
+      comparisonManager.compareLinesInner(it.first, text1, text2, lineOffsets1, lineOffsets2, policy, innerChanges,
+                                          indicator)
+    }.flatten()
   }
 }

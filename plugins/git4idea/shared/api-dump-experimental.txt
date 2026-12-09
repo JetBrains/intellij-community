@@ -35,6 +35,8 @@ f:git4idea.changes.GitBranchComparisonResultKt
 - f:isCumulative():Z
 - f:mapLine(java.lang.String,I,com.intellij.diff.util.Side):kotlin.Pair
 *f:git4idea.changes.GitTextFilePatchWithHistory$Companion
+f:git4idea.changes.GitTextFilePatchWithHistoryKt
+- *sf:getDiffComputer(git4idea.changes.GitTextFilePatchWithHistory):com.intellij.diff.util.DiffUserDataKeysEx$DiffComputer
 *:git4idea.remote.hosting.GitRemoteUrl
 - a:getRemote():git4idea.repo.GitRemote
 - a:getUrl():java.lang.String

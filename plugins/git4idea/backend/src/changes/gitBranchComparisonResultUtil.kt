@@ -1,17 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.changes
 
-import com.intellij.diff.comparison.ComparisonManagerImpl.getInstanceImpl
-import com.intellij.diff.comparison.iterables.DiffIterableUtil
-import com.intellij.diff.tools.util.text.LineOffsetsUtil
-import com.intellij.diff.util.DiffUserDataKeysEx
-import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diff.impl.patch.FilePatch
-import com.intellij.openapi.diff.impl.patch.PatchHunkUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.RefComparisonChange
-import com.intellij.openapi.vcs.ex.isValidRanges
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitContentRevision
@@ -40,31 +33,6 @@ object GitBranchComparisonResultUtil {
     headPatches: List<FilePatch>,
   ): GitBranchComparisonResult =
     GitBranchComparisonResult.create(baseSha, mergeBaseSha, commits, headPatches, ::GitRevisionNumber) { VcsUtil.getFilePath(vcsRoot, it) }
-}
-
-@ApiStatus.Experimental
-fun GitTextFilePatchWithHistory.getDiffComputer(): DiffUserDataKeysEx.DiffComputer? {
-  if (patch.hunks.isEmpty()) {
-    logger<GitBranchComparisonResult>().info("Empty diff in patch $patch")
-    return null
-  }
-  val diffRanges = patch.hunks.map(PatchHunkUtil::getChangeOnlyRanges).flatten()
-  return DiffUserDataKeysEx.DiffComputer { text1, text2, policy, innerChanges, indicator ->
-    val comparisonManager = getInstanceImpl()
-    val lineOffsets1 = LineOffsetsUtil.create(text1)
-    val lineOffsets2 = LineOffsetsUtil.create(text2)
-
-    if (!isValidRanges(text1, text2, lineOffsets1, lineOffsets2, diffRanges)) {
-      // TODO: exception with attachments
-      error("Invalid diff line ranges for ${patch.filePath} in ${patch.afterVersionId!!}")
-    }
-    val iterable = DiffIterableUtil.create(diffRanges, lineOffsets1.lineCount,
-                                           lineOffsets2.lineCount)
-    DiffIterableUtil.iterateAll(iterable).map {
-      comparisonManager.compareLinesInner(it.first, text1, text2, lineOffsets1, lineOffsets2, policy, innerChanges,
-                                          indicator)
-    }.flatten()
-  }
 }
 
 @ApiStatus.Experimental
