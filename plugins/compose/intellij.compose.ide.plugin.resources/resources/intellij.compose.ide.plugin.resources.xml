@@ -158,6 +158,14 @@
                      key="compose.inspection.image.resource.name"
                      level="ERROR"
                      shortName="ComposeResourcesImageResource"/>
+    <localInspection implementationClass="com.intellij.compose.ide.plugin.resources.inspections.ComposeResourcesEllipsisInspection"
+                     language="XML"
+                     enabledByDefault="true"
+                     bundle="messages.ComposeIdeBundle"
+                     groupKey="compose.inspection.group.name"
+                     key="compose.inspection.ellipsis.name"
+                     level="WARNING"
+                     shortName="ComposeResourcesEllipsis"/>
     <notificationGroup id="Compose resources SVG conversion"
                        displayType="BALLOON"
                        key="compose.svg.paste.dialog.group.name" />
