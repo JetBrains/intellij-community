@@ -442,6 +442,24 @@ class PyMonkeypatchTest {
     py.fixture.checkHighlighting(true, false, false)
   }
 
+  @TestFor(issues = ["PY-91101"])
+  @Test
+  fun `test attribute of a class with dynamic attributes is not checked`(): Unit = timeoutRunBlocking {
+    py.fixture.configureByText("test_dynamic.py", """
+      class Dyn:
+          "@DynamicAttrs"
+
+      class OtherDyn:
+          "@DynamicAttrs"
+
+      def test_foo(monkeypatch, d: Dyn, either: Dyn | OtherDyn):
+          monkeypatch.setattr(d, "anything", 1)
+          monkeypatch.setattr(either, "anything", 1)
+    """.trimIndent())
+    py.fixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
+    py.fixture.checkHighlighting(true, false, false)
+  }
+
   private fun addClientModule() {
     py.fixture.addFileToProject("bla/__init__.py", "")
     py.fixture.addFileToProject("bla/_client.py", """

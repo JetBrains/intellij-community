@@ -3,8 +3,10 @@ package com.jetbrains.python.testing.pyMock
 
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiReference
 import com.intellij.psi.util.QualifiedName
 import com.jetbrains.python.PyNames
+import com.jetbrains.python.inspections.unresolvedReference.PyIgnoredUnresolvedMembers
 import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyExpression
@@ -21,7 +23,6 @@ import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyImportedModuleType
 import com.jetbrains.python.psi.types.PyModuleType
 import com.jetbrains.python.psi.types.PyType
-import com.jetbrains.python.psi.types.PyTypeChecker
 import com.jetbrains.python.psi.types.PyUnionType
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.psi.types.isNoneType
@@ -83,23 +84,15 @@ internal fun isNoneFallbackOfUnresolvedImport(element: PsiElement, type: PyType?
   return (module.importTargets + fromImportElements).any { it.visibleName == name && it.multiResolve().isEmpty() }
 }
 
-/** Whether [type] is a module or a class whose attributes are all known, so a missing [name] is an error. */
-internal fun canCheckMembersOf(type: PyType?, name: String, anchor: PsiElement, context: TypeEvalContext): Boolean = when (type) {
-  is PyUnionType -> type.members.all { canCheckMembersOf(it, name, anchor, context) }
-  is PyModuleType -> !PyTypeChecker.definesGetAttr(type.module, context)
-  is PyImportedModuleType -> canCheckMembersOfImportedModule(type, context)
-  is PyClassType -> !standsForAnyClass(type, anchor) &&
-                    !PyUtil.hasUnresolvedAncestors(type.pyClass, context) &&
-                    !PyTypeChecker.overridesGetAttr(type, context, name)
-  else -> false
-}
+/** Whether a missing [name] of an object of [type] is an error, by the rules of the unresolved references inspection. */
+internal fun canCheckMembersOf(type: PyType?, name: String, reference: PsiReference, context: TypeEvalContext): Boolean =
+  isModuleOrClass(type, reference.element) && !PyIgnoredUnresolvedMembers(context).isIgnored(type, reference, name)
 
-private fun canCheckMembersOfImportedModule(type: PyImportedModuleType, context: TypeEvalContext): Boolean {
-  val resolved = type.importedModule.resolve() ?: return false
-  // A namespace package has no `__init__.py`, and all its attributes are its submodules
-  if (resolved is PsiDirectory && PyUtil.turnDirIntoInit(resolved) == null) return true
-  val module = PyUtil.turnDirIntoInit(resolved) ?: resolved
-  return module is PyFile && !PyTypeChecker.definesGetAttr(module, context)
+private fun isModuleOrClass(type: PyType?, anchor: PsiElement): Boolean = when (type) {
+  is PyUnionType -> type.members.all { isModuleOrClass(it, anchor) }
+  is PyModuleType, is PyImportedModuleType -> true
+  is PyClassType -> !standsForAnyClass(type, anchor)
+  else -> false
 }
 
 /** An instance of `object`, or of `type` as for `type[Any]`, can be an instance of any class or any class. */

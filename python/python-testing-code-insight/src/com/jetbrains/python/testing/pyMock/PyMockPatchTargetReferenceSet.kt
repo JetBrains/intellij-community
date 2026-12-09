@@ -86,7 +86,7 @@ private class PyMockSegmentReference(
     if (parent is PsiDirectory && PyUtil.turnDirIntoInit(parent) == null) return true
     val parentType = typeOfOwner(parent, typeContext)
     if (isNoneFallbackOfUnresolvedImport(parent, parentType)) return false
-    return canCheckMembersOf(parentType, segments[segmentIndex], element, typeContext)
+    return canCheckMembersOf(parentType, segments[segmentIndex], this, typeContext)
   }
 
   /** Reads the source of other files only when the code analysis context cannot check the parent. */

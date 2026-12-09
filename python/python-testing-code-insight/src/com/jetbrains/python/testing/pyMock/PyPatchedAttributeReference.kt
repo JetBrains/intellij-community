@@ -38,7 +38,7 @@ internal class PyPatchedAttributeReference(
     val context = codeAnalysisContext()
     val type = context.getType(target)
     if (type.isNoneType && resolvesToNoneFallbackOfUnresolvedImport(type, context)) return false
-    return canCheckMembersOf(type, element.stringValue, element, context)
+    return canCheckMembersOf(type, element.stringValue, this, context)
   }
 
   private fun resolvesToNoneFallbackOfUnresolvedImport(type: PyType?, context: TypeEvalContext): Boolean {
