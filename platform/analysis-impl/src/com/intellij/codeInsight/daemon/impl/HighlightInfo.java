@@ -1463,13 +1463,16 @@ public class HighlightInfo implements Segment, ErrorStripeTooltipObject {
       return newInfo;
     }
   }
+  /** Joins the descriptions of {@code infos}. A repeated description appears once. */
   private static @Nullable @NlsSafe String createCompositeDescription(@NotNull List<? extends HighlightInfo> infos) {
     StringBuilder description = new StringBuilder();
+    Set<String> seen = new HashSet<>();
     boolean isNull = true;
     for (HighlightInfo info : infos) {
       String itemDescription = info.getDescription();
       if (itemDescription != null) {
         itemDescription = itemDescription.trim();
+        if (!seen.add(itemDescription)) continue;
         description.append(itemDescription);
         if (!itemDescription.endsWith(".")) {
           description.append('.');
@@ -1482,11 +1485,13 @@ public class HighlightInfo implements Segment, ErrorStripeTooltipObject {
     return isNull ? null : description.toString();
   }
 
+  /** Joins the tooltips of {@code infos}. A repeated tooltip appears once. */
   private static @Nullable @NlsSafe String createCompositeTooltip(@NotNull List<? extends HighlightInfo> infos) {
     StringBuilder result = new StringBuilder();
+    Set<String> seen = new HashSet<>();
     for (HighlightInfo info : infos) {
       String toolTip = info.getToolTip();
-      if (toolTip != null) {
+      if (toolTip != null && seen.add(toolTip)) {
         if (!result.isEmpty()) {
           //noinspection SpellCheckingInspection
           result.append("<hr size=1 noshade>");

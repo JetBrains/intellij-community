@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.impl
 
+import com.intellij.codeInsight.intention.EmptyIntentionAction
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.ex.MarkupModelEx
@@ -10,9 +11,12 @@ import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.editor.impl.event.MarkupModelListener
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
+import com.intellij.openapi.project.Project
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -20,6 +24,29 @@ import org.junit.jupiter.api.Test
 
 @TestApplication
 internal class HighlightInfoAssociationTest {
+  companion object {
+    private val projectFixture: TestFixture<Project> = projectFixture()
+  }
+
+  @Test
+  fun `a composite shows a repeated message once and retains both fixes`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val first = HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR).range(0, 1).descriptionAndTooltip("Message").createUnconditionally()
+    val second = HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR).range(0, 1).descriptionAndTooltip("Message").createUnconditionally()
+    first.registerFix(EmptyIntentionAction("First"), null, null, null, null)
+    second.registerFix(EmptyIntentionAction("Second"), null, null, null, null)
+
+    val composite = HighlightInfo.createComposite(listOf(first, second), project)
+    assertEquals("Message.", composite.description?.trim())
+    assertEquals(first.toolTip, composite.toolTip)
+    val fixes = mutableSetOf<String>()
+    composite.findRegisteredQuickFix<String> { descriptor, _ ->
+      fixes.add(descriptor.action.familyName)
+      null
+    }
+    assertEquals(setOf("First", "Second"), fixes)
+  }
+
   @Test
   fun `reused highlighter notifies listeners when the tool ID changes`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
     val initial = HighlightInfo.newHighlightInfo(HighlightInfoType.INFORMATION).range(0, 1).createUnconditionally()
