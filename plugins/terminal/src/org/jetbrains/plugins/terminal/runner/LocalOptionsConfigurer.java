@@ -92,7 +92,7 @@ public final class LocalOptionsConfigurer {
   private static @NotNull Project getContextProject(@NotNull Project project, @NotNull Path workingDir) {
     Project contextProject = project;
     int contextDepth = -1;
-    for (Project guest : IdeFrameGuests.frameGuestsOf(project)) {
+    for (Project guest : IdeFrameGuests.listedGuestsOf(project)) {
       if (guest.isDisposed() || !guest.isInitialized()) continue;
       Path folder = RemoteProjectPathProviderKt.getRemoteProjectBaseNioPath(guest);
       if (folder != null && folder.getNameCount() > contextDepth && workingDir.startsWith(folder)) {
@@ -110,8 +110,8 @@ public final class LocalOptionsConfigurer {
       return getDefaultStartingDirectory(activeProject);
     }
     ProjectFrameCapabilitiesService capabilities = ApplicationManager.getApplication().getService(ProjectFrameCapabilitiesService.class);
-    if (capabilities.has(project, ProjectFrameCapability.SUPPRESS_OWN_PROJECT_SETTINGS)) {
-      // The project has no folder of the user, as the host of a workspace.
+    if (capabilities.has(project, ProjectFrameCapability.SUPPRESS_OWN_PROJECT_SETTINGS) || IdeFrameGuests.isHiddenGuest(project)) {
+      // The project has no folder of the user, as the host of a workspace or a hidden guest of its frame.
       return TerminalStartupKt.getUserHomePathBlocking(EelProviderUtil.getEelDescriptor(project));
     }
 

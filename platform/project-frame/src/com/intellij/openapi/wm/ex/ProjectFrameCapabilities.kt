@@ -103,6 +103,15 @@ enum class ProjectFrameCapability {
    * of the frame owner.
    */
   SUPPRESS_OWN_PROJECT_SETTINGS,
+
+  /**
+   * Marks a frame guest that only shows editors in the frame of its owner.
+   *
+   * The frame UI lists it as no project: the project selector of the Settings window, the Run widget and the selector of a
+   * tool window skip it, and the frame title never names it. It still has an editor card, and it closes with its frame owner.
+   * See `IdeFrameGuests.isHiddenGuest`.
+   */
+  HIDDEN_FRAME_GUEST,
 }
 
 /**

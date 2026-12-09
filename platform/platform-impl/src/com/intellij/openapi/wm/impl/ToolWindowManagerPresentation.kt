@@ -591,12 +591,16 @@ internal class ToolWindowManagerPresentation(private val manager: ToolWindowMana
   /**
    * Tells whether the project of [toolWindow] has an entry: its tool window is available and on the stripe of the project.
    * For the frame owner, only its own available state counts, and a frame owner without content of its own has no entry.
+   * A hidden guest has no entry either, see [IdeFrameGuests.isHiddenGuest].
    */
   private fun isEntry(slot: PresentingSlot, toolWindow: ToolWindowImpl): Boolean {
     if (!toolWindow.isOnProjectStripe) {
       return false
     }
-    return if (toolWindow === slot.presenting) toolWindow.isOwnAvailable && !manager.suppressesOwnContent else toolWindow.isAvailable
+    if (toolWindow === slot.presenting) {
+      return toolWindow.isOwnAvailable && !manager.suppressesOwnContent
+    }
+    return toolWindow.isAvailable && !IdeFrameGuests.isHiddenGuest(toolWindow.project)
   }
 
   /** Makes [toolWindow] an entry of the selection or no entry, see [isEntry]. For [atRegistration], see [updatePresentingState]. */

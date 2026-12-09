@@ -3,10 +3,13 @@ package com.intellij.openapi.wm.impl
 
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.wm.WindowManager
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
+import com.intellij.openapi.wm.ex.ProjectFrameCapability
 import com.intellij.openapi.wm.ex.ProjectFrameProjectOrderProvider
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import org.jetbrains.annotations.ApiStatus
@@ -41,16 +44,30 @@ object IdeFrameGuests {
   @JvmStatic
   fun isFrameGuest(project: Project): Boolean = windowManager()?.isFrameGuest(project) == true
 
-  /** The frame guests of [frameOwner], in the order they joined. */
+  /** The frame guests of [frameOwner], in the order they joined. A hidden guest is one of them, see [isHiddenGuest]. */
   @JvmStatic
   fun frameGuestsOf(frameOwner: Project): List<Project> = windowManager()?.getFrameGuests(frameOwner) ?: emptyList()
+
+  /**
+   * Tells whether [project] is a frame guest that the frame UI lists as no project, see
+   * [ProjectFrameCapability.HIDDEN_FRAME_GUEST]. Such a guest only shows editors in the frame of its owner.
+   */
+  @JvmStatic
+  fun isHiddenGuest(project: Project): Boolean {
+    if (project.isDisposed || !isFrameGuest(project)) return false
+    return service<ProjectFrameCapabilitiesService>().has(project, ProjectFrameCapability.HIDDEN_FRAME_GUEST)
+  }
+
+  /** The frame guests of [frameOwner] that the frame UI lists as projects: [frameGuestsOf] without each hidden guest. */
+  @JvmStatic
+  fun listedGuestsOf(frameOwner: Project): List<Project> = frameGuestsOf(frameOwner).filterNot(::isHiddenGuest)
 
   /**
    * The live projects that the frame of [project] shows: [project] first, then the owner of the frame and its other frame
    * guests. A project with a frame of its own and no frame guest is the only project of its frame.
    *
    * A frame guest that still opens is not one of them. Its services are not ready, and a failed open takes it out of the
-   * frame with no close event.
+   * frame with no close event. A hidden guest is one of them, see [isHiddenGuest]: the frame shows its editors.
    */
   @JvmStatic
   fun frameProjectsOf(project: Project): List<Project> {
@@ -63,11 +80,11 @@ object IdeFrameGuests {
   /**
    * The projects that the frame of [frameOwner] shows, in the order to list them in the UI: [frameOwner] and its frame guests.
    * A [ProjectFrameProjectOrderProvider] gives the order. Without one, [frameOwner] is first, and the frame guests follow
-   * in the order they joined.
+   * in the order they joined. A hidden guest is not in the list, see [isHiddenGuest].
    */
   @JvmStatic
   fun orderedProjectsOf(frameOwner: Project): List<Project> {
-    val projects = listOf(frameOwner) + frameGuestsOf(frameOwner)
+    val projects = listOf(frameOwner) + listedGuestsOf(frameOwner)
     val order = ProjectFrameProjectOrderProvider.EP_NAME.extensionsIfPointIsRegistered.firstNotNullOfOrNull { it.getProjectOrder(frameOwner) }
                 ?: return projects
     // a stable sort: the projects that the order lacks keep their order after the listed ones
@@ -95,10 +112,14 @@ object IdeFrameGuests {
 
   /**
    * The project that the title of the frame of [frameOwner] names. While the title shows a file, this is the active project
-   * of the frame, because the file is a file of that project. A title without a file names [frameOwner].
+   * of the frame, because the file is a file of that project. A title without a file names [frameOwner]. So does a title
+   * with a file of a hidden guest, see [isHiddenGuest].
    */
   @JvmStatic
-  fun titleProjectOf(frameOwner: Project, showsFile: Boolean): Project = if (showsFile) activeProjectOf(frameOwner) else frameOwner
+  fun titleProjectOf(frameOwner: Project, showsFile: Boolean): Project {
+    if (!showsFile) return frameOwner
+    return activeProjectOf(frameOwner).takeUnless(::isHiddenGuest) ?: frameOwner
+  }
 
   private fun windowManager(): WindowManagerEx? {
     return ApplicationManager.getApplication()?.serviceIfCreated<WindowManager>() as? WindowManagerEx
