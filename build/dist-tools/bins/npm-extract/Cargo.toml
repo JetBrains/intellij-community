@@ -1,0 +1,23 @@
+[package]
+name = "npm-extract"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+cli.workspace = true
+flate2.workspace = true
+fscopy.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar.workspace = true
+
+[dev-dependencies]
+testkit.workspace = true

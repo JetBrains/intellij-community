@@ -256,9 +256,13 @@ use_repo(
 
 # Hermetic node/npm used by the KMP resolver (//fleet/build/rules:kmp.bzl) to resolve
 # the NPM dependencies declared by the `package.json` embedded in KMP klibs.
-bazel_dep(name = "rules_nodejs", version = "6.7.4")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
 
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+
+# Node 24.16.0 or later reads a `package.json` below a Windows path of more than 260 characters (nodejs/node#62101).
+# Keep Node 24: the Linux binary of Node 26 needs `libatomic.so.1`, and the Linux agents do not have it.
+node.toolchain(node_version = "24.22.1")
 use_repo(
     node,
     "nodejs_darwin_amd64",

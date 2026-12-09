@@ -21,6 +21,7 @@ windows_clippy_tests(
         "//build/dist-tools/bins/content-module-packer",
         "//build/dist-tools/bins/dist-collector",
         "//build/dist-tools/bins/dist-composer",
+        "//build/dist-tools/bins/npm-extract",
         "//build/dist-tools/bins/plugin-descriptor-writer",
         "//build/dist-tools/bins/plugin-remainder-packer",
         "//build/dist-tools/bins/product-files",
