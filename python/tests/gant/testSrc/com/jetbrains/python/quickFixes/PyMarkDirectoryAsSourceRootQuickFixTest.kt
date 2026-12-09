@@ -1,16 +1,21 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.quickFixes
 
+import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.ide.projectView.actions.MarkRootsManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.components.service
+import com.intellij.openapi.roots.ModuleRootEvent
+import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.allure.Layers
@@ -20,11 +25,13 @@ import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
 import com.jetbrains.python.module.PySourceRootDetectionService
 import com.jetbrains.python.pyQuickFixFixture
+import kotlinx.coroutines.CompletableDeferred
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 @TestDataPath($$"$PROJECT_ROOT/community/python/testData/quickFixes/PyMarkDirectoryAsSourceRootQuickFixTest")
@@ -148,11 +155,14 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest {
   }
 
   private fun testSourceRoot(expectedSourceRootPaths: Set<String>) {
+    assertEquals(expectedSourceRootPaths, detectedSourceRoots())
+  }
+
+  private fun detectedSourceRoots(): Set<String> {
     val moduleRootManager = ModuleRootManager.getInstance(quickFix.fixture.module)
-    val detectedSourceRoots = moduleRootManager.sourceRoots.map {
+    return moduleRootManager.sourceRoots.map {
       "/" + relativePath(it, sourceRoot().parent)
     }.toSet() - DEFAULT_ROOT
-    assertEquals(expectedSourceRootPaths, detectedSourceRoots)
   }
 
   private fun openAndHighlightFile(pyFilePath: String) {
@@ -184,9 +194,37 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest {
       return
     }
     assertThat(intentionAction).hasSize(1)
-    quickFix.fixture.launchAction(intentionAction[0])
+    launchAndAwaitSourceRoot(intentionAction[0], QUICK_FIX_SOURCE_ROOT)
     val filePathInSourceRoot = relativePath(quickFix.fixture.file.virtualFile, sourceRoot())
     quickFix.fixture.checkResultByFile(filePathInSourceRoot.removeSuffix(".py") + "_after.py", true)
+  }
+
+  /**
+   * The quick fix adds the source root in a coroutine, after [CodeInsightTestFixture.launchAction] returns.
+   * Waits until [sourceRootPath] is a source root of the module.
+   */
+  private fun launchAndAwaitSourceRoot(action: IntentionAction, sourceRootPath: String) {
+    val sourceRootAdded = CompletableDeferred<Unit>()
+    val connection = quickFix.fixture.project.messageBus.connect()
+    try {
+      connection.subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
+        override fun rootsChanged(event: ModuleRootEvent) {
+          if (sourceRootPath in detectedSourceRoots()) {
+            sourceRootAdded.complete(Unit)
+          }
+        }
+      })
+      quickFix.fixture.launchAction(action)
+      if (sourceRootPath in detectedSourceRoots()) {
+        sourceRootAdded.complete(Unit)
+      }
+      timeoutRunBlocking(10.seconds) {
+        sourceRootAdded.await()
+      }
+    }
+    finally {
+      connection.disconnect()
+    }
   }
 
   /** The source root of the module: the `src` directory of the module fixture. */
@@ -205,6 +243,8 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest {
 
     // A path from the parent of the source root
     private const val DEFAULT_ROOT = "/src"
+    // The source root that the quick fix adds in each test
+    private const val QUICK_FIX_SOURCE_ROOT = "/src/mysrc"
     // QFIX.add.source.root.for.unresolved.import.name
     private const val QUICK_FIX_NAME_BEGINNING = "Mark '"
   }
