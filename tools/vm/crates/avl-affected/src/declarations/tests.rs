@@ -89,22 +89,6 @@ fn bridge_tree() -> FakeRuntime {
         ),
         (VOCABULARY.to_owned(), VOCABULARY_TEXT.to_owned()),
         (
-            format!("{BRIDGE}/genui/resources/intellij.air.integrationTests.bridge.genui.xml"),
-            "<idea-plugin/>".to_owned(),
-        ),
-        (
-            format!("{BRIDGE}/genui/tests/Probe.kt"),
-            "package genui\n\nclass Probe\n".to_owned(),
-        ),
-        (
-            format!("{BRIDGE}/unifiedIde/resources/intellij.air.integrationTests.bridge.unifiedIde.xml"),
-            "<idea-plugin/>".to_owned(),
-        ),
-        (
-            format!("{BRIDGE}/unifiedIde/tests/Workspace.kt"),
-            "package unifiedIde\n\nclass Workspace\n".to_owned(),
-        ),
-        (
             format!("{BRIDGE}/tests/Protocol.kt"),
             r#"package com.intellij.air.integration.bridge
 
@@ -176,6 +160,21 @@ data class AirFlowActionAuthoredStep(val suite: String, val key: String) : AirUi
     ];
     for (path, text) in files {
         tree.insert(path, text);
+    }
+    // The lane table names more source directories and descriptors of the module. Each one that the tree does not hold
+    // gets a stub, so that the index can read it.
+    let reach = area()
+        .lanes()
+        .declaration_reach(MODULE)
+        .expect("the lane table joins the bridge by declaration");
+    for (index, source) in reach.sources.iter().enumerate() {
+        let prefix = format!("{source}/");
+        if !tree.keys().any(|path| path.starts_with(&prefix)) {
+            tree.insert(format!("{prefix}Probe.kt"), format!("package probe\n\nclass Probe{index}\n"));
+        }
+    }
+    for descriptor in &reach.descriptors {
+        tree.entry(descriptor.clone()).or_insert_with(|| "<idea-plugin/>".to_owned());
     }
     let fake = FakeRuntime::with_tree(&tree);
     fake.set_upstream_base(BASE);
