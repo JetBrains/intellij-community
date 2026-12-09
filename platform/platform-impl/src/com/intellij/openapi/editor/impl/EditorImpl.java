@@ -5856,6 +5856,9 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
         else if (!(c instanceof StickyLinesPanel)) {
           // Status component: NonOpaquePanel
           Dimension d = c.getPreferredSize();
+          if (c.getWidth() != d.width || c.getHeight() != d.height) {
+            myScrollPane.invalidate();
+          }
           c.setBounds(r.width - d.width, 0, d.width, d.height);
           MyScrollBar vsb = myVerticalScrollBar;
           if (vsb.getY() != d.height) {
