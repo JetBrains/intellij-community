@@ -28,7 +28,6 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//libraries/fastutil",
         "//libraries/jetbrains/annotations",
-        "//libraries/kotlinx/coroutines/core",
         "//platform/analysis-api:analysis",
         "//platform/util/concurrency",
         "//platform/core-api:core",
@@ -40,7 +39,6 @@ jvm_library(
         "//platform/ide-core",
         "//platform/projectModel-api:projectModel",
         "//platform/util",
-        "//platform/util/coroutines",
         "//platform/util:util-ui",
     ],
 )

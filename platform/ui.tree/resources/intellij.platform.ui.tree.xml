@@ -3,7 +3,6 @@
   <dependencies>
     <module name="intellij.libraries.fastutil"/>
     <module name="intellij.libraries.jetbrains.annotations"/>
-    <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.concurrency"/>
     <module name="intellij.platform.core"/>
@@ -13,7 +12,6 @@
     <module name="intellij.platform.ide.concurrency"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.projectModel"/>
-    <module name="intellij.platform.util.coroutines"/>
     <module name="intellij.platform.util.ui"/>
   </dependencies>
   <!-- endregion -->
