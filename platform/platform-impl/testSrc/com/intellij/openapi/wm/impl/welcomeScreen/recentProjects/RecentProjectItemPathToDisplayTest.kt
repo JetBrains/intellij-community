@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.impl.welcomeScreen.recentProjects
 
+import com.intellij.ide.projectNotFoundMessage
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.wm.impl.welcomeScreen.projectActions.CopyProjectPathAction
@@ -35,6 +36,15 @@ internal class RecentProjectItemPathToDisplayTest {
     assertThat(isEnabled(CopyProjectPathAction(), itemOf(PROJECT_PATH, showsPath = false))).isFalse()
     assertThat(isVisible(RevealProjectDirAction(), itemOf(PROJECT_PATH))).isTrue()
     assertThat(isVisible(RevealProjectDirAction(), itemOf(PROJECT_PATH, showsPath = false))).isFalse()
+  }
+
+  @Test
+  fun `the error for a missing project names a row with no path to display by its name`() {
+    assertThat(projectNotFoundMessage(PROJECT_PATH, itemOf(PROJECT_PATH).pathToDisplay, "Shown Name")).contains("secret-directory")
+
+    val hidden = itemOf(PROJECT_PATH, showsPath = false)
+    assertThat(projectNotFoundMessage(PROJECT_PATH, hidden.pathToDisplay, hidden.displayName))
+      .doesNotContain("secret-directory").contains("Shown Name")
   }
 
   private fun isEnabled(action: AnAction, item: RecentProjectItem): Boolean = updated(action, item).presentation.isEnabled

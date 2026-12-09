@@ -11,6 +11,7 @@ import com.intellij.ide.RecentProjectListActionProvider
 import com.intellij.ide.RecentProjectsManager
 import com.intellij.ide.RecentProjectsManagerBase
 import com.intellij.ide.ReopenProjectAction
+import com.intellij.ide.projectNotFoundMessage
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.lightEdit.LightEdit
 import com.intellij.internal.statistic.collectors.fus.actions.persistence.ActionsCollectorImpl
@@ -170,7 +171,7 @@ internal data class RecentProjectItem(
     }
 
     if (!Files.exists(file)) {
-      showReopenDialog(IdeBundle.message("message.the.path.0.does.not.exist.maybe.on.remote", FileUtil.toSystemDependentName(projectPath)))
+      showReopenDialog(projectNotFoundMessage(projectPath, pathToDisplay, displayName))
       return
     }
 

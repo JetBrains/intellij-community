@@ -25,6 +25,7 @@ import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.BitUtil
 import com.intellij.util.PathUtil
+import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.SystemIndependent
 import java.awt.event.ActionEvent
@@ -113,7 +114,7 @@ open class ReopenProjectAction @JvmOverloads constructor(
     }
 
     if (Files.notExists(file)) {
-      showReopenDialog(IdeBundle.message("message.the.path.0.does.not.exist.maybe.on.remote", FileUtil.toSystemDependentName(projectPath)), project)
+      showReopenDialog(projectNotFoundMessage(projectPath, projectPathToDisplay, projectNameToDisplay), project)
       return
     }
 
@@ -156,4 +157,16 @@ open class ReopenProjectAction @JvmOverloads constructor(
   fun setProjectGroup(projectGroup: ProjectGroup?) {
     this.projectGroup = projectGroup
   }
+}
+
+/**
+ * The error text for a recent project at [projectPath] that does not exist. A project with no [pathToDisplay] gets a text with
+ * its [nameToDisplay], so the text shows no path of it, see [ProjectToolbarWidgetPresentable.projectPathToDisplay].
+ */
+@Internal
+fun projectNotFoundMessage(projectPath: @SystemIndependent String, pathToDisplay: String?, nameToDisplay: @NlsSafe String): @Nls String {
+  if (pathToDisplay == null) {
+    return IdeBundle.message("message.the.files.of.project.0.do.not.exist", nameToDisplay)
+  }
+  return IdeBundle.message("message.the.path.0.does.not.exist.maybe.on.remote", FileUtil.toSystemDependentName(projectPath))
 }
