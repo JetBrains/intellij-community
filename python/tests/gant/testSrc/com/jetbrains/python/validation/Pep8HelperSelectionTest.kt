@@ -10,8 +10,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 
 /**
- * The bundled `pycodestyle.py` is 2.14.0. It calls `keyword.issoftkeyword`, which Python adds in 3.9.
- * An older interpreter must get one of the two older copies, which guard that call with a version check.
+ * The bundled `pycodestyle.py` is 2.15.0. It imports `itertools.pairwise`, which Python adds in 3.10.
+ * An older interpreter must get one of the two older copies, which guard their newer calls with a version check.
  */
 @Subsystems.Inspections
 @Layers.Functional
@@ -25,14 +25,15 @@ class Pep8HelperSelectionTest {
   }
 
   @ParameterizedTest
-  @EnumSource(value = LanguageLevel::class, names = ["PYTHON36", "PYTHON37", "PYTHON38"])
-  fun `an interpreter from 3 6 to 3 8 gets pycodestyle 2 10 0`(level: LanguageLevel) {
+  @EnumSource(value = LanguageLevel::class, names = ["PYTHON36", "PYTHON37", "PYTHON38", "PYTHON39"])
+  @TestFor(issues = ["PY-94862"])
+  fun `an interpreter from 3 6 to 3 9 gets pycodestyle 2 10 0`(level: LanguageLevel) {
     assertSame(Pep8ExternalAnnotator.PYCODESTYLE_2_10_0_PY, Pep8ExternalAnnotator.selectPycodestyleHelper(level))
   }
 
   @ParameterizedTest
-  @EnumSource(value = LanguageLevel::class, names = ["PYTHON39", "PYTHON312", "PYTHON313"])
-  fun `an interpreter from 3 9 gets the newest pycodestyle`(level: LanguageLevel) {
+  @EnumSource(value = LanguageLevel::class, names = ["PYTHON310", "PYTHON312", "PYTHON313"])
+  fun `an interpreter from 3 10 gets the newest pycodestyle`(level: LanguageLevel) {
     assertSame(Pep8ExternalAnnotator.PYCODESTYLE_PY, Pep8ExternalAnnotator.selectPycodestyleHelper(level))
   }
 }

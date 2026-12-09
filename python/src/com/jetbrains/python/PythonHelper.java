@@ -77,7 +77,7 @@ public enum PythonHelper implements HelperPackage {
   EXTRA_SYSPATH("extra_syspath.py"),
   SYSPATH(Constants.SYSPATH_PY),
 
-  // Compatible with 3.8+
+  // Compatible with 3.10+
   PYCODESTYLE("pycodestyle.py"),
   // Compatible with 2.7 and 3.5+
   PYCODESTYLE_2_8_0("pycodestyle-2.8.0.py"),

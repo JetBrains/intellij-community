@@ -213,15 +213,15 @@ public final class Pep8ExternalAnnotator extends ExternalAnnotator<Pep8ExternalA
   /**
    * Selects the bundled pycodestyle copy that {@code level} can run.
    * <p>
-   * {@code pycodestyle.py} is 2.14.0. It calls {@code keyword.issoftkeyword}, which Python adds in 3.9.
-   * The two older copies guard that call with a version check, so they also run on an older interpreter.
+   * {@code pycodestyle.py} is 2.15.0. It imports {@code itertools.pairwise}, which Python adds in 3.10.
+   * The two older copies guard their newer calls with a version check, so they also run on an older interpreter.
    */
   @VisibleForTesting
   static @NotNull RelativePath selectPycodestyleHelper(@NotNull LanguageLevel level) {
     if (level.isOlderThan(LanguageLevel.PYTHON36)) {
       return PYCODESTYLE_2_8_0_PY;
     }
-    if (level.isOlderThan(LanguageLevel.PYTHON39)) {
+    if (level.isOlderThan(LanguageLevel.PYTHON310)) {
       return PYCODESTYLE_2_10_0_PY;
     }
     return PYCODESTYLE_PY;
