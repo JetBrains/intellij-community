@@ -1940,6 +1940,7 @@ a:com.intellij.ide.wizard.comment.LinkNewProjectWizardStep
 f:com.intellij.ide.wizard.language.BaseLanguageGeneratorNewProjectWizard
 - com.intellij.ide.wizard.GeneratorNewProjectWizard
 - createStep(com.intellij.ide.util.projectWizard.WizardContext):com.intellij.ide.wizard.NewProjectWizardStep
+- f:getWizard():com.intellij.ide.wizard.language.LanguageGeneratorNewProjectWizard
 com.intellij.ide.wizard.language.LanguageGeneratorNewProjectWizard
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
 - a:createStep(com.intellij.ide.wizard.NewProjectWizardStep):com.intellij.ide.wizard.NewProjectWizardStep

@@ -11,12 +11,16 @@ import com.intellij.ide.impl.ProjectUtil
 import com.intellij.ide.impl.ProjectUtil.focusProjectWindow
 import com.intellij.ide.impl.ProjectUtil.updateLastProjectLocation
 import com.intellij.ide.impl.TrustedPaths
+import com.intellij.ide.plugins.cl.PluginAwareClassLoader
 import com.intellij.ide.util.projectWizard.ProjectBuilder
+import com.intellij.ide.wizard.GeneratorNewProjectWizardBuilderAdapter
+import com.intellij.ide.wizard.language.BaseLanguageGeneratorNewProjectWizard
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.StorageScheme
 import com.intellij.openapi.components.serviceAsync
+import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
@@ -36,6 +40,31 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 private val LOG = logger<NewProjectCreationHooks>()
+
+/**
+ * The plugin content module that owns the wizard of [projectBuilder], see [NewProjectSeeder]. The builder of a
+ * generator is a platform adapter, so the lookup takes the class of the wrapped generator. `null` for a platform
+ * builder, whose class loader belongs to no plugin module.
+ */
+private fun creatorModuleOf(projectBuilder: ProjectBuilder): PluginDescriptor? {
+  val wizard = (projectBuilder as? GeneratorNewProjectWizardBuilderAdapter)?.wizard
+  val creator = (wizard as? BaseLanguageGeneratorNewProjectWizard)?.wizard ?: wizard ?: projectBuilder
+  return (creator.javaClass.classLoader as? PluginAwareClassLoader)?.pluginDescriptor
+}
+
+/** Runs every [NewProjectSeeder] at [newProject] before its first open. A failed seeder is logged, and the creation goes on. */
+private suspend fun runNewProjectSeeders(newProject: Project, projectBuilder: ProjectBuilder?) {
+  val creatorModule = projectBuilder?.let(::creatorModuleOf)
+  for (seeder in NewProjectSeeder.EP_NAME.extensionList) {
+    try {
+      seeder.seed(newProject, creatorModule)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.error("The new project seeder $seeder failed at '${newProject.name}'", e)
+    }
+  }
+}
 
 /**
  * The language-specific parts of [createProjectFromBuilder]. The Java new project wizard uses them for the compiler output,
@@ -158,6 +187,7 @@ suspend fun createProjectFromBuilder(
     }
 
     if (newProject !== projectToClose) {
+      runNewProjectSeeders(newProject, projectBuilder)
       updateLastProjectLocation(projectFile)
       val options = OpenProjectTask {
         project = newProject

@@ -16,7 +16,7 @@ import javax.swing.Icon
 
 class BaseLanguageGeneratorNewProjectWizard(
   private val context: WizardContext,
-  private val wizard: LanguageGeneratorNewProjectWizard
+  val wizard: LanguageGeneratorNewProjectWizard
 ) : GeneratorNewProjectWizard {
 
   override val id: String = getLanguageGeneratorId(context, wizard.name)

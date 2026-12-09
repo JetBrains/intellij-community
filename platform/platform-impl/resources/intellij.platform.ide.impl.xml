@@ -341,6 +341,7 @@
     <extensionPoint qualifiedName="com.intellij.newProjectWizard.languageGenerator" interface="com.intellij.ide.wizard.language.LanguageGeneratorNewProjectWizard" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.newProjectWizard.generator" interface="com.intellij.ide.wizard.GeneratorNewProjectWizard" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.newProject.onboarding.tips" interface="com.intellij.ide.wizard.NewProjectOnboardingTips" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.newProjectSeeder" interface="com.intellij.ide.wizard.impl.NewProjectSeeder" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.projectOriginInfoProvider" interface="com.intellij.ide.impl.ProjectOriginInfoProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.trustedHostsConfigurableProvider" interface="com.intellij.ide.impl.TrustedHostsConfigurableProvider"
                     dynamic="true"/>
