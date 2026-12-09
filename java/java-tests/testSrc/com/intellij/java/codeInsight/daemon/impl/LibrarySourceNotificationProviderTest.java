@@ -117,6 +117,24 @@ public class LibrarySourceNotificationProviderTest {
     assertNotNull(collectNotificationData(sourceFile));
   }
 
+  private static final String SOURCE_WITH_INHERITED_NESTED_INTERFACE = """
+  package lib;
+  public class Foo extends Base {
+    public Foo.Inner instanceVariable;
+    public void take(Foo.Inner inner) {}
+  }
+  class Base {
+    public interface Inner {}
+  }
+  """;
+
+  @Test
+  public void testNestedClassReferencedThroughSubclassDoesNotShowMismatchNotification() throws IOException {
+    PsiJavaFile sourceFile = prepareLibrarySource(SOURCE_WITH_INHERITED_NESTED_INTERFACE, SOURCE_WITH_INHERITED_NESTED_INTERFACE);
+    ReadAction.runBlocking(() -> assertInstanceOf(PsiCompiledElement.class, sourceFile.getClasses()[0].getOriginalElement()));
+    assertNull(collectNotificationData(sourceFile));
+  }
+
   private PsiJavaFile prepareLibrarySource(String source, String sourceToCompile) throws IOException {
     return prepareLibrarySource(source, sourceToCompile, null);
   }
