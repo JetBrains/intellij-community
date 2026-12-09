@@ -49,6 +49,7 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.indexing.EntityIndexingService
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetData
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetWithCustomData
 import com.intellij.workspaceModel.core.fileIndex.impl.CustomFileSetWithWatchRootData
 import com.intellij.workspaceModel.core.fileIndex.impl.SkipAddingToWatchedRootsData
@@ -394,21 +395,26 @@ open class ProjectRootManagerComponent(
       }
       return
     }
-    fileIndex.visitFileSets { set, _ ->
-      set as WorkspaceFileSetWithCustomData<*>
-
-      if (set.kind == WorkspaceFileKind.CUSTOM && set.data !is CustomFileSetWithWatchRootData) return@visitFileSets
-      if (set.data is SkipAddingToWatchedRootsData) return@visitFileSets
-
-      val paths = if (set.recursive) recursivePaths else flatPaths
-      val rootUrl = set.root.url
+    fun addWatchRoot(rootUrl: String, kind: WorkspaceFileKind, data: WorkspaceFileSetData?, recursive: Boolean) {
+      if (kind == WorkspaceFileKind.CUSTOM && data !is CustomFileSetWithWatchRootData) return
+      if (data is SkipAddingToWatchedRootsData) return
 
       when (VirtualFileManager.extractProtocol(rootUrl)) {
         null, StandardFileSystems.FILE_PROTOCOL, StandardFileSystems.JRT_PROTOCOL, StandardFileSystems.JAR_PROTOCOL -> {
-          WATCH_ROOTS_LOG.trace { "${set.root.path} from workspace file index (recursive=${set.recursive})" }
-          paths.add(extractLocalPath(rootUrl))
+          val path = extractLocalPath(rootUrl)
+          WATCH_ROOTS_LOG.trace { "$path from workspace file index (recursive=$recursive)" }
+          val paths = if (recursive) recursivePaths else flatPaths
+          paths.add(path)
         }
       }
+    }
+
+    fileIndex.visitFileSets { set, _ ->
+      set as WorkspaceFileSetWithCustomData<*>
+      addWatchRoot(set.root.url, set.kind, set.data, set.recursive)
+    }
+    fileIndex.iterateNonExistingFilesets { url, set ->
+      addWatchRoot(url.url, set.kind, set.data, set.recursive)
     }
   }
 
