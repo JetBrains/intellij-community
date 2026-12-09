@@ -166,6 +166,69 @@ class GradleTestEventTest : GradleTestExecutionTestCase() {
 
   @ParameterizedTest
   @AllGradleVersionsSource
+  fun `test test suite with all tests ignored`(gradleVersion: GradleVersion) {
+    testJavaProject(gradleVersion) {
+      writeText("src/test/java/org/example/TestCase.java", """
+        |package org.example;
+        |
+        |public class TestCase {
+        |
+        |  @$jUnitIgnoreAnnotationClass
+        |  @$jUnitTestAnnotationClass
+        |  public void ignoredTest1() {}
+        |
+        |  @$jUnitIgnoreAnnotationClass
+        |  @$jUnitTestAnnotationClass
+        |  public void ignoredTest2() {}
+        |
+        |  @$jUnitIgnoreAnnotationClass
+        |  @$jUnitTestAnnotationClass
+        |  public void ignoredTest3() {}
+        |}
+      """.trimMargin())
+      writeText("src/test/java/org/example/IgnoredTestCase.java", """
+        |package org.example;
+        |
+        |@$jUnitIgnoreAnnotationClass
+        |public class IgnoredTestCase {
+        |
+        |  @$jUnitTestAnnotationClass
+        |  public void test1() {}
+        |
+        |  @$jUnitTestAnnotationClass
+        |  public void test2() {}
+        |
+        |  @$jUnitTestAnnotationClass
+        |  public void test3() {}
+        |}
+      """.trimMargin())
+
+      executeTasks(":test", isRunAsTest = true)
+      assertTestViewTree {
+        assertNode("IgnoredTestCase") {
+          assertNode("test1")
+          assertNode("test2")
+          assertNode("test3")
+        }
+        assertNode("TestCase") {
+          assertNode("ignoredTest1")
+          assertNode("ignoredTest2")
+          assertNode("ignoredTest3")
+        }
+      }
+      assertTestEventCount("TestCase", 1, 1, 0, 0, 0, 0)
+      assertTestEventCount("ignoredTest1", 0, 0, 1, 1, 0, 1)
+      assertTestEventCount("ignoredTest2", 0, 0, 1, 1, 0, 1)
+      assertTestEventCount("ignoredTest3", 0, 0, 1, 1, 0, 1)
+      assertTestEventCount("IgnoredTestCase", 1, 1, 0, 0, 0, 0)
+      assertTestEventCount("test1", 0, 0, 1, 1, 0, 1)
+      assertTestEventCount("test2", 0, 0, 1, 1, 0, 1)
+      assertTestEventCount("test3", 0, 0, 1, 1, 0, 1)
+    }
+  }
+
+  @ParameterizedTest
+  @AllGradleVersionsSource
   @TargetVersions("7.0+")
   fun `test parametrized test count`(gradleVersion: GradleVersion) {
     testJunitPlatformProject(gradleVersion) {
