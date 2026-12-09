@@ -26,6 +26,7 @@ import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.search.searches.ClassInheritorsSearch;
 import com.intellij.psi.search.searches.ReferencesSearch;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.psi.util.TypeConversionUtil;
 import com.intellij.refactoring.BaseRefactoringProcessor;
@@ -37,12 +38,14 @@ import com.intellij.refactoring.listeners.impl.JavaRefactoringListenerManagerImp
 import com.intellij.refactoring.util.DocCommentPolicy;
 import com.intellij.refactoring.util.RefactoringUIUtil;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
+import com.intellij.refactoring.util.duplicates.Match;
 import com.intellij.refactoring.util.duplicates.MethodDuplicatesHandler;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.usageView.UsageViewDescriptor;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.Query;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -121,12 +124,16 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
       PsiElement element = usage.getElement();
       if (element == null) continue;
 
-      PullUpHelper<MemberInfo> processor = getProcessor(element);
-      if (processor == null) continue;
-
-      processor.updateUsage(element);
+      updateUsage(element);
     }
     processMethodsDuplicates();
+  }
+
+  void updateUsage(@NotNull PsiElement element) {
+    PullUpHelper<MemberInfo> processor = getProcessor(element);
+    if (processor == null) return;
+
+    processor.updateUsage(element);
   }
 
   private void processMethodsDuplicates() {
@@ -134,7 +141,9 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
       if (!myTargetSuperClass.isValid()) return;
       final Query<PsiClass> search = ClassInheritorsSearch.search(myTargetSuperClass);
       final Set<VirtualFile> hierarchyFiles = new HashSet<>();
+      final List<PsiClass> inheritors = new ArrayList<>();
       for (PsiClass aClass : search.asIterable()) {
+        inheritors.add(aClass);
         final PsiFile containingFile = aClass.getContainingFile();
         if (containingFile != null) {
           final VirtualFile virtualFile = containingFile.getVirtualFile();
@@ -150,8 +159,27 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
         }
       }
 
-      MethodDuplicatesHandler.invokeOnScope(myProject, methodsToSearchDuplicates, new AnalysisScope(myProject, hierarchyFiles), true);
+      MethodDuplicatesHandler.invokeOnScope(myProject, methodsToSearchDuplicates, new AnalysisScope(myProject, hierarchyFiles), true,
+                                            match -> isInsideInheritor(match, inheritors));
     }), MethodDuplicatesHandler.getRefactoringName(), true, myProject);
+  }
+
+  /**
+   * The search of the duplicates covers the files of the inheritors of the target class, and a file can hold other classes too. A match
+   * in such a class cannot call the moved method.
+   * <p>
+   * For example, {@code foo} goes from {@code AImpl1} to {@code A}, and the class {@code D} of the same file has the body of {@code foo}:
+   * <pre>{@code
+   * class A {}
+   * class AImpl1 extends A { void foo() { <body> } }
+   * class D { void bar() { <body> } }
+   * }</pre>
+   * The match in {@code D} is dropped, so {@code bar} stays as it is, and {@code foo} does not become static.
+   *
+   * @return whether the match is inside one of {@code inheritors}
+   */
+  static boolean isInsideInheritor(@NotNull Match match, @NotNull Collection<PsiClass> inheritors) {
+    return ContainerUtil.exists(inheritors, inheritor -> PsiTreeUtil.isAncestor(inheritor, match.getMatchStart(), false));
   }
 
   @Override
@@ -160,6 +188,10 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
   }
 
   public void moveMembersToBase() throws IncorrectOperationException {
+    moveMembersToBase(true);
+  }
+
+  void moveMembersToBase(boolean firesMemberMoved) throws IncorrectOperationException {
     myMovedMembers = new LinkedHashSet<>();
     myMembersAfterMove = new LinkedHashSet<>();
 
@@ -168,7 +200,7 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
       myMovedMembers.add(info.getMember());
     }
 
-    final PsiSubstitutor substitutor = upDownSuperClassSubstitutor();
+    final PsiSubstitutor substitutor = upDownSuperClassSubstitutor(myProject, mySourceClass, myTargetSuperClass);
 
     for (MemberInfo info : myMembersToMove) {
       PullUpHelper<MemberInfo> processor = getProcessor(info);
@@ -188,6 +220,7 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
 
       processor.postProcessMember(member);
 
+      if (!firesMemberMoved) continue;
       final JavaRefactoringListenerManager listenerManager = JavaRefactoringListenerManager.getInstance(myProject);
       ((JavaRefactoringListenerManagerImpl)listenerManager).fireMemberMoved(mySourceClass, member);
     }
@@ -201,14 +234,21 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
   private @Nullable PullUpHelper<MemberInfo> getProcessor(Language language) {
     PullUpHelper<MemberInfo> helper = myProcessors.get(language);
     if (helper == null) {
-      PullUpHelperFactory helperFactory = PullUpHelper.INSTANCE.forLanguage(language);
-      if (helperFactory == null) {
+      helper = createHelper(language);
+      if (helper == null) {
         return null;
       }
-      helper = helperFactory.createPullUpHelper(this);
       myProcessors.put(language, helper);
     }
     return helper;
+  }
+
+  protected @Nullable PullUpHelper<MemberInfo> createHelper(@NotNull Language language) {
+    PullUpHelperFactory helperFactory = PullUpHelper.INSTANCE.forLanguage(language);
+    if (helperFactory == null) {
+      return null;
+    }
+    return helperFactory.createPullUpHelper(this);
   }
 
   private @Nullable PullUpHelper<MemberInfo> getProcessor(@NotNull MemberInfo info) {
@@ -219,18 +259,19 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
     return getProcessor(info.getMember());
   }
 
-  private PsiSubstitutor upDownSuperClassSubstitutor() {
+  @ApiStatus.Internal
+  public static PsiSubstitutor upDownSuperClassSubstitutor(Project project, PsiClass sourceClass, PsiClass targetClass) {
     PsiSubstitutor substitutor = PsiSubstitutor.EMPTY;
-    for (PsiTypeParameter parameter : PsiUtil.typeParametersIterable(mySourceClass)) {
+    for (PsiTypeParameter parameter : PsiUtil.typeParametersIterable(sourceClass)) {
       substitutor = substitutor.put(parameter, null);
     }
     final Map<PsiTypeParameter, PsiType> substitutionMap =
-      TypeConversionUtil.getSuperClassSubstitutor(myTargetSuperClass, mySourceClass, PsiSubstitutor.EMPTY).getSubstitutionMap();
+      TypeConversionUtil.getSuperClassSubstitutor(targetClass, sourceClass, PsiSubstitutor.EMPTY).getSubstitutionMap();
     for (PsiTypeParameter parameter : substitutionMap.keySet()) {
       final PsiType type = substitutionMap.get(parameter);
       final PsiClass resolvedClass = PsiUtil.resolveClassInType(type);
       if (resolvedClass instanceof PsiTypeParameter) {
-        substitutor = substitutor.put((PsiTypeParameter)resolvedClass, JavaPsiFacade.getElementFactory(myProject).createType(parameter));
+        substitutor = substitutor.put((PsiTypeParameter)resolvedClass, JavaPsiFacade.getElementFactory(project).createType(parameter));
       }
     }
     return substitutor;

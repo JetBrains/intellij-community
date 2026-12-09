@@ -15,6 +15,18 @@
  */
 package com.intellij.refactoring.memberPullUp;
 
+import org.jetbrains.annotations.ApiStatus;
+
 public interface PullUpHelperFactory {
   PullUpHelper createPullUpHelper(PullUpData data);
+
+  /**
+   * @return whether the ModPlan engine may pull up members of a class of this language, and members to such a class. The helper then
+   * works on the copies of an edit: it compares no copy with a physical element, and it searches no physical PSI that a write changes.
+   * The default is false: the legacy flow runs the pull up.
+   */
+  @ApiStatus.Experimental
+  default boolean isModPlanSupported() {
+    return false;
+  }
 }

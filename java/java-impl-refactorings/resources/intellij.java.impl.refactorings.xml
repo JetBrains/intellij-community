@@ -83,6 +83,8 @@
                     interface="com.intellij.refactoring.OverrideMethodsProcessor" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.refactoring.modPlanRenameAliasFilter"
                     interface="com.intellij.refactoring.rename.ModPlanRenameAliasFilter" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.refactoring.modPlanPullUpProvider"
+                    interface="com.intellij.refactoring.memberPullUp.modplan.ModPlanPullUpProvider" dynamic="true"/>
   </extensionPoints>
 
   <extensions defaultExtensionNs="com.intellij">
@@ -99,5 +101,8 @@
       serviceInterface="com.intellij.refactoring.introduceField.JavaIntroduceFieldModCommandService"
       serviceImplementation="com.intellij.refactoring.introduceField.JavaIntroduceFieldModCommandServiceImpl"
       overrides="true"/>
+    <refactoring.modPlanPullUpProvider implementation="com.intellij.refactoring.memberPullUp.ModPlanJavaPullUpProvider"/>
+    <registryKey key="refactoring.pullUp.modPlan" defaultValue="false" restartRequired="false"
+                 description="Run the interactive Pull Members Up on the ModPlan engine, in the same steps, where the engine supports the source class"/>
   </extensions>
 </idea-plugin>

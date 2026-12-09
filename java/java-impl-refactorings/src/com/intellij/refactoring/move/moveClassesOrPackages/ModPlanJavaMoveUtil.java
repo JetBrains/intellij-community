@@ -24,7 +24,7 @@ import java.util.Collection;
 import java.util.Map;
 
 /** The checks and the conversions that the Java move on the ModPlan engine shares. */
-final class ModPlanJavaMoveUtil {
+public final class ModPlanJavaMoveUtil {
   private ModPlanJavaMoveUtil() {
   }
 
@@ -67,7 +67,7 @@ final class ModPlanJavaMoveUtil {
   }
 
   /** @return one broken conflict for each message of {@code conflicts} */
-  static @NotNull ModPlanConflicts conflictsOf(@NotNull MultiMap<PsiElement, @DialogMessage String> conflicts) {
+  public static @NotNull ModPlanConflicts conflictsOf(@NotNull MultiMap<PsiElement, @DialogMessage String> conflicts) {
     var builder = ModPlanConflicts.builder();
     for (Map.Entry<PsiElement, Collection<@DialogMessage String>> entry : conflicts.entrySet()) {
       for (@DialogMessage String message : entry.getValue()) {

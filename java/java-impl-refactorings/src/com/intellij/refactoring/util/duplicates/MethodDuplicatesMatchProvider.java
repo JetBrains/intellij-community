@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 
-class MethodDuplicatesMatchProvider implements MatchProvider {
+public class MethodDuplicatesMatchProvider implements MatchProvider {
   private final PsiMethod myMethod;
   private final List<Match> myDuplicates;
   private static final Logger LOG = Logger.getInstance(MethodDuplicatesMatchProvider.class);

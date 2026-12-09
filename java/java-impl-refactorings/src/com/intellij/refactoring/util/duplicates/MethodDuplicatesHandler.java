@@ -58,6 +58,7 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.containers.ContainerUtil;
 import com.siyeh.ig.psiutils.MethodUtils;
 import one.util.streamex.EntryStream;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -71,6 +72,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public class MethodDuplicatesHandler implements RefactoringActionHandler, ContextAwareActionHandler {
   private static final Logger LOG = Logger.getInstance(MethodDuplicatesHandler.class);
@@ -178,7 +180,20 @@ public class MethodDuplicatesHandler implements RefactoringActionHandler, Contex
   }
 
   public static void invokeOnScope(final Project project, final Set<? extends PsiMember> members, final AnalysisScope scope, boolean silent) {
-    ReadAction.nonBlocking(() -> computeProviderMap(project, members, scope))
+    invokeOnScope(project, members, scope, silent, _ -> true);
+  }
+
+  /**
+   * @param matchFilter keeps a match of the scope. For example, the pull up keeps only the matches inside the inheritors of the target
+   *                    class, and drops a match in another class of the same file.
+   */
+  @ApiStatus.Internal
+  public static void invokeOnScope(@NotNull Project project,
+                                   @NotNull Set<? extends PsiMember> members,
+                                   @NotNull AnalysisScope scope,
+                                   boolean silent,
+                                   @NotNull Predicate<? super Match> matchFilter) {
+    ReadAction.nonBlocking(() -> computeProviderMap(project, members, scope, matchFilter))
       .expireWhen(() -> ContainerUtil.exists(members, m -> !m.isValid()))
       .finishOnUiThread(ModalityState.nonModal(), providerMap -> {
         if (providerMap.isEmpty()) {
@@ -199,7 +214,8 @@ public class MethodDuplicatesHandler implements RefactoringActionHandler, Contex
   @RequiresReadLock
   private static @NotNull Map<PsiMember, MatchProvider> computeProviderMap(@NotNull Project project,
                                                                            @NotNull Set<? extends PsiMember> members,
-                                                                           @NotNull AnalysisScope scope) {
+                                                                           @NotNull AnalysisScope scope,
+                                                                           @NotNull Predicate<? super Match> matchFilter) {
     final Map<PsiMember, List<Match>> duplicates = new HashMap<>();
     final int fileCount = scope.getFileCount();
     final ProgressIndicator progressIndicator = ProgressManager.getInstance().getProgressIndicator();
@@ -238,6 +254,10 @@ public class MethodDuplicatesHandler implements RefactoringActionHandler, Contex
           final List<Match> matchList = hasDuplicates(psiFile, member);
           for (Iterator<Match> iterator = matchList.iterator(); iterator.hasNext(); ) {
             Match match = iterator.next();
+            if (!matchFilter.test(match)) {
+              iterator.remove();
+              continue;
+            }
             final PsiElement matchStart = match.getMatchStart();
             final PsiElement matchEnd = match.getMatchEnd();
             for (PsiMember psiMember : members) {

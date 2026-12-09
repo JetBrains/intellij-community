@@ -58,17 +58,22 @@ import com.intellij.refactoring.util.classMembers.ClassMemberReferencesVisitor;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.VisibilityUtil;
+import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
   private static final Logger LOG = Logger.getInstance(JavaPullUpHelper.class);
@@ -81,6 +86,18 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
   private final boolean myIsTargetInterface;
   private final DocCommentPolicy myJavaDocPolicy;
   private final Set<PsiMember> myMembersAfterMove;
+  /**
+   * The references of the source class to each moved field, by the name of the field. {@link #doMoveField} finds them while the field is
+   * still in the source class. {@link #moveFieldInitializations} reads them after the assignments move, and gives them to
+   * {@link #shouldRemoveFinal} and {@link #shouldBeProtected}. A reference in a moved statement or member is deleted, so it becomes
+   * invalid and does not count.
+   * <p>
+   * For example, in the example of {@link #shouldRemoveFinal} the map holds {@code f} with its references in {@code f = p;} and
+   * {@code f = q;}. Both assignments stay in {@code a.A}, so the references stay valid, and {@code b.B} gets {@code protected String f;}.
+   * In the test {@code fieldAssignedByConstructor}, {@code f = "";} moves into the constructor of {@code b.B}. Its reference becomes
+   * invalid, so {@code f} keeps {@code final} and stays package-private.
+   */
+  private final Map<String, List<PsiElement>> myFieldReferencesInSource = new HashMap<>();
   private final Set<PsiMember> myMembersToMove;
   private final Project myProject;
 
@@ -193,6 +210,20 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
         });
       }
     }
+    else if (!(modifierListOwner instanceof PsiField) &&
+             modifierListOwner.hasModifierProperty(PsiModifier.PACKAGE_LOCAL) &&
+             !JavaPsiFacade.getInstance(myProject).arePackagesTheSame(mySourceClass, myTargetSuperClass) &&
+             willBeUsedInSubclass(modifierListOwner, myTargetSuperClass, mySourceClass)) {
+      // A class of another package can see no package-private member of the target class. For example, foo() goes to b.B:
+      //   package a;
+      //   public class A extends B {
+      //     void foo() {}
+      //     void bar() { foo(); }
+      //   }
+      // The call in bar() stays in a.A, so b.B gets "protected void foo() {}".
+      // A field gets this check after its assignments move, see shouldBeProtected.
+      PsiUtil.setModifierProperty(modifierListOwner, PsiModifier.PROTECTED, true);
+    }
   }
 
   private void doMoveClass(PsiSubstitutor substitutor, MemberInfo info) {
@@ -226,6 +257,8 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
   private void doMoveField(PsiSubstitutor substitutor, MemberInfo info) {
     PsiElementFactory elementFactory = JavaPsiFacade.getElementFactory(myProject);
     PsiField field = (PsiField)info.getMember();
+    // moveFieldInitializations reads the references after all members move, see myFieldReferencesInSource.
+    myFieldReferencesInSource.put(field.getName(), findReferencesInSourceClass(field, mySourceClass, Set.of()));
     field.normalizeDeclaration();
     RefactoringUtil.replaceMovedMemberTypeParameters(field, PsiUtil.typeParametersIterable(mySourceClass), substitutor, elementFactory);
     fixReferencesToStatic(field);
@@ -291,12 +324,12 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
           (PsiMethod)(anchor != null ? myTargetSuperClass.addBefore(methodCopy, anchor) : myTargetSuperClass.add(methodCopy));
       }
       OverrideImplementUtil.annotateOnOverrideImplement(method, mySourceClass, movedElement);
-      if (!PsiUtil.isAvailable(JavaFeature.OVERRIDE_INTERFACE, mySourceClass) && myIsTargetInterface) {
-        if (isOriginalMethodAbstract) {
-          for (PsiMethod oMethod : OverridingMethodsSearch.search(method).asIterable()) {
-            deleteOverrideAnnotationIfFound(oMethod);
-          }
+      if (shouldDeleteOverrideOfOverriders(method, info, mySourceClass, myTargetSuperClass)) {
+        for (PsiMethod oMethod : findOverridingMethods(method)) {
+          deleteOverrideAnnotationIfFound(oMethod);
         }
+      }
+      if (!PsiUtil.isAvailable(JavaFeature.OVERRIDE_INTERFACE, mySourceClass) && myIsTargetInterface) {
         deleteOverrideAnnotationIfFound(method);
       }
       myMembersAfterMove.add(movedElement);
@@ -324,6 +357,53 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
       }
       method.delete();
     }
+  }
+
+  /**
+   * For example, {@code get()} is pulled up from {@code Base} into {@code Int} at Java 5, which has no {@code @Override} for interfaces:
+   * <pre>{@code
+   * class Impl extends Base {
+   *   @Override
+   *   public String get() { return "239"; }
+   * }
+   * abstract class Base implements Int {
+   *   public abstract String get();
+   * }
+   * interface Int {}
+   * }</pre>
+   * The result is true, and {@code Impl.get()} loses {@code @Override}:
+   * <pre>{@code
+   * class Impl extends Base {
+   *   public String get() { return "239"; }
+   * }
+   * abstract class Base implements Int {}
+   * interface Int {
+   *   String get();
+   * }
+   * }</pre>
+   *
+   * @return whether the methods that override {@code method} lose {@code @Override}: the target class is an interface of a language level
+   * with no {@code @Override} for interfaces, and the method becomes abstract or a default method there
+   */
+  static boolean shouldDeleteOverrideOfOverriders(@NotNull PsiMethod method,
+                                                  @NotNull MemberInfo info,
+                                                  @NotNull PsiClass sourceClass,
+                                                  @NotNull PsiClass targetClass) {
+    return targetClass.isInterface() &&
+           !PsiUtil.isAvailable(JavaFeature.OVERRIDE_INTERFACE, sourceClass) &&
+           (method.hasModifierProperty(PsiModifier.ABSTRACT) ||
+            !info.isToAbstract() && PsiUtil.isAvailable(JavaFeature.EXTENSION_METHODS, targetClass));
+  }
+
+  /**
+   * Finds the methods that override {@code method}. {@link #doMoveMethod} deletes their {@code @Override} if
+   * {@link #shouldDeleteOverrideOfOverriders} is true. In the example of that method, the result is {@code Impl.get()}.
+   * <p>
+   * The ModPlan write runs on copies of the files, and a search finds no copy. So the ModPlan analysis searches first. Its subclass of
+   * this helper returns the copies of the methods that the analysis found.
+   */
+  protected @NotNull Iterable<PsiMethod> findOverridingMethods(@NotNull PsiMethod method) {
+    return OverridingMethodsSearch.search(method).findAll();
   }
 
   private static PsiMethod convertMethodToLanguage(PsiMethod method, Language language) {
@@ -360,13 +440,111 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
       HashSet<PsiMethod> subConstructors = constructorsToSubConstructors.get(constructor);
       tryToMoveInitializers(constructor, subConstructors, movedFields);
     }
+    // The assignments that stay in the source class decide the modifiers of a moved field. For example, "f = p;" and "f = q;" stay
+    // in a.A, so b.B gets "protected String f;" with no final. See shouldRemoveFinal.
+    for (PsiField field : movedFields) {
+      List<PsiElement> references = myFieldReferencesInSource.getOrDefault(field.getName(), List.of());
+      if (shouldRemoveFinal(field, references)) {
+        PsiUtil.setModifierProperty(field, PsiModifier.FINAL, false);
+      }
+      if (shouldBeProtected(field, mySourceClass, myTargetSuperClass, references)) {
+        PsiUtil.setModifierProperty(field, PsiModifier.PROTECTED, true);
+      }
+    }
+  }
+
+  /**
+   * A package-private moved field becomes {@code protected} if the target class is in another package and the source class still uses
+   * the field. The check runs after the initializers move, so an assignment that moves does not count.
+   * <p>
+   * For example, {@code a.A} extends {@code b.B}, and {@code f} goes to {@code B}. The assignment {@code f = p;} stays in {@code A}, so
+   * {@code B} gets {@code protected String f;}. If {@code f = "";} moves into the constructor of {@code B}, {@code f} stays
+   * package-private.
+   *
+   * @param references the references of the source class to the field that stay, see {@link #findReferencesInSourceClass}
+   */
+  static boolean shouldBeProtected(@NotNull PsiField field,
+                                   @NotNull PsiClass sourceClass,
+                                   @NotNull PsiClass targetClass,
+                                   @NotNull List<? extends PsiElement> references) {
+    return field.hasModifierProperty(PsiModifier.PACKAGE_LOCAL) &&
+           !targetClass.isInterface() &&
+           !JavaPsiFacade.getInstance(field.getProject()).arePackagesTheSame(sourceClass, targetClass) &&
+           ContainerUtil.exists(references, PsiElement::isValid);
+  }
+
+  /**
+   * Java lets only a constructor of the target class assign a final field of it. So a moved final field with no initializer loses
+   * {@code final} if the source class keeps an assignment of it.
+   * <p>
+   * For example, {@code f} goes from {@code a.A} to {@code b.B}:
+   * <pre>{@code
+   * package b;
+   * public class B {
+   * }
+   *
+   * package a;
+   * public class A extends B {
+   *   final String f;
+   *   A(String p) { f = p; }
+   *   A(String q, int i) { f = q; }
+   * }
+   * }</pre>
+   * The two assignments use the parameters of two different constructors, so they stay in {@code A}. After the move:
+   * <pre>{@code
+   * package b;
+   * public class B {
+   *   protected String f;
+   * }
+   *
+   * package a;
+   * public class A extends B {
+   *   A(String p) { f = p; }
+   *   A(String q, int i) { f = q; }
+   * }
+   * }</pre>
+   * {@code f} loses {@code final}, because {@code A} still assigns it. {@link #shouldBeProtected} makes it {@code protected}.
+   *
+   * @param references the references of the source class to the field that stay, see {@link #findReferencesInSourceClass}
+   */
+  static boolean shouldRemoveFinal(@NotNull PsiField field, @NotNull List<? extends PsiElement> references) {
+    return field.hasModifierProperty(PsiModifier.FINAL) &&
+           !field.hasInitializer() &&
+           ContainerUtil.exists(references, reference -> reference.isValid() &&
+                                                         reference instanceof PsiExpression expression &&
+                                                         PsiUtil.isAccessedForWriting(expression));
+  }
+
+  /**
+   * Finds the references of the source class to a moved field that stay in the source class after the pull up.
+   * {@link #shouldRemoveFinal} and {@link #shouldBeProtected} read them: a reference that stays needs a field that the source class can
+   * assign and see.
+   * <p>
+   * In the example of {@link #shouldRemoveFinal}, the result is {@code f} in {@code f = p;} and {@code f} in {@code f = q;}.
+   * In the test {@code fieldAssignedByConstructor}, {@code f = "";} moves into the constructor of {@code b.B}, so the result is empty.
+   * <p>
+   * Legacy calls it before the move with no {@code leavingElements}: the moved statements are deleted later, and their references become
+   * invalid. ModPlan does not change the physical PSI, so it passes the moved members and statements.
+   *
+   * @param leavingElements the elements of the source class that move into the target class; their references do not count
+   * @return the references of {@code sourceClass} to {@code field} outside {@code leavingElements}
+   */
+  static @NotNull List<PsiElement> findReferencesInSourceClass(@NotNull PsiField field,
+                                                               @NotNull PsiClass sourceClass,
+                                                               @NotNull Set<? extends PsiElement> leavingElements) {
+    List<PsiElement> references = new ArrayList<>();
+    for (PsiReference reference : ReferencesSearch.search(field, new LocalSearchScope(sourceClass)).findAll()) {
+      PsiElement element = reference.getElement();
+      if (PsiTreeUtil.findFirstParent(element, leavingElements::contains) == null) references.add(element);
+    }
+    return references;
   }
 
   @Override
   public void updateUsage(PsiElement element) {
     if (element instanceof PsiReferenceExpression) {
       PsiExpression qualifierExpression = ((PsiReferenceExpression)element).getQualifierExpression();
-      if (qualifierExpression instanceof PsiReferenceExpression && ((PsiReferenceExpression)qualifierExpression).resolve() == mySourceClass) {
+      if (qualifierExpression instanceof PsiReferenceExpression && ((PsiReferenceExpression)qualifierExpression).isReferenceTo(mySourceClass)) {
         ((PsiReferenceExpression)qualifierExpression).bindToElement(myTargetSuperClass);
       }
       else if (qualifierExpression == null && myTargetSuperClass.isInterface()) {
@@ -375,13 +553,16 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
     }
   }
 
-  private static final class Initializer {
+  static final class Initializer {
     public final PsiStatement initializer;
     public final Set<PsiField> movedFieldsUsed;
     public final Set<PsiParameter> usedParameters;
-    public final List<PsiElement> statementsToRemove;
+    public final List<PsiStatement> statementsToRemove;
 
-    private Initializer(PsiStatement initializer, Set<PsiField> movedFieldsUsed, Set<PsiParameter> usedParameters, List<PsiElement> statementsToRemove) {
+    Initializer(PsiStatement initializer,
+                Set<PsiField> movedFieldsUsed,
+                Set<PsiParameter> usedParameters,
+                List<PsiStatement> statementsToRemove) {
       this.initializer = initializer;
       this.movedFieldsUsed = movedFieldsUsed;
       this.statementsToRemove = statementsToRemove;
@@ -389,15 +570,57 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
     }
   }
 
-  private void tryToMoveInitializers(PsiMethod constructor, HashSet<PsiMethod> subConstructors, LinkedHashSet<PsiField> movedFields) throws IncorrectOperationException {
+  /**
+   * Finds the fields that move together with their assignment from the sub constructors into the target constructor. A field qualifies
+   * if each sub constructor assigns it once, with the same statement, and the statement uses no member that stays in the source class.
+   * <p>
+   * For example, {@code f} is pulled up from {@code B} into {@code A}:
+   * <pre>{@code
+   * public class A {}
+   * class B extends A {
+   *   final String f;
+   *   final String foo;
+   *   B(String fi, String foo) {
+   *     this.foo = foo;
+   *     if (fi == foo) { f = foo; } else { f = ""; }
+   *   }
+   * }
+   * }</pre>
+   * The result maps {@code f} to the {@code if} statement, with the used parameters {@code fi} and {@code foo}. The field {@code foo} is not
+   * in the result, because it does not move. Then {@link #writeInitializer} gives:
+   * <pre>{@code
+   * public class A {
+   *   final String f;
+   *   public A(String fi, String foo) {
+   *     if (fi == foo) { f = foo; } else { f = ""; }
+   *   }
+   * }
+   * class B extends A {
+   *   final String foo;
+   *   B(String fi, String foo) {
+   *     super(fi, foo);
+   *     this.foo = foo;
+   *   }
+   * }
+   * }</pre>
+   *
+   * @param membersLeavingSource the members that move to the target class. Legacy passes no members, because it decides after the move.
+   * @param takeFirstCandidate   what the first sub constructor gives as the initializer: legacy takes a copy of the statement with the
+   *                             context encoded, and the ModPlan write keeps the physical statement
+   * @return the initializers of the fields that have one assignment which all sub constructors share
+   */
+  static @NotNull LinkedHashMap<PsiField, Initializer> findInitializers(@NotNull Collection<PsiMethod> subConstructors,
+                                                                        @NotNull PsiClass targetClass,
+                                                                        @NotNull Set<PsiField> movedFields,
+                                                                        @NotNull Set<PsiMember> membersLeavingSource,
+                                                                        @NotNull UnaryOperator<PsiStatement> takeFirstCandidate) {
     final LinkedHashMap<PsiField, Initializer> fieldsToInitializers = new LinkedHashMap<>();
-    boolean anyFound = false;
-
     for (PsiField field : movedFields) {
       PsiStatement commonInitializer = null;
-      final ArrayList<PsiElement> fieldInitializersToRemove = new ArrayList<>();
+      final ArrayList<PsiStatement> fieldInitializersToRemove = new ArrayList<>();
       for (PsiMethod subConstructor : subConstructors) {
-        commonInitializer = hasCommonInitializer(commonInitializer, subConstructor, field, fieldInitializersToRemove);
+        commonInitializer = hasCommonInitializer(commonInitializer, subConstructor, field, fieldInitializersToRemove, targetClass,
+                                                 membersLeavingSource, takeFirstCandidate);
         if (commonInitializer == null) break;
       }
       if (commonInitializer != null) {
@@ -405,44 +628,87 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
         commonInitializer.accept(visitor);
         fieldsToInitializers.put(field, new Initializer(commonInitializer,
                                                         visitor.getUsedFields(), visitor.getUsedParameters(), fieldInitializersToRemove));
-        anyFound = true;
       }
     }
+    return fieldsToInitializers;
+  }
 
-    if (!anyFound) return;
+  /**
+   * Removes each initializer that uses a moved field with no initializer in the map, also through other initializers.
+   * <p>
+   * For example, {@code g} and {@code f} are pulled up from {@code A} into {@code B}:
+   * <pre>{@code
+   * public class A extends B {
+   *   final int g = 1;
+   *   final int f;
+   *   A() {
+   *     f = g + 1;
+   *   }
+   * }
+   * }</pre>
+   * {@code g} has an inline initializer, so the map holds only {@code f}, whose statement uses {@code g}. This method removes {@code f}, and
+   * the statement stays in {@code A()}:
+   * <pre>{@code
+   * public class A extends B {
+   *   A() {
+   *     f = g + 1;
+   *   }
+   * }
+   * public class B {
+   *   final int g = 1;
+   *   final int f;
+   *   public B() {
+   *   }
+   * }
+   * }</pre>
+   */
+  static void removeUnmovableInitializers(@NotNull Map<PsiField, Initializer> fieldsToInitializers) {
+    final Set<PsiField> initializedFields = fieldsToInitializers.keySet();
+    Set<PsiField> unmovable = RefactoringUtil.transitiveClosure(
+      new RefactoringUtil.Graph<>() {
+        @Override
+        public Set<PsiField> getVertices() {
+          return initializedFields;
+        }
 
+        @Override
+        public Set<PsiField> getTargets(PsiField source) {
+          return fieldsToInitializers.get(source).movedFieldsUsed;
+        }
+      },
+      object -> !initializedFields.contains(object)
+    );
 
-
-    {
-      final Set<PsiField> initializedFields = fieldsToInitializers.keySet();
-      Set<PsiField> unmovable = RefactoringUtil.transitiveClosure(
-        new RefactoringUtil.Graph<>() {
-          @Override
-          public Set<PsiField> getVertices() {
-            return initializedFields;
-          }
-
-          @Override
-          public Set<PsiField> getTargets(PsiField source) {
-            return fieldsToInitializers.get(source).movedFieldsUsed;
-          }
-        },
-              object -> !initializedFields.contains(object)
-      );
-
-      for (PsiField psiField : unmovable) {
-        fieldsToInitializers.remove(psiField);
-      }
+    for (PsiField psiField : unmovable) {
+      fieldsToInitializers.remove(psiField);
     }
+  }
 
-    final PsiElementFactory factory = JavaPsiFacade.getElementFactory(myProject);
+  /**
+   * Adds an empty constructor with the visibility of {@code targetClass}.
+   * <p>
+   * For example, for {@code class B {}} with package-private visibility, the result is {@code B() {}}. For {@code public class B {}}, it is
+   * {@code public B() {}}.
+   */
+  @ApiStatus.Internal
+  public static @NotNull PsiMethod addConstructor(@NotNull PsiClass targetClass) {
+    final PsiElementFactory factory = JavaPsiFacade.getElementFactory(targetClass.getProject());
+    PsiMethod constructor = (PsiMethod) targetClass.add(factory.createConstructor());
+    final String visibilityModifier = VisibilityUtil.getVisibilityModifier(targetClass.getModifierList());
+    PsiUtil.setModifierProperty(constructor, visibilityModifier, true);
+    return constructor;
+  }
+
+  private void tryToMoveInitializers(PsiMethod constructor, HashSet<PsiMethod> subConstructors, LinkedHashSet<PsiField> movedFields) throws IncorrectOperationException {
+    final LinkedHashMap<PsiField, Initializer> fieldsToInitializers =
+      findInitializers(subConstructors, myTargetSuperClass, movedFields, Set.of(), JavaPullUpHelper::copyWithEncodedContext);
+    if (fieldsToInitializers.isEmpty()) return;
+
+    removeUnmovableInitializers(fieldsToInitializers);
 
     if (constructor == null) {
-      constructor = (PsiMethod) myTargetSuperClass.add(factory.createConstructor());
-      final String visibilityModifier = VisibilityUtil.getVisibilityModifier(myTargetSuperClass.getModifierList());
-      PsiUtil.setModifierProperty(constructor, visibilityModifier, true);
+      constructor = addConstructor(myTargetSuperClass);
     }
-
 
     ArrayList<PsiField> initializedFields = new ArrayList<>(fieldsToInitializers.keySet());
 
@@ -457,27 +723,97 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
       return i1.movedFieldsUsed.size() - i2.movedFieldsUsed.size();
     });
 
+    Set<PsiParameter> passedParameters = new HashSet<>();
     for (final PsiField initializedField : initializedFields) {
       Initializer initializer = fieldsToInitializers.get(initializedField);
-
-      //correct constructor parameters and subConstructors super calls
-      final PsiParameterList parameterList = constructor.getParameterList();
-      for (final PsiParameter parameter : initializer.usedParameters) {
-        parameterList.add(parameter);
-      }
-
-      for (final PsiMethod subConstructor : subConstructors) {
-        modifySuperCall(subConstructor, initializer.usedParameters);
-      }
-
-      PsiStatement assignmentStatement = (PsiStatement)constructor.getBody().add(initializer.initializer);
-
-      PsiManager manager = PsiManager.getInstance(myProject);
-      ChangeContextUtil.decodeContextInfo(assignmentStatement, myTargetSuperClass, RefactoringChangeUtil.createThisExpression(manager, null));
-      for (PsiElement psiElement : initializer.statementsToRemove) {
-        psiElement.delete();
-      }
+      writeInitializer(constructor, subConstructors, initializer.usedParameters, passedParameters, initializer.initializer,
+                       initializer.statementsToRemove);
     }
+  }
+
+  /**
+   * Moves one assignment into {@code constructor}: the used parameters are added, the sub constructors pass them to {@code super},
+   * and the statements of the sub constructors are deleted.
+   * <p>
+   * For example, the field {@code f} is already in {@code A}, and {@code A} got a new constructor:
+   * <pre>{@code
+   * public class A {
+   *   final String f;
+   *   public A() {}
+   * }
+   * class B extends A {
+   *   B(String fi, String foo) {
+   *     f = "";
+   *   }
+   *   B(String foo) {
+   *     f = "";
+   *   }
+   * }
+   * }</pre>
+   * With both constructors of {@code B} as the sub constructors, no used parameters, and {@code f = "";} as the statement, the result is:
+   * <pre>{@code
+   * public class A {
+   *   final String f;
+   *   public A() {
+   *     f = "";
+   *   }
+   * }
+   * class B extends A {
+   *   B(String fi, String foo) {
+   *     super();
+   *   }
+   *   B(String foo) {
+   *     super();
+   *   }
+   * }
+   * }</pre>
+   *
+   * @param constructor      a constructor of the target class
+   * @param passedParameters the parameters that the earlier calls for {@code constructor} added. The call adds only the other used
+   *                         parameters, and then puts them into this set. For example, {@code f = p; g = p;} gives {@code A(String p)},
+   *                         not {@code A(String p, String p)}.
+   * @param statementToAdd   the statement to add, with the context encoded, see {@link #copyWithEncodedContext}
+   */
+  static void writeInitializer(@NotNull PsiMethod constructor,
+                               @NotNull Collection<PsiMethod> subConstructors,
+                               @NotNull Set<PsiParameter> usedParameters,
+                               @NotNull Set<PsiParameter> passedParameters,
+                               @NotNull PsiStatement statementToAdd,
+                               @NotNull Collection<? extends PsiElement> statementsToRemove) {
+    Set<PsiParameter> newParameters = new LinkedHashSet<>(usedParameters);
+    newParameters.removeAll(passedParameters);
+    passedParameters.addAll(newParameters);
+    //correct constructor parameters and subConstructors super calls
+    final PsiParameterList parameterList = constructor.getParameterList();
+    for (final PsiParameter parameter : newParameters) {
+      parameterList.add(parameter);
+    }
+
+    for (final PsiMethod subConstructor : subConstructors) {
+      modifySuperCall(subConstructor, newParameters);
+    }
+
+    PsiStatement assignmentStatement = (PsiStatement)constructor.getBody().add(statementToAdd);
+
+    PsiManager manager = constructor.getManager();
+    ChangeContextUtil.decodeContextInfo(assignmentStatement, constructor.getContainingClass(),
+                                        RefactoringChangeUtil.createThisExpression(manager, null));
+    for (PsiElement psiElement : statementsToRemove) {
+      psiElement.delete();
+    }
+  }
+
+  /**
+   * Copies {@code statement}, and the copy keeps the targets of its references. The statement itself does not change.
+   * <p>
+   * For example, {@code this.f = foo;} in {@code B} gives a copy where {@code f} and {@code foo} remember their fields and parameters.
+   * {@link #writeInitializer} adds the copy to the target constructor and binds these references again there.
+   */
+  static @NotNull PsiStatement copyWithEncodedContext(@NotNull PsiStatement statement) {
+    ChangeContextUtil.encodeContextInfo(statement, true);
+    PsiStatement statementCopy = (PsiStatement)statement.copy();
+    ChangeContextUtil.clearContextInfo(statement);
+    return statementCopy;
   }
 
   private static void modifySuperCall(final PsiMethod subConstructor, final Set<PsiParameter> parametersToPassToSuper) {
@@ -512,7 +848,13 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
     }
   }
 
-  private @Nullable PsiStatement hasCommonInitializer(PsiStatement commonInitializer, PsiMethod subConstructor, PsiField field, ArrayList<? super PsiElement> statementsToRemove) {
+  private static @Nullable PsiStatement hasCommonInitializer(PsiStatement commonInitializer,
+                                                             PsiMethod subConstructor,
+                                                             PsiField field,
+                                                             List<? super PsiStatement> statementsToRemove,
+                                                             PsiClass targetClass,
+                                                             Set<PsiMember> membersLeavingSource,
+                                                             UnaryOperator<PsiStatement> takeFirstCandidate) {
     final PsiCodeBlock body = subConstructor.getBody();
     if (body == null) return null;
     final PsiStatement[] statements = body.getStatements();
@@ -540,14 +882,12 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
               final PsiExpression initializer = assignmentExpression.getRExpression();
               if (initializer == null) return null;
               if (commonInitializer == null) {
-                final IsMovableInitializerVisitor visitor = new IsMovableInitializerVisitor();
+                final IsMovableInitializerVisitor visitor = new IsMovableInitializerVisitor(targetClass, membersLeavingSource);
                 statement.accept(visitor);
                 if (visitor.isMovable()) {
-                  ChangeContextUtil.encodeContextInfo(statement, true);
-                  PsiStatement statementCopy = (PsiStatement)statement.copy();
-                  ChangeContextUtil.clearContextInfo(statement);
+                  PsiStatement firstCandidate = takeFirstCandidate.apply(statement);
                   statementsToRemove.add(statement);
-                  commonInitializerCandidate = statementCopy;
+                  commonInitializerCandidate = firstCandidate;
                 }
                 else {
                   return null;
@@ -594,7 +934,7 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
 
     private final Set<PsiParameter> myUsedParameters = new LinkedHashSet<>();
 
-    private ParametersAndMovedFieldsUsedCollector(HashSet<PsiField> movedFields) {
+    ParametersAndMovedFieldsUsedCollector(Set<PsiField> movedFields) {
       myMovedFields = movedFields;
       myUsedFields = new HashSet<>();
     }
@@ -622,8 +962,15 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
     }
   }
 
-  private class IsMovableInitializerVisitor extends JavaRecursiveElementWalkingVisitor {
+  private static final class IsMovableInitializerVisitor extends JavaRecursiveElementWalkingVisitor {
+    private final PsiClass myTargetSuperClass;
+    private final Set<PsiMember> myMembersLeavingSource;
     private boolean myIsMovable = true;
+
+    IsMovableInitializerVisitor(PsiClass targetClass, Set<PsiMember> membersLeavingSource) {
+      myTargetSuperClass = targetClass;
+      myMembersLeavingSource = membersLeavingSource;
+    }
 
     public boolean isMovable() {
       return myIsMovable;
@@ -649,7 +996,7 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
           }
           PsiClass containingClass = null;
           if (resolved instanceof PsiMember && !((PsiMember)resolved).hasModifierProperty(PsiModifier.STATIC)) {
-            containingClass = ((PsiMember) resolved).getContainingClass();
+            containingClass = myMembersLeavingSource.contains(resolved) ? myTargetSuperClass : ((PsiMember) resolved).getContainingClass();
           }
           myIsMovable = containingClass != null && InheritanceUtil.isInheritorOrSelf(myTargetSuperClass, containingClass, true);
         }
@@ -668,37 +1015,56 @@ public class JavaPullUpHelper implements PullUpHelper<MemberInfo> {
   private HashMap<PsiMethod,HashSet<PsiMethod>> buildConstructorsToSubConstructorsMap(final PsiMethod[] constructors) {
     final HashMap<PsiMethod,HashSet<PsiMethod>> constructorsToSubConstructors = new HashMap<>();
     for (PsiMethod constructor : constructors) {
-      final HashSet<PsiMethod> referencingSubConstructors = new HashSet<>();
-      constructorsToSubConstructors.put(constructor, referencingSubConstructors);
-      if (constructor != null) {
-        // find references
-        for (PsiReference reference : ReferencesSearch.search(constructor, new LocalSearchScope(mySourceClass), false).asIterable()) {
-          final PsiElement element = reference.getElement();
-          if ("super".equals(element.getText())) {
-            PsiMethod parentMethod = PsiTreeUtil.getParentOfType(element, PsiMethod.class);
-            if (parentMethod != null && parentMethod.isConstructor()) {
-              referencingSubConstructors.add(parentMethod);
-            }
+      constructorsToSubConstructors.put(constructor, findSubConstructors(mySourceClass, myTargetSuperClass, constructor));
+    }
+    return constructorsToSubConstructors;
+  }
+
+  /**
+   * Finds the constructors of {@code sourceClass} that call {@code constructor} of {@code targetClass}, with an explicit or an implicit
+   * {@code super} call.
+   * <p>
+   * For example, {@code A} is the target class with the constructor {@code A()}:
+   * <pre>{@code
+   * class B extends A {
+   *   B(String fi, String foo) { super(); }
+   *   B(String foo) {}
+   * }
+   * }</pre>
+   * The result holds both constructors of {@code B}: the first calls {@code super()}, and the second calls it implicitly.
+   *
+   * @param constructor null if the target class has no constructor. Then the result holds the constructors with an implicit call.
+   */
+  static HashSet<PsiMethod> findSubConstructors(PsiClass sourceClass, PsiClass targetClass, PsiMethod constructor) {
+    final HashSet<PsiMethod> referencingSubConstructors = new HashSet<>();
+    if (constructor != null) {
+      // find references
+      for (PsiReference reference : ReferencesSearch.search(constructor, new LocalSearchScope(sourceClass), false).asIterable()) {
+        final PsiElement element = reference.getElement();
+        if ("super".equals(element.getText())) {
+          PsiMethod parentMethod = PsiTreeUtil.getParentOfType(element, PsiMethod.class);
+          if (parentMethod != null && parentMethod.isConstructor()) {
+            referencingSubConstructors.add(parentMethod);
           }
         }
       }
-
-      // check default constructor
-      if (constructor == null || constructor.getParameterList().isEmpty()) {
-        RefactoringUtil.visitImplicitSuperConstructorUsages(mySourceClass, new RefactoringUtil.ImplicitConstructorUsageVisitor() {
-          @Override
-          public void visitConstructor(PsiMethod constructor, PsiMethod baseConstructor) {
-            referencingSubConstructors.add(constructor);
-          }
-
-          @Override
-          public void visitClassWithoutConstructors(PsiClass aClass) {
-          }
-        }, myTargetSuperClass);
-
-      }
     }
-    return constructorsToSubConstructors;
+
+    // check default constructor
+    if (constructor == null || constructor.getParameterList().isEmpty()) {
+      RefactoringUtil.visitImplicitSuperConstructorUsages(sourceClass, new RefactoringUtil.ImplicitConstructorUsageVisitor() {
+        @Override
+        public void visitConstructor(PsiMethod constructor, PsiMethod baseConstructor) {
+          referencingSubConstructors.add(constructor);
+        }
+
+        @Override
+        public void visitClassWithoutConstructors(PsiClass aClass) {
+        }
+      }, targetClass);
+
+    }
+    return referencingSubConstructors;
   }
 
   private void fixReferencesToStatic(PsiElement classMember) throws IncorrectOperationException {

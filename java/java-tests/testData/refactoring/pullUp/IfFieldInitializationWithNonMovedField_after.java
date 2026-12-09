@@ -1,5 +1,5 @@
 public class A {
-    final String f;
+    String f;
 }
 
 class B extends A {

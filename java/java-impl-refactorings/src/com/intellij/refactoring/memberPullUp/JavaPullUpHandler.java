@@ -1,7 +1,9 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.memberPullUp;
 
+import com.intellij.codeInspection.util.IntentionName;
 import com.intellij.lang.ContextAwareActionHandler;
+import com.intellij.modcommand.ModCommandAction;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ReadAction;
@@ -11,6 +13,7 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.NlsContexts;
+import com.intellij.openapi.util.NlsContexts.DialogMessage;
 import com.intellij.psi.JavaDirectoryService;
 import com.intellij.psi.PsiAnonymousClass;
 import com.intellij.psi.PsiClass;
@@ -30,15 +33,18 @@ import com.intellij.refactoring.HelpID;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.actions.RefactoringActionContextUtil;
 import com.intellij.refactoring.lang.ElementsHandler;
+import com.intellij.refactoring.memberPullUp.modplan.ModPlanPullUpFlow;
 import com.intellij.refactoring.ui.ConflictsDialog;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.refactoring.util.DocCommentPolicy;
 import com.intellij.refactoring.util.RefactoringHierarchyUtil;
+import com.intellij.refactoring.util.classMembers.InterfaceContainmentVerifier;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
 import com.intellij.refactoring.util.classMembers.MemberInfoStorage;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.MultiMap;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -78,6 +84,11 @@ public class JavaPullUpHandler implements PullUpDialog.Callback, ElementsHandler
                           PsiClass targetSuperClass,
                           MemberInfo[] membersToMove, DocCommentPolicy javaDocPolicy) {
     new PullUpProcessor(sourceClass, targetSuperClass, membersToMove, javaDocPolicy).run();
+  }
+
+  @Override
+  public @Nullable ModCommandAction createPullUpAction(@NotNull PsiMethod method, @NotNull PsiClass targetClass, @NotNull @IntentionName String text) {
+    return ModPlanPullAsAbstractUpFix.create(method, targetClass, text);
   }
 
   @Override
@@ -122,8 +133,26 @@ public class JavaPullUpHandler implements PullUpDialog.Callback, ElementsHandler
 
     if (!CommonRefactoringUtil.checkReadOnlyStatus(myProject, aClass)) return;
     mySubclass = aClass;
-    MemberInfoStorage memberInfoStorage = new MemberInfoStorage(mySubclass, element -> {
-      if (mySubclass.isEnum()) {
+    MemberInfoStorage memberInfoStorage = createMemberInfoStorage(mySubclass);
+    List<MemberInfo> members = memberInfoStorage.getClassMemberInfos(mySubclass);
+
+    for (MemberInfo memberInfo : members) {
+      if (selectedMembers.contains(memberInfo.getMember())) {
+        memberInfo.setChecked(true);
+      }
+    }
+
+    if (ModPlanPullUpFlow.run(myProject, aClass, selectedMembers)) return;
+    new PullUpDialog(myProject, aClass, bases, memberInfoStorage, this).show();
+  }
+
+  /**
+   * @return the storage of the members that the dialog lists for {@code subclass}: an enum offers no synthetic method, no constant, no
+   * initializer and no instance field. The ModPlan provider lists the same members.
+   */
+  static @NotNull MemberInfoStorage createMemberInfoStorage(@NotNull PsiClass subclass) {
+    return new MemberInfoStorage(subclass, element -> {
+      if (subclass.isEnum()) {
         if (element instanceof PsiMethod method && PullUpDialog.isEnumSyntheticMethod(method)) {
           return false;
         }
@@ -136,15 +165,6 @@ public class JavaPullUpHandler implements PullUpDialog.Callback, ElementsHandler
       }
       return true;
     });
-    List<MemberInfo> members = memberInfoStorage.getClassMemberInfos(mySubclass);
-
-    for (MemberInfo memberInfo : members) {
-      if (selectedMembers.contains(memberInfo.getMember())) {
-        memberInfo.setChecked(true);
-      }
-    }
-
-    new PullUpDialog(myProject, aClass, bases, memberInfoStorage, this).show();
   }
 
   @Override
@@ -155,11 +175,7 @@ public class JavaPullUpHandler implements PullUpDialog.Callback, ElementsHandler
     if (superClass == null || !checkWritable(superClass, memberInfos)) return false;
     final MultiMap<PsiElement, String> conflicts = new MultiMap<>();
     if (!ProgressManager.getInstance().runProcessWithProgressSynchronously(() -> ReadAction.runBlocking(() -> {
-      final PsiDirectory targetDirectory = superClass.getContainingFile().getContainingDirectory();
-      final PsiPackage targetPackage = targetDirectory != null ? JavaDirectoryService.getInstance().getPackage(targetDirectory) : null;
-      if (targetDirectory != null && targetPackage != null) {
-        conflicts.putAllValues(PullUpConflictsUtil.checkConflicts(memberInfos, mySubclass, superClass, targetPackage, targetDirectory, dialog.getContainmentVerifier()));
-      }
+      conflicts.putAllValues(findConflicts(memberInfos, mySubclass, superClass, dialog.getContainmentVerifier()));
     }), RefactoringBundle.message("detecting.possible.conflicts"), true, myProject)) return false;
     if (!conflicts.isEmpty()) {
       ConflictsDialog conflictsDialog = new ConflictsDialog(myProject, conflicts, () ->
@@ -169,6 +185,17 @@ public class JavaPullUpHandler implements PullUpDialog.Callback, ElementsHandler
       return ok;
     }
     return true;
+  }
+
+  /** @return the conflicts of {@link PullUpConflictsUtil}; none if the target class has no directory or no package */
+  static @NotNull MultiMap<PsiElement, @DialogMessage String> findConflicts(MemberInfo @NotNull [] infos,
+                                                                            @NotNull PsiClass sourceClass,
+                                                                            @NotNull PsiClass targetClass,
+                                                                            @NotNull InterfaceContainmentVerifier containmentVerifier) {
+    final PsiDirectory targetDirectory = targetClass.getContainingFile().getContainingDirectory();
+    final PsiPackage targetPackage = targetDirectory != null ? JavaDirectoryService.getInstance().getPackage(targetDirectory) : null;
+    if (targetDirectory == null || targetPackage == null) return new MultiMap<>();
+    return PullUpConflictsUtil.checkConflicts(infos, sourceClass, targetClass, targetPackage, targetDirectory, containmentVerifier);
   }
 
   private boolean checkWritable(PsiClass superClass, MemberInfo[] infos) {

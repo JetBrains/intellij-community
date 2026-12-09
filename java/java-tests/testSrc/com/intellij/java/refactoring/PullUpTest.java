@@ -198,7 +198,55 @@ public class PullUpTest {
   }
 
   @Test
+  public void testReplaceDuplicatesNeedingStaticMethod() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
+  }
+
+  @Test
+  public void testReplaceDuplicatesChangingReturnType() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
+  }
+
+  @Test
+  public void testReplaceDuplicatesChangingReturnTypeWithOverrider() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
+  }
+
+  @Test
+  public void testReplaceDuplicatesChangingReturnTypeWithNeighbourOverrider() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
+  }
+
+  @Test
+  public void testReplaceDuplicatesChangingParameters() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
+  }
+
+  @Test
+  public void testReplaceDuplicatesInsideMovedMember() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false),
+           new RefactoringTestUtil.MemberDescriptor("qux", PsiMethod.class, false));
+  }
+
+  @Test
+  public void testReplaceDuplicatesInClassOfNoInheritor() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
+  }
+
+  @Test
+  public void testReplaceDuplicatesInClassWithOwnMethod() {
+    doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
+  }
+
+  @Test
   public void testGenericsInImplements() {
+    doTest(false, "Concrete class <b><code>Parent</code></b> will inherit a new abstract method",
+           new RefactoringTestUtil.MemberDescriptor("I", PsiClass.class));
+  }
+
+  /** A default method of the moved interface needs no implementation in the concrete target, so there is no conflict. */
+  @Test
+  public void testDefaultMethodOfMovedInterface() {
     doTest(false, new RefactoringTestUtil.MemberDescriptor("I", PsiClass.class));
   }
 
@@ -342,6 +390,11 @@ public class PullUpTest {
     doTest(false, new RefactoringTestUtil.MemberDescriptor("foo", PsiMethod.class, false));
   }
 
+  /** Pulls the members up. A twin on another engine overrides it. */
+  protected void pullUp(PsiClass sourceClass, PsiClass targetClass, MemberInfo[] infos) {
+    new PullUpProcessor(sourceClass, targetClass, infos, new DocCommentPolicy(DocCommentPolicy.ASIS)).run();
+  }
+
   private void doTest(RefactoringTestUtil.MemberDescriptor... membersToFind) {
     doTest(true, membersToFind);
   }
@@ -386,8 +439,7 @@ public class PullUpTest {
           .checkConflicts(infos, sourceClass, targetClass, targetPackage, targetDirectory,
                           psiMethod -> PullUpProcessor.checkedInterfacesContain(Arrays.asList(infos), psiMethod))
       );
-      final PullUpProcessor helper = new PullUpProcessor(sourceClass, targetClass, infos, new DocCommentPolicy(DocCommentPolicy.ASIS));
-      helper.run();
+      pullUp(sourceClass, targetClass, infos);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       JavaRefactoringListenerManager.getInstance(myFixture.getProject()).removeMoveMembersListener(listener);
 

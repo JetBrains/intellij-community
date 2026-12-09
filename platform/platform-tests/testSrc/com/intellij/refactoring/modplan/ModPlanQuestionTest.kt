@@ -280,6 +280,36 @@ class ModPlanQuestionTest {
   }
 
   @Test
+  fun `test a key checkbox chooses its key, and a key checkbox under it chooses the key in another option`() {
+    val members = ModPlanOption.text("members", "") { "Members" }
+    val abstractMembers = ModPlanOption.text("abstractMembers", "") { "Abstract members" }
+    val keyCheckboxes = ArrayList<ModPlanQuestion.KeyCheckbox>()
+    val abstractFoo = ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, abstractMembers, "foo /A.java:1:5", "Make abstract")
+    val foo = ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, members, "foo /A.java:1:5", "foo()", abstractFoo)
+    val bar = ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, members, "bar /A.java:2:5", "bar()")
+    val form = ModPlanQuestion.Form(OptPane.pane(OptPane.group("Members", foo, bar)), listOf(members, abstractMembers), null, keyCheckboxes)
+    val initialValues = ModPlanOptionValues.EMPTY.with(members, "bar /A.java:2:5\nbaz /A.java:3:5")
+
+    ask(form, initialValues).applyOptions(mapOf("members_1" to true, "abstractMembers_0" to true, "members_2" to false))
+
+    assertEquals(listOf("abstractMembers_0", "members_1", "members_2"), keyCheckboxes.map { it.bindId() })
+    assertEquals("members_1", foo.bindId())
+    assertEquals("abstractMembers_0", (foo.children().single() as OptCheckbox).bindId())
+    assertEquals(setOf("baz /A.java:3:5", "foo /A.java:1:5"), receivedValues.single().chosenKeys(members))
+    assertEquals(setOf("foo /A.java:1:5"), receivedValues.single().chosenKeys(abstractMembers))
+  }
+
+  @Test
+  fun `test a form refuses a key checkbox that it does not list`() {
+    val members = ModPlanOption.text("members", "") { "Members" }
+    val foo = ModPlanQuestion.Form.keyCheckbox(ArrayList(), members, "foo /A.java:1:5", "foo()")
+
+    assertThrows(IllegalArgumentException::class.java) {
+      ModPlanQuestion.Form(OptPane.pane(foo), listOf(members), null)
+    }
+  }
+
+  @Test
   fun `test the answers of a form become optionValues`() {
     ask(form()).applyOptions(mapOf("flag" to true, "nested" to false, "mode" to "SECOND"))
 

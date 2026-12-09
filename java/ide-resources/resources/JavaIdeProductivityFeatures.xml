@@ -230,6 +230,18 @@
       min-usage-count="3"
       utility-score="3"
       />
+    <feature
+      id="refactoring.pull.up"
+      show-in-guide="false"
+      min-usage-count="3"
+      utility-score="3"
+      />
+    <feature
+      id="refactoring.pull.up.fix"
+      show-in-guide="false"
+      min-usage-count="3"
+      utility-score="3"
+      />
   </group>
 
   <group id="ant">

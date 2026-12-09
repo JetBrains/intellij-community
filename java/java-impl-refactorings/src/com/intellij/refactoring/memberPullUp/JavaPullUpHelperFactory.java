@@ -20,4 +20,9 @@ public final class JavaPullUpHelperFactory implements PullUpHelperFactory {
   public PullUpHelper createPullUpHelper(PullUpData data) {
     return new JavaPullUpHelper(data);
   }
+
+  @Override
+  public boolean isModPlanSupported() {
+    return true;
+  }
 }

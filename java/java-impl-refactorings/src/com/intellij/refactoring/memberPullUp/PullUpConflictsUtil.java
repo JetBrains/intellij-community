@@ -133,6 +133,10 @@ public final class PullUpConflictsUtil {
           });
         }
       }
+      if (isAbstractMethodLeftInConcreteTarget(subclass, superClass, movedMembers, abstractMethods)) {
+        conflicts.putValue(superClass, JavaBundle.message("pull.up.concrete.inherit.abstract.method.conflict",
+                                                          RefactoringUIUtil.getDescription(superClass, true)));
+      }
     }
     RefactoringConflictsUtil.getInstance()
       .analyzeAccessibilityConflictsAfterMemberMove(movedMembers, superClass, VisibilityUtil.ESCALATE_VISIBILITY,
@@ -229,6 +233,34 @@ public final class PullUpConflictsUtil {
       }
     }
     return result;
+  }
+
+  /**
+   * Checks if the target class becomes a concrete class that does not implement a moved super interface.
+   * <p>
+   * For example, {@code I} of {@code class Child extends Parent implements I} moves to the concrete {@code Parent}, and
+   * {@code Child.method}, which implements {@code I.method}, stays. Then {@code Parent} implements {@code I} with no {@code method}.
+   * A {@code default} method of {@code I} needs no implementation, so it gives no conflict.
+   *
+   * @param movedMembers    the members that move with their bodies, and the moved super interfaces
+   * @param abstractMethods the methods that move as abstract methods. The target then becomes abstract, so they do not count.
+   */
+  private static boolean isAbstractMethodLeftInConcreteTarget(@NotNull PsiClass subclass,
+                                                              @NotNull PsiClass superClass,
+                                                              @NotNull Set<PsiMember> movedMembers,
+                                                              @NotNull Set<PsiMethod> abstractMethods) {
+    if (superClass.isInterface() || superClass.hasModifierProperty(PsiModifier.ABSTRACT)) return false;
+    for (PsiMember member : movedMembers) {
+      if (!(member instanceof PsiClass anInterface) || !anInterface.isInterface() || !subclass.isInheritor(anInterface, false)) continue;
+      for (PsiMethod method : subclass.getMethods()) {
+        if (!movedMembers.contains(method) && !abstractMethods.contains(method) &&
+            ContainerUtil.exists(method.findSuperMethods(anInterface), superMethod -> superMethod.hasModifierProperty(PsiModifier.ABSTRACT)) &&
+            method.findSuperMethods(superClass).length == 0) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private static void checkInterfaceTarget(MemberInfoBase<? extends PsiMember>[] infos,

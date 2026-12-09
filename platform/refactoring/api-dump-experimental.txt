@@ -390,15 +390,25 @@
 - com.intellij.refactoring.modplan.ModPlanQuestion
 - <init>(com.intellij.codeInspection.options.OptPane,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage):V
 - <init>(com.intellij.codeInspection.options.OptPane,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage,java.util.List):V
+- <init>(com.intellij.codeInspection.options.OptPane,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage,java.util.List,java.util.List):V
 - f:equals(java.lang.Object):Z
 - f:hashCode():I
 - isAnswered(com.intellij.refactoring.modplan.ModPlanOptionValues):Z
+- s:keyCheckbox(java.util.List,com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.lang.String,com.intellij.codeInspection.options.OptRegularComponent[]):com.intellij.codeInspection.options.OptCheckbox
+- keyCheckboxes():java.util.List
 - s:of(java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage):com.intellij.refactoring.modplan.ModPlanQuestion$Form
 - s:ofValueRows(com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.lang.String,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage):com.intellij.refactoring.modplan.ModPlanQuestion$Form
 - options():java.util.List
 - pane():com.intellij.codeInspection.options.OptPane
 - storage():com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - valueRows():java.util.List
+*f:com.intellij.refactoring.modplan.ModPlanQuestion$KeyCheckbox
+- java.lang.Record
+- <init>(java.lang.String,java.lang.String):V
+- bindId():java.lang.String
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- key():java.lang.String
 *:com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - s:chooseAll(com.intellij.refactoring.modplan.ModPlanOption,java.util.List):com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - a:load(com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanOptionValues

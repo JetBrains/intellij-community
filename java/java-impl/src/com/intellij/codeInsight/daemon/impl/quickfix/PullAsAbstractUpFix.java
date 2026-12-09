@@ -5,6 +5,7 @@ import com.intellij.CommonBundle;
 import com.intellij.codeInsight.FileModificationService;
 import com.intellij.codeInsight.intention.HighPriorityAction;
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.codeInsight.intention.PriorityAction;
 import com.intellij.codeInsight.intention.impl.BaseIntentionAction;
 import com.intellij.codeInsight.intention.impl.RunRefactoringAction;
 import com.intellij.codeInsight.navigation.PsiTargetNavigator;
@@ -13,6 +14,11 @@ import com.intellij.codeInspection.util.IntentionName;
 import com.intellij.java.JavaBundle;
 import com.intellij.lang.LanguageRefactoringSupport;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.lang.refactoring.RefactoringSupportProvider;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.Presentation;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
@@ -33,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class PullAsAbstractUpFix extends LocalQuickFixAndIntentionActionOnPsiElement implements HighPriorityAction {
@@ -141,12 +148,61 @@ public class PullAsAbstractUpFix extends LocalQuickFixAndIntentionActionOnPsiEle
     return false;
   }
 
+  /**
+   * @return the action of the handler for one target, or the choice of the target for several ones; null if there is no target or the
+   * handler gives no action for one of them, and the legacy fix runs
+   */
+  private static @Nullable ModCommandAction createPullUpAction(@NotNull PsiMethod method,
+                                                               @NotNull List<PsiClass> targets,
+                                                               @NotNull @IntentionName String name) {
+    if (targets.isEmpty()) return null;
+    RefactoringSupportProvider supportProvider = LanguageRefactoringSupport.getInstance().forLanguage(JavaLanguage.INSTANCE);
+    if (!(supportProvider.getPullUpHandler() instanceof JavaPullUpHandlerBase handler)) return null;
+    if (targets.size() == 1) return handler.createPullUpAction(method, targets.getFirst(), name);
+    List<ModCommandAction> actions = new ArrayList<>();
+    for (PsiClass target : targets) {
+      String targetName = Objects.requireNonNullElse(target.getQualifiedName(), target.getName());
+      ModCommandAction action = handler.createPullUpAction(method, target, targetName);
+      if (action == null) return null;
+      actions.add(action);
+    }
+    return new ChooseTargetAction(name, actions);
+  }
+
+  private static final class ChooseTargetAction implements ModCommandAction {
+    private final @IntentionName String myName;
+    private final List<ModCommandAction> myActions;
+
+    private ChooseTargetAction(@IntentionName String name, List<ModCommandAction> actions) {
+      myName = name;
+      myActions = actions;
+    }
+
+    @Override
+    public @NotNull String getFamilyName() {
+      return CommonBundle.message("title.pull.up");
+    }
+
+    @Override
+    public @NotNull Presentation getPresentation(@NotNull ActionContext context) {
+      return Presentation.of(myName).withPriority(PriorityAction.Priority.HIGH);
+    }
+
+    @Override
+    public @NotNull ModCommand perform(@NotNull ActionContext context) {
+      @SuppressWarnings("DialogTitleCapitalization")
+      String title = JavaBundle.message("choose.super.class.popup.title");
+      return ModCommand.chooseAction(title, myActions);
+    }
+  }
+
   public static void registerQuickFix(@NotNull PsiMethod methodWithOverrides, @NotNull List<? super IntentionAction> registrar) {
     PsiClass containingClass = methodWithOverrides.getContainingClass();
     if (containingClass == null) return;
 
     boolean canBePulledUp = true;
     String name = JavaBundle.message("intention.name.pull.method.up", methodWithOverrides.getName());
+    List<PsiClass> targets;
     if (containingClass instanceof PsiAnonymousClass) {
       final PsiClassType baseClassType = ((PsiAnonymousClass)containingClass).getBaseClassType();
       final PsiClass baseClass = baseClassType.resolve();
@@ -155,6 +211,7 @@ public class PullAsAbstractUpFix extends LocalQuickFixAndIntentionActionOnPsiEle
       if (!baseClass.hasModifierProperty(PsiModifier.ABSTRACT)) {
         name = JavaBundle.message("intention.name.pull.method.up.make.it.abstract", methodWithOverrides.getName());
       }
+      targets = List.of(baseClass);
     } else {
       final LinkedHashSet<PsiClass> classesToPullUp = new LinkedHashSet<>();
       collectClassesToPullUp(classesToPullUp, containingClass.getExtendsListTypes());
@@ -166,9 +223,13 @@ public class PullAsAbstractUpFix extends LocalQuickFixAndIntentionActionOnPsiEle
         final PsiClass baseClass = classesToPullUp.getFirst();
         name = JavaBundle.message("intention.name.pull.method.up.and.make.it.abstract.conditionally", methodWithOverrides.getName(), baseClass.getName(), !baseClass.hasModifierProperty(PsiModifier.ABSTRACT) ? 0 : 1);
       }
+      targets = new ArrayList<>(classesToPullUp);
     }
 
-    registrar.add(new PullAsAbstractUpFix(methodWithOverrides, name));
+    ModCommandAction pullUpAction = createPullUpAction(methodWithOverrides, targets, name);
+    // TODO: the legacy fix stays for a class with no base class: it opens Extract Interface ("Extract method to new interface"), which is
+    //  not on ModPlan. When Extract Interface is on ModPlan, remove the legacy fix and this fallback.
+    registrar.add(pullUpAction != null ? pullUpAction.asIntention() : new PullAsAbstractUpFix(methodWithOverrides, name));
     if (canBePulledUp) {
       var supportProvider = LanguageRefactoringSupport.getInstance().forLanguage(JavaLanguage.INSTANCE);
       registrar.add(new RunRefactoringAction(supportProvider.getPullUpHandler(), JavaBundle.message("pull.members.up.fix.name")));
