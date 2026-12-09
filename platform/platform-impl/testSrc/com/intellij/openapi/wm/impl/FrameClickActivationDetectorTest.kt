@@ -3,9 +3,13 @@ package com.intellij.openapi.wm.impl
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 internal class FrameClickActivationDetectorTest {
-  private val detector = FrameClickActivationDetector()
+  private val timeSource = TestTimeSource()
+  private val detector = FrameClickActivationDetector(timeSource)
 
   @Test
   fun `a press after the activation near the last inactive mouse position is the activating click`() {
@@ -21,6 +25,7 @@ internal class FrameClickActivationDetectorTest {
     detector.mousePressed(100, 200, isFrameActive = false)
     assertThat(detector.wasJustActivatedByClick).isTrue()
 
+    timeSource += 5.milliseconds
     detector.frameActivated()
     assertThat(detector.wasJustActivatedByClick).isTrue()
   }
@@ -61,6 +66,25 @@ internal class FrameClickActivationDetectorTest {
     detector.mousePressed(100, 200, isFrameActive = false)
     detector.frameActivated()
     detector.mousePressed(100, 200, isFrameActive = true)
+    assertThat(detector.wasJustActivatedByClick).isFalse()
+  }
+
+  @Test
+  fun `an activation without a press resets the value of an earlier click`() {
+    detector.mouseMoved(100, 200, isFrameActive = false)
+    detector.frameActivated()
+    detector.mousePressed(100, 200, isFrameActive = true)
+    assertThat(detector.wasJustActivatedByClick).isTrue()
+
+    detector.frameActivated()
+    assertThat(detector.wasJustActivatedByClick).isFalse()
+  }
+
+  @Test
+  fun `a press before the activation expires if the activation comes too late`() {
+    detector.mousePressed(100, 200, isFrameActive = false)
+    timeSource += 2.seconds
+    detector.frameActivated()
     assertThat(detector.wasJustActivatedByClick).isFalse()
   }
 }

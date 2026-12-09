@@ -2,6 +2,9 @@
 package com.intellij.openapi.wm.impl
 
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Detects whether a frame was activated by a mouse click.
@@ -21,11 +24,11 @@ import kotlin.math.abs
  *
  * Call the methods on the EDT, in the order of the events.
  */
-internal class FrameClickActivationDetector {
+internal class FrameClickActivationDetector(private val timeSource: TimeSource = TimeSource.Monotonic) {
   /**
    * Whether the last mouse press activated the frame.
    *
-   * The value stays until the next press.
+   * The value stays until the next press, or until an activation without a press before it.
    */
   var wasJustActivatedByClick: Boolean = false
     private set
@@ -33,7 +36,7 @@ internal class FrameClickActivationDetector {
   private var lastInactiveMouseX: Int = 0
   private var lastInactiveMouseY: Int = 0
   private var mouseNotPressedYetSinceLastActivation: Boolean = false
-  private var pressedBeforeActivation: Boolean = false
+  private var pressBeforeActivation: TimeMark? = null
 
   fun mouseMoved(xOnScreen: Int, yOnScreen: Int, isFrameActive: Boolean) {
     if (!isFrameActive) {
@@ -43,11 +46,13 @@ internal class FrameClickActivationDetector {
   }
 
   fun frameActivated() {
-    if (pressedBeforeActivation) {
+    val pressCameFirst = pressBeforeActivation?.let { it.elapsedNow() < PRESS_BEFORE_ACTIVATION_TIMEOUT } == true
+    pressBeforeActivation = null
+    if (pressCameFirst) {
       // The press already set wasJustActivatedByClick, and the next press is not the activating click.
-      pressedBeforeActivation = false
       return
     }
+    wasJustActivatedByClick = false
     mouseNotPressedYetSinceLastActivation = true
   }
 
@@ -55,15 +60,23 @@ internal class FrameClickActivationDetector {
     if (isFrameActive) {
       wasJustActivatedByClick = mouseNotPressedYetSinceLastActivation &&
                                 isClose(xOnScreen, yOnScreen, lastInactiveMouseX, lastInactiveMouseY)
-      pressedBeforeActivation = false
+      pressBeforeActivation = null
     }
     else {
       wasJustActivatedByClick = true
-      pressedBeforeActivation = true
+      pressBeforeActivation = timeSource.markNow()
     }
     mouseNotPressedYetSinceLastActivation = false
   }
 }
+
+/**
+ * The time after which a press on an inactive frame expires.
+ *
+ * An activation does not always follow such a press.
+ * The expiry prevents a later activation with the keyboard from counting as a click.
+ */
+private val PRESS_BEFORE_ACTIVATION_TIMEOUT = 1.seconds
 
 private fun isClose(x1: Int, y1: Int, x2: Int, y2: Int): Boolean {
   val threshold = 3
