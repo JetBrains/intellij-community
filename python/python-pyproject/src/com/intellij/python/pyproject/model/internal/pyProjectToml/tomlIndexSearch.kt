@@ -42,11 +42,16 @@ import java.nio.file.Path
  *
  * A file survives only when every directory between it and its root passes five rules: no dot directory,
  * no name in [PRUNED_SCAN_DIRS_NO_DOT], no directory in [excludedPaths], no symbolic link, and no virtualenv.
+ *
+ * A sixth rule skips a directory in [sourceRootPaths], such as the test data of a module. Two directories keep their
+ * files: the root, and the directory that holds the file. A project root or a project folder that the user marked as
+ * a source root therefore stays a module.
  */
 @ApiStatus.Internal
 suspend fun findPyProjectTomlFilesInIndex(
   roots: Set<Directory>,
   excludedPaths: Set<Path>,
+  sourceRootPaths: Set<Path> = emptySet(),
 ): List<Path> {
   if (roots.isEmpty()) return emptyList()
 
@@ -59,7 +64,7 @@ suspend fun findPyProjectTomlFilesInIndex(
   if (files.isEmpty()) return emptyList()
 
   return withContext(Dispatchers.IO) {
-    val filter = PyProjectTomlPathFilter(roots, excludedPaths)
+    val filter = PyProjectTomlPathFilter(roots, excludedPaths, sourceRootPaths)
     files.asSequence()
       // The index holds a directory too, and the name enumerator is application wide.
       // A directory named `pyproject.toml`, or a file of another open project, must not become a module.
@@ -125,6 +130,7 @@ private val ACCEPT_EVERY_FILE: IdFilter = object : IdFilter() {
 private class PyProjectTomlPathFilter(
   roots: Set<Directory>,
   private val excludedPaths: Set<Path>,
+  private val sourceRootPaths: Set<Path>,
 ) {
   private val virtualEnvReader = VirtualEnvReader()
   private val cache = HashMap<VirtualFile, Boolean>()
@@ -152,11 +158,22 @@ private class PyProjectTomlPathFilter(
     while (directory != null) {
       if (!isVisible(directory)) return false
       if (directory == root) return true
+      if (directory != tomlFile.parent && isSourceRoot(directory)) return false
       directory = directory.parent
     }
     // `isAncestor` found the root, so the walk up from the file reaches it.
     return false
   }
+
+  /**
+   * The source root rule depends on the file, because the directory that holds the file keeps it. So the rule
+   * has no entry in the cache of [isVisible].
+   *
+   * `loadSubtreesIntoVfs` does not prune a source root. The directory that holds a file can be a source root,
+   * and a pruned walk would hide that file from the index.
+   */
+  private fun isSourceRoot(directory: VirtualFile): Boolean =
+    sourceRootPaths.isNotEmpty() && directory.toNioPathOrNull() in sourceRootPaths
 
   // These rules decide the model. `loadSubtreesIntoVfs` prunes the VFS walk with the same rules, so a rule
   // added here must reach that walk too, or the walk loads a subtree that the model then rejects. The name

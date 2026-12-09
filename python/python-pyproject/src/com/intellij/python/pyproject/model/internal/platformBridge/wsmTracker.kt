@@ -5,12 +5,14 @@ import com.intellij.platform.backend.workspace.virtualFile
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.jps.entities.SourceRootEntity
 import com.intellij.platform.workspace.jps.entities.contentRoot
 import com.intellij.platform.workspace.storage.EntityChange
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
 import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
+import com.intellij.python.pyproject.model.evolution.PyInterpreterLibraryEntitySource
 import com.intellij.python.pyproject.model.evolution.interpreterEnvironmentHomeOf
 import com.intellij.python.pyproject.model.internal.workspaceBridge.isPythonEntity
 import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
@@ -21,6 +23,7 @@ import java.nio.file.Path
  * Returns a rebuild request, or `null` when the event needs no rebuild.
  * Changes to the effective project roots request a full scan.
  * Removed exclusions include directories whose subtrees must be loaded into the VFS.
+ * An added or removed source root requests a rebuild, because the search skips the files below a source root.
  * Added or renamed platform modules request a rebuild to check for name clashes.
  */
 internal fun VersionedStorageChange.toRebuildRequest(projectBasePath: Path): PendingRebuild? {
@@ -58,6 +61,12 @@ internal fun VersionedStorageChange.toRebuildRequest(projectBasePath: Path): Pen
     }
   }
 
+  val changedSourceRoots = changedSourceRootUrls()
+  if (changedSourceRoots.isNotEmpty()) {
+    // The subtree load does not prune a source root, so the VFS already holds the files below a removed one.
+    return PendingRebuild.Directories(emptySet(), describe("added or removed as a source root", changedSourceRoots))
+  }
+
   for (change in getChanges(ModuleEntity::class.java)) {
     val module = when (change) {
       is EntityChange.Added -> change.newEntity.takeUnless { it.isAddedByModel }
@@ -88,6 +97,33 @@ private val ModuleEntity.isAddedByModel: Boolean
 private fun ExcludeUrlEntity.isInterpreterEnvironment(projectBasePath: Path): Boolean {
   val home = contentRoot?.module?.let { interpreterEnvironmentHomeOf(it, projectBasePath) } ?: return false
   return url.toPath() == home
+}
+
+/**
+ * Whether the model or the interpreter sync wrote this source root. Their write must not start a new rebuild. In another
+ * IDE the model gives a kept module source roots with the entity source of the user, so only the record of the model in
+ * [pyProjectTomlEntity] tells them apart, see `PyProjectTomlWorkspaceEntity.addedSourceRoots`.
+ */
+private val SourceRootEntity.isWrittenByModel: Boolean
+  get() = entitySource.isPythonEntity ||
+          entitySource == PyInterpreterLibraryEntitySource ||
+          contentRoot.module.pyProjectTomlEntity?.addedSourceRoots?.contains(url) == true
+
+/** The URLs that became a source root or stopped being one. A URL that one change removes and another adds stays a source root. */
+private fun VersionedStorageChange.changedSourceRootUrls(): Set<VirtualFileUrl> {
+  val added = HashSet<VirtualFileUrl>()
+  val removed = HashSet<VirtualFileUrl>()
+  for (change in getChanges(SourceRootEntity::class.java)) {
+    when (change) {
+      is EntityChange.Added -> if (!change.newEntity.isWrittenByModel) added += change.newEntity.url
+      is EntityChange.Removed -> if (!change.oldEntity.isWrittenByModel) removed += change.oldEntity.url
+      is EntityChange.Replaced -> {
+        if (!change.oldEntity.isWrittenByModel) removed += change.oldEntity.url
+        if (!change.newEntity.isWrittenByModel) added += change.newEntity.url
+      }
+    }
+  }
+  return (added - removed) + (removed - added)
 }
 
 /** Checks root membership only when a content root was added, removed, or changed its URL. */

@@ -95,6 +95,11 @@ internal fun collectExcludedPaths(project: Project): Set<Path> {
     .flatMap { cr -> cr.excludedUrls.asSequence().map { it.url.toPath() } }.toSet()
 }
 
+/** Collect the paths of all source roots of every type, such as sources, tests, resources and test resources. */
+internal fun collectSourceRootPaths(project: Project): Set<Path> {
+  return project.workspaceModel.currentSnapshot.entities<SourceRootEntity>().map { it.url.toPath() }.toSet()
+}
+
 internal suspend fun rebuildProjectModel(project: Project, files: FSWalkInfoWithToml) {
   logger.debug {
     buildString {

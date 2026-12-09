@@ -8,13 +8,17 @@ import com.intellij.platform.workspace.jps.OrphanageWorkerEntitySource
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.jps.entities.SourceRootEntity
+import com.intellij.platform.workspace.jps.entities.SourceRootTypeId
 import com.intellij.platform.workspace.jps.entities.modifyContentRootEntity
 import com.intellij.platform.workspace.jps.entities.modifyExcludeUrlEntity
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.platform.workspace.storage.EntityChange
+import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
+import com.intellij.python.pyproject.model.evolution.PyInterpreterLibraryEntitySource
 import com.intellij.python.pyproject.model.internal.platformBridge.PendingRebuild
 import com.intellij.python.pyproject.model.internal.platformBridge.toRebuildRequest
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlKeptModuleEntitySource
@@ -130,6 +134,27 @@ internal class PyWsmTriggerTest {
     val request = event.toRebuildRequest(pathFixture.get())
     assertThat(request).describedAs("a real un-exclusion must start a build").isNotNull()
     assertThat(request!!.reason).contains("no longer excluded")
+  }
+
+  /** The search skips the files below a source root, so a source root of the user changes the model. */
+  @Test
+  fun testASourceRootOfTheUserStartsABuild(): Unit = timeoutRunBlocking {
+    val event = captureEvent { addTestResourceRoot("first/testData", source) }
+
+    val request = event.toRebuildRequest(pathFixture.get())
+    assertThat(request).describedAs("a source root of the user must start a build").isNotNull()
+    assertThat(request!!.reason).contains("source root")
+  }
+
+  /** The interpreter sync writes source roots of its own, and its write must not start a new build. */
+  @Test
+  fun testASourceRootOfTheInterpreterStartsNoBuild(): Unit = timeoutRunBlocking {
+    val event = captureEvent { addTestResourceRoot("first/interpreterPath", PyInterpreterLibraryEntitySource) }
+
+    assertThat(event.getChanges(SourceRootEntity::class.java)).describedAs("the event must add the source root").isNotEmpty()
+    assertThat(event.toRebuildRequest(pathFixture.get()))
+      .describedAs("a source root of the interpreter sync must start no build")
+      .isNull()
   }
 
   @ParameterizedTest
@@ -287,6 +312,16 @@ internal class PyWsmTriggerTest {
     val url = workspaceModel.getVirtualFileUrlManager().getOrCreateFromUrl("file://" + pathFixture.get().resolve(name).createDirectories())
     workspaceModel.update("exclude $name") { storage ->
       storage.modifyContentRootEntity(storage.contentRootOf(module)) { excludedUrls = excludedUrls + ExcludeUrlEntity(url, source) }
+    }
+  }
+
+  /** Adds the directory [name] of the project as a test resource root of the module `first`, with [entitySource]. */
+  private suspend fun addTestResourceRoot(name: String, entitySource: EntitySource) {
+    val url = workspaceModel.getVirtualFileUrlManager().getOrCreateFromUrl("file://" + pathFixture.get().resolve(name).createDirectories())
+    workspaceModel.update("add the source root $name") { storage ->
+      storage.modifyContentRootEntity(storage.contentRootOf("first")) {
+        sourceRoots = sourceRoots + SourceRootEntity(url, SourceRootTypeId("java-test-resource"), entitySource)
+      }
     }
   }
 

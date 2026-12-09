@@ -92,6 +92,28 @@ internal class PyIndexSearchTest {
       .containsExactlyInAnyOrderElementsOf(expectedTomlFiles.filterNot { it.startsWith(excludedDir) })
   }
 
+  /**
+   * A source root hides the files below it, such as the test data of a module. The root and the directory that holds
+   * the file keep their files, so a project root or a project folder that the user marked as a source root stays a module.
+   */
+  @Test
+  fun testSourceRootPaths(): Unit = timeoutRunBlocking {
+    val testData = root.resolve("testData").createDirectory()
+    val tomlInTestData = testData.resolve(PY_PROJECT_TOML).createFile()
+    val tomlBelowTestData = testData.resolve("sample").createDirectory().resolve(PY_PROJECT_TOML).createFile()
+    refreshProjectRootsIntoVfs(projectFixture.get())
+
+    val files = findPyProjectTomlFilesInIndex(
+      setOf(root),
+      excludedPaths = emptySet(),
+      sourceRootPaths = setOf(root, root.resolve("dir"), testData),
+    )
+    assertThat(files)
+      .describedAs("only a pyproject.toml below a source root must be skipped, and the root must keep its files")
+      .containsExactlyInAnyOrderElementsOf(expectedTomlFiles + listOf(tomlInTestData))
+      .doesNotContain(tomlBelowTestData)
+  }
+
   @Test
   fun testFileOutsideEveryRootIsIgnored(): Unit = timeoutRunBlocking {
     val files = findPyProjectTomlFilesInIndex(setOf(root.resolve("dir")), excludedPaths = emptySet())

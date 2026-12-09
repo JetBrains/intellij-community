@@ -227,6 +227,29 @@ internal abstract class PyProjectTomlLifecycleTest {
     assertThat(moduleNames).containsExactly("child", "root")
   }
 
+  /** A pyproject.toml below a source root of a module, such as its test data, creates no module. */
+  @Test
+  fun `pyproject below a source root is ignored`(): Unit = timeoutRunBlocking(30.seconds) {
+    val testsDir = f.addNonPyprojectModule("tests_module", "tests_module", JAVA)
+    val testData = edtWriteAction {
+      testsDir.createDirectory("testData").also { it.createDirectory("sample").writePyprojectTomlWithProject("sample") }
+    }
+    val testDataUrl = testData.toNioPath().toVirtualFileUrl(f.project.workspaceModel.getVirtualFileUrlManager())
+    f.project.workspaceModel.update("mark testData as a test resource root") { storage ->
+      val contentRoot = storage.entities<ModuleEntity>().single { it.name == "tests_module" }.contentRoots.single()
+      storage.modifyContentRootEntity(contentRoot) {
+        sourceRoots = sourceRoots + SourceRootEntity(testDataUrl, SourceRootTypeId("java-test-resource"), this.entitySource)
+      }
+    }
+
+    f.reloadProject()
+
+    val moduleNames = f.project.modules.map { it.name }.filter { it != BYSTANDER_JAVA && it != BYSTANDER_PYTHON }
+    assertThat(moduleNames)
+      .describedAs("a pyproject.toml below a source root must create no module")
+      .containsExactly("tests_module")
+  }
+
   /**
    * When a non-pyproject Python module exists and a pyproject.toml is added at the same location
    * with the same name, the module should be adopted and become pyproject-based.

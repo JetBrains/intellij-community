@@ -32,8 +32,9 @@ import kotlin.io.path.toPath
 internal suspend fun findPyProjectTomlWithContent(
   roots: Set<Directory>,
   excludedPaths: Set<Path> = emptySet(),
+  sourceRootPaths: Set<Path> = emptySet(),
 ): FSWalkInfoWithToml {
-  val rawTomlFiles = findPyProjectTomlFilesInIndex(roots, excludedPaths)
+  val rawTomlFiles = findPyProjectTomlFilesInIndex(roots, excludedPaths, sourceRootPaths)
 
   // `awaitAll` keeps the order of `rawTomlFiles`, so the resulting map stays deterministic.
   val tomlFiles = coroutineScope {
