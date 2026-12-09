@@ -9,6 +9,7 @@
 
 use std::fs::{self, File};
 use std::io;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use avl_wire::ide::{self, BIN_DIR, DISABLED_PLUGINS_FILE, HOME_DIR, IdeContext, IdePrepared, PROJECT_DIR, ProjectSource};
@@ -101,8 +102,35 @@ fn remove_prepared(paths: &PreparePaths, project: &ProjectSource) -> Result<(), 
     Ok(())
 }
 
+/// Deletes the tree `path`. A directory that its owner cannot write keeps its entries, so a refused delete gives the
+/// owner the write permission of every directory of the tree and deletes it again.
 fn remove_existing_tree(path: &Path) -> Result<(), AgentRefusal> {
-    deleted(path, fs::remove_dir_all(path))
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            make_directories_writable(path);
+            deleted(path, fs::remove_dir_all(path))
+        }
+        result => deleted(path, result),
+    }
+}
+
+/// Gives the owner the read, write and search permissions of `path` and of every directory below it. A tool in the
+/// home of the IDE, such as a module cache, can leave a directory that its owner cannot write. A symbolic link stays as
+/// it is, and so does its target.
+fn make_directories_writable(path: &Path) {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if !metadata.is_dir() {
+        return;
+    }
+    let mut permissions = metadata.permissions();
+    permissions.set_mode(permissions.mode() | 0o700);
+    // A directory that stays read-only fails the second delete, and that failure names it.
+    let _ = fs::set_permissions(path, permissions);
+    for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+        make_directories_writable(&entry.path());
+    }
 }
 
 fn remove_existing_file(path: &Path) -> Result<(), AgentRefusal> {
