@@ -190,8 +190,7 @@ public final class ReformatFilesDialog extends DialogWrapper implements Reformat
     return Stream.of(files)
       .map(psiManager::findFile)
       .filter(Objects::nonNull)
-      .flatMap(file -> OptimizeImportsProcessor.collectOptimizers(file).stream())
-      .findFirst().isPresent();
+      .anyMatch(OptimizeImportsProcessor::hasOptimizers);
   }
 
   private static boolean containsAtLeastOneFileToRearrange(VirtualFile @NotNull [] files) {

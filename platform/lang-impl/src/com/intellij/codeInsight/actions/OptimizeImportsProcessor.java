@@ -276,6 +276,23 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
     return runnables;
   }
 
+  /**
+   * Returns {@code true} when {@link #collectOptimizers} finds an optimizer for the file.
+   * It does not call {@link ImportOptimizer#processFile}.
+   */
+  static boolean hasOptimizers(@NotNull PsiFile file) {
+    var service = FormattingServiceUtil.findImportsOptimizingService(file);
+    var files = file.getViewProvider().getAllFiles();
+    for (ImportOptimizer optimizer : service.getImportOptimizers(file)) {
+      for (PsiFile psiFile : files) {
+        if (optimizer.supports(psiFile)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   private static @NotNull NotificationInfo getNotificationInfo(@NotNull Runnable runnable) {
     if (runnable instanceof ImportOptimizer.CollectingInfoRunnable infoRunnable) {
       String optimizerMessage = infoRunnable.getUserNotificationInfo();
