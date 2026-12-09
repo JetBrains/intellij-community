@@ -17,6 +17,7 @@ import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.RegistryKey;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PythonTestUtil;
@@ -41,19 +42,23 @@ import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import com.jetbrains.python.psi.types.PyBodyLocalFunctions;
+import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.TaintTrackingCache;
 import com.jetbrains.python.psi.types.TypeEvalConstraints;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.psi.types.TypeEvalContextCache;
 import com.jetbrains.python.psi.types.TypeEvalContextCacheImpl;
+import com.jetbrains.python.psi.types.TypeEvalContextImpl;
 import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 import static com.jetbrains.python.fixtures.PyTestFixture.assertType;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
@@ -61,6 +66,7 @@ import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -916,6 +922,30 @@ public final class PyTypeCachingTest {
     return PyCodeInsightCounters.countOnCurrentThread(() -> {
       action.run();
       return Unit.INSTANCE;
+    });
+  }
+
+  // A cache keyed by a context, such as PyUtil.getParameterizedCachedValue, puts the contexts of one hash code in one bin
+  @TestFor(issues = "PY-91903", classes = TypeEvalContextImpl.AssumptionContext.class)
+  @Test
+  @RegistryKey(key = "python.use.better.control.flow.type.inference", value = "true")
+  public void testAssumptionContextsWithSameConstraintsHaveDistinctHashCodes() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final PyFile file = (PyFile)myFixture.configureByText("a.py", "x = 1");
+    ReadAction.runBlocking(() -> {
+      final PyTargetExpression x = file.findTopLevelAttribute("x");
+      final TypeEvalContextImpl context = (TypeEvalContextImpl)TypeEvalContext.codeAnalysis(file.getProject(), file);
+      final PyType type = context.getType(x);
+      final List<TypeEvalContext> assumptionContexts = IntStream.range(0, 16)
+        .mapToObj(i -> context.assumeType(x, type, assumptionContext -> assumptionContext))
+        .toList();
+      for (TypeEvalContext assumptionContext : assumptionContexts) {
+        assertInstanceOf(TypeEvalContextImpl.AssumptionContext.class, assumptionContext);
+        assertEquals(context.getConstraints(), ((TypeEvalContextImpl)assumptionContext).getConstraints());
+      }
+      assertEquals(assumptionContexts.size(), Set.copyOf(assumptionContexts).size(), "Each assumption context equals only itself");
+      assertEquals(assumptionContexts.size(), assumptionContexts.stream().map(Object::hashCode).distinct().count(),
+                   "Each assumption context has its own hash code");
     });
   }
 }

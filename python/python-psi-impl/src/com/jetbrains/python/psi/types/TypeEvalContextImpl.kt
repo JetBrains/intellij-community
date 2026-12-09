@@ -419,6 +419,10 @@ open class TypeEvalContextImpl internal constructor(
       return this === other
     }
 
+    override fun hashCode(): Int {
+      return System.identityHashCode(this)
+    }
+
     fun getKnownTypeForInstruction(anchor: PyExpression, deducedType: PyType, num: Int): PyType? {
       return topAssumption.myInstructionCache[listOf(anchor, deducedType, num)]
     }
