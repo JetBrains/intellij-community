@@ -5,15 +5,9 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.testFramework.fixtures.MavenDependencyUtil
 import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
-import java.io.File
 
-abstract class AbstractK2ComposeCompilerPluginCheckerTest : AbstractK2BundledCompilerPluginsHighlightingMetaInfoTest() {
-    override fun highlightingFileNameSuffix(testKtFile: File): String =
-        HIGHLIGHTING_EXTENSION
-
-    override fun getDefaultProjectDescriptor(): ProjectDescriptorWithStdlibSources =
-        ProjectDescriptorWithStdlibSourcesAndComposeRuntime
-}
+abstract class AbstractK2ComposeCompilerPluginCheckerTest :
+    AbstractK2BundledCompilerPluginsHighlightingMetaInfoTest(ProjectDescriptorWithStdlibSourcesAndComposeRuntime)
 
 /**
  * A Kotlin project descriptor with STDLIB sources and compose runtime libraries required for testing the compose compiler plugin.

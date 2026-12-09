@@ -2,20 +2,28 @@
 package org.jetbrains.kotlin.idea.k2.highlighting
 
 import com.intellij.diff.DiffContentFactory
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.ExpectedHighlightingData
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.artifacts.KotlinJvmLightProjectDescriptor
-import org.jetbrains.kotlin.idea.base.test.KotlinRoot
-import org.jetbrains.kotlin.idea.base.test.NewLightKotlinCodeInsightFixtureTestCase
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-@RunWith(JUnit38ClassRunner::class)
-class OrphanOutsiderHighlightingTest : NewLightKotlinCodeInsightFixtureTestCase() {
+@TestApplication
+class OrphanOutsiderHighlightingTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinJvmLightProjectDescriptor.DEFAULT)
 
-    fun testDiff() {
+    @Test
+    fun testDiff(): Unit = timeoutRunBlocking(1.minutes) {
         // Orphan outsider files are analyzed as out-of-content-root
         // Error/warning highlighting is unavailable
 
@@ -24,19 +32,23 @@ class OrphanOutsiderHighlightingTest : NewLightKotlinCodeInsightFixtureTestCase(
             <symbolName>abstract</symbolName> <symbolName>sealed</symbolName> class <symbolName>Foo</symbolName>
         """.trimIndent()
 
+        val project = myFixture.project
         val diffContentFactory = DiffContentFactory.getInstance()
         val document = diffContentFactory.create(project, documentText, KotlinFileType.INSTANCE).document
         document.setReadOnly(false) // For 'ExpectedHighlightingData'
 
-        val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(document)!!
-        myFixture.openFileInEditor(psiFile.virtualFile)
-      val data = ExpectedHighlightingData(
-        editor.getDocument(), true, false, false, false)
-      data.checkSymbolNames()
-      data.init()
-      (myFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
+        val psiFile = readAction { PsiDocumentManager.getInstance(project).getPsiFile(document)!! }
+        withContext(Dispatchers.EDT) {
+            myFixture.openFileInEditor(psiFile.virtualFile)
+            val data = ExpectedHighlightingData(
+                myFixture.editor.getDocument(), true, false, false, false)
+            data.checkSymbolNames()
+            data.init()
+            (myFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
+        }
     }
 
-    override fun getProjectDescriptor() = KotlinJvmLightProjectDescriptor.DEFAULT
-    override fun getTestDataPath() = KotlinRoot.PATH.toString()
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinJvmLightProjectDescriptor.DEFAULT)
+    }
 }

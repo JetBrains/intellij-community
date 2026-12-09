@@ -3,72 +3,70 @@
 package org.jetbrains.kotlin.idea.k2.highlighting
 
 import com.intellij.diff.DiffContentFactory
-import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
-import com.intellij.testFramework.fixtures.TempDirTestFixture
-import com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.testFramework.utils.editor.getVirtualFile
-import com.intellij.util.ThrowableRunnable
 import org.jetbrains.kotlin.idea.artifacts.KotlinJvmLightProjectDescriptor
 import org.jetbrains.kotlin.idea.base.projectStructure.getKaModule
 import org.jetbrains.kotlin.idea.base.projectStructure.modules.KaSourceModuleForOutsider
-import org.jetbrains.kotlin.idea.base.test.NewLightKotlinCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.base.util.KOTLIN_FILE_EXTENSIONS
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.jetbrains.kotlin.test.TestMetadata
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.TestInfo
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readText
 import kotlin.io.path.relativeTo
 
-abstract class AbstractOutsiderHighlightingTest : NewLightKotlinCodeInsightFixtureTestCase() {
+/**
+ * The base of the generated outsider highlighting tests.
+ * The `@TestMetadata` directory of a test holds the `src` files of the module and the `diff` files of the outsiders.
+ */
+abstract class AbstractOutsiderHighlightingTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = KotlinJvmLightProjectDescriptor.DEFAULT)
 
-    override fun getProjectDescriptor() = KotlinJvmLightProjectDescriptor.DEFAULT
+    private lateinit var testMethodPath: Path
 
-    override fun getTempDirFixture(): TempDirTestFixture {
-        return TempDirTestFixtureImpl()
+    @BeforeEach
+    fun findTestMethodPath(testInfo: TestInfo) {
+        val testMethod = testInfo.testMethod.get()
+        val path = testMethod.getAnnotation(TestMetadata::class.java)?.value
+            ?: error("@${TestMetadata::class.java} annotation not found on method '${testMethod.name}'")
+        testMethodPath = Paths.get(path)
     }
 
-    private val sourceRootVirtualFile: VirtualFile
-        get() = StandardFileSystems.local().findFileByPath(myFixture.tempDirFixture.tempDirPath)!!
-
-    override fun setUp() {
-        super.setUp()
-
-        // Outsider files don't get along with files placed outside the LocalFileSystem. 'OutsidersPsiFileSupport.FILE_PATH_KEY'
-        // is supposed to act as a bond between an outsider file and some physical counterpart and only stores the original file path.
-        // Light code-insight tests use the 'temp://' file system, so 'OutsidersPsiFileSupport.getOriginalFilePath()' returns 'null',
-        // and Kotlin refuses to highlight outsider files as there is no origin (KotlinHighlightingUtils.kt, 'shouldHighlightFile()').
-        PsiTestUtil.addSourceRoot(module, sourceRootVirtualFile)
-    }
-
-    override fun tearDown() {
-        runAll(
-            ThrowableRunnable { PsiTestUtil.removeSourceRoot(module, sourceRootVirtualFile) },
-            ThrowableRunnable { super.tearDown() }
-        )
-    }
-
+    /**
+     * Highlights the `src` files of the test, and then the `diff` files as outsiders of the matching `src` files.
+     * The generated `@Test` methods call it.
+     */
     protected fun performTest() {
+        val testRootPath = Paths.get(fixture.testDataPath)
         val testPath = testRootPath.resolve(testMethodPath)
 
         val fileManager = VirtualFileManager.getInstance()
 
         val srcDirPath = testPath.resolve("src")
-        myFixture.copyDirectoryToProject(srcDirPath.relativeTo(testRootPath).toString(), "")
+        fixture.copyDirectoryToProject(srcDirPath.relativeTo(testRootPath).toString(), "")
 
-        val srcTempDirPath = Paths.get(myFixture.tempDirFixture.tempDirPath)
+        // The source root of the fixture is on disk, so the outsider files get the path of their physical counterpart.
+        val srcTempDirPath = Paths.get(fixture.tempDirFixture.tempDirPath)
         val diffDirPath = testPath.resolve("diff")
 
         for (srcPath in srcTempDirPath.listKotlinFiles()) {
             val srcVirtualFile = fileManager.findFileByNioPath(srcPath)!!
             srcVirtualFile.bindTestPath(srcPath)
 
-            myFixture.openFileInEditor(srcVirtualFile)
-            myFixture.checkHighlighting()
+            runInEdtAndWait {
+                fixture.openFileInEditor(srcVirtualFile)
+                fixture.checkHighlighting()
+            }
         }
 
         val diffContentFactory = DiffContentFactory.getInstance()
@@ -77,20 +75,20 @@ abstract class AbstractOutsiderHighlightingTest : NewLightKotlinCodeInsightFixtu
             val correspondingSrcPath = srcTempDirPath.resolve(diffPath.relativeTo(diffDirPath))
             val correspondingSrcVirtualFile = fileManager.findFileByNioPath(correspondingSrcPath)!!
 
-            val diffDocument = diffContentFactory.create(project, diffPath.readText(), correspondingSrcVirtualFile).document
+            val diffDocument = diffContentFactory.create(fixture.project, diffPath.readText(), correspondingSrcVirtualFile).document
             diffDocument.setReadOnly(false) // For 'ExpectedHighlightingData'
 
             val diffVirtualFile = diffDocument.getVirtualFile()
             diffVirtualFile.bindTestPath(diffPath)
 
-            myFixture.openFileInEditor(diffVirtualFile)
+            runInEdtAndWait { fixture.openFileInEditor(diffVirtualFile) }
 
-            val diffKaModule = myFixture.file.getKaModule(project, useSiteModule = null)
-            assertInstanceOf(diffKaModule, KaSourceModuleForOutsider::class.java)
+            val diffKaModule = runReadAction { fixture.file.getKaModule(fixture.project, useSiteModule = null) }
+            assertInstanceOf(KaSourceModuleForOutsider::class.java, diffKaModule)
 
             // Note: errors from outsider files are explicitly disabled. Use warnings instead.
             // See OutsidersPsiFileSupport.HighlightFilter.
-            myFixture.checkHighlighting()
+            runInEdtAndWait { fixture.checkHighlighting() }
         }
     }
 
@@ -100,5 +98,9 @@ abstract class AbstractOutsiderHighlightingTest : NewLightKotlinCodeInsightFixtu
 
     private fun VirtualFile.bindTestPath(path: Path) {
         putUserData(VfsTestUtil.TEST_DATA_FILE_PATH, path.toAbsolutePath().toString())
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinJvmLightProjectDescriptor.DEFAULT)
     }
 }

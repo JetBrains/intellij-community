@@ -2,14 +2,17 @@
 package org.jetbrains.kotlin.idea.k2.highlighting
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.psi.PsiElement
+import com.intellij.testFramework.junit5.TestDisposable
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.resolution.KaSimpleCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaSimpleOrMultiCall
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.idea.highlighter.KotlinHighlightInfoTypeSemanticNames
 import org.jetbrains.kotlin.idea.highlighting.KotlinCallHighlighterExtension
+import org.junit.jupiter.api.BeforeEach
 
 object KotlinCallHighlighterExtensionForTest : KotlinCallHighlighterExtension {
     private enum class HighlightType(val annotationName: String) {
@@ -36,9 +39,12 @@ object KotlinCallHighlighterExtensionForTest : KotlinCallHighlighterExtension {
 }
 
 abstract class AbstractK2HighlightingMetaInfoWithExtensionTest : AbstractK2HighlightingMetaInfoTest() {
-    override fun setUp() {
-        super.setUp()
+    @TestDisposable
+    lateinit var disposable: Disposable
+
+    @BeforeEach
+    fun registerCallHighlighterExtension() {
         ApplicationManager.getApplication().extensionArea.getExtensionPoint(KotlinCallHighlighterExtension.EP_NAME)
-            .registerExtension(KotlinCallHighlighterExtensionForTest, testRootDisposable)
+            .registerExtension(KotlinCallHighlighterExtensionForTest, disposable)
     }
 }

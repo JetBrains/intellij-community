@@ -3,11 +3,13 @@ package org.jetbrains.kotlin.idea.k2.highlighting
 
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ModifiableRootModel
+import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.MavenDependencyUtil
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
-import org.jetbrains.kotlin.idea.test.runAll
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import java.io.File
 
 /**
@@ -16,27 +18,19 @@ import java.io.File
  * 'META-INF/services/org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar' files with corresponding
  * plugin's registrar qualified name in it, and are needed to make `KotlinK2BundledCompilerPlugins` work properly.
  */
-abstract class AbstractK2BundledCompilerPluginsHighlightingMetaInfoTest : AbstractK2HighlightingMetaInfoTest() {
-    override fun highlightingFileNameSuffix(testKtFile: File): String = HIGHLIGHTING_EXTENSION
-
-    override fun setUp() {
-        super.setUp()
-
+abstract class AbstractK2BundledCompilerPluginsHighlightingMetaInfoTest(
+    defaultDescriptor: LightProjectDescriptor = ProjectDescriptorWithStdlibSourcesAndExtraLibraries,
+) : AbstractK2HighlightingMetaInfoTest(defaultDescriptor) {
+    @BeforeEach
+    fun setUpBundledPluginsMacros() {
         // N.B. We don't use PathMacroContributor here because it's too late to register at this point
-        K2TestMetaDataWithBundledPluginsDefaultDirsMacrosHelper.setUpMacros(testDataDirectory)
+        K2TestMetaDataWithBundledPluginsDefaultDirsMacrosHelper.setUpMacros(File(fixture.testDataPath))
     }
 
-    override fun tearDown() {
-        runAll(
-            {
-                K2TestMetaDataWithBundledPluginsDefaultDirsMacrosHelper.tearDownMacros()
-            },
-            { super.tearDown() },
-        )
+    @AfterEach
+    fun tearDownBundledPluginsMacros() {
+        K2TestMetaDataWithBundledPluginsDefaultDirsMacrosHelper.tearDownMacros()
     }
-
-    override fun getDefaultProjectDescriptor(): ProjectDescriptorWithStdlibSources =
-        ProjectDescriptorWithStdlibSourcesAndExtraLibraries
 }
 
 /**

@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.idea.core.script.definitions.AbstractScriptHighlight
 import org.jetbrains.kotlin.idea.k2.highlighting.AbstractOutsiderHighlightingTest
 import org.jetbrains.kotlin.idea.test.kmp.KMPTestPlatform
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.HIGHLIGHTING
+import org.jetbrains.kotlin.testGenerator.model.Junit5Suite
 import org.jetbrains.kotlin.testGenerator.model.MutableTWorkspace
 import org.jetbrains.kotlin.testGenerator.model.Patterns
 import org.jetbrains.kotlin.testGenerator.model.model
@@ -22,13 +23,14 @@ import java.io.File
 
 internal fun MutableTWorkspace.generateK2HighlighterTests() {
     testGroup("highlighting/highlighting-k2", category = HIGHLIGHTING, testDataPath = "../../idea/tests/testData") {
-        testClass<AbstractK2HighlightingMetaInfoTest> {
+        testClass<AbstractK2HighlightingMetaInfoTest>(junit5 = Junit5Suite()) {
             model("highlighterMetaInfo", pattern = Patterns.KT)
         }
 
         testClass<AbstractK2HighlightingMetaInfoTest>(
             platforms = KMPTestPlatform.ALL_SPECIFIED - KMPTestPlatform.Jvm,
             generatedPackagePostfix = "metaInfoKmp",
+            junit5 = Junit5Suite(),
         ) {
             model(
                 "highlighterMetaInfo", pattern = Patterns.KT,
@@ -36,23 +38,23 @@ internal fun MutableTWorkspace.generateK2HighlighterTests() {
             )
         }
 
-        testClass<AbstractK2BundledCompilerPluginsHighlightingMetaInfoTest> {
+        testClass<AbstractK2BundledCompilerPluginsHighlightingMetaInfoTest>(junit5 = Junit5Suite()) {
             model("highlighterMetaInfoWithBundledCompilerPlugins", pattern = Patterns.KT)
         }
 
-        testClass<AbstractK2ComposeCompilerPluginCheckerTest> {
+        testClass<AbstractK2ComposeCompilerPluginCheckerTest>(junit5 = Junit5Suite()) {
             model("highlighterMetaInfoWithComposeCompilerCheckers")
         }
 
-        testClass<AbstractK2HighlightingMetaInfoWithExtensionTest> {
+        testClass<AbstractK2HighlightingMetaInfoWithExtensionTest>(junit5 = Junit5Suite()) {
             model("highlighterMetaInfoWithExtension")
         }
 
-        testClass<AbstractK2HighlightExitPointsTest> {
+        testClass<AbstractK2HighlightExitPointsTest>(junit5 = Junit5Suite()) {
             model("exitPoints")
         }
 
-        testClass<AbstractK2HighlightUsagesTest> {
+        testClass<AbstractK2HighlightUsagesTest>(junit5 = Junit5Suite()) {
             model("highlightUsages")
         }
     }
@@ -74,7 +76,7 @@ internal fun MutableTWorkspace.generateK2HighlighterTests() {
     }
 
     testGroup("highlighting/highlighting-k2", category = HIGHLIGHTING, testDataPath = "testData") {
-        testClass<AbstractOutsiderHighlightingTest> {
+        testClass<AbstractOutsiderHighlightingTest>(junit5 = Junit5Suite()) {
             model("outsider", pattern = Patterns.DIRECTORY, isRecursive = false, passTestDataPath = false)
         }
     }
