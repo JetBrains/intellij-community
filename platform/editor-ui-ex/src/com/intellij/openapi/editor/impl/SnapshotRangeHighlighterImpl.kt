@@ -55,7 +55,7 @@ internal class SnapshotRangeHighlighterImpl private constructor(
   @Volatile
   private var errorStripeTooltip: Any? = null
 
-  private var editorFilter: MarkupEditorFilter = MarkupEditorFilter.EMPTY
+  @Volatile private var editorFilter: MarkupEditorFilter = MarkupEditorFilter.EMPTY
   private var customRenderer: CustomHighlighterRenderer? = null
   private var lineSeparatorRenderer: LineSeparatorRenderer? = null
   private var visibleIfFolded: Boolean = false

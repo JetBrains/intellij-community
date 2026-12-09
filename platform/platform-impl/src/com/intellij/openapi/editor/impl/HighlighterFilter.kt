@@ -9,11 +9,10 @@ import com.jetbrains.rd.util.remove
 /**
  * Internal state of [EditorImpl]'s filters.
  *
- * Not thread safe.
- * It's expected to be run on EDT.
+ * Updates run on the EDT and publish a new array for background readers.
  */
 internal class HighlighterFilter private constructor(
-  private var predicates: Array<EditorHighlightingPredicate>
+  @Volatile private var predicates: Array<EditorHighlightingPredicate>
 ) {
 
   constructor() : this(emptyArray())

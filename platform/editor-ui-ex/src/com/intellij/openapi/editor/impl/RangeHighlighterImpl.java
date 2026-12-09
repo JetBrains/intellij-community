@@ -64,7 +64,7 @@ sealed class RangeHighlighterImpl extends RangeMarkerImpl implements RangeHighli
   private SeparatorPlacement mySeparatorPlacement;
   private GutterIconRenderer myGutterIconRenderer;
   private volatile Object myErrorStripeTooltip;
-  private MarkupEditorFilter myFilter = MarkupEditorFilter.EMPTY;
+  private volatile MarkupEditorFilter myFilter = MarkupEditorFilter.EMPTY;
   private CustomHighlighterRenderer myCustomRenderer;
   private LineSeparatorRenderer myLineSeparatorRenderer;
 
