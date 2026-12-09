@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.editor.tables
 
 import com.intellij.application.options.CodeStyle
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -11,6 +12,10 @@ import com.intellij.psi.util.parentOfType
 import com.intellij.psi.util.parents
 import com.intellij.psi.util.siblings
 import com.intellij.psi.util.startOffset
+import it.unimi.dsi.fastutil.ints.IntArrayList
+import org.intellij.plugins.markdown.editor.tables.TableModificationUtils.hasCorrectBorders
+import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentModel
+import org.intellij.plugins.markdown.editor.tables.ui.alignment.isMarkdownTableVisualAlignmentEnabled
 import org.intellij.plugins.markdown.lang.MarkdownElementTypes
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
 import org.intellij.plugins.markdown.lang.formatter.settings.MarkdownCustomCodeStyleSettings
@@ -202,5 +207,40 @@ object TableUtils {
       else -> last + 1
     }
     return TextRange(first.coerceAtLeast(0), end).shiftRight(startOffset)
+  }
+
+  /**
+   * Tells whether live preview can paint this table as a grid.
+   * The grid lines need aligned cells: the visual alignment must be on, and the table must fit in its row limit.
+   * The table also needs the outer borders.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun MarkdownTable.hasGrid(editor: Editor): Boolean =
+    isMarkdownTableVisualAlignmentEnabled(editor) && hasCorrectBorders() && getRows(true).size < MarkdownTableAlignmentModel.MAX_ALIGNED_ROWS
+
+  /**
+   * The offsets of the `|` borders of a table row or a separator row, in document order.
+   * Returns null for another element, or for a row with fewer than two borders.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun findBorderOffsets(row: PsiElement, text: CharSequence): IntArray? {
+    val offsets = IntArrayList()
+    when (row) {
+      is MarkdownTableRow -> row.firstChild
+        ?.siblings(forward = true, withSelf = true)
+        // The parser also gives the whitespace after the closing border the separator type.
+        ?.filter { it.hasType(MarkdownTokenTypes.TABLE_SEPARATOR) && it !is MarkdownTableSeparatorRow && text[it.startOffset] == TableProps.SEPARATOR_CHAR }
+        ?.forEach { offsets.add(it.startOffset) }
+      is MarkdownTableSeparatorRow -> {
+        val range = row.calculateActualTextRange()
+        for (offset in range.startOffset until range.endOffset) {
+          if (text[offset] == TableProps.SEPARATOR_CHAR) offsets.add(offset)
+        }
+      }
+      else -> return null
+    }
+    return offsets.takeIf { it.size >= 2 }?.toIntArray()
   }
 }

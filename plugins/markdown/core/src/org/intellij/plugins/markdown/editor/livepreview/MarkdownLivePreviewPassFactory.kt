@@ -7,6 +7,7 @@ import com.intellij.codeHighlighting.TextEditorHighlightingPass
 import com.intellij.codeHighlighting.TextEditorHighlightingPassFactory
 import com.intellij.codeHighlighting.TextEditorHighlightingPassFactoryRegistrar
 import com.intellij.codeHighlighting.TextEditorHighlightingPassRegistrar
+import com.intellij.codeInsight.hints.InlayHintsRefresher
 import com.intellij.ide.trustedProjects.TrustedProjectsListener
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentSettingsListener
 import org.intellij.plugins.markdown.lang.isMarkdownLanguage
 import org.intellij.plugins.markdown.util.MarkdownPluginScope
 
@@ -123,6 +125,25 @@ internal class MarkdownLivePreviewTrustListener : TrustedProjectsListener {
 }
 
 /**
+ * The table grid of live preview needs the visual alignment of the table cells.
+ * So a change of that setting republishes the specs, and the inlay pass builds the table bars again.
+ */
+internal class MarkdownLivePreviewTableAlignmentListener : MarkdownTableAlignmentSettingsListener {
+  override fun alignTableCellsSettingChanged() {
+    val editors = EditorFactory.getInstance().allEditors.filter { it.project != null && it.computedLivePreviewConfiguration() != null }
+    for ((project, projectEditors) in editors.groupBy { it.project!! }) {
+      MarkdownPluginScope.scope(project).launch {
+        for (editor in projectEditors) {
+          if (editor.isDisposed) continue
+          editor.publishCurrentLivePreviewSpecs(force = true)
+          withContext(Dispatchers.EDT) { InlayHintsRefresher.refreshEditor(editor, "Markdown table alignment setting changed") }
+        }
+      }
+    }
+  }
+}
+
+/**
  * Publishes [specSet] unless a spec set for the same document is already there.
  * That spec set can hold image sources that loaded after [specSet] was computed.
  */
@@ -140,5 +161,5 @@ private fun Editor.hasCurrentLivePreviewSpecs(project: Project): Boolean {
  * The configuration of the frontend state when it is visible on this editor, which is the monolith case,
  * or the configuration that the frontend requested over RPC, which is the split-mode case. Null means that live preview is off.
  */
-private fun Editor.computedLivePreviewConfiguration(): MarkdownLivePreviewConfiguration? =
+internal fun Editor.computedLivePreviewConfiguration(): MarkdownLivePreviewConfiguration? =
   livePreviewConfiguration() ?: requestedLivePreviewConfiguration()

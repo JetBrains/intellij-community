@@ -76,6 +76,7 @@ class MarkdownTableAlignmentControllerTest {
         )
         awaitPads()
         assertBordersAligned()
+        assertNoPadBeforeTheTable()
 
         myFixture.editor.caretModel.moveToOffset(content.indexOf("**bb**") + 2)
         assertBordersAligned()
@@ -83,6 +84,7 @@ class MarkdownTableAlignmentControllerTest {
         myFixture.editor.caretModel.moveToOffset(content.length)
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
         assertBordersAligned()
+        assertNoPadBeforeTheTable()
       }
     }
   }
@@ -119,12 +121,21 @@ class MarkdownTableAlignmentControllerTest {
       .map { line ->
         (document.getLineStartOffset(line) until document.getLineEndOffset(line)).filter { text[it] == '|' }
       }
+      // A collapsed fold, for example the fold of a table picture in live preview, hides its rows.
+      .filter { borders -> borders.none { myFixture.editor.foldingModel.isOffsetCollapsed(it) } }
       .filter { it.size >= 2 }
     val separatorCount = bordersByRow.minOf { it.size }
     for (index in 0 until separatorCount) {
       val xs = bordersByRow.map { borders -> renderedX(borders[index]) }
       assertEquals(1, xs.distinct().size, "separator #$index should stay aligned: $xs")
     }
+  }
+
+  /** The rows start at the line start. A pad at the first border of a row would push the table right. */
+  private fun assertNoPadBeforeTheTable() {
+    val document = myFixture.editor.document
+    val lineStarts = (0 until document.lineCount).map { document.getLineStartOffset(it) }
+    assertEquals(emptyList<Int>(), allPads().map { it.offset }.filter { it in lineStarts })
   }
 
   private fun renderedX(offset: Int): Int {

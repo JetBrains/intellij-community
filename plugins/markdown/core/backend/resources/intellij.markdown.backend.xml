@@ -245,5 +245,7 @@
                 class="org.intellij.plugins.markdown.settings.MarkdownSettingsMigration"/>
       <listener topic="com.intellij.ide.trustedProjects.TrustedProjectsListener"
                 class="org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewTrustListener"/>
+      <listener topic="org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentSettingsListener"
+                class="org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewTableAlignmentListener"/>
     </applicationListeners>
 </idea-plugin>

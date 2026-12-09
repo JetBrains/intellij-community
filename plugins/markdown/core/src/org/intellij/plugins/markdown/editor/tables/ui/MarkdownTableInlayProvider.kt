@@ -6,6 +6,7 @@ import com.intellij.codeInsight.hints.FactoryInlayHintsCollector
 import com.intellij.codeInsight.hints.ImmediateConfigurable
 import com.intellij.codeInsight.hints.InlayHintsCollector
 import com.intellij.codeInsight.hints.InlayHintsProvider
+import com.intellij.codeInsight.hints.InlayHintsRefresher
 import com.intellij.codeInsight.hints.InlayHintsSink
 import com.intellij.codeInsight.hints.NoSettings
 import com.intellij.codeInsight.hints.SettingsKey
@@ -17,6 +18,12 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.startOffset
 import org.intellij.plugins.markdown.MarkdownBundle
+import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewConfiguration
+import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec
+import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpecSet
+import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewStateListener
+import org.intellij.plugins.markdown.editor.livepreview.computedLivePreviewConfiguration
+import org.intellij.plugins.markdown.editor.livepreview.toTableSpec
 import org.intellij.plugins.markdown.editor.tables.TableModificationUtils.hasCorrectBorders
 import org.intellij.plugins.markdown.editor.tables.TableUtils.calculateActualTextRange
 import org.intellij.plugins.markdown.editor.tables.TableUtils.separatorRow
@@ -42,10 +49,13 @@ class MarkdownTableInlayProvider: InlayHintsProvider<NoSettings>, DumbAware {
       if (editor.getUserData(DISABLE_TABLE_INLAYS) == true) {
         return true
       }
-      if (!element.isValid) {
+      if (!element.isValid || element !is MarkdownTable) {
         return true
       }
-      if (element is MarkdownTable && element.hasCorrectBorders()) {
+      if (editor.hasTablePictures() && element.toTableSpec(editor) != null) {
+        return true
+      }
+      if (element.hasCorrectBorders()) {
         processTableRows(element, editor, sink)
         val presentation = HorizontalBarPresentation.create(factory, editor, element)
         sink.addBlockElement(element.startOffset, false, true, -1, presentation)
@@ -97,5 +107,21 @@ class MarkdownTableInlayProvider: InlayHintsProvider<NoSettings>, DumbAware {
     private val settingsKey = SettingsKey<NoSettings>("MarkdownTableInlayProviderSettingsKey")
 
     val DISABLE_TABLE_INLAYS = Key<Boolean>("MarkdownDisableTableInlaysKey")
+
+    private fun Editor.hasTablePictures(): Boolean {
+      val configuration = computedLivePreviewConfiguration() ?: return false
+      return MarkdownLivePreviewConfiguration.TABLES !in configuration.prohibited
+    }
+  }
+
+  /** Builds the table inlays again when a table picture appears or goes away. */
+  internal class LivePreviewListener : MarkdownLivePreviewStateListener {
+    override fun stateChanged(editor: Editor, previousSpecSet: MarkdownLivePreviewSpecSet?, specSet: MarkdownLivePreviewSpecSet?) {
+      if (previousSpecSet.hasTable() || specSet.hasTable()) {
+        InlayHintsRefresher.refreshEditor(editor, "Markdown live preview state changed")
+      }
+    }
+
+    private fun MarkdownLivePreviewSpecSet?.hasTable(): Boolean = this != null && elements.any { it is MarkdownLivePreviewSpec.Table }
   }
 }

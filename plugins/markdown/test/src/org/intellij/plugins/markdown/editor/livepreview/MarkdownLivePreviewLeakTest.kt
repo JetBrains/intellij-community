@@ -108,6 +108,10 @@ internal class MarkdownLivePreviewLeakTest {
       val x = 1
       ```
 
+      | a | b |
+      |---|---|
+      | c | d |
+
       after
     """.trimIndent()
   }

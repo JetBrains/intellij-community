@@ -231,6 +231,32 @@ sealed interface MarkdownLivePreviewSpec {
     val codeRanges: List<MarkdownLivePreviewRange>,
   ) : MarkdownLivePreviewSpec
 
+  /**
+   * Shows a table as a picture. The frontend shows the source with gray borders while a caret touches the table lines.
+   * The [range] equals [separatorFold]. The frontend reads only the [rows].
+   */
+  @Serializable
+  data class Table(
+    override val range: MarkdownLivePreviewRange,
+    /** Starts at the line break after the header row. Ends at the end of the separator row. */
+    val separatorFold: MarkdownLivePreviewRange,
+    /** The header row, the separator row and the body rows, in document order. */
+    val rows: List<TableRow>,
+  ) : MarkdownLivePreviewSpec
+
+  /** One row of a [Table]. */
+  @Serializable
+  data class TableRow(
+    /** Starts at the first border and ends after the last border. */
+    val range: MarkdownLivePreviewRange,
+    /** The offsets of the `|` borders, in document order. A row has at least two borders. */
+    val borders: List<Int>,
+    val kind: TableRowKind,
+  )
+
+  @Serializable
+  enum class TableRowKind { HEADER, SEPARATOR, BODY }
+
   /** Replaces a list marker with a depth-aware bullet placeholder until a caret touches the marker. */
   @Serializable
   data class Bullet(

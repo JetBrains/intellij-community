@@ -287,7 +287,7 @@ class MarkdownLivePreviewReconciler private constructor(
     revealedElements = emptySet()
   }
 
-  private fun scheduleReconcile() {
+  internal fun scheduleReconcile() {
     if (updating || reconcileScheduled || editor.isDisposed || disposed) return
     reconcileScheduled = true
     ApplicationManager.getApplication().invokeLater(

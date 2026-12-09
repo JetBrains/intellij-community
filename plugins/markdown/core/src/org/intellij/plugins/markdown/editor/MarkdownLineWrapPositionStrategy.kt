@@ -5,6 +5,8 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.GenericLineWrapPositionStrategy
 import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter
+import com.intellij.openapi.util.Key
+import org.jetbrains.annotations.ApiStatus
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.isMarkdownTableVisualAlignmentEnabled
 import org.intellij.plugins.markdown.lang.MarkdownElementTypes
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypeSets
@@ -44,6 +46,7 @@ class MarkdownLineWrapPositionStrategy : GenericLineWrapPositionStrategy() {
   }
 
   override fun isSoftWrappingAllowed(editor: Editor, offset: Int): Boolean {
+    if (editor.getUserData(LIVE_PREVIEW_TABLE_LINE)?.invoke(offset) == true) return false
     val highlighter = editor.highlighter as? LexerEditorHighlighter ?: return true
     val document = editor.elfDocument
     if (document.textLength == 0) return true
@@ -105,6 +108,13 @@ class MarkdownLineWrapPositionStrategy : GenericLineWrapPositionStrategy() {
 }
 
 private val WRAP_AFTER_CHARS = charArrayOf(' ', '\t')
+
+/**
+ * Tells whether an offset is on a line of a table that live preview shows as a picture. Such a line does not soft wrap.
+ * The frontend sets it, because there the editor highlighter can have no Markdown tokens, for example in split mode.
+ */
+@ApiStatus.Internal
+val LIVE_PREVIEW_TABLE_LINE: Key<(Int) -> Boolean> = Key.create("markdown.live.preview.table.line")
 
 private const val MAX_SCAN_DISTANCE = 4096
 

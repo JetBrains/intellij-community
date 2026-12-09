@@ -30,6 +30,10 @@ data class MarkdownLivePreviewConfiguration(
     @ApiStatus.Experimental
     const val BLOCK_QUOTES: String = "blockQuotes"
 
+    /** The `"tables"` value prohibits the table pictures. A table keeps the grid of the table inlays. */
+    @ApiStatus.Experimental
+    const val TABLES: String = "tables"
+
     /**
      * The `"mermaid"` value prohibits the Mermaid code fence view.
      * The fence markers and the code font still render.

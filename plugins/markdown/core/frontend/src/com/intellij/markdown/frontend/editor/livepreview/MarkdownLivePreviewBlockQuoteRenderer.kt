@@ -96,6 +96,7 @@ internal fun ruleColorKey(alertType: MarkdownLivePreviewSpec.AlertType?): TextAt
  * Paints the vertical rule of one blockquote marker without changing editor layout or input handling.
  * The highlighter starts at the marker. The rule starts on the marker line at the x position of the marker.
  * A highlighter that ends at a line start stops the rule above that line.
+ * A marker under a table picture paints no rule.
  * The rule of an alert also covers the alert padding above and below the marker line.
  * The rule takes the foreground of [ruleColorKey].
  */
@@ -108,6 +109,8 @@ class MarkdownBlockQuotePainter internal constructor(
     val markerOffset = highlighter.startOffset
     val endOffset = highlighter.endOffset
     if (markerOffset >= endOffset) return
+    // A table picture hides the marker line, and the rule would go to the line above the picture.
+    if (editor.foldingModel.getCollapsedRegionAtOffset(markerOffset)?.getUserData(TABLE_PICTURE_FOLD) == true) return
 
     val lineTop = editor.visualLineToY(editor.offsetToVisualPosition(markerOffset).line)
     val start = if (alertType == null) lineTop else getAlertPaddingTop(editor, markerOffset, markerOffset) ?: lineTop

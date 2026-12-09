@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.editor.livepreview
 
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewReconciler
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
@@ -45,14 +46,23 @@ internal class MarkdownLivePreviewPerformanceTest {
 
   private lateinit var testMethod: Method
 
+  private val editorsWithStateChange = HashSet<Editor>()
+
   @BeforeEach
   fun setUp(testInfo: TestInfo) {
     testMethod = testInfo.testMethod.get()
     EditorFactory.getInstance().addEditorFactoryListener(object : EditorFactoryListener {
       override fun editorCreated(event: EditorFactoryEvent) {
-        if (event.editor.editorKind == EditorKind.UNTYPED) event.editor.setLivePreviewEnabledness(true)
+        if (event.editor.editorKind != EditorKind.UNTYPED) return
+        // A table shows a picture only in an editor with a visible width.
+        EditorTestUtil.setEditorVisibleSizeInPixels(event.editor, EDITOR_WIDTH_PX, PAINT_HEIGHT_PX)
+        event.editor.setLivePreviewEnabledness(true)
       }
     }, disposable)
+    ApplicationManager.getApplication().messageBus.connect(disposable).subscribe(
+      MarkdownLivePreviewStateListener.TOPIC,
+      MarkdownLivePreviewStateListener { editor, _, _ -> editorsWithStateChange.add(editor) },
+    )
   }
 
   @ParameterizedTest(name = "{0}")
@@ -139,6 +149,13 @@ internal class MarkdownLivePreviewPerformanceTest {
 
   @ParameterizedTest(name = "{0}")
   @EnumSource(Sample::class)
+  fun `resize the editor width`(sample: Sample): Unit = onEdt {
+    val editor = open(sample)
+    benchmark("${sample.file}: resize", setup = { resize(editor, EDITOR_WIDTH_PX) }) { resize(editor, NARROW_WIDTH_PX) }
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @EnumSource(Sample::class)
   fun `change the font`(sample: Sample): Unit = onEdt {
     val editor = open(sample)
     val livePreviewFont = editor.colorsScheme.editorFontName
@@ -159,6 +176,11 @@ internal class MarkdownLivePreviewPerformanceTest {
 
   private fun open(sample: Sample): Editor {
     myFixture.configureByFile(sample.file)
+    PlatformTestUtil.waitWithEventsDispatching(
+      "The live preview state did not change",
+      { myFixture.editor in editorsWithStateChange },
+      TIMEOUT.inWholeSeconds.toInt(),
+    )
     myFixture.doHighlighting()
     waitForPresentation(myFixture.editor, true)
     return myFixture.editor
@@ -182,6 +204,11 @@ internal class MarkdownLivePreviewPerformanceTest {
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
   }
 
+  private fun resize(editor: Editor, width: Int) {
+    EditorTestUtil.setEditorVisibleSizeInPixels(editor, width, PAINT_HEIGHT_PX)
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+  }
+
   private fun assertRevealsFolds(editor: Editor, away: Int, target: Int) {
     moveCaret(editor, away)
     val concealed = editor.foldingModel.allFoldRegions.size
@@ -194,7 +221,11 @@ internal class MarkdownLivePreviewPerformanceTest {
   enum class Sample(val file: String, vararg val caretOffsets: Int) {
     CHANGELOG("CHANGELOG.md", 28),
     INDEX("index.md", 380, 1536),
-    NESTED_LISTS("nested-lists.md");
+    NESTED_LISTS("nested-lists.md"),
+    TABLES("tables.md", 12, 251454),
+
+    /** Tables with RTL, CJK, NBSP, grapheme clusters, punctuation and emphasis in their cells. */
+    RICH_TABLES("rich-tables.md", 12, 246054);
 
     override fun toString(): String = file
   }
@@ -204,6 +235,7 @@ internal class MarkdownLivePreviewPerformanceTest {
     private val TIMEOUT = 10.minutes
     private const val ZOOM_STEPS = 5
     private const val EDITOR_WIDTH_PX = 1000
+    private const val NARROW_WIDTH_PX = 700
     private const val PAINT_HEIGHT_PX = 1000
   }
 }

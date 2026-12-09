@@ -116,7 +116,46 @@ class MarkdownTableInlayHintsPassTest {
   }
 
   @Test
-  fun `test the mounted bar follows live preview folds`(): Unit = timeoutRunBlocking {
+  fun `test the bar follows the live preview state`(): Unit = timeoutRunBlocking {
+    setupTableCellsAlignedVisually(true, disposable)
+    configureTable()
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
+      assertNotNull(getInlay())
+
+      myFixture.editor.setLivePreviewEnabledness(true)
+      waitForLivePreviewSpecs(expected = true)
+    }
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
+      assertNull(getInlay(), "live preview paints its own grid")
+
+      myFixture.editor.setLivePreviewEnabledness(false)
+      waitForLivePreviewSpecs(expected = false)
+    }
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
+      assertNotNull(getInlay())
+    }
+  }
+
+  @Test
+  fun `test live preview without tables keeps the bar`(): Unit = timeoutRunBlocking {
+    setupTableCellsAlignedVisually(true, disposable)
+    configureTable()
+    withContext(Dispatchers.EDT) {
+      myFixture.editor.setLivePreviewEnabledness(true, MarkdownLivePreviewConfiguration(prohibited = setOf(MarkdownLivePreviewConfiguration.TABLES)))
+      waitForLivePreviewSpecs(expected = true)
+    }
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
+      assertNotNull(getInlay(), "live preview without tables paints no grid")
+    }
+  }
+
+  // The visual alignment is off in this class, so live preview paints no grid and keeps the bar.
+  @Test
+  fun `test the mounted bar of a table without a grid follows live preview folds`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       assertNothingLogged {
         // language=Markdown
@@ -150,6 +189,28 @@ class MarkdownTableInlayHintsPassTest {
         assertEquals(content, myFixture.editor.document.text)
       }
     }
+  }
+
+  @Test
+  fun `test live preview keeps the bar of a table without aligned cells`(): Unit = timeoutRunBlocking {
+    configureTable()
+    withContext(Dispatchers.EDT) {
+      myFixture.editor.setLivePreviewEnabledness(true)
+      waitForLivePreviewSpecs(expected = true)
+    }
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
+      assertNotNull(getInlay(), "live preview paints no grid without the visual alignment")
+    }
+  }
+
+  /** The specs reach the editor after the backend gets the new live-preview state. */
+  private fun waitForLivePreviewSpecs(expected: Boolean) {
+    PlatformTestUtil.waitWithEventsDispatching(
+      "live preview did not reach the expected state",
+      { (MarkdownLivePreviewReconciler.getExisting(myFixture.editor)?.hasCurrentSpecs() == true) == expected },
+      10,
+    )
   }
 
   @Test

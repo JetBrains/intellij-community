@@ -401,6 +401,8 @@
               class="org.intellij.plugins.markdown.injection.MarkdownCodeFenceErrorHighlightingIntention$CodeAnalyzerRestartListener"/>
     <listener topic="com.intellij.openapi.actionSystem.ex.AnActionListener"
               class="org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewActionListener"/>
+    <listener topic="org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewStateListener"
+              class="org.intellij.plugins.markdown.editor.tables.ui.MarkdownTableInlayProvider$LivePreviewListener"/>
   </applicationListeners>
 
   <extensions defaultExtensionNs="org.intellij.markdown">
