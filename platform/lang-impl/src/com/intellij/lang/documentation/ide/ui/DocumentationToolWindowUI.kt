@@ -28,6 +28,7 @@ internal class DocumentationToolWindowUI(
   project: Project,
   val ui: DocumentationUI,
   private val content: Content,
+  private val refreshTitleActions: () -> Unit = {},
 ) : Disposable {
 
   val browser: DocumentationBrowser get() = ui.browser
