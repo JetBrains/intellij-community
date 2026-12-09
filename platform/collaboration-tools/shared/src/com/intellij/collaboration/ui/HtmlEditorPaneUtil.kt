@@ -6,14 +6,18 @@ import com.intellij.collaboration.ui.html.ResizingHtmlImageView
 import com.intellij.ide.ui.AntialiasingType
 import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.BrowserHyperlinkListener
+import com.intellij.ui.ColorUtil
 import com.intellij.ui.HyperlinkAdapter
 import com.intellij.ui.components.JBHtmlPane
 import com.intellij.ui.components.JBHtmlPaneConfiguration
 import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
 import com.intellij.ui.components.ScrollableTablesExtension
+import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.ExtendableHTMLViewFactory
 import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBInsets
+import com.intellij.util.ui.StyleSheetUtil
+import com.intellij.util.ui.UIUtil
 import icons.DvcsImplIcons
 import org.intellij.lang.annotations.Language
 import org.jetbrains.annotations.ApiStatus
@@ -63,6 +67,15 @@ private const val NO_PARAGRAPH_PADDING_STYLE = "p { padding: 0 0 0 0; }\n"
 private const val CUSTOM_IMAGE_STYLE = "p.custom_image { padding: 4px 0 4px 0; }"
 
 /**
+ * A line in the bounds color above each row of `td` cells. The header row of a Markdown table has `th` cells, so it
+ * gets no line. The table has no spacing between its cells, so the line goes across the full row.
+ */
+private fun tableRowRuleStyleSheet(): StyleSheet = StyleSheetUtil.loadStyleSheet(
+  "table { border-spacing: 0; }\n" +
+  "td { border-top: ${JBUIScale.scale(1)}px solid ${ColorUtil.toHtmlColor(UIUtil.getBoundsColor())}; }"
+)
+
+/**
  * @param keepParagraphPadding keeps the default paragraph padding of [JBHtmlPane].
  * The padding of two adjacent paragraphs makes the space between them.
  */
@@ -79,6 +92,7 @@ private fun createHtmlPane(
     JBHtmlPaneStyleConfiguration.builder().build(),
     JBHtmlPaneConfiguration.builder()
       .customStyleSheet(if (keepParagraphPadding) CUSTOM_IMAGE_STYLE else NO_PARAGRAPH_PADDING_STYLE + CUSTOM_IMAGE_STYLE)
+      .customStyleSheetProvider { tableRowRuleStyleSheet() }
       .customStyleSheetProvider { additionalStyleSheet ?: StyleSheet() }
       .customStyleSheetProvider { pane -> additionalStyleSheetProvider?.invoke(pane) ?: StyleSheet() }
       .extensions(ExtendableHTMLViewFactory.Extensions.WORD_WRAP,
