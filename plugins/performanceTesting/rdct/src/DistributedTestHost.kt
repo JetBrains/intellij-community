@@ -79,6 +79,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.awt.Component
+import java.awt.Dialog
 import java.awt.Frame
 import java.awt.KeyboardFocusManager
 import java.awt.Window
@@ -417,6 +418,12 @@ open class DistributedTestHost(private val coroutineScope: CoroutineScope) : App
   }
 
   private suspend fun requestFocusWithProjectIfNeeded(project: Project, reportFailures: Boolean): Boolean {
+    val focusedWindow = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
+    if (focusedWindow is Dialog && focusedWindow.isModal && focusedWindow.isShowing) {
+      LOG.info("A modal dialog already has the focus")
+      return true
+    }
+
     val projectIdeFrame = WindowManager.getInstance().getFrame(project)
     if (projectIdeFrame == null || !projectIdeFrame.isVisible) { // it really does happen that only one is true
       LOG.info("No visible frame yet, nothing to focus")
