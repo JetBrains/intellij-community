@@ -150,13 +150,16 @@ public final class FileChooserUtil {
   }
 
   /**
-   * Tells whether a file chooser of {@code project} has a "Project" shortcut. The answer needs no file system access, unlike
-   * {@link #getProjectDir}. {@code false} for the default project and for a project with
-   * {@link ProjectFrameCapability#SUPPRESS_OWN_LOCATION}.
+   * Tells whether a file chooser of {@code project} has a "Project" shortcut. {@code false} for the default project. A project with
+   * {@link ProjectFrameCapability#SUPPRESS_OWN_LOCATION} has the shortcut only when {@link #getProjectDir} gives another directory.
+   * Only that case looks up the directory.
    */
   @ApiStatus.Internal
   public static boolean hasProjectDirShortcut(@NotNull Project project) {
-    return !project.isDefault() && !ProjectFrameCapabilitiesKt.isOwnLocationSuppressed(project);
+    if (project.isDefault()) {
+      return false;
+    }
+    return !ProjectFrameCapabilitiesKt.isOwnLocationSuppressed(project) || getProjectDir(project) != null;
   }
 
   public static @Unmodifiable @NotNull List<VirtualFile> getChosenFiles(@NotNull FileChooserDescriptor descriptor, @NotNull List<VirtualFile> selectedFiles) {
