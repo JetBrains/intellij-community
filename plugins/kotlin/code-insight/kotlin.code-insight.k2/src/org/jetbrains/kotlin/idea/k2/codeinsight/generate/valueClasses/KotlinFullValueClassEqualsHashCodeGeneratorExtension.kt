@@ -31,6 +31,12 @@ internal class KotlinFullValueClassEqualsHashCodeGeneratorExtension : KotlinEqua
     override fun alternativeDefaultTemplateFor(klass: KtClass): String? =
         templateBaseNameFor(klass)
 
+    /**
+     * The default IntelliJ template starts with `this === other`, which a value class prohibits.
+     */
+    override fun hidesDefaultTemplatesFor(klass: KtClass): Boolean =
+        templateBaseNameFor(klass) != null
+
     override fun getTemplatesFor(klass: KtClass): List<TemplateResource> {
         val baseName = templateBaseNameFor(klass) ?: return emptyList()
         return KotlinFullValueClassesTemplateManager.getInstance().templatesWithBaseName(baseName)

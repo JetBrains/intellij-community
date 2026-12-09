@@ -49,10 +49,24 @@ class KotlinEqualsHashCodeTemplatesManager : EqualsHashCodeTemplatesManagerBase(
         return map
     }
 
+    /**
+     * `true` while [runWithExtensionTemplatesFor] runs for a class whose extension hides the default templates.
+     */
+    @Volatile
+    private var hideDefaultTemplates: Boolean = false
+
+    override fun getAllTemplates(): Collection<TemplateResource> {
+        val templates = super.getAllTemplates()
+        if (!hideDefaultTemplates) return templates
+        val defaultNames = defaultTemplates.mapTo(HashSet()) { it.fileName }
+        return templates.filterTo(LinkedHashSet()) { it.fileName !in defaultNames }
+    }
+
     fun <T> runWithExtensionTemplatesFor(ktClass: KtClass, block: () -> T): T {
         val applicableExtension = KotlinEqualsHashCodeGeneratorExtension.getSingleApplicableFor(ktClass)
         var previousDefaultTemplate: TemplateResource? = null
         val extensionTemplates = mutableSetOf<TemplateResource>()
+        val previousHideDefaultTemplates = hideDefaultTemplates
 
         try {
             val alternativeDefaultTemplate =
@@ -66,8 +80,12 @@ class KotlinEqualsHashCodeTemplatesManager : EqualsHashCodeTemplatesManagerBase(
                 previousDefaultTemplate = defaultTemplate
                 setDefaultTemplate(alternativeDefaultTemplate)
             }
+            if (applicableExtension?.hidesDefaultTemplatesFor(ktClass) == true) {
+                hideDefaultTemplates = true
+            }
             return block()
         } finally {
+            hideDefaultTemplates = previousHideDefaultTemplates
             if (previousDefaultTemplate != null) {
                 defaultTemplate = previousDefaultTemplate
             }

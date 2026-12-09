@@ -84,6 +84,11 @@ interface KotlinEqualsHashCodeGeneratorExtension {
     fun alternativeDefaultTemplateFor(klass: KtClass): String?
 
     /**
+     * Whether the template list for [klass] omits the default IntelliJ templates, because they give red code for [klass].
+     */
+    fun hidesDefaultTemplatesFor(klass: KtClass): Boolean = false
+
+    /**
      * Provides additional templates for equals/hashCode generation.
      *
      * The extension templates will be added to KotlinEqualsHashCodeTemplatesManager temporarily if the extension is applicable for [klass].

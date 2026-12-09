@@ -1,4 +1,5 @@
 // LANGUAGE_VERSION: 2.5
+// TEMPLATES: IntelliJ Value Class
 @file:OptIn(ExperimentalValueClassesApi::class)
 
 @WillBecomeValue
