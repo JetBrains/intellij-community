@@ -147,6 +147,10 @@ public class GeneralIdBasedToSMTRunnerEventsConvertor extends GeneralTestEventsP
       if (node.getState() == State.NOT_RUNNING && startedNodeEvent.isRunning()) {
         setNodeAndAncestorsRunning(node);
       }
+      else if (suite && node.getState() == State.FINISHED && startedNodeEvent.isRunning()) {
+        node.restart();
+        setNodeAndAncestorsRunning(node);
+      }
       else {
         logProblem(startedNodeEvent + " has been already started: " + node + "!");
       }
@@ -530,6 +534,10 @@ public class GeneralIdBasedToSMTRunnerEventsConvertor extends GeneralTestEventsP
 
     public @NotNull State getState() {
       return myState;
+    }
+
+    void restart() {
+      myState = State.NOT_RUNNING;
     }
 
     public void setState(@NotNull State newState, @NotNull GeneralIdBasedToSMTRunnerEventsConvertor convertor) {
