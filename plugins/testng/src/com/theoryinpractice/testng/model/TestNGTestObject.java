@@ -242,7 +242,7 @@ public abstract class TestNGTestObject {
       }
     }
     if (psiMember instanceof PsiMethod) {
-      final boolean add = psiMethods.put((PsiMethod)psiMember, Collections.emptyList()) != null;
+      final boolean add = psiMethods.put((PsiMethod)psiMember, Collections.emptyList()) == null;
       if (add) {
         return underConsideration.add(psiMember);
       }

@@ -125,6 +125,21 @@ public class DetectClassesToRunTest {
   }
 
   @Test
+  public void testOneMethodWithDependencyChain() throws Exception {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    final PsiClass aClass =
+      myFixture.addClass("""
+                           package a; public class ATest {  @org.testng.annotations.Test
+                             public void testThree(){}
+                              @org.testng.annotations.Test(dependsOnMethods="testThree")
+                             public void testTwo(){}
+                              @org.testng.annotations.Test(dependsOnMethods="testTwo")
+                             public void testOne(){}
+                           }""");
+    doTestMethodConfiguration(aClass, aClass.getMethods());
+  }
+
+  @Test
   public void testDependsOnGroupDontIncludeForeignClass() throws Exception {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final PsiClass aClass =
