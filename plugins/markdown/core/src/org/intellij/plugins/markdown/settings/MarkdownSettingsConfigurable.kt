@@ -43,6 +43,7 @@ import com.intellij.ui.dsl.builder.selected
 import com.intellij.ui.dsl.builder.toNullableProperty
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import com.intellij.ui.layout.ValidationInfoBuilder
+import com.intellij.ui.layout.selectedValueMatches
 import com.intellij.util.application
 import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentSettingsListener
@@ -98,11 +99,18 @@ internal class MarkdownSettingsConfigurable(private val project: Project) : Boun
     return panel {
       showPreviewUnavailableWarningIfNeeded()
       previewDependentOptionsBlock {
+        lateinit var previewModeComboBox: Cell<ComboBox<MarkdownPreviewMode>>
         row(MarkdownBundle.message("markdown.settings.render.preview.in.label")) {
-          comboBox(
+          previewModeComboBox = comboBox(
             model = DefaultComboBoxModel(MarkdownPreviewMode.entries.toTypedArray()),
             renderer = textListCellRenderer("", ::previewModeText)
           ).bindItem(settings::previewMode.toNullableProperty()).widthGroup(comboBoxWidthGroup)
+        }
+        val isJcefPreviewSelected = previewModeComboBox.component.selectedValueMatches { mode ->
+          when (mode) {
+            MarkdownPreviewMode.JCEF -> true
+            MarkdownPreviewMode.EDITOR, null -> false
+          }
         }
         htmlPanelProvidersRow(MarkdownHtmlPanelProvider.getAvailableProviders())
         row(MarkdownBundle.message("markdown.settings.preview.layout.label")) {
@@ -110,14 +118,14 @@ internal class MarkdownSettingsConfigurable(private val project: Project) : Boun
             model = DefaultComboBoxModel(arrayOf(false, true)),
             renderer = textListCellRenderer("", ::presentSplitLayout)
           ).bindItem(settings::isVerticalSplit.toNullableProperty()).widthGroup(comboBoxWidthGroup)
-        }.bottomGap(BottomGap.SMALL)
+        }.bottomGap(BottomGap.SMALL).enabledIf(isJcefPreviewSelected)
         row(label = MarkdownBundle.message("markdown.settings.preview.font.size")) {
           previewFontSizeField()
         }
         row {
           checkBox(MarkdownBundle.message("markdown.settings.preview.auto.scroll.checkbox"))
             .bindSelected(settings::isAutoScrollEnabled)
-        }
+        }.enabledIf(isJcefPreviewSelected)
       }
       row {
         checkBox(MarkdownBundle.message("markdown.settings.align.table.cells.visually"))
