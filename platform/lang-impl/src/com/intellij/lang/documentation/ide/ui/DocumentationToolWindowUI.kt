@@ -77,6 +77,11 @@ internal class DocumentationToolWindowUI(
       Disposer.register(this, it)
     }
     Disposer.register(this, DocumentationSearchHandler(this))
+    cs.launch(Dispatchers.EDT + CoroutineName("DocumentationToolWindowUI title actions update")) {
+      browser.pageFlow.collect {
+        refreshTitleActions()
+      }
+    }
   }
 
   override fun dispose() {

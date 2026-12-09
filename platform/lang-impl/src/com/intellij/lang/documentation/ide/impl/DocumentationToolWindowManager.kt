@@ -30,6 +30,8 @@ import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ex.ToolWindowEx
+import com.intellij.openapi.wm.impl.InternalDecorator
+import com.intellij.openapi.wm.impl.ToolWindowImpl
 import com.intellij.platform.backend.documentation.impl.DocumentationRequest
 import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
@@ -187,11 +189,19 @@ internal class DocumentationToolWindowManager(
   }
 
   private fun initUI(ui: DocumentationUI, content: Content) {
-    val newUI = DocumentationToolWindowUI(project, ui, content)
+    val newUI = DocumentationToolWindowUI(project, ui, content, ::refreshTitleActions)
     if (autoUpdate) {
       newUI.toggleAutoUpdate(state = true)
     }
     content.component = newUI.contentComponent
+  }
+
+  private fun refreshTitleActions() {
+    val decorator = (toolWindow as? ToolWindowImpl)?.decoratorComponent as? InternalDecorator ?: return
+    val toolbar = decorator.headerToolbar
+    if (toolbar.component.isShowing) {
+      toolbar.updateActionsAsync()
+    }
   }
 
   private fun makeVisible(content: Content) {
