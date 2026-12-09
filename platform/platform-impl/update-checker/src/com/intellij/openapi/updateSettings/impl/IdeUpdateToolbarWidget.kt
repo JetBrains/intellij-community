@@ -32,6 +32,7 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.ListPopupStep
 import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.openapi.updateSettings.impl.productMigration.MIGRATION_RESTART_ACTION
+import com.intellij.openapi.updateSettings.impl.productMigration.runMigrationCheck
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.wm.impl.headertoolbar.isDarkHeader
 import com.intellij.ui.JBColor
@@ -243,7 +244,7 @@ internal class DownloadUpdateAction : UpdatePopupAction() {
   override fun actionPerformed(e: AnActionEvent, update: PlatformUpdates.Loaded) {
     val downloadUrl = update.newBuild.downloadUrl
     when {
-      update.newBuild.distribution != null -> UpdateChecker.updateAndShowResult(e.project)
+      update.newBuild.distribution != null -> runMigrationCheck(e.project)
 
       UpdateSettingsEntryPointActionProvider.hasIncompatiblePlugins() ->
         UpdateSettingsEntryPointActionProvider.showPlatformUpdateDialog(e.project, update)
@@ -279,7 +280,13 @@ internal class RemindMeLaterAction : UpdatePopupAction() {
 
   override fun actionPerformed(e: AnActionEvent, update: PlatformUpdates.Loaded) {
     IdeUpdateWidgetState.getInstance().remindMeLater()
-    UpdateSettingsEntryPointActionProvider.clearUpdatesInfo()
+    if (update.newBuild.distribution != null) {
+      // the plugin updates of a migration build are for this IDE
+      UpdateSettingsEntryPointActionProvider.clearPlatformUpdateInfo()
+    }
+    else {
+      UpdateSettingsEntryPointActionProvider.clearUpdatesInfo()
+    }
   }
 }
 

@@ -221,6 +221,10 @@ object UpdateChecker {
   @JvmStatic
   @JvmOverloads
   fun updateAndShowResult(project: Project?, customSettings: UpdateSettings? = null) {
+    updateAndShowResult(project, customSettings, whenFinished = {})
+  }
+
+  internal fun updateAndShowResult(project: Project?, customSettings: UpdateSettings?, whenFinished: () -> Unit) {
     ProgressManager.getInstance().run(object : Task.Backgroundable(project, IdeBundle.message("updates.checking.progress"), true) {
       override fun run(indicator: ProgressIndicator) {
         runBlockingCancellable {
@@ -238,6 +242,10 @@ object UpdateChecker {
             }
           }
         }
+      }
+
+      override fun onFinished() {
+        whenFinished()
       }
 
       override fun isConditionalModal(): Boolean = customSettings != null

@@ -303,6 +303,18 @@ internal val MIGRATION_RESTART_ACTION: Runnable = Runnable { restartToMigration(
 
 private var isMigrationOfferShown = false
 
+private var isMigrationCheckRunning = false
+
+/** A second check would open the migration dialog again after the user closes the first one. */
+@RequiresEdt
+internal fun runMigrationCheck(project: Project?) {
+  if (isMigrationCheckRunning) {
+    return
+  }
+  isMigrationCheckRunning = true
+  UpdateChecker.updateAndShowResult(project, customSettings = null, whenFinished = { isMigrationCheckRunning = false })
+}
+
 /**
  * Shows the migration dialog. It does nothing while the dialog is already open, and while the install runs.
  * A check can decide before the click on the primary button and show its result after the click.
