@@ -444,6 +444,10 @@
                      bundle="messages.MavenConfigurableBundle"
                      groupKey="group.advanced.settings.maven"/>
 
+    <advancedSetting id="maven.delegate.run.resolve.workspace" default="true"
+                     bundle="messages.MavenConfigurableBundle"
+                     groupKey="group.advanced.settings.maven"/>
+
     <registryKey key="maven.dedicated.indexer.vmargs" defaultValue="-Xmx1024m"
                  description="Dedicated maven indexer VM arguments, restart maven server or IDEA after changing this parameter"/>
 

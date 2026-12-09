@@ -22,6 +22,7 @@ import com.intellij.execution.runners.ProgramRunner
 import com.intellij.execution.util.ExecutionErrorDialog
 import com.intellij.execution.util.JavaParametersUtil
 import com.intellij.execution.util.ProgramParametersUtil
+import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.JavaSdkType
 import com.intellij.openapi.util.Condition
@@ -83,7 +84,7 @@ class MavenApplicationConfigurationExecutionEnvironmentProvider : MavenExecution
     runnerParameters.workingDirPath = mavenProject.directory
     runnerParameters.pomFileName = mavenProject.file.getName()
     // exec:exec runs on the module pom, outside the reactor: resolve sibling modules from the workspace, not from the local repository
-    runnerParameters.isResolveToWorkspace = true
+    runnerParameters.isResolveToWorkspace = AdvancedSettings.getBoolean("maven.delegate.run.resolve.workspace")
 
     val javaParameters = JavaParameters()
     JavaParametersUtil.configureConfiguration(javaParameters, applicationConfiguration)

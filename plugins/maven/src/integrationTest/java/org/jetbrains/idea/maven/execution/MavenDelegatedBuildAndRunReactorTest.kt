@@ -11,6 +11,7 @@ import com.intellij.maven.testFramework.fixtures.mavenImportingFixture
 import com.intellij.maven.testFramework.fixtures.projectPath
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
+import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.io.toCanonicalPath
 import com.intellij.task.ProjectTaskContext
 import com.intellij.task.impl.ExecuteRunConfigurationTaskImpl
@@ -65,6 +66,31 @@ class MavenDelegatedBuildAndRunReactorTest {
     )
     assertTrue(buildResult.stdout.contains("BUILD SUCCESS"), buildResult.stdout)
 
+    val delegatedParameters = delegatedRunParameters()
+    assertEquals(maven.projectPath.resolve("leaf").toCanonicalPath(), delegatedParameters.workingDirPath)
+    assertEquals("pom.xml", delegatedParameters.pomFileName)
+    assertTrue(delegatedParameters.isResolveToWorkspace)
+
+    // Control run: with the advanced setting off, Maven looks for the sibling module in the repositories and does not find it.
+    AdvancedSettings.setBoolean(RESOLVE_WORKSPACE_SETTING, false)
+    val repositoryParameters = try {
+      delegatedRunParameters()
+    }
+    finally {
+      AdvancedSettings.setBoolean(RESOLVE_WORKSPACE_SETTING, true)
+    }
+    assertFalse(repositoryParameters.isResolveToWorkspace)
+    val repositoryResult = maven.execute(repositoryParameters, maxTimeToWait = 3.minutes)
+    assertTrue(repositoryResult.stdout.contains("BUILD FAILURE"), repositoryResult.stdout)
+    assertTrue(repositoryResult.stdout.contains("probe:upstream"), repositoryResult.stdout)
+
+    val delegatedResult = maven.execute(delegatedParameters, maxTimeToWait = 3.minutes)
+    assertTrue(delegatedResult.stdout.contains("leaf uses $UPSTREAM_VALUE"), delegatedResult.stdout)
+    assertTrue(delegatedResult.stdout.contains("BUILD SUCCESS"), delegatedResult.stdout)
+  }
+
+  /** The Maven parameters of the delegated run of `probe.Main` in the `leaf` module. */
+  private suspend fun delegatedRunParameters(): MavenRunnerParameters {
     val applicationConfiguration = ApplicationConfiguration("Main", maven.project).apply {
       setModule(maven.getModule("leaf"))
       mainClassName = "probe.Main"
@@ -79,21 +105,7 @@ class MavenDelegatedBuildAndRunReactorTest {
       }
     }
     assertNotNull(executionEnvironment)
-
-    val delegatedParameters = (executionEnvironment!!.runProfile as MavenRunConfiguration).runnerParameters
-    assertEquals(maven.projectPath.resolve("leaf").toCanonicalPath(), delegatedParameters.workingDirPath)
-    assertEquals("pom.xml", delegatedParameters.pomFileName)
-    assertTrue(delegatedParameters.isResolveToWorkspace)
-
-    // Control run: without workspace resolution, Maven looks for the sibling module in the repositories and does not find it.
-    val repositoryParameters = delegatedParameters.clone().apply { isResolveToWorkspace = false }
-    val repositoryResult = maven.execute(repositoryParameters, maxTimeToWait = 3.minutes)
-    assertTrue(repositoryResult.stdout.contains("BUILD FAILURE"), repositoryResult.stdout)
-    assertTrue(repositoryResult.stdout.contains("probe:upstream"), repositoryResult.stdout)
-
-    val delegatedResult = maven.execute(delegatedParameters, maxTimeToWait = 3.minutes)
-    assertTrue(delegatedResult.stdout.contains("leaf uses $UPSTREAM_VALUE"), delegatedResult.stdout)
-    assertTrue(delegatedResult.stdout.contains("BUILD SUCCESS"), delegatedResult.stdout)
+    return (executionEnvironment!!.runProfile as MavenRunConfiguration).runnerParameters
   }
 
   private fun createReactorProject() {
@@ -156,3 +168,4 @@ class MavenDelegatedBuildAndRunReactorTest {
 }
 
 private const val UPSTREAM_VALUE = "upstream-from-the-project"
+private const val RESOLVE_WORKSPACE_SETTING = "maven.delegate.run.resolve.workspace"
