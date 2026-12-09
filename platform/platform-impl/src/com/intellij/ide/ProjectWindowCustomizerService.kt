@@ -59,7 +59,9 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -68,6 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.SystemIndependent
+import org.jetbrains.annotations.TestOnly
 import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.RenderingHints
@@ -81,8 +84,10 @@ import kotlin.math.abs
 
 @Service(Service.Level.PROJECT)
 @Internal
-private class ProjectWindowCustomizerIconCache(private val project: Project, coroutineScope: CoroutineScope) {
+private class ProjectWindowCustomizerIconCache(private val project: Project, private val coroutineScope: CoroutineScope) {
   @JvmField val cachedIcon: SynchronizedClearableLazy<Icon> = SynchronizedClearableLazy { getIconRaw() }
+
+  private var iconColorJob: Job? = null
 
   init {
     val projectConnection = project.messageBus.connect(coroutineScope)
@@ -108,6 +113,47 @@ private class ProjectWindowCustomizerIconCache(private val project: Project, cor
     val path = ProjectWindowCustomizerService.projectPath(project)?.invariantSeparatorsPathString ?: ""
     val size = JBUI.CurrentTheme.Toolbar.recentProjectAvatarIconSize()
     return RecentProjectsManagerBase.getInstanceEx().getProjectIcon(path = path, isProjectValid = true, unscaledIconSize = size, name = project.name)
+  }
+
+  /**
+   * Cancels the pending update of the project color from the custom project icon, and launches a new one.
+   *
+   * The update checks for the custom icon off the EDT, and waits for the evaluation of the icon.
+   * Then it calls [onColor] on the EDT with the main color of the icon.
+   * It calls nothing if the project has no custom icon.
+   */
+  @RequiresEdt
+  fun launchIconColorUpdate(onColor: (Color) -> Unit) {
+    iconColorJob?.cancel()
+    iconColorJob = coroutineScope.launch(CoroutineName("ProjectWindowCustomizerIconCache.iconColorJob")) {
+      if (!withContext(Dispatchers.IO) { RecentProjectsManagerBase.getInstanceEx().hasCustomIcon(project) }) {
+        return@launch
+      }
+      val icon = withContext(Dispatchers.UI) { cachedIcon.get() }
+      if (icon is AvatarIcon) {
+        // Somehow, the icon may be an AvatarIcon already in the cache. AvatarIcon can't be a custom icon.
+        logger<ProjectWindowCustomizerIconCache>().warn("Unexpected cached AvatarIcon as a custom icon during the project color setup")
+        return@launch
+      }
+      if (icon is DeferredIconImpl<*>) {
+        icon.awaitEvaluation()
+      }
+      withContext(Dispatchers.UI) {
+        ensureActive()
+        onColor(IconUtil.mainColor(icon, icon !is DeferredIconImpl<*>))
+      }
+    }
+  }
+
+  @RequiresEdt
+  fun cancelIconColorUpdate() {
+    iconColorJob?.cancel()
+    iconColorJob = null
+  }
+
+  @TestOnly
+  suspend fun awaitIconColorUpdate() {
+    withContext(Dispatchers.UI) { iconColorJob }?.join()
   }
 }
 
@@ -215,12 +261,11 @@ internal class ProjectGradients(val index: Int) {
 }
 
 @Service
-class ProjectWindowCustomizerService internal constructor(private val coroutineScope: CoroutineScope) : Disposable {
+class ProjectWindowCustomizerService internal constructor() : Disposable {
   companion object {
     private var instance: ProjectWindowCustomizerService? = null
     private var leftGradientCache: GradientTextureCache = GradientTextureCache()
     private var rightGradientCache: GradientTextureCache = GradientTextureCache()
-    private val LOG = logger<ProjectWindowCustomizerService>()
 
     @Topic.AppLevel
     val PROJECT_COLOR_CHANGE_TOPIC: Topic<ProjectColorChangeListener> =
@@ -355,39 +400,46 @@ class ProjectWindowCustomizerService internal constructor(private val coroutineS
     return null
   }
 
+  /**
+   * Drops the cached project icon.
+   * It also cancels the pending update of the project color from the dropped icon.
+   */
   @Internal
+  @RequiresEdt
   fun dropProjectIconCache(project: Project) {
-    project.service<ProjectWindowCustomizerIconCache>().cachedIcon.drop()
+    val iconCache = project.service<ProjectWindowCustomizerIconCache>()
+    iconCache.cancelIconColorUpdate()
+    iconCache.cachedIcon.drop()
   }
 
+  /**
+   * Sets the main color of the custom project icon as the project color, if the project has a custom icon.
+   *
+   * The check for the custom icon and the evaluation of the icon run in the background.
+   * The color applies only if no other change of the project color happens before it.
+   */
   @Internal
-  fun setIconMainColorAsProjectColor(project: Project): Boolean {
-    if (!RecentProjectsManagerBase.getInstanceEx().hasCustomIcon(project) || isColorIslandGradientAvailable()) return false
-
-    val icon = project.service<ProjectWindowCustomizerIconCache>().cachedIcon.get()
-    if (icon is AvatarIcon) {
-      // Somehow, the icon may be an AvatarIcon already in the cache. AvatarIcon can't be a custom icon.
-      LOG.warn("Unexpected cached AvatarIcon as a custom icon during the project color setup")
-      return false
+  @RequiresEdt
+  fun setIconMainColorAsProjectColor(project: Project) {
+    if (isColorIslandGradientAvailable()) return
+    val base = ProjectColorInfoManager.getInstance(project).state
+    project.service<ProjectWindowCustomizerIconCache>().launchIconColorUpdate { iconMainColor ->
+      setCustomProjectColorWithIcon(project, base, iconMainColor)
     }
-
-    if (icon is DeferredIconImpl<*>) {
-      coroutineScope.launch(Dispatchers.UI) {
-        icon.awaitEvaluation()
-        setCustomProjectColorWithIcon(project, icon, false)
-      }
-      return true
-    }
-
-    setCustomProjectColorWithIcon(project, icon, true)
-
-    return true
   }
 
-  private fun setCustomProjectColorWithIcon(project: Project, icon: Icon, evaluate: Boolean) {
-    val iconMainColor = IconUtil.mainColor(icon, evaluate)
-    setCustomProjectColor(project, iconMainColor, false)
+  private fun setCustomProjectColorWithIcon(project: Project, base: ProjectColorInfo, iconMainColor: Color) {
+    if (isColorIslandGradientAvailable()) return
+    val next = base.copy(customColor = ColorUtil.toHex(iconMainColor, true), fromUser = false)
+    if (!ProjectColorInfoManager.getInstance(project).compareAndSetState(base, next)) return
+    RecentProjectsManagerBase.getInstanceEx().updateProjectColor(project)
+    clearToolbarColorsAndInMemoryCache(project)
     repaintFrame(project)
+  }
+
+  @TestOnly
+  internal suspend fun awaitIconColorUpdate(project: Project) {
+    project.service<ProjectWindowCustomizerIconCache>().awaitIconColorUpdate()
   }
 
   @Internal
@@ -426,12 +478,6 @@ class ProjectWindowCustomizerService internal constructor(private val coroutineS
     val workspaceStorage = WorkspaceProjectColorStorage(project)
     if (!workspaceStorage.isEmpty) return
 
-    if (RecentProjectsManagerBase.getInstanceEx().hasCustomIcon(project)) {
-      // On the first opening if there is a custom icon, we set the custom color generated from the icon
-      setIconMainColorAsProjectColor(project)
-      return
-    }
-
     // Perform initial setup of storages for the project
     val path = projectPath(project) ?: return
     val recentProjectsStorage = RecentProjectColorStorage(path)
@@ -443,6 +489,9 @@ class ProjectWindowCustomizerService internal constructor(private val coroutineS
     else {
       workspaceStorage.getDataFrom(recentProjectsStorage)
     }
+
+    // On the first opening if there is a custom icon, we set the custom color generated from the icon
+    setIconMainColorAsProjectColor(project)
   }
 
   @Internal

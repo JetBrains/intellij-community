@@ -44,6 +44,22 @@ internal class ProjectColorInfoManager : SerializablePersistentStateComponent<Pr
       }
     }
 
+  /**
+   * Replaces the state with [next] only if the state is still [expected].
+   *
+   * Each setter and [loadState] put a new state object, also for equal values.
+   * So any change after the read of [expected] makes this call return `false`.
+   */
+  fun compareAndSetState(expected: ProjectColorInfo, next: ProjectColorInfo): Boolean {
+    if (state !== expected) return false
+    var applied = false
+    updateState { current ->
+      applied = current === expected
+      if (applied) next else current
+    }
+    return applied
+  }
+
   val recentProjectColorInfo: RecentProjectColorInfo get() = RecentProjectColorInfo().also {
     it.customColor = this.customColor
     it.associatedIndex = this.associatedIndex ?: -1
