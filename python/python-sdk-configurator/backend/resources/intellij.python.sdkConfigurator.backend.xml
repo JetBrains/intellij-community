@@ -8,6 +8,7 @@
     <module name="intellij.platform.eel.provider"/>
     <module name="intellij.platform.ide"/>
     <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.ide.progress"/>
     <module name="intellij.platform.project"/>
     <module name="intellij.platform.projectModel"/>
@@ -28,4 +29,8 @@
     <listener class="com.intellij.python.sdkConfigurator.backend.impl.platformBridge.ModelRebuiltListenerImplToConfigureSdk"
               topic="com.intellij.python.pyproject.model.api.ModelRebuiltListener"/>
   </projectListeners>
+  <applicationListeners>
+    <listener class="com.intellij.python.sdkConfigurator.backend.impl.platformBridge.TrustedProjectsListenerImplToConfigureSdk"
+              topic="com.intellij.ide.trustedProjects.TrustedProjectsListener"/>
+  </applicationListeners>
 </idea-plugin>

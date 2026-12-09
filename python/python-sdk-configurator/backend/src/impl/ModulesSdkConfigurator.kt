@@ -1,6 +1,7 @@
 package com.intellij.python.sdkConfigurator.backend.impl
 
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.module.Module
@@ -20,8 +21,19 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 
+/**
+ * Gives each Python module of [project] without an interpreter the environment that already exists for it, such as
+ * the `.venv` of its root.
+ *
+ * An untrusted project gets no interpreter, because its files can put any binary in the place of an environment.
+ * The configuration runs again when the user trusts the project.
+ */
 @ApiStatus.Internal // Opened for tests only: we can't put tests here because configurators are in communuty.impl
 suspend fun configureSdkAutomatically(project: Project): Unit = withContext(Dispatchers.Default) {
+  if (!TrustedProjects.isProjectTrusted(project)) {
+    logger.info("Project ${project.name} is not trusted, so it gets no interpreter automatically")
+    return@withContext
+  }
   val moduleService = PyModuleService.getInstance(project)
   val pythonModules = ModuleManager.getInstance(project).modules.filter { moduleService.isPythonModule(it) }
   when (pythonModules.size) {
