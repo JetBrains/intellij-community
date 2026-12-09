@@ -29,10 +29,6 @@ jvm_library(
     ),
     kotlinc_opts = ":custom_tooling",
     module_name = "intellij.gradle.native.tooling",
-    resource_strip_prefix = "resources",
-    resources = glob(
-        ["resources/**/*"],
-    ),
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,
@@ -41,7 +37,6 @@ jvm_library(
         "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
         "//libraries/gradle",
         "//platform/object-serializer:objectSerializer-annotations",
-        "//libraries/commons/lang3",
     ],
 )
 ### auto-generated section `build intellij.gradle.native.tooling` end
@@ -49,6 +44,7 @@ jvm_library(
 ### auto-generated section `iml intellij.gradle.native.tooling` start
 jps_module(
     name = "intellij.gradle.native.tooling",
+    resources = False,
     target = "tooling",
 )
 ### auto-generated section `iml intellij.gradle.native.tooling` end

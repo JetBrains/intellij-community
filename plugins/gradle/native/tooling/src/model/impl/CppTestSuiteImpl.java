@@ -17,8 +17,4 @@ public class CppTestSuiteImpl extends CppComponentImpl implements CppTestSuite {
   public CppTestSuiteImpl(String name, String baseName) {
     super(name, baseName);
   }
-
-  public CppTestSuiteImpl(CppTestSuite component) {
-    super(component);
-  }
 }

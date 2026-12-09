@@ -30,11 +30,6 @@ public class CppComponentImpl implements CppComponent {
     this.binaries = new LinkedHashSet<>();
   }
 
-  public CppComponentImpl(CppComponent component) {
-    this(component.getName(), component.getBaseName(),
-         component.getBinaries());
-  }
-
   @Override
   public String getName() {
     return name;

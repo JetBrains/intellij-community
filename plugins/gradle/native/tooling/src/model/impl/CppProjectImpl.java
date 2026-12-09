@@ -19,17 +19,6 @@ public final class CppProjectImpl implements CppProject {
   public CppProjectImpl() {
   }
 
-  public CppProjectImpl(CppProject cppProject) {
-    CppComponent mainComponent = cppProject.getMainComponent();
-    if (mainComponent != null) {
-      this.mainComponent = new CppComponentImpl(mainComponent);
-    }
-    CppTestSuite testComponent = cppProject.getTestComponent();
-    if (testComponent != null) {
-      this.testComponent = new CppTestSuiteImpl(testComponent);
-    }
-  }
-
   @Override
   public @Nullable CppComponent getMainComponent() {
     return mainComponent;

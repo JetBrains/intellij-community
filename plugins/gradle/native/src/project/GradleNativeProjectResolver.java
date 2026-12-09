@@ -20,7 +20,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.gradle.model.DefaultExternalTask;
 import org.jetbrains.plugins.gradle.model.ExternalTask;
-import org.jetbrains.plugins.gradle.nativeplatform.tooling.builder.CppModelBuilder;
 import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.CompilationDetails;
 import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.CppBinary;
 import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.CppComponent;
@@ -81,14 +80,14 @@ public final class GradleNativeProjectResolver extends AbstractProjectResolverEx
 
   @Override
   public @NotNull Set<Class<?>> getExtraProjectModelClasses() {
-    return Set.of(org.gradle.tooling.model.cpp.CppProject.class, CppProject.class);
+    return Set.of(org.gradle.tooling.model.cpp.CppProject.class);
   }
 
   @Override
   public @NotNull Set<Class<?>> getToolingExtensionsClasses() {
     return Set.of(
       // native-gradle-tooling jar
-      CppModelBuilder.class
+      CppProject.class
     );
   }
 
@@ -104,18 +103,12 @@ public final class GradleNativeProjectResolver extends AbstractProjectResolverEx
   private @Nullable CppProjectImpl appendCppProject(@NotNull IdeaModule gradleModule,
                                                     @NotNull DataNode<ModuleData> ideModule) {
     CppProjectImpl cppProject = null;
-    org.gradle.tooling.model.cpp.CppProject gradleCppProject =
-      resolverCtx.getExtraProject(gradleModule, org.gradle.tooling.model.cpp.CppProject.class);
+    org.gradle.tooling.model.cpp.CppProject gradleCppProject = resolverCtx.getExtraProject(
+      gradleModule,
+      org.gradle.tooling.model.cpp.CppProject.class
+    );
     if (gradleCppProject != null) {
       cppProject = convert(gradleCppProject);
-    }
-    else {
-      // todo[Vlad] old experimental support for Gradle 4.1 - 4.9, to be removed in 2019.1
-      CppProject customGradleCppProject = resolverCtx.getExtraProject(gradleModule, CppProject.class);
-      if (customGradleCppProject != null) {
-        // store a local process copy of the object to get rid of proxy types for further serialization
-        cppProject = new CppProjectImpl(customGradleCppProject);
-      }
     }
     if (cppProject != null) {
       ideModule.createChild(CPP_PROJECT, cppProject);
