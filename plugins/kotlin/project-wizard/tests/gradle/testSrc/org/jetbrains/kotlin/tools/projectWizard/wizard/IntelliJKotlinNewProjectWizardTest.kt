@@ -12,7 +12,6 @@ import com.intellij.java.library.getMavenCoordinates
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runWriteActionAndWait
-import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkProvider
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.modules
@@ -30,6 +29,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.registry.withValue
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ModuleAssertions.assertModules
+import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.TestObservation
 import com.intellij.testFramework.assertEqualsToFile
@@ -122,8 +122,8 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         kotlinVersion = IdeKotlinVersion.parse(Versions.KOTLIN.text).getOrThrow()
         copyTestData()
 
-        mySdk = ExternalSystemJdkProvider.getInstance().internalJdk
-        otherSdk = SimpleJavaSdkType().createJdk("_other", SystemProperties.getJavaHome())
+        mySdk = IdeaTestUtil.getMockJdk21()
+        otherSdk = IdeaTestUtil.getMockJdk18()
         val jdkTable = ProjectJdkTable.getInstance()
         runWriteActionAndWait {
             jdkTable.addJdk(mySdk, testDisposable)
