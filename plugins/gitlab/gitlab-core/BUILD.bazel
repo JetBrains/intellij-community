@@ -166,7 +166,6 @@ jvm_library(
         "//libraries/kotlinx/serialization/json",
         "//libraries/kotlinc/kotlinx-serialization-compiler-plugin:libraries-kotlinc-kotlinx-serialization-compiler-plugin",
         "//platform/dvcs-impl:vcs-dvcs-impl",
-        "//libraries/junit4",
         "//libraries/kotlinx/coroutines/test",
         "//libraries/assertj-core",
         "@lib//:app-cash-turbine-jvm",
