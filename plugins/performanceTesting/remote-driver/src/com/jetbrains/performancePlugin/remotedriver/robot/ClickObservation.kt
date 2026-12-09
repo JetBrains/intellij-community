@@ -13,6 +13,9 @@ import java.awt.event.MouseEvent
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.swing.AbstractButton
+import javax.swing.JPopupMenu
+import javax.swing.MenuElement
+import javax.swing.MenuSelectionManager
 import javax.swing.SwingUtilities
 import kotlin.math.abs
 import kotlin.time.Duration
@@ -58,6 +61,7 @@ internal class ClickObservation(
   /** The AWT listeners received [dndPress] itself, so `IdeGlassPaneImpl` handled the press and the release. */
   private var glassPanePressed = false
   private var pressed: Component? = null
+  private var menuPathBeforePress: Array<MenuElement>? = null
   private var pressedOnTarget = false
   private var sawTargetEvent = false
   private var otherRecipient: String? = null
@@ -85,17 +89,38 @@ internal class ClickObservation(
         pressed = source
         if (onTarget) pressedOnTarget = true
         if (event === dndPress) glassPanePressed = true
+        menuPathBeforePress = if (onTarget && !strict && button == MouseEvent.BUTTON3) {
+          MenuSelectionManager.defaultManager().selectedPath
+        }
+        else null
       }
       MouseEvent.MOUSE_RELEASED -> {
         if (source === pressed) {
           if (!onTarget) otherRecipient = describe(source)
           else if (!strict) completed.countDown()
         }
+        else if (releasedInOpenedMenu(source)) completed.countDown()
         pressed = null
         confirmIfTargetGone()
       }
       MouseEvent.MOUSE_CLICKED ->
         if (onTarget && !isConsumed(MouseEvent.MOUSE_PRESSED) && !isConsumed(MouseEvent.MOUSE_RELEASED)) completed.countDown()
+    }
+  }
+
+  private fun releasedInOpenedMenu(source: Component): Boolean {
+    val before = menuPathBeforePress ?: return false
+    val press = pressed ?: return false
+    val releaseWindow = source as? Window ?: SwingUtilities.getWindowAncestor(source)
+    return MenuSelectionManager.defaultManager().selectedPath.any { element ->
+      val menu = element as? JPopupMenu ?: return@any false
+      val invoker = menu.invoker ?: return@any false
+      if (menu in before || !SwingUtilities.isDescendingFrom(press, invoker)) return@any false
+
+      // A heavyweight popup can receive the release on its window.
+      SwingUtilities.isDescendingFrom(source, menu) ||
+      (releaseWindow != null && releaseWindow === SwingUtilities.getWindowAncestor(menu) &&
+       releaseWindow !== SwingUtilities.getWindowAncestor(press))
     }
   }
 
