@@ -16,6 +16,8 @@
 
 package com.intellij.openapi.editor.highlighter;
 
+import com.intellij.ide.highlighter.HighlighterFactory;
+import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.markup.FontFamilies;
@@ -25,6 +27,10 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Set;
 
+/**
+ * @see HighlighterFactory
+ * @see Editor#getHighlighter()
+ */
 public interface EditorHighlighter extends DocumentListener {
   @NotNull
   HighlighterIterator createIterator(int startOffset);

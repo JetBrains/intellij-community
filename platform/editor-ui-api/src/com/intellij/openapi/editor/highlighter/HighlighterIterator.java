@@ -23,7 +23,9 @@ import com.intellij.psi.tree.IElementType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
-
+/**
+ * @see EditorHighlighter#createIterator(int)
+ */
 public interface HighlighterIterator {
   TextAttributes getTextAttributes();
 
