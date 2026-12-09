@@ -128,8 +128,8 @@ internal class PluginBundleRepositoryTest {
     assertThat(descriptor.icon).isEqualTo("data:image/png;base64,AA==")
     assertThat(descriptor.productCode).isEqualTo("GO")
 
-    val saved = directory.resolve("downloaded-copy.json")
-    downloaded.writeTo(saved)
+    assertThat(PluginBundleRegistry(directory).registerIfAbsent(downloaded)).isTrue()
+    val saved = Files.newDirectoryStream(directory.resolve("plugin-bundles")).use { it.single() }
     assertThat(Files.readAllBytes(saved)).isEqualTo(content)
   }
 

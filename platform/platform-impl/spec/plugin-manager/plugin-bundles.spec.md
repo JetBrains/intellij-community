@@ -5,12 +5,16 @@ targets:
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptor.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorFile.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorReader.kt
+  - ../../src/com/intellij/ide/plugins/PluginBundleRegistry.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleRepository.kt
+  - ../../src/com/intellij/ide/plugins/PluginBundleUpdateSources.kt
   - ../../src/com/intellij/ide/plugins/RepositoryHelper.java
   - ../../src/com/intellij/ide/plugins/marketplace/MarketplaceRequests.kt
   - ../../src/com/intellij/ide/plugins/marketplace/RepositoryContentHandler.java
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt
 ---
 
 # Plugin Bundles
@@ -108,11 +112,35 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
     `rejects invalid descriptors and mismatches with repository records`
   )
 
+## Installed Bundles
+
+- Store the downloaded descriptor as `{config}/plugin-bundles/<bundle-id>.json`. Preserve the original bytes.
+- Look up installed records by ID. Keep records across restarts and outside their build range.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt (
+    `restores the downloaded descriptor file byte for byte across restarts`
+  )
+
+- Register a bundle only when its ID has no installed record.
+- Replace or remove a record only when its ID matches the request.
+- Publish each record atomically. Keep the previously published record if a replacement fails.
+- List an empty registry before its first registration. Ignore unfinished writes and skip invalid records when listing. Report an error on direct lookup of an invalid record.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt (
+    `returns an empty registry before first registration`;
+    `requires explicit replacement for an installed bundle`;
+    `concurrent registrations publish one record`;
+    `lists valid records when a write is interrupted or a record is damaged`
+  )
+
+- Store the configured repository URL, including its query, in local IDE settings by bundle ID.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt (`restores update sources by bundle ID`)
+
 ## Verification
 
 ```shell
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleDescriptorReaderTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRepositoryTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRegistryTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleUpdateSourcesTest
 ```
 
 ## Open Questions

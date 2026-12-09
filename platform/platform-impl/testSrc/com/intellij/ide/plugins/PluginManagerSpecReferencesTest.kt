@@ -30,6 +30,7 @@ class PluginManagerSpecReferencesTest {
           "Scope",
           "Descriptor",
           "Custom Repositories",
+          "Installed Bundles",
           "Verification",
           "Open Questions",
         ),
