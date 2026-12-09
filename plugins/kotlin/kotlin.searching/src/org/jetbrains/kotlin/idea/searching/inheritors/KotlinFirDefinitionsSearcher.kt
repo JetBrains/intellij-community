@@ -139,18 +139,20 @@ private fun isFieldParameter(parameter: KtParameter): Boolean = runReadAction {
     KtPsiUtil.getClassIfParameterIsProperty(parameter) != null
 }
 
-/** When looking for subclasses of `Runnable` it finds `val p = Runnable {}` but not `executor.execute { }` because the latter is too expensive yet */
+/** When looking for subclasses of `Runnable` it finds `val p = Runnable {}` but not `executor.execute { }` because the latter is yet too expensive*/
 private fun processExplicitSamConversions(
     samInterface: PsiClass,
     scope: SearchScope,
     consumer: Processor<PsiElement>,
     method: PsiMethod? = null
 ): Boolean {
-    if (runReadActionBlocking {
-            method != null && !method.manager.areElementsEquivalent(method, LambdaUtil.getFunctionalInterfaceMethod(samInterface))
-        }) return true
+    val isSamTarget = runReadActionBlocking {
+        val samMethod = LambdaUtil.getFunctionalInterfaceMethod(samInterface) ?: return@runReadActionBlocking false
+        method == null || method.manager.areElementsEquivalent(method, samMethod)
+    }
+    if (!isSamTarget) return true
 
-    // find all occurrences of SAM interface it see if there is a SAM conversion actually
+    // find all occurrences of SAM interface in Kotlin and see if there is a SAM conversion actually
     return ReferencesSearch.search(samInterface, scope.restrictToKotlinSources()).forEach(Processor { reference ->
         runReadActionBlocking {
             val callee = reference.element as? KtNameReferenceExpression ?: return@runReadActionBlocking true
