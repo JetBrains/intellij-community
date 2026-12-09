@@ -612,10 +612,10 @@ public class HighlightInfo implements Segment, ErrorStripeTooltipObject {
   @ApiStatus.Internal
   public final boolean attributesEqual(@NotNull HighlightInfo info) {
     return info.getSeverity() == getSeverity() &&
-           Comparing.equal(info.type, type) &&
-           Comparing.equal(info.gutterIconRenderer, gutterIconRenderer) &&
-           Comparing.equal(info.forcedTextAttributes, forcedTextAttributes) &&
-           Comparing.equal(info.forcedTextAttributesKey, forcedTextAttributesKey) &&
+           Objects.equals(info.type, type) &&
+           Objects.equals(info.gutterIconRenderer, gutterIconRenderer) &&
+           Objects.equals(info.forcedTextAttributes, forcedTextAttributes) &&
+           Objects.equals(info.forcedTextAttributesKey, forcedTextAttributesKey) &&
            Comparing.strEqual(info.getDescription(), getDescription());
   }
 
