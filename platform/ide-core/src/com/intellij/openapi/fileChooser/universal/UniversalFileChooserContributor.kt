@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileChooser.universal
 
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.NlsSafe
 import kotlinx.coroutines.flow.Flow
@@ -112,6 +113,19 @@ interface UniversalFileChooserContributor {
    * When the flow fails, the chooser logs the failure and stops the collection.
    */
   fun rootChanges(): Flow<Unit> = emptyFlow()
+
+  /**
+   * Returns the actions that the chooser shows in a row at the top of the tab of this contributor, above the path field.
+   *
+   * The chooser asks at most one time for each tab, on the EDT, when it creates the tab.
+   * The chooser keeps the answer until the chooser closes.
+   * The row takes no space while it has nothing to show.
+   * An action can show or hide itself in its `update` function.
+   * An action with a custom component must create a new component for each call of `createCustomComponent`,
+   * because the toolbar can ask again for another place.
+   * The component can have no size to hide itself, and it calls `revalidate` when it gets a size.
+   */
+  fun getToolbarActions(): List<AnAction> = emptyList()
 
   /**
    * Returns the roots of the environment of [path].

@@ -56,6 +56,7 @@ c:com.intellij.openapi.fileChooser.FileChooserDescriptor
 - getPresentation(java.nio.file.Path,kotlin.coroutines.Continuation):java.lang.Object
 - a:getRoots(kotlin.coroutines.Continuation):java.lang.Object
 - a:getTabTitle():java.lang.String
+- getToolbarActions():java.util.List
 - mount(java.nio.file.Path,kotlin.coroutines.Continuation):java.lang.Object
 - mountVirtualRoot(com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor$Root,kotlin.coroutines.Continuation):java.lang.Object
 - a:ownsPath(java.nio.file.Path):Z

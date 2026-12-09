@@ -17,6 +17,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.ToggleAction
+import com.intellij.openapi.actionSystem.toolbarLayout.ToolbarLayoutStrategy
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -39,6 +40,7 @@ import com.intellij.openapi.fileChooser.universal.UniversalFileChooser.validateC
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.MountStatus
 import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
@@ -162,6 +164,32 @@ private const val defaultWidth: Int = 700
 private const val defaultHeight: Int = 500
 
 private val LOG = logger<UniversalFileChooser>()
+
+/**
+ * The holder of the toolbar in the tab of a contributor. The holder has no size while the toolbar has nothing to show.
+ *
+ * Before its first update, the toolbar has only a loading label, and [ActionToolbar.hasVisibleActions] is false.
+ * After an update, the toolbar has nothing to show when each of its components is hidden or has an empty preferred size.
+ * A change of the toolbar or of a component calls `revalidate`, which reaches the holder and lays out the tab again.
+ */
+private class TabToolbarRow(private val toolbar: ActionToolbar) : JPanel(BorderLayout()) {
+  init {
+    isOpaque = false
+    add(toolbar.component, BorderLayout.CENTER)
+  }
+
+  private val hasContent: Boolean
+    get() = toolbar.hasVisibleActions() && toolbar.component.components.any {
+      it.isVisible && it.preferredSize.let { size -> size.width > 0 && size.height > 0 }
+    }
+
+  override fun getPreferredSize(): Dimension = if (hasContent) super.getPreferredSize() else Dimension(0, 0)
+
+  override fun getMinimumSize(): Dimension = if (hasContent) super.getMinimumSize() else Dimension(0, 0)
+}
+
+/** The place of the toolbar in the tab of a contributor. */
+internal const val TAB_TOOLBAR_PLACE = "UniversalFileChooserTabToolbar"
 
 object UniversalFileChooser {
   @JvmStatic
@@ -501,7 +529,10 @@ object UniversalFileChooser {
         for (fileView in fileViews) {
           tabbedPane.addTab(fileView.contributor.tabTitle, fileView.topComponent)
         }
-        tabbedPane.addChangeListener { updateOkEnabled() }
+        tabbedPane.addChangeListener {
+          updateOkEnabled()
+          topToolbar.updateActionsAsync()
+        }
         tabbedPane
       }
 
@@ -1079,6 +1110,15 @@ object UniversalFileChooser {
       private val foreignPathNavigator: (String) -> Path? = { null },
     ) {
       internal val topComponent: JComponent
+
+      /**
+       * The toolbar of the actions of the contributor. It is null when the contributor has no actions,
+       * and when [UniversalFileChooserContributor.getToolbarActions] throws.
+       */
+      internal val tabToolbar: ActionToolbar?
+
+      /** The row of [tabToolbar] above the path field. It has no size while the toolbar has nothing to show. */
+      internal val tabToolbarRow: JComponent?
       internal val fileTree: NioFileSystemTree
       internal val roots: MutableList<String> = mutableListOf()
       private val environmentRestricted: Boolean = restrictRootsToProjectEnvironment
@@ -1309,7 +1349,18 @@ object UniversalFileChooser {
           }.resizableRow()
         }
 
-        topComponent = mainPanel
+        val toolbar = createTabToolbar()
+        tabToolbar = toolbar
+        tabToolbarRow = toolbar?.let { TabToolbarRow(it) }
+        topComponent = if (tabToolbarRow == null) {
+          mainPanel
+        }
+        else {
+          JPanel(BorderLayout()).apply {
+            add(tabToolbarRow, BorderLayout.NORTH)
+            add(mainPanel, BorderLayout.CENTER)
+          }
+        }
         topComponent.putUserData(FILE_VIEW_KEY, this)
 
         scope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
@@ -1325,6 +1376,33 @@ object UniversalFileChooser {
         }
         loadRoots()
 
+      }
+
+      /**
+       * Asks the contributor one time for its actions. Returns null when there is no action or the contributor fails.
+       * The toolbar has no border and no background. It does not wrap its actions into a chevron.
+       */
+      private fun createTabToolbar(): ActionToolbar? {
+        val actions = try {
+          contributor.getToolbarActions()
+        }
+        catch (e: Throwable) {
+          rethrowControlFlowException(e)
+          LOG.error("Failed to get the toolbar actions of ${contributor.tabTitle}", e)
+          return null
+        }
+        if (actions.isEmpty()) return null
+        val group = object : ActionGroup(), DumbAware {
+          override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+
+          override fun getChildren(e: AnActionEvent?): Array<AnAction> = actions.toTypedArray()
+        }
+        val toolbar = ActionManager.getInstance().createActionToolbar(TAB_TOOLBAR_PLACE, group, true)
+        toolbar.targetComponent = tree
+        toolbar.layoutStrategy = ToolbarLayoutStrategy.NOWRAP_STRATEGY
+        toolbar.component.border = JBUI.Borders.empty()
+        toolbar.component.isOpaque = false
+        return toolbar
       }
 
       private fun updateEmptyText() {

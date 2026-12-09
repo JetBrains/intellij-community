@@ -94,6 +94,7 @@ jvm_library(
         "//platform/platform-impl:ide-impl",
         "//platform/core-api:core",
         "//platform/platform-impl/concurrency",
+        "//platform/editor-ui-api:editor-ui",
         "//platform/util:util-ui",
         "//platform/util/progress",
         "//libraries/kotlinx/coroutines/core",
