@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.editorActions
 
 import com.intellij.application.options.editor.WebEditorOptions
@@ -29,12 +29,14 @@ import com.intellij.openapi.editor.event.EditorFactoryEvent
 import com.intellij.openapi.editor.event.EditorFactoryListener
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.templateLanguages.TemplateLanguage
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
@@ -80,7 +82,7 @@ class XmlTagNameSynchronizer(private val project: Project, val cs: CoroutineScop
   @TestOnly
   @RequiresEdt
   fun waitForSynchronizersCreation() {
-    if (writeLock.availablePermits > 0) return
+    if (cs.coroutineContext.job.children.none()) return
     // Cannot use dispatchAllInvocationEvents() if write access is allowed.
     val application = ApplicationManager.getApplication()
     if (application.isWriteAccessAllowed)
@@ -104,6 +106,28 @@ class XmlTagNameSynchronizer(private val project: Project, val cs: CoroutineScop
     }
   }
 
+  /**
+   * Creates the synchronizer of [editor] and waits for it.
+   * Unlike [waitForSynchronizersCreation], it does not dispatch the events of the EDT queue.
+   */
+  @TestOnly
+  @RequiresBackgroundThread
+  fun createSynchronizerAndWait(editor: Editor) {
+    val editorImpl = editor as? EditorImpl ?: return
+    runBlockingMaybeCancellable {
+      writeLock.withPermit {
+        ensureSynchronizerCreated(editorImpl)
+      }
+    }
+  }
+
+  @TestOnly
+  @RequiresEdt
+  private fun waitForStartedSynchronizersCreation() {
+    if (writeLock.availablePermits > 0) return
+    waitForSynchronizersCreation()
+  }
+
   private val writeLock = Semaphore(1)
 
   init {
@@ -112,20 +136,20 @@ class XmlTagNameSynchronizer(private val project: Project, val cs: CoroutineScop
       val messageBus = project.messageBus.connect()
       messageBus.subscribe(AnActionListener.TOPIC, object : AnActionListener {
         override fun beforeShortcutTriggered(shortcut: Shortcut, actions: List<AnAction?>, dataContext: DataContext) {
-          waitForSynchronizersCreation()
+          waitForStartedSynchronizersCreation()
         }
 
         override fun beforeEditorTyping(c: Char, dataContext: DataContext) {
-          waitForSynchronizersCreation()
+          waitForStartedSynchronizersCreation()
         }
       })
       messageBus.subscribe(CommandListener.TOPIC, object : CommandListener {
         override fun commandStarted(event: CommandEvent) {
-          waitForSynchronizersCreation()
+          waitForStartedSynchronizersCreation()
         }
 
         override fun undoTransparentActionStarted() {
-          waitForSynchronizersCreation()
+          waitForStartedSynchronizersCreation()
         }
       })
     }

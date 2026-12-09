@@ -197,7 +197,7 @@ public class XmlSyncTagCommunityTest extends XmlSyncTagTest {
   @Test
   public void testWordExpand() {
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.configureByText(XmlFileType.INSTANCE, "<di<caret>v></div>");
+      configureByText(XmlFileType.INSTANCE, "<di<caret>v></div>");
       myFixture.performEditorAction(IdeActions.ACTION_HIPPIE_COMPLETION);
       myFixture.checkResult("<divv></divv>");
     });
@@ -221,7 +221,7 @@ public class XmlSyncTagCommunityTest extends XmlSyncTagTest {
   @Test
   public void testMultipleEditors() {
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.configureByText(XmlFileType.INSTANCE, "<div<caret>></div>");
+      configureByText(XmlFileType.INSTANCE, "<div<caret>></div>");
       final Editor editor = EditorFactory.getInstance().createEditor(myFixture.getEditor().getDocument());
       EditorFactory.getInstance().releaseEditor(editor);
       type("v");
@@ -232,7 +232,7 @@ public class XmlSyncTagCommunityTest extends XmlSyncTagTest {
   @Test
   public void testDoNotFireDocumentChangeEventIfTagWasNotChanged() {
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.configureByText(XmlFileType.INSTANCE, "<di<caret>></di>");
+      configureByText(XmlFileType.INSTANCE, "<di<caret>></di>");
       type("v");
       Ref<Boolean> eventSent = Ref.create(false);
       myFixture.getEditor().getDocument().addDocumentListener(new DocumentListener() {
@@ -256,6 +256,7 @@ public class XmlSyncTagCommunityTest extends XmlSyncTagTest {
   public void testEmptyTagStartSync() {
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.configureByText("foo.html","<div>ab<<caret>>cd</>ef</div>");
+      waitForSynchronizersCreation();
       myFixture.type("div");
       myFixture.checkResult("<div>ab<div>cd</div>ef</div>");
     });
@@ -265,6 +266,7 @@ public class XmlSyncTagCommunityTest extends XmlSyncTagTest {
   public void testEmptyTagEndSync() {
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.configureByText("foo.html","<div>ab<>cd</<caret>>ef</div>");
+      waitForSynchronizersCreation();
       myFixture.type("div");
       myFixture.checkResult("<div>ab<div>cd</div>ef</div>");
     });
@@ -274,6 +276,7 @@ public class XmlSyncTagCommunityTest extends XmlSyncTagTest {
   public void testEmptyEndSync() {
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.configureByText("foo.html","<b>ab</<caret>>cd</b>");
+      waitForSynchronizersCreation();
       myFixture.type("br");
       myFixture.checkResult("<b>ab</br>cd</b>");
     });

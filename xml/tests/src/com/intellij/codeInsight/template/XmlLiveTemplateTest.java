@@ -2,6 +2,7 @@ package com.intellij.codeInsight.template;
 
 import com.intellij.application.options.CodeStyle;
 import com.intellij.application.options.emmet.EmmetOptions;
+import com.intellij.codeInsight.editorActions.XmlTagNameSynchronizer;
 import com.intellij.codeInsight.template.impl.ConstantNode;
 import com.intellij.codeInsight.template.impl.EmptyNode;
 import com.intellij.codeInsight.template.impl.TemplateImpl;
@@ -71,7 +72,10 @@ public class XmlLiveTemplateTest {
   public void test_insert_CDATA_by_CD_and_tab() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("a.xml", "<tag><caret></tag>");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.type("CD\t"));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      XmlTagNameSynchronizer.getInstance(myFixture.getProject()).waitForSynchronizersCreation();
+      myFixture.type("CD\t");
+    });
     myFixture.checkResult("""
                             <tag><![CDATA[
 

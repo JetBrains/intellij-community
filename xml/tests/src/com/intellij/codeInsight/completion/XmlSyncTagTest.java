@@ -15,6 +15,7 @@
  */
 package com.intellij.codeInsight.completion;
 
+import com.intellij.codeInsight.editorActions.XmlTagNameSynchronizer;
 import com.intellij.ide.highlighter.XmlFileType;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.Project;
@@ -46,10 +47,19 @@ public abstract class XmlSyncTagTest {
 
   protected void doTest(final FileType fileType, final String text, final String toType, final String result) {
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.configureByText(fileType, text);
+      configureByText(fileType, text);
       type(toType);
       myFixture.checkResult(result);
     });
+  }
+
+  protected void configureByText(FileType fileType, String text) {
+    myFixture.configureByText(fileType, text);
+    waitForSynchronizersCreation();
+  }
+
+  protected void waitForSynchronizersCreation() {
+    XmlTagNameSynchronizer.getInstance(myFixture.getProject()).waitForSynchronizersCreation();
   }
 
   protected void type(String toType) {
@@ -65,7 +75,7 @@ public abstract class XmlSyncTagTest {
                                   final String toType,
                                   final String result) {
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.configureByText(fileType, text);
+      configureByText(fileType, text);
       myFixture.completeBasic();
       if (toType != null) myFixture.type(toType);
       myFixture.checkResult(result);

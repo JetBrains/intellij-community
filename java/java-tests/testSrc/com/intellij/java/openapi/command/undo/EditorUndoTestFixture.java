@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.openapi.command.undo;
 
+import com.intellij.codeInsight.editorActions.XmlTagNameSynchronizer;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.editor.Editor;
@@ -82,6 +83,8 @@ public class EditorUndoTestFixture extends UndoTestFixture {
     catch (IOException e) {
       throw new RuntimeException(e);
     }
+
+    EdtTestUtil.runInEdtAndWait(() -> XmlTagNameSynchronizer.getInstance(getProject()).waitForSynchronizersCreation());
 
     EdtTestUtil.runInEdtAndWait(() -> getFirstEditor().getCaretModel().moveToOffset(0));
   }

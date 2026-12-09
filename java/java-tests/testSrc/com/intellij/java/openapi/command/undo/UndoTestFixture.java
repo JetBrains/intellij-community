@@ -3,6 +3,7 @@ package com.intellij.java.openapi.command.undo;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
+import com.intellij.codeInsight.editorActions.XmlTagNameSynchronizer;
 import com.intellij.history.integration.LocalHistoryImpl;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
@@ -249,8 +250,11 @@ public class UndoTestFixture extends HeavyJavaCodeInsightFixture {
    * Opens {@code file} in a text editor of the project, without focus.
    */
   public Editor getEditor(@NotNull VirtualFile file) {
-    return EdtTestUtil.runInEdtAndGet(
-      () -> FileEditorManager.getInstance(getProject()).openTextEditor(new OpenFileDescriptor(getProject(), file, 0), false));
+    return EdtTestUtil.runInEdtAndGet(() -> {
+      Editor editor = FileEditorManager.getInstance(getProject()).openTextEditor(new OpenFileDescriptor(getProject(), file, 0), false);
+      XmlTagNameSynchronizer.getInstance(getProject()).waitForSynchronizersCreation();
+      return editor;
+    });
   }
 
   /**

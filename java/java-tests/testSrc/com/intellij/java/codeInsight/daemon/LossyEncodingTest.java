@@ -7,6 +7,7 @@ import com.intellij.codeInsight.daemon.DaemonAnalyzerFixture;
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerEx;
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.codeInsight.editorActions.XmlTagNameSynchronizer;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.LossyEncodingInspection;
 import com.intellij.lang.properties.PropertiesFileType;
@@ -65,6 +66,7 @@ public class LossyEncodingTest {
       dispatchUntilVfsEventsAreProcessed(); // wait for reload requests to bubble up
     });
     assertEquals(ascii, myVFile.getCharset());
+    waitForXmlTagNameSynchronizers(fixture);
     int start = caretOffset(fixture);
     fixture.type((char)0x445);
     fixture.type((char)0x438);
@@ -91,6 +93,7 @@ public class LossyEncodingTest {
       EncodingProjectManager.getInstance(fixture.getProject()).setNative2AsciiForPropertiesFiles(null, true);
       dispatchUntilVfsEventsAreProcessed();  //reload files
     });
+    waitForXmlTagNameSynchronizers(fixture);
 
     fixture.type('\\');
     fixture.type('\\');
@@ -103,6 +106,7 @@ public class LossyEncodingTest {
   public void testTyping() {
     doTest("Simple.xml");
     DaemonAnalyzerFixture fixture = daemonFixture.get();
+    waitForXmlTagNameSynchronizers(fixture);
     fixture.type("US-ASCII");
 
     Collection<HighlightInfo> infos = fixture.doHighlighting();
@@ -116,9 +120,14 @@ public class LossyEncodingTest {
   public void testMultipleRanges() {
     DaemonAnalyzerFixture fixture = daemonFixture.get();
     fixture.configureByFile(BASE_PATH + "/" + "MultipleRanges.xml");
+    waitForXmlTagNameSynchronizers(fixture);
     fixture.type("US-ASCII");
 
     fixture.doDoTest(true, false);
+  }
+
+  private static void waitForXmlTagNameSynchronizers(DaemonAnalyzerFixture fixture) {
+    EdtTestUtil.runInEdtAndWait(() -> XmlTagNameSynchronizer.getInstance(fixture.getProject()).waitForSynchronizersCreation());
   }
 
   private void doTest(@NonNls String filePath) {
