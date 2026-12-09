@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+import com.intellij.codeWithMe.ClientId
+import com.intellij.codeWithMe.asContextElement
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.executors.DefaultRunExecutor
@@ -10,17 +12,23 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.psi.PsiFile
 import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal class ShRunConfigurationStarterImpl(private val project: Project) : ShRunConfigurationStarter {
+internal class ShRunConfigurationStarterImpl(
+  private val project: Project,
+  private val coroutineScope: CoroutineScope,
+) : ShRunConfigurationStarter {
 
   /**
    * Serializes configuration lookup, creation, and registration
@@ -36,6 +44,12 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     val settings = prepare(file) ?: return false
     run(settings)
     return true
+  }
+
+  override fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
+    coroutineScope.launch(ClientId.current.asContextElement()) {
+      prepareCommand(command, workingDirectory, name, shell)
+    }
   }
 
   /**
@@ -102,6 +116,64 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     configuration.interpreterPath = interpreterAndOptions.first
     configuration.interpreterOptions = interpreterAndOptions.second
   }
+
+  /**
+   * Finds or creates a command configuration for the given [command], [workingDirectory], and [shell].
+   *
+   * Newly created configurations are temporary and receive a unique name based on [name].
+   * Follows the same selection policy as [prepare].
+   *
+   * The first configuration of a project also creates the configuration template, which can call the environment of the project.
+   * So the lookup and the creation run in [Dispatchers.IO].
+   */
+  internal suspend fun prepareCommand(
+    command: String,
+    workingDirectory: String,
+    name: @NlsSafe String,
+    shell: String?,
+  ): RunnerAndConfigurationSettings =
+    registrationMutex.withLock {
+      val runManager = RunManager.getInstanceAsync(project)
+      val commandShell = shell.orEmpty()
+
+      val settings = withContext(Dispatchers.IO) {
+        findMarkdownConfiguration(runManager, command, workingDirectory, commandShell)
+        ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
+      }
+
+      registerAndSelectIfNeeded(settings)
+      settings
+    }
+
+  private fun findMarkdownConfiguration(
+    runManager: RunManager,
+    command: String,
+    workingDirectory: String,
+    shell: String,
+  ): RunnerAndConfigurationSettings? =
+    runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
+      val configuration = it.configuration as ShRunConfiguration
+      configuration.scriptText == command &&
+      !configuration.isExecuteScriptFile &&
+      configuration.scriptTextShell == shell &&
+      FileUtil.pathsEqual(configuration.scriptWorkingDirectory, workingDirectory)
+    }
+
+  private fun createMarkdownConfiguration(
+    runManager: RunManager,
+    name: @NlsSafe String,
+    command: String,
+    workingDirectory: String,
+    shell: String,
+  ): RunnerAndConfigurationSettings =
+    runManager.createConfiguration(name, ShConfigurationType.getInstance()).also {
+      val configuration = it.configuration as ShRunConfiguration
+      configuration.isExecuteScriptFile = false
+      configuration.scriptText = command
+      configuration.scriptTextShell = shell
+      configuration.scriptWorkingDirectory = workingDirectory
+      runManager.setUniqueNameIfNeeded(it)
+    }
 
   private suspend fun registerAndSelectIfNeeded(settings: RunnerAndConfigurationSettings) {
     withContext(Dispatchers.EDT) {

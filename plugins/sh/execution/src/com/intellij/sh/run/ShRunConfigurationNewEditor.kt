@@ -102,6 +102,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   private lateinit var runKindPlaceholder: Placeholder
   private val scriptPathField = createScriptPathField()
   private val scriptTextField = createScriptTextField()
+  private val scriptText = ShScriptTextField(scriptTextField)
   private val interpreterPathField = createInterpreterPathField()
   private val interpreterOptionsField = createCommandLineField()
   private val scriptOptionsField = createCommandLineField()
@@ -128,7 +129,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   override fun resetEditorFrom(configuration: ShRunConfiguration) {
     runKindComboBox.item = if (configuration.isExecuteScriptFile) RunKind.SCRIPT else RunKind.COMMAND
     scriptPathField.text = configuration.scriptPath.orEmpty()
-    scriptTextField.text = configuration.scriptText.orEmpty()
+    scriptText.text = configuration.scriptText.orEmpty()
     interpreterPathField.text = configuration.interpreterPath.orEmpty()
     interpreterOptionsField.text = configuration.interpreterOptions.orEmpty()
     scriptOptionsField.text = configuration.scriptOptions.orEmpty()
@@ -148,7 +149,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   override fun applyEditorTo(configuration: ShRunConfiguration) {
     configuration.isExecuteScriptFile = runKindComboBox.item == RunKind.SCRIPT
     configuration.scriptPath = scriptPathField.text
-    configuration.scriptText = scriptTextField.text
+    configuration.scriptText = scriptText.text
     configuration.interpreterPath = if (isOptionSelected(ShRunOption.INTERPRETER_PATH)) interpreterPathField.text else ""
     configuration.interpreterOptions = if (isOptionSelected(ShRunOption.INTERPRETER_OPTIONS)) interpreterOptionsField.text else ""
     configuration.scriptOptions = if (isOptionSelected(ShRunOption.SCRIPT_OPTIONS)) scriptOptionsField.text else ""

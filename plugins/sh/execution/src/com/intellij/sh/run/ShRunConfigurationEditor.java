@@ -6,6 +6,7 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
 import com.intellij.openapi.options.SettingsEditor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.sh.ShBundle;
 import com.intellij.ui.RawCommandLineEditor;
 import com.intellij.ui.TitledSeparator;
@@ -32,6 +33,7 @@ public class ShRunConfigurationEditor extends SettingsEditor<ShRunConfiguration>
   private final JPanel myScriptPathPanel;
   private final JPanel myScriptTextPanel;
   private final RawCommandLineEditor myScript;
+  private final ShScriptTextField myScriptText;
   private final TextFieldWithBrowseButton myScriptSelector;
   private final RawCommandLineEditor myScriptOptions;
   private final TextFieldWithBrowseButton myScriptFileWorkingDirectory;
@@ -219,6 +221,7 @@ public class ShRunConfigurationEditor extends SettingsEditor<ShRunConfiguration>
       .withTitle(ShBundle.message("sh.label.choose.interpreter"))
       .withEnvironmentRestricted(true));
 
+    myScriptText = new ShScriptTextField(myScript.getTextField());
     myScriptGroup = new ButtonGroup();
     myScriptGroup.add(myScriptTextRadioButton);
     myScriptGroup.add(myScriptFileRadioButton);
@@ -309,7 +312,7 @@ public class ShRunConfigurationEditor extends SettingsEditor<ShRunConfiguration>
     }
     selectMode();
     // Configure UI for script text execution
-    myScript.setText(configuration.getScriptText());
+    myScriptText.setText(StringUtil.notNullize(configuration.getScriptText()));
     myScriptWorkingDirectory.setText(configuration.getScriptWorkingDirectory());
     myExecuteScriptInTerminal.setSelected(configuration.isExecuteInTerminal());
     myScriptEnvComponent.setEnvData(configuration.getEnvData());
@@ -326,7 +329,7 @@ public class ShRunConfigurationEditor extends SettingsEditor<ShRunConfiguration>
 
   @Override
   protected void applyEditorTo(@NotNull ShRunConfiguration configuration) {
-    configuration.setScriptText(myScript.getText());
+    configuration.setScriptText(myScriptText.getText());
     // If we execute script by path, fill one components or other components if execute script text
     if (myScriptFileRadioButton.isSelected()) {
       configuration.setScriptWorkingDirectory(myScriptFileWorkingDirectory.getText());

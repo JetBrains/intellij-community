@@ -5,9 +5,12 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.io.FileUtil
@@ -28,6 +31,7 @@ import com.intellij.terminal.frontend.toolwindow.getTerminalTab
 import com.intellij.terminal.frontend.view.TerminalView
 import com.intellij.ui.content.Content
 import com.intellij.util.concurrency.annotations.RequiresEdt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -36,6 +40,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
@@ -46,10 +51,15 @@ import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.util.getNow
 import org.jetbrains.plugins.terminal.util.terminalProjectScope
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandBlock
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandExecutionListener
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandStartedEvent
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalShellIntegration
 import org.jetbrains.plugins.terminal.view.shellIntegration.getTypedCommandText
 import java.awt.Component
+import java.util.function.Consumer
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -67,15 +77,84 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     @NlsContexts.TabTitle title: String,
     workingDirectory: String,
     runInNewTerminal: Runnable,
+    onRunInExistingTerminal: Consumer<String?>,
     shell: String?,
   ): Boolean {
     val toolWindow = getMarkdownToolWindow(project) ?: return false
     val selectedContent = toolWindow.contentManager.selectedContent
     if (selectedContent == null || !isReusableIn(selectedContent, workingDirectory) ||
-        !runInTerminalContent(project, toolWindow, selectedContent, command, title, shell)) {
+        !runInTerminalContent(project, toolWindow, selectedContent, command, title, shell, onRunInExistingTerminal)) {
       runInNewTerminal.run()
     }
     return true
+  }
+
+  /**
+   * Gives [report] the working directory of [command] when the shell of [view] starts it.
+   * An earlier command, such as `cd build`, can change the directory after the send, so the block of the started command gives it.
+   * The directory is a nio path in the environment of the shell, so a run configuration finds the same environment.
+   * A tab without shell integration, or a command that does not start in [COMMAND_START_TIMEOUT], reports `null`.
+   * When [view] has shell integration, the listener starts before the send.
+   * Otherwise the listener starts when the shell integration completes, after the send.
+   * The terminal handles its events at the modality `any()`, and the coroutine runs at the same modality.
+   * So the listener starts before the next event of the terminal, also when a modal dialog is open.
+   * [report] runs at the default modality, because it can create a run configuration.
+   */
+  @RequiresEdt(generateAssertion = false)
+  private fun reportWorkingDirectoryOfCommand(view: TerminalView, command: String, report: Consumer<String?>) {
+    val listening = Disposer.newDisposable("Shell.Markdown.Command.Start")
+    val started = CompletableDeferred<TerminalCommandBlock>()
+    fun listen(shellIntegration: TerminalShellIntegration) {
+      shellIntegration.addCommandExecutionListener(listening, object : TerminalCommandExecutionListener {
+        override fun commandStarted(event: TerminalCommandStartedEvent) {
+          if (isSameCommand(event.commandBlock.executedCommand, command)) {
+            started.complete(event.commandBlock)
+          }
+        }
+      })
+    }
+    val shellIntegration = view.shellIntegrationDeferred.getNow()
+    shellIntegration?.let(::listen)
+    // ATOMIC: the body starts also in a cancelled scope, so the listener is always disposed
+    view.coroutineScope.launch(Dispatchers.EDT + ModalityState.any().asContextElement(), start = CoroutineStart.ATOMIC) {
+      val directory = try {
+        withTimeoutOrNull(COMMAND_START_TIMEOUT) {
+          if (shellIntegration == null) {
+            listen(view.shellIntegrationDeferred.await())
+          }
+
+          val block = started.await()
+          val eelDescriptor = view.sessionDeferred.await().eelDescriptor
+          block.workingDirectory?.let { toNioPathOrNull(it, eelDescriptor) }
+        }
+      }
+      finally {
+        Disposer.dispose(listening)
+      }
+
+      // Redispatch with NON_MODAL modality before reporting the result.
+      withContext(ModalityState.nonModal().asContextElement()) {
+        yield()
+        report.accept(directory)
+      }
+    }
+  }
+
+  private fun isSameCommand(executedCommand: String?, command: String): Boolean =
+    executedCommand != null && normalizeCommand(executedCommand) == normalizeCommand(command)
+
+  private fun normalizeCommand(command: String): String = command.replace("\r\n", "\n").trim()
+
+  private fun toNioPathOrNull(directory: String, eelDescriptor: EelDescriptor): String? {
+    return try {
+      EelPath.parse(directory, eelDescriptor).asNioPath().toString()
+    }
+    catch (e: EelPathException) {
+      null
+    }
+    catch (e: IllegalArgumentException) {
+      null
+    }
   }
 
   private fun isReusableIn(content: Content, workingDirectory: String): Boolean {
@@ -149,6 +228,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     x: Int,
     y: Int,
     runInNewTerminal: Runnable,
+    onRunInExistingTerminal: Consumer<String?>,
     shell: String?,
   ): Boolean {
     val toolWindow = getMarkdownToolWindow(project) ?: return false
@@ -162,7 +242,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     }
     terminalContents.forEach { content ->
       actions.add(DumbAwareAction.create(content.displayName) {
-        runInTerminalContent(project, toolWindow, content, command, title, shell)
+        runInTerminalContent(project, toolWindow, content, command, title, shell, onRunInExistingTerminal)
       })
     }
     ActionManager.getInstance()
@@ -322,8 +402,18 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     command: String,
     @NlsContexts.TabTitle title: String,
     shell: String?,
+    onRunInExistingTerminal: Consumer<String?>,
   ): Boolean {
-    if (!isMarkdownTerminal(project, toolWindow, content, shell) || !sendCommand(content, command, title)) return false
+    if (!isMarkdownTerminal(project, toolWindow, content, shell)) return false
+    val view = content.getTerminalTab()?.view
+    if (view != null) {
+      reportWorkingDirectoryOfCommand(view, command, onRunInExistingTerminal)
+    }
+    if (!sendCommand(content, command, title)) return false
+    if (view == null) {
+      // A Classic Terminal tab, such as an SSH Session, has no known directory.
+      onRunInExistingTerminal.accept(null)
+    }
 
     toolWindow.activate(null)
     content.manager?.setSelectedContent(content)
@@ -371,6 +461,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
 
   companion object {
     private val LOG = logger<ShFrontendTerminalRunner>()
+    private val COMMAND_START_TIMEOUT = 5.minutes
     private val COMMAND_SEND_MUTEX: Key<Mutex> = Key.create("Shell.Command.Send.Mutex")
     internal val MARKDOWN_SOURCE_FILE_URL: Key<String> = Key.create("Shell.Markdown.Source.File.Url")
     private val MARKDOWN_WORKING_DIRECTORY: Key<String> = Key.create("Shell.Markdown.Working.Directory")
