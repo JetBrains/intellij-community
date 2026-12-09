@@ -210,6 +210,7 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
         registerFactory(IsEnumEntryFixFactory.factory)
         registerFactory(NoReturnInFunctionWithBlockBodyFixFactory.addReturnToLastExpression)
         registerFactory(InlineClassDeprecatedFixFactory.replaceWithValue)
+        registerFactory(InlineClassDeprecatedFixFactory.replaceWithValueError)
         registerFactory(MisplacedTypeParameterConstraintsFixFactory.moveConstraintToWhereClause)
         registerFactory(RemoveFunctionBodyFixFactory.removeFunctionBody)
         registerFactory(RemoveFunctionBodyFixFactory.removeExpectedFunctionBody)

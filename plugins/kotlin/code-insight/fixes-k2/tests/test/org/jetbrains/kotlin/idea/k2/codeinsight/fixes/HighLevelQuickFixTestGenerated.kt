@@ -12095,6 +12095,42 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("inlineValue.kt")
+            fun testInlineValue() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValue.kt")
+            }
+
+            @Test
+            @TestMetadata("inlineValueError.kt")
+            fun testInlineValueError() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValueError.kt")
+            }
+
+            @Test
+            @TestMetadata("inlineValueFixAll.kt")
+            fun testInlineValueFixAll() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValueFixAll.kt")
+            }
+
+            @Test
+            @TestMetadata("inlineValueKeptModifiers.kt")
+            fun testInlineValueKeptModifiers() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValueKeptModifiers.kt")
+            }
+
+            @Test
+            @TestMetadata("inlineValueNotAvailableBefore25.kt")
+            fun testInlineValueNotAvailableBefore25() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValueNotAvailableBefore25.kt")
+            }
+
+            @Test
+            @TestMetadata("inlineValueRemovesJvmInline.kt")
+            fun testInlineValueRemovesJvmInline() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValueRemovesJvmInline.kt")
+            }
+
+            @Test
             @TestMetadata("publicInlineClass.kt")
             fun testPublicInlineClass() {
                 runTest("../../../idea/tests/testData/quickfix/inlineClass/publicInlineClass.kt")

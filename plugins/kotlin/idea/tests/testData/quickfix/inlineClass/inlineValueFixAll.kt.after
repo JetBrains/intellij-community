@@ -1,0 +1,7 @@
+// "Apply all 'Replace modifier' fixes in file" "true"
+// LANGUAGE_VERSION: 2.5
+inline value class Foo(val x: Int)
+
+inline value class Bar(val text: String)
+
+// FUS_QUICKFIX_NAME: com.intellij.codeInsight.daemon.impl.actions.FixAllHighlightingProblems
