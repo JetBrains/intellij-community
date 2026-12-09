@@ -100,6 +100,9 @@ private val objectMapper: ObjectMapper by lazy {
     .build()
 }
 
+internal fun parseMarketplaceBundleSearch(input: InputStream): List<BundleSearchResult> =
+  objectMapper.readValue(input, object : TypeReference<List<BundleSearchResult>>() {})
+
 internal data class ParsedRepositoryContent(
   val plugins: List<PluginUiModel>,
   val bundleRecords: List<PluginBundleRepositoryRecord>,
@@ -804,6 +807,21 @@ class MarketplaceRequests(private val coroutineScope: CoroutineScope) : PluginIn
 
         null
       }
+  }
+
+  @RequiresBackgroundThread
+  @RequiresReadLockAbsence
+  @Throws(IOException::class)
+  internal fun searchBundles(
+    search: String = "",
+    offset: Int = 0,
+    count: Int = 20,
+  ): List<BundleSearchResult> {
+    return HttpRequests.request(MarketplaceUrls.getSearchBundlesUrl(search, offset, count))
+      .productNameAsUserAgent()
+      .setHeadersViaTuner()
+      .accept(HttpRequests.JSON_CONTENT_TYPE)
+      .connect { parseMarketplaceBundleSearch(it.inputStream) }
   }
 
   private fun getPluginNameForUi(pluginNode: PluginUiModel): String {

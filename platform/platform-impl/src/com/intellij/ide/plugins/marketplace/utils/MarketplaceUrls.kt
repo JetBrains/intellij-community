@@ -71,6 +71,22 @@ object MarketplaceUrls {
     ).addParameters(params)
   }
 
+  @OptIn(LowLevelLocalMachineAccess::class)
+  internal fun getSearchBundlesUrl(search: String, offset: Int, count: Int): Url {
+    val host = System.getProperty("idea.marketplace.bundles.host")?.trimEnd('/') ?: getPluginManagerUrl()
+    val parameters = mutableMapOf(
+      "build" to ApplicationInfoImpl.getShadowInstanceImpl().pluginCompatibleBuild,
+      "os" to buildOsParameter(),
+      "arch" to CpuArch.CURRENT.name,
+      "offset" to offset.toString(),
+      "max" to count.toString(),
+    )
+    if (search.isNotEmpty()) {
+      parameters["search"] = search
+    }
+    return Urls.newFromEncoded("$host/api/search/bundles").addParameters(parameters)
+  }
+
   fun getPluginReviewsUrl(pluginId: PluginId, page: Int): Url {
     val pageValue = if (page == 1) "" else "?page=$page"
     return Urls.newFromEncoded("${getPluginManagerUrl()}/api/products/intellij/plugins/${pluginId.urlEncode()}/comments$pageValue")
