@@ -1,1 +1,1 @@
-<selection>This is markdown sample: `` code `monospace` ``;<caret></selection>
+Example: <selection>This is markdown sample: `` code `monospace` ``;<caret></selection>

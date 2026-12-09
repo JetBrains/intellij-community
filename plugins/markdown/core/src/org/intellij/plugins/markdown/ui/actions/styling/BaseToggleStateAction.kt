@@ -182,7 +182,7 @@ abstract class BaseToggleStateAction: ToggleAction(), DumbAware {
     }
   }
 
-  private fun addEmphasisToSelection(
+  protected open fun addEmphasisToSelection(
     document: Document,
     caret: Caret,
     selectionRange: TextRange = TextRange(caret.selectionStart, caret.selectionEnd),
