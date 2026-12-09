@@ -94,8 +94,9 @@ because the compiler makes no check here.
 
 ## Important Notes
 
-When you need to fix missing dependencies:
+When you add, remove, or fix a module dependency:
 1. Edit the `.iml`.
 2. Run `bun build/jps-module.mjs register <path-to-iml> --fix-iml-eof` for every changed module file.
 3. Run `./build/jpsModelToBazel.cmd` so generated `BUILD.bazel` files match the `.iml` source of truth.
-4. Verify compilation or tests for the affected module.
+4. Run `./bazel.cmd run //platform/buildScripts:plugin-model-tool`, or the run configuration `Generate Product Layouts`. It writes the generated `<dependencies>` region of the module descriptors from the `.iml` files. Read each change that it makes.
+5. Verify compilation or tests for the affected module. For a content module, also run `./community/tools/bt.cmd //build/tests/smoke:all-products-packaging_test`. That test fails when the generated region is out of date.

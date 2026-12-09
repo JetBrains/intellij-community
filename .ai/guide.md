@@ -40,6 +40,7 @@ The `branch-deck` skill is optional. The skill list of the agent names it, or `~
 - **Bazel compilation without tests:** run `./bazel.cmd build <target>` for the affected modules. Skip this when you changed only `.js`, `.mjs`, `.md`, `.txt`, or `.json` files.
 - After you change a `BUILD*`, `MODULE.bazel`, `WORKSPACE*` or `*.bzl` file, run `./bazel.cmd run //:format.check`. If it reports a diff, run `./bazel.cmd run //:format`, inspect the changes, and run the check again.
 <!-- IF_EDITION:ULTIMATE -->- After you change an `*.iml`, a `BUILD.bazel`, or a `.idea/` file, run `./build/jpsModelToBazel.cmd`.
+- After you change the dependencies in an `*.iml`, run `./bazel.cmd run //platform/buildScripts:plugin-model-tool`. It writes the generated `<dependencies>` region of each module descriptor. Read each change that it makes.
 - After you change the version of a repository library, follow [Library Versions](../../.ai/library-versions.md).<!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->- After you change an `*.iml`, a `BUILD.bazel`, or a `.idea/` file, run `./build/jpsModelToBazelCommunityOnly.cmd`.<!-- /IF_EDITION:COMMUNITY -->
 
 ### Before a Commit
