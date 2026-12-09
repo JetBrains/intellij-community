@@ -27,7 +27,7 @@ import org.jetbrains.annotations.VisibleForTesting
  */
 @ApiStatus.Internal
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-suspend fun PythonPackageManager.installedDependencyGraph(declared: List<PyRequirement> = emptyList()): List<PackageTreeNode> {
+suspend fun PythonPackageManager.installedDependencyGraph(declared: List<PyRequirement>): List<PackageTreeNode> {
   val installed = listInstalledPackages()
   val provider = treeProvider ?: return metadataDependencyGraph(installed, awaitInstalledPackagesMetadata(), declared)
   // `<manager> show --tree` prints version *constraints* for transitive nodes (e.g. `urllib3 >=1.21.1,<1.24`)
@@ -37,6 +37,15 @@ suspend fun PythonPackageManager.installedDependencyGraph(declared: List<PyRequi
   return installedRoots(provider.getDependencyTrees().getOrNull().orEmpty(), installedVersions)
     .map { it.withResolvedVersions(installedVersions, copies) }
 }
+
+/**
+ * [installedDependencyGraph] with no requested extras.
+ *
+ * Released Package Checker builds call this JVM method. Do not replace it with a default argument.
+ */
+@ApiStatus.Internal
+@RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
+suspend fun PythonPackageManager.installedDependencyGraph(): List<PackageTreeNode> = installedDependencyGraph(emptyList())
 
 /** `poetry show --tree` can print two locked versions of one package as roots. This keeps the root of the installed version. */
 private fun installedRoots(roots: List<PackageTreeNode>, installedVersions: Map<String, String>): List<PackageTreeNode> {
