@@ -72,15 +72,18 @@ object EelSystemFolderUtils {
 
   /**
    * Creates an [EelPathUtils.TransferTarget] that stages transferred content under
-   * `<systemFolder>/[relativeDirectory]/<source.fileName>` on [descriptor], or returns the original local source path
-   * when [descriptor] is [LocalEelDescriptor].
+   * `<systemFolder>/[relativeDirectory]/<source.fileName>` on [descriptor].
+   * When [descriptor] is [LocalEelDescriptor], the resolver returns the source path, so no transfer happens.
+   *
+   * The staged copy is re-synchronized on every call. Pass `resyncOnEachCall = false` for content that never changes,
+   * to reuse the copy staged by an earlier call and to skip the per-call content walk.
    */
   @JvmStatic
   @JvmOverloads
   fun createTransferTarget(
     descriptor: EelDescriptor,
     relativeDirectory: Path,
-    resyncOnEachCall: Boolean = false,
+    resyncOnEachCall: Boolean = EelPathUtils.TransferTarget.DEFAULT_RESYNC_ON_EACH_CALL,
   ): EelPathUtils.TransferTarget {
     require(!relativeDirectory.isAbsolute) { "relativeDirectory must be relative: $relativeDirectory" }
     return EelPathUtils.TransferTarget.Explicit(descriptor, resyncOnEachCall) { source: Path ->

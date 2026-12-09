@@ -32,6 +32,9 @@ object EelServerDeploymentUtils {
    * Call this method directly from the plugin that owns [pathToCopy] to identify that plugin.
    * If the plugin cannot be identified, uses a cached temporary destination via [EelPathUtils.transferLocalContentToRemote].
    *
+   * The staged copy of an identified plugin is reused within the session, because the copy of one plugin version does
+   * not change. An unidentified plugin gets a temporary copy that is re-synchronized on every call.
+   *
    * [pathToCopy] must point to a local file or directory.
    */
   @Deprecated(
@@ -61,7 +64,7 @@ object EelServerDeploymentUtils {
         sanitizeFileName(plugin.pluginId.idString),
         sanitizeFileName(pluginVersion),
       )
-      EelSystemFolderUtils.createTransferTarget(target, relativeDirectory)
+      EelSystemFolderUtils.createTransferTarget(target, relativeDirectory, resyncOnEachCall = false)
     }
 
     return EelPathUtils.transferLocalContentToRemote(
