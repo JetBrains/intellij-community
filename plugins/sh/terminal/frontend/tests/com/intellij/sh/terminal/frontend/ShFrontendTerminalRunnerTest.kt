@@ -4,7 +4,12 @@
 package com.intellij.sh.terminal.frontend
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
+import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.impl.processApplicationQueue
+import com.intellij.openapi.application.impl.withModality
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
@@ -30,12 +35,19 @@ import com.intellij.ui.content.ContentManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.view.TerminalSendTextBuilder
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandBlock
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandExecutionListener
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandStartedEvent
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalShellIntegration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -54,7 +66,7 @@ internal class ShFrontendTerminalRunnerTest {
   @Test
   @OptIn(EelDelicateApi::class)
   fun `workspace Markdown rejects a terminal from another target`(): Unit = timeoutRunBlocking {
-    val context = Context(this)
+    val context = Context()
     withContext(Dispatchers.UI) {
       context.runner.createNewTerminal(context.member, "first", "/member", "Example", "file:///README.md")
       val created = context.ownerTabs.tabCreated.await()
@@ -73,18 +85,19 @@ internal class ShFrontendTerminalRunnerTest {
 
   @Test
   fun `workspace Markdown reuses a terminal without a known directory`(): Unit = timeoutRunBlocking {
-    val context = Context(this)
+    val context = Context()
     withContext(Dispatchers.UI) {
       context.runner.createNewTerminal(context.member, "first", "/member", "Example", "file:///README.md")
       val created = context.ownerTabs.tabCreated.await()
       assertSame(created.tab.content, context.toolWindow.contentManager.contents.single())
       assertFalse(context.runner.hasTerminalStartedFrom(context.owner, "file:///README.md"))
       var requestedNewTerminal = false
-      context.runner.run(context.owner, "owner", "Owner", "/owner", { requestedNewTerminal = true })
+      context.runner.run(context.owner, "owner", "Owner", "/owner", { requestedNewTerminal = true },
+                         { error("The owner has no terminal to reuse") })
       assertTrue(requestedNewTerminal)
       fun runCommand(command: String) {
         assertTrue(context.runner.hasTerminalStartedFrom(context.member, "file:///README.md"))
-        assertTrue(context.runner.run(context.member, command, "Example", "/member", { error("The member terminal must be reused") }))
+        assertTrue(context.runner.run(context.member, command, "Example", "/member", { error("The member terminal must be reused") }, {}))
       }
 
       runCommand("before-session")
@@ -97,26 +110,101 @@ internal class ShFrontendTerminalRunnerTest {
 
   @Test
   fun `Markdown does not reuse a terminal opened for another directory`(): Unit = timeoutRunBlocking {
-    val context = Context(this)
+    val context = Context()
     withContext(Dispatchers.UI) {
       context.runner.createNewTerminal(context.owner, "first", "/foo", "Foo", "file:///foo/a.md")
       val created = context.ownerTabs.tabCreated.await()
 
       var requestedNewTerminal = false
-      assertTrue(context.runner.run(context.owner, "second", "Bar", "/bar", { requestedNewTerminal = true }))
+      assertTrue(context.runner.run(context.owner, "second", "Bar", "/bar", { requestedNewTerminal = true },
+                                    { error("The terminal of another directory must not be reused") }))
       assertTrue(requestedNewTerminal)
-      assertTrue(context.runner.run(context.owner, "third", "Foo", "/foo", { error("The terminal of the directory must be reused") }))
+      assertTrue(context.runner.run(context.owner, "third", "Foo", "/foo", { error("The terminal of the directory must be reused") }, {}))
 
       assertEquals(listOf("first", "third"), created.commands)
     }
   }
 
-  private inner class Context(scope: CoroutineScope) {
+  @Test
+  fun `a reused terminal reports the directory where the shell starts the command`(): Unit = timeoutRunBlocking {
+    assertEquals(Path.of("/foo/build").toString(), reportedDirectory("/foo/build"))
+  }
+
+  @Test
+  fun `a reused terminal reports no directory for a command block without a directory`(): Unit = timeoutRunBlocking {
+    assertNull(reportedDirectory(blockDirectory = null))
+  }
+
+  /**
+   * The shell integration starts and the shell starts the command while a modal dialog is open.
+   * The terminal handles its events at the modality `any()`, so a modal dialog does not hold them back.
+   * The listener of the runner must run at the same modality. Otherwise it is added after the command start event.
+   */
+  @Test
+  fun `a command that starts while a modal dialog is open is reported after the shell integration starts`() {
+    val context = Context()
+    val reported = CompletableDeferred<String?>()
+    val created = timeoutRunBlocking {
+      withContext(Dispatchers.UI) {
+        context.runner.createNewTerminal(context.owner, "first", "/foo", "Foo", "file:///foo/a.md")
+        val created = context.ownerTabs.tabCreated.await()
+        created.startSession(LocalEelDescriptor)
+        assertTrue(context.runner.run(context.owner, "second", "Foo", "/foo", { error("The terminal of the directory must be reused") },
+                                      { reported.complete(it) }))
+        created
+      }
+    }
+
+    ApplicationManager.getApplication().withModality {
+      timeoutRunBlocking {
+        deliverLikeTerminal { created.startShellIntegration() }
+        deliverLikeTerminal { created.startCommand("second", "/foo/build") }
+        processApplicationQueue()
+        // The report can create a run configuration, so it waits for the end of the dialog.
+        assertFalse(reported.isCompleted)
+      }
+    }
+
+    assertEquals(Path.of("/foo/build").toString(), timeoutRunBlocking { reported.await() })
+    assertEquals(listOf("first", "second"), created.commands)
+  }
+
+  /**
+   * Handles each list of the events of the terminal in its own task, one after another, as `TerminalSessionController.handleEvents` does:
+   * a list is handled when the task of the previous list is over, at the modality `any()` of the terminal events.
+   */
+  private suspend fun deliverLikeTerminal(events: () -> Unit) {
+    withContext(Dispatchers.UI + ModalityState.any().asContextElement()) { events() }
+  }
+
+  /**
+   * Runs a second command in the terminal of the first one, and returns the directory that the runner reports for the second one.
+   * The shell starts another command first, in another directory, so the runner must wait for its own command.
+   */
+  private suspend fun reportedDirectory(blockDirectory: String?): String? {
+    val context = Context()
+    return withContext(Dispatchers.UI) {
+      context.runner.createNewTerminal(context.owner, "first", "/foo", "Foo", "file:///foo/a.md")
+      val created = context.ownerTabs.tabCreated.await()
+      created.startSession(LocalEelDescriptor)
+      created.startShellIntegration()
+      val reported = CompletableDeferred<String?>()
+      assertTrue(context.runner.run(context.owner, "second", "Foo", "/foo", { error("The terminal of the directory must be reused") },
+                                    { reported.complete(it) }))
+      created.startCommand("cd build", "/foo")
+      assertFalse(reported.isCompleted)
+      created.startCommand("second", blockDirectory)
+      reported.await()
+    }
+  }
+
+  private inner class Context {
+    private val viewScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val owner = ownerFixture.get()
     val member = memberFixture.get()
     private val ownerWindows = ToolWindowHeadlessManagerImpl(owner)
     val toolWindow = ownerWindows.doRegisterToolWindow("Terminal")
-    val ownerTabs = TestTabsManager(toolWindow, scope)
+    val ownerTabs = TestTabsManager(toolWindow, viewScope)
     val runner = ShFrontendTerminalRunner()
 
     init {
@@ -126,6 +214,7 @@ internal class ShFrontendTerminalRunnerTest {
       val windowManager = WindowManagerEx.getInstanceEx()
       windowManager.addFrameGuest(owner, member)
       Disposer.register(disposable) { windowManager.removeFrameGuest(member) }
+      Disposer.register(disposable) { viewScope.cancel() }
     }
   }
 
@@ -164,7 +253,41 @@ internal class ShFrontendTerminalRunnerTest {
 
   private class CreatedTab(options: Map<String, Any?>, scope: CoroutineScope) {
     val commands = mutableListOf<String>()
+    val workingDirectory = MutableStateFlow<Path?>(null)
     private val session = CompletableDeferred<TerminalSession>()
+    private val shellIntegration = CompletableDeferred<TerminalShellIntegration>()
+    private val commandListeners = mutableListOf<TerminalCommandExecutionListener>()
+
+    fun startShellIntegration() {
+      shellIntegration.complete(proxy { name, args ->
+        when (name) {
+          "addCommandExecutionListener" -> {
+            val listener = args[1] as TerminalCommandExecutionListener
+            commandListeners.add(listener)
+            Disposer.register(args[0] as Disposable) { commandListeners.remove(listener) }
+          }
+          else -> error(name)
+        }
+      })
+    }
+
+    /** The shell starts [command] in [directory], and the shell integration reports it. */
+    fun startCommand(command: String, directory: String?) {
+      val block = proxy<TerminalCommandBlock> { name, _ ->
+        when (name) {
+          "getExecutedCommand" -> command
+          "getWorkingDirectory" -> directory
+          else -> error(name)
+        }
+      }
+      val event = proxy<TerminalCommandStartedEvent> { name, _ ->
+        when (name) {
+          "getCommandBlock" -> block
+          else -> error(name)
+        }
+      }
+      commandListeners.toList().forEach { it.commandStarted(event) }
+    }
 
     fun startSession(descriptor: EelDescriptor) {
       session.complete(proxy { name, _ ->
@@ -187,8 +310,9 @@ internal class ShFrontendTerminalRunnerTest {
       when (name) {
         "getCoroutineScope" -> scope
         "getTitle" -> title
-        "getWorkingDirectoryFlow" -> MutableStateFlow<Path?>(null)
+        "getWorkingDirectoryFlow" -> workingDirectory
         "getSessionDeferred" -> session
+        "getShellIntegrationDeferred" -> shellIntegration
         "createSendTextBuilder" -> sender
         else -> error(name)
       }

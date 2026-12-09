@@ -150,6 +150,7 @@ jvm_library(
         "//platform/platform-api:ide",
         "//platform/productMode",
         "//libraries/assertj-core",
+        "//platform/util/jdom",
     ],
 )
 ### auto-generated section `build intellij.sh.tests` end
