@@ -203,7 +203,7 @@ class ModPlanJavaRenameTest {
     val question = askedQuestions(request).first()
     rename(runMethod("Sub"), "execute", ModPlanOptionValues.EMPTY.with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false))
 
-    assertEquals(listOf<ModPlanOption<*>>(ModPlanJavaRenameOptions.RENAME_BASE_METHOD), (question as ModPlanQuestion.Custom).options())
+    assertEquals(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, (question as ModPlanQuestion.Chooser<*>).option())
     assertThat(methodsOf("Worker", "run")).hasSize(1)
     assertThat(methodsOf("Sub", "execute")).hasSize(1)
   }
@@ -218,7 +218,7 @@ class ModPlanJavaRenameTest {
     val questions = askedQuestions(request)
     rename(runMethod("Worker"), "execute", ModPlanOptionValues.EMPTY.with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false))
 
-    assertEquals(listOf<ModPlanOption<*>>(ModPlanJavaRenameOptions.RENAME_BASE_METHOD), (questions.first() as ModPlanQuestion.Custom).options())
+    assertEquals(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, (questions.first() as ModPlanQuestion.Chooser<*>).option())
     assertThat(methodsOf("Runner", "run")).hasSize(1)
     assertThat(methodsOf("Worker", "execute")).hasSize(1)
   }
@@ -553,7 +553,7 @@ class ModPlanJavaRenameTest {
     val ready = inBackground { ModPlanRenameRefactoring.getInstance().plan(request) } as ModPlan.AcceptedPlan
     assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertThat(questions.filterIsInstance<ModPlanQuestion.Custom>().flatMap { it.options() }).doesNotContain(ModPlanJavaRenameOptions.RENAME_BASE_METHOD)
+    assertThat(questions.filterIsInstance<ModPlanQuestion.Chooser<*>>().map { it.option() }).doesNotContain(ModPlanJavaRenameOptions.RENAME_BASE_METHOD)
     assertThat(methodsOf("Worker", "run")).hasSize(1)
     assertThat(methodsOf("Sub", "execute")).hasSize(1)
   }
@@ -750,7 +750,7 @@ class ModPlanJavaRenameTest {
     val renamerId = ModPlanRenameTestSupport.renamerIdOf(TestFieldRenamerFactory::class.java)
     val getterKey = runReadActionBlocking { ModPlanRenameOptions.formatRelatedRename(renamerId, getter, "getSome") }!!.substringBefore('\t')
     val question = asked.filterIsInstance<ModPlanQuestion.Custom>().single()
-    assertEquals(listOf(getterKey), question.fallback()!!.valueRows().map { it.key() })
+    assertEquals(listOf(getterKey), (question.fallback() as ModPlanQuestion.Form).valueRows().map { it.key() })
   }
 
   @Test

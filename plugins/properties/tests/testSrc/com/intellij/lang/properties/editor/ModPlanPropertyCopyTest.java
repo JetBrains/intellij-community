@@ -135,7 +135,7 @@ public class ModPlanPropertyCopyTest {
         .with(ModPlanPropertyCopyRefactoring.TARGET_BUNDLE, targetDefaultFile.getVirtualFile().getUrl());
     }));
 
-    ModPlanQuestion.Form form = ((ModPlanQuestion.Custom)assertThat(questions).singleElement().actual()).fallback();
+    ModPlanQuestion.Form form = (ModPlanQuestion.Form)((ModPlanQuestion.Custom)assertThat(questions).singleElement().actual()).fallback();
     assertNotNull(form);
     ModPlanOptionValues startValues = inBackground(() -> form.storage().load(ModPlanOptionValues.EMPTY));
     assertEquals("key", startValues.get(ModPlanCopyOptions.NEW_NAME));

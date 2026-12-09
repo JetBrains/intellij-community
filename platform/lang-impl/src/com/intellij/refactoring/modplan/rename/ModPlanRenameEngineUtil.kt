@@ -9,6 +9,8 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.psi.PsiBinaryFile
 import com.intellij.psi.PsiDocumentManager
@@ -323,10 +325,11 @@ internal fun addRelatedRenames(
   val questionsToAsk = renamers.filter { it.renamer.hasAnythingToRename() }.mapIndexed { index, renamerOfFactory ->
     val renamer = renamerOfFactory.renamer
     val keys = createKeysOfElements(renamerOfFactory.factoryId, renamer)
+    val fileLabels = findFileLabels(renamer.elements)
     val suggestedRenames = renamer.elements.mapNotNull { element ->
       val key = keys[element] ?: return@mapNotNull null
       val newName = renamer.getNewName(element) ?: return@mapNotNull null
-      SuggestedRename(key, element.name.orEmpty(), newName, locationOf(element))
+      SuggestedRename(key, labelOf(element), newName, element.containingFile?.virtualFile?.let(fileLabels::get))
     }
     RelatedRenamesQuestion(renamerOfFactory.factoryId, renamer.dialogDescription, suggestedRenames, renamer.isSelectedByDefault) { currentValues ->
       createRenamers(ModPlanChain.withOptionValues(request, currentValues), renamedSubjects, searches)
@@ -535,9 +538,10 @@ private fun applyChoiceOfRelatedRenamesToRenamer(renamerOfFactory: RenamerOfFact
  * A rename that a renamer suggests, for the fallback form of [RelatedRenamesQuestion].
  *
  * @property key the key of the element in [ModPlanRenameOptions.RELATED_RENAMES]
- * @property location the location of the element, see [locationOf]
+ * @property label the old name of the element and its line, see [labelOf]
+ * @property file the label of the file of the element, see [findFileLabels]; null for an element without a file
  */
-private class SuggestedRename(val key: String, val oldName: String, val newName: String, val location: @Nls String?)
+private class SuggestedRename(val key: String, val label: @Nls String, val newName: String, val file: @Nls String?)
 
 /**
  * @return the keys of the elements of [renamer] by the elements, see [ModPlanRenameOptions.formatKeyOf]. An element whose key another element of
@@ -556,13 +560,33 @@ private fun createKeysOfElements(factoryId: String, renamer: AutomaticRenamer): 
   return keys.filter { it.second !in repeatedKeys }.toMap()
 }
 
-/** @return the name of the file of [element] and the 1-based number of its line, or only the file name if the file has no document */
+/** @return the name of [element] and the 1-based number of its line, such as `foo (line 12)`; only the name if its file has no document */
 @RequiresReadLock
-private fun locationOf(element: PsiElement): @Nls String? {
-  val file = element.containingFile ?: return null
-  val document = PsiDocumentManager.getInstance(file.project).getDocument(file) ?: return file.name
+private fun labelOf(element: PsiNamedElement): @Nls String {
+  @Suppress("HardCodedStringLiteral") val name = element.name.orEmpty()
+  val file = element.containingFile ?: return name
+  val document = PsiDocumentManager.getInstance(file.project).getDocument(file) ?: return name
   val lineNumber = (document.getLineNumber(element.textOffset) + 1).toString()
-  return RefactoringBundle.message("modplan.rename.related.rename.file.0.line.1", file.name, lineNumber)
+  return RefactoringBundle.message("modplan.rename.related.rename.0.line.1", name, lineNumber)
+}
+
+/**
+ * @return the label of the file of each of [elements]: the name of the file, or its path in the project if another file of [elements]
+ * has the same name. For example, `A.java`, and `src/a/Util.java` and `test/a/Util.java`.
+ */
+@RequiresReadLock
+private fun findFileLabels(elements: List<PsiElement>): Map<VirtualFile, @Nls String> {
+  val files = elements.mapNotNullTo(LinkedHashSet()) { it.containingFile?.virtualFile }
+  val repeatedNames = files.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys
+  val basePath = elements.firstOrNull()?.project?.basePath
+  return files.associateWith { file ->
+    if (file.name !in repeatedNames) {
+      file.name
+    }
+    else {
+      basePath?.let { FileUtil.getRelativePath(it, file.path, '/') } ?: file.presentableUrl
+    }
+  }
 }
 
 /**
@@ -601,15 +625,13 @@ private class RelatedRenamesQuestion(
   }
 
   /**
-   * A row for each suggested rename: a checkbox and an edit box of the new name. The chosen elements get the names of their edit boxes,
-   * the others keep their names.
+   * A row for each suggested rename, in a group of its file: a checkbox and under it an edit box of the new name. The chosen elements get
+   * the names of their edit boxes, the others keep their names.
    */
   override fun fallback(): ModPlanQuestion.Form? {
     if (suggestedRenames.isEmpty()) return null
     val option = ModPlanRenameOptions.RELATED_RENAMES
-    val rows = suggestedRenames.map { rename ->
-      ModPlanQuestion.ValueRow(rename.key, RefactoringBundle.message("modplan.rename.related.rename.0.to", rename.oldName), rename.location)
-    }
+    val rows = suggestedRenames.map { rename -> ModPlanQuestion.ValueRow(rename.key, rename.label, rename.file) }
     // The start values of the form: every suggested name; a row is chosen if the dialog of the renamer starts with all rows chosen.
     val storage = object : ModPlanQuestion.Storage {
       override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues =
@@ -618,7 +640,8 @@ private class RelatedRenamesQuestion(
       override fun store(answers: ModPlanOptionValues) {
       }
     }
-    return ModPlanQuestion.Form.ofValueRows(option, description, rows, storage)
+    return ModPlanQuestion.Form.ofValueRows(option, description, RefactoringBundle.message("automatic.renaming.dialog.new.name.label"), rows,
+                                            storage)
   }
 
   @RequiresEdt

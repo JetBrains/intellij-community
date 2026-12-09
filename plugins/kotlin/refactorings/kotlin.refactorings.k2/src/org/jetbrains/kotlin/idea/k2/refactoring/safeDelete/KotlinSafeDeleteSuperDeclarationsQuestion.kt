@@ -3,15 +3,19 @@ package org.jetbrains.kotlin.idea.k2.refactoring.safeDelete
 
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
+import com.intellij.psi.ElementDescriptionUtil
 import com.intellij.psi.PsiElement
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.modplan.ModPlanOption
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.util.CommonRefactoringUtil
+import com.intellij.refactoring.util.RefactoringDescriptionLocation
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
+import org.jetbrains.kotlin.idea.k2.refactoring.KotlinK2RefactoringsBundle
 import org.jetbrains.kotlin.idea.k2.refactoring.checkSuperMethods
 import org.jetbrains.kotlin.idea.refactoring.rename.getContainingClassName
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -22,10 +26,10 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
  * instead. It shows the dialog of the legacy flow, and the answer is the key of the declaration in
  * [ModPlanKotlinSafeDeleteOptions.SUPER_DECLARATIONS_OF], chosen for a yes and not chosen for a no. A declaration is asked about on its
  * own, so the answer of one declaration does not change the answer of another.
- * [ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS] is the general answer of a request or of the [fallback] form, and the
+ * [ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS] is the general answer of a request or of the [fallback] chooser, and the
  * dialog does not set it.
  *
- * @param overridden the declarations that [declaration] overrides; the fallback form names their classes
+ * @param overridden the declarations that [declaration] overrides; the fallback chooser names them and their classes
  */
 internal class KotlinSafeDeleteSuperDeclarationsQuestion(
     declaration: KtDeclaration,
@@ -33,8 +37,14 @@ internal class KotlinSafeDeleteSuperDeclarationsQuestion(
 ) : ModPlanQuestion.Custom {
     private val subject = SymbolPointer.of(declaration)
     private val key = declarationKey(declaration)
-    private val fallback = ModPlanQuestion.Form.yesNo(
+    private val fallback = ModPlanQuestion.Chooser.yesNo(
         ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS,
+        StringUtil.removeHtmlTags(KotlinK2RefactoringsBundle.message(
+            "override.declaration.x.overrides.y.in.class.list",
+            getContainingClassName(declaration),
+            overridden.joinToString { ElementDescriptionUtil.getElementDescription(it, RefactoringDescriptionLocation.WITH_PARENT) } + ".",
+            RefactoringBundle.message("to.refactor"),
+        )),
         KotlinBundle.message("delete.the.base.declarations.in.0", overridden.joinToString { getContainingClassName(it) }),
         KotlinBundle.message("delete.only.the.declaration.in.0", getContainingClassName(declaration)),
     )
@@ -77,8 +87,8 @@ internal class KotlinSafeDeleteSuperDeclarationsQuestion(
         return currentValues.withAnswers(ModPlanKotlinSafeDeleteOptions.SUPER_DECLARATIONS_OF, listOf(key), chosenKeys)
     }
 
-    /** The form of the general answer [ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS]: it answers every declaration. */
-    override fun fallback(): ModPlanQuestion.Form = fallback
+    /** The chooser of the general answer [ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS]: it answers every declaration. */
+    override fun fallback(): ModPlanQuestion.Chooser<Boolean> = fallback
 }
 
 

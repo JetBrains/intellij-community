@@ -7,9 +7,11 @@ import com.intellij.codeInspection.options.OptCustom
 import com.intellij.codeInspection.options.OptDropdown
 import com.intellij.codeInspection.options.OptGroup
 import com.intellij.codeInspection.options.OptPane
+import com.intellij.codeInspection.options.OptString
 import com.intellij.codeInspection.options.OptionContainer
 import com.intellij.codeInspection.ui.OptPaneUtils
 import com.intellij.modcommand.ActionContext
+import com.intellij.modcommand.ModChooseAction
 import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.modcommand.ModEditOptions
@@ -95,6 +97,55 @@ class ModPlanQuestionTest {
     assertFalse(customQuestion.isAnswered(ModPlanOptionValues.EMPTY))
     assertTrue(customQuestion.isAnswered(answers))
     assertFalse(noOptionsQuestion.isAnswered(answers))
+  }
+
+  private fun chooser(): ModPlanQuestion.Chooser<Boolean> =
+    ModPlanQuestion.Chooser.yesNo(flag, "Rename the flag too?", "Rename the flag", "Keep the flag")
+
+  /** @return the answers of the [ModChooseAction] that [askCommand][ModPlanQuestion.askCommand] gives for [question], in their order */
+  private fun chooseActions(question: ModPlanQuestion, initialValues: ModPlanOptionValues): ModChooseAction =
+    ModPlanQuestion.askCommand("Title", question, initialValues) { answers ->
+      receivedValues.add(answers)
+      ModCommand.nop()
+    } as ModChooseAction
+
+  @Test
+  fun `test a chooser is answered by an explicit value of its option`() {
+    assertFalse(chooser().isAnswered(ModPlanOptionValues.EMPTY))
+    assertTrue(chooser().isAnswered(ModPlanOptionValues.EMPTY.with(flag, true)))
+  }
+
+  @Test
+  fun `test a chooser is asked with its whole question, and the answer of the current value comes first`() {
+    val file = myFixture.addFileToProject("a.txt", "a")
+    val context = ActionContext.from(null, file)
+
+    val byDefault = chooseActions(chooser(), ModPlanOptionValues.EMPTY)
+    val afterYes = chooseActions(chooser(), ModPlanOptionValues.EMPTY.with(flag, true))
+
+    assertEquals("Rename the flag too?", byDefault.title())
+    assertEquals(listOf("Keep the flag", "Rename the flag"), runReadActionBlocking { byDefault.actions().map { it.getPresentation(context)!!.name } })
+    assertEquals(listOf("Rename the flag", "Keep the flag"), runReadActionBlocking { afterYes.actions().map { it.getPresentation(context)!!.name } })
+  }
+
+  @Test
+  fun `test the action of an answer gives its value to the next command`() {
+    val file = myFixture.addFileToProject("a.txt", "a")
+    val context = ActionContext.from(null, file)
+    val actions = chooseActions(chooser(), ModPlanOptionValues.EMPTY).actions()
+
+    runReadActionBlocking { actions.forEach { it.perform(context) } }
+
+    assertEquals(listOf(false, true), receivedValues.map { it.get(flag) })
+  }
+
+  @Test
+  fun `test batch execution of a chooser keeps the current value`() {
+    val file = myFixture.addFileToProject("a.txt", "a")
+
+    ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, file), chooseActions(chooser(), ModPlanOptionValues.EMPTY.with(flag, true)))
+
+    assertTrue(receivedValues.single().get(flag))
   }
 
   @Test
@@ -198,6 +249,34 @@ class ModPlanQuestionTest {
     assertEquals("flag", checkbox.bindId())
     assertEquals("nested", (checkbox.children().single() as OptCheckbox).bindId())
     assertEquals("mode", (group.children()[1] as OptDropdown).bindId())
+  }
+
+  @Test
+  fun `test the rows of a form stand in the groups of their files, each with its edit box under its checkbox`() {
+    val renames = ModPlanOption.text("renames", "") { "Renames" }
+    val rows = listOf(
+      ModPlanQuestion.ValueRow("a", "foo (line 1)", "A.java"),
+      ModPlanQuestion.ValueRow("b", "bar (line 2)", "B.java"),
+      ModPlanQuestion.ValueRow("c", "fooList (line 3)", "A.java"),
+      ModPlanQuestion.ValueRow("d", "baz", null),
+    )
+
+    val command = ask(ModPlanQuestion.Form.ofValueRows(renames, "Rename variables", "New name", rows, null))
+    val group = (command.containerSupplier().get() as OptionContainer).optionsPane.components().single() as OptGroup
+    command.applyOptions(mapOf("renames2Chosen" to true, "renames2Value" to "barList"))
+
+    assertEquals("Rename variables", group.label().label())
+    assertEquals(listOf("A.java", "B.java"), group.children().filterIsInstance<OptGroup>().map { it.label().label() })
+    val fileA = group.children()[0] as OptGroup
+    assertEquals(listOf("renames0Chosen", "renames2Chosen"), fileA.children().map { (it as OptCheckbox).bindId() })
+    val row = fileA.children()[1] as OptCheckbox
+    assertEquals("fooList (line 3)", row.label().label())
+    val editBox = row.children().single() as OptString
+    assertEquals("renames2Value", editBox.bindId())
+    assertEquals("New name", editBox.splitLabel().label())
+    assertEquals("renames3Chosen", (group.children()[2] as OptCheckbox).bindId())
+    assertEquals("barList", receivedValues.single().valueOf(renames, "c"))
+    assertTrue(receivedValues.single().isChosen(renames, "c"))
   }
 
   @Test

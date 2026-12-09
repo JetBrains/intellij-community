@@ -19,7 +19,7 @@ import java.util.function.Function;
  * of one subject does not answer the question of another.
  * <p>
  * The answer is the key of the subject in the keys, chosen for a yes and not chosen for a no, see
- * {@link ModPlanOptionValues#withAnswers}. The switch is the general answer of a request or of the {@linkplain #fallback() fallback form}:
+ * {@link ModPlanOptionValues#withAnswers}. The switch is the general answer of a request or of the {@linkplain #fallback() fallback chooser}:
  * an explicit value answers the question of every subject, and the dialog does not set it. A request can also name the chosen subjects in
  * the keys, as the dialogs do. A subject with no key answers with the switch, so its answer answers every subject.
  */
@@ -30,20 +30,20 @@ public final class ModPlanSubjectConfirmation implements ModPlanQuestion.Custom 
   private final @NotNull ModPlanOption<String> myKeys;
   private final @Nullable String myKey;
   private final @NotNull Function<? super Project, @Nullable Boolean> myConfirm;
-  private final @Nullable Form myFallback;
+  private final @Nullable Chooser<Boolean> myFallback;
 
   /**
    * @param aSwitch  the general answer of a request
    * @param keys     the answers of the subjects: chosen for a yes, not chosen for a no
    * @param key      the key of this subject, which tells it from the other subjects of one request; null if it has none
    * @param confirm  shows the dialog: true for yes, false for no, null for the cancel
-   * @param fallback the form of {@code aSwitch} for a client without the dialog; null if such a client takes the current values
+   * @param fallback the chooser of {@code aSwitch} for a client without the dialog; null if such a client takes the current values
    */
   public ModPlanSubjectConfirmation(@NotNull ModPlanOption<Boolean> aSwitch,
                                     @NotNull ModPlanOption<String> keys,
                                     @Nullable String key,
                                     @NotNull Function<? super Project, @Nullable Boolean> confirm,
-                                    @Nullable Form fallback) {
+                                    @Nullable Chooser<Boolean> fallback) {
     mySwitch = aSwitch;
     myKeys = keys;
     myKey = key;
@@ -84,7 +84,7 @@ public final class ModPlanSubjectConfirmation implements ModPlanQuestion.Custom 
   }
 
   @Override
-  public @Nullable Form fallback() {
+  public @Nullable Chooser<Boolean> fallback() {
     return myFallback;
   }
 }

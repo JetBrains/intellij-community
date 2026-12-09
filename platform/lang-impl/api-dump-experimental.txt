@@ -957,9 +957,9 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - f:getInstance():com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring
 *f:com.intellij.refactoring.modplan.impl.ModPlanSubjectConfirmation
 - com.intellij.refactoring.modplan.ModPlanQuestion$Custom
-- <init>(com.intellij.refactoring.modplan.ModPlanOption,com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.util.function.Function,com.intellij.refactoring.modplan.ModPlanQuestion$Form):V
+- <init>(com.intellij.refactoring.modplan.ModPlanOption,com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.util.function.Function,com.intellij.refactoring.modplan.ModPlanQuestion$Chooser):V
 - ask(com.intellij.openapi.project.Project,com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanOptionValues
-- fallback():com.intellij.refactoring.modplan.ModPlanQuestion$Form
+- fallback():com.intellij.refactoring.modplan.ModPlanQuestion$Chooser
 - isAnswered(com.intellij.refactoring.modplan.ModPlanOptionValues):Z
 - isConfirmed(com.intellij.refactoring.modplan.ModPlanOptionValues):Z
 - options():java.util.List

@@ -5,6 +5,7 @@ import com.intellij.ide.IdeBundle
 import com.intellij.java.refactoring.JavaRefactoringBundle
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.ElementDescriptionUtil
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
@@ -39,8 +40,9 @@ internal fun parameterHierarchyQuestion(parameter: KtParameter): ModPlanSubjectC
     )
 
     val key = parameter.ownerDeclaration?.let { "${declarationKey(it)} ${parameter.name}" }
-    val fallback = ModPlanQuestion.Form.yesNo(
+    val fallback = ModPlanQuestion.Chooser.yesNo(
         ModPlanSafeDeleteOptions.DELETE_HIERARCHY,
+        StringUtil.removeHtmlTags(message),
         RefactoringBundle.message("delete.the.parameter.in.the.whole.hierarchy"),
         RefactoringBundle.message("delete.only.this.parameter"),
     )

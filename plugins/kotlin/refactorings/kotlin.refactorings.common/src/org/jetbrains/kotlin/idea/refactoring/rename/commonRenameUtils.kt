@@ -15,6 +15,7 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsContexts.DialogMessage
 import com.intellij.openapi.util.ThrowableComputable
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.ElementDescriptionUtil
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
@@ -32,6 +33,7 @@ import com.intellij.usageView.UsageInfo
 import com.intellij.usageView.UsageViewTypeLocation
 import com.intellij.util.ui.EDT
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.asJava.namedUnwrappedElement
 import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
@@ -283,6 +285,16 @@ fun checkSuperMethods(
         Messages.NO -> listOf(declaration)
         else -> emptyList()
     }
+}
+
+/**
+ * @return the whole question whether to rename [deepestSuperMethods] instead of [declaration], for example
+ * `"run overrides function of Runner. Do you want to rename the base declarations instead?"`
+ */
+internal fun getRenameBaseQuestion(declaration: KtNamedDeclaration, deepestSuperMethods: List<PsiElement>): @Nls String {
+    val title = deepestSuperMethods.firstOrNull()?.let { getRenameBaseTitle(declaration, deepestSuperMethods) }
+                ?: return KotlinBundle.message("rename.declaration.question.0", declaration.name.orEmpty())
+    return StringUtil.removeHtmlTags(KotlinBundle.message("rename.declaration.question.0.1", title))
 }
 
 private fun getRenameBaseTitle(declaration: KtNamedDeclaration,

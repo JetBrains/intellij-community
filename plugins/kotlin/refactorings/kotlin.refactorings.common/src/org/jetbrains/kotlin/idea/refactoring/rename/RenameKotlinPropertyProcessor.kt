@@ -6,7 +6,6 @@ import com.intellij.model.SymbolPointer
 import com.intellij.navigation.NavigationItem
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Pass
 import com.intellij.psi.PsiElement
@@ -19,7 +18,6 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.OverridingMethodsSearch
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.listeners.RefactoringElementListener
-import com.intellij.refactoring.modplan.ModPlanOption
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.rename.RenameUtil
@@ -28,6 +26,7 @@ import com.intellij.refactoring.util.RefactoringUtil
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.SmartList
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
 import org.jetbrains.kotlin.asJava.LightClassUtil
@@ -151,17 +150,9 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
     if (!askUser && !renameBase) return callableDeclaration
     if (isUnitTestMode() || !askUser) return deepestSuperDeclaration
 
-    val containsText: String? =
-      deepestSuperDeclaration.fqName?.parent()?.asString() ?: (deepestSuperDeclaration.parent as? KtClassOrObject)?.name
-
-    val message = if (containsText != null)
-      KotlinBundle.message("text.do.you.want.to.rename.base.property.from.0", containsText)
-    else
-      KotlinBundle.message("text.do.you.want.to.rename.base.property")
-
     val result = Messages.showYesNoCancelDialog(
       deepestSuperDeclaration.project,
-      message,
+      renameBasePropertyQuestion(deepestSuperDeclaration),
       KotlinBundle.message("title.rename.warning"),
       Messages.getQuestionIcon()
     )
@@ -170,6 +161,18 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
       Messages.YES -> deepestSuperDeclaration
       Messages.NO -> callableDeclaration
       else -> /* Cancel rename */ null
+    }
+  }
+
+  /** @return the question of `chooseCallableToRename`, for example `"Do you want to rename base property from Base?"` */
+  internal fun renameBasePropertyQuestion(deepestSuperDeclaration: KtCallableDeclaration): @Nls String {
+    val containsText: String? =
+      deepestSuperDeclaration.fqName?.parent()?.asString() ?: (deepestSuperDeclaration.parent as? KtClassOrObject)?.name
+    return if (containsText != null) {
+      KotlinBundle.message("text.do.you.want.to.rename.base.property.from.0", containsText)
+    }
+    else {
+      KotlinBundle.message("text.do.you.want.to.rename.base.property")
     }
   }
 
@@ -577,7 +580,8 @@ class ModPlanKotlinPropertyRenameProvider :
     //   Base.hits  -> null: no question
     val deepestSuperDeclaration = processor.findDeepestOverriddenDeclaration(callableDeclaration)
     if (deepestSuperDeclaration == null || deepestSuperDeclaration == callableDeclaration) return emptyList()
-    return listOf(BasePropertyQuestion(subject, createRenameBaseDeclarationQuestion(callableDeclaration, listOf(deepestSuperDeclaration))))
+    return listOf(createRenameBaseDeclarationQuestion(callableDeclaration, listOf(deepestSuperDeclaration),
+                                                      processor.renameBasePropertyQuestion(deepestSuperDeclaration)))
   }
 
   /**
@@ -613,7 +617,7 @@ class ModPlanKotlinPropertyRenameProvider :
     if (element != getter && element != setter) return emptyList()
     // 4. Both accessors must name the same property.
     if (propertyNameByAccessor(getter.name, getter) != propertyNameByAccessor(setter.name, setter)) return emptyList()
-    return listOf(OtherAccessorQuestion(if (element == getter) { setter.name } else { getter.name }))
+    return listOf(createOtherAccessorQuestion(if (element == getter) { setter.name } else { getter.name }))
   }
 
   /**
@@ -627,52 +631,18 @@ class ModPlanKotlinPropertyRenameProvider :
     val scope = PsiSearchHelper.getInstance(element.project).getUseScope(element)
     processor.prepareRenaming(element, newName, renamed, scope, askUser = false, answers.get(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR))
   }
-
-  /**
-   * The question "rename the base property instead?". Its answer is [ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION].
-   *
-   * For example, the dialog of `Impl.hits`: the answer yes gives true, so `Base.hits` is renamed; the answer no gives false, so
-   * `Impl.hits` is renamed alone; a cancel cancels the rename.
-   *
-   * @property fallback the form for a client without the dialog of `chooseCallableToRename`
-   */
-  private inner class BasePropertyQuestion(
-    private val subject: SymbolPointer,
-    private val fallback: ModPlanQuestion.Form,
-  ) : ModPlanQuestion.Custom {
-    override fun options(): List<ModPlanOption<*>> = listOf(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION)
-
-    /** Shows the dialog of `chooseCallableToRename`. A cancel cancels the rename. */
-    override fun ask(project: Project, currentValues: ModPlanOptionValues): ModPlanOptionValues? {
-      val callableDeclaration = subject.element()?.namedUnwrappedElement as? KtCallableDeclaration ?: return currentValues
-      val chosen = processor.chooseCallableToRename(callableDeclaration, askUser = true) ?: return null
-      return currentValues.with(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION, chosen != callableDeclaration)
-    }
-
-    override fun fallback(): ModPlanQuestion.Form = fallback
-  }
-
-  /**
-   * The question "rename the other accessor as well?". Its answer is [ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR]. It shows the
-   * dialog of `prepareRenaming`. The rename of a Java accessor asks it too, see [KotlinAwareJavaGetterRenameProcessor].
-   *
-   * For example, `getFirst` is renamed: the dialog asks "Do you want to rename setFirst() as well?", and the form for a client without
-   * the dialog has the answers "Rename setFirst() as well" and "Keep the name of setFirst()".
-   */
-  @ApiStatus.Internal
-  class OtherAccessorQuestion(private val accessorName: String) : ModPlanQuestion.Custom {
-    override fun options(): List<ModPlanOption<*>> = listOf(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR)
-
-    override fun ask(project: Project, currentValues: ModPlanOptionValues): ModPlanOptionValues {
-      val answer = Messages.showYesNoDialog(project, KotlinBundle.message("text.do.you.want.to.rename.0.as.well", accessorName),
-                                            RefactoringBundle.message("rename.title"), Messages.getQuestionIcon())
-      return currentValues.with(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR, answer == Messages.YES)
-    }
-
-    override fun fallback(): ModPlanQuestion.Form = ModPlanQuestion.Form.yesNo(
-      ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR,
-      KotlinBundle.message("rename.0.as.well", accessorName),
-      KotlinBundle.message("keep.the.name.of.0", accessorName),
-    )
-  }
 }
+
+/**
+ * The chooser "rename the other accessor as well?". Its answer is [ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR]. The rename of a
+ * Java accessor asks it too, see [KotlinAwareJavaGetterRenameProcessor].
+ *
+ * For example, `getFirst` is renamed: the question is "Do you want to rename setFirst() as well?", and the answers are
+ * "Rename setFirst() as well" and "Keep the name of setFirst()".
+ */
+internal fun createOtherAccessorQuestion(accessorName: String): ModPlanQuestion.Chooser<Boolean> = ModPlanQuestion.Chooser.yesNo(
+  ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR,
+  KotlinBundle.message("text.do.you.want.to.rename.0.as.well", accessorName),
+  KotlinBundle.message("rename.0.as.well", accessorName),
+  KotlinBundle.message("keep.the.name.of.0", accessorName),
+)

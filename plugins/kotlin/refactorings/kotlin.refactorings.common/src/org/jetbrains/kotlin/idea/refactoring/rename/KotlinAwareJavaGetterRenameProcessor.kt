@@ -167,14 +167,12 @@ private fun prepareOtherAccessors(accessor: PsiMethod, newName: String, allRenam
     if (otherAccessors.isEmpty()) return
     val accessorPointers = findPropertyAccessors(accessor, allRenames.keys, otherAccessors.keys).map { SymbolPointer.of(it) }
     val request = ModPlanRequest(accessor.project, listOf(SymbolPointer.of(accessor)), ModPlanOptionValues.EMPTY)
-    val question = ModPlanKotlinPropertyRenameProvider.OtherAccessorQuestion(otherAccessors.keys.first().name)
     val finished = ModPlanUiInterpreter.getInstance().interpret(RefactoringBundle.message("rename.title"), request) { chainBuilder ->
-        val accessors = accessorPointers.mapNotNull { it.element() as? PsiMethod }
-        if (!hasKotlinPropertyAccess(accessors, scope)) {
+        if (!hasKotlinPropertyAccess(accessorPointers.mapNotNull { it.element() as? PsiMethod }, scope)) {
             chainBuilder.passValue(false)
         }
         else {
-            chainBuilder.askAll(listOf(question)) { afterQuestion ->
+            chainBuilder.askAll(listOf(createOtherAccessorQuestion(otherAccessors.keys.first().name))) { afterQuestion ->
                 afterQuestion.passValue(afterQuestion.request.optionValues().get(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR))
             }
         }
@@ -458,7 +456,7 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
         //   Bean.getCount overrides HasCount.getCount  -> the question
         //   HasCount.getCount                          -> no question
         val questions = if (substitutes) {
-            listOfNotNull(RenameJavaMethodProcessor.baseMethodQuestion(getterPointer, getter))
+            listOfNotNull(RenameJavaMethodProcessor.baseMethodQuestion(getter))
         } else {
             emptyList()
         }
@@ -538,7 +536,7 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
             return chainBuilder.passValue(elementsForRename)
         }
         val otherPointers = otherAccessors.map { (otherAccessor, otherName) -> SymbolPointer.of(otherAccessor) to otherName }
-        val question = ModPlanKotlinPropertyRenameProvider.OtherAccessorQuestion(otherAccessors.keys.first().name)
+        val question = createOtherAccessorQuestion(otherAccessors.keys.first().name)
         return chainBuilder.askAll(listOf(question)) { afterQuestion ->
             // The answer no leaves the other accessors. The Kotlin accesses get the names of both accessors, see createReferenceEdits.
             //   the answer no   -> bean.count = a + 1 becomes bean.setCount(a + 1)

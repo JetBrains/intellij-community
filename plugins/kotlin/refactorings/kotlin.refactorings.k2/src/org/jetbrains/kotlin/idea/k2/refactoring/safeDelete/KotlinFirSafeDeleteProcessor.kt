@@ -4,7 +4,6 @@ package org.jetbrains.kotlin.idea.k2.refactoring.safeDelete
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.ElementDescriptionUtil
@@ -133,7 +132,7 @@ class KotlinFirSafeDeleteProcessor : SafeDeleteProcessorDelegateBase() {
             val currentElement = chainBuilder.request.subjects().first().element()
                                  ?: return@interpret chainBuilder.passValue(emptyList())
             val currentElementsToDelete = ModPlanSafeDeleteUsageInfoUtil.elementsOf(subjectsToDelete).toList()
-            kotlinElementsToSearch(chainBuilder, currentElement, currentElementsToDelete)
+            kotlinElementsToSearch(chainBuilder, currentElement, currentElementsToDelete, legacyDialogs = true)
         } ?: return null
         if (!finished.answers.get(ModPlanKotlinSafeDeleteOptions.DELETE_EXPECT_ACTUAL)) {
             // A headless plan drops the modifier when it is applied; the legacy flow drops it in prepareForDeletion.
@@ -459,7 +458,7 @@ private fun isPassThroughParameter(
  * @return the question whether to delete the expected declaration, or the parameter in it, together with the actual one; null if
  * [element] is not an actual declaration
  */
-private fun expectActualQuestion(element: PsiElement): KotlinSafeDeleteConfirmationQuestion? = when {
+private fun expectActualQuestion(element: PsiElement): ModPlanQuestion.Chooser<Boolean>? = when {
     element !is KtDeclaration -> null
     element.hasActualModifier() -> expectActualConfirmation(
         KotlinBundle.message("do.you.want.to.delete.expected.declaration.together.with.all.related.actual.ones"),
@@ -475,19 +474,15 @@ private fun expectActualQuestion(element: PsiElement): KotlinSafeDeleteConfirmat
 }
 
 /**
- * @return the question of [ModPlanKotlinSafeDeleteOptions.DELETE_EXPECT_ACTUAL]: the IDE shows [message] in a yes-or-no dialog, a client
- * such as LSP shows a dropdown of [yesText] and [noText]
+ * @return the chooser of [ModPlanKotlinSafeDeleteOptions.DELETE_EXPECT_ACTUAL]: the whole [question], and the answers [yesText] and
+ * [noText]
  */
 private fun expectActualConfirmation(
-    message: @Nls String,
+    question: @Nls String,
     yesText: @Nls String,
     noText: @Nls String,
-): KotlinSafeDeleteConfirmationQuestion {
-    val option = ModPlanKotlinSafeDeleteOptions.DELETE_EXPECT_ACTUAL
-    return KotlinSafeDeleteConfirmationQuestion(option, ModPlanQuestion.Form.yesNo(option, yesText, noText)) { _ ->
-        Messages.showYesNoDialog(message, RefactoringBundle.message("safe.delete.title"), Messages.getQuestionIcon()) == Messages.YES
-    }
-}
+): ModPlanQuestion.Chooser<Boolean> =
+    ModPlanQuestion.Chooser.yesNo(ModPlanKotlinSafeDeleteOptions.DELETE_EXPECT_ACTUAL, question, yesText, noText)
 
 /**
  * The elements to search for the deletion of [element], after the questions whether to delete the base declarations of a function or a
@@ -498,15 +493,17 @@ private fun expectActualConfirmation(
  * The provider and the legacy `getElementsToSearch` share this code: the provider goes on with the elements in [ModPlanChain.andThen],
  * and the legacy flow ends with them.
  *
+ * @param legacyDialogs whether the IDE asks about the expected declaration with the message dialog of the legacy flow, not the chooser
  * @return the chain that ends with the elements to search; empty if there is nothing to search
  */
 internal fun kotlinElementsToSearch(
     chainBuilder: ModPlanChainBuilder,
     element: PsiElement,
     allElementsToDelete: Collection<PsiElement>,
+    legacyDialogs: Boolean = false,
 ): ModPlanChain<List<PsiElement>> =
     declarationsToSearch(chainBuilder, element, allElementsToDelete).andThen { afterDeclarations, declarations ->
-        withExpectedActuals(afterDeclarations, declarations)
+        withExpectedActuals(afterDeclarations, declarations, legacyDialogs)
     }
 
 /** @return the chain that ends with [element], its hierarchy or its base declarations, as the questions about them answer */
@@ -568,13 +565,21 @@ private fun declarationsToSearch(
 /**
  * Asks whether to delete the expected declaration of an actual one, or the parameter in it.
  *
+ * @param legacyDialogs whether the question is the message dialog of the legacy flow, see [KotlinSafeDeleteConfirmationQuestion]
  * @return the chain that ends with [elements] and their expected and actual declarations
  */
 private fun withExpectedActuals(
     chainBuilder: ModPlanChainBuilder,
     elements: List<PsiElement>,
+    legacyDialogs: Boolean,
 ): ModPlanChain<List<PsiElement>> {
-    val expectActualQuestion = elements.firstNotNullOfOrNull { expectActualQuestion(it) }
+    val expectActualChooser = elements.firstNotNullOfOrNull { expectActualQuestion(it) }
+    val expectActualQuestion = if (legacyDialogs && expectActualChooser != null) {
+        KotlinSafeDeleteConfirmationQuestion(expectActualChooser)
+    }
+    else {
+        expectActualChooser
+    }
     val elementSubjects = elements.map { SymbolPointer.of(it) }
     return chainBuilder.ask(expectActualQuestion) { answered ->
         val deleteExpectActual = answered.request.optionValues().get(ModPlanKotlinSafeDeleteOptions.DELETE_EXPECT_ACTUAL)

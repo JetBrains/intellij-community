@@ -39,6 +39,9 @@ import javax.swing.AbstractAction
 @ApiStatus.Internal
 class ModPlanDialogFlowUi : ModPlanFlowUi {
   override fun ask(project: Project, title: @NlsContexts.DialogTitle String, question: ModPlanQuestion, initialValues: ModPlanOptionValues): ModPlanOptionValues? {
+    if (question is ModPlanQuestion.Chooser<*>) {
+      return choose(project, title, question, initialValues)
+    }
     val storage = question.storage()
     val loadedValues = storage?.load(initialValues) ?: initialValues
     // askCommand gives the dialog as a ModEditOptions. Its next command only keeps the answers.
@@ -126,6 +129,18 @@ class ModPlanDialogFlowUi : ModPlanFlowUi {
     CommonRefactoringUtil.showErrorHint(
       project, null, RefactoringBundle.getCannotRefactorMessage(message), refactoring.title(), refactoring.id()
     )
+  }
+
+  /** @return [values] with the answer that the user chooses in [ModPlanChooserDialog]; null if the user closes it with no answer */
+  private fun <T : Any> choose(
+    project: Project,
+    title: @NlsContexts.DialogTitle String,
+    chooser: ModPlanQuestion.Chooser<T>,
+    values: ModPlanOptionValues,
+  ): ModPlanOptionValues? {
+    val dialog = ModPlanChooserDialog(project, title, chooser)
+    if (!dialog.showAndGet()) return null
+    return values.with(chooser.option(), chooser.answers()[dialog.chosenIndex].value())
   }
 
   /**

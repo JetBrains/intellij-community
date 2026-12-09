@@ -243,6 +243,38 @@ public final class SuperMethodWarningUtil {
     return ContainerUtil.map(siblings, p -> p.getElement());
   }
 
+  /**
+   * @param method       the method that the refactoring starts from
+   * @param superMethods the base methods of {@code method}, see {@link #getTargetMethodCandidates}
+   * @param actionString the verb of the refactoring, such as {@code "to rename"}
+   * @return the question of the dialog of {@link #checkSuperMethods} as plain text in one paragraph. For example:
+   * {@code "Method run() of class Sub overrides method of class Worker. Do you want to rename the base method instead?"}
+   */
+  @ApiStatus.Internal
+  public static @Nls @NotNull String getQuestion(@NotNull PsiMethod method,
+                                                PsiMethod @NotNull [] superMethods,
+                                                @Nls @NotNull String actionString) {
+    List<PsiClass> classes = ContainerUtil.mapNotNull(superMethods, PsiMethod::getContainingClass);
+    boolean superAbstract = ContainerUtil.and(superMethods, superMethod -> superMethod.hasModifierProperty(PsiModifier.ABSTRACT));
+    PsiClass containingClass = method.getContainingClass();
+    boolean containedInInterface = containingClass != null && containingClass.isInterface();
+    String name = StringUtil.capitalize(ElementDescriptionUtil.getElementDescription(method, RefactoringDescriptionLocation.WITH_PARENT));
+    String relation;
+    if (classes.size() == 1) {
+      String className = ElementDescriptionUtil.getElementDescription(classes.getFirst(), RefactoringDescriptionLocation.WITH_PARENT);
+      relation = containedInInterface || !superAbstract
+                 ? JavaBundle.message("label.overrides.method.of_class_or_interface.name", className)
+                 : JavaBundle.message("label.implements.method.of_class_or_interface.name", className);
+    }
+    else {
+      String classNames = StringUtil.join(
+        classes, aClass -> ElementDescriptionUtil.getElementDescription(aClass, RefactoringDescriptionLocation.WITH_PARENT), ", ");
+      relation = JavaBundle.message("label.implements.method.of_interfaces", superAbstract ? 1 : 2) + " " + classNames + ".";
+    }
+    String prompt = JavaBundle.message("prompt.do.you.want.to.action_verb.the.method.from_class", classes.size(), actionString);
+    return StringUtil.removeHtmlTags(name + " " + relation + " " + prompt);
+  }
+
   @Messages.YesNoCancelResult
   private static int showDialog(@NotNull Project project,
                                 @NotNull String name,

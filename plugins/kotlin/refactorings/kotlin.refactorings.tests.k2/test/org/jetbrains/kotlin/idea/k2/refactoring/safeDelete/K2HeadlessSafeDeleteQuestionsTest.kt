@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.safeDelete
 
-import com.intellij.codeInspection.options.OptDropdown
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
@@ -17,8 +16,8 @@ import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.safeDelete.ModPlanSafeDeleteOptions
 import com.intellij.refactoring.modplan.safeDelete.ModPlanSafeDeleteRefactoring
-import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.ModPlanTestUtil
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.SafeDeleteTestSupport.headlessSafeDelete
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndGet
@@ -103,7 +102,7 @@ class K2HeadlessSafeDeleteQuestionsTest {
     }
 
     @Test
-    fun `test the fallback form names the anonymous object of an override in an object expression`() {
+    fun `test the fallback chooser names the anonymous object of an override in an object expression`() {
         myFixture.configureByText(
             "a.kt",
             """
@@ -117,11 +116,11 @@ class K2HeadlessSafeDeleteQuestionsTest {
         val question = questionsOf(override).filterIsInstance<ModPlanQuestion.Custom>()
             .single { ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS in it.options() }
 
-        val dropdown = question.fallback()!!.pane().allControls().filterIsInstance<OptDropdown>().single()
+        val chooser = question.fallback() as ModPlanQuestion.Chooser<*>
 
         assertEquals(
             KotlinBundle.message("delete.only.the.declaration.in.0", KotlinBundle.message("the.anonymous.object")),
-            dropdown.findOption(false)!!.label().label(),
+            chooser.answers().single { it.value() == false }.text(),
         )
     }
 
@@ -370,6 +369,7 @@ class K2HeadlessSafeDeleteQuestionsTest {
 
     private fun optionsOf(question: ModPlanQuestion): List<ModPlanOption<*>> = when (question) {
         is ModPlanQuestion.Form -> question.options()
+        is ModPlanQuestion.Chooser<*> -> listOf(question.option())
         is ModPlanQuestion.Custom -> question.options()
     }
 

@@ -23,6 +23,7 @@ import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.refactoring.rename.ResolvableCollisionUsageInfo
 import com.intellij.usageView.UsageInfo
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.analysis.api.scopes.memberScope
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
@@ -589,12 +590,19 @@ class ModPlanKotlinPlainRenameProvider : ModPlanKotlinRenameProvider<RenamePsiEl
 }
 
 /**
- * The question "the declaration overrides some, rename the base declarations instead?". Its answers name the classes of [baseDeclarations]
- * and of [declaration], as the dialog of the legacy rename does. Its answer is [ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION].
+ * The chooser "the declaration overrides some, rename the base declarations instead?". The answers name the classes of [baseDeclarations]
+ * and of [declaration], as the dialog of the legacy rename does. The answer is [ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION].
+ *
+ * @param question the whole question; by default the one of the legacy dialog, see [getRenameBaseQuestion]
  */
-internal fun createRenameBaseDeclarationQuestion(declaration: KtCallableDeclaration, baseDeclarations: List<PsiElement>): ModPlanQuestion.Form {
-    return ModPlanQuestion.Form.yesNo(
+internal fun createRenameBaseDeclarationQuestion(
+    declaration: KtCallableDeclaration,
+    baseDeclarations: List<PsiElement>,
+    question: @Nls String = getRenameBaseQuestion(declaration, baseDeclarations),
+): ModPlanQuestion.Chooser<Boolean> {
+    return ModPlanQuestion.Chooser.yesNo(
         ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION,
+        question,
         KotlinBundle.message("rename.the.base.declarations.in.0", baseDeclarations.joinToString { getContainingClassName(it) }),
         KotlinBundle.message("rename.only.the.declaration.in.0", getContainingClassName(declaration)),
     )

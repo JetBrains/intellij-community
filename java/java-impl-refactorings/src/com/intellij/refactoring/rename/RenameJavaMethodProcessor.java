@@ -9,7 +9,6 @@ import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.progress.ProgressManager;
-import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.Pass;
 import com.intellij.openapi.util.ThrowableComputable;
@@ -54,7 +53,6 @@ import com.intellij.refactoring.HelpID;
 import com.intellij.refactoring.JavaRefactoringSettings;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.listeners.RefactoringElementListener;
-import com.intellij.refactoring.modplan.ModPlanOption;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.util.ConflictsUtil;
@@ -430,18 +428,18 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
    * }</pre>
    */
   @ApiStatus.Internal
-  public static @Nullable ModPlanQuestion baseMethodQuestion(@NotNull SymbolPointer subject, @NotNull PsiMethod method) {
+  public static @Nullable ModPlanQuestion baseMethodQuestion(@NotNull PsiMethod method) {
     // A constructor and the accessor of a record component have no base method to ask about.
     if (method.isConstructor() || JavaPsiRecordUtil.getRecordComponentForAccessor(method) != null) return null;
     PsiMethod[] candidates = SuperMethodWarningUtil.getTargetMethodCandidates(method, List.of());
     // Only the method itself: no question.
     if (candidates.length == 1 && candidates[0] == method) return null;
     String baseClassNames = StringUtil.join(candidates, RenameJavaMethodProcessor::classNameOf, ", ");
-    ModPlanQuestion.Form fallback = ModPlanQuestion.Form.yesNo(
+    return ModPlanQuestion.Chooser.yesNo(
       ModPlanJavaRenameOptions.RENAME_BASE_METHOD,
+      SuperMethodWarningUtil.getQuestion(method, candidates, RefactoringBundle.message("to.rename")),
       JavaBundle.message("rename.the.base.methods.in.0", baseClassNames, candidates.length),
       JavaBundle.message("rename.only.the.method.in.0", classNameOf(method)));
-    return new BaseMethodQuestion(subject, fallback);
   }
 
   /** @return the qualified name of the class of {@code method}, else its short name */
@@ -450,29 +448,6 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
     PsiClass containingClass = method.getContainingClass();
     if (containingClass == null) return "";
     return StringUtil.notNullize(containingClass.getQualifiedName(), StringUtil.notNullize(containingClass.getName()));
-  }
-
-  /**
-   * The question "the method overrides a method, rename the base method instead?", in the dialog of the legacy rename. Its answer is
-   * {@link ModPlanJavaRenameOptions#RENAME_BASE_METHOD}.
-   *
-   * @param fallback the form for a client without the dialog of the legacy rename
-   */
-  private record BaseMethodQuestion(@NotNull SymbolPointer subject, @NotNull ModPlanQuestion.Form fallback)
-    implements ModPlanQuestion.Custom {
-    @Override
-    public @NotNull List<ModPlanOption<?>> options() {
-      return List.of(ModPlanJavaRenameOptions.RENAME_BASE_METHOD);
-    }
-
-    @Override
-    public @Nullable ModPlanOptionValues ask(@NotNull Project project, @NotNull ModPlanOptionValues currentValues) {
-      if (!(subject.element() instanceof PsiMethod method)) return currentValues;
-      PsiMethod[] superMethods = SuperMethodWarningUtil.checkSuperMethods(method, RefactoringBundle.message("to.rename"));
-      if (superMethods.length == 0) return null;
-      boolean renamesAlone = superMethods.length == 1 && superMethods[0] == method;
-      return currentValues.with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, !renamesAlone);
-    }
   }
 
   @Override
@@ -656,7 +631,7 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
      */
     @Override
     protected @NotNull List<ModPlanQuestion> createQuestionsBeforeSubstitute(@NotNull SymbolPointer subject, @NotNull PsiElement element) {
-      ModPlanQuestion question = element instanceof PsiMethod method ? baseMethodQuestion(subject, method) : null;
+      ModPlanQuestion question = element instanceof PsiMethod method ? baseMethodQuestion(method) : null;
       return question == null ? List.of() : List.of(question);
     }
 

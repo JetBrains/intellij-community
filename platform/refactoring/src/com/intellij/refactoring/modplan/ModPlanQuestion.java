@@ -10,7 +10,9 @@ import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.options.OptRegularComponent;
 import com.intellij.codeInspection.options.OptionContainer;
 import com.intellij.codeInspection.options.OptionController;
+import com.intellij.modcommand.ModChooseAction;
 import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
 import com.intellij.modcommand.ModEditOptions;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.project.Project;
@@ -26,7 +28,9 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
@@ -54,9 +58,10 @@ public sealed interface ModPlanQuestion {
   }
 
   /**
-   * Asks {@code question} in a dialog. The pane of a custom question holds one {@link OptCustom} with the id {@link Custom#COMPONENT_ID},
-   * and the IDE shows the UI of the question for it. A product without that UI, such as LSP, gets the {@linkplain Custom#fallback()
-   * fallback form} instead. Batch execution, and a client that can show neither, take {@code initialValues}.
+   * Asks {@code question} in a dialog, or a {@link Chooser} in a {@link ModChooseAction}. The pane of a custom question holds one
+   * {@link OptCustom} with the id {@link Custom#COMPONENT_ID}, and the IDE shows the UI of the question for it. A product without that UI,
+   * such as LSP, gets the {@linkplain Custom#fallback() fallback} instead. Batch execution, and a client that can show neither, take
+   * {@code initialValues}.
    *
    * @param title         the title of the dialog
    * @param initialValues the answers that are already known; they are the initial values of the dialog
@@ -69,8 +74,24 @@ public sealed interface ModPlanQuestion {
                                         @NotNull Function<? super ModPlanOptionValues, ? extends ModCommand> nextCommand) {
     return switch (question) {
       case Form form -> askForm(title, form, initialValues, nextCommand);
+      case Chooser<?> chooser -> askChooser(chooser, initialValues, nextCommand);
       case Custom customQuestion -> askCustom(title, customQuestion, initialValues, nextCommand);
     };
+  }
+
+  /**
+   * @return a {@link ModChooseAction} of the answers of {@code chooser}, titled with its question. The answer of the current value of the
+   * option comes first, so that batch execution and the preview, which take the first action, keep the current value.
+   */
+  private static <T> @NotNull ModCommand askChooser(@NotNull Chooser<T> chooser,
+                                                    @NotNull ModPlanOptionValues currentValues,
+                                                    @NotNull Function<? super ModPlanOptionValues, ? extends ModCommand> nextCommand) {
+    T currentValue = currentValues.get(chooser.option());
+    List<Chooser.Answer<T>> answers = new ArrayList<>();
+    answers.addAll(ContainerUtil.filter(chooser.answers(), answer -> answer.value().equals(currentValue)));
+    answers.addAll(ContainerUtil.filter(chooser.answers(), answer -> !answer.value().equals(currentValue)));
+    return ModCommand.chooseAction(chooser.question(), ContainerUtil.map(answers, answer -> ModCommandAction.of(
+      answer.text(), ignored -> nextCommand.apply(currentValues.with(chooser.option(), answer.value())))));
   }
 
   private static @NotNull ModCommand askForm(@NlsContexts.DialogTitle @NotNull String title,
@@ -84,6 +105,9 @@ public sealed interface ModPlanQuestion {
                                        @NotNull Custom question,
                                        @NotNull ModPlanOptionValues currentValues,
                                        @NotNull Function<? super ModPlanOptionValues, ? extends ModCommand> nextCommand) {
+    if (question.fallback() instanceof Chooser<?> chooser && CustomComponentExtension.find(Custom.COMPONENT_ID) == null) {
+      return askChooser(chooser, currentValues, nextCommand);
+    }
     return new ModEditOptions<>(title, () -> customAnswers(question, currentValues), true,
                                 answers -> nextCommand.apply((ModPlanOptionValues)answers.getOptionController().getOption(Custom.ANSWERS_BIND_ID)));
   }
@@ -95,7 +119,7 @@ public sealed interface ModPlanQuestion {
    * values that its {@linkplain Form#storage() storage} loads, as the dialog of a form does.
    */
   private static @NotNull OptionContainer customAnswers(@NotNull Custom question, @NotNull ModPlanOptionValues currentValues) {
-    Form fallback = question.fallback();
+    Form fallback = question.fallback() instanceof Form form ? form : null;
     return new OptionContainer() {
       private @NotNull ModPlanOptionValues myValues = currentValues;
       private boolean myFallbackValuesLoaded;
@@ -205,35 +229,46 @@ public sealed interface ModPlanQuestion {
     }
 
     /**
-     * @param option  the answer of the question
-     * @param yesText the text of the answer that sets {@code option} to true
-     * @param noText  the text of the answer that sets {@code option} to false
-     * @return the form of a yes-or-no question: a dropdown of the two answers, so that each answer is a full sentence
-     */
-    public static @NotNull Form yesNo(@NotNull ModPlanOption<Boolean> option, @Nls @NotNull String yesText, @Nls @NotNull String noText) {
-      OptPane pane = OptPane.pane(OptPane.dropdown(option.getId(), "", OptPane.option("true", yesText), OptPane.option("false", noText)));
-      return new Form(pane, List.of(option), null);
-    }
-
-    /**
-     * @param option  the text option that holds the value of each key of {@code rows}, see {@link ModPlanOptionValues#valueOf}
-     * @param title   the label of the group of the rows
-     * @param rows    the rows, one under another in their order; not empty
-     * @param storage see {@link #storage}
-     * @return the form of the rows: each row has a checkbox that chooses its key, and an edit box of the value of the key
+     * The rows of one {@link ValueRow#group} stand together in a group of their own, in the order of the first row of each group:
+     * <pre>
+     * Rename variables
+     *   A.java
+     *     [x] foo (line 12)
+     *           New name: [bar]
+     *     [x] fooList (line 40)
+     *           New name: [barList]
+     * </pre>
+     *
+     * @param option     the text option that holds the value of each key of {@code rows}, see {@link ModPlanOptionValues#valueOf}
+     * @param title      the label of the group of the rows
+     * @param valueLabel the label of the edit box of each row, such as "New name"
+     * @param rows       the rows, one under another in their order; not empty
+     * @param storage    see {@link #storage}
+     * @return the form of the rows: each row has a checkbox that chooses its key, and under it an edit box of the value of the key, which
+     * the checkbox enables
      */
     public static @NotNull Form ofValueRows(@NotNull ModPlanOption<String> option,
                                             @NlsContexts.Label @NotNull String title,
+                                            @NlsContexts.Label @NotNull String valueLabel,
                                             @NotNull List<ValueRow> rows,
                                             @Nullable Storage storage) {
-      OptRegularComponent[] controls = new OptRegularComponent[rows.size()];
+      // The key null holds the rows without a group.
+      Map<@Nls String, List<OptRegularComponent>> controlsByGroup = new LinkedHashMap<>();
       for (int i = 0; i < rows.size(); i++) {
         ValueRow row = rows.get(i);
-        String splitLabel = row.note() == null ? "" : "|" + row.note(); //NON-NLS
-        controls[i] = OptPane.horizontalStack(OptPane.checkbox(rowBindId(option, i, false), row.label()),
-                                              OptPane.string(rowBindId(option, i, true), splitLabel));
+        controlsByGroup.computeIfAbsent(row.group(), ignored -> new ArrayList<>())
+          .add(OptPane.checkbox(rowBindId(option, i, false), row.label(), OptPane.string(rowBindId(option, i, true), valueLabel)));
       }
-      return new Form(OptPane.pane(OptPane.group(title, controls)), List.of(option), storage, rows);
+      List<OptRegularComponent> controls = new ArrayList<>();
+      controlsByGroup.forEach((group, groupControls) -> {
+        if (group == null) {
+          controls.addAll(groupControls);
+        }
+        else {
+          controls.add(OptPane.group(group, groupControls.toArray(OptRegularComponent[]::new)));
+        }
+      });
+      return new Form(OptPane.pane(OptPane.group(title, controls.toArray(OptRegularComponent[]::new))), List.of(option), storage, rows);
     }
 
     /** @return the bindIds of the controls of {@code rowCount} rows of {@code option}, see {@link #ofValueRows} */
@@ -407,13 +442,56 @@ public sealed interface ModPlanQuestion {
   }
 
   /**
-   * A row of a form of {@link Form#ofValueRows}: a checkbox that chooses the key, and an edit box of the value of the key.
+   * A row of a form of {@link Form#ofValueRows}: a checkbox that chooses the key, and under it an edit box of the value of the key.
    *
    * @param key   the key of the row in the option, see {@link ModPlanOptionValues#valueOf}; it has no tab
-   * @param label the label of the checkbox, such as the old name of an element
-   * @param note  the text after the edit box, such as the location of an element; null for none
+   * @param label the label of the checkbox, such as the old name of an element and its line
+   * @param group the label of the group of the row, such as the file of an element; null for a row outside any group
    */
-  record ValueRow(@NotNull @NonNls String key, @NotNull @Nls String label, @Nullable @Nls String note) {
+  record ValueRow(@NotNull @NonNls String key, @NotNull @Nls String label, @Nullable @Nls String group) {
+  }
+
+  /**
+   * A choice of one of a few answers, such as yes or no, asked with a {@link ModChooseAction}: the question and the answers. Each answer
+   * sets {@link #option} to its value. A client that closes the chooser with no answer cancels the refactoring, so there is no answer to
+   * cancel.
+   *
+   * @param option   the option that the answer sets
+   * @param question the whole question, such as {@code "foo() overrides Base.foo(). Rename the base method?"}
+   * @param answers  the answers in the order the UI shows them; each sets a different value
+   */
+  record Chooser<T>(@NotNull ModPlanOption<T> option, @Nls @NotNull String question, @NotNull @Unmodifiable List<Answer<T>> answers)
+    implements ModPlanQuestion {
+    public Chooser {
+      answers = List.copyOf(answers);
+    }
+
+    /**
+     * @param option   the answer of the question
+     * @param question see {@link #question}
+     * @param yesText  the full sentence of the answer that sets {@code option} to true, such as {@code "Rename the base methods in Base"}
+     * @param noText   the full sentence of the answer that sets {@code option} to false, such as {@code "Rename only the method in Impl"}
+     * @return the chooser of a yes-or-no question; yes comes first
+     */
+    public static @NotNull Chooser<Boolean> yesNo(@NotNull ModPlanOption<Boolean> option, @Nls @NotNull String question,
+                                                  @Nls @NotNull String yesText, @Nls @NotNull String noText) {
+      return new Chooser<>(option, question, List.of(new Answer<>(true, yesText), new Answer<>(false, noText)));
+    }
+
+    /** @return whether {@link #option} has an explicit value in {@code currentValues}, such as an answer earlier in the run */
+    @Override
+    public boolean isAnswered(@NotNull ModPlanOptionValues currentValues) {
+      return currentValues.has(option);
+    }
+
+    /**
+     * An answer of a {@link Chooser}.
+     *
+     * @param value the value of the option for this answer
+     * @param text  the full sentence of the answer, not a bare "Yes"
+     */
+    public record Answer<T>(@NotNull T value, @Nls @NotNull String text) {
+    }
   }
 
   /**
@@ -509,13 +587,13 @@ public sealed interface ModPlanQuestion {
     @Nullable ModPlanOptionValues ask(@NotNull Project project, @NotNull ModPlanOptionValues currentValues);
 
     /**
-     * A client without the Swing UI of {@link #ask}, such as LSP, shows this form instead. Batch execution takes the current values.
-     * The form starts with the values that its {@link Form#storage() storage} loads; the request gets them only after the user accepts
-     * the form.
+     * A client without the Swing UI of {@link #ask}, such as LSP, asks this question instead. Batch execution takes the current values.
+     * A {@link Form} starts with the values that its {@link Form#storage() storage} loads; the request gets them only after the user
+     * accepts the form. A {@link Chooser} is asked with a {@link ModChooseAction}.
      *
-     * @return the form of some or all of {@link #options()}; null if such a client takes the current values
+     * @return the form or the chooser of some or all of {@link #options()}; null if such a client takes the current values
      */
-    default @Nullable Form fallback() {
+    default @Nullable ModPlanQuestion fallback() {
       return null;
     }
   }

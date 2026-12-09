@@ -361,10 +361,28 @@
 - key():java.lang.String
 - secondaryText():java.lang.String
 - text():java.lang.String
+*f:com.intellij.refactoring.modplan.ModPlanQuestion$Chooser
+- java.lang.Record
+- com.intellij.refactoring.modplan.ModPlanQuestion
+- <init>(com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.util.List):V
+- answers():java.util.List
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- isAnswered(com.intellij.refactoring.modplan.ModPlanOptionValues):Z
+- option():com.intellij.refactoring.modplan.ModPlanOption
+- question():java.lang.String
+- s:yesNo(com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.lang.String,java.lang.String):com.intellij.refactoring.modplan.ModPlanQuestion$Chooser
+*f:com.intellij.refactoring.modplan.ModPlanQuestion$Chooser$Answer
+- java.lang.Record
+- <init>(java.lang.Object,java.lang.String):V
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- text():java.lang.String
+- value():java.lang.Object
 *:com.intellij.refactoring.modplan.ModPlanQuestion$Custom
 - com.intellij.refactoring.modplan.ModPlanQuestion
 - a:ask(com.intellij.openapi.project.Project,com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanOptionValues
-- fallback():com.intellij.refactoring.modplan.ModPlanQuestion$Form
+- fallback():com.intellij.refactoring.modplan.ModPlanQuestion
 - isAnswered(com.intellij.refactoring.modplan.ModPlanOptionValues):Z
 - a:options():java.util.List
 *f:com.intellij.refactoring.modplan.ModPlanQuestion$Form
@@ -376,12 +394,11 @@
 - f:hashCode():I
 - isAnswered(com.intellij.refactoring.modplan.ModPlanOptionValues):Z
 - s:of(java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage):com.intellij.refactoring.modplan.ModPlanQuestion$Form
-- s:ofValueRows(com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage):com.intellij.refactoring.modplan.ModPlanQuestion$Form
+- s:ofValueRows(com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.lang.String,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage):com.intellij.refactoring.modplan.ModPlanQuestion$Form
 - options():java.util.List
 - pane():com.intellij.codeInspection.options.OptPane
 - storage():com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - valueRows():java.util.List
-- s:yesNo(com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.lang.String):com.intellij.refactoring.modplan.ModPlanQuestion$Form
 *:com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - s:chooseAll(com.intellij.refactoring.modplan.ModPlanOption,java.util.List):com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - a:load(com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanOptionValues
@@ -390,10 +407,10 @@
 - java.lang.Record
 - <init>(java.lang.String,java.lang.String,java.lang.String):V
 - f:equals(java.lang.Object):Z
+- group():java.lang.String
 - f:hashCode():I
 - key():java.lang.String
 - label():java.lang.String
-- note():java.lang.String
 *:com.intellij.refactoring.modplan.ModPlanRefactoring
 - sf:EXCLUDED_USAGES:com.intellij.refactoring.modplan.ModPlanOption
 - sf:PREVIEW:com.intellij.refactoring.modplan.ModPlanOption

@@ -1970,6 +1970,7 @@ class HeadlessModPlanJavaSafeDeleteTest {
   private fun asksAbout(questions: List<ModPlanQuestion>, option: ModPlanOption<*>): Boolean = questions.any { question ->
     when (question) {
       is ModPlanQuestion.Form -> option in question.options()
+      is ModPlanQuestion.Chooser<*> -> option == question.option()
       is ModPlanQuestion.Custom -> option in question.options()
     }
   }

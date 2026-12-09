@@ -157,8 +157,9 @@ final class ModPlanJavaSafeDeleteProvider implements ModPlanSafeDeleteProvider {
       targetElement == null ? null : JavaSafeDeleteProcessor.externalNameOf(targetElement),
       project -> Messages.showYesNoDialog(project, accessorNote, RefactoringBundle.message("safe.delete.title"),
                                           Messages.getQuestionIcon()) == Messages.YES,
-      ModPlanQuestion.Form.yesNo(ModPlanJavaSafeDeleteOptions.DELETE_ACCESSORS, JavaRefactoringBundle.message("delete.the.accessors.too"),
-                                 JavaRefactoringBundle.message("keep.the.accessors")));
+      ModPlanQuestion.Chooser.yesNo(ModPlanJavaSafeDeleteOptions.DELETE_ACCESSORS, accessorNote,
+                                    JavaRefactoringBundle.message("delete.the.accessors.too"),
+                                    JavaRefactoringBundle.message("keep.the.accessors")));
     return chainBuilder.ask(accessorQuestion, answered -> {
       PsiElement target = targetSubject.element();
       if (target == null) return answered.passValue(DeletionDecision.REFUSED);

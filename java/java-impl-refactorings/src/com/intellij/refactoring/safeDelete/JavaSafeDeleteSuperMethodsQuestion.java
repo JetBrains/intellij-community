@@ -8,6 +8,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
+import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.modplan.ModPlanOption;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
@@ -27,19 +28,20 @@ import java.util.Set;
  * dialog of the legacy flow, and the answer is the name of the method in {@link ModPlanJavaSafeDeleteOptions#SUPER_METHODS_OF}, chosen for
  * a yes and not chosen for a no. A method is asked about on its own, so the answer of one method does not change the answer of another.
  * {@link ModPlanJavaSafeDeleteOptions#DELETE_SUPER_METHODS} is the general answer of a request or of the {@linkplain #fallback() fallback
- * form}, and the dialog does not set it.
+ * chooser}, and the dialog does not set it.
  */
 final class JavaSafeDeleteSuperMethodsQuestion implements ModPlanQuestion.Custom {
   private final @NotNull SymbolPointer myMethod;
   private final @Nullable String myMethodName;
-  private final @NotNull Form myFallback;
+  private final @NotNull Chooser<Boolean> myFallback;
 
   JavaSafeDeleteSuperMethodsQuestion(@NotNull PsiMethod method) {
     myMethod = SymbolPointer.of(method);
     myMethodName = JavaSafeDeleteProcessor.externalNameOf(method);
     PsiMethod[] superMethods = SuperMethodWarningUtil.getTargetMethodCandidates(method, List.of(method));
-    myFallback = Form.yesNo(
+    myFallback = Chooser.yesNo(
       ModPlanJavaSafeDeleteOptions.DELETE_SUPER_METHODS,
+      SuperMethodWarningUtil.getQuestion(method, superMethods, RefactoringBundle.message("to.refactor")),
       JavaBundle.message("delete.the.base.methods.in.0", StringUtil.join(superMethods, RenameJavaMethodProcessor::classNameOf, ", "),
                          superMethods.length),
       JavaBundle.message("delete.only.the.method.in.0", RenameJavaMethodProcessor.classNameOf(method)));
@@ -97,9 +99,9 @@ final class JavaSafeDeleteSuperMethodsQuestion implements ModPlanQuestion.Custom
                                      deletesSuperMethods ? List.of(myMethodName) : List.of());
   }
 
-  /** The form of the general answer {@link ModPlanJavaSafeDeleteOptions#DELETE_SUPER_METHODS}: it answers every method. */
+  /** The chooser of the general answer {@link ModPlanJavaSafeDeleteOptions#DELETE_SUPER_METHODS}: it answers every method. */
   @Override
-  public @NotNull Form fallback() {
+  public @NotNull Chooser<Boolean> fallback() {
     return myFallback;
   }
 }

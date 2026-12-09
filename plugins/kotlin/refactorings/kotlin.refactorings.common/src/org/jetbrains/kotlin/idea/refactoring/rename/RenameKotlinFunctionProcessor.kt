@@ -336,11 +336,17 @@ class ModPlanKotlinFunctionRenameProvider :
         processor.substituteElementToRename(element, null, askUser = false, answers.get(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION))
 
     /**
-     * The base-declaration question with the dialog of the legacy rename; the form of the base provider is its fallback.
+     * The base-declaration question with the dialog of the legacy rename; the chooser of the base provider is its fallback.
      */
     override fun createQuestionsBeforeSubstitute(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> =
         super.createQuestionsBeforeSubstitute(subject, element).map { question ->
-            if (question is ModPlanQuestion.Form) { BaseFunctionQuestion(subject, question) } else { question }
+            @Suppress("UNCHECKED_CAST")
+            if (question is ModPlanQuestion.Chooser<*>) {
+                BaseFunctionQuestion(subject, question as ModPlanQuestion.Chooser<Boolean>)
+            }
+            else {
+                question
+            }
         }
 
     /**
@@ -349,11 +355,11 @@ class ModPlanKotlinFunctionRenameProvider :
      * For example, the dialog of `Worker.run`: the answer yes gives true, so `Runner.run` is renamed; the answer no, and a cancel of the
      * dialog, give false, so `Worker.run` is renamed alone.
      *
-     * @property fallback the form for a client without the dialog of `substituteElementToRename`
+     * @property fallback the chooser for a client without the dialog of `substituteElementToRename`
      */
     private inner class BaseFunctionQuestion(
         private val subject: SymbolPointer,
-        private val fallback: ModPlanQuestion.Form,
+        private val fallback: ModPlanQuestion.Chooser<Boolean>,
     ) : ModPlanQuestion.Custom {
         override fun options(): List<ModPlanOption<*>> = listOf(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION)
 
@@ -368,6 +374,6 @@ class ModPlanKotlinFunctionRenameProvider :
             return currentValues.with(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION, substituted != element)
         }
 
-        override fun fallback(): ModPlanQuestion.Form = fallback
+        override fun fallback(): ModPlanQuestion.Chooser<Boolean> = fallback
     }
 }
