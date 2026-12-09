@@ -88,7 +88,7 @@ fun Driver.requestInitialFocus(): Boolean = withoutPauseOnIndicators {
   val frame = activeFrame(ui.ideFrames().list()) ?: return@withoutPauseOnIndicators false
   if (frame.isMinimized()) return@withoutPauseOnIndicators false
   val outcome = when {
-    isFocusOwnerIn(frame.component) && frame.getsKeysOrUnknown() ->
+    frame.hasKeyboardFocus() ->
       if (frame.isFocused()) "the IDE frame has the focus and gets the keys"
       else "a window of the IDE frame has the focus and gets the keys"
     else -> {
@@ -138,6 +138,8 @@ private fun Driver.titleHeight(window: Window): Int {
   val rootPane = utility(SwingUtilities::class).getRootPane(window) ?: return 0
   return rootPane.getLocationOnScreen().y - window.getLocationOnScreen().y
 }
+
+private fun IdeaFrameUI.hasKeyboardFocus(): Boolean = driver.isFocusOwnerIn(component) && getsKeysOrUnknown()
 
 /** An IDE built before [com.intellij.driver.sdk.ui.remote.Robot.hasInputFocus] fails the check, so it then gives true. */
 private fun IdeaFrameUI.getsKeysOrUnknown(): Boolean {
@@ -341,15 +343,19 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     }
   }
 
+  /** Brings the frame forward and checks that it or an owned window receives keyboard input. */
   override fun toFront() {
     super.toFront()
-    // Click empty toolbar space to raise and focus the frame, falling back to the toolbar center when no suitable gap can be found
-    val freePoint = if (mainToolbar.present()) mainToolbar.emptyAreaPointOrNull() else null
-    if (freePoint != null) {
-      mainToolbar.click(freePoint)
-    }
-    else {
-      click(Point(component.width / 2, 0))
+    if (hasKeyboardFocus()) return
+
+    val toolbar = mainToolbar
+    val freePoint = if (toolbar.present()) toolbar.emptyAreaPointOrNull() else null
+    val target = if (freePoint != null) toolbar.component else component
+    val offset = freePoint ?: Point(target.width / 2, 0)
+    val screenPoint = target.getLocationOnScreen().apply { translate(offset.x, offset.y) }
+    robot.click(screenPoint, RemoteMouseButton.LEFT, 1)
+    waitFor("The IDE frame receives keyboard input") {
+      hasKeyboardFocus()
     }
   }
 
