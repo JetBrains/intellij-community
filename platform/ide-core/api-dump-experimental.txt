@@ -60,6 +60,7 @@ c:com.intellij.openapi.fileChooser.FileChooserDescriptor
 - mountVirtualRoot(com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor$Root,kotlin.coroutines.Continuation):java.lang.Object
 - a:ownsPath(java.nio.file.Path):Z
 - parsePresentablePath(java.lang.String):java.nio.file.Path
+- rootChanges():kotlinx.coroutines.flow.Flow
 *f:com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor$Companion
 - f:asDefaultRoot(java.nio.file.Path):com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor$Root
 - f:getFilteredSystemRoots(kotlin.jvm.functions.Function1):java.util.List

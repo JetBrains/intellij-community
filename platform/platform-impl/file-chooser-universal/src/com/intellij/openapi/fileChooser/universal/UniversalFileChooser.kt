@@ -1280,6 +1280,15 @@ object UniversalFileChooser {
         topComponent.putUserData(FILE_VIEW_KEY, this)
 
         loadRoots()
+        scope.launch {
+          try {
+            contributor.rootChanges().collect { loadRoots() }
+          }
+          catch (e: Exception) {
+            rethrowControlFlowException(e)
+            LOG.warn("Failed to watch the root changes of ${contributor.tabTitle}", e)
+          }
+        }
 
       }
 

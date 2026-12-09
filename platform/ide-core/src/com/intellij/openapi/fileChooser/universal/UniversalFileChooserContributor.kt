@@ -3,6 +3,8 @@ package com.intellij.openapi.fileChooser.universal
 
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.NlsSafe
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.nio.file.FileSystems
@@ -87,12 +89,29 @@ interface UniversalFileChooserContributor {
    *
    * The chooser calls it when it makes the tab.
    * It calls it again after a mount and after a change of a mount status.
-   * The chooser shows a loading text and the progress that the function reports.
-   * When the function throws an exception, the chooser shows the error and a retry link.
+   * The chooser shows a loading text and the progress that the function reports for these calls.
+   * It also calls it on Refresh and on each value of [rootChanges]. These calls show no loading text.
+   * A call that replaces a load that still shows the loading text is a normal call.
+   * When the function throws an exception in a load that shows the loading text, the chooser shows the error and a retry link.
+   * It does the same in a call on Refresh or on a value of [rootChanges] before the first successful load.
+   * After a successful load, the chooser keeps the tree and logs the failure of such a call.
    *
    * @return the real roots and the virtual roots of the tab, in the display order.
    */
   suspend fun getRoots(): List<Root>
+
+  /**
+   * Tells when the roots of the tab have changed.
+   *
+   * The chooser calls this function one time for each tab that it makes.
+   * It collects the flow until the chooser closes.
+   * Each value makes the chooser call [getRoots] again, without a loading text.
+   * The chooser can cancel a [getRoots] call that runs.
+   * Emit a value only for a change. Do not emit the present state.
+   * The flow can be hot.
+   * When the flow fails, the chooser logs the failure and stops the collection.
+   */
+  fun rootChanges(): Flow<Unit> = emptyFlow()
 
   /**
    * Returns the roots of the environment of [path].
@@ -178,6 +197,8 @@ interface UniversalFileChooserContributor {
   /**
    * The appearance of a root node in the tree.
    *
+   * The chooser does not compare the icons when it decides whether the roots changed.
+   *
    * @param presentableName the name that the node shows.
    * @param icon the icon of the node, or `null` for the default icon.
    * @param comment the text after the name, or `null` for no comment.
@@ -251,6 +272,8 @@ interface UniversalFileChooserContributor {
 
   /**
    * Returns the text that the tree shows when the tab has no roots.
+   *
+   * The chooser reads it after each load of the roots.
    *
    * @return the empty text, or `null` for the default text.
    */
