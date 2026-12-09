@@ -6,6 +6,7 @@ import com.intellij.configurationStore.ForeignStateReader
 import com.intellij.configurationStore.ForeignStateReader.candidateFiles
 import com.intellij.configurationStore.deserializeState
 import com.intellij.configurationStore.serializeObjectInto
+import com.intellij.ide.plugins.newui.PluginUiModel
 import com.intellij.openapi.components.impl.stores.ComponentStorageUtil
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.getOrLogException
@@ -28,7 +29,7 @@ import java.nio.file.StandardCopyOption
 @ApiStatus.Internal
 object PluginUpdateSourceConfigMerger {
   internal const val PLUGIN_UPDATE_SOURCES_COMPONENT = "PluginUpdateSources"
-  const val STORAGE_FILE_NAME: String = "pluginUpdateSources.xml"
+  const val PLUGIN_UPDATE_SOURCES_CONFIG_FILE_NAME: String = "pluginUpdateSources.xml"
 
   @OptIn(LowLevelLocalMachineAccess::class)
   fun getConfigFile(configDir: Path): Path? {
@@ -68,8 +69,39 @@ object PluginUpdateSourceConfigMerger {
 
   private data class SerializedConfig(val fullFile: Element, val state: Element?)
 
+  fun importPluginUpdateSourcesIntoService(
+    sourceConfigDir: Path,
+    copiedPluginIds: Set<PluginId>,
+    downloadedPluginModels: Map<PluginId, PluginUiModel> = emptyMap(),
+    downloadedFromMarketplacePluginIds: Set<PluginId> = emptySet(),
+  ) {
+    val copiedSources = try {
+      readImportedSources(sourceConfigDir, copiedPluginIds)
+    }
+    catch (e: IOException) {
+      thisLogger().warn("Cannot read plugin update sources from $sourceConfigDir", e)
+      emptyMap()
+    }
+    val importedSources = HashMap<PluginId, PluginUpdateSource>()
+    for ((id, source) in copiedSources) {
+      importedSources[PluginId.getId(id)] = source.toPluginSourceId(preserveNightlyFlag = true)
+    }
+    if (downloadedFromMarketplacePluginIds.isNotEmpty()) {
+      val marketplaceSource = PluginUpdateSourceService.getInstance().createMarketplacePluginUpdateSourceId()
+      for (pluginId in downloadedFromMarketplacePluginIds) {
+        importedSources[pluginId] = marketplaceSource
+      }
+    }
+    for ((pluginId, model) in downloadedPluginModels) {
+      importedSources[pluginId] = createRepository(model)
+    }
+    if (importedSources.isNotEmpty()) {
+      PluginUpdateSourceServiceImpl.getImplInstance().mergeImportedSources(importedSources)
+    }
+  }
+
   @Throws(IOException::class)
-  fun mergeImportedSources(
+  fun mergeImportedSourcesIntoConfigFile(
     sourceConfigDir: Path,
     destinationConfigDir: Path,
     importedPluginIds: Set<PluginId>,
@@ -78,20 +110,11 @@ object PluginUpdateSourceConfigMerger {
     if (importedPluginIds.isEmpty() && downloadedFromMarketplace.isEmpty()) return
     val destinationFile = getConfigFile(destinationConfigDir) ?: return
 
-    val sourcesFromOldConfig =
-      ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java, sourceConfigDir)?.sources.orEmpty()
-    val sourcesToImport = buildMap {
-      for (pluginId in importedPluginIds) {
-        val id = pluginId.idString
-        val source = sourcesFromOldConfig[id] ?: continue
-        put(id, source)
-      }
-
-      if(downloadedFromMarketplace.isNotEmpty()) {
-        val source = PluginUpdateSourceServiceImpl.createPreApplicationMarketplaceXmlRepository()
-        for (pluginId in downloadedFromMarketplace) {
-          put(pluginId.idString, source)
-        }
+    val sourcesToImport = readImportedSources(sourceConfigDir, importedPluginIds)
+    if (downloadedFromMarketplace.isNotEmpty()) {
+      val source = PluginUpdateSourceServiceImpl.createPreApplicationMarketplaceXmlRepository()
+      for (pluginId in downloadedFromMarketplace) {
+        sourcesToImport[pluginId.idString] = source
       }
     }
 
@@ -104,6 +127,20 @@ object PluginUpdateSourceConfigMerger {
     val fullFileElement = destinationElements?.fullFile ?: Element("application")
 
     writeState(PluginUpdateSourceServiceImpl.State(mergedSources), destinationFile, fullFileElement)
+  }
+
+  private fun readImportedSources(sourceConfigDir: Path, importedPluginIds: Set<PluginId>): MutableMap<String, XmlSerializableRepository> {
+    val sourcesToImport = HashMap<String, XmlSerializableRepository>()
+    if (importedPluginIds.isEmpty()) return sourcesToImport
+
+    val sourcesFromOldConfig =
+      ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java, sourceConfigDir)?.sources.orEmpty()
+    for (pluginId in importedPluginIds) {
+      val id = pluginId.idString
+      val source = sourcesFromOldConfig[id] ?: continue
+      sourcesToImport[id] = source
+    }
+    return sourcesToImport
   }
 
   @VisibleForTesting

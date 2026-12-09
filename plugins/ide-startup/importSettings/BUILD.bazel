@@ -113,9 +113,11 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/core-api:core",
+        "//platform/core-impl",
         "//platform/projectModel-api:projectModel",
         "//platform/extensions",
         "//platform/util/jdom",
+        "//platform/platform-impl/initial-config-import",
     ],
 )
 ### auto-generated section `build intellij.ide.startup.importSettings.tests` end

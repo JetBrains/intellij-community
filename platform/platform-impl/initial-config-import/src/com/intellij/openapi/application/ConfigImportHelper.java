@@ -144,7 +144,14 @@ public final class ConfigImportHelper {
   private static final long PLUGIN_UPDATES_TIMEOUT_MS = 7000L;
   private static final long BROKEN_PLUGINS_TIMEOUT_MS = 3000L;
 
-  private static boolean isUnitTestMode = false;
+  @SuppressWarnings("FieldMayBeFinal")  // see com.intellij.openapi.application.ConfigImportTestFixtureKt.enforceConfigImportTestMode
+  private static boolean isForcedUnitTestMode = false;
+
+  private static boolean isUnitTestMode() {
+    if (isForcedUnitTestMode) return true;
+    var app = ApplicationManager.getApplication();
+    return app != null && app.isUnitTestMode();
+  }
 
   private ConfigImportHelper() { }
 
@@ -153,9 +160,6 @@ public final class ConfigImportHelper {
     log.info("Importing configs to '" + newConfigDir + "'");
 
     System.setProperty(InitialConfigImportState.FIRST_SESSION_KEY, Boolean.TRUE.toString());
-
-    var app = ApplicationManager.getApplication();
-    isUnitTestMode = app != null && app.isUnitTestMode();
 
     var migrationOption = CustomConfigMigrationOption.readCustomConfigMigrationOptionAndRemoveMarkerFile(newConfigDir);
     log.info("Custom migration option: " + migrationOption);
@@ -391,7 +395,7 @@ public final class ConfigImportHelper {
       return true;
     }
 
-    if ((AppMode.isRunningFromDevBuild() || PluginManagerCore.isRunningFromSources()) && !isUnitTestMode) {
+    if ((AppMode.isRunningFromDevBuild() || PluginManagerCore.isRunningFromSources()) && !isForcedUnitTestMode) {
       log.info("skipping import: dev mode");
       return false;
     }
@@ -982,7 +986,7 @@ public final class ConfigImportHelper {
 
     var importedPluginIds = new HashSet<>(pluginMigration.copiedPluginIds());
     importedPluginIds.addAll(pluginMigration.installedPendingPluginIds());
-    PluginUpdateSourceConfigMerger.INSTANCE.mergeImportedSources(
+    PluginUpdateSourceConfigMerger.INSTANCE.mergeImportedSourcesIntoConfigFile(
       oldConfigDir, newConfigDir, importedPluginIds, pluginMigration.downloadedPluginIds()
     );
 
@@ -1070,7 +1074,7 @@ public final class ConfigImportHelper {
       }
     }
 
-    if (!isUnitTestMode) {
+    if (!isUnitTestMode()) {
       migrateGlobalPlugins(
         newConfigDir, oldConfigDir, pluginsToMigrate, pluginsToDownload, pluginsToDisable, currentProduct, options.log
       );
@@ -1895,7 +1899,7 @@ public final class ConfigImportHelper {
     if (parent.getFileName().toString().equals(PathManager.OPTIONS_DIRECTORY) &&
         oldConfig.equals(parent.getParent()) &&
         (fileName.toString().equals(P3DynamicPluginSynchronizerKt.DYNAMIC_PLUGINS_SYNCHRONIZER_FILE_NAME) ||
-         fileName.toString().equals(PluginUpdateSourceConfigMerger.STORAGE_FILE_NAME))) {
+         fileName.toString().equals(PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_CONFIG_FILE_NAME))) {
       return true;
     }
 

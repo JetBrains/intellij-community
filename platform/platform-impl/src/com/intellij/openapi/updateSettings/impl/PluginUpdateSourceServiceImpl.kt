@@ -49,7 +49,7 @@ fun resetPluginUpdateSources() {
 }
 
 @State(name = PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_COMPONENT,
-       storages = [Storage(PluginUpdateSourceConfigMerger.STORAGE_FILE_NAME, roamingType = RoamingType.DISABLED)])
+       storages = [Storage(PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_CONFIG_FILE_NAME, roamingType = RoamingType.DISABLED)])
 internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
                                                SerializablePersistentStateComponent<PluginUpdateSourceServiceImpl.State>(State()) {
 
@@ -141,6 +141,13 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
     return updateSourceId
   }
 
+  internal fun mergeImportedSources(importedSources: Map<PluginId, PluginUpdateSource>) {
+    val serializedSources = State.fromSources(importedSources).sources
+    updateState({ copy(sources = sources + serializedSources) }) {
+      "Imported plugin update sources for ${importedSources.keys}"
+    }
+  }
+
   fun hasExplicitlySetPluginUpdateSource(pluginId: PluginId): Boolean {
     return getPersistedPluginUpdateSourceId(pluginId) != null
   }
@@ -214,7 +221,6 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
   ) {
     companion object {
       @Suppress("CustomComponentDestructuringMigration")
-      @TestOnly
       internal fun fromSources(sources: Map<PluginId, PluginUpdateSource>): State {
         return State(sources.entries.associate { (pluginId, source) -> pluginId.idString to source.toXmlSerializableRepository() })
       }
@@ -263,10 +269,10 @@ internal data class XmlSerializableRepository(
   @Suppress("unused")
   constructor() : this("", true, false) //for serialization
 
-  fun toPluginSourceId(): PluginUpdateSource {
+  fun toPluginSourceId(preserveNightlyFlag: Boolean = false): PluginUpdateSource {
     return Repository(hostToSerialize,
                       isMarketplaceToSerialize,
-                      isNightlyRepositoryToSerialize && isInternalUser())
+                      isNightlyRepositoryToSerialize && (preserveNightlyFlag || isInternalUser()))
   }
 }
 

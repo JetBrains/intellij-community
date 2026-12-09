@@ -132,7 +132,7 @@ internal fun isImportFromEnvVarUnset(): Boolean = System.getenv(ConfigImportHelp
 
 internal fun enforceConfigImportTestMode() {
   MethodHandles.privateLookupIn(ConfigImportHelper::class.java, MethodHandles.lookup())
-    .findStaticSetter(ConfigImportHelper::class.java, "isUnitTestMode", Boolean::class.java)
+    .findStaticSetter(ConfigImportHelper::class.java, "isForcedUnitTestMode", Boolean::class.java)
     .invoke(true)
 }
 

@@ -22,6 +22,7 @@ import com.intellij.ide.plugins.PluginInstaller
 import com.intellij.ide.plugins.PluginMainDescriptor
 import com.intellij.ide.plugins.RepositoryHelper
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests
+import com.intellij.ide.plugins.newui.PluginUiModel
 import com.intellij.ide.startup.importSettings.ImportSettingsBundle
 import com.intellij.ide.startup.importSettings.data.SettingsService
 import com.intellij.ide.startup.importSettings.statistics.ImportSettingsEventsCollector
@@ -49,6 +50,8 @@ import com.intellij.openapi.options.SchemeManagerFactory
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_CONFIG_FILE_NAME
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger.importPluginUpdateSourcesIntoService
 import com.intellij.openapi.updateSettings.impl.UpdateCheckerFacade
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.registry.Registry
@@ -61,6 +64,7 @@ import com.intellij.ui.ExperimentalUI
 import com.intellij.util.io.copy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.TestOnly
 import java.io.InputStream
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -139,7 +143,7 @@ internal class JbSettingsImporter(private val configDirPath: Path, private val p
     val allFiles = mutableSetOf<String>()
     val components = mutableSetOf<String>()
     for (optionsEntry in optionsPath.listDirectoryEntries()) {
-      if (optionsEntry.name == PROJECT_DEFAULT_FILE_NAME)
+      if (optionsEntry.name == PROJECT_DEFAULT_FILE_NAME || optionsEntry.name == PLUGIN_UPDATE_SOURCES_CONFIG_FILE_NAME)
         continue
       if (optionsEntry.name.lowercase().endsWith(".xml")) {
         allFiles.add(optionsEntry.name)
@@ -410,12 +414,33 @@ internal class JbSettingsImporter(private val configDirPath: Path, private val p
     progressIndicator: ProgressIndicator,
     plugins: Map<PluginId, PluginMainDescriptor?>,
   ) {
+    installPlugins(progressIndicator, plugins, PathManager.getPluginsDir())
+  }
+
+  @TestOnly
+  internal fun installPluginsForTests(
+    progressIndicator: ProgressIndicator,
+    plugins: Map<PluginId, PluginMainDescriptor?>,
+    destinationPluginsDir: Path,
+  ) {
+    installPlugins(progressIndicator, plugins, destinationPluginsDir)
+  }
+
+  private fun installPlugins(
+    progressIndicator: ProgressIndicator,
+    plugins: Map<PluginId, PluginMainDescriptor?>,
+    destinationPluginsDir: Path,
+  ) {
     if (!SettingsService.getInstance().pluginIdsPreloaded) {
       LOG.warn("Couldn't preload plugin ids, which indicates problems with connection. Will use old import")
       val importOptions = configImportOptions(progressIndicator, plugins.keys)
       ImportSettingsEventsCollector.jbPluginsOldImport()
-      ConfigImportHelper.migratePlugins(
-        pluginsPath, configDirPath, PathManager.getPluginsDir(), PathManager.getConfigDir(), importOptions, emptySet()
+      val migration = ConfigImportHelper.migratePlugins(
+        pluginsPath, configDirPath, destinationPluginsDir, PathManager.getConfigDir(), importOptions, emptySet()
+      )
+      importPluginUpdateSourcesIntoService(configDirPath,
+                                           migration.copiedPluginIds(),
+                                           downloadedFromMarketplacePluginIds = migration.downloadedPluginIds(),
       )
       return
     }
@@ -434,10 +459,12 @@ internal class JbSettingsImporter(private val configDirPath: Path, private val p
       updateableMap.remove(pluginId.id)
     }
 
+    val downloadedPluginModels = mutableMapOf<PluginId, PluginUiModel>()
     for (pluginDownloader in internalPluginUpdates.pluginUpdates.all) {
       LOG.info("Downloading ${pluginDownloader.id}")
       if (pluginDownloader.prepareToInstall(progressIndicator)) {
-        PluginInstaller.unpackPlugin(pluginDownloader.getFilePath(), PathManager.getPluginsDir())
+        PluginInstaller.unpackPlugin(pluginDownloader.getFilePath(), destinationPluginsDir)
+        downloadedPluginModels[pluginDownloader.descriptor.pluginId] = pluginDownloader.uiModel
         LOG.info("Downloaded and unpacked newer version of plugin '${pluginDownloader.id}' : ${pluginDownloader.pluginVersion}")
       }
       else {
@@ -452,11 +479,12 @@ internal class JbSettingsImporter(private val configDirPath: Path, private val p
     }
     checkPluginsCompatibility(updateableMap, progressIndicator)
     progressIndicator.text2 = ImportSettingsBundle.message("progress.details.copying.plugins")
-    ConfigImportHelper.migratePlugins(
-      PathManager.getPluginsDir(),
+    val copiedPluginIds = ConfigImportHelper.migratePlugins(
+      destinationPluginsDir,
       updateableMap.values.toList(),
       LOG
     )
+    importPluginUpdateSourcesIntoService(configDirPath, copiedPluginIds, downloadedPluginModels)
   }
 
   private fun checkPluginsCompatibility(
@@ -530,6 +558,8 @@ internal class JbSettingsImporter(private val configDirPath: Path, private val p
     override fun write(fileSpec: String, content: ByteArray, roamingType: RoamingType) { }
 
     override fun read(fileSpec: String, roamingType: RoamingType, consumer: (InputStream?) -> Unit): Boolean {
+      if (fileSpec == PLUGIN_UPDATE_SOURCES_CONFIG_FILE_NAME) return false
+
       if (fileSpec == PROJECT_DEFAULT_FILE_SPEC) {
         val path = configDirPath.resolve(PathManager.OPTIONS_DIRECTORY).resolve(PROJECT_DEFAULT_FILE_NAME)
         if (!path.isRegularFile()) return false
