@@ -6,6 +6,7 @@ import com.intellij.ide.util.MemberChooser;
 import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
 import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.modcommand.ModEditOptions;
 import com.intellij.openapi.application.ReadAction;
@@ -152,6 +153,119 @@ public final class OverrideImplementMethodsModCommandActionTest {
     finally {
       properties.unsetValue(MemberChooser.PROP_COPYJAVADOC);
     }
+  }
+
+  @Test
+  public void implementAvailableForDefaultMethodsOnly() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.configureByText("Test.java", """
+      interface I<T> {
+        default void m(T t) {
+        }
+      }
+      class Test<T> implements I<T> {
+      <caret>
+      }
+      """);
+    performWithDefaults(fixture, OverrideImplementMethodsModCommandAction.implement());
+    fixture.checkResult("""
+      interface I<T> {
+        default void m(T t) {
+        }
+      }
+      class Test<T> implements I<T> {
+          @Override
+          public void m(T t) {
+              I.super.m(t);
+          }
+      }
+      """);
+  }
+
+  @Test
+  public void implementAtCaret() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.configureByText("Test.java", """
+      interface I {
+        void bar(Integer i);
+
+        void foo(String s);
+      }
+      class Test implements I {
+        public void foo(String s) {}
+      <caret>
+      }
+      """);
+    performWithDefaults(fixture, OverrideImplementMethodsModCommandAction.implement());
+    fixture.checkResult("""
+      interface I {
+        void bar(Integer i);
+
+        void foo(String s);
+      }
+      class Test implements I {
+        public void foo(String s) {}
+
+          @Override
+          public void bar(Integer i) {
+             \s
+          }
+      }
+      """);
+  }
+
+  @Test
+  public void implementWithImportedNotNull() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.addClass("""
+      package org.jspecify.annotations;
+      public @interface NonNull {}
+      """);
+    // A declaration annotation, so the generator copies it with the annotations handler, not with the parameter type.
+    fixture.addClass("""
+      package javax.annotation;
+      public @interface Nonnull {}
+      """);
+    fixture.configureByText("Test.java", """
+      import org.jspecify.annotations.NonNull;
+
+      interface I {
+        void foo(@javax.annotation.Nonnull String s);
+      }
+      class Test implements I {
+      <caret>
+      }
+      """);
+    performWithDefaults(fixture, OverrideImplementMethodsModCommandAction.implement());
+    fixture.checkResult("""
+      import org.jspecify.annotations.NonNull;
+
+      interface I {
+        void foo(@javax.annotation.Nonnull String s);
+      }
+      class Test implements I {
+          @Override
+          public void foo(@NonNull String s) {
+             \s
+          }
+      }
+      """);
+  }
+
+  /**
+   * Performs {@code action} at the caret, answers the form with its default values, and applies the result.
+   */
+  private static void performWithDefaults(@NotNull LightJavaCodeInsightTestFixture fixture, @NotNull ModCommandAction action) {
+    Pair<ActionContext, ModCommand> pair = ReadAction.computeBlocking(() -> {
+      ActionContext context = ActionContext.from(fixture.getEditor(), fixture.getFile());
+      ModCommand command = action.perform(context);
+      ModEditOptions<?> editOptions = assertInstanceOf(ModEditOptions.class, ContainerUtil.findLast(command.unpack(), c -> c instanceof ModEditOptions));
+      return Pair.create(context, editOptions.applyOptions(Map.of()));
+    });
+    EdtTestUtil.runInEdtAndWait(() -> CommandProcessor.getInstance().executeCommand(
+      fixture.getProject(),
+      () -> ModCommandExecutor.getInstance().executeInteractively(pair.first, pair.second, fixture.getEditor()),
+      null, null));
   }
 
   private static @NotNull PsiNewExpression findNewExpression(@NotNull LightJavaCodeInsightTestFixture fixture) {

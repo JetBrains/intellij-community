@@ -30,6 +30,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiEnumConstant;
 import com.intellij.psi.PsiEnumConstantInitializer;
 import com.intellij.psi.PsiExpression;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
@@ -155,7 +156,7 @@ public final class OverrideImplementMethodsModCommandAction implements ModComman
         () -> new OverrideImplementOptions(members, container.overrideVisible(), javadocVisible, preselection, copyJavadoc,
                                            generateJavadoc, insertOverride),
         true,
-        (element, options) -> generate(element, members, options).andThen(storeOptions(element, options))));
+        (element, options) -> generate(context, element, members, options).andThen(storeOptions(element, options))));
   }
 
   /**
@@ -170,7 +171,8 @@ public final class OverrideImplementMethodsModCommandAction implements ModComman
     return command;
   }
 
-  private @NotNull ModCommand generate(@NotNull PsiElement element,
+  private @NotNull ModCommand generate(@NotNull ActionContext context,
+                                       @NotNull PsiElement element,
                                        @NotNull List<PsiMethodMember> allMembers,
                                        @NotNull OverrideImplementOptions options) {
     // Keep the order of the list, not the order of the selection.
@@ -181,7 +183,10 @@ public final class OverrideImplementMethodsModCommandAction implements ModComman
       .generateJavadoc(options.generateJavadoc)
       .insertOverrideWherePossible(options.insertOverride);
     boolean toImplement = myToImplement;
-    return ModCommand.psiUpdate(element, (copy, updater) -> {
+    PsiFile file = element.getContainingFile();
+    ActionContext updateContext = myTarget == null && file.equals(context.file()) ? context : ActionContext.from(null, file);
+    return ModCommand.psiUpdate(updateContext, updater -> {
+      PsiElement copy = updater.getWritable(element);
       if (copy instanceof PsiNewExpression newExpression) {
         PsiClass anonymousClass = addAnonymousClass(newExpression);
         if (anonymousClass == null) return;
@@ -251,11 +256,9 @@ public final class OverrideImplementMethodsModCommandAction implements ModComman
         if (target != null && target.container().onlyPrimary().length > 0) return target;
       }
     }
+    // In the implement mode, the members also include the default methods, like the legacy handler.
     Target target = classTarget(psiClass);
-    if (target == null || target.members().isEmpty()) return null;
-    // Show the action only when the class has a method that it must implement.
-    if (myToImplement && target.container().onlyPrimary().length == 0) return null;
-    return target;
+    return target == null || target.members().isEmpty() ? null : target;
   }
 
   private static @Nullable PsiEnumConstant findEnumConstant(@NotNull ActionContext context) {
