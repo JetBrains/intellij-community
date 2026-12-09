@@ -76,10 +76,16 @@ object PodmanCli : EngineCliDialect {
   /** An engine that does not run and an unknown system connection give [EngineResult.MissingPrerequisite]. */
   override fun missingPrerequisite(stderr: String): EngineResult.MissingPrerequisite? {
     if (stderr.contains(ENGINE_NOT_RUNNING_TEXT)) {
-      return EngineResult.MissingPrerequisite(ContainerEnginePodmanBundle.message("podman.engine.not.running"))
+      return EngineResult.MissingPrerequisite(
+        ContainerEnginePodmanBundle.message("podman.engine.not.running"),
+        summary = ContainerEnginePodmanBundle.message("podman.engine.not.running.summary"),
+      )
     }
     val connection = CONNECTION_NOT_FOUND_REGEX.find(stderr) ?: return null
-    return EngineResult.MissingPrerequisite(ContainerEnginePodmanBundle.message("podman.connection.not.found", connection.groupValues[1]))
+    return EngineResult.MissingPrerequisite(
+      ContainerEnginePodmanBundle.message("podman.connection.not.found", connection.groupValues[1]),
+      summary = ContainerEnginePodmanBundle.message("podman.connection.not.found.summary"),
+    )
   }
 
   override fun isMissingContainer(stderr: String): Boolean = stderr.contains(NO_SUCH_CONTAINER_TEXT)

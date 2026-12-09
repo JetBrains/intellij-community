@@ -4,12 +4,10 @@ package com.intellij.platform.containerEngine.settings.frontend
 import com.intellij.ide.ui.search.SearchableOptionProcessor
 import com.intellij.openapi.Disposable
 import com.intellij.platform.containerEngine.ContainerOperations
-import com.intellij.platform.containerEngine.EngineCandidate
 import com.intellij.platform.containerEngine.EngineConnection
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
-import com.intellij.platform.eel.EelDescriptor
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -71,8 +69,6 @@ class ContainerEnginesSearchableOptionContributorTest {
 
   private class NamedProvider(override val displayName: String) : EngineProvider {
     override val id: EngineProviderId = EngineProviderId(displayName.lowercase())
-
-    override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> = error("Not used")
 
     override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = error("Not used")
   }

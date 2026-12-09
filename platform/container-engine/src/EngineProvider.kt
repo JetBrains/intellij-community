@@ -20,24 +20,33 @@ interface EngineProvider {
   val displayName: @Nls String
 
   /**
+   * The noun for a context of the tool in a text for the user: "context" for Docker, and "system connection" for Podman.
+   * The default is "context".
+   */
+  val contextNoun: @Nls String
+    get() = ContainerEngineBundle.message("engine.context.noun")
+
+  /**
    * The name of the command line tool of the engine, for example `docker`, or null when the engine has no such tool.
-   * The settings page shows it in the tag of the candidate with [EngineCandidate.isToolDefault].
    */
   val toolName: @NlsSafe String?
     get() = null
 
   /**
-   * Returns the context in [parameters], or null when they have none. A blank context is the same as no context.
-   * The context is the Docker context or the Podman system connection.
-   * The default returns null, for an engine without contexts.
+   * Returns the connection parameters that hold [context] and [executable]. A null or blank value is absent.
+   * The default returns an empty map. Only the provider knows the keys of its parameters.
    */
-  fun contextOf(parameters: Map<String, String>): String? = null
+  fun connectionParameters(context: String?, executable: String?): Map<String, String> = emptyMap()
 
-  /** Returns the connection parameters that hold [context]. A null or blank [context] gives an empty map. */
-  fun parametersOfContext(context: String?): Map<String, String> = emptyMap()
-
-  /** Returns the name that the IDE shows for the engine with [context]. A null [context] means no context. The function does no I/O. */
-  fun displayNameOfContext(context: String?): @Nls String = context ?: displayName
+  /**
+   * Lists the contexts of the tool of the engine. The tool runs in [accessEnvironment].
+   * The function runs the executable of [parameters], or the default executable.
+   *
+   * A [EngineResult.Success] with an empty list means that the tool answered and has no context.
+   * Each other result tells why the tool gave no answer. The default returns [EngineResult.Unsupported].
+   */
+  suspend fun listContexts(accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineResult<List<EngineContext>> =
+    EngineResult.Unsupported
 
   /**
    * Returns the context that the tool uses for a command without a context, or null when the engine has no named context.
@@ -45,27 +54,31 @@ interface EngineProvider {
    * The tool runs in [accessEnvironment]. The function runs the executable of [parameters], or the default executable.
    * A [EngineResult.Success] with null means that the tool answered and the engine has no named context, like the native Podman engine.
    * Each other result tells why the tool gave no answer. [EngineResult.MissingPrerequisite.isExecutableAbsent] tells an absent tool.
-   * The default reads the candidate with [EngineCandidate.isToolDefault] of [discover].
-   * Without such a candidate, the default gives a [EngineResult.MissingPrerequisite].
+   * The default reads [listContexts]. An empty list gives a null context. Else it gives the current context.
+   * A list without a current context gives a [EngineResult.MissingPrerequisite].
    */
   suspend fun toolDefaultContext(accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineResult<String?> =
-    when (val discovered = discover(accessEnvironment)) {
-      is EngineResult.Success -> discovered.value.firstOrNull { it.isToolDefault }?.let { EngineResult.Success(contextOf(it.parameters)) }
-                                 ?: EngineResult.MissingPrerequisite(
-                                   ContainerEngineBundle.message("engine.tool.default.unknown", displayName)
-                                 )
-      else -> discovered.mapSuccess { null }
+    when (val listed = listContexts(accessEnvironment, parameters)) {
+      is EngineResult.Success -> toolDefaultOf(listed.value)
+      EngineResult.Unsupported -> EngineResult.Unsupported
+      is EngineResult.MissingPrerequisite -> listed
+      EngineResult.MissingContainer -> EngineResult.MissingContainer
+      is EngineResult.Failure -> listed
     }
 
   /**
-   * Finds the engines that [accessEnvironment] can reach.
-   * The settings page and the "Containers" tab of the file chooser call it. The resolution of a container root path does not.
-   *
-   * A [EngineResult.Success] with an empty list means that the tool of the engine answered and knows no engine.
-   * Each other result tells why the discovery found nothing. For example, [EngineResult.MissingPrerequisite] has a localized reason
-   * for an absent executable or a tool that did not answer in time.
+   * Returns the tool default that [contexts] of a successful [listContexts] give. The rule of [toolDefaultContext] is this function.
+   * An empty list gives a null context. Else the result is the current context, or a [EngineResult.MissingPrerequisite] without one.
    */
-  suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>>
+  fun toolDefaultOf(contexts: List<EngineContext>): EngineResult<String?> =
+    when {
+      contexts.isEmpty() -> EngineResult.Success(null)
+      else -> contexts.firstOrNull { it.isCurrent }?.let { EngineResult.Success(it.name) }
+              ?: EngineResult.MissingPrerequisite(
+                ContainerEngineBundle.message("engine.tool.default.unknown", displayName, contextNoun),
+                summary = ContainerEngineBundle.message("engine.summary.default.unknown", contextNoun),
+              )
+    }
 
   /**
    * Chooses a connector for [connection] and returns its operations.
@@ -115,5 +128,5 @@ suspend fun EngineProvider.firstConnectorOperations(
   for (connector in connectors) {
     connector.operations(connection)?.let { return EngineResult.Success(it) }
   }
-  return EngineResult.MissingPrerequisite(noConnectorReason())
+  return EngineResult.MissingPrerequisite(noConnectorReason(), summary = ContainerEngineBundle.message("engine.summary.no.connector"))
 }

@@ -74,7 +74,7 @@ internal class ContainerDeployingStrategy(
 }
 
 private fun ijentLabel(target: ContainerDeployTarget): String =
-  "Container ${target.descriptor.providerId}:${target.descriptor.containerId}@${target.connection.id}"
+  "Container ${target.descriptor.providerId}:${target.descriptor.containerId}@${target.descriptor.connectionKey}"
 
 /**
  * Starts a lease on [accessEnvironment] in [ijentProcessScope] and returns when the lease is active.

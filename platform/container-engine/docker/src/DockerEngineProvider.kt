@@ -3,9 +3,9 @@ package com.intellij.platform.containerEngine.docker
 
 import com.intellij.platform.containerEngine.ContainerOperations
 import com.intellij.platform.containerEngine.EelEngineCliLauncher
-import com.intellij.platform.containerEngine.EngineCandidate
 import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineConnection
+import com.intellij.platform.containerEngine.EngineContext
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
@@ -23,50 +23,24 @@ internal class DockerEngineProvider(private val launcher: EngineCliLauncher = Ee
   override val displayName: @Nls String
     get() = ContainerEngineDockerBundle.message("docker.provider.name")
 
+  override val contextNoun: @Nls String
+    get() = ContainerEngineDockerBundle.message("docker.context.noun")
+
   override val toolName: String
     get() = DockerCli.DEFAULT_EXECUTABLE
 
-  override fun contextOf(parameters: Map<String, String>): String? = DockerConnectionParameters.of(parameters).context
+  override fun connectionParameters(context: String?, executable: String?): Map<String, String> =
+    DockerConnectionParameters(executable = executable?.takeIf { it.isNotBlank() }, context = context?.takeIf { it.isNotBlank() }).toMap()
 
-  override fun parametersOfContext(context: String?): Map<String, String> =
-    DockerConnectionParameters(context = context?.takeIf { it.isNotBlank() }).toMap()
-
-  override fun displayNameOfContext(context: String?): String =
-    if (context == null) displayName else ContainerEngineDockerBundle.message("docker.candidate.name", context)
-
-  /**
-   * Returns one candidate for each context of `docker context ls`. The current context is the default of the tool.
-   * A CLI that is absent, fails or does not answer gives the result of the launcher or of the parser.
-   */
-  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> =
-    listContexts(accessEnvironment, DockerCli.DEFAULT_EXECUTABLE).mapSuccess { contexts ->
-      contexts.map { context ->
-        EngineCandidate(
-          name = displayNameOfContext(context.name),
-          providerId = DOCKER_PROVIDER_ID,
-          accessEnvironment = accessEnvironment,
-          parameters = parametersOfContext(context.name),
-          isToolDefault = context.current,
-        )
-      }
-    }
-
-  /**
-   * Runs the same `docker context ls` as [discover], with the executable of [parameters]. The current context is the default.
-   * A list without a current context is a [EngineResult.MissingPrerequisite].
-   */
-  override suspend fun toolDefaultContext(accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineResult<String?> {
+  /** Returns one context for each row of `docker context ls`, with the executable of [parameters]. The current context is the default. */
+  override suspend fun listContexts(accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineResult<List<EngineContext>> {
     val executable = DockerConnectionParameters.of(parameters).executable ?: DockerCli.DEFAULT_EXECUTABLE
-    return when (val listed = listContexts(accessEnvironment, executable)) {
-      is EngineResult.Success -> listed.value.firstOrNull { it.current }?.let { EngineResult.Success(it.name) }
-                                 ?: EngineResult.MissingPrerequisite(
-                                   ContainerEngineDockerBundle.message("docker.tool.default.unknown", executable)
-                                 )
-      else -> listed.mapSuccess { null }
+    return listDockerContexts(accessEnvironment, executable).mapSuccess { contexts ->
+      contexts.map { EngineContext(name = it.name, endpoint = it.dockerEndpoint, isCurrent = it.current) }
     }
   }
 
-  private suspend fun listContexts(accessEnvironment: EelDescriptor, executable: String): EngineResult<List<DockerContext>> =
+  private suspend fun listDockerContexts(accessEnvironment: EelDescriptor, executable: String): EngineResult<List<DockerContext>> =
     launcher.runAndParse(accessEnvironment, executable, DockerCli.contextListArguments(), DockerCli::parseContexts)
 
   override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> =

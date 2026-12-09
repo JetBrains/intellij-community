@@ -6,11 +6,9 @@ import com.intellij.platform.containerEngine.ContainerOperations
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerSnapshot
 import com.intellij.platform.containerEngine.ContainerState
-import com.intellij.platform.containerEngine.EngineCandidate
 import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineCliOutput
 import com.intellij.platform.containerEngine.EngineConnection
-import com.intellij.platform.containerEngine.EngineConnectionId
 import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
@@ -23,20 +21,25 @@ import com.intellij.platform.ijent.IjentSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import java.lang.reflect.Proxy
 import kotlin.time.Duration
 
 internal const val FULL_ID: String = "d0396f2b21d49647b0db5d413b5ea0ce3f871c580ba44feaa5ec1cb43b117795"
 internal const val SHORT_ID: String = "d0396f2b21d4"
 
-/** The ID of the saved record of [connection]. It differs from its key. */
-internal val CONNECTION_ID: EngineConnectionId = EngineConnectionId("record-1")
+/** The name of the connection that [connection] makes. */
+internal const val CONNECTION_NAME: String = "Test engine"
 
-/** The key of [CONNECTION_ID]. A path of a test holds it. The key has the current form. See `EngineConnectionKeys.hasCurrentFormat`. */
-internal val CONNECTION_KEY: EngineConnectionKey = EngineConnectionKey("local-record-1")
+/** The key of the connection that [connection] makes. A path of a test holds it. The key has the current form. */
+internal val CONNECTION_KEY: EngineConnectionKey = EngineConnectionKey("local-test-engine")
 
-/** The key of an engine connection of a test. It differs from the ID of the connection. */
-internal val EngineConnection.key: EngineConnectionKey get() = EngineConnectionKey("local-${id.value}")
+private val NOT_KEY_CHARACTERS = Regex("[^a-z0-9]+")
+
+/** The key of an engine connection of a test. It derives from the name: a name of other letters gives another key. */
+internal val EngineConnection.key: EngineConnectionKey
+  get() = EngineConnectionKey("local-" + name.lowercase().replace(NOT_KEY_CHARACTERS, "-"))
 
 /** An access environment that the tests never reach. */
 internal object FakeAccessEnvironment : EelDescriptor {
@@ -45,7 +48,7 @@ internal object FakeAccessEnvironment : EelDescriptor {
 }
 
 internal fun connection(providerId: EngineProviderId, parameters: Map<String, String> = emptyMap()): EngineConnection =
-  EngineConnection(CONNECTION_ID, "Test engine", providerId, FakeAccessEnvironment, parameters)
+  EngineConnection(CONNECTION_NAME, providerId, FakeAccessEnvironment, parameters)
 
 internal fun snapshot(providerId: EngineProviderId, state: ContainerState, id: String = FULL_ID): ContainerSnapshot =
   ContainerSnapshot(ContainerRef(providerId, id), "ijpl-263058-test", state, "alpine:latest")
@@ -124,15 +127,13 @@ internal class FakeProvider(
 ) : EngineProvider {
   override val displayName: String get() = "Fake ${id.value}"
 
-  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> =
-    throw AssertionError("Unexpected discovery")
-
   override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = operationsResult(connection)
 }
 
 /**
- * An environment whose effective connections are [connections]. It runs no discovery.
+ * An environment whose engines are [connections]. It calls no tool for the current context.
  * [resolveConnection] finds a connection by its provider and its key.
+ * A connection without a provider in [providers] gets a provider that fails on each call.
  */
 internal class FakeEnvironment(
   @Volatile var connections: List<EngineConnection>?,
@@ -140,10 +141,18 @@ internal class FakeEnvironment(
 ) : ContainerDeployEnvironment {
   private val providers = providers.toList()
 
-  override suspend fun <R> listEffective(discoveryTimeout: Duration, listing: suspend (EffectiveConnection) -> R): EffectiveListing<R> =
+  /** A test emits here to tell the tab that a tool default changed. */
+  val toolDefaultChangeSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+  override val toolDefaultChanges: Flow<Unit> get() = toolDefaultChangeSignal
+
+  override suspend fun <R> listEngines(discoveryTimeout: Duration, listing: suspend (LocalEngine) -> R): List<Pair<LocalEngine, R>> =
     coroutineScope {
-      val entries = connections.orEmpty().map { EffectiveConnection(it, it.key) }
-      EffectiveListing(entries.map { entry -> async { entry to listing(entry) } }.awaitAll(), isDetectionFailed = false)
+      val engines = connections.orEmpty().map { connection ->
+        val provider = findProvider(connection.providerId) ?: FakeProvider(connection.providerId) { throw AssertionError("No provider") }
+        LocalEngine(provider, null, connection, connection.key)
+      }
+      engines.map { engine -> async { engine to listing(engine) } }.awaitAll()
     }
 
   override suspend fun resolveConnection(providerId: EngineProviderId, key: EngineConnectionKey): EngineConnection? =
@@ -154,8 +163,8 @@ internal class FakeEnvironment(
 
 /** An environment that fails on each call. A machine that uses it proves that its resolution does no I/O. */
 internal object FailingEnvironment : ContainerDeployEnvironment {
-  override suspend fun <R> listEffective(discoveryTimeout: Duration, listing: suspend (EffectiveConnection) -> R): EffectiveListing<R> =
-    throw AssertionError("Unexpected read of the connections")
+  override suspend fun <R> listEngines(discoveryTimeout: Duration, listing: suspend (LocalEngine) -> R): List<Pair<LocalEngine, R>> =
+    throw AssertionError("Unexpected read of the engines")
 
   override suspend fun resolveConnection(providerId: EngineProviderId, key: EngineConnectionKey): EngineConnection? =
     throw AssertionError("Unexpected resolution of the key $key")

@@ -5,7 +5,6 @@ import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerOperations
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerState
-import com.intellij.platform.containerEngine.EngineConnectionId
 import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
@@ -234,7 +233,8 @@ class ContainerDeploymentTest {
   @Test
   fun `a missing connection and a missing provider give their failures`(): Unit = timeoutRunBlocking {
     val cases = listOf<Pair<(Setup) -> Unit, Reason>>(
-      { s: Setup -> s.environment.connections = listOf(connection(DOCKER_PROVIDER_ID).copy(id = EngineConnectionId("other"))) } to Reason.CONNECTION_NOT_FOUND,
+      { s: Setup -> s.environment.connections = listOf(connection(DOCKER_PROVIDER_ID).copy(name = "Other")) } to
+        Reason.CONNECTION_NOT_FOUND,
       { s: Setup -> s.environment.connections = null } to Reason.CONNECTION_NOT_FOUND,
       { s: Setup -> s.environment.connections = listOf(connection(PODMAN_PROVIDER_ID)) } to Reason.CONNECTION_NOT_FOUND,
     )

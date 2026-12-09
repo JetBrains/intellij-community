@@ -185,5 +185,6 @@ class ContainerAgentFailureTest {
       RecordingOperations(EngineResult.MissingContainer),
       ContainerRef(DOCKER_PROVIDER_ID, FULL_ID),
       "web",
+      "Docker",
     )
 }

@@ -35,8 +35,6 @@
     <orderEntry type="module" module-name="intellij.platform.projectModel" />
     <orderEntry type="module" module-name="intellij.platform.util" />
     <orderEntry type="module" module-name="intellij.platform.backend.baseline" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.containerEngine.docker" />
-    <orderEntry type="module" module-name="intellij.platform.containerEngine.podman" />
     <orderEntry type="module" module-name="intellij.platform.eel.provider" />
     <orderEntry type="module" module-name="intellij.platform.ide.core" />
   </component>

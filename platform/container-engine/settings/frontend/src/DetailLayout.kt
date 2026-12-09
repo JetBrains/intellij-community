@@ -10,7 +10,6 @@ import com.intellij.ui.components.JBPanelWithEmptyText
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.Cell
 import com.intellij.util.ui.JBUI
-import com.intellij.util.ui.StatusText
 import com.intellij.util.ui.components.BorderLayoutPanel
 import java.awt.Dimension
 import java.awt.Rectangle
@@ -45,11 +44,8 @@ private const val SCROLL_UNIT_INCREMENT = 10
 internal class DetailHolder : BorderLayoutPanel(), Scrollable {
   private var placeholder: JBPanelWithEmptyText? = null
 
-  /** The text of the placeholder, or null while the holder shows a detail editor. */
-  val emptyText: StatusText? get() = placeholder?.emptyText
-
   init {
-    showPlaceholder { }
+    showPlaceholder()
   }
 
   /** Shows [component] in place of the previous content. */
@@ -61,11 +57,9 @@ internal class DetailHolder : BorderLayoutPanel(), Scrollable {
     repaint()
   }
 
-  /** Shows a new placeholder in place of the previous content. [fill] sets the text of the placeholder. */
-  fun showPlaceholder(fill: (StatusText) -> Unit) {
-    val shown = JBPanelWithEmptyText()
-    shown.emptyText.clear()
-    fill(shown.emptyText)
+  /** Shows a new empty placeholder in place of the previous content. */
+  fun showPlaceholder() {
+    val shown = JBPanelWithEmptyText().apply { emptyText.clear() }
     placeholder = shown
     removeAll()
     addToCenter(shown)

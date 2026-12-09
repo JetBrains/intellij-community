@@ -106,6 +106,8 @@ jvm_library(
         "//platform/platform-api:ide",
         "//platform/ide-core",
         "//platform/eel",
+        "//fleet/rpc",
+        "//platform/core-ui",
         "//libraries/junit6",
         "//libraries/kotlinx/coroutines/core",
         "//platform/testFramework/junit5",

@@ -3,472 +3,455 @@ package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.icons.AllIcons
-import com.intellij.openapi.actionSystem.ActionUpdateThread
-import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.keymap.KeymapUtil
-import com.intellij.openapi.observable.properties.AtomicBooleanProperty
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.ConfigurationException
-import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.ui.DialogPanel
+import com.intellij.openapi.ui.TextFieldWithBrowseButton
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.text.HtmlChunk
-import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
 import com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi
-import com.intellij.platform.containerEngine.settings.shared.EngineProviderDto
-import com.intellij.platform.containerEngine.settings.shared.EngineSettingsStateDto
+import com.intellij.platform.containerEngine.settings.shared.EngineInspectionDto
+import com.intellij.platform.containerEngine.settings.shared.EngineProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSettingsDto
+import com.intellij.platform.containerEngine.settings.shared.EngineStatusDto
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
-import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.CollectionListModel
-import com.intellij.ui.CommonActionsPanel
+import com.intellij.ui.DocumentAdapter
+import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
-import com.intellij.ui.ToolbarDecorator
+import com.intellij.ui.components.ActionLink
+import com.intellij.ui.components.JBCheckBox
+import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBList
+import com.intellij.ui.components.JBTextArea
+import com.intellij.ui.components.JBTextField
+import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.AlignY
-import com.intellij.ui.dsl.builder.COLUMNS_MEDIUM
+import com.intellij.ui.dsl.builder.COLUMNS_LARGE
+import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
 import com.intellij.ui.dsl.builder.RightGap
-import com.intellij.ui.dsl.builder.Row
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
+import com.intellij.ui.dsl.builder.selected
 import com.intellij.ui.dsl.builder.text
 import com.intellij.ui.dsl.listCellRenderer.listCellRenderer
-import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import com.intellij.util.ui.JBUI
-import com.intellij.util.ui.StatusText
-import com.intellij.util.ui.components.BorderLayoutPanel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.annotations.Nls
-import java.awt.event.ActionListener
+import java.awt.Dimension
+import java.awt.Font
 import javax.swing.JComponent
+import javax.swing.JEditorPane
+import javax.swing.JTextField
 import javax.swing.ListSelectionModel
+import javax.swing.event.DocumentEvent
 
 private val LOG = logger<ContainerEnginesPage>()
 
-private val NO_BREAK_SPACE = 0xA0.toChar()
+// We chose 500 ms at random. It waits for the user to stop typing the path before the page inspects the engine again.
+private const val PATH_EDIT_DELAY_MS = 500L
+
+/** The width of the popup with the details of a failure, in unscaled pixels. */
+private const val DETAILS_POPUP_WIDTH = 420
+
+/** The height of the popup with the details of a failure, in unscaled pixels. */
+private const val DETAILS_POPUP_HEIGHT = 120
 
 /**
- * The Swing part of the Container Engines page: the connection list and the detail editor of the selected row.
+ * The Swing part of the Container Engines page: the list of the engines and the engine panel of the selected engine.
  *
- * [EngineSettingsModel] holds the state. The page renders it after each change. The page lives on the UI thread.
- * The page reads and changes the engine state only through [ContainerEngineSettingsApi].
- * The page does not wait for the API on the UI thread.
+ * The engine panel shows, from top to bottom:
+ * - The check box "Detect the CLI automatically". It is on while the engine has no saved custom path.
+ * - The CLI path field. While the check box is on, the field is disabled and shows the detected path.
+ *   While the check box is off, the field is editable, starts with the detected path or the saved custom path, and has a Browse button.
+ *   The Browse button chooses a file of the local file system.
+ * - The table of the contexts (Docker) or the system connections (Podman). It is information only. See [ContextTable].
+ * - The hint that tells how to change the current context.
+ * - The status line: the warning icon, the cause sentence, and the Details link. The link is a focusable cell, and it shows
+ *   only when the failure has details.
+ *   The success state shows the number of containers.
+ *
+ * The page saves a custom path only while the check box is off and the path differs from the detected path.
+ * An engine with the check box on has no saved path. The page inspects the engine again after each change of the check box and the path.
+ * The design decisions are in `platform/container-engine/daemon/docs/containers-target-ux.md`.
+ *
+ * [EngineSettingsModel] holds the edits. The page renders them after each change. The page lives on the UI thread.
+ * The page reads and changes the engine state only through [api]. The page does not wait for the API on the UI thread.
  * The only exception is [apply]: it waits for the save under a modal progress, as the Settings dialog needs the result.
- * [scope] owns the discovery, the reads, and the background work of the detail editor. The owner cancels it when the page goes away.
+ * [scope] owns the reads and the inspections. The owner cancels it when the page goes away.
  */
-internal class ContainerEnginesPage(private val scope: CoroutineScope) {
+internal class ContainerEnginesPage(
+  private val scope: CoroutineScope,
+  private val api: suspend () -> ContainerEngineSettingsApi = { ContainerEngineSettingsApi.getInstance() },
+) {
+  private val modality = ModalityState.current().asContextElement()
   private val model = EngineSettingsModel()
-  private val discovery = EngineDiscovery(scope) { accessEnvironment, providerId ->
-    ContainerEngineSettingsApi.getInstance().discover(accessEnvironment, providerId)
-  }
-  private var providers: List<EngineProviderDto> = emptyList()
-  private var environments: List<AccessEnvironmentDto> = emptyList()
-  /** Increases with each [apply]. A read that started before an [apply] does not replace the saved connections. */
-  private var applyCount = 0
-  private val listModel = CollectionListModel<EngineRow>()
+
+  /** The last inspection of each engine. An engine has no entry before its first inspection ends. */
+  private val inspections = HashMap<String, EngineInspectionDto>()
+
+  /** The engines with an inspection that did not end. */
+  private val checking = HashSet<String>()
+  private val inspectionJobs = HashMap<String, Job>()
+  private val listModel = CollectionListModel<EngineSettingsDto>()
   private val list = JBList(listModel)
   private val detailHolder = DetailHolder().apply { border = JBUI.Borders.empty(5, 10) }
-  private val noticeHolder = BorderLayoutPanel()
   private var detail: Detail? = null
   private var updatingList = false
-  private var rowsKnown = false
 
   val component: JComponent
 
   init {
     list.selectionMode = ListSelectionModel.SINGLE_SELECTION
-    list.emptyText.text = ContainerEngineSettingsBundle.message("list.empty")
-    list.cellRenderer = listCellRenderer<EngineRow> {
-      val row = value
-      val name = row.name.ifBlank { ContainerEngineSettingsBundle.message("row.unnamed") }
-      icon(engineIcon(row.providerId))
-      when (row) {
-        is EngineRow.Saved -> text(name)
-        is EngineRow.Draft -> text(name) { attributes = SimpleTextAttributes.REGULAR_ITALIC_ATTRIBUTES }
-        is EngineRow.Detected -> text(name) { foreground = greyForeground }
-      }
-      model.tag(row, toolName(row.providerId))?.let { tag ->
-        text(tag) { foreground = greyForeground }
-      }
-      if (!row.accessEnvironment.isLocal) {
-        text(row.accessEnvironment.name) { foreground = greyForeground }
+    list.emptyText.clear()
+    list.cellRenderer = listCellRenderer<EngineSettingsDto> {
+      icon(engineIcon(value.providerId))
+      text(value.displayName)
+      if (isCliMissing(inspections[value.providerId]?.status)) {
+        text(ContainerEngineSettingsBundle.message("row.cli.not.found")) { foreground = greyForeground }
       }
     }
     list.addListSelectionListener { event ->
       if (!updatingList && !event.valueIsAdjusting) {
-        val key = list.selectedValue?.key
-        if (key != detail?.key) showDetail(key)
+        val providerId = list.selectedValue?.providerId
+        if (providerId != detail?.providerId) showDetail(providerId)
       }
     }
-    val decorated = ToolbarDecorator.createDecorator(list)
-      .setAddAction { addDraft() }
-      .setAddActionUpdater { canAdd() }
-      .setRemoveAction { removeSelected() }
-      .setRemoveActionUpdater { canRemove(list.selectedValue) }
-      .disableUpDownActions()
-      .createPanel()
-    val detailScroll = DetailScrollPane(detailHolder)
-    component = createPageSplitter(BorderLayoutPanel().addToCenter(decorated).addToBottom(noticeHolder), detailScroll)
-    AddConnectionAction().registerCustomShortcutSet(CommonActionsPanel.getCommonShortcut(CommonActionsPanel.Buttons.ADD), detailScroll)
-    renderEmptyState()
+    component = createPageSplitter(ScrollPaneFactory.createScrollPane(list, true), DetailScrollPane(detailHolder))
   }
 
   val isModified: Boolean
     get() = model.isModified
 
-  /** Reads the saved connections, shows them, and starts the discovery in the local environment. */
+  /** Reads the engines, shows them, and inspects each of them. */
   fun start() {
-    renderList()
-    load(::show)
-  }
-
-  /**
-   * Saves the changes and shows the saved engine connections of the store.
-   *
-   * @throws ConfigurationException when a name is blank or when the store does not save the changes. The changes stay then.
-   */
-  @Throws(ConfigurationException::class)
-  fun apply() {
-    model.firstInvalid()?.let { invalid ->
-      renderList(invalid, rebuildDetail = true)
-      throw ConfigurationException(ContainerEngineSettingsBundle.message("error.name.blank"))
-    }
-    val changes = model.changes()
-    val title = ContainerEngineSettingsBundle.message("save.progress.title")
-    val connections = runWithModalProgressBlocking(ModalTaskOwner.component(component), title) {
-      saveChanges(changes) { ContainerEngineSettingsApi.getInstance().save(it) }
-    }
-    model.onSaved(connections)
-    applyCount++
-    renderList(detail?.key?.let { changes.savedKeys[it] ?: it }, rebuildDetail = true)
-  }
-
-  fun reset() {
-    val fallback = when (val row = detail?.key?.let(model::row)) {
-      is EngineRow.Draft -> row.candidate?.let { EngineRowKey.Detected(it) }
-      is EngineRow.Saved, is EngineRow.Detected -> row.key
-      null -> null
-    }
-    model.reset()
-    renderList(fallback, rebuildDetail = true)
-    load(::show)
-  }
-
-  /**
-   * Reads the state of the settings page, and gives it to [onLoaded] on the UI thread.
-   * The page drops a state that it read before an [apply].
-   * A failed read leaves the list empty, and the empty list tells that the read failed.
-   */
-  private fun load(onLoaded: (EngineSettingsStateDto) -> Unit) {
-    val modality = ModalityState.current().asContextElement()
-    val started = applyCount
     scope.launch {
-      val state = try {
-        ContainerEngineSettingsApi.getInstance().state()
+      val engines = try {
+        api().engines()
       }
       catch (e: Throwable) {
         rethrowControlFlowException(e)
-        LOG.warn("The page did not read the engine connections", e)
+        LOG.warn("The page did not read the engines", e)
         null
       }
       withContext(Dispatchers.UI + modality) {
-        when {
-          started != applyCount -> Unit
-          state != null -> onLoaded(state)
-          else -> showLoadFailure()
-        }
+        if (engines != null) showEngines(engines) else showLoadFailure()
       }
     }
   }
 
-  /** Shows the error of a failed read. The detail area shows no text then. */
+  /**
+   * Saves the custom paths and shows them as saved.
+   *
+   * @throws ConfigurationException when the store does not save the paths. The edits stay then.
+   */
+  @Throws(ConfigurationException::class)
+  fun apply() {
+    val customExecutables = model.customExecutables()
+    val title = ContainerEngineSettingsBundle.message("save.progress.title")
+    runWithModalProgressBlocking(ModalTaskOwner.component(component), title) {
+      saveChanges(customExecutables) { api().saveCustomExecutables(it) }
+    }
+    model.onSaved(customExecutables)
+    detail?.render()
+  }
+
+  /**
+   * Drops the edits. The page shows the saved paths.
+   * An engine whose custom path changes by the reset is inspected again, and the call cancels the inspection of the dropped path.
+   */
+  fun reset() {
+    val before = model.rows.associate { it.providerId to model.customExecutable(it.providerId) }
+    model.reset()
+    showDetail(detail?.providerId)
+    for (engine in model.rows) {
+      if (model.customExecutable(engine.providerId) != before[engine.providerId]) startInspection(engine.providerId, 0)
+    }
+  }
+
+  /** Shows the error of a failed read. The engine panel shows no text then. */
   internal fun showLoadFailure() {
     list.emptyText.setText(ContainerEngineSettingsBundle.message("error.load.failed"), SimpleTextAttributes.ERROR_ATTRIBUTES)
-    rowsKnown = false
-    renderEmptyState()
   }
 
-  /** Shows [state] and starts the discovery in the local environment, when it did not start before. */
-  private fun show(state: EngineSettingsStateDto) {
-    showState(state)
-    localEnvironment()?.let(::startDiscovery)
-  }
-
-  /** Shows [state] without the discovery. */
-  internal fun showState(state: EngineSettingsStateDto) {
-    list.emptyText.text = ContainerEngineSettingsBundle.message("list.empty")
-    providers = state.providers
-    environments = state.accessEnvironments
-    model.load(state.connections)
-    rowsKnown = true
-    renderList()
-  }
-
-  private fun localEnvironment(): AccessEnvironmentDto? = environments.firstOrNull { it.isLocal }
-
-  private fun providerName(providerId: String): String = providers.firstOrNull { it.id == providerId }?.displayName ?: providerId
-
-  private fun toolName(providerId: String): String? = providers.firstOrNull { it.id == providerId }?.toolName
-
-  private fun startDiscovery(accessEnvironment: AccessEnvironmentDto) {
-    val modality = ModalityState.current().asContextElement()
-    discovery.start(accessEnvironment, providers.map { it.id }, model::onDiscoveryStarted) { environment, providerId, result ->
-      withContext(Dispatchers.UI + modality) {
-        model.onDiscovered(environment, providerId, result)
-        renderList()
-        renderNotices()
-      }
-    }
-    renderNotices()
-  }
-
-  /** Shows a busy line while discovery runs, and one line for each provider whose discovery did not succeed. */
-  private fun renderNotices() {
-    noticeHolder.removeAll()
-    val discovering = model.isDiscovering
-    val problems = model.discoveryProblems
-    if (discovering || problems.isNotEmpty()) {
-      val notices = panel {
-        if (discovering) {
-          row {
-            icon(AnimatedIcon.Default.INSTANCE).gap(RightGap.SMALL)
-            comment(ContainerEngineSettingsBundle.message("discovery.running"))
-          }
-        }
-        for (problem in problems) {
-          row {
-            icon(AllIcons.General.Warning).align(AlignY.TOP).gap(RightGap.SMALL)
-            comment(HtmlChunk.text(noticeText(problem)).toString())
-          }
-        }
-      }
-      noticeHolder.addToCenter(BorderLayoutPanel().withBorder(JBUI.Borders.empty(4, 8)).addToCenter(notices))
-    }
-    noticeHolder.revalidate()
-    noticeHolder.repaint()
-  }
-
-  private fun noticeText(problem: DiscoveryProblem): @Nls String {
-    val provider = providerName(problem.providerId)
-    return if (problem.accessEnvironment.isLocal) {
-      ContainerEngineSettingsBundle.message("discovery.problem", provider, problem.reason)
-    }
-    else {
-      ContainerEngineSettingsBundle.message("discovery.problem.environment", provider, problem.accessEnvironment.name, problem.reason)
-    }
-  }
-
-  private fun renderList(selectKey: EngineRowKey? = detail?.key, rebuildDetail: Boolean = false) {
-    val rows = model.rows
+  /** Shows [engines] and inspects each of them. The selected engine stays selected, else the first engine is selected. */
+  internal fun showEngines(engines: List<EngineSettingsDto>) {
+    list.emptyText.clear()
+    model.load(engines)
+    val selected = (detail?.providerId ?: list.selectedValue?.providerId).takeIf { id -> engines.any { it.providerId == id } }
+                   ?: engines.firstOrNull()?.providerId
     updatingList = true
     try {
-      listModel.replaceAll(rows)
-      val target = defaultSelection(rows, selectKey)
-      val index = rows.indexOfFirst { it.key == target }
+      listModel.replaceAll(engines)
+      val index = engines.indexOfFirst { it.providerId == selected }
       if (index >= 0) list.selectedIndex = index else list.clearSelection()
     }
     finally {
       updatingList = false
     }
-    val selected = list.selectedValue?.key
-    if (rebuildDetail || selected != detail?.key) showDetail(selected) else renderEmptyState()
+    showDetail(selected)
+    for (engine in engines) startInspection(engine.providerId, 0)
   }
 
-  /** Rebuilds the detail editor after the current Swing event. A combo box of the old editor sends that event. */
-  private fun renderLater(key: EngineRowKey) {
-    val modality = ModalityState.current().asContextElement()
-    scope.launch(Dispatchers.UI + modality) {
-      renderList(key, rebuildDetail = true)
-    }
+  /** Shows [inspection] as the last inspection of [providerId]. */
+  internal fun showInspection(providerId: String, inspection: EngineInspectionDto) {
+    checking.remove(providerId)
+    inspections[providerId] = inspection
+    model.onInspected(providerId, inspection.detectedExecutable)
+    list.repaint()
+    detail?.takeIf { it.providerId == providerId }?.render()
   }
-
-  private fun showDetail(key: EngineRowKey?) {
-    detail?.scope?.cancel()
-    detail = null
-    val row = key?.let(model::row)
-    if (row != null) {
-      val shown = Detail(row, scope.childScope("Container engine detail"))
-      detail = shown
-      detailHolder.showDetail(shown.panel)
-    }
-    else {
-      renderEmptyState()
-    }
-  }
-
-  /** Adds a connection with the shortcut of the Add button of the list, while the focus is in the detail area. */
-  private inner class AddConnectionAction : DumbAwareAction() {
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
-
-    override fun update(e: AnActionEvent) {
-      e.presentation.isEnabled = canAdd()
-    }
-
-    override fun actionPerformed(e: AnActionEvent) {
-      addDraft()
-    }
-  }
-
-  private fun canAdd(): Boolean = providers.isNotEmpty() && localEnvironment() != null
 
   /**
-   * Shows the placeholder of the detail area while no detail is shown.
-   * The placeholder has no text until the page knows its rows.
+   * Inspects the engine [providerId] with its custom path after [delayMillis], and cancels the inspection that runs for it.
+   * The page shows the last inspection of the engine until the new inspection ends.
    */
-  private fun renderEmptyState() {
-    if (detail != null) return
-    detailHolder.showPlaceholder { emptyText ->
-      if (rowsKnown) fillEmptyText(emptyText)
+  private fun startInspection(providerId: String, delayMillis: Long) {
+    inspectionJobs.remove(providerId)?.cancel()
+    val customExecutable = model.customExecutable(providerId)
+    checking += providerId
+    detail?.takeIf { it.providerId == providerId }?.renderStatus()
+    inspectionJobs[providerId] = scope.launch(modality) {
+      delay(delayMillis)
+      var failure: EngineStatusDto? = null
+      val inspection = try {
+        api().inspect(providerId, customExecutable)
+      }
+      catch (e: Throwable) {
+        rethrowControlFlowException(e)
+        LOG.warn("The inspection of $providerId failed", e)
+        failure = cliFailure(e)
+        null
+      }
+      withContext(Dispatchers.UI) {
+        if (inspection != null) showInspection(providerId, inspection) else showInspectionFailure(providerId, checkNotNull(failure))
+      }
     }
   }
 
-  /** Sets the text of the empty state. The link adds a connection, as the Add button of the list does. */
-  private fun fillEmptyText(emptyText: StatusText) {
-    val noRows = listModel.isEmpty
-    if (noRows) emptyText.appendText(ContainerEngineSettingsBundle.message("detail.empty"))
-    if (!canAdd()) return
-    val link = ContainerEngineSettingsBundle.message("detail.empty.add")
-    val onClick = ActionListener { addDraft() }
-    if (noRows) {
-      emptyText.appendLine(link, SimpleTextAttributes.LINK_PLAIN_ATTRIBUTES, onClick)
+  /**
+   * Shows [status] of a failed call as the status of [providerId].
+   * The detected path and the contexts stay as the last inspection has them.
+   */
+  private fun showInspectionFailure(providerId: String, status: EngineStatusDto) {
+    val previous = inspections[providerId]
+    showInspection(providerId, EngineInspectionDto(previous?.detectedExecutable, previous?.contexts.orEmpty(), status))
+  }
+
+  private fun showDetail(providerId: String?) {
+    val engine = providerId?.let(model::row)
+    if (engine == null) {
+      detail = null
+      detailHolder.showPlaceholder()
+      return
     }
-    else {
-      emptyText.appendText(link, SimpleTextAttributes.LINK_PLAIN_ATTRIBUTES, onClick)
+    val shown = Detail(engine)
+    detail = shown
+    detailHolder.showDetail(shown.panel)
+    shown.render()
+  }
+
+  /** Shows the details of [problem] in a popup under [owner]. The text area is read-only, selectable, monospaced, and wraps long lines. */
+  private fun showProblem(problem: EngineProblemDto, owner: JComponent) {
+    val area = JBTextArea(problemDetails(problem).joinToString("\n")).apply {
+      isEditable = false
+      lineWrap = true
+      wrapStyleWord = true
+      font = Font(Font.MONOSPACED, Font.PLAIN, font.size)
+      border = JBUI.Borders.empty(4)
+      accessibleContext.accessibleName = ContainerEngineSettingsBundle.message("status.details")
     }
-    val shortcut = KeymapUtil.getShortcutText(CommonActionsPanel.getCommonShortcut(CommonActionsPanel.Buttons.ADD))
-    if (shortcut.isNotEmpty()) emptyText.appendText("${NO_BREAK_SPACE}$shortcut", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+    val scroll = ScrollPaneFactory.createScrollPane(area).apply {
+      preferredSize = Dimension(JBUI.scale(DETAILS_POPUP_WIDTH), JBUI.scale(DETAILS_POPUP_HEIGHT))
+    }
+    JBPopupFactory.getInstance().createComponentPopupBuilder(scroll, area)
+      .setRequestFocus(true)
+      .setResizable(true)
+      .setMovable(true)
+      .createPopup()
+      .showUnderneathOf(owner)
   }
 
-  private fun addDraft() {
-    val provider = providers.firstOrNull() ?: return
-    val local = localEnvironment() ?: return
-    renderList(model.addDraft(provider.displayName, provider.id, local))
-  }
+  /** The engine panel of one engine: the check box and the CLI path field, the contexts, and the status line. */
+  private inner class Detail(engine: EngineSettingsDto) {
+    val providerId: String = engine.providerId
+    private val texts = contextTexts(providerId)
+    private val contexts = ContextTable(texts.title, texts.current)
+    private val statusIcon = JBLabel()
+    private lateinit var statusPane: JEditorPane
+    private val detailsLink = ActionLink(ContainerEngineSettingsBundle.message("status.details")) { event ->
+      showDetails(event.source as JComponent)
+    }
+    private lateinit var autoDetect: JBCheckBox
+    private lateinit var pathEditor: TextFieldWithBrowseButton
+    private lateinit var hint: JEditorPane
+    private var rendering = false
 
-  private fun removeSelected() {
-    val key = list.selectedValue?.key ?: return
-    val index = list.selectedIndex
-    if (!model.remove(key)) return
-    val rows = model.rows
-    renderList(rows.getOrNull(index.coerceAtMost(rows.size - 1))?.key)
-  }
-
-  private fun canRemove(row: EngineRow?): Boolean = when (row) {
-    is EngineRow.Saved, is EngineRow.Draft -> true
-    is EngineRow.Detected, null -> false
-  }
-
-  /** Local, the environment of each open project when the page read its state, and [current]. The store can save each of them. */
-  private fun environments(current: AccessEnvironmentDto): List<AccessEnvironmentDto> = (environments + current).distinct()
-
-  /** The editor of one row. [key] changes when the user adds a detected candidate, and the editor stays. */
-  private inner class Detail(row: EngineRow, val scope: CoroutineScope) {
-    var key: EngineRowKey = row.key
-    private val editable = AtomicBooleanProperty(isEditable(row))
-    private val detected = AtomicBooleanProperty(!isEditable(row))
-    private var section: EngineParameterSection? = null
+    private val field: JTextField get() = pathEditor.textField
 
     val panel: DialogPanel = panel {
-      rowsRange {
-        row(ContainerEngineSettingsBundle.message("detail.name.label")) {
-          textField().text(row.name).columns(COLUMNS_MEDIUM).shrinkable()
-            .applyToComponent { showCutText() }
-            .onChanged {
-              model.setName(key, it.text)
-              renderList()
-            }
-        }
-        row(ContainerEngineSettingsBundle.message("detail.environment.label")) {
-          if (isManualDraft(row)) {
-            comboBox(environments(row.accessEnvironment), textListCellRenderer<AccessEnvironmentDto?> { it?.name })
-              .applyToComponent { selectedItem = row.accessEnvironment }
-              .columns(COLUMNS_MEDIUM)
-              .shrinkable()
-              .onChanged { combo -> (combo.selectedItem as AccessEnvironmentDto?)?.let(::selectEnvironment) }
-          }
-          else {
-            readOnlyText(row.accessEnvironment.name, COLUMNS_MEDIUM)
-          }
-        }
-        row(ContainerEngineSettingsBundle.message("detail.engine.label")) {
-          if (isManualDraft(row)) {
-            comboBox(providers, listCellRenderer<EngineProviderDto?> {
-              val provider = value
-              if (provider != null) icon(engineIcon(provider.id))
-              text(provider?.displayName ?: "")
-            })
-              .applyToComponent { selectedItem = providers.firstOrNull { it.id == row.providerId } }
-              .columns(COLUMNS_MEDIUM)
-              .shrinkable()
-              .onChanged { combo -> (combo.selectedItem as EngineProviderDto?)?.let(::selectProvider) }
-          }
-          else {
-            readOnlyText(providerName(row.providerId), COLUMNS_MEDIUM)
-          }
-        }
-        EngineParameterEditor.find(row.providerId)?.let { editor ->
-          section = editor.createSection(this, EngineParameterContext(row.accessEnvironment, row.parameters, scope) {
-            section?.let {
-              model.setParameters(key, it.parameters())
-              renderList()
-            }
-          })
-        }
-      }.enabledIf(editable)
       row {
-        button(ContainerEngineSettingsBundle.message("detail.add.connection")) { adopt() }
-      }.visibleIf(detected)
-    }
-
-    private fun Row.readOnlyText(text: String, columns: Int) {
-      textField().text(text).columns(columns).shrinkable().applyToComponent {
-        isEditable = false
-        showCutText()
+        icon(engineIcon(providerId)).gap(RightGap.SMALL)
+        label(engine.displayName).bold()
+      }
+      row {
+        autoDetect = checkBox(ContainerEngineSettingsBundle.message("detail.cli.detect"))
+          .selected(model.isAutoDetect(providerId))
+          .component
+      }
+      row(ContainerEngineSettingsBundle.message("detail.cli.label")) {
+        val descriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
+          .withTitle(ContainerEngineSettingsBundle.message("detail.cli.browse.title", engine.displayName))
+          .withEnvironmentRestricted(true)
+          .withLocalFileSystem()
+        val cell = textFieldWithBrowseButton(descriptor)
+          .columns(COLUMNS_LARGE)
+          .shrinkable()
+          .comment(hintHtml(), MAX_LINE_LENGTH_WORD_WRAP)
+        pathEditor = cell.component
+        hint = cell.comment!!
+      }
+      row {
+        label(texts.title).bold()
+      }
+      row {
+        cell(contexts.scrollPane).align(AlignX.FILL).resizableColumn()
+      }
+      texts.hint?.let { hintText ->
+        row {
+          comment(hintText)
+        }
+      }
+      row {
+        cell(statusIcon).gap(RightGap.SMALL).align(AlignY.TOP)
+        statusPane = text("", MAX_LINE_LENGTH_WORD_WRAP)
+          .align(AlignX.FILL)
+          .resizableColumn()
+          .gap(RightGap.SMALL)
+          .component
+        cell(detailsLink).align(AlignY.TOP)
       }
     }
 
-    private fun adopt() {
-      val candidateKey = when (val current = key) {
-        is EngineRowKey.Detected -> current
-        is EngineRowKey.Saved, is EngineRowKey.Draft -> return
+    init {
+      (field as? JBTextField)?.emptyText?.text = ContainerEngineSettingsBundle.message("detail.cli.placeholder", engine.displayName)
+      field.showCutText()
+      field.accessibleContext.accessibleName = ContainerEngineSettingsBundle.message("detail.cli.label").removeSuffix(":")
+      field.text = model.text(providerId)
+      autoDetect.addActionListener {
+        if (!rendering && model.setAutoDetect(providerId, autoDetect.isSelected)) {
+          render()
+          startInspection(providerId, 0)
+        }
       }
-      val draftKey = model.adopt(candidateKey) ?: return
-      key = draftKey
-      editable.set(true)
-      detected.set(false)
-      renderList(draftKey)
+      field.document.addDocumentListener(object : DocumentAdapter() {
+        override fun textChanged(e: DocumentEvent) {
+          if (rendering || !model.setText(providerId, field.text)) return
+          renderHint()
+          startInspection(providerId, PATH_EDIT_DELAY_MS)
+        }
+      })
     }
 
-    private fun selectEnvironment(accessEnvironment: AccessEnvironmentDto) {
-      model.setAccessEnvironment(key, accessEnvironment)
-      startDiscovery(accessEnvironment)
-      renderLater(key)
+    /** Shows the model and the last inspection. */
+    fun render() {
+      renderPathEditor()
+      val inspection = inspections[providerId]
+      contexts.update(inspection?.contexts.orEmpty())
+      val isConnected = isConnected(inspection?.status)
+      contexts.emptyText.text = if (isConnected) texts.empty.orEmpty() else ""
+      contexts.scrollPane.isVisible = contexts.rowCount > 0 || (isConnected && texts.empty != null)
+      renderStatus()
     }
 
-    private fun selectProvider(provider: EngineProviderDto) {
-      val current = model.row(key) ?: return
-      if (current.providerId == provider.id) return
-      val oldName = providers.firstOrNull { it.id == current.providerId }?.displayName
-      if (current.name == oldName || current.name.isBlank()) model.setName(key, provider.displayName)
-      model.setProvider(key, provider.id)
-      renderLater(key)
+    /** Shows the check box, the path, and the state of the field and of the Browse button. */
+    private fun renderPathEditor() {
+      rendering = true
+      try {
+        val isAuto = model.isAutoDetect(providerId)
+        if (autoDetect.isSelected != isAuto) autoDetect.isSelected = isAuto
+        val text = model.text(providerId)
+        if (field.text != text) field.text = text
+        pathEditor.isEnabled = !isAuto
+        pathEditor.setButtonVisible(!isAuto)
+      }
+      finally {
+        rendering = false
+      }
+      renderHint()
+    }
+
+    fun renderHint() {
+      hint.text = hintHtml()
+    }
+
+    /**
+     * Shows the status of the last inspection, or the busy text while an inspection runs.
+     * A failed engine shows the warning icon, the cause sentence, and the Details link. The sentence wraps when the page is narrow.
+     * The Details link shows only when the problem has details.
+     */
+    fun renderStatus() {
+      val status = inspections[providerId]?.status.takeUnless { providerId in checking }
+      val problem = status?.let(::problemOf)
+      statusPane.text = HtmlChunk.text(statusText(status)).toString()
+      detailsLink.isVisible = problem != null && problemDetails(problem).isNotEmpty()
+      statusIcon.icon = when (status) {
+        null -> AnimatedIcon.Default.INSTANCE
+        is EngineStatusDto.CannotConnect -> AllIcons.General.Warning
+        is EngineStatusDto.CliNotFound, is EngineStatusDto.Connected -> null
+      }
+      statusIcon.isVisible = statusIcon.icon != null
+    }
+
+    /** Shows the details of the last failure in a popup under [owner]. */
+    fun showDetails(owner: JComponent) {
+      val problem = inspections[providerId]?.status?.let(::problemOf)
+      if (problem != null) showProblem(problem, owner)
+    }
+
+    /** The hint under the field. It shows only when the IDE finds no CLI, and it tells how to enter the path. */
+    private fun hintHtml(): String {
+      if (providerId !in inspections) return ""
+      if (!isCliPathMissing(model.text(providerId), inspections[providerId]?.detectedExecutable)) return ""
+      val key = if (model.isAutoDetect(providerId)) "detail.cli.hint.not.found.detect" else "detail.cli.hint.not.found"
+      return ContainerEngineSettingsBundle.message(key)
     }
   }
 }
 
-private fun isEditable(row: EngineRow): Boolean = when (row) {
-  is EngineRow.Saved, is EngineRow.Draft -> true
-  is EngineRow.Detected -> false
-}
+/** Returns true when the inspection that gave [status] found no CLI. A null [status] is an inspection that did not end. */
+private fun isCliMissing(status: EngineStatusDto?): Boolean =
+  when (status) {
+    null, is EngineStatusDto.Connected, is EngineStatusDto.CannotConnect -> false
+    is EngineStatusDto.CliNotFound -> true
+  }
 
-private fun isManualDraft(row: EngineRow): Boolean = when (row) {
-  is EngineRow.Draft -> row.candidate == null
-  is EngineRow.Saved, is EngineRow.Detected -> false
-}
+private fun isConnected(status: EngineStatusDto?): Boolean =
+  when (status) {
+    null, is EngineStatusDto.CliNotFound, is EngineStatusDto.CannotConnect -> false
+    is EngineStatusDto.Connected -> true
+  }
+
+/** Returns the problem of [status], or null when [status] is not a failure to connect. */
+private fun problemOf(status: EngineStatusDto): EngineProblemDto? =
+  when (status) {
+    is EngineStatusDto.CannotConnect -> status.problem
+    is EngineStatusDto.CliNotFound, is EngineStatusDto.Connected -> null
+  }
+
+private fun cliFailure(e: Throwable): EngineStatusDto =
+  EngineStatusDto.CannotConnect(
+    EngineProblemDto.Reason(
+      ContainerEngineSettingsBundle.message("problem.cannot.check"), outputLines = listOfNotNull(e.message ?: e.javaClass.name),
+    ),
+  )

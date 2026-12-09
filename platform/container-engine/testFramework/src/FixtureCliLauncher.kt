@@ -4,6 +4,7 @@ package com.intellij.platform.containerEngine.testFramework
 import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineCliOutput
 import com.intellij.platform.containerEngine.EngineResult
+import com.intellij.platform.containerEngine.engineCommandLine
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.EelProcess
@@ -39,7 +40,9 @@ class FixtureCliLauncher(vararg stems: String) : EngineCliLauncher {
       return EngineResult.MissingPrerequisite("no $executable", isExecutableAbsent = true)
     }
     runResult?.let { return it }
-    return EngineResult.Success(fixture(stems.removeFirst()))
+    val recorded = fixture(stems.removeFirst())
+    val output = EngineCliOutput(recorded.exitCode, recorded.stdout, recorded.stderr, engineCommandLine(executable, arguments))
+    return EngineResult.Success(output)
   }
 
   /** Records [timeout] and then runs like the default implementation. */

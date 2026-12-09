@@ -50,8 +50,6 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/projectModel-api:projectModel",
         "//platform/util",
-        "//platform/container-engine/docker",
-        "//platform/container-engine/podman",
         "//platform/eel-provider",
         "//platform/ide-core",
     ],

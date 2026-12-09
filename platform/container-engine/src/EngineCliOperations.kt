@@ -3,6 +3,7 @@ package com.intellij.platform.containerEngine
 
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelProcess
+import kotlinx.coroutines.currentCoroutineContext
 import org.jetbrains.annotations.ApiStatus
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -97,15 +98,21 @@ private fun execArguments(containerId: String, request: ContainerExecRequest): L
   addAll(request.argv)
 }
 
-/** Runs [executable] with [launcher][EngineCliLauncher.run] and gives its output to [parse]. A result without output stays the same. */
+/**
+ * Runs [executable] with [launcher][EngineCliLauncher.run] and gives its output to [parse]. A result without output stays the same.
+ * The time limit is the [EngineCliTimeout] of the coroutine context, or else [DEFAULT_ENGINE_CLI_TIMEOUT].
+ */
 @ApiStatus.Internal
 suspend fun <T> EngineCliLauncher.runAndParse(
   accessEnvironment: EelDescriptor,
   executable: String,
   arguments: List<String>,
   parse: (EngineCliOutput) -> EngineResult<T>,
-): EngineResult<T> =
-  run(accessEnvironment, executable, arguments).parsedBy(parse)
+): EngineResult<T> {
+  val limit = currentCoroutineContext()[EngineCliTimeout]?.limit
+  val result = if (limit == null) run(accessEnvironment, executable, arguments) else run(accessEnvironment, executable, arguments, limit)
+  return result.parsedBy(parse)
+}
 
 private fun <T> EngineResult<EngineCliOutput>.parsedBy(parse: (EngineCliOutput) -> EngineResult<T>): EngineResult<T> =
   when (this) {
@@ -123,6 +130,8 @@ private fun <T> EngineResult<EngineCliOutput>.parsedBy(parse: (EngineCliOutput) 
  * Then, for an [inspect] output, an empty array on stdout gives [EngineResult.MissingContainer].
  * Docker also prints the empty array when the engine does not run, so the stderr rules come first.
  * Each other output gives [EngineResult.Failure] with the exit code and the stderr.
+ * A failure result and a missing prerequisite carry the [EngineCliCall] of [output].
+ * A decoder exception gives a [EngineResult.Failure] of the kind [EngineResult.Failure.Kind.UNREADABLE_OUTPUT].
  */
 @ApiStatus.Internal
 fun <T> EngineCliDialect.parseOutput(
@@ -131,18 +140,29 @@ fun <T> EngineCliDialect.parseOutput(
   parseStdout: (String) -> EngineResult<T>,
 ): EngineResult<T> {
   if (output.exitCode != 0) {
-    missingPrerequisite(output.stderr)?.let { return it }
-    if (inspect && output.stdout.decodeToString().trim() == "[]") {
-      return EngineResult.MissingContainer
-    }
-    return EngineResult.Failure(output.exitCode, output.stderr)
+    return failedOutput(output) { if (inspect && output.stdout.decodeToString().trim() == "[]") EngineResult.MissingContainer else null }
   }
   return try {
     parseStdout(output.stdout.decodeToString())
   }
   catch (e: IllegalArgumentException) {
-    EngineResult.Failure(output.exitCode, "Cannot parse the output of $providerId: ${e.message}\n${output.stderr}")
+    val stdout = output.stdout.decodeToString()
+    val shownStdout = if (stdout.length <= STDERR_TAIL_LIMIT) stdout else stdout.take(STDERR_TAIL_LIMIT) + "…"
+    val call = EngineCliCall(output.commandLine, output.exitCode, "${e.message}\n$shownStdout".trim())
+    val text = "Cannot parse the output of $providerId: ${e.message}\n${output.stderr}"
+    EngineResult.Failure(output.exitCode, text, call, EngineResult.Failure.Kind.UNREADABLE_OUTPUT)
   }
+}
+
+/**
+ * Returns the result for a [output] with a non-zero exit code: the result of [EngineCliDialect.missingPrerequisite],
+ * else [otherRule], else a [EngineResult.Failure]. The result carries the [EngineCliCall] of [output].
+ */
+private fun EngineCliDialect.failedOutput(output: EngineCliOutput, otherRule: () -> EngineResult<Nothing>?): EngineResult<Nothing> {
+  val call = EngineCliCall(output.commandLine, output.exitCode, output.stderr)
+  missingPrerequisite(output.stderr)?.let { return it.withCall(call) }
+  otherRule()?.let { return it }
+  return EngineResult.Failure(output.exitCode, output.stderr, call)
 }
 
 /**
@@ -157,11 +177,7 @@ fun EngineCliDialect.parseStateChange(output: EngineCliOutput): EngineResult<Uni
   if (output.exitCode == 0) {
     return EngineResult.Success(Unit)
   }
-  missingPrerequisite(output.stderr)?.let { return it }
-  if (isMissingContainer(output.stderr)) {
-    return EngineResult.MissingContainer
-  }
-  return EngineResult.Failure(output.exitCode, output.stderr)
+  return failedOutput(output) { if (isMissingContainer(output.stderr)) EngineResult.MissingContainer else null }
 }
 
 /** Maps the container state of the CLI output, for example `running` or `exited`. */

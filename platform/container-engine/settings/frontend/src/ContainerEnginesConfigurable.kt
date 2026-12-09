@@ -7,9 +7,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurationException
-import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
-import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
-import com.intellij.platform.containerEngine.settings.shared.EngineSaveResultDto
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,36 +23,28 @@ private val LOG = logger<ContainerEngineSettingsScope>()
 internal class ContainerEngineSettingsScope(val scope: CoroutineScope)
 
 /**
- * Saves [changes] through [save] and returns the saved engine connections of the store.
+ * Saves [customExecutables] through [save].
  *
- * @throws ConfigurationException with the text to show when the store refuses the changes or when the call fails.
- * The log gets the exception of a failed call.
+ * @throws ConfigurationException with the text to show when the call fails. The log gets the exception of the failed call.
  */
 @Throws(ConfigurationException::class)
-internal suspend fun saveChanges(
-  changes: EngineConnectionChanges,
-  save: suspend (EngineConnectionChangesDto) -> EngineSaveResultDto,
-): List<EngineConnectionDto> {
-  val result = try {
-    save(changes.toDto())
+internal suspend fun saveChanges(customExecutables: Map<String, String>, save: suspend (Map<String, String>) -> Unit) {
+  try {
+    save(customExecutables)
   }
   catch (e: Throwable) {
     rethrowControlFlowException(e)
-    LOG.warn("The store did not save the engine connections", e)
+    LOG.warn("The store did not save the CLI paths", e)
     throw ConfigurationException(ContainerEngineSettingsBundle.message("error.save.failed"))
-  }
-  return when (result) {
-    is EngineSaveResultDto.Saved -> result.connections
-    is EngineSaveResultDto.Failed -> throw ConfigurationException(saveProblemText(result.problem))
   }
 }
 
 /**
- * The application settings page Container Engines. It shows the saved engine connections of each access environment,
+ * The application settings page Container Engines. It shows one entry for each engine with its CLI path,
  * so it does not depend on the open project.
  *
- * The page starts the discovery when it opens, and cancels it when the platform disposes the page.
- * [apply] waits for the save under a modal progress. A refused save throws [ConfigurationException], and the page stays modified.
+ * The page inspects the engines when it opens, and cancels the inspections when the platform disposes the page.
+ * [apply] waits for the save under a modal progress. A failed save throws [ConfigurationException], and the page stays modified.
  */
 internal class ContainerEnginesConfigurable : Configurable, Configurable.NoScroll {
   private var page: ContainerEnginesPage? = null

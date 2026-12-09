@@ -1,159 +1,129 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.settings
 
-import com.intellij.openapi.project.ProjectManager
-import com.intellij.platform.containerEngine.EelEngineCliLauncher
-import com.intellij.platform.containerEngine.EngineCandidate
-import com.intellij.platform.containerEngine.EngineConnection
-import com.intellij.platform.containerEngine.EngineConnectionId
-import com.intellij.platform.containerEngine.EngineConnectionList
+import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.openapi.diagnostic.fileLogger
+import com.intellij.platform.containerEngine.EngineCliPaths
+import com.intellij.platform.containerEngine.EngineContext
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
-import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
-import com.intellij.platform.containerEngine.docker.DockerCli
-import com.intellij.platform.containerEngine.mapSuccess
-import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
-import com.intellij.platform.containerEngine.podman.PodmanCli
-import com.intellij.platform.containerEngine.runAndParse
-import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
+import com.intellij.platform.containerEngine.inDisplayOrder
+import com.intellij.platform.containerEngine.localEngineConnection
 import com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi
-import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
-import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
-import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
-import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
-import com.intellij.platform.containerEngine.settings.shared.EngineProviderDto
-import com.intellij.platform.containerEngine.settings.shared.EngineSaveProblemDto
-import com.intellij.platform.containerEngine.settings.shared.EngineSaveResultDto
-import com.intellij.platform.containerEngine.settings.shared.EngineSelectorsDto
-import com.intellij.platform.containerEngine.settings.shared.EngineSettingsStateDto
-import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.containerEngine.settings.shared.EngineContextDto
+import com.intellij.platform.containerEngine.settings.shared.EngineInspectionDto
+import com.intellij.platform.containerEngine.settings.shared.EngineProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSettingsDto
+import com.intellij.platform.containerEngine.settings.shared.EngineStatusDto
+import com.intellij.platform.containerEngine.settings.shared.normalizeCliPath
 import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.eel.provider.LocalEelDescriptor
-import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.eel.where
 
+private val LOG = fileLogger()
+
 /**
- * Serves [ContainerEngineSettingsApi] from [EngineConnectionStore], the engine providers, and the CLI of each engine.
+ * Serves [ContainerEngineSettingsApi] from [EngineCliPathStore], the engine providers, and the CLI of each engine.
  *
  * The class keeps no state. A light session gets this application service as the local implementation. The backend
  * module serves the same service after the upgrade.
  *
- * An [AccessEnvironmentDto] that does not resolve gives the answer of a call that changed nothing.
- * For [save], that answer is [EngineSaveProblemDto.EnvironmentUnavailable].
+ * An inspection covers the local environment only.
  */
 internal class ContainerEngineSettingsApiImpl internal constructor(
-  private val store: () -> MutableEngineConnectionList,
+  private val store: () -> EngineCliPathStore,
   private val providers: () -> List<EngineProvider>,
-  private val projectEnvironments: () -> List<EelDescriptor>,
 ) : ContainerEngineSettingsApi {
   constructor() : this(
-    store = { EngineConnectionList.getInstanceOrNull() as MutableEngineConnectionList },
+    store = { EngineCliPaths.getInstanceOrNull() as EngineCliPathStore },
     providers = { EngineProvider.EP_NAME.extensionList },
-    projectEnvironments = { ProjectManager.getInstance().openProjects.map { it.getEelDescriptor() } },
   )
 
-  override suspend fun state(): EngineSettingsStateDto = EngineSettingsStateDto(
-    providers = providers().map { EngineProviderDto(it.id.value, it.displayName, it.toolName) },
-    accessEnvironments = (listOf(LocalEelDescriptor) + projectEnvironments()).distinct().mapNotNull { it.toDtoOrNull() },
-    connections = store().connections.value.mapNotNull { it.toDtoOrNull() },
-  )
+  override suspend fun engines(): List<EngineSettingsDto> {
+    val customExecutables = store().customExecutables.value
+    return providers().inDisplayOrder().mapNotNull { provider ->
+      val toolName = provider.toolName ?: return@mapNotNull null
+      EngineSettingsDto(provider.id.value, provider.displayName, toolName, customExecutables[provider.id])
+    }
+  }
 
-  override suspend fun discover(accessEnvironment: AccessEnvironmentDto, providerId: String): EngineDiscoveryDto {
-    val environment = accessEnvironment.toDescriptorOrNull()
+  override suspend fun inspect(providerId: String, customExecutable: String?): EngineInspectionDto {
     val provider = providers().firstOrNull { it.id.value == providerId }
-    if (environment == null || provider == null) return EngineDiscoveryDto(emptyList(), null)
-    val result = discoverCandidates(provider, environment)
-    val candidates = when (result) {
-      is EngineResult.Success -> result.value.mapNotNull { it.toDtoOrNull() }
-      is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer,
-      is EngineResult.Failure,
-      -> emptyList()
-    }
-    return EngineDiscoveryDto(candidates, engineProblemOf(result))
-  }
-
-  override suspend fun save(changes: EngineConnectionChangesDto): EngineSaveResultDto {
-    val updated = changes.updated.map { it.toSavableConnectionOrNull() ?: return environmentUnavailable(it) }
-    val added = changes.added.map { it.toSavableConnectionOrNull() ?: return environmentUnavailable(it) }
-    val store = store()
-    val problem = when (val result = store.save(changes.removed.map(::EngineConnectionId), updated, added)) {
-      is EngineConnectionSave.Saved -> null
-      is EngineConnectionSave.Missing -> EngineSaveProblemDto.ConnectionMissing(result.connection.name)
-      is EngineConnectionSave.DuplicateId -> EngineSaveProblemDto.DuplicateId(result.connection.name)
-    }
-    return if (problem == null) EngineSaveResultDto.Saved(store.connections.value.mapNotNull { it.toDtoOrNull() })
-    else EngineSaveResultDto.Failed(problem)
-  }
-
-  override suspend fun listSelectors(accessEnvironment: AccessEnvironmentDto, providerId: String, executable: String): EngineSelectorsDto {
-    val environment = accessEnvironment.toDescriptorOrNull() ?: return EngineSelectorsDto(emptyList(), null)
-    val listed = listSelectorNames(environment, EngineProviderId(providerId), executable)
-    val names = when (listed) {
-      is EngineResult.Success -> listed.value
-      is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer,
-      is EngineResult.Failure,
-      -> emptyList()
-    }
-    return EngineSelectorsDto(names, engineProblemOf(listed))
-  }
-
-  override suspend fun findExecutable(accessEnvironment: AccessEnvironmentDto, executable: String): String? {
-    val environment = accessEnvironment.toDescriptorOrNull() ?: return null
+    val toolName = provider?.toolName ?: return EngineInspectionDto(null, emptyList(), EngineStatusDto.CliNotFound)
+    val detected = findExecutable(toolName)
     return try {
-      environment.toEelApi().exec.where(executable)?.toString()
+      inspectEngine(provider, customExecutable?.let(::normalizeCliPath)?.takeIf { it.isNotEmpty() }, detected)
     }
-    catch (_: EelUnavailableException) {
-      null
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.warn("The inspection of ${provider.id} failed", e)
+      EngineInspectionDto(detected, emptyList(), EngineStatusDto.CannotConnect(cannotCheck(e.message ?: e.javaClass.name)))
     }
+  }
+
+  override suspend fun saveCustomExecutables(customExecutables: Map<String, String>) {
+    val listed = engines().mapTo(HashSet()) { EngineProviderId(it.providerId) }
+    store().replaceCustomExecutables(listed, customExecutables.mapKeys { EngineProviderId(it.key) })
   }
 }
 
 /**
- * Runs the CLI of [providerId] that lists the Docker contexts or the Podman system connections.
- * Another engine provider gives [EngineResult.Unsupported].
+ * Runs the steps of an inspection of [provider] in the local environment.
+ *
+ * 1. List the contexts with [customExecutable].
+ * 2. Take the context that the tool uses for a command without a context from that list.
+ * 3. List the containers of that context.
+ *
+ * A result that is not a success ends the inspection. An absent executable gives [EngineStatusDto.CliNotFound].
+ * Each other result gives [EngineStatusDto.CannotConnect]. The contexts of step 1 stay in the answer when a later step fails.
  */
-private suspend fun listSelectorNames(
-  accessEnvironment: EelDescriptor,
-  providerId: EngineProviderId,
-  executable: String,
-): EngineResult<List<String>> =
-  when (providerId) {
-    DOCKER_PROVIDER_ID ->
-      EelEngineCliLauncher.runAndParse(accessEnvironment, executable, DockerCli.contextListArguments(), DockerCli::parseContexts)
-        .mapSuccess { contexts -> contexts.map { it.name } }
-    PODMAN_PROVIDER_ID ->
-      EelEngineCliLauncher.runAndParse(accessEnvironment, executable, PodmanCli.connectionListArguments(), PodmanCli::parseConnections)
-        .mapSuccess { connections -> connections.map { it.name } }
-    else -> EngineResult.Unsupported
+private suspend fun inspectEngine(provider: EngineProvider, customExecutable: String?, detected: String?): EngineInspectionDto {
+  val parameters = provider.connectionParameters(null, customExecutable)
+  val listed = provider.listContexts(LocalEelDescriptor, parameters)
+  val listedContexts = listed.valueOrNull()
+  val contexts = listedContexts.orEmpty().map { it.toDto() }
+  fun inspection(status: EngineStatusDto) = EngineInspectionDto(detected, contexts, status)
+  fun failed(result: EngineResult<*>) =
+    inspection(if (isExecutableAbsent(result)) EngineStatusDto.CliNotFound else cannotConnect(result, provider.displayName))
+
+  if (listedContexts == null) return failed(listed)
+  val defaultContext = provider.toolDefaultOf(listedContexts)
+  val connection = when (defaultContext) {
+    is EngineResult.Success -> localEngineConnection(provider, defaultContext.value, customExecutable)
+    EngineResult.Unsupported, is EngineResult.MissingPrerequisite, EngineResult.MissingContainer, is EngineResult.Failure ->
+      return failed(defaultContext)
+  }
+  val operations = provider.operations(connection)
+  val containers = operations.valueOrNull()?.list() ?: return failed(operations)
+  val count = containers.valueOrNull()?.size ?: return failed(containers)
+  return inspection(EngineStatusDto.Connected(count))
+}
+
+/** Returns the value of a [EngineResult.Success], or null for each other result. */
+private fun <T> EngineResult<T>.valueOrNull(): T? =
+  when (this) {
+    is EngineResult.Success -> value
+    EngineResult.Unsupported, is EngineResult.MissingPrerequisite, EngineResult.MissingContainer, is EngineResult.Failure -> null
   }
 
-/** Returns the DTO of this access environment, or null when the store cannot save it. See [canSave]. */
-internal fun EelDescriptor.toDtoOrNull(): AccessEnvironmentDto? =
-  if (canSave(this)) AccessEnvironmentDto(savedRootPath(this), name) else null
+private fun isExecutableAbsent(result: EngineResult<*>): Boolean = result is EngineResult.MissingPrerequisite && result.isExecutableAbsent
 
-/** Returns the access environment of this DTO in the way that the store restores it, or null when it does not resolve. */
-internal fun AccessEnvironmentDto.toDescriptorOrNull(): EelDescriptor? = restoreAccessEnvironment(rootPath)
+private fun cannotConnect(result: EngineResult<*>, engineName: String): EngineStatusDto =
+  EngineStatusDto.CannotConnect(engineProblemOf(result, engineName) ?: cannotCheck(null))
 
-internal fun EngineConnection.toDtoOrNull(): EngineConnectionDto? {
-  val environment = accessEnvironment.toDtoOrNull() ?: return null
-  return EngineConnectionDto(id.value, name, providerId.value, environment, parameters)
-}
+private fun EngineContext.toDto(): EngineContextDto = EngineContextDto(name, endpoint, isCurrent)
 
-internal fun EngineConnectionDto.toConnectionOrNull(): EngineConnection? {
-  val environment = accessEnvironment.toDescriptorOrNull() ?: return null
-  return EngineConnection(EngineConnectionId(id), name, EngineProviderId(providerId), environment, parameters)
-}
+/** Returns the path of [toolName] in the `PATH` of the local environment, or null when the environment does not find it. */
+private suspend fun findExecutable(toolName: String): String? =
+  try {
+    LocalEelDescriptor.toEelApi().exec.where(toolName)?.toString()
+  }
+  catch (_: EelUnavailableException) {
+    null
+  }
 
-/** Returns the connection of this DTO, or null when its access environment does not resolve or the store cannot save it. */
-private fun EngineConnectionDto.toSavableConnectionOrNull(): EngineConnection? =
-  toConnectionOrNull()?.takeIf { canSave(it.accessEnvironment) }
-
-private fun environmentUnavailable(connection: EngineConnectionDto): EngineSaveResultDto =
-  EngineSaveResultDto.Failed(EngineSaveProblemDto.EnvironmentUnavailable(connection.name, connection.accessEnvironment.name))
-
-private fun EngineCandidate.toDtoOrNull(): EngineCandidateDto? {
-  val environment = accessEnvironment.toDtoOrNull() ?: return null
-  return EngineCandidateDto(name, providerId.value, environment, parameters, isToolDefault)
-}
+/** Returns the problem of an inspection that gave no cause. [line] is the message of the exception, or null when there is none. */
+private fun cannotCheck(line: String?): EngineProblemDto =
+  EngineProblemDto.Reason(ContainerEngineSettingsBackendBundle.message("problem.cannot.check"), outputLines = listOfNotNull(line))

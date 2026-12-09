@@ -57,17 +57,22 @@ object EelEngineCliLauncher : EngineCliLauncher {
     executable: String,
     arguments: List<String>,
     timeout: Duration,
-  ): EngineResult<EngineCliOutput> =
-    unavailableAsFailure {
+  ): EngineResult<EngineCliOutput> {
+    var isStarted = false
+    return unavailableAsFailure(engineCommandLine(executable, arguments), { isStarted }) {
       accessEnvironment.withEelApi { api ->
         withTimeoutOrNull(timeout) {
           when (val outcome = spawn(api, executable, arguments)) {
-            is SpawnOutcome.Started -> collect(outcome.process)
+            is SpawnOutcome.Started -> {
+              isStarted = true
+              collect(outcome.process, engineCommandLine(executable, arguments))
+            }
             is SpawnOutcome.Refused -> outcome.result
           }
-        } ?: timeoutResult(accessEnvironment, executable, timeout)
+        } ?: timeoutResult(accessEnvironment, executable, arguments, timeout)
       }
     }
+  }
 
   /**
    * Gets the API of [accessEnvironment] with [toEelApi] and holds no lease, because the process lives after the call returns.
@@ -75,7 +80,7 @@ object EelEngineCliLauncher : EngineCliLauncher {
    * The owner of the access environment keeps it available, for example an open project.
    */
   override suspend fun start(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EelProcess> =
-    unavailableAsFailure {
+    unavailableAsFailure(engineCommandLine(executable, arguments)) {
       when (val outcome = spawn(accessEnvironment.toEelApi(), executable, arguments)) {
         is SpawnOutcome.Started -> EngineResult.Success(outcome.process)
         is SpawnOutcome.Refused -> outcome.result
@@ -88,34 +93,57 @@ private sealed interface SpawnOutcome {
   class Refused(val result: EngineResult<Nothing>) : SpawnOutcome
 }
 
-private suspend fun <T> unavailableAsFailure(block: suspend () -> EngineResult<T>): EngineResult<T> =
+/** Turns an [EelUnavailableException] into a failure of the kind LOST when [isStarted] says that the process started, else NOT_STARTED. */
+private suspend fun <T> unavailableAsFailure(
+  commandLine: String,
+  isStarted: () -> Boolean = { false },
+  block: suspend () -> EngineResult<T>,
+): EngineResult<T> =
   try {
     block()
   }
   catch (e: EelUnavailableException) {
-    EngineResult.Failure(null, e.message)
+    failure(commandLine, e.message, if (isStarted()) EngineResult.Failure.Kind.LOST else EngineResult.Failure.Kind.NOT_STARTED)
   }
 
+/** Returns a failure of a process that gave no exit code. [message] is the only output. */
+private fun failure(
+  commandLine: String,
+  message: String,
+  kind: EngineResult.Failure.Kind,
+): EngineResult.Failure {
+  val noExitCode = when (kind) {
+    EngineResult.Failure.Kind.NOT_STARTED -> EngineCliCall.NoExitCode.NOT_STARTED
+    EngineResult.Failure.Kind.LOST, EngineResult.Failure.Kind.EXIT_CODE, EngineResult.Failure.Kind.UNREADABLE_OUTPUT ->
+      EngineCliCall.NoExitCode.UNKNOWN
+  }
+  return EngineResult.Failure(null, message, EngineCliCall(commandLine, exitCode = null, output = message, noExitCode), kind)
+}
+
 private suspend fun spawn(api: EelApi, executable: String, arguments: List<String>): SpawnOutcome {
-  val path = api.exec.where(executable) ?: return SpawnOutcome.Refused(missingExecutable(api, executable))
+  val path = api.exec.where(executable) ?: return SpawnOutcome.Refused(missingExecutable(api, executable, arguments))
   return try {
     SpawnOutcome.Started(api.exec.spawnProcess(path).args(arguments).eelIt())
   }
   catch (e: ExecuteProcessException) {
     when (api.exec.where(executable)) {
-      null -> SpawnOutcome.Refused(missingExecutable(api, executable))
-      else -> SpawnOutcome.Refused(EngineResult.Failure(null, e.message))
+      null -> SpawnOutcome.Refused(missingExecutable(api, executable, arguments))
+      else -> SpawnOutcome.Refused(failure(engineCommandLine(executable, arguments), e.message, EngineResult.Failure.Kind.NOT_STARTED))
     }
   }
 }
 
-private fun missingExecutable(api: EelApi, executable: String): EngineResult.MissingPrerequisite =
+private fun missingExecutable(api: EelApi, executable: String, arguments: List<String>): EngineResult.MissingPrerequisite =
   EngineResult.MissingPrerequisite(
     ContainerEngineBundle.message("engine.cli.executable.not.found", executable, api.descriptor.name),
     isExecutableAbsent = true,
+    summary = ContainerEngineBundle.message("engine.summary.cli.not.found"),
+    call = EngineCliCall(
+      engineCommandLine(executable, arguments), exitCode = null, output = "", noExitCode = EngineCliCall.NoExitCode.NOT_STARTED,
+    ),
   )
 
-private suspend fun collect(process: EelProcess): EngineResult<EngineCliOutput> = coroutineScope {
+private suspend fun collect(process: EelProcess, commandLine: String): EngineResult<EngineCliOutput> = coroutineScope {
   var ended = false
   try {
     process.stdin.close(null)
@@ -124,15 +152,16 @@ private suspend fun collect(process: EelProcess): EngineResult<EngineCliOutput> 
     when (stdout) {
       null -> {
         stderr.cancel()
-        EngineResult.Failure(null, "The standard output is longer than $STDOUT_LIMIT bytes")
+        val message = ContainerEngineBundle.message("engine.cli.output.too.long", STDOUT_LIMIT.toString())
+        failure(commandLine, message, EngineResult.Failure.Kind.UNREADABLE_OUTPUT)
       }
       else -> try {
         val exitCode = process.exitCode.await()
         ended = true
-        EngineResult.Success(EngineCliOutput(exitCode, stdout, stderr.await()))
+        EngineResult.Success(EngineCliOutput(exitCode, stdout, stderr.await(), commandLine))
       }
       catch (e: SafeDeferred.DeferredException) {
-        EngineResult.Failure(null, e.message.orEmpty())
+        failure(commandLine, e.message.orEmpty(), EngineResult.Failure.Kind.LOST)
       }
     }
   }

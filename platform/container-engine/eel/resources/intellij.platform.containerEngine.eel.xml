@@ -7,12 +7,15 @@
     <module name="intellij.platform.containerEngine.docker"/>
     <module name="intellij.platform.containerEngine.podman"/>
     <module name="intellij.platform.core"/>
+    <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.eel.impl"/>
     <module name="intellij.platform.eel.nioFs.impl"/>
+    <module name="intellij.platform.ide"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.ide.progress"/>
     <module name="intellij.platform.ijent"/>
     <module name="intellij.platform.ijent.community.impl"/>
+    <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.util.annotations"/>
     <module name="intellij.platform.util.coroutines"/>
     <module name="intellij.platform.util.ui"/>

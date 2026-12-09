@@ -19,10 +19,6 @@
     <module name="intellij.platform.util.ui"/>
   </dependencies>
   <!-- endregion -->
-  <extensionPoints>
-    <extensionPoint qualifiedName="com.intellij.platform.containerEngine.settings.parameterEditor"
-                    interface="com.intellij.platform.containerEngine.settings.frontend.EngineParameterEditor" dynamic="true"/>
-  </extensionPoints>
   <extensions defaultExtensionNs="com.intellij">
     <applicationConfigurable id="containerEngines"
                              parentId="build"
@@ -31,9 +27,5 @@
                              instance="com.intellij.platform.containerEngine.settings.frontend.ContainerEnginesConfigurable"/>
     <search.optionContributor
       implementation="com.intellij.platform.containerEngine.settings.frontend.ContainerEnginesSearchableOptionContributor"/>
-  </extensions>
-  <extensions defaultExtensionNs="com.intellij.platform.containerEngine.settings">
-    <parameterEditor implementation="com.intellij.platform.containerEngine.settings.frontend.DockerParameterEditor"/>
-    <parameterEditor implementation="com.intellij.platform.containerEngine.settings.frontend.PodmanParameterEditor"/>
   </extensions>
 </idea-plugin>

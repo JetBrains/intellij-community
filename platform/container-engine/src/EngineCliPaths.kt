@@ -6,15 +6,16 @@ import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * The saved engine connections of the application.
+ * The custom CLI paths of the engines of the application.
  *
  * The settings module implements this service. A product without that module has no instance.
  */
 @ApiStatus.Internal
-interface EngineConnectionList {
-  val connections: StateFlow<List<EngineConnection>>
+interface EngineCliPaths {
+  /** The path of the executable that the user set, for each provider. A provider without an entry uses the default executable. */
+  val customExecutables: StateFlow<Map<EngineProviderId, String>>
 
   companion object {
-    fun getInstanceOrNull(): EngineConnectionList? = ApplicationManager.getApplication().getService(EngineConnectionList::class.java)
+    fun getInstanceOrNull(): EngineCliPaths? = ApplicationManager.getApplication().getService(EngineCliPaths::class.java)
   }
 }

@@ -7,15 +7,18 @@ import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineCliOutput
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.EngineConnector
+import com.intellij.platform.containerEngine.EngineConnectionKeys
+import com.intellij.platform.containerEngine.EngineContext
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.testFramework.EngineCliContractTest
 import com.intellij.platform.containerEngine.testFramework.FixtureCliLauncher
 import com.intellij.platform.containerEngine.testFramework.TestAccessEnvironment
+import com.intellij.platform.containerEngine.localEngineConnection
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** Runs the Podman connector and the Podman provider on the recorded output of Podman 6. */
@@ -33,6 +36,7 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
   override val notRunningInspectFixture: String = "url-down-inspect"
   override val unknownSelectorFixture: String = "connection-missing-ps"
   override val unknownSelector: String = "no-such-connection"
+  override val unknownSelectorSummary: String = "System connection not found"
   override val missingContainerExitCode: Int = 125
   override val otherErrorExitCode: Int = 125
   override val fullParameters: Map<String, String> =
@@ -65,27 +69,6 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
         listOf("/opt/podman", "--connection", "podman-machine-default-root", "container", "stop", startStopId),
       ),
       launcher.calls,
-    )
-  }
-
-  @Test
-  fun `discovery finds one candidate for each system connection`() {
-    val launcher = FixtureCliLauncher("connection-list")
-    val candidates = success(runBlocking { PodmanEngineProvider(launcher).discover(TestAccessEnvironment) }).value
-    assertEquals(listOf("podman", "system", "connection", "list", "--format", "json"), launcher.calls.single())
-    assertEquals(
-      listOf("podman-machine-default", "podman-machine-default-root"),
-      candidates.map { PodmanConnectionParameters.of(it.parameters).connection },
-    )
-    assertTrue(candidates.all { it.providerId == PODMAN_PROVIDER_ID && it.accessEnvironment == TestAccessEnvironment })
-  }
-
-  @Test
-  fun `discovery marks the default system connection as the default of the tool`() {
-    val candidates = success(runBlocking { PodmanEngineProvider(FixtureCliLauncher("connection-list")).discover(TestAccessEnvironment) }).value
-    assertEquals(
-      listOf("podman-machine-default-root"),
-      candidates.filter { it.isToolDefault }.map { PodmanConnectionParameters.of(it.parameters).connection },
     )
   }
 
@@ -124,16 +107,7 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
     val result = runBlocking { PodmanEngineProvider(launcher).toolDefaultContext(TestAccessEnvironment, emptyMap()) }
 
     val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
-    assertEquals("The tool podman did not report its default system connection.", missing.reason)
-  }
-
-  @Test
-  fun `the display name of a context is the name of its candidate`() {
-    val provider = PodmanEngineProvider(FixtureCliLauncher("connection-list", "ps-all-connection-user"))
-    val named = success(runBlocking { provider.discover(TestAccessEnvironment) }).value.first { it.isToolDefault }
-    val native = success(runBlocking { provider.discover(TestAccessEnvironment) }).value.single()
-    assertEquals(named.name, provider.displayNameOfContext("podman-machine-default-root"))
-    assertEquals(native.name, provider.displayNameOfContext(null))
+    assertEquals("The Podman CLI did not report its current system connection.", missing.reason)
   }
 
   @Test
@@ -143,11 +117,50 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
   }
 
   @Test
-  fun `discovery without system connections finds the native engine`() {
-    val launcher = FixtureCliLauncher("ps-all-connection-user")
-    val candidate = success(runBlocking { PodmanEngineProvider(launcher).discover(TestAccessEnvironment) }).value.single()
-    assertEquals(PodmanConnectionParameters(), PodmanConnectionParameters.of(candidate.parameters))
-    assertTrue(candidate.isToolDefault)
+  fun `connection parameters hold the system connection and the executable and treat a blank value as absent`() {
+    val provider = PodmanEngineProvider()
+    assertEquals(
+      PodmanConnectionParameters(executable = "/opt/podman", connection = "machine").toMap(),
+      provider.connectionParameters("machine", "/opt/podman"),
+    )
+    assertEquals(PodmanConnectionParameters(connection = "machine").toMap(), provider.connectionParameters("machine", " "))
+    assertEquals(PodmanConnectionParameters(executable = "/opt/podman").toMap(), provider.connectionParameters(" ", "/opt/podman"))
+    assertEquals(emptyMap<String, String>(), provider.connectionParameters(null, ""))
+  }
+
+  @Test
+  fun `the context list has the name, the URI and the default mark of each system connection`() {
+    val launcher = FixtureCliLauncher("connection-list")
+    val parameters = PodmanConnectionParameters(executable = "/opt/podman").toMap()
+    val contexts = success(runBlocking { PodmanEngineProvider(launcher).listContexts(TestAccessEnvironment, parameters) }).value
+    assertEquals(listOf("/opt/podman", "system", "connection", "list", "--format", "json"), launcher.calls.single())
+    assertEquals(
+      listOf(
+        EngineContext("podman-machine-default", "ssh://core@127.0.0.1:53786/run/user/502/podman/podman.sock", isCurrent = false),
+        EngineContext("podman-machine-default-root", "ssh://root@127.0.0.1:53786/run/podman/podman.sock", isCurrent = true),
+      ),
+      contexts,
+    )
+  }
+
+  @Test
+  fun `the context list without a system connection is empty`() {
+    val provider = PodmanEngineProvider(FixtureCliLauncher("ps-all-connection-user"))
+    val contexts = success(runBlocking { provider.listContexts(TestAccessEnvironment, emptyMap()) })
+    assertEquals(emptyList<EngineContext>(), contexts.value)
+  }
+
+  @Test
+  fun `the local connection of Podman has the name, the key and the parameters of its system connection`() {
+    val provider = PodmanEngineProvider()
+    val connection = localEngineConnection(provider, "machine", null)
+    assertEquals(PODMAN_PROVIDER_ID, connection.providerId)
+    assertEquals(LocalEelDescriptor, connection.accessEnvironment)
+    assertEquals(PodmanConnectionParameters(connection = "machine").toMap(), connection.parameters)
+    assertEquals(provider.displayName, localEngineConnection(provider, null, null).name)
+    assertEquals("Podman · machine", connection.name)
+    assertEquals("local-machine", EngineConnectionKeys.of(LocalEelDescriptor, "machine")?.value)
+    assertEquals("local", EngineConnectionKeys.of(LocalEelDescriptor, null)?.value)
   }
 
   companion object {

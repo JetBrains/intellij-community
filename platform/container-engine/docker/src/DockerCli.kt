@@ -79,10 +79,16 @@ object DockerCli : EngineCliDialect {
   /** An engine that does not run and an unknown context give [EngineResult.MissingPrerequisite]. */
   override fun missingPrerequisite(stderr: String): EngineResult.MissingPrerequisite? {
     if (stderr.contains(ENGINE_NOT_RUNNING_TEXT)) {
-      return EngineResult.MissingPrerequisite(ContainerEngineDockerBundle.message("docker.engine.not.running"))
+      return EngineResult.MissingPrerequisite(
+        ContainerEngineDockerBundle.message("docker.engine.not.running"),
+        summary = ContainerEngineDockerBundle.message("docker.engine.not.running.summary"),
+      )
     }
     val context = CONTEXT_NOT_FOUND_REGEX.find(stderr) ?: return null
-    return EngineResult.MissingPrerequisite(ContainerEngineDockerBundle.message("docker.context.not.found", context.groupValues[1]))
+    return EngineResult.MissingPrerequisite(
+      ContainerEngineDockerBundle.message("docker.context.not.found", context.groupValues[1]),
+      summary = ContainerEngineDockerBundle.message("docker.context.not.found.summary"),
+    )
   }
 
   override fun isMissingContainer(stderr: String): Boolean = stderr.contains(NO_SUCH_CONTAINER_TEXT)

@@ -5,8 +5,6 @@
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.platform.backend.baseline"/>
     <module name="intellij.platform.containerEngine"/>
-    <module name="intellij.platform.containerEngine.docker"/>
-    <module name="intellij.platform.containerEngine.podman"/>
     <module name="intellij.platform.containerEngine.settings.shared"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.eel.provider"/>
@@ -15,8 +13,8 @@
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">
-    <applicationService serviceInterface="com.intellij.platform.containerEngine.EngineConnectionList"
-                        serviceImplementation="com.intellij.platform.containerEngine.settings.EngineConnectionStore"/>
+    <applicationService serviceInterface="com.intellij.platform.containerEngine.EngineCliPaths"
+                        serviceImplementation="com.intellij.platform.containerEngine.settings.EngineCliPathStore"/>
     <applicationService serviceInterface="com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi"
                         serviceImplementation="com.intellij.platform.containerEngine.settings.ContainerEngineSettingsApiImpl"/>
   </extensions>

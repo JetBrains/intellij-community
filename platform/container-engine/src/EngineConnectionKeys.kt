@@ -10,9 +10,9 @@ import java.security.MessageDigest
 /**
  * The functions of the key of an engine connection.
  *
- * The key names an engine by its access environment and its context, see [EngineProvider.contextOf].
+ * The key names an engine by its access environment and its context, see [EngineProvider.connectionParameters].
  * The root path of a container holds the engine type. The key does not.
- * The key does not depend on a saved connection.
+ * The key does not depend on any stored data.
  *
  * The forms of a key:
  * - `local-<context>` for the local environment, for example `local-desktop-linux`.
@@ -64,7 +64,7 @@ object EngineConnectionKeys {
    * `local`, `local-<context>`, `env-<hash>` or `env-<hash>-<context>`.
    * The hash has [HASH_LENGTH] lowercase hex characters. The context is not empty.
    *
-   * An earlier version of the IDE wrote the ID of a saved connection as the key. That form gives false.
+   * An earlier build wrote a record ID as the key. That form gives false.
    * The function does not check that an environment or an engine exists for [key].
    */
   fun hasCurrentFormat(key: EngineConnectionKey): Boolean {
@@ -81,7 +81,7 @@ object EngineConnectionKeys {
     return rest.isEmpty() || (rest.startsWith("-") && rest.length > 1)
   }
 
-  /** Returns the root path string of [environment]. A saved connection and the hash of a key use this string. */
+  /** Returns the root path string of [environment]. The hash of a key uses this string. */
   fun rootPathOf(environment: EelPathBoundDescriptor): String = environment.rootPath.toString()
 
   private fun environmentPrefix(environment: EelDescriptor): String? =

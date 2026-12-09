@@ -7,16 +7,19 @@ import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineCliOutput
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.EngineConnector
+import com.intellij.platform.containerEngine.EngineConnectionKeys
+import com.intellij.platform.containerEngine.EngineContext
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.testFramework.EngineCliContractTest
 import com.intellij.platform.containerEngine.testFramework.FixtureCliLauncher
 import com.intellij.platform.containerEngine.testFramework.TestAccessEnvironment
+import com.intellij.platform.containerEngine.localEngineConnection
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** Runs the Docker connector and the Docker provider on the recorded output of Docker 29. */
@@ -34,6 +37,7 @@ class DockerCliConnectorTest : EngineCliContractTest() {
   override val notRunningInspectFixture: String = "context-colima-container-inspect"
   override val unknownSelectorFixture: String = "context-missing-ps"
   override val unknownSelector: String = "no-such-context"
+  override val unknownSelectorSummary: String = "Context not found"
   override val missingContainerExitCode: Int = 1
   override val otherErrorExitCode: Int = 1
   override val fullParameters: Map<String, String> = DockerConnectionParameters(executable = "/opt/docker", context = "colima").toMap()
@@ -68,21 +72,6 @@ class DockerCliConnectorTest : EngineCliContractTest() {
   }
 
   @Test
-  fun `discovery finds one candidate for each context`() {
-    val launcher = FixtureCliLauncher("context-ls")
-    val candidates = success(runBlocking { DockerEngineProvider(launcher).discover(TestAccessEnvironment) }).value
-    assertEquals(listOf("docker", "context", "ls", "--format", "json"), launcher.calls.single())
-    assertEquals(listOf("colima", "default", "desktop-linux", "podman"), candidates.map { DockerConnectionParameters.of(it.parameters).context })
-    assertTrue(candidates.all { it.providerId == DOCKER_PROVIDER_ID && it.accessEnvironment == TestAccessEnvironment })
-  }
-
-  @Test
-  fun `discovery marks the current context as the default of the tool`() {
-    val candidates = success(runBlocking { DockerEngineProvider(FixtureCliLauncher("context-ls")).discover(TestAccessEnvironment) }).value
-    assertEquals(listOf("desktop-linux"), candidates.filter { it.isToolDefault }.map { DockerConnectionParameters.of(it.parameters).context })
-  }
-
-  @Test
   fun `the tool default is the current context and runs the executable of the parameters`() {
     val launcher = FixtureCliLauncher("context-ls", "context-ls")
     val provider = DockerEngineProvider(launcher)
@@ -107,16 +96,8 @@ class DockerCliConnectorTest : EngineCliContractTest() {
     val result = runBlocking { DockerEngineProvider(launcher).toolDefaultContext(TestAccessEnvironment, emptyMap()) }
 
     val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
-    assertEquals("The tool docker did not report its default context.", missing.reason)
+    assertEquals("The Docker CLI did not report its current context.", missing.reason)
     assertFalse(missing.isExecutableAbsent)
-  }
-
-  @Test
-  fun `the display name of a context is the name of its candidate`() {
-    val provider = DockerEngineProvider(FixtureCliLauncher("context-ls"))
-    val candidate = success(runBlocking { provider.discover(TestAccessEnvironment) }).value.first { it.isToolDefault }
-    assertEquals(candidate.name, provider.displayNameOfContext("desktop-linux"))
-    assertEquals(provider.displayName, provider.displayNameOfContext(null))
   }
 
   @Test
@@ -126,9 +107,63 @@ class DockerCliConnectorTest : EngineCliContractTest() {
   }
 
   @Test
-  fun `discovery of a CLI without contexts is an empty success`() {
-    val candidates = success(runBlocking { DockerEngineProvider(FixtureCliLauncher("ps-all-empty")).discover(TestAccessEnvironment) }).value
-    assertEquals(emptyList<Any>(), candidates)
+  fun `connection parameters hold the context and the executable and treat a blank value as absent`() {
+    val provider = DockerEngineProvider()
+    assertEquals(
+      DockerConnectionParameters(executable = "/opt/docker", context = "colima").toMap(),
+      provider.connectionParameters("colima", "/opt/docker"),
+    )
+    assertEquals(DockerConnectionParameters(context = "colima").toMap(), provider.connectionParameters("colima", " "))
+    assertEquals(DockerConnectionParameters(executable = "/opt/docker").toMap(), provider.connectionParameters(" ", "/opt/docker"))
+    assertEquals(emptyMap<String, String>(), provider.connectionParameters(null, ""))
+  }
+
+  @Test
+  fun `the context list has the name, the endpoint and the current mark of each context`() {
+    val launcher = FixtureCliLauncher("context-ls")
+    val parameters = DockerConnectionParameters(executable = "/opt/docker").toMap()
+    val contexts = success(runBlocking { DockerEngineProvider(launcher).listContexts(TestAccessEnvironment, parameters) }).value
+    assertEquals(listOf("/opt/docker", "context", "ls", "--format", "json"), launcher.calls.single())
+    assertEquals(
+      listOf(
+        EngineContext("colima", "unix:///Users/user/.colima/default/docker.sock", isCurrent = false),
+        EngineContext("default", "unix:///var/run/docker.sock", isCurrent = false),
+        EngineContext("desktop-linux", "unix:///Users/user/.docker/run/docker.sock", isCurrent = true),
+        EngineContext(
+          "podman",
+          "unix:///var/folders/r3/2cbybh8d1vz5dbr05v3ycv280000gp/T/podman/podman-machine-default-api.sock",
+          isCurrent = false,
+        ),
+      ),
+      contexts,
+    )
+  }
+
+  @Test
+  fun `the context list of a failed tool is not a success`() {
+    val launcher = FixtureCliLauncher().apply { runResult = EngineResult.Failure(1, "boom") }
+    val result = runBlocking { DockerEngineProvider(launcher).listContexts(TestAccessEnvironment, emptyMap()) }
+    assertInstanceOf(EngineResult.Failure::class.java, result)
+  }
+
+  @Test
+  fun `the local connection of Docker has the name, the key and the parameters of its context`() {
+    val provider = DockerEngineProvider()
+    val connection = localEngineConnection(provider, "desktop-linux", "/opt/docker")
+    assertEquals("Docker · desktop-linux", connection.name)
+    assertEquals(DOCKER_PROVIDER_ID, connection.providerId)
+    assertEquals(LocalEelDescriptor, connection.accessEnvironment)
+    assertEquals(DockerConnectionParameters(executable = "/opt/docker", context = "desktop-linux").toMap(), connection.parameters)
+    assertEquals("Docker", localEngineConnection(provider, null, null).name)
+    assertEquals("local-desktop-linux", EngineConnectionKeys.of(LocalEelDescriptor, "desktop-linux")?.value)
+    assertEquals("local", EngineConnectionKeys.of(LocalEelDescriptor, null)?.value)
+  }
+
+  @Test
+  fun `the context list of a CLI without contexts is an empty success`() {
+    val provider = DockerEngineProvider(FixtureCliLauncher("ps-all-empty"))
+    val contexts = success(runBlocking { provider.listContexts(TestAccessEnvironment, emptyMap()) }).value
+    assertEquals(emptyList<EngineContext>(), contexts)
   }
 
   companion object {

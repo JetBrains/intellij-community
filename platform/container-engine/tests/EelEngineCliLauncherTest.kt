@@ -46,6 +46,7 @@ class EelEngineCliLauncherTest {
     assertEquals(0, output.exitCode)
     assertEquals("hello", output.stdout.decodeToString())
     assertEquals("", output.stderr)
+    assertTrue(output.commandLine.startsWith("/bin/sh -c "), output.commandLine)
   }
 
   @Test
@@ -96,6 +97,26 @@ class EelEngineCliLauncherTest {
   }
 
   @Test
+  fun `stdout above the limit is an unreadable output with the call`(): Unit = runBlocking {
+    val result = withTimeout(1.minutes) { runShell("head -c ${STDOUT_LIMIT + 1} /dev/zero") }
+    val failure = assertInstanceOf(EngineResult.Failure::class.java, result)
+    assertEquals(EngineResult.Failure.Kind.UNREADABLE_OUTPUT, failure.kind)
+    assertTrue(checkNotNull(failure.call).commandLine.startsWith("/bin/sh -c "))
+  }
+
+  @Test
+  fun `a file that the OS cannot start is a failure that did not start with the call`(@TempDir dir: Path): Unit = runBlocking {
+    val file = dir.resolve("not-executable")
+    Files.writeString(file, "#!/bin/sh\n")
+    val result = EelEngineCliLauncher.run(LocalEelDescriptor, file.toString(), emptyList())
+    val failure = assertInstanceOf(EngineResult.Failure::class.java, result)
+    assertEquals(EngineResult.Failure.Kind.NOT_STARTED, failure.kind)
+    val call = checkNotNull(failure.call)
+    assertEquals(EngineCliCall.NoExitCode.NOT_STARTED, call.noExitCode)
+    assertEquals(file.toString(), call.commandLine)
+  }
+
+  @Test
   fun `cancellation kills the process`(@TempDir dir: Path): Unit = runBlocking {
     val pidFile = dir.resolve("pid")
     val call = async(start = CoroutineStart.UNDISPATCHED) {
@@ -122,7 +143,11 @@ class EelEngineCliLauncherTest {
     val result = withTimeout(30.seconds) { call.await() }
     assertTrue(started.elapsedNow() < limit + 20.seconds, started.elapsedNow().toString())
     val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
-    assertEquals(timeoutResult(LocalEelDescriptor, "/bin/sh", limit).reason, missing.reason)
+    val script = "echo $$ > '$pidFile'; exec sleep 600"
+    assertEquals(timeoutResult(LocalEelDescriptor, "/bin/sh", listOf("-c", script), limit).reason, missing.reason)
+    val timedOut = checkNotNull(missing.call)
+    assertTrue(timedOut.commandLine.startsWith("/bin/sh -c "), timedOut.commandLine)
+    assertEquals(null, timedOut.exitCode)
     awaitDeath(pid)
   }
 

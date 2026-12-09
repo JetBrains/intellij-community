@@ -8,7 +8,6 @@ import com.intellij.platform.containerEngine.ContainerState
 import com.intellij.platform.containerEngine.ENGINE_CLI_STOP_TIMEOUT
 import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineConnection
-import com.intellij.platform.containerEngine.EngineConnectionId
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
@@ -63,6 +62,9 @@ abstract class EngineCliContractTest {
 
   /** The stem of an output for an unknown selector, for example a Docker context or a Podman system connection. */
   protected abstract val unknownSelectorFixture: String
+
+  /** The short cause of the unknown selector, for example "Context not found". */
+  protected abstract val unknownSelectorSummary: String
 
   /** The name of the unknown selector in [unknownSelectorFixture]. */
   protected abstract val unknownSelector: String
@@ -125,6 +127,44 @@ abstract class EngineCliContractTest {
       assertEquals(otherErrorExitCode, failure.exitCode)
       assertEquals(FixtureCliLauncher.fixture(stem).stderr, failure.stderr)
     }
+  }
+
+  @Test
+  fun `an engine that does not run gives the call with the command, the exit code and the stderr`() {
+    val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, list(notRunningListFixture))
+    val recorded = FixtureCliLauncher.fixture(notRunningListFixture)
+    val call = checkNotNull(missing.call)
+    assertEquals("$defaultExecutable ps -a --no-trunc --format json", call.commandLine)
+    assertEquals(recorded.exitCode, call.exitCode)
+    assertEquals(recorded.stderr, call.output)
+    assertEquals("Engine not running", missing.summary)
+  }
+
+  @Test
+  fun `an unknown selector gives its own short cause and the call`() {
+    val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, list(unknownSelectorFixture))
+    assertEquals(unknownSelectorSummary, missing.summary)
+    assertEquals(FixtureCliLauncher.fixture(unknownSelectorFixture).stderr, checkNotNull(missing.call).output)
+  }
+
+  @Test
+  fun `a failure with an exit code that no rule knows has the kind exit code and the call`() {
+    val failure = assertInstanceOf(EngineResult.Failure::class.java, list("exec-exited"))
+    val recorded = FixtureCliLauncher.fixture("exec-exited")
+    assertEquals(EngineResult.Failure.Kind.EXIT_CODE, failure.kind)
+    assertEquals(recorded.exitCode, checkNotNull(failure.call).exitCode)
+    assertEquals(recorded.stderr, failure.call?.output)
+    assertEquals("$defaultExecutable ps -a --no-trunc --format json", failure.call?.commandLine)
+  }
+
+  @Test
+  fun `output that the parser cannot read has the kind unreadable output and the parser message with the start of the output`() {
+    val failure = assertInstanceOf(EngineResult.Failure::class.java, list("version-server"))
+    val call = checkNotNull(failure.call)
+    assertEquals(EngineResult.Failure.Kind.UNREADABLE_OUTPUT, failure.kind)
+    assertEquals(0, call.exitCode)
+    assertTrue(call.output.endsWith(FixtureCliLauncher.fixture("version-server").stdout.decodeToString().trim()), call.output)
+    assertTrue(call.output.lines().size >= 2, call.output)
   }
 
   // endregion
@@ -254,30 +294,30 @@ abstract class EngineCliContractTest {
   // region The provider
 
   @Test
-  fun `discovery without the executable gives the missing prerequisite of the launcher`() {
+  fun `the context list without the executable gives the missing prerequisite of the launcher`() {
     val launcher = FixtureCliLauncher().apply { absentExecutable = true }
-    val result = runBlocking { provider(launcher).discover(TestAccessEnvironment) }
+    val result = runBlocking { provider(launcher).listContexts(TestAccessEnvironment, emptyMap()) }
     assertEquals("no $defaultExecutable", assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result).reason)
   }
 
   @Test
-  fun `discovery gives the result of a tool that did not answer`() {
+  fun `the context list gives the result of a tool that did not answer`() {
     val timeout = EngineResult.MissingPrerequisite("$defaultExecutable did not answer")
     val launcher = FixtureCliLauncher().apply { runResult = timeout }
-    assertSame(timeout, runBlocking { provider(launcher).discover(TestAccessEnvironment) })
+    assertSame(timeout, runBlocking { provider(launcher).listContexts(TestAccessEnvironment, emptyMap()) })
   }
 
   @Test
-  fun `discovery of a failing tool is a failure with the exit code and stderr`() {
-    val result = runBlocking { provider(FixtureCliLauncher("exec-exited")).discover(TestAccessEnvironment) }
+  fun `the context list of a failing tool is a failure with the exit code and stderr`() {
+    val result = runBlocking { provider(FixtureCliLauncher("exec-exited")).listContexts(TestAccessEnvironment, emptyMap()) }
     val failure = assertInstanceOf(EngineResult.Failure::class.java, result)
     assertEquals(otherErrorExitCode, failure.exitCode)
     assertEquals(FixtureCliLauncher.fixture("exec-exited").stderr, failure.stderr)
   }
 
   @Test
-  fun `discovery of malformed output is a failure`() {
-    val result = runBlocking { provider(FixtureCliLauncher("version-server")).discover(TestAccessEnvironment) }
+  fun `the context list of malformed output is a failure`() {
+    val result = runBlocking { provider(FixtureCliLauncher("version-server")).listContexts(TestAccessEnvironment, emptyMap()) }
     assertEquals(0, assertInstanceOf(EngineResult.Failure::class.java, result).exitCode)
   }
 
@@ -302,21 +342,12 @@ abstract class EngineCliContractTest {
   }
 
   @Test
-  fun `the context of the parameters and the parameters of a context are inverse`() {
+  fun `the parameters of a context hold only the context, and a blank value is absent`() {
     val provider = provider(FixtureCliLauncher())
-    val context = checkNotNull(provider.contextOf(fullParameters))
-    assertEquals(mapOf(selectorKey to context), provider.parametersOfContext(context))
-    assertEquals(context, provider.contextOf(provider.parametersOfContext(context)))
-    assertEquals(context, provider.contextOf(fullParameters + (selectorKey to context)))
-  }
-
-  @Test
-  fun `a blank context is the same as no context`() {
-    val provider = provider(FixtureCliLauncher())
-    assertNull(provider.contextOf(emptyMap()))
-    assertNull(provider.contextOf(mapOf(selectorKey to " ")))
-    assertEquals(emptyMap<String, String>(), provider.parametersOfContext(null))
-    assertEquals(emptyMap<String, String>(), provider.parametersOfContext(" "))
+    assertEquals(mapOf(selectorKey to "context"), provider.connectionParameters("context", null))
+    assertEquals(mapOf(selectorKey to "context"), provider.connectionParameters("context", " "))
+    assertEquals(emptyMap<String, String>(), provider.connectionParameters(null, null))
+    assertEquals(emptyMap<String, String>(), provider.connectionParameters(" ", ""))
   }
 
   @Test
@@ -340,7 +371,7 @@ abstract class EngineCliContractTest {
     checkNotNull(runBlocking { connector(launcher).operations(connection(parameters = parameters)) })
 
   protected fun connection(providerId: EngineProviderId = this.providerId, parameters: Map<String, String> = emptyMap()): EngineConnection =
-    EngineConnection(EngineConnectionId("test"), "test", providerId, TestAccessEnvironment, parameters)
+    EngineConnection("test", providerId, TestAccessEnvironment, parameters)
 
   protected fun <T> success(result: EngineResult<T>): EngineResult.Success<T> {
     @Suppress("UNCHECKED_CAST")

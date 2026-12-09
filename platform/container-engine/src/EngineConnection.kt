@@ -17,21 +17,9 @@ value class EngineProviderId(val value: String) {
 }
 
 /**
- * The ID of an [EngineConnection].
- *
- * In a saved connection, it is the ID of the saved record. It does not change when the user renames or edits the connection.
- * A connection that no saved record backs has the value of its [EngineConnectionKey] as the ID. Nothing stores this ID.
- */
-@ApiStatus.Internal
-@JvmInline
-value class EngineConnectionId(val value: String) {
-  override fun toString(): String = value
-}
-
-/**
  * The key of an engine: its access environment and its context, see [EngineConnectionKeys].
  *
- * The root path of a container holds the key. It does not depend on a saved connection.
+ * The root path of a container holds the key. It does not depend on any stored data.
  */
 @ApiStatus.Internal
 @JvmInline
@@ -40,18 +28,17 @@ value class EngineConnectionKey(val value: String) {
 }
 
 /**
- * The configuration that addresses one engine instance. The settings store saves it, or the IDE detects it.
+ * The configuration that addresses one engine instance. The IDE builds it, see [localEngineConnection].
  *
  * The value is immutable and holds configuration only. It holds no runtime state.
  *
- * @property name the name that the user gave.
+ * @property name the name that the IDE shows, see [engineDisplayName].
  * @property accessEnvironment the Eel environment from which a connector uses its access channel.
  * Docker in WSL is the Docker provider with a WSL distribution here. It is not a kind of connection.
  * @property parameters the connection parameters. Only the provider with [providerId] reads their values.
  */
 @ApiStatus.Internal
 data class EngineConnection(
-  val id: EngineConnectionId,
   val name: @NlsSafe String,
   val providerId: EngineProviderId,
   val accessEnvironment: EelDescriptor,
@@ -59,20 +46,45 @@ data class EngineConnection(
 )
 
 /**
- * An engine that discovery found. The settings page turns it into an [EngineConnection] when the user saves it.
+ * A context of an engine tool: a Docker context or a Podman system connection.
  *
- * @property isToolDefault true when the tool of the engine uses this engine for a command without a context.
- * For Docker, it is the current context. For Podman, it is the default system connection.
- * A provider that cannot know it gives false.
+ * @property name the name of the context.
+ * @property endpoint the endpoint that the context uses. The value is an empty string when the tool gives no endpoint.
+ * @property isCurrent true when the tool uses this context for a command without a context.
  */
 @ApiStatus.Internal
-data class EngineCandidate(
-  val name: @Nls String,
-  val providerId: EngineProviderId,
-  val accessEnvironment: EelDescriptor,
-  val parameters: Map<String, String>,
-  val isToolDefault: Boolean = false,
+data class EngineContext(
+  val name: @NlsSafe String,
+  val endpoint: @NlsSafe String,
+  val isCurrent: Boolean,
 )
+
+/**
+ * Returns the name that the IDE shows for an engine: the engine name and the context name, with a middle dot between them.
+ *
+ * A null or blank [context] gives [engineName]. The function does no I/O.
+ */
+@ApiStatus.Internal
+fun engineDisplayName(engineName: String, context: String?): @Nls String {
+  val name = context?.takeIf { it.isNotBlank() } ?: return engineName
+  return ContainerEngineBundle.message("engine.name.with.context", engineName, name)
+}
+
+/**
+ * Returns the connection to the engine of [provider] in the local environment.
+ *
+ * The name is [engineDisplayName] of the provider name and [context]. The parameters come from [EngineProvider.connectionParameters].
+ * The function does no I/O.
+ */
+@ApiStatus.Internal
+fun localEngineConnection(provider: EngineProvider, context: String?, executable: String?): EngineConnection {
+  return EngineConnection(
+    name = engineDisplayName(provider.displayName, context),
+    providerId = provider.id,
+    accessEnvironment = LocalEelDescriptor,
+    parameters = provider.connectionParameters(context, executable),
+  )
+}
 
 /**
  * Returns true when code that works in [context] can use this connection.

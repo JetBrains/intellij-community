@@ -14,45 +14,34 @@ import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 
 /**
- * The engine state that the Container Engines settings page reads and changes: the engine providers, the access environments,
- * the saved engine connections, the discovery, and the CLI calls of the parameter editors.
+ * The Container Engines settings page reads and changes the engine state through this API.
+ * The state has one entry for each engine with a CLI, the custom path of that CLI, and the inspection of the engine.
  *
- * The backend owns the store of the engine connections and runs each process. An access environment crosses as an
- * [AccessEnvironmentDto]. The backend resolves it in the form that the store saves.
+ * The backend owns the store of the custom CLI paths and runs each process. The paths are paths of the backend host.
+ * The inspection covers the local environment only.
  */
 @ApiStatus.Internal
 @Rpc
 interface ContainerEngineSettingsApi : RemoteApi<Unit> {
-  /** The engine providers, the access environments that a page can save, and the saved engine connections. */
-  suspend fun state(): EngineSettingsStateDto
+  /** The engines with a CLI, in the order of the engine providers. The call starts no process. */
+  suspend fun engines(): List<EngineSettingsDto>
 
   /**
-   * Runs the discovery of the engine provider [providerId] in [accessEnvironment].
+   * Inspects the engine of the provider [providerId] with the CLI [customExecutable], or with the default CLI when it is null.
    *
-   * The result has no candidates and no problem when the backend does not know the engine provider or cannot resolve
-   * the access environment.
+   * The call finds the CLI in the `PATH`, lists the contexts, and counts the containers of the current context.
+   * It starts processes. A provider that the backend does not know, or that has no CLI, gives [EngineStatusDto.CliNotFound].
    */
-  suspend fun discover(accessEnvironment: AccessEnvironmentDto, providerId: @NonNls String): EngineDiscoveryDto
+  suspend fun inspect(providerId: @NonNls String, customExecutable: @NlsSafe String?): EngineInspectionDto
 
   /**
-   * Saves [changes] in one edit of the store: the removals, then the updates, then the new engine connections.
+   * Saves [customExecutables] in one edit of the store. The key is the ID of a provider.
    *
-   * The edit is complete or it does not occur. A refused edit gives [EngineSaveResultDto.Failed], and the store does not change.
+   * The map replaces the saved paths of the providers that [engines] returns.
+   * A listed provider without an entry has no custom path, and a blank path is the same as no entry.
+   * The saved paths of the other providers stay, and an entry for another provider is ignored.
    */
-  suspend fun save(changes: EngineConnectionChangesDto): EngineSaveResultDto
-
-  /**
-   * Lists the choices of the selector of the engine provider [providerId] with the CLI [executable] in [accessEnvironment].
-   * The selector is the Docker context or the Podman system connection.
-   */
-  suspend fun listSelectors(
-    accessEnvironment: AccessEnvironmentDto,
-    providerId: @NonNls String,
-    executable: @NonNls String,
-  ): EngineSelectorsDto
-
-  /** Returns the path of [executable] in the `PATH` of [accessEnvironment], or null when the access environment does not find it. */
-  suspend fun findExecutable(accessEnvironment: AccessEnvironmentDto, executable: @NonNls String): @NlsSafe String?
+  suspend fun saveCustomExecutables(customExecutables: Map<@NonNls String, @NlsSafe String>)
 
   companion object {
     /**
@@ -68,139 +57,104 @@ interface ContainerEngineSettingsApi : RemoteApi<Unit> {
 }
 
 /**
- * An access environment in the form that the store of the engine connections saves.
+ * An engine with a CLI.
  *
- * @property rootPath the root path of an `EelPathBoundDescriptor`, or null for the local environment.
- * @property name the name of the access environment to show. The backend ignores it when it resolves the access environment.
+ * @property toolName the name of the command line tool of the engine, for example `docker`.
+ * @property customExecutable the path of the CLI that the user set, or null when the user set none.
  */
 @ApiStatus.Internal
 @Serializable
-data class AccessEnvironmentDto(val rootPath: @NonNls String?, val name: @NlsSafe String) {
-  val isLocal: Boolean get() = rootPath == null
+data class EngineSettingsDto(
+  val providerId: @NonNls String,
+  val displayName: @Nls String,
+  val toolName: @NlsSafe String,
+  val customExecutable: @NlsSafe String?,
+)
+
+/**
+ * The result of [ContainerEngineSettingsApi.inspect].
+ *
+ * @property detectedExecutable the path of the CLI in the `PATH`, or null when the `PATH` has none.
+ * @property contexts the contexts that the CLI lists. The list is empty when the CLI gave no answer.
+ */
+@ApiStatus.Internal
+@Serializable
+data class EngineInspectionDto(
+  val detectedExecutable: @NlsSafe String?,
+  val contexts: List<EngineContextDto>,
+  val status: EngineStatusDto,
+)
+
+/**
+ * A context of an engine: a Docker context or a Podman system connection.
+ *
+ * @property endpoint the endpoint of the context, or an empty text when the CLI gives none.
+ * @property isCurrent true when the CLI uses the context for a command without a context.
+ */
+@ApiStatus.Internal
+@Serializable
+data class EngineContextDto(val name: @NlsSafe String, val endpoint: @NlsSafe String, val isCurrent: Boolean)
+
+/** The state of an engine after an inspection. */
+@ApiStatus.Internal
+@Serializable
+sealed interface EngineStatusDto {
+  /** The backend found no CLI, neither the custom one nor one in the `PATH`. */
+  @Serializable
+  data object CliNotFound : EngineStatusDto
+
+  /** The engine listed its containers. [containerCount] counts the running and the stopped containers. */
+  @Serializable
+  data class Connected(val containerCount: Int) : EngineStatusDto
+
+  /** The CLI exists, and the engine did not answer. [problem] tells why. */
+  @Serializable
+  data class CannotConnect(val problem: EngineProblemDto) : EngineStatusDto
 }
 
-/**
- * An engine provider.
- *
- * @property toolName the name of the command line tool of the engine, for example `docker`, or null when the engine has no such tool.
- */
-@ApiStatus.Internal
-@Serializable
-data class EngineProviderDto(val id: @NonNls String, val displayName: @Nls String, val toolName: @NlsSafe String? = null)
-
-/** A saved engine connection. [parameters] are the connection parameters. */
-@ApiStatus.Internal
-@Serializable
-data class EngineConnectionDto(
-  val id: @NonNls String,
-  val name: @NlsSafe String,
-  val providerId: @NonNls String,
-  val accessEnvironment: AccessEnvironmentDto,
-  val parameters: Map<String, String>,
-)
-
-/**
- * An engine that the discovery found. [parameters] are the connection parameters.
- *
- * @property isToolDefault true when the tool of the engine uses this engine for a command without a selector.
- * For Docker, it is the current context. For Podman, it is the default system connection.
- */
-@ApiStatus.Internal
-@Serializable
-data class EngineCandidateDto(
-  val name: @Nls String,
-  val providerId: @NonNls String,
-  val accessEnvironment: AccessEnvironmentDto,
-  val parameters: Map<String, String>,
-  val isToolDefault: Boolean = false,
-)
-
-/**
- * The input of the settings page.
- *
- * @property accessEnvironments the local environment first, then the environment of each open project.
- * The list holds only the access environments that the store can save.
- * @property connections the saved engine connections in the saved order.
- */
-@ApiStatus.Internal
-@Serializable
-data class EngineSettingsStateDto(
-  val providers: List<EngineProviderDto>,
-  val accessEnvironments: List<AccessEnvironmentDto>,
-  val connections: List<EngineConnectionDto>,
-)
-
-/** The result of the discovery of one engine provider. [problem] is null when the discovery is not a problem for the user. */
-@ApiStatus.Internal
-@Serializable
-data class EngineDiscoveryDto(val candidates: List<EngineCandidateDto>, val problem: EngineProblemDto?)
-
-/** The choices of a selector. [problem] is null when the listing is not a problem for the user. */
-@ApiStatus.Internal
-@Serializable
-data class EngineSelectorsDto(val names: List<@NlsSafe String>, val problem: EngineProblemDto?)
-
-/** Why the discovery or a listing of the CLI found nothing. The settings page shows it as a localized text. */
+/** Why the engine did not answer. The settings page shows the cause sentence and the details. */
 @ApiStatus.Internal
 @Serializable
 sealed interface EngineProblemDto {
-  /** A localized reason, for example an absent executable or a tool that did not answer in time. */
-  @Serializable
-  data class Reason(val text: @Nls String) : EngineProblemDto
-
   /**
-   * The CLI failed.
+   * A localized cause sentence with the details of the failed call.
    *
-   * @property exitCode the exit code of the CLI, or null when no CLI process ended.
-   * @property errorLine the first line of the error output, or null when the error output is empty.
+   * @property text the cause sentence, for example "The Podman engine does not run or does not answer."
+   * @property call the CLI call that gave the failure, or null when no call gave it.
+   * @property outputLines the lines of the output of the CLI, or an empty list when it gave no output.
+   * The backend limits the number and the length of the lines.
    */
   @Serializable
-  data class CliFailed(val exitCode: Int?, val errorLine: @NlsSafe String?) : EngineProblemDto
+  data class Reason(
+    val text: @Nls String,
+    val call: EngineCallDto? = null,
+    val outputLines: List<@NlsSafe String> = emptyList(),
+  ) : EngineProblemDto
 }
 
 /**
- * The changes of the saved engine connections that one Apply of the settings page gives.
+ * A call of an engine CLI without its output.
  *
- * @property removed the IDs of the engine connections to remove. An ID that the store does not have is not a problem.
- * @property updated the engine connections that replace the saved engine connections with the same IDs.
- * @property added the new engine connections, in the order to save them at the end of the list.
+ * @property commandLine the command line of the call, or an empty text when the backend has none.
+ * @property exitCode the exit code of the process, or null when the process gave none.
+ * @property noExitCode why the process gave no exit code. The value has no meaning when [exitCode] is not null.
  */
 @ApiStatus.Internal
 @Serializable
-data class EngineConnectionChangesDto(
-  val removed: List<@NonNls String>,
-  val updated: List<EngineConnectionDto>,
-  val added: List<EngineConnectionDto>,
-)
+data class EngineCallDto(
+  val commandLine: @NlsSafe String,
+  val exitCode: Int?,
+  val noExitCode: NoExitCode = NoExitCode.UNKNOWN,
+) {
+  /** Why a process has no exit code. */
+  enum class NoExitCode {
+    /** The OS or the launcher did not start the process. */
+    NOT_STARTED,
 
-/** The result of [ContainerEngineSettingsApi.save]. */
-@ApiStatus.Internal
-@Serializable
-sealed interface EngineSaveResultDto {
-  /** The store saved the changes. [connections] are the saved engine connections after the edit, in the saved order. */
-  @Serializable
-  data class Saved(val connections: List<EngineConnectionDto>) : EngineSaveResultDto
+    /** The process did not end in the time limit. */
+    TIMED_OUT,
 
-  /** The store refused the changes and did not change. */
-  @Serializable
-  data class Failed(val problem: EngineSaveProblemDto) : EngineSaveResultDto
-}
-
-/** Why the store refused the changes. The settings page shows it as a localized text. Each problem names one engine connection. */
-@ApiStatus.Internal
-@Serializable
-sealed interface EngineSaveProblemDto {
-  val connectionName: @NlsSafe String
-
-  /** The backend cannot resolve or save the access environment [environmentName] of the engine connection. */
-  @Serializable
-  data class EnvironmentUnavailable(override val connectionName: @NlsSafe String, val environmentName: @NlsSafe String) : EngineSaveProblemDto
-
-  /** The store has no engine connection with the ID of the updated engine connection. Another change removed it. */
-  @Serializable
-  data class ConnectionMissing(override val connectionName: @NlsSafe String) : EngineSaveProblemDto
-
-  /** The store has an engine connection with the ID of the new engine connection. */
-  @Serializable
-  data class DuplicateId(override val connectionName: @NlsSafe String) : EngineSaveProblemDto
+    /** The process started and gave no exit code. */
+    UNKNOWN,
+  }
 }

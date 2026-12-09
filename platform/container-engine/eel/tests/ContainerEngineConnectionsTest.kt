@@ -1,14 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel.impl
 
+import com.intellij.icons.AllIcons
 import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerOperations
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerSnapshot
 import com.intellij.platform.containerEngine.ContainerState
-import com.intellij.platform.containerEngine.EngineCandidate
 import com.intellij.platform.containerEngine.EngineConnection
-import com.intellij.platform.containerEngine.EngineConnectionId
 import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
@@ -16,26 +15,30 @@ import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
 import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
 import com.intellij.platform.containerEngine.eel.impl.ContainerEelUnavailableException.Reason
+import com.intellij.platform.containerEngine.inDisplayOrder
 import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
 import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.EelOsFamily
-import com.intellij.platform.eel.EelPathBoundDescriptor
 import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -45,18 +48,13 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
-/** The effective connections, the resolution of a key, and the "Containers" tab with detected connections. */
+/** The engines of the providers, the resolution of a key, and the "Containers" tab with the current context of each engine. */
 class ContainerEngineConnectionsTest {
   private val scope = CoroutineScope(Job())
 
   @AfterEach
   fun tearDown() {
     scope.cancel()
-  }
-
-  private class PathBound(override val rootPath: Path) : EelPathBoundDescriptor {
-    override val name: String = "path bound"
-    override val osFamily: EelOsFamily = EelOsFamily.Posix
   }
 
   /**
@@ -77,20 +75,16 @@ class ContainerEngineConnectionsTest {
 
     override val displayName: String get() = label
 
-    override fun contextOf(parameters: Map<String, String>): String? = parameters[contextKey]?.takeIf { it.isNotBlank() }
-
-    override fun parametersOfContext(context: String?): Map<String, String> =
-      if (context.isNullOrBlank()) emptyMap() else mapOf(contextKey to context)
-
-    override fun displayNameOfContext(context: String?): String = if (context == null) label else "$label ($context)"
+    override fun connectionParameters(context: String?, executable: String?): Map<String, String> =
+      buildMap {
+        if (!executable.isNullOrBlank()) put("executable", executable)
+        if (!context.isNullOrBlank()) put(contextKey, context)
+      }
 
     override suspend fun toolDefaultContext(accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineResult<String?> {
       calls += accessEnvironment to parameters
       return answer(accessEnvironment, parameters)
     }
-
-    override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> =
-      throw AssertionError("Unexpected discovery")
 
     override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> {
       connectionsWithOperations += connection
@@ -108,53 +102,47 @@ class ContainerEngineConnectionsTest {
     operations: suspend (EngineConnection) -> EngineResult<ContainerOperations> = { throw AssertionError("Unexpected operations") },
   ) = ScriptedProvider(PODMAN_PROVIDER_ID, "connection", "Podman", { _, _ -> EngineResult.Success(current) }, operations)
 
-  private fun saved(
-    providerId: EngineProviderId,
-    id: String,
-    name: String,
-    parameters: Map<String, String> = emptyMap(),
-    environment: EelDescriptor = LocalEelDescriptor,
-  ) = EngineConnection(EngineConnectionId(id), name, providerId, environment, parameters)
-
   private fun environment(
     providers: List<EngineProvider>,
-    saved: List<EngineConnection> = emptyList(),
+    executables: Map<EngineProviderId, String> = emptyMap(),
     cache: ToolDefaultCache = ToolDefaultCache(scope),
-  ) = DiscoveringContainerDeployEnvironment({ providers }, { saved }, { cache })
+  ) = DiscoveringContainerDeployEnvironment({ providers }, { executables }, { cache })
 
   private suspend fun ScriptedProvider.awaitCallCount(count: Int) {
     withTimeout(5.seconds) { while (calls.size < count) delay(5) }
   }
 
-  private suspend fun ContainerDeployEnvironment.effective(): List<EffectiveConnection> =
-    listEffective(5.seconds) { }.entries.map { it.first }
+  private suspend fun ContainerDeployEnvironment.engines(): List<LocalEngine> =
+    listEngines(5.seconds) { }.map { it.first }
 
-  private fun List<EffectiveConnection>.summary(): List<String> =
-    map { "${it.connection.providerId}:${it.key}:${it.connection.name}" }
+  private fun List<LocalEngine>.summary(): List<String> =
+    map { "${it.provider.id}:${it.key}:${it.connection.name}" }
 
   private fun key(value: String) = EngineConnectionKey(value)
 
   private val absent = EngineResult.MissingPrerequisite("no tool", isExecutableAbsent = true)
 
-  // region The effective connections
+  // region The engines
 
   @Test
-  fun `without a saved connection the connections are the tool defaults of Docker and Podman`(): Unit = timeoutRunBlocking {
+  fun `each provider gives one engine with the current context of its tool`(): Unit = timeoutRunBlocking {
     val docker = docker("desktop-linux")
     val podman = podman("podman-machine-default-root")
 
-    val connections = environment(listOf(docker, podman)).effective()
+    val engines = environment(listOf(docker, podman)).engines()
 
     assertEquals(
       listOf(
-        "docker:local-desktop-linux:Docker (desktop-linux)",
-        "podman:local-podman-machine-default-root:Podman (podman-machine-default-root)",
+        "docker:local-desktop-linux:Docker · desktop-linux",
+        "podman:local-podman-machine-default-root:Podman · podman-machine-default-root",
       ),
-      connections.summary(),
+      engines.summary(),
     )
-    assertEquals(mapOf("context" to "desktop-linux"), connections[0].connection.parameters)
-    assertEquals(mapOf("connection" to "podman-machine-default-root"), connections[1].connection.parameters)
-    assertTrue(connections.all { it.connection.accessEnvironment == LocalEelDescriptor && it.failure == null })
+    assertEquals(listOf("desktop-linux", "podman-machine-default-root"), engines.map { it.context })
+    assertEquals(mapOf("context" to "desktop-linux"), engines[0].connection.parameters)
+    assertEquals(mapOf("connection" to "podman-machine-default-root"), engines[1].connection.parameters)
+    assertEquals("local-desktop-linux", engines[0].key.value)
+    assertTrue(engines.all { it.connection.accessEnvironment == LocalEelDescriptor && it.failure == null })
     // The number of CLI calls: one call of the tool default for each provider.
     assertEquals(listOf<Pair<EelDescriptor, Map<String, String>>>(LocalEelDescriptor to emptyMap()), docker.calls)
     assertEquals(1, podman.calls.size)
@@ -162,25 +150,45 @@ class ContainerEngineConnectionsTest {
 
   @Test
   fun `the native engine of Podman gives the key without a context`(): Unit = timeoutRunBlocking {
-    val connections = environment(listOf(podman(current = null))).effective()
+    val engines = environment(listOf(podman(current = null))).engines()
 
-    assertEquals(listOf("podman:local:Podman"), connections.summary())
-    assertEquals(emptyMap<String, String>(), connections.single().connection.parameters)
+    assertEquals(listOf("podman:local:Podman"), engines.summary())
+    assertNull(engines.single().context)
+    assertEquals(emptyMap<String, String>(), engines.single().connection.parameters)
   }
 
   @Test
-  fun `an absent tool gives no connection and no detection failure`(): Unit = timeoutRunBlocking {
+  fun `the custom executable goes to the tool and to the connection, and a new path makes a new call`(): Unit = timeoutRunBlocking {
+    val docker = docker("desktop-linux")
+    val executables = mutableMapOf<EngineProviderId, String>()
+    val cache = ToolDefaultCache(scope)
+    val environment = DiscoveringContainerDeployEnvironment({ listOf(docker) }, { executables.toMap() }, { cache })
+
+    executables[DOCKER_PROVIDER_ID] = "/opt/docker"
+    val custom = environment.engines().single()
+    environment.engines()
+    executables[DOCKER_PROVIDER_ID] = "/other/docker"
+    val other = environment.engines().single()
+
+    assertEquals(mapOf("executable" to "/opt/docker", "context" to "desktop-linux"), custom.connection.parameters)
+    assertEquals(mapOf("executable" to "/other/docker", "context" to "desktop-linux"), other.connection.parameters)
+    // The second call reuses the cached answer. The new path has its own entry.
+    assertEquals(listOf(mapOf("executable" to "/opt/docker"), mapOf("executable" to "/other/docker")), docker.calls.map { it.second })
+  }
+
+  @Test
+  fun `an absent tool gives no engine`(): Unit = timeoutRunBlocking {
     val docker = docker()
     docker.answer = { _, _ -> absent }
+    val podman = podman("p")
 
-    val listing = environment(listOf(docker)).listEffective(5.seconds) { }
+    val engines = environment(listOf(docker, podman)).engines()
 
-    assertEquals(emptyList<EffectiveConnection>(), listing.entries.map { it.first })
-    assertFalse(listing.isDetectionFailed)
+    assertEquals(listOf("podman:local-p:Podman · p"), engines.summary())
   }
 
   @Test
-  fun `a tool that gave no answer gives no connection and a detection failure`(): Unit = timeoutRunBlocking {
+  fun `a tool that gave no answer gives a failed engine without a context`(): Unit = timeoutRunBlocking {
     val answers = listOf<suspend (EelDescriptor, Map<String, String>) -> EngineResult<String?>>(
       { _, _ -> EngineResult.MissingPrerequisite("The tool did not answer in 20 seconds.") },
       { _, _ -> EngineResult.Failure(1, "boom") },
@@ -192,10 +200,12 @@ class ContainerEngineConnectionsTest {
       val docker = docker()
       docker.answer = answer
 
-      val listing = environment(listOf(docker)).listEffective(100.milliseconds) { }
+      val engine = environment(listOf(docker)).listEngines(100.milliseconds) { }.single().first
 
-      assertEquals(emptyList<EffectiveConnection>(), listing.entries.map { it.first })
-      assertTrue(listing.isDetectionFailed)
+      assertNotNull(engine.failure)
+      assertNull(engine.context)
+      assertEquals("local", engine.key.value)
+      assertEquals("Docker", engine.connection.name)
     }
   }
 
@@ -209,145 +219,9 @@ class ContainerEngineConnectionsTest {
     docker.answer = { _, _ -> dockerStarted.complete(Unit); podmanStarted.await(); EngineResult.Success("a") }
     podman.answer = { _, _ -> podmanStarted.complete(Unit); dockerStarted.await(); EngineResult.Success("b") }
 
-    val connections = environment(listOf(docker, podman)).effective()
+    val engines = environment(listOf(docker, podman)).engines()
 
-    assertEquals(listOf("docker:local-a:Docker (a)", "podman:local-b:Podman (b)"), connections.summary())
-  }
-
-  @Test
-  fun `a saved connection with the key of the detected connection replaces it and keeps its position`(): Unit = timeoutRunBlocking {
-    val docker = docker("desktop-linux")
-    val podman = podman("p")
-    val saved = listOf(
-      saved(PODMAN_PROVIDER_ID, "uuid-2", "My Podman", mapOf("connection" to "p")),
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("context" to "desktop-linux", "executable" to "/opt/docker")),
-    )
-
-    val connections = environment(listOf(docker, podman), saved).effective()
-
-    assertEquals(listOf("docker:local-desktop-linux:My Docker", "podman:local-p:My Podman"), connections.summary())
-    assertEquals(mapOf("context" to "desktop-linux", "executable" to "/opt/docker"), connections[0].connection.parameters)
-    // A saved connection with a context runs no call of the tool default.
-    assertEquals(1, docker.calls.size)
-  }
-
-  @Test
-  fun `a saved connection with a new key follows the detected connections`(): Unit = timeoutRunBlocking {
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "Colima", mapOf("context" to "colima")))
-
-    val connections = environment(listOf(docker("desktop-linux")), saved).effective()
-
-    assertEquals(listOf("docker:local-desktop-linux:Docker (desktop-linux)", "docker:local-colima:Colima"), connections.summary())
-  }
-
-  @Test
-  fun `two saved connections with the same key are one connection and the first one wins`(): Unit = timeoutRunBlocking {
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "First", mapOf("context" to "colima")),
-      saved(DOCKER_PROVIDER_ID, "uuid-2", "Second", mapOf("context" to "colima", "executable" to "/x")),
-    )
-
-    val connections = environment(listOf(docker("desktop-linux")), saved).effective()
-
-    assertEquals(listOf("docker:local-desktop-linux:Docker (desktop-linux)", "docker:local-colima:First"), connections.summary())
-  }
-
-  @Test
-  fun `a saved connection with a context wins over a saved connection without a context placed first`(): Unit = timeoutRunBlocking {
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "Without a context", mapOf("executable" to "/first")),
-      saved(DOCKER_PROVIDER_ID, "uuid-2", "With a context", mapOf("context" to "desktop-linux", "executable" to "/second")),
-    )
-
-    val connections = environment(listOf(docker("desktop-linux")), saved).effective()
-
-    assertEquals(listOf("docker:local-desktop-linux:With a context"), connections.summary())
-    assertEquals(mapOf("context" to "desktop-linux", "executable" to "/second"), connections.single().connection.parameters)
-  }
-
-  @Test
-  fun `the same key of two providers gives two connections`(): Unit = timeoutRunBlocking {
-    val connections = environment(listOf(docker("x"), podman("x"))).effective()
-
-    assertEquals(listOf("docker:local-x:Docker (x)", "podman:local-x:Podman (x)"), connections.summary())
-  }
-
-  @Test
-  fun `a saved connection without a context follows the tool default of its own executable`(): Unit = timeoutRunBlocking {
-    val docker = docker()
-    docker.answer = { _, parameters -> EngineResult.Success(if (parameters["executable"] == "/opt/docker") "colima" else "desktop-linux") }
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")))
-
-    val connections = environment(listOf(docker), saved).effective()
-
-    assertEquals(listOf("docker:local-desktop-linux:Docker (desktop-linux)", "docker:local-colima:My Docker"), connections.summary())
-    // The connection gets the context in its parameters.
-    assertEquals(mapOf("executable" to "/opt/docker", "context" to "colima"), connections[1].connection.parameters)
-    assertFalse(connections[1].hasContext)
-    // The number of CLI calls: one for the detection and one for the connection with its own executable.
-    assertEquals(listOf(emptyMap(), mapOf("executable" to "/opt/docker")), docker.calls.map { it.second }.sortedBy { it.size })
-  }
-
-  @Test
-  fun `a saved connection without a context shares the tool default of the detection`(): Unit = timeoutRunBlocking {
-    val docker = docker("desktop-linux")
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker"))
-
-    val connections = environment(listOf(docker), saved).effective()
-
-    assertEquals(listOf("docker:local-desktop-linux:My Docker"), connections.summary())
-    assertEquals(1, docker.calls.size)
-  }
-
-  @Test
-  fun `a saved connection without a tool default gets the key without a context and the failure`(): Unit = timeoutRunBlocking {
-    val docker = docker()
-    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")))
-
-    val connections = environment(listOf(docker), saved).effective()
-
-    assertEquals(listOf("docker:local:My Docker"), connections.summary())
-    assertEquals(mapOf("executable" to "/opt/docker"), connections.single().connection.parameters)
-    assertEquals("Engine failed", connections.single().failure?.summary)
-  }
-
-  @Test
-  fun `a saved connection of another environment gets the key of that environment and its own tool default`(): Unit = timeoutRunBlocking {
-    val wsl = PathBound(Path.of("abc"))
-    val docker = docker()
-    docker.answer = { environment, _ -> EngineResult.Success(if (environment == wsl) "wsl-default" else "desktop-linux") }
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "Docker in WSL", environment = wsl),
-      saved(DOCKER_PROVIDER_ID, "uuid-2", "Docker in WSL, named", mapOf("context" to "named"), wsl),
-    )
-
-    val connections = environment(listOf(docker), saved).effective()
-
-    assertEquals(
-      listOf(
-        "docker:local-desktop-linux:Docker (desktop-linux)",
-        "docker:env-ba7816bf8f01-wsl-default:Docker in WSL",
-        "docker:env-ba7816bf8f01-named:Docker in WSL, named",
-      ),
-      connections.summary(),
-    )
-    assertEquals(listOf(LocalEelDescriptor, wsl), docker.calls.map { it.first }.sortedBy { it != LocalEelDescriptor })
-  }
-
-  @Test
-  fun `a saved connection of an unsupported environment is skipped`(): Unit = timeoutRunBlocking {
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "Remote", environment = FakeAccessEnvironment),
-      saved(EngineProviderId("unknown"), "uuid-3", "Unknown engine"),
-    )
-    val docker = docker()
-    docker.answer = { _, _ -> absent }
-
-    val connections = environment(listOf(docker), saved).effective()
-
-    assertEquals(listOf("unknown:local:Unknown engine"), connections.summary())
-    assertEquals(1, docker.calls.size)
+    assertEquals(listOf("docker:local-a:Docker · a", "podman:local-b:Podman · b"), engines.summary())
   }
 
   @Test
@@ -359,11 +233,11 @@ class ContainerEngineConnectionsTest {
     docker.answer = { _, _ -> podmanListed.await(); EngineResult.Success("d") }
     val environment = environment(listOf(docker, podman))
 
-    val listing = environment.listEffective(5.seconds) { entry ->
-      if (entry.connection.providerId == PODMAN_PROVIDER_ID) podmanListed.complete(Unit)
+    val listing = environment.listEngines(5.seconds) { engine ->
+      if (engine.provider.id == PODMAN_PROVIDER_ID) podmanListed.complete(Unit)
     }
 
-    assertEquals(listOf("docker:local-d:Docker (d)", "podman:local-p:Podman (p)"), listing.entries.map { it.first }.summary())
+    assertEquals(listOf("docker:local-d:Docker · d", "podman:local-p:Podman · p"), listing.map { it.first }.summary())
   }
 
   @Test
@@ -373,14 +247,15 @@ class ContainerEngineConnectionsTest {
     val docker = docker("desktop-linux")
     val environment = environment(listOf(docker), cache = cache)
 
-    environment.effective()
+    environment.engines()
     time += 9.seconds
-    environment.effective()
+    environment.engines()
     assertEquals(1, docker.calls.size)
 
     time += 2.seconds
-    environment.effective()
+    environment.engines()
     cache.awaitCalls()
+    // One call at the start and one background refresh after the TTL.
     assertEquals(2, docker.calls.size)
   }
 
@@ -390,21 +265,22 @@ class ContainerEngineConnectionsTest {
     val cache = ToolDefaultCache(scope, time)
     val docker = docker("desktop-linux")
     val environment = environment(listOf(docker), cache = cache)
-    environment.effective()
+    environment.engines()
     val gate = CompletableDeferred<EngineResult<String?>>()
     docker.answer = { _, _ -> gate.await() }
     time += 11.seconds
 
-    val during = environment.effective()
+    val during = environment.engines()
     docker.awaitCallCount(2)
     // A listing during the refresh makes no other call.
-    environment.effective()
+    environment.engines()
 
-    assertEquals(listOf("docker:local-desktop-linux:Docker (desktop-linux)"), during.summary())
+    assertEquals(listOf("docker:local-desktop-linux:Docker · desktop-linux"), during.summary())
+    // The first call and the one refresh. The listing during the refresh made no other call.
     assertEquals(2, docker.calls.size)
     gate.complete(EngineResult.Success("other"))
     cache.awaitCalls()
-    assertEquals(listOf("docker:local-other:Docker (other)"), environment.effective().summary())
+    assertEquals(listOf("docker:local-other:Docker · other"), environment.engines().summary())
   }
 
   @Test
@@ -414,42 +290,67 @@ class ContainerEngineConnectionsTest {
     docker.answer = { _, _ -> gate.await(); EngineResult.Success("desktop-linux") }
     val environment = environment(listOf(docker))
 
-    val first = async { environment.effective() }
-    val second = async { environment.effective() }
+    val first = async { environment.engines() }
+    val second = async { environment.engines() }
     docker.awaitCallCount(1)
     delay(50)
     gate.complete(Unit)
 
-    assertEquals(listOf("docker:local-desktop-linux:Docker (desktop-linux)"), first.await().summary())
-    assertEquals(listOf("docker:local-desktop-linux:Docker (desktop-linux)"), second.await().summary())
+    assertEquals(listOf("docker:local-desktop-linux:Docker · desktop-linux"), first.await().summary())
+    assertEquals(listOf("docker:local-desktop-linux:Docker · desktop-linux"), second.await().summary())
     assertEquals(1, docker.calls.size)
   }
 
   @Test
-  fun `a failed call after a success keeps the key, the order and the connections`(): Unit = timeoutRunBlocking {
+  fun `a failed call after a success keeps the key, the order and the engines`(): Unit = timeoutRunBlocking {
     val time = TestTimeSource()
     val cache = ToolDefaultCache(scope, time)
     val docker = docker("desktop-linux")
     val podman = podman("p")
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")))
-    val environment = environment(listOf(docker, podman), saved, cache)
-    val before = environment.listEffective(5.seconds) { }
+    val environment = environment(listOf(docker, podman), cache = cache)
+    val before = environment.listEngines(5.seconds) { }
 
     docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
     podman.answer = { _, _ -> awaitCancellation() }
     time += 11.seconds
-    val after = environment.listEffective(100.milliseconds) { }
+    val after = environment.listEngines(100.milliseconds) { }
     cache.awaitCalls()
-    val again = environment.listEffective(100.milliseconds) { }
+    val again = environment.listEngines(100.milliseconds) { }
 
-    val expected = listOf("docker:local-desktop-linux:My Docker", "podman:local-p:Podman (p)")
-    assertEquals(before.entries.map { it.first }.summary(), after.entries.map { it.first }.summary())
-    assertEquals(expected, after.entries.map { it.first }.summary())
-    assertEquals(expected, again.entries.map { it.first }.summary())
-    assertTrue(again.entries.all { it.first.failure == null })
-    assertFalse(again.isDetectionFailed)
-    // The first listing and the refresh call the tool for the detection and for the saved connection.
-    assertTrue(docker.calls.size >= 4)
+    val expected = listOf("docker:local-desktop-linux:Docker · desktop-linux", "podman:local-p:Podman · p")
+    assertEquals(before.map { it.first }.summary(), after.map { it.first }.summary())
+    assertEquals(expected, after.map { it.first }.summary())
+    assertEquals(expected, again.map { it.first }.summary())
+    assertTrue(again.all { it.first.failure == null })
+    // The first call and one failed refresh. The failed refresh restarts the TTL, so the next listing makes no call.
+    assertEquals(2, docker.calls.size)
+  }
+
+  @Test
+  fun `a failed refresh restarts the TTL, so a failing tool is called once for each TTL`(): Unit = timeoutRunBlocking {
+    val time = TestTimeSource()
+    val cache = ToolDefaultCache(scope, time)
+    val docker = docker("desktop-linux")
+    val environment = environment(listOf(docker), cache = cache)
+    environment.engines()
+    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
+    time += 11.seconds
+
+    // The refresh fails. The listing keeps the last good value.
+    assertEquals(listOf("docker:local-desktop-linux:Docker · desktop-linux"), environment.engines().summary())
+    cache.awaitCalls()
+    assertEquals(2, docker.calls.size)
+
+    time += 9.seconds
+    environment.engines()
+    environment.engines()
+    cache.awaitCalls()
+    assertEquals(2, docker.calls.size)
+
+    time += 2.seconds
+    assertEquals(listOf("docker:local-desktop-linux:Docker · desktop-linux"), environment.engines().summary())
+    cache.awaitCalls()
+    assertEquals(3, docker.calls.size)
   }
 
   @Test
@@ -458,145 +359,229 @@ class ContainerEngineConnectionsTest {
     val cache = ToolDefaultCache(scope, time)
     val docker = docker("desktop-linux")
     val environment = environment(listOf(docker), cache = cache)
-    assertEquals(1, environment.effective().size)
+    assertEquals(1, environment.engines().size)
 
     docker.answer = { _, _ -> absent }
     time += 11.seconds
-    assertEquals(1, environment.effective().size)
+    assertEquals(1, environment.engines().size)
     cache.awaitCalls()
-    val listing = environment.listEffective(5.seconds) { }
 
-    assertEquals(emptyList<EffectiveConnection>(), listing.entries.map { it.first })
-    assertFalse(listing.isDetectionFailed)
+    assertEquals(emptyList<LocalEngine>(), environment.engines())
   }
 
   @Test
-  fun `an absent tool after a success gives the text that no engine is found`(): Unit = timeoutRunBlocking {
-    val time = TestTimeSource()
-    val cache = ToolDefaultCache(scope, time)
-    val docker = docker("desktop-linux") { EngineResult.Success(ListingOperations(listOf(web))) }
-    val tab = tab(environment(listOf(docker), cache = cache))
-    assertEquals(1, tab.getRoots().size)
-
-    docker.answer = { _, _ -> absent }
-    time += 11.seconds
-    tab.getRoots()
-    cache.awaitCalls()
-
-    assertEquals(emptyList<Any>(), tab.getRoots())
-    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.connections"), tab.getNoEntriesText())
-  }
-
-  @Test
-  fun `the providers keep their order`(): Unit = timeoutRunBlocking {
-    val ids = listOf("zulu", "alpha", "mike", "bravo", "yankee")
+  fun `the engines come in the order of Docker, Podman, and the other providers by display name`(): Unit = timeoutRunBlocking {
+    val ids = listOf("zulu", "podman", "alpha", "mike", "docker", "bravo")
     val providers = ids.map { name -> ScriptedProvider(EngineProviderId(name), "c", name, { _, _ -> EngineResult.Success("x") }) }
 
-    val connections = environment(providers).effective()
+    val engines = environment(providers).engines()
 
-    assertEquals(ids, connections.map { it.connection.providerId.value })
+    assertEquals(listOf("docker", "podman", "alpha", "bravo", "mike", "zulu"), engines.map { it.provider.id.value })
   }
 
   @Test
-  fun `a saved connection with a failure does not hide a detected connection`(): Unit = timeoutRunBlocking {
-    val podman = podman(current = null)
-    podman.answer = { _, parameters ->
-      if (parameters["executable"] == "/broken") EngineResult.Failure(1, "broken") else EngineResult.Success(null)
-    }
-    val saved = listOf(saved(PODMAN_PROVIDER_ID, "uuid-1", "Broken Podman", mapOf("executable" to "/broken")))
+  fun `the first providers of the order have the IDs of the Docker and Podman modules`() {
+    val providers = listOf(PODMAN_PROVIDER_ID, DOCKER_PROVIDER_ID).map {
+      ScriptedProvider(it, "c", "zulu ${it.value}", { _, _ -> EngineResult.Success("x") })
+    } + ScriptedProvider(EngineProviderId("alpha"), "c", "alpha", { _, _ -> EngineResult.Success("x") })
 
-    val connections = environment(listOf(podman), saved).effective()
-
-    assertEquals(listOf("podman:local:Podman"), connections.summary())
-    assertNull(connections.single().failure)
+    assertEquals(listOf(DOCKER_PROVIDER_ID, PODMAN_PROVIDER_ID, EngineProviderId("alpha")), providers.inDisplayOrder().map { it.id })
   }
 
   @Test
-  fun `a saved connection with a failure stays when no detected connection has its key`(): Unit = timeoutRunBlocking {
-    val podman = podman(current = null)
-    podman.answer = { _, _ -> EngineResult.Failure(1, "broken") }
-    val saved = listOf(saved(PODMAN_PROVIDER_ID, "uuid-1", "Broken Podman", mapOf("executable" to "/broken")))
+  fun `each engine resolves to an equal connection`(): Unit = timeoutRunBlocking {
+    val docker = docker("desktop-linux")
+    val podman = podman()
+    val environment = environment(listOf(docker, podman), mapOf(DOCKER_PROVIDER_ID to "/opt/docker"))
 
-    val connections = environment(listOf(podman), saved).effective()
+    for (engine in environment.engines()) {
+      val resolved = environment.resolveConnection(engine.provider.id, engine.key)
 
-    assertEquals(listOf("podman:local:Broken Podman"), connections.summary())
-    assertNotNull(connections.single().failure)
-  }
-
-  /** The tool default of the executable `/opt/docker` is colima. The tool default of each other executable is desktop-linux. */
-  private fun dockerByExecutable(wsl: EelDescriptor? = null): ScriptedProvider {
-    val docker = docker()
-    docker.answer = { environment, parameters ->
-      EngineResult.Success(
-        when {
-          environment == wsl -> "wsl-default"
-          parameters["executable"] == "/opt/docker" -> "colima"
-          else -> "desktop-linux"
-        }
-      )
-    }
-    return docker
-  }
-
-  @Test
-  fun `each effective connection resolves to an equal connection`(): Unit = timeoutRunBlocking {
-    val wsl = PathBound(Path.of("abc"))
-    val docker = dockerByExecutable(wsl)
-    val podman = podman(current = null)
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")),
-      saved(DOCKER_PROVIDER_ID, "uuid-2", "Plain"),
-      saved(DOCKER_PROVIDER_ID, "uuid-3", "Explicit", mapOf("context" to "named-x", "executable" to "/e")),
-      saved(DOCKER_PROVIDER_ID, "uuid-4", "WSL", mapOf("executable" to "/wsl"), wsl),
-      saved(DOCKER_PROVIDER_ID, "uuid-5", "WSL named", mapOf("context" to "named"), wsl),
-      saved(PODMAN_PROVIDER_ID, "uuid-6", "Native Podman", mapOf("executable" to "/podman")),
-      saved(PODMAN_PROVIDER_ID, "uuid-7", "Podman p", mapOf("connection" to "p")),
-    )
-    val environment = environment(listOf(docker, podman), saved)
-
-    val connections = environment.effective()
-
-    assertEquals(
-      listOf(
-        "docker:local-desktop-linux:Plain",
-        "podman:local:Native Podman",
-        "docker:local-colima:My Docker",
-        "docker:local-named-x:Explicit",
-        "docker:env-ba7816bf8f01-wsl-default:WSL",
-        "docker:env-ba7816bf8f01-named:WSL named",
-        "podman:local-p:Podman p",
-      ),
-      connections.summary(),
-    )
-    for (effective in connections) {
-      val resolved = environment.resolveConnection(effective.connection.providerId, effective.key)
-      assertNotNull(resolved, effective.connection.toString())
-      assertEquals(effective.connection.parameters, resolved!!.parameters, effective.key.value)
-      assertEquals(effective.connection.accessEnvironment, resolved.accessEnvironment, effective.key.value)
-      assertEquals(effective.connection.name, resolved.name, effective.key.value)
+      assertEquals(engine.connection, resolved, engine.key.value)
     }
   }
 
   @Test
-  fun `a failure without an earlier success is not kept`(): Unit = timeoutRunBlocking {
+  fun `a failure without an earlier success is kept for one TTL and then the tool is called again`(): Unit = timeoutRunBlocking {
+    val time = TestTimeSource()
     val docker = docker()
     docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
-    val environment = environment(listOf(docker))
+    val environment = environment(listOf(docker), cache = ToolDefaultCache(scope, time))
 
-    environment.effective()
-    environment.effective()
+    val first = environment.listEngines(5.seconds) { }.single().first
+    time += 3.seconds
+    val second = environment.listEngines(5.seconds) { }.single().first
+    time += 6.seconds
+    val third = environment.listEngines(5.seconds) { }.single().first
+
+    // Two listings in one TTL make one call, and both give the failure.
+    assertEquals(1, docker.calls.size)
+    assertNotNull(first.failure)
+    assertEquals(first.failure?.text, second.failure?.text)
+    assertEquals(first.failure?.text, third.failure?.text)
+
+    time += 2.seconds
+    docker.answer = { _, _ -> EngineResult.Success("desktop-linux") }
+    assertEquals(listOf("docker:local-desktop-linux:Docker · desktop-linux"), environment.engines().summary())
+    // The call after the TTL started again, and its success replaced the failure.
+    assertEquals(2, docker.calls.size)
+    environment.engines()
+    assertEquals(2, docker.calls.size)
+  }
+
+  @Test
+  fun `a repeated failure restarts the time of the kept failure`(): Unit = timeoutRunBlocking {
+    val time = TestTimeSource()
+    val docker = docker()
+    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
+    val environment = environment(listOf(docker), cache = ToolDefaultCache(scope, time))
+
+    environment.engines()
+    time += 11.seconds
+    environment.engines()
+    time += 9.seconds
+    environment.engines()
 
     assertEquals(2, docker.calls.size)
+  }
+
+  @Test
+  fun `an absent tool is kept for one TTL too`(): Unit = timeoutRunBlocking {
+    val time = TestTimeSource()
+    val docker = docker()
+    docker.answer = { _, _ -> absent }
+    val environment = environment(listOf(docker), cache = ToolDefaultCache(scope, time))
+
+    assertEquals(emptyList<LocalEngine>(), environment.engines())
+    time += 5.seconds
+    assertEquals(emptyList<LocalEngine>(), environment.engines())
+    assertEquals(1, docker.calls.size)
+    time += 6.seconds
+    environment.engines()
+    assertEquals(2, docker.calls.size)
+  }
+
+  @Test
+  fun `the changes give a value only when a refresh gives another context`(): Unit = timeoutRunBlocking {
+    val time = TestTimeSource()
+    val cache = ToolDefaultCache(scope, time)
+    val docker = docker("a")
+    val environment = environment(listOf(docker), cache = cache)
+    val changes = Channel<Unit>(Channel.UNLIMITED)
+    val collector = launch(start = CoroutineStart.UNDISPATCHED) { cache.changes.collect { changes.send(Unit) } }
+
+    // The first answer is no change.
+    environment.engines()
+    // A refresh with an equal answer is no change.
+    time += 11.seconds
+    environment.engines()
+    cache.awaitCalls()
+    // A failed refresh is no change.
+    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
+    time += 11.seconds
+    environment.engines()
+    cache.awaitCalls()
+    delay(50)
+    assertTrue(changes.tryReceive().isFailure)
+
+    docker.answer = { _, _ -> EngineResult.Success("b") }
+    time += 11.seconds
+    // The listing that starts the refresh still gets the old context.
+    assertEquals(listOf("docker:local-a:Docker · a"), environment.engines().summary())
+    cache.awaitCalls()
+    withTimeout(5.seconds) { changes.receive() }
+    assertEquals(listOf("docker:local-b:Docker · b"), environment.engines().summary())
+    delay(50)
+    assertTrue(changes.tryReceive().isFailure)
+    collector.cancelAndJoin()
+  }
+
+  @Test
+  fun `a refresh that finds the tool absent removes the answer and gives a value of the changes`(): Unit = timeoutRunBlocking {
+    val time = TestTimeSource()
+    val cache = ToolDefaultCache(scope, time)
+    val docker = docker("a")
+    val environment = environment(listOf(docker), cache = cache)
+    val changes = Channel<Unit>(Channel.UNLIMITED)
+    val collector = launch(start = CoroutineStart.UNDISPATCHED) { cache.changes.collect { changes.send(Unit) } }
+    environment.engines()
+    docker.answer = { _, _ -> absent }
+    time += 11.seconds
+
+    environment.engines()
+    cache.awaitCalls()
+
+    withTimeout(5.seconds) { changes.receive() }
+    assertEquals(emptyList<LocalEngine>(), environment.engines())
+    collector.cancelAndJoin()
+  }
+
+  @Test
+  fun `a retry drops the kept failure of its provider, and a known answer stays`(): Unit = timeoutRunBlocking {
+    val docker = docker()
+    val podman = podman("p")
+    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
+    val environment = environment(listOf(docker, podman), cache = ToolDefaultCache(scope, TestTimeSource()))
+
+    environment.engines()
+    environment.engines()
+    // The kept failure answers a plain listing within the TTL.
+    assertEquals(1, docker.calls.size)
+
+    environment.retryToolDefault(PODMAN_PROVIDER_ID)
+    environment.engines()
+    assertEquals(1, docker.calls.size)
+    assertEquals(1, podman.calls.size)
+
+    environment.retryToolDefault(DOCKER_PROVIDER_ID)
+    environment.engines()
+    assertEquals(2, docker.calls.size)
+    assertEquals(1, podman.calls.size)
+  }
+
+  @Test
+  fun `an expand of the failed engine root is a retry that calls the tool again`(): Unit = timeoutRunBlocking {
+    val docker = docker(operations = { EngineResult.Success(ListingOperations(emptyList())) })
+    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
+    val tab = tab(environment(listOf(docker), cache = ToolDefaultCache(scope, TestTimeSource())))
+
+    val failed = tab.getRoots().single()
+    tab.getRoots()
+    // A plain refresh within the TTL shows the kept failure.
+    assertEquals(1, docker.calls.size)
+
+    assertNull(tab.mountVirtualRoot(failed))
     docker.answer = { _, _ -> EngineResult.Success("desktop-linux") }
-    assertEquals(listOf("docker:local-desktop-linux:Docker (desktop-linux)"), environment.effective().summary())
+    tab.getRoots()
+
+    assertEquals(2, docker.calls.size)
+  }
+
+  @Test
+  fun `the environment gives the changes of its cache`(): Unit = timeoutRunBlocking {
+    val time = TestTimeSource()
+    val cache = ToolDefaultCache(scope, time)
+    val docker = docker("a")
+    val environment = environment(listOf(docker), cache = cache)
+    val changes = Channel<Unit>(Channel.UNLIMITED)
+    val collector = launch(start = CoroutineStart.UNDISPATCHED) { environment.toolDefaultChanges.collect { changes.send(Unit) } }
+    environment.engines()
+    docker.answer = { _, _ -> EngineResult.Success("b") }
+    time += 11.seconds
+
+    environment.engines()
+    cache.awaitCalls()
+
+    withTimeout(5.seconds) { changes.receive() }
+    collector.cancelAndJoin()
   }
 
   // endregion
   // region The resolution of a key
 
   @Test
-  fun `a local key resolves without a saved connection and without a call of the tool`(): Unit = timeoutRunBlocking {
-    val docker = docker("desktop-linux")
+  fun `a local key resolves with the context of the key and without a call of the tool`(): Unit = timeoutRunBlocking {
+    val docker = docker("another")
     val podman = podman()
     val environment = environment(listOf(docker, podman))
 
@@ -604,108 +589,52 @@ class ContainerEngineConnectionsTest {
     val nameless = environment.resolveConnection(PODMAN_PROVIDER_ID, key("local"))!!
 
     assertEquals(
-      EngineConnection(
-        EngineConnectionId("local-desktop-linux"), "Docker (desktop-linux)", DOCKER_PROVIDER_ID, LocalEelDescriptor,
-        mapOf("context" to "desktop-linux"),
-      ),
+      EngineConnection("Docker · desktop-linux", DOCKER_PROVIDER_ID, LocalEelDescriptor, mapOf("context" to "desktop-linux")),
       named,
     )
-    assertEquals(EngineConnection(EngineConnectionId("local"), "Podman", PODMAN_PROVIDER_ID, LocalEelDescriptor, emptyMap()), nameless)
+    assertEquals(EngineConnection("Podman", PODMAN_PROVIDER_ID, LocalEelDescriptor, emptyMap()), nameless)
     assertEquals(0, docker.calls.size + podman.calls.size)
   }
 
   @Test
-  fun `a saved connection with the context of the key wins`(): Unit = timeoutRunBlocking {
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-0", "Without a context", mapOf("executable" to "/first")),
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("context" to "colima", "executable" to "/opt/docker")),
-    )
+  fun `a local key resolves with the custom executable of its provider`(): Unit = timeoutRunBlocking {
+    val environment = environment(listOf(docker(), podman()), mapOf(DOCKER_PROVIDER_ID to "/opt/docker"))
+
+    val docker = environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-colima"))!!
+    val podman = environment.resolveConnection(PODMAN_PROVIDER_ID, key("local"))!!
+
+    assertEquals(mapOf("executable" to "/opt/docker", "context" to "colima"), docker.parameters)
+    assertEquals(emptyMap<String, String>(), podman.parameters)
+  }
+
+  @Test
+  fun `a key of another environment resolves to no engine`(): Unit = timeoutRunBlocking {
     val docker = docker()
+    val environment = environment(listOf(docker))
 
-    val resolved = environment(listOf(docker), saved).resolveConnection(DOCKER_PROVIDER_ID, key("local-colima"))!!
-
-    assertEquals(
-      EngineConnection(
-        EngineConnectionId("uuid-1"), "My Docker", DOCKER_PROVIDER_ID, LocalEelDescriptor,
-        mapOf("context" to "colima", "executable" to "/opt/docker"),
-      ),
-      resolved,
-    )
+    assertNull(environment.resolveConnection(DOCKER_PROVIDER_ID, key("env-ba7816bf8f01-wsl-default")))
+    assertNull(environment.resolveConnection(DOCKER_PROVIDER_ID, key("env-ba7816bf8f01")))
     assertEquals(0, docker.calls.size)
   }
 
   @Test
-  fun `a local key resolves with the first saved connection without a context and no call of the tool`(): Unit = timeoutRunBlocking {
+  fun `a path with a key of another environment gives the text that the engine is not found`(): Unit = timeoutRunBlocking {
     val docker = docker()
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-0", "Remote", mapOf("executable" to "/remote"), PathBound(Path.of("abc"))),
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")),
-      saved(DOCKER_PROVIDER_ID, "uuid-2", "Second", mapOf("executable" to "/second")),
-    )
-    val environment = environment(listOf(docker), saved)
+    val descriptor = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, key("env-ba7816bf8f01-wsl-default"))!!
 
-    val named = environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-desktop-linux"))!!
-    val nameless = environment.resolveConnection(DOCKER_PROVIDER_ID, key("local"))!!
+    val error = assertThrows<ContainerEelUnavailableException> { resolveContainer(descriptor, environment(listOf(docker))) }
 
-    assertEquals(
-      EngineConnection(
-        EngineConnectionId("uuid-1"), "My Docker", DOCKER_PROVIDER_ID, LocalEelDescriptor,
-        mapOf("executable" to "/opt/docker", "context" to "desktop-linux"),
-      ),
-      named,
-    )
-    assertEquals(
-      EngineConnection(
-        EngineConnectionId("uuid-1"), "My Docker", DOCKER_PROVIDER_ID, LocalEelDescriptor, mapOf("executable" to "/opt/docker"),
-      ),
-      nameless,
-    )
+    assertEquals(Reason.CONNECTION_NOT_FOUND, error.reason)
+    assertEquals("The IDE cannot find the container engine of this path.", error.localizedMessage)
+    assertEquals("Engine not found", error.failure.summary)
     assertEquals(0, docker.calls.size)
   }
 
   @Test
-  fun `a key of another environment resolves with the context of the key and no call of the tool`(): Unit = timeoutRunBlocking {
-    val wsl = PathBound(Path.of("abc"))
-    val docker = docker()
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-0", "Other environment", environment = PathBound(Path.of("abd"))),
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "WSL", mapOf("executable" to "/usr/bin/docker"), wsl),
-    )
-    val environment = environment(listOf(docker), saved)
-
-    val named = environment.resolveConnection(DOCKER_PROVIDER_ID, key("env-ba7816bf8f01-wsl-default"))!!
-    val nameless = environment.resolveConnection(DOCKER_PROVIDER_ID, key("env-ba7816bf8f01"))!!
-
-    assertEquals(
-      EngineConnection(
-        EngineConnectionId("uuid-1"), "WSL", DOCKER_PROVIDER_ID, wsl,
-        mapOf("executable" to "/usr/bin/docker", "context" to "wsl-default"),
-      ),
-      named,
-    )
-    assertEquals(mapOf("executable" to "/usr/bin/docker"), nameless.parameters)
-    assertEquals(0, docker.calls.size)
-    assertNull(environment.resolveConnection(DOCKER_PROVIDER_ID, key("env-ffffffffffff-x")))
-    assertNull(environment.resolveConnection(PODMAN_PROVIDER_ID, key("env-ba7816bf8f01-x")))
-  }
-
-  @Test
-  fun `a key of another environment resolves to a saved connection with a context`(): Unit = timeoutRunBlocking {
-    val wsl = PathBound(Path.of("abc"))
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "WSL", mapOf("context" to "named"), wsl))
-
-    val resolved = environment(listOf(docker()), saved).resolveConnection(DOCKER_PROVIDER_ID, key("env-ba7816bf8f01-named"))
-
-    assertEquals("WSL", resolved?.name)
-    assertEquals(wsl, resolved?.accessEnvironment)
-  }
-
-  @Test
-  fun `the old form with the ID of a saved connection does not resolve and its failure shows no ID`(): Unit = timeoutRunBlocking {
+  fun `the old form with the record ID of an earlier build does not resolve and its failure shows no ID`(): Unit = timeoutRunBlocking {
     val uuid = "3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c"
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, uuid, "My Docker", mapOf("context" to "colima")))
     val docker = docker()
-    val environment = environment(listOf(docker), saved)
+    val environment = environment(listOf(docker))
 
     assertNull(environment.resolveConnection(DOCKER_PROVIDER_ID, key(uuid)))
     assertEquals(0, docker.calls.size)
@@ -730,90 +659,20 @@ class ContainerEngineConnectionsTest {
     val error = assertThrows<ContainerEelUnavailableException> { resolveContainer(descriptor, environment(emptyList())) }
 
     assertEquals(Reason.PROVIDER_NOT_FOUND, error.reason)
-    assertEquals("The IDE does not have the container engine docker.", error.localizedMessage)
+    assertEquals("The IDE does not support the container engine docker.", error.localizedMessage)
   }
 
   @Test
-  fun `a local key resolves a container with the context of the key and no saved connection`(): Unit = timeoutRunBlocking {
+  fun `a stored path keeps its own context when the current context is another one`(): Unit = timeoutRunBlocking {
     val operations = RecordingOperations(EngineResult.Success(snapshot(DOCKER_PROVIDER_ID, ContainerState.RUNNING)))
     val docker = docker("other") { EngineResult.Success(operations) }
     val descriptor = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, key("local-desktop-linux"))!!
 
-    val target = resolveDeployTarget(descriptor, environment(listOf(docker)))
+    val target = resolveDeployTarget(descriptor, environment(listOf(docker), mapOf(DOCKER_PROVIDER_ID to "/opt/docker")))
 
-    assertEquals(mapOf("context" to "desktop-linux"), docker.connectionsWithOperations.single().parameters)
-    assertEquals(EngineConnectionId("local-desktop-linux"), target.connection.id)
+    assertEquals(mapOf("executable" to "/opt/docker", "context" to "desktop-linux"), docker.connectionsWithOperations.single().parameters)
+    assertEquals("Docker · desktop-linux", target.connection.name)
     assertEquals(0, docker.calls.size)
-  }
-
-  @Test
-  fun `a connection without a context is rejected when its tool default gives another key`(): Unit = timeoutRunBlocking {
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")))
-    val environment = environment(listOf(dockerByExecutable()), saved)
-    environment.effective()
-
-    val detected = environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-desktop-linux"))!!
-    val own = environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-colima"))!!
-
-    assertEquals("Docker (desktop-linux)", detected.name)
-    assertEquals(mapOf("context" to "desktop-linux"), detected.parameters)
-    assertEquals("My Docker", own.name)
-    assertEquals(mapOf("executable" to "/opt/docker", "context" to "colima"), own.parameters)
-  }
-
-  @Test
-  fun `a connection without a context is rejected when its tool default is unavailable`(): Unit = timeoutRunBlocking {
-    val wsl = PathBound(Path.of("abc"))
-    for (answer in listOf<EngineResult<String?>>(EngineResult.Failure(1, "boom"), absent)) {
-      val docker = docker()
-      docker.answer = { environment, parameters ->
-        if (parameters["executable"] != null || environment == wsl) answer else EngineResult.Success("desktop-linux")
-      }
-      val saved = listOf(
-        saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")),
-        saved(DOCKER_PROVIDER_ID, "uuid-2", "WSL", mapOf("executable" to "/wsl"), wsl),
-      )
-      val environment = environment(listOf(docker), saved)
-      environment.effective()
-
-      val local = environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-x"))!!
-
-      assertEquals("Docker (x)", local.name)
-      assertEquals(mapOf("context" to "x"), local.parameters)
-      assertNull(environment.resolveConnection(DOCKER_PROVIDER_ID, key("env-ba7816bf8f01-x")))
-    }
-  }
-
-  @Test
-  fun `a connection without a context is accepted when nothing is known about its tool default`(): Unit = timeoutRunBlocking {
-    val wsl = PathBound(Path.of("abc"))
-    val docker = docker()
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker", mapOf("executable" to "/opt/docker")),
-      saved(DOCKER_PROVIDER_ID, "uuid-2", "WSL", mapOf("executable" to "/wsl"), wsl),
-    )
-    val environment = environment(listOf(docker), saved)
-
-    val local = environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-x"))!!
-    val remote = environment.resolveConnection(DOCKER_PROVIDER_ID, key("env-ba7816bf8f01-x"))!!
-
-    assertEquals("My Docker", local.name)
-    assertEquals(mapOf("executable" to "/opt/docker", "context" to "x"), local.parameters)
-    assertEquals("WSL", remote.name)
-    assertEquals(0, docker.calls.size)
-  }
-
-  @Test
-  fun `a cached tool default that gives the key wins over a connection with no cached tool default`(): Unit = timeoutRunBlocking {
-    val docker = dockerByExecutable()
-    val saved = mutableListOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "Cached", mapOf("executable" to "/opt/docker")))
-    val environment = environment(listOf(docker), saved)
-    environment.effective()
-    // The new connection comes first in the saved order, and the cache knows nothing about it.
-    saved.add(0, saved(DOCKER_PROVIDER_ID, "uuid-0", "Not cached", mapOf("executable" to "/other")))
-
-    assertEquals("Cached", environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-colima"))?.name)
-    assertEquals("Not cached", environment.resolveConnection(DOCKER_PROVIDER_ID, key("local-another"))?.name)
   }
 
   // endregion
@@ -857,7 +716,7 @@ class ContainerEngineConnectionsTest {
   private fun String.unix(): String = replace("//docker.ij/", "/\$docker.ij/").replace("//podman.ij/", "/\$podman.ij/")
 
   @Test
-  fun `the containers of the detected connections have the key in their root path`(): Unit = timeoutRunBlocking {
+  fun `the containers of the engines have the key in their root path`(): Unit = timeoutRunBlocking {
     val docker = docker("desktop-linux") { EngineResult.Success(ListingOperations(listOf(web))) }
     val podman = podman("podman-machine-default-root") {
       EngineResult.Success(ListingOperations(listOf(container(PODMAN_PROVIDER_ID, "fedcba987654", "api"))))
@@ -870,7 +729,10 @@ class ContainerEngineConnectionsTest {
       listOf("/\$podman.ij/fedcba987654@c~local-podman-machine-default-root", "/\$docker.ij/a1b2c3d4e5f6@c~local-desktop-linux"),
       roots.map { it.id.unix() },
     )
-    assertEquals(listOf("Podman (podman-machine-default-root)", "Docker (desktop-linux)"), roots.map { it.presentation.comment })
+    assertEquals(
+      listOf("Podman · podman-machine-default-root", "Docker · desktop-linux"),
+      roots.map { it.presentation.comment },
+    )
     assertEquals(
       listOf(DOCKER_PROVIDER_ID to key("local-desktop-linux"), PODMAN_PROVIDER_ID to key("local-podman-machine-default-root")),
       tab.connectionStatuses().map { it.providerId to it.connectionKey },
@@ -888,24 +750,6 @@ class ContainerEngineConnectionsTest {
   }
 
   @Test
-  fun `two saved connections to the same context list each container once`(): Unit = timeoutRunBlocking {
-    val docker = docker("desktop-linux") { EngineResult.Success(ListingOperations(listOf(web))) }
-    val saved = listOf(
-      saved(DOCKER_PROVIDER_ID, "uuid-1", "First", mapOf("context" to "desktop-linux")),
-      saved(DOCKER_PROVIDER_ID, "uuid-2", "Second", mapOf("context" to "desktop-linux")),
-      saved(DOCKER_PROVIDER_ID, "uuid-3", "Without a context"),
-    )
-    val tab = tab(environment(listOf(docker), saved))
-
-    val roots = tab.getRoots()
-
-    assertEquals(listOf("/\$docker.ij/a1b2c3d4e5f6@c~local-desktop-linux"), roots.map { it.id.unix() })
-    assertEquals(listOf("First"), roots.map { it.presentation.comment })
-    assertEquals(1, tab.connectionStatuses().size)
-    assertEquals(1, docker.connectionsWithOperations.size)
-  }
-
-  @Test
   fun `a slow engine does not delay the listing of another engine`(): Unit = timeoutRunBlocking {
     val podmanListed = CompletableDeferred<Unit>()
     val docker = docker { EngineResult.Success(ListingOperations(listOf(web))) }
@@ -920,60 +764,18 @@ class ContainerEngineConnectionsTest {
   }
 
   @Test
-  fun `an absent tool gives the text that no engine is found`(): Unit = timeoutRunBlocking {
-    val docker = docker()
-    docker.answer = { _, _ -> absent }
-    val tab = tab(environment(listOf(docker)))
-
-    assertEquals(emptyList<Any>(), tab.getRoots())
-
-    assertEquals(emptyList<ContainerConnectionStatus>(), tab.connectionStatuses())
-    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.connections"), tab.getNoEntriesText())
-  }
-
-  @Test
-  fun `a tool that gave no answer and nothing saved give the text that the engines are unavailable`(): Unit = timeoutRunBlocking {
-    val docker = docker()
-    docker.answer = { _, _ -> EngineResult.MissingPrerequisite("The tool did not answer in 20 seconds.") }
-    val tab = tab(environment(listOf(docker)))
-
-    assertEquals(emptyList<Any>(), tab.getRoots())
-
-    assertEquals(ContainerEngineEelBundle.message("file.chooser.engines.unavailable"), tab.getNoEntriesText())
-  }
-
-  @Test
-  fun `a saved connection without a context and without a tool default gives a failed status and no listing`(): Unit = timeoutRunBlocking {
-    val docker = docker()
-    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker"))
-    val tab = tab(environment(listOf(docker), saved))
-
-    assertEquals(emptyList<Any>(), tab.getRoots())
-
-    val status = tab.connectionStatuses().single()
-    assertEquals(DOCKER_PROVIDER_ID, status.providerId)
-    assertEquals(key("local"), status.connectionKey)
-    assertEquals("My Docker", status.connectionName)
-    assertEquals("Engine failed", status.failure?.summary)
-    assertEquals(emptyList<EngineConnection>(), docker.connectionsWithOperations)
-    assertEquals(ContainerEngineEelBundle.message("file.chooser.engines.unavailable"), tab.getNoEntriesText())
-  }
-
-  @Test
   fun `the statuses and the infos carry the provider when two providers have the same key`(): Unit = timeoutRunBlocking {
     val docker = docker()
     docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
     val podmanContainer = container(PODMAN_PROVIDER_ID, "fedcba987654", "api")
     val stopped = container(PODMAN_PROVIDER_ID, "111111111111", "old").copy(state = ContainerState.NOT_RUNNING)
     val podman = podman(current = null) { EngineResult.Success(ListingOperations(listOf(podmanContainer, stopped))) }
-    val saved = listOf(saved(DOCKER_PROVIDER_ID, "uuid-1", "My Docker"))
-    val tab = tab(environment(listOf(docker, podman), saved))
+    val tab = tab(environment(listOf(docker, podman)))
 
     val roots = tab.getRoots()
 
     assertEquals(
-      listOf(PODMAN_PROVIDER_ID to key("local"), DOCKER_PROVIDER_ID to key("local")),
+      listOf(DOCKER_PROVIDER_ID to key("local"), PODMAN_PROVIDER_ID to key("local")),
       tab.connectionStatuses().map { it.providerId to it.connectionKey },
     )
     assertEquals(PODMAN_PROVIDER_ID, tab.rootInfoOf(roots.first { it.presentation.presentableName == "api" }.id)?.providerId)
@@ -997,7 +799,92 @@ class ContainerEngineConnectionsTest {
   }
 
   @Test
-  fun `a stored path with a local key mounts without a saved connection`(): Unit = timeoutRunBlocking {
+  fun `an engine whose tool failed gives a failed root with the engine name and the summary alone`(): Unit = timeoutRunBlocking {
+    val docker = docker()
+    docker.answer = { _, _ -> EngineResult.Failure(1, "boom") }
+    val tab = tab(environment(listOf(docker)))
+
+    val root = tab.getRoots().single()
+
+    assertEquals("container-engine:docker", root.id)
+    assertEquals("Docker", root.presentation.presentableName)
+    assertSame(AllIcons.General.Warning, root.presentation.icon)
+    assertEquals("CLI failed", root.presentation.comment)
+    assertNull(root.path)
+    assertNull(ContainerEelRoots.descriptorOfPath(root.id))
+    assertEquals(listOf("CLI failed"), tab.connectionStatuses().map { it.failure?.summary })
+    assertNull(tab.connectionStatuses().single().context)
+  }
+
+  @Test
+  fun `an engine that cannot list gives a failed root with its context after the containers and a new load is the retry`(): Unit =
+    timeoutRunBlocking {
+      var dockerResult: EngineResult<List<ContainerSnapshot>> = EngineResult.Failure(1, "Cannot connect to the Docker daemon")
+      val docker = docker("desktop-linux") { EngineResult.Success(ScriptedListing { dockerResult }) }
+      val podman = podman("p") { EngineResult.Success(ListingOperations(listOf(container(PODMAN_PROVIDER_ID, "fedcba987654", "api")))) }
+      val environment = environment(listOf(docker, podman))
+      val tab = ContainerFileChooserTab(
+        environment,
+        MachineSessions(ContainerEelMachines(scope, environment, failingStarter)),
+        5.seconds,
+        ContainerProgress { _, _ -> throw AssertionError("Unexpected progress") },
+      )
+
+      val roots = tab.getRoots()
+
+      assertEquals(listOf("api", "Docker"), roots.map { it.presentation.presentableName })
+      val failed = roots.last()
+      assertEquals("container-engine:docker", failed.id)
+      assertSame(AllIcons.General.Warning, failed.presentation.icon)
+      assertEquals("desktop-linux · CLI failed", failed.presentation.comment)
+      assertEquals("desktop-linux", tab.connectionStatuses().first().context)
+      assertEquals("Docker", tab.connectionStatuses().first().engineName)
+      assertEquals("Docker · desktop-linux", tab.connectionStatuses().first().connectionName)
+
+      // An expand of the failed root mounts nothing. The chooser loads the roots again.
+      assertNull(tab.mountVirtualRoot(failed))
+      dockerResult = EngineResult.Success(listOf(web))
+      assertEquals(listOf("api", "web"), tab.getRoots().map { it.presentation.presentableName })
+    }
+
+  @Test
+  fun `the grey text of a container has one form`(): Unit = timeoutRunBlocking {
+    val stopped = container(DOCKER_PROVIDER_ID, "0f0f0f0f0f0f", "old").copy(state = ContainerState.NOT_RUNNING)
+    val docker = docker("desktop-linux") { EngineResult.Success(ListingOperations(listOf(web, stopped))) }
+    val sessions = object : ContainerChooserSessions {
+      override fun isConnected(descriptor: ContainerEelDescriptor): Boolean = false
+
+      override suspend fun connect(descriptor: ContainerEelDescriptor) {
+        throw ContainerEelUnavailableException(Reason.FAILURE, "The deployment failed", null)
+      }
+    }
+    val environment = environment(listOf(docker))
+    val tab = ContainerFileChooserTab(environment, sessions, 5.seconds, ContainerProgress { _, task -> task(); true })
+
+    val roots = tab.getRoots()
+    assertEquals(
+      listOf("Docker · desktop-linux · Stopped", "Docker · desktop-linux"),
+      roots.map { it.presentation.comment },
+    )
+
+    assertNull(tab.mountVirtualRoot(roots.last()))
+    assertEquals(
+      listOf("Docker · desktop-linux · Stopped", "Docker · desktop-linux · Engine failed"),
+      tab.getRoots().map { it.presentation.comment },
+    )
+  }
+
+  private class ScriptedListing(private val result: () -> EngineResult<List<ContainerSnapshot>>) : ContainerOperations {
+    override suspend fun list(): EngineResult<List<ContainerSnapshot>> = result()
+
+    override suspend fun inspect(container: ContainerRef): EngineResult<ContainerSnapshot> = throw AssertionError("Unexpected inspect")
+
+    override suspend fun exec(container: ContainerRef, request: ContainerExecRequest): EngineResult<EelProcess> =
+      throw AssertionError("Unexpected exec")
+  }
+
+  @Test
+  fun `a stored path with a local key mounts`(): Unit = timeoutRunBlocking {
     val operations = RecordingOperations(EngineResult.Success(snapshot(DOCKER_PROVIDER_ID, ContainerState.RUNNING)))
     val docker = docker { EngineResult.Success(operations) }
     val session = FakeSession()

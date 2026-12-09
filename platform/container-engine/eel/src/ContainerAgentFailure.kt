@@ -109,6 +109,18 @@ internal fun outputTail(output: @NlsSafe String): List<@NlsSafe String> =
     .map { if (it.length <= OUTPUT_LINE_MAX_LENGTH) it else it.take(OUTPUT_LINE_MAX_LENGTH) + "…" }
 
 /**
+ * Returns the first [OUTPUT_TAIL_LINES] lines of the program [output] that are not blank.
+ * The other rules are the rules of [outputTail].
+ */
+internal fun outputHead(output: @NlsSafe String): List<@NlsSafe String> =
+  output.lineSequence()
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .take(OUTPUT_TAIL_LINES)
+    .map { if (it.length <= OUTPUT_LINE_MAX_LENGTH) it else it.take(OUTPUT_LINE_MAX_LENGTH) + "…" }
+    .toList()
+
+/**
  * A line that the deployment shell prints for each tool that it looks for, before it does any work.
  * The shell runs `type <tool> 1>&2`, which prints `mkdir is /usr/bin/mkdir` for a tool and `shasum: not found` for an absent one.
  * An error of the shell has one more colon, for example `sh: mktemp: not found`, so the pattern keeps it.

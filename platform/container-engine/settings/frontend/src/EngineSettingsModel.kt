@@ -1,318 +1,178 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.settings.frontend
 
-import com.intellij.openapi.util.NlsSafe
-import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
-import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
-import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
-import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
-import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
+import com.intellij.openapi.util.text.HtmlChunk
+import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
+import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
+import com.intellij.platform.containerEngine.settings.shared.EngineSettingsDto
+import com.intellij.platform.containerEngine.settings.shared.EngineStatusDto
+import com.intellij.platform.containerEngine.settings.shared.normalizeCliPath
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
-import java.util.UUID
+import org.jetbrains.annotations.PropertyKey
 
-/** The identity of one row of the settings page. It stays the same while the user edits the row. */
-internal sealed interface EngineRowKey {
-  data class Saved(val id: @NonNls String) : EngineRowKey
+/** Returns true when a path field with [text] holds no path and the `PATH` has no CLI [detected]. The IDE finds no CLI then. */
+internal fun isCliPathMissing(text: String, detected: String?): Boolean = detected == null && normalizeCliPath(text).isEmpty()
 
-  data class Draft(val serial: Int) : EngineRowKey
+/**
+ * Returns the custom path to save for a path field with [text], or null when [text] is blank or is the [detected] path.
+ * The path is the [normalizeCliPath] of [text].
+ */
+internal fun customExecutableToSave(text: String, detected: String?): String? =
+  normalizeCliPath(text).takeIf { it.isNotEmpty() && it != detected }
 
-  data class Detected(val candidate: EngineCandidateDto) : EngineRowKey
-}
+/**
+ * The texts of the context list of one engine.
+ *
+ * @property hint the hint under the list, or null for an engine that has no hint.
+ * @property empty the text of an empty list of an engine that answered, or null for an engine that has no such text.
+ * @property current the marker of the current row. Podman calls the current system connection "default".
+ */
+internal data class ContextTexts(val title: @Nls String, val hint: @Nls String?, val empty: @Nls String?, val current: @Nls String)
 
-/** One row of the connection list of the settings page. */
-internal sealed interface EngineRow {
-  val key: EngineRowKey
-  val name: @NlsSafe String
-  val providerId: @NonNls String
-  val accessEnvironment: AccessEnvironmentDto
-  val parameters: Map<String, String>
+/** Returns the texts of the contexts of the engine provider [providerId]. Podman has system connections, and Docker has contexts. */
+internal fun contextTexts(providerId: @NonNls String): ContextTexts =
+  when (providerId) {
+    PODMAN_PROVIDER_ID.value -> ContextTexts(
+      ContainerEngineSettingsBundle.message("detail.contexts.title.podman"),
+      commandHint("detail.contexts.hint.podman", "podman system connection default <name>"),
+      ContainerEngineSettingsBundle.message("detail.contexts.empty.podman"),
+      ContainerEngineSettingsBundle.message("detail.contexts.current.podman"),
+    )
+    DOCKER_PROVIDER_ID.value -> ContextTexts(
+      ContainerEngineSettingsBundle.message("detail.contexts.title"),
+      commandHint("detail.contexts.hint.docker", "docker context use <name>"),
+      null,
+      ContainerEngineSettingsBundle.message("detail.contexts.current"),
+    )
+    else -> ContextTexts(
+      ContainerEngineSettingsBundle.message("detail.contexts.title"), null, null,
+      ContainerEngineSettingsBundle.message("detail.contexts.current"),
+    )
+  }
 
-  /** A saved connection, with the edits of the page. */
-  data class Saved(val connection: EngineConnectionDto) : EngineRow {
-    override val key: EngineRowKey.Saved get() = EngineRowKey.Saved(connection.id)
-    override val name: String get() = connection.name
-    override val providerId: String get() = connection.providerId
-    override val accessEnvironment: AccessEnvironmentDto get() = connection.accessEnvironment
-    override val parameters: Map<String, String> get() = connection.parameters
+/**
+ * Returns the HTML of the message [key] with the escaped [command] as its argument.
+ * The bundle value must not hold an HTML entity.
+ */
+private fun commandHint(
+  key: @PropertyKey(resourceBundle = CONTAINER_ENGINE_SETTINGS_BUNDLE) String,
+  command: @NonNls String,
+): @Nls String = ContainerEngineSettingsBundle.message(key, HtmlChunk.text(command).toString())
+
+/**
+ * Returns the text of the status line. A null [status] is an inspection that did not end.
+ * A failed engine shows the cause sentence of its problem.
+ */
+internal fun statusText(status: EngineStatusDto?): @Nls String =
+  when (status) {
+    null -> ContainerEngineSettingsBundle.message("status.checking")
+    is EngineStatusDto.CliNotFound -> ContainerEngineSettingsBundle.message("row.cli.not.found")
+    is EngineStatusDto.Connected -> ContainerEngineSettingsBundle.message("status.containers", status.containerCount)
+    is EngineStatusDto.CannotConnect -> problemTitle(status.problem)
+  }
+
+/**
+ * The edits of the settings page: the check box "Detect the CLI automatically" and the text of the CLI path field of each engine.
+ *
+ * The model keeps the saved paths and the paths that the inspections detected. An engine that the user did not edit keeps its saved path.
+ * The check box of an engine is on when the engine has no saved path. A path that the user types stays while the check box is on.
+ * The field shows the detected path while the check box is on, and the page saves no path for that engine.
+ * The model holds no Swing state, and the UI thread calls it.
+ */
+internal class EngineSettingsModel {
+  private var engines: List<EngineSettingsDto> = emptyList()
+  private val edits = HashMap<String, String>()
+  private val autoDetectEdits = HashMap<String, Boolean>()
+  private val detected = HashMap<String, String?>()
+
+  /** The engines of the page in the shown order. */
+  val rows: List<EngineSettingsDto> get() = engines
+
+  /** Replaces the engines with [engines] and drops each edit. The detected paths stay. */
+  fun load(engines: List<EngineSettingsDto>) {
+    this.engines = engines
+    dropEdits()
+  }
+
+  fun row(providerId: String): EngineSettingsDto? = engines.firstOrNull { it.providerId == providerId }
+
+  /** Returns the path that the `PATH` has for [providerId], or null when it has none or no inspection ended. */
+  fun detectedExecutable(providerId: String): String? = detected[providerId]
+
+  /** Sets the path that the inspection of [providerId] found. */
+  fun onInspected(providerId: String, detectedExecutable: String?) {
+    detected[providerId] = detectedExecutable
+  }
+
+  /** Returns true when the check box "Detect the CLI automatically" of [providerId] is on. */
+  fun isAutoDetect(providerId: String): Boolean = autoDetectEdits[providerId] ?: (row(providerId)?.customExecutable == null)
+
+  /** Records that the user set the check box of [providerId] to [value]. Returns false when the check box has that value already. */
+  fun setAutoDetect(providerId: String, value: Boolean): Boolean {
+    if (value == isAutoDetect(providerId)) return false
+    autoDetectEdits[providerId] = value
+    return true
   }
 
   /**
-   * An unsaved draft.
-   *
-   * @property candidate the detected candidate that the user added, or null for a manual draft.
-   * The user can change the access environment and the engine provider of a manual draft only.
+   * Returns the text of the path field of [providerId].
+   * It is the detected path while the check box is on, else the edit, else the saved path, else the detected path, else an empty text.
    */
-  data class Draft(
-    override val key: EngineRowKey.Draft,
-    override val name: @NlsSafe String,
-    override val providerId: String,
-    override val accessEnvironment: AccessEnvironmentDto,
-    override val parameters: Map<String, String>,
-    val candidate: EngineCandidateDto?,
-  ) : EngineRow
+  fun text(providerId: String): String =
+    if (isAutoDetect(providerId)) detected[providerId].orEmpty()
+    else edits[providerId] ?: row(providerId)?.customExecutable ?: detected[providerId].orEmpty()
 
-  /** A detected candidate. It is not part of the configuration. */
-  data class Detected(val candidate: EngineCandidateDto) : EngineRow {
-    override val key: EngineRowKey.Detected get() = EngineRowKey.Detected(candidate)
-    override val name: String get() = candidate.name
-    override val providerId: String get() = candidate.providerId
-    override val accessEnvironment: AccessEnvironmentDto get() = candidate.accessEnvironment
-    override val parameters: Map<String, String> get() = candidate.parameters
+  /** Records that the user changed the field of [providerId] to [text]. Returns false when [text] is the shown text already. */
+  fun setText(providerId: String, text: String): Boolean {
+    if (text == text(providerId)) return false
+    edits[providerId] = text
+    return true
   }
-}
 
-/**
- * A provider whose discovery in [accessEnvironment] did not succeed.
- *
- * @property reason the localized text of the problem. See [problemText].
- */
-internal data class DiscoveryProblem(val accessEnvironment: AccessEnvironmentDto, val providerId: @NonNls String, val reason: @Nls String)
+  /**
+   * Returns the custom path of [providerId] as the page would save it now, or null when it has none.
+   * An engine with the check box on has none. A path that equals the detected path is not a custom path.
+   */
+  fun customExecutable(providerId: String): String? =
+    if (isAutoDetect(providerId)) null else customExecutableToSave(text(providerId), detected[providerId])
 
-private data class DiscoveryKey(val accessEnvironment: AccessEnvironmentDto, val providerId: String)
-
-/**
- * The changes that [EngineSettingsModel.changes] gives to the store, in this order: the removals, the updates, then the new connections.
- *
- * @property savedKeys the key of the saved connection for the key of each draft.
- */
-internal data class EngineConnectionChanges(
-  val removed: List<String>,
-  val updated: List<EngineConnectionDto>,
-  val added: List<EngineConnectionDto>,
-  val savedKeys: Map<EngineRowKey, EngineRowKey>,
-) {
-  fun toDto(): EngineConnectionChangesDto = EngineConnectionChangesDto(removed, updated, added)
-}
-
-/**
- * The state of the Container Engines settings page, without Swing.
- *
- * The rows come in this order: the saved connections, the manual drafts, then the candidates of discovery.
- * Among the candidates of one provider, the default of the tool comes first. See [EngineCandidateDto.isToolDefault].
- * A candidate that the user added stays in its place as a draft.
- * A candidate that equals a saved connection is not shown. Equal means the same provider, access environment and parameters.
- *
- * The model starts with no saved connections. [load] gives it the saved connections of the store.
- * Discovery never makes the page modified. [changes] gives the changes for the store, and the changes stay until [onSaved] or [reset].
- * The model also keeps the state of each discovery: [isDiscovering] and [discoveryProblems].
- * The model is not thread-safe. The page calls it on the UI thread only.
- */
-internal class EngineSettingsModel(private val newId: () -> String = { UUID.randomUUID().toString() }) {
-  private var saved: List<EngineConnectionDto> = emptyList()
-  private val edits = LinkedHashMap<String, EngineConnectionDto>()
-  private val removed = LinkedHashSet<String>()
-  private val drafts = ArrayList<EngineRow.Draft>()
-  private val discovered = LinkedHashMap<AccessEnvironmentDto, LinkedHashMap<String, List<EngineCandidateDto>>>()
-  private val running = LinkedHashSet<DiscoveryKey>()
-  private val problems = LinkedHashMap<DiscoveryKey, @Nls String>()
-  private var nextSerial = 0
-
-  val rows: List<EngineRow>
-    get() = buildList {
-      for (connection in saved) {
-        if (connection.id !in removed) add(EngineRow.Saved(edits[connection.id] ?: connection))
-      }
-      drafts.filter { it.candidate == null }.forEach(::add)
-      val adopted = drafts.filter { it.candidate != null }.associateBy { it.candidate }
-      val shown = HashSet<EngineCandidateDto>()
-      for (candidate in candidates()) {
-        if (!shown.add(candidate)) continue
-        val draft = adopted[candidate]
-        when {
-          draft != null -> add(draft)
-          !isSaved(candidate) -> add(EngineRow.Detected(candidate))
-        }
-      }
-      adopted.filterKeys { it !in shown }.values.forEach(::add)
-    }
-
+  /**
+   * True when a save would change what the user sees.
+   * The saved path is read like the edited text, so a saved path that equals the detected path is no modification without an edit.
+   * The next save with a real change drops it.
+   * An engine with a saved path and the check box turned on is modified, also when the saved path equals the detected path.
+   */
   val isModified: Boolean
-    get() = removed.isNotEmpty() || drafts.isNotEmpty() || edits.isNotEmpty()
-
-  /** True while the discovery of a provider runs. */
-  val isDiscovering: Boolean
-    get() = running.isNotEmpty()
-
-  /** The last discovery of each provider and access environment that did not succeed, in the order of their first problem. */
-  val discoveryProblems: List<DiscoveryProblem>
-    get() = problems.map { (key, reason) -> DiscoveryProblem(key.accessEnvironment, key.providerId, reason) }
-
-  fun row(key: EngineRowKey): EngineRow? = rows.firstOrNull { it.key == key }
-
-  /**
-   * Returns the grey tag after the name of [row], or null when the row has no tag.
-   *
-   * [toolName] is the name of the tool of the provider of [row], for example `docker`.
-   * A row that the tool uses by default gets the name of the tool in its tag.
-   * A saved connection or a draft is the default of the tool when it equals a candidate with [EngineCandidateDto.isToolDefault].
-   * Without [toolName], the tag does not tell the default of the tool.
-   */
-  fun tag(row: EngineRow, toolName: @NlsSafe String?): @Nls String? {
-    val defaultOf = toolName?.takeIf { isToolDefault(row) }
-    return when (row) {
-      is EngineRow.Saved -> defaultOf?.let { ContainerEngineSettingsBundle.message("row.tool.default", it) }
-      is EngineRow.Draft ->
-        if (defaultOf == null) ContainerEngineSettingsBundle.message("row.not.saved")
-        else ContainerEngineSettingsBundle.message("row.not.saved.tool.default", defaultOf)
-      is EngineRow.Detected ->
-        if (defaultOf == null) ContainerEngineSettingsBundle.message("row.detected")
-        else ContainerEngineSettingsBundle.message("row.detected.tool.default", defaultOf)
+    get() = engines.any {
+      customExecutable(it.providerId) != savedCustomExecutable(it) || (isAutoDetect(it.providerId) && it.customExecutable != null)
     }
-  }
 
-  /** Marks the discovery of [providerId] in [accessEnvironment] as running. */
-  fun onDiscoveryStarted(accessEnvironment: AccessEnvironmentDto, providerId: String) {
-    running += DiscoveryKey(accessEnvironment, providerId)
-  }
+  private fun savedCustomExecutable(engine: EngineSettingsDto): String? =
+    engine.customExecutable?.let { customExecutableToSave(it, detected[engine.providerId]) }
 
-  /**
-   * Replaces the candidates that [providerId] found in [accessEnvironment] and ends the running state of that discovery.
-   *
-   * A result with a problem replaces the problem of that discovery. A result without a problem removes it.
-   */
-  fun onDiscovered(accessEnvironment: AccessEnvironmentDto, providerId: String, result: EngineDiscoveryDto) {
-    val key = DiscoveryKey(accessEnvironment, providerId)
-    running -= key
-    discovered.getOrPut(accessEnvironment) { LinkedHashMap() }[providerId] = result.candidates.sortedByDescending { it.isToolDefault }
-    val problem = result.problem
-    if (problem == null) problems.remove(key) else problems[key] = problemText(problem)
-  }
-
-  fun addDraft(name: @NlsSafe String, providerId: String, accessEnvironment: AccessEnvironmentDto): EngineRowKey.Draft {
-    val draft = EngineRow.Draft(EngineRowKey.Draft(nextSerial++), name, providerId, accessEnvironment, emptyMap(), candidate = null)
-    drafts += draft
-    return draft.key
-  }
-
-  /** Turns a detected candidate into a draft in its place. Returns null when [key] is not a detected row. */
-  fun adopt(key: EngineRowKey.Detected): EngineRowKey.Draft? {
-    if (row(key) == null) return null
-    val candidate = key.candidate
-    val draft = EngineRow.Draft(EngineRowKey.Draft(nextSerial++), candidate.name, candidate.providerId, candidate.accessEnvironment,
-                                candidate.parameters, candidate)
-    drafts += draft
-    return draft.key
-  }
+  /** Returns the whole map to save: the custom path for the ID of each engine that has one. */
+  fun customExecutables(): Map<String, String> =
+    engines.mapNotNull { engine -> customExecutable(engine.providerId)?.let { engine.providerId to it } }.toMap()
 
   /**
-   * Removes a draft, or marks a saved connection for removal on the next save. A removed added candidate becomes detected again.
-   *
-   * @return false for a detected row and for an unknown key.
+   * Takes [customExecutables] as the saved paths and drops each edit.
+   * An engine with the check box off keeps it off, also when its path equals the detected path and the page saved none.
    */
-  fun remove(key: EngineRowKey): Boolean = when (key) {
-    is EngineRowKey.Saved -> saved.any { it.id == key.id } && removed.add(key.id)
-    is EngineRowKey.Draft -> drafts.removeIf { it.key == key }
-    is EngineRowKey.Detected -> false
+  fun onSaved(customExecutables: Map<String, String>) {
+    val manual = engines.filterNot { isAutoDetect(it.providerId) }.map { it.providerId }
+    engines = engines.map { it.copy(customExecutable = customExecutables[it.providerId]) }
+    dropEdits()
+    for (providerId in manual) setAutoDetect(providerId, false)
   }
 
-  fun setName(key: EngineRowKey, name: @NlsSafe String) {
-    editSaved(key) { it.copy(name = name) }
-    editDraft(key) { it.copy(name = name) }
-  }
-
-  fun setParameters(key: EngineRowKey, parameters: Map<String, String>) {
-    editSaved(key) { it.copy(parameters = parameters) }
-    editDraft(key) { it.copy(parameters = parameters) }
-  }
-
-  /** Changes the access environment of a manual draft. The parameters stay. */
-  fun setAccessEnvironment(key: EngineRowKey, accessEnvironment: AccessEnvironmentDto) {
-    editDraft(key) { if (it.candidate == null) it.copy(accessEnvironment = accessEnvironment) else it }
-  }
-
-  /** Changes the engine provider of a manual draft. The parameters of the old provider go away. */
-  fun setProvider(key: EngineRowKey, providerId: String) {
-    editDraft(key) { if (it.candidate == null && it.providerId != providerId) it.copy(providerId = providerId, parameters = emptyMap()) else it }
-  }
-
-  /** Returns the key of the first row that the page cannot save, because its name is blank. */
-  fun firstInvalid(): EngineRowKey? = rows.firstOrNull { row ->
-    when (row) {
-      is EngineRow.Saved, is EngineRow.Draft -> row.name.isBlank()
-      is EngineRow.Detected -> false
-    }
-  }?.key
-
-  /**
-   * Replaces the saved connections with [connections], the saved connections of the store.
-   * An edit or a removal of a connection that is not in [connections] goes away. The other changes stay.
-   */
-  fun load(connections: List<EngineConnectionDto>) {
-    saved = connections
-    val ids = connections.mapTo(HashSet()) { it.id }
-    edits.keys.retainAll(ids)
-    removed.retainAll(ids)
-  }
-
-  /**
-   * Returns the changes for the store: the removals, then the edits of saved connections, then the drafts in the row order.
-   * Each draft gets a new ID. The function does not change the model.
-   */
-  fun changes(): EngineConnectionChanges {
-    val updated = edits.values.filter { it.id !in removed }
-    val added = ArrayList<EngineConnectionDto>()
-    val savedKeys = HashMap<EngineRowKey, EngineRowKey>()
-    for (row in rows) {
-      when (row) {
-        is EngineRow.Draft -> {
-          val connection = EngineConnectionDto(newId(), row.name, row.providerId, row.accessEnvironment, row.parameters)
-          added += connection
-          savedKeys[row.key] = EngineRowKey.Saved(connection.id)
-        }
-        is EngineRow.Saved, is EngineRow.Detected -> Unit
-      }
-    }
-    return EngineConnectionChanges(removed.toList(), updated, added, savedKeys)
-  }
-
-  /** Drops the changes and replaces the saved connections with [connections], the saved connections of the store after a save. */
-  fun onSaved(connections: List<EngineConnectionDto>) {
-    saved = connections
-    reset()
-  }
-
-  /** Drops the changes. A manual draft goes away, and an added candidate becomes detected again. The candidates stay. */
+  /** Drops each edit. */
   fun reset() {
+    dropEdits()
+  }
+
+  private fun dropEdits() {
     edits.clear()
-    removed.clear()
-    drafts.clear()
-  }
-
-  private fun candidates(): Sequence<EngineCandidateDto> =
-    discovered.values.asSequence().flatMap { byProvider -> byProvider.values.asSequence().flatten() }
-
-  private fun isToolDefault(row: EngineRow): Boolean = when (row) {
-    is EngineRow.Detected -> row.candidate.isToolDefault
-    is EngineRow.Saved, is EngineRow.Draft -> candidates().any {
-      it.isToolDefault &&
-      it.providerId == row.providerId &&
-      it.accessEnvironment == row.accessEnvironment &&
-      it.parameters == row.parameters
-    }
-  }
-
-  private fun isSaved(candidate: EngineCandidateDto): Boolean = saved.any {
-    it.id !in removed &&
-    it.providerId == candidate.providerId &&
-    it.accessEnvironment == candidate.accessEnvironment &&
-    it.parameters == candidate.parameters
-  }
-
-  private fun editSaved(key: EngineRowKey, change: (EngineConnectionDto) -> EngineConnectionDto) {
-    if (key !is EngineRowKey.Saved) return
-    val original = saved.firstOrNull { it.id == key.id } ?: return
-    val edited = change(edits[key.id] ?: original)
-    if (edited == original) edits.remove(key.id) else edits[key.id] = edited
-  }
-
-  private fun editDraft(key: EngineRowKey, change: (EngineRow.Draft) -> EngineRow.Draft) {
-    if (key !is EngineRowKey.Draft) return
-    val index = drafts.indexOfFirst { it.key == key }
-    if (index >= 0) drafts[index] = change(drafts[index])
+    autoDetectEdits.clear()
   }
 }
-
-/** Returns [selected] when [rows] has it, else the key of the first row, or null when [rows] is empty. */
-internal fun defaultSelection(rows: List<EngineRow>, selected: EngineRowKey?): EngineRowKey? =
-  selected?.takeIf { key -> rows.any { it.key == key } } ?: rows.firstOrNull()?.key
