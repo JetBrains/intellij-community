@@ -244,8 +244,10 @@ abstract class GitLabConnectedProjectViewModelBase(
     }
   }
 
+  private val canCreateWorktree: StateFlow<Boolean> = localRepository.canCreateWorktree.stateIn(cs, SharingStarted.Eagerly, false)
+
   override val canCheckoutInNewWorktree: Boolean
-    get() = localRepository.isWorktreeCreationSupported()
+    get() = canCreateWorktree.value
 
   override fun isCheckedOut(mrIid: String): Boolean =
     mergeRequestOnCurrentBranch.value == mrIid

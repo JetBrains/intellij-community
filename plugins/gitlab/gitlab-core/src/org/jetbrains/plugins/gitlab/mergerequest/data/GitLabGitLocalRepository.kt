@@ -119,9 +119,8 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     }
   }
 
-  override val canCreateWorktree: Flow<Boolean> = gitRemotesFlow(repository.project).map { isWorktreeCreationSupported() }
-
-  override fun isWorktreeCreationSupported(): Boolean = GitWorkingTreesService.isWorktreeCreationSupported(repository)
+  override val canCreateWorktree: Flow<Boolean> =
+    gitRemotesFlow(repository.project).map { GitWorkingTreesService.isWorktreeCreationSupported(repository) }
 
   override suspend fun fetchAndCheckoutBranchInNewWorktree(
     details: GitLabMergeRequestFullDetails,

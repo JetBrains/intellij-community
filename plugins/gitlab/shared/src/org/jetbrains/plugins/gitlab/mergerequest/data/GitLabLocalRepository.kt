@@ -91,12 +91,6 @@ interface GitLabLocalRepository {
   val canCreateWorktree: Flow<Boolean>
 
   /**
-   * Whether the user can check out a branch of this repository in a new git worktree, at the time of the call.
-   * It reads the repositories of the project, their worktrees and the worktree feature flag. It runs no git command.
-   */
-  fun isWorktreeCreationSupported(): Boolean
-
-  /**
    * Fetches the source branch of the merge request, checks it out in a new git worktree, and opens the worktree as a
    * new project. The new project then connects to [projectCoordinates] with [account] and shows the merge request.
    */
