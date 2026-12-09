@@ -137,6 +137,7 @@ This specification covers the page structure, section model, search, source load
 Untested: Product welcome buttons on a remote backend keep the Settings route because the standalone dialog does not forward to the frontend.
 
 - Visible sections must show Installed, Bundled, Suggested or Marketplace, Internal, and custom repositories in that order.
+- On the standalone unified IDE, show Bundles after Bundled and before Suggested or Marketplace when bundles are available.
 - A ready section with no items must not leave a placeholder.
   [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageControllerTest.kt (
     `sections use semantic order and preserve custom repository order`;

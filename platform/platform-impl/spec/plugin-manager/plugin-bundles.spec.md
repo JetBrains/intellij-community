@@ -10,14 +10,22 @@ targets:
   - ../../src/com/intellij/ide/plugins/PluginBundleRegistry.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleRepository.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleUpdateSources.kt
+  - ../../src/com/intellij/ide/plugins/UnifiedPluginBundleSource.kt
+  - ../../src/com/intellij/ide/plugins/UnifiedPluginsPageFeature.kt
+  - ../../src/com/intellij/ide/plugins/UnifiedPluginsPageSession.kt
   - ../../src/com/intellij/ide/plugins/RepositoryHelper.java
   - ../../src/com/intellij/ide/plugins/marketplace/MarketplaceRequests.kt
   - ../../src/com/intellij/ide/plugins/marketplace/RepositoryContentHandler.java
+  - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleView.kt
+  - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginsPageView.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageFeatureTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt
 ---
 
 # Plugin Bundles
@@ -137,6 +145,43 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 - Store the configured repository URL, including its query, in local IDE settings by bundle ID.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt (`restores update sources by bundle ID`)
 
+## Browse Bundles
+
+- Show bundle rows when the product loads the standalone unified IDE alias. In split mode, hide the section until both sides support bundles.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageFeatureTest.kt (`bundles require the standalone unified product`)
+
+- Show installed bundles and compatible custom repository bundles in the Bundles section. Sort the section after Bundled and before Suggested or Marketplace.
+- Use the plugin list's section header, count, expansion controls, and row spacing for Bundles.
+- Use the plugin list's row height, text spacing, and icon size for the current density.
+- Use the bundle ID for selection. Selecting a bundle opens its details and clears the plugin selection.
+- Show one bundle per ID. The installed bundle takes precedence over repository entries with the same ID.
+- Share the custom repository response with the plugin list. Fetch linked bundle descriptors in the background and update bundle rows when the data arrives.
+- Show up to three included plugin icons in descriptor order. Request Marketplace icons by ID for entries without a local plugin descriptor.
+- Show the plugin names in a tooltip only when the pointer is over one of those icons.
+  [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt (`bundle plugin tooltip appears only over the thumbnails`)
+
+- Reuse the cached plugin icon when a thumbnail and its detail row use the same source.
+
+Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
+
+- Show the remaining count. Use a default icon if there is no icon.
+- Fill the row's hover area with a faint gradient that blends colors from four regions of the bundle icon.
+  Use standard colors for hover and selection.
+- Show a focus outline only on an unselected bundle row with keyboard focus.
+- Use the standard font and top divider in the details pane.
+- Show Included and Recommended entries with the standard plugin rows and actions when the plugin model is available.
+- Lay out Included and Recommended entries in grids. Keep descriptor order from one row to the next.
+- Limit each plugin row to 360 pixels at the default UI scale. Fit more columns as the pane widens.
+  [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt (`bundle member grids wrap on resize and cap row widths`)
+- Load missing plugin models for the selected bundle from Marketplace. Keep catalog rows available as the request runs.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`custom bundle descriptors load before selection and keep plugin rows available`)
+
+- Click an included or recommended plugin row, or press Enter on it, to show standard plugin details in the same pane.
+- Keep the bundle selected in the list. Use the selected member's plugin model and source for the plugin details and actions.
+- Show a Back link with the bundle name. Back restores the member list, its scroll position, and focus on the selected member.
+- Keep row controls available for direct actions. Entries without a plugin model show their ID and status.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle members open plugin details in the same pane and return to the list`)
+
 ## First Install Preview
 
 - Check the installed record before querying repositories. Report the bundle as already installed when its ID exists.
@@ -176,6 +221,8 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRepositoryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRegistryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleUpdateSourcesTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginsPageFeatureTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginsPageSessionTest
 ```
 
 ## Open Questions

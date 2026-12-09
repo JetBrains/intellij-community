@@ -3,6 +3,9 @@ package com.intellij.ide.plugins.unified
 
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
+import com.intellij.ide.plugins.PluginBundleDescriptorReader
+import com.intellij.ide.plugins.UnifiedPluginBundleItem
+import com.intellij.ide.plugins.UnifiedPluginsPageDensityVariant
 import com.intellij.ide.plugins.newui.PluginNodeModelBuilderFactory
 import com.intellij.ide.ui.LafManager
 import com.intellij.openapi.actionSystem.ActionGroup
@@ -21,6 +24,7 @@ import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -36,6 +40,7 @@ import java.awt.Rectangle
 import java.awt.event.ActionEvent
 import java.awt.event.FocusEvent
 import java.awt.event.KeyEvent
+import java.awt.event.MouseEvent
 import javax.accessibility.AccessibleRole
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -55,6 +60,84 @@ internal class UnifiedPluginsPageRealRowsTest {
     @BeforeAll
     fun beforeAll() {
       LafManager.getInstance()
+    }
+  }
+
+  @Test
+  fun `bundle plugin tooltip appears only over the thumbnails`(): Unit = timeoutRunBlocking {
+    val bundle = UnifiedPluginBundleItem(descriptor = PluginBundleDescriptorReader.read("""
+      {
+        "id": "go", "name": "Go", "vendor": "Team", "version": "1.0", "description": "",
+        "included": ["one", "two", "three", "four"]
+      }
+    """.trimIndent().byteInputStream()))
+    withContext(Dispatchers.UI) {
+      val section = UnifiedPluginBundleSectionView(UnifiedPluginsPageDensityVariant.Icons32, {}, {})
+      section.render(listOf(bundle), null, BundleMemberModels())
+      section.component.setSize(JBUI.scale(360), section.component.preferredSize.height)
+      layoutRecursively(section.component)
+      val row = section.focusRow(bundle.id) as JToggleButton
+      val labels = UIUtil.uiTraverser(row).filter(JBLabel::class.java).toList()
+      val remaining = labels.single { it.text == "+1" }
+      val thumbnails = labels.filter { it.parent === remaining.parent && it.icon != null }
+      assertThat(thumbnails).hasSize(3)
+
+      fun tooltipAt(component: Component): String? {
+        val point = SwingUtilities.convertPoint(component, component.width / 2, component.height / 2, row)
+        val event = MouseEvent(row, MouseEvent.MOUSE_MOVED, 0, 0, point.x, point.y, 0, false)
+        return row.getToolTipText(event)
+      }
+
+      assertThat(thumbnails.map(::tooltipAt)).containsOnly("one, two, three")
+      assertThat(tooltipAt(remaining)).isNull()
+      assertThat(tooltipAt(labels.single { it.text == "Go" })).isNull()
+      assertThat(tooltipAt(labels.single { it.icon != null && it !in thumbnails })).isNull()
+    }
+  }
+
+  @Test
+  fun `bundle member grids wrap on resize and cap row widths`(): Unit = timeoutRunBlocking {
+    val bundle = UnifiedPluginBundleItem(descriptor = PluginBundleDescriptorReader.read("""
+      {
+        "id": "go", "name": "Go", "vendor": "Team", "version": "1.0", "description": "",
+        "included": ["go.one", "go.two", "go.three", "go.four"],
+        "recommended": ["extra.one", "extra.two", "extra.three", "extra.four"]
+      }
+    """.trimIndent().byteInputStream()))
+    withContext(Dispatchers.UI) {
+      val factory = RecordingRowFactory()
+      val ids = bundle.included + bundle.recommended
+      val members = BundleMemberModels(rows = ids.associateWith { item(it.idString) })
+      UnifiedPluginBundleDetailsView(factory) { _, _ -> }.use { view ->
+        view.render(bundle, members)
+        val groups = listOf(bundle.included, bundle.recommended).map { group ->
+          group.map { id -> factory.row(PluginSectionId.Marketplace, members.rows.getValue(id)).component }
+        }
+        val scrollPane = view.component as JBScrollPane
+        for ((width, columns) in listOf(280 to 1, 540 to 1, 720 to 2, 1180 to 3, 280 to 1)) {
+          scrollPane.setSize(JBUI.scale(width), JBUI.scale(160))
+          layoutRecursively(scrollPane)
+
+          for (group in groups) {
+            val first = group.first()
+            assertThat(group.filter { it.y == first.y }).containsExactlyElementsOf(group.take(columns))
+            assertThat(group[columns].y).isGreaterThanOrEqualTo(first.y + first.height)
+            assertThat(group[columns].x).isEqualTo(first.x)
+            assertThat(group.map { it.width }).containsOnly(first.width)
+            assertThat(first.width).isBetween(1, JBUI.scale(360))
+            if (width == 540 || width == 1180) assertThat(first.width).isEqualTo(JBUI.scale(360))
+            for ((left, right) in group.take(columns).zipWithNext()) {
+              assertThat(right.x).isGreaterThan(left.x + left.width)
+            }
+          }
+          assertThat(groups[0].first().width).isEqualTo(groups[1].first().width)
+          val finalRow = groups.last().last()
+          val finalRowBottom = SwingUtilities.convertPoint(finalRow, 0, finalRow.height, scrollPane.viewport.view).y
+          assertThat(finalRowBottom).isLessThanOrEqualTo(scrollPane.viewport.view.height)
+          assertThat(factory.keyboardOrder).containsExactlyElementsOf(groups.flatten())
+        }
+        assertThat(groups[0][0].width).isLessThan(JBUI.scale(360))
+      }
     }
   }
 

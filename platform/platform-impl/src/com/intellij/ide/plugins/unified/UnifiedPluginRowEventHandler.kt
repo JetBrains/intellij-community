@@ -31,6 +31,7 @@ internal class UnifiedPluginRowEventHandler(
   private val revealKeyboardSelection: ((PluginOccurrenceId) -> Unit)? = null,
   private val onSelectAllRequested: ((PluginOccurrenceId) -> Unit)? = null,
   private val onKeyboardControlFocus: ((JComponent) -> Unit)? = null,
+  private val onRowActivated: ((PluginOccurrenceId) -> Unit)? = null,
 ) : EventHandler() {
   private val occurrences = IdentityHashMap<ListPluginComponent, PluginOccurrenceId>()
   private val listenerOwners = IdentityHashMap<Component, ListPluginComponent>()
@@ -53,6 +54,10 @@ internal class UnifiedPluginRowEventHandler(
         }
         showPopup(row, event)
         event.consume()
+      }
+      else if (onRowActivated != null && SwingUtilities.isLeftMouseButton(event) &&
+               !event.isShiftDown && !isPluginRowToggleSelectionEvent(event)) {
+        occurrences[row]?.let(onRowActivated)
       }
     }
 
@@ -103,6 +108,14 @@ internal class UnifiedPluginRowEventHandler(
       if (!event.isShiftDown && navigateWithArrows(event, row)) return
       val index = orderedRows.indexOf(row)
       if (index < 0) return
+
+      if (onRowActivated != null && event.keyCode == KeyEvent.VK_ENTER && event.modifiersEx == 0) {
+        val occurrence = occurrences[row] ?: return
+        event.consume()
+        selectExclusive(row, requestFocus = false)
+        onRowActivated(occurrence)
+        return
+      }
 
       if (selectAllShortcut) {
         event.consume()

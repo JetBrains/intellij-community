@@ -123,6 +123,17 @@ internal data class PluginRowRenderKey(
   val preparedUpdate: PluginPreparedUpdateState?,
 )
 
+internal enum class UnifiedPluginRowMetrics(val iconGap: Int, val textGap: Int, val coreHeight: Int, val verticalInset: Int) {
+  Standard(8, 8, 40, 12),
+  Compact(12, 4, 36, 8);
+
+  fun contentBorder() = JBUI.Borders.empty(verticalInset, 16)
+
+  companion object {
+    fun forCompactRows(compact: Boolean): UnifiedPluginRowMetrics = if (compact) Compact else Standard
+  }
+}
+
 @ApiStatus.Internal
 class ListPluginComponent private constructor(
   pluginModelFacade: PluginModelFacade,
@@ -268,6 +279,7 @@ class ListPluginComponent private constructor(
 
   private val myNameComponent = JBLabel()
   private val myIconComponent = JLabel(scalePluginIcon(AllIcons.Plugins.PluginLogo))
+  private val unifiedMetrics = UnifiedPluginRowMetrics.forCompactRows(myUseCompactUnifiedRowLayout)
   private val myLayout = BaselineLayout()
   private var successfullyFinishedOnce = false
 
@@ -313,7 +325,7 @@ class ListPluginComponent private constructor(
     myCustomizer = if (UiPluginManager.isCombinedPluginManagerEnabled()) PluginManagerCustomizer.getInstance() else null
     isOpaque = true
     border = if (myUseIslandSelection) {
-      JBUI.Borders.empty(if (myUseCompactUnifiedRowLayout) 8 else 12, 16)
+      unifiedMetrics.contentBorder()
     }
     else {
       JBUI.Borders.empty(10)
@@ -1697,14 +1709,14 @@ class ListPluginComponent private constructor(
 
   private inner class BaselineLayout : AbstractLayoutManager() {
     private val myHGap: JBValue = JBValue.Float(
-      if (myUseCompactUnifiedRowLayout) 12f else if (myUseUnifiedRowLayout) 8f else 10f,
+      if (myUseCompactUnifiedRowLayout || myUseUnifiedRowLayout) unifiedMetrics.iconGap.toFloat() else 10f,
     )
     private val myHOffset: JBValue = JBValue.Float(8f)
     private val myButtonOffset: JBValue = JBValue.Float(if (myUseUnifiedRowLayout) 2f else 6f)
     private val myUnifiedControlTrailingOffset: JBValue = JBValue.Float(4f)
-    private val myUnifiedLineGap: JBValue = JBValue.Float(if (myUseCompactUnifiedRowLayout) 4f else 8f)
+    private val myUnifiedLineGap: JBValue = JBValue.Float(unifiedMetrics.textGap.toFloat())
     private val myUnifiedControlSlotHeight: JBValue = JBValue.Float(if (myUseCompactUnifiedRowLayout) 32f else 40f)
-    private val myUnifiedRowCoreHeight: JBValue = JBValue.Float(if (myUseCompactUnifiedRowLayout) 36f else 40f)
+    private val myUnifiedRowCoreHeight: JBValue = JBValue.Float(unifiedMetrics.coreHeight.toFloat())
 
     var myIconComponent: JComponent? = null
       private set

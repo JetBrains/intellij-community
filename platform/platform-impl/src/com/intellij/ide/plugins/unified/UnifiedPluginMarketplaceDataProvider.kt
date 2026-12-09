@@ -4,6 +4,7 @@ package com.intellij.ide.plugins.unified
 import com.intellij.ide.plugins.PluginManagerUiEvent
 import com.intellij.ide.plugins.PluginManagerUiMetric
 import com.intellij.ide.plugins.PluginManagerUiTracker
+import com.intellij.ide.plugins.marketplace.MarketplaceRequests
 import com.intellij.ide.plugins.marketplace.ranking.MarketplaceLocalRanker
 import com.intellij.ide.plugins.newui.LegacyPluginUiHost
 import com.intellij.ide.plugins.newui.MyPluginModel
@@ -64,6 +65,8 @@ internal interface UnifiedPluginMarketplaceDataProvider : UnifiedPluginRemoteDat
 
   suspend fun searchMarketplace(query: String): UnifiedPluginMarketplaceFetchResult
 
+  suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> = emptyList()
+
   suspend fun loadPopularTags(): List<String> = emptyList()
 
   suspend fun loadMarketplaceVendors(): List<String> = emptyList()
@@ -77,6 +80,8 @@ internal fun UnifiedPluginMarketplaceDataProvider.withEnrichmentReadiness(
     override fun loadSuggested(): Flow<UnifiedPluginMarketplaceFetchResult> = delegate.loadSuggested()
 
     override suspend fun searchMarketplace(query: String): UnifiedPluginMarketplaceFetchResult = delegate.searchMarketplace(query)
+
+    override suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> = delegate.loadBundleMembers(ids)
 
     override suspend fun loadPopularTags(): List<String> = delegate.loadPopularTags()
 
@@ -134,6 +139,11 @@ internal class DefaultUnifiedPluginMarketplaceDataProvider(
   private val pluginManager: UiPluginManager = UiPluginManager.getInstance(),
 ) : UnifiedPluginMarketplaceDataProvider {
   private val tracker = PluginManagerUiTracker()
+
+  override suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> {
+    val models = MarketplaceRequests.loadLastCompatiblePluginModels(ids, throwExceptions = true)
+    return if (models.isEmpty()) emptyList() else enrich(models, updates = null, contentRevision = 0).items
+  }
 
   override fun loadSuggested(): Flow<UnifiedPluginMarketplaceFetchResult> = loadMergedSuggestedPlugins(
     loadProjectSuggestions = ::loadProjectSuggestions,

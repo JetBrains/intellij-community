@@ -4,6 +4,8 @@ package com.intellij.ide.plugins.unified
 import com.intellij.icons.AllIcons
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.IdeBundle
+import com.intellij.ide.plugins.PluginBundleId
+import com.intellij.ide.plugins.UnifiedPluginsPageDensityVariant
 import com.intellij.ide.plugins.PluginManagerConfigurable
 import com.intellij.ide.plugins.newui.ListPluginComponent
 import com.intellij.ide.plugins.newui.PluginUiModel
@@ -51,6 +53,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.table.ComponentsListFocusTraversalPolicy
 import java.awt.BorderLayout
+import java.awt.CardLayout
 import java.awt.Component
 import java.awt.Container
 import java.awt.Cursor
@@ -105,6 +108,9 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
   onSearchControl: (UnifiedPluginSearchControlIntent) -> Unit = {},
   private val onBundledCategoryAction: (BundledPluginCategoryGroupState) -> Unit = {},
   private val createBundledCategoryPromotion: (String) -> JComponent? = { null },
+  onBundleSelected: ((PluginBundleId?) -> Unit)? = null,
+  bundleDensity: UnifiedPluginsPageDensityVariant = UnifiedPluginsPageDensityVariant.Baseline,
+  bundleMemberRowFactory: PluginRowFactory? = null,
 ) : AutoCloseable {
   private val searchField = SearchTextField(SEARCH_HISTORY_PROPERTY)
   private val searchToolbar = UnifiedPluginsSearchToolbar(onSearchControl)
@@ -135,11 +141,40 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
   }
   private val scrollContainer = JBLayeredPane()
   private val sectionViews = LinkedHashMap<PluginSectionId, SectionView>()
+  private val bundleSection = onBundleSelected?.let { select ->
+    UnifiedPluginBundleSectionView(bundleDensity, { id ->
+      val wasSelected = id == renderedState?.selectedBundle
+      select(id)
+      if (wasSelected) returnToBundle()
+    }, ::onSectionRealizationChanged)
+  }
+  private val bundleDetails = bundleSection?.let {
+    UnifiedPluginBundleDetailsView(bundleMemberRowFactory) { occurrenceId, row ->
+      detailsPresenter?.beforeRowRelease(occurrenceId, row)
+    }
+  }
+  private val bundleBackLink = bundleDetails?.let {
+    ActionLink().apply {
+      icon = AllIcons.Actions.Back
+      isFocusable = true
+      addActionListener { returnToBundle() }
+    }
+  }
+  private val bundleMemberHeader = bundleBackLink?.let { link ->
+    JPanel(HorizontalLayout(0)).apply {
+      background = PluginManagerConfigurable.MAIN_BG_COLOR
+      border = JBUI.Borders.empty(6, 16)
+      isVisible = false
+      add(link)
+    }
+  }
+  private val detailsCards = bundleDetails?.let { JPanel(CardLayout()) }
   private val rowReconciler = rowFactory?.createReconciler { occurrenceId, row ->
     detailsPresenter?.beforeRowRelease(occurrenceId, row)
   }
   private var stickySectionView: SectionView? = null
   private var renderedState: UnifiedPluginsPageState? = null
+  private var selectedBundleMember: PluginId? = null
   private var renderedSearchControls: UnifiedPluginsSearchControlsState? = null
   private var pendingSelectionRevealRevision: Long? = null
   private var pendingFooterFocus: (() -> Unit)? = null
@@ -212,7 +247,14 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
       }
     }
 
-    val detailsComponent = detailsPresenter?.component ?: createStaticDetailsComponent()
+    val pluginDetails = detailsPresenter?.component ?: createStaticDetailsComponent()
+    val detailsComponent = detailsCards?.apply {
+      add(JPanel(BorderLayout()).apply {
+        add(checkNotNull(bundleMemberHeader), BorderLayout.NORTH)
+        add(pluginDetails, BorderLayout.CENTER)
+      }, "plugin")
+      add(checkNotNull(bundleDetails).component, "bundle")
+    } ?: pluginDetails
     val detailsMinimumSize = detailsComponent.minimumSize
     if (detailsMinimumSize.width < JBUI.scale(DETAILS_MIN_WIDTH)) {
       detailsComponent.minimumSize = Dimension(JBUI.scale(DETAILS_MIN_WIDTH), detailsMinimumSize.height)
@@ -294,12 +336,14 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     if (previousQueryRevision != null && previousQueryRevision != state.query.revision) {
       pendingSelectionRevealRevision = state.query.revision
     }
+    if (renderedState?.selectedBundle != state.selectedBundle) selectedBundleMember = null
     renderedState = state
     rendering = true
     try {
       updateSearchField(state.query.rawQuery)
       updateSearchControls(state.searchControls)
-      sectionsPanel.accessibleContext.accessibleName = noResultsText.takeIf { state.sections.isEmpty() }
+      sectionsPanel.accessibleContext.accessibleName = noResultsText.takeIf { state.sections.isEmpty() && state.bundles.isEmpty() }
+      bundleSection?.render(state.bundles, state.selectedBundle, state.bundleMembers)
 
       val visibleSectionIds = state.sections.mapTo(HashSet(), PluginSectionState::id)
       val removedSectionIds = sectionViews.keys.filter { it !in visibleSectionIds }
@@ -335,7 +379,8 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
         sectionView.render(section, state.query.revision, state.selectedOccurrences, viewportAnchor?.id, showMarketplaceLink)
         orderedSectionViews.add(sectionView)
       }
-      reconcileSectionOrder(orderedSectionViews)
+      reconcileSectionOrder(orderedSectionViews, state)
+      renderBundleOverview(state)
       reconcileRealRows(state)
     }
     finally {
@@ -438,10 +483,12 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     resultsAnnouncementTimer.stop()
     setStickySection(null)
     detailsPresenter?.close()
+    bundleDetails?.close()
     rowReconciler?.close()
     rowFactory?.rowsRendered(emptyList())
     sectionViews.values.forEach { it.setRealRows(emptyList()) }
     renderedState = null
+    selectedBundleMember = null
     pendingSelectionRevealRevision = null
   }
 
@@ -451,43 +498,106 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
   }
 
   private fun reconcileRealRows(state: UnifiedPluginsPageState) {
-    val factory = rowFactory ?: return
-    val reconciler = checkNotNull(rowReconciler)
-    val specifications = state.sections.flatMap { section ->
-      sectionViews[section.id].orEmptyRealizedItems().map { item -> factory.specification(section, item) }
+    val factory = rowFactory
+    if (factory != null) {
+      val reconciler = checkNotNull(rowReconciler)
+      val specifications = state.sections.flatMap { section ->
+        sectionViews[section.id].orEmptyRealizedItems().map { item -> factory.specification(section, item) }
+      }
+      val bindings = reconciler.reconcile(specifications)
+      val bindingsBySection = bindings.groupBy { it.occurrenceId.sectionId }
+      sectionViews.values.forEach { sectionView ->
+        sectionView.setRealRows(bindingsBySection[sectionView.id].orEmpty())
+      }
+      factory.rowsRendered(bindings, keyboardNavigationOrder(state))
+      val selectedOccurrences = state.selectedOccurrences.toHashSet()
+      bindings.forEach { binding -> binding.row.renderSelection(binding.occurrenceId in selectedOccurrences) }
     }
-    val bindings = reconciler.reconcile(specifications)
-    val bindingsBySection = bindings.groupBy { it.occurrenceId.sectionId }
-    sectionViews.values.forEach { sectionView ->
-      sectionView.setRealRows(bindingsBySection[sectionView.id].orEmpty())
-    }
-    factory.rowsRendered(bindings, keyboardNavigationOrder(state))
-    val selectedOccurrences = state.selectedOccurrences.toHashSet()
-    bindings.forEach { binding -> binding.row.renderSelection(binding.occurrenceId in selectedOccurrences) }
-    renderDetails(state, reconciler)
+    renderDetails(state)
   }
 
   private fun keyboardNavigationOrder(state: UnifiedPluginsPageState): List<JComponent> =
-    state.sections.flatMap { sectionViews[it.id]?.keyboardNavigationComponents().orEmpty() }
+    sectionComponents(state, { it.keyboardNavigationComponents() }, { it.keyboardRows() })
 
-  private fun renderDetails(state: UnifiedPluginsPageState, reconciler: PluginRowReconciler<PluginRow, Any>) {
+  private fun renderBundleOverview(state: UnifiedPluginsPageState) {
+    val overview = bundleDetails ?: return
+    val bundle = state.bundles.firstOrNull { it.id == state.selectedBundle }
+    if (bundle == null) overview.close()
+    else overview.render(bundle, state.bundleMembers)
+  }
+
+  @RequiresEdt
+  fun openBundleMemberDetails(occurrenceId: PluginOccurrenceId) {
+    val state = renderedState ?: return
+    if (detailsPresenter == null || bundleDetails?.memberSelection(occurrenceId.pluginId)?.occurrenceId != occurrenceId) return
+    selectedBundleMember = occurrenceId.pluginId
+    renderDetails(state)
+    bundleBackLink?.let { IdeFocusManager.getGlobalInstance().requestFocus(it, true) }
+  }
+
+  private fun returnToBundle() {
+    val state = renderedState ?: return
+    val id = selectedBundleMember ?: return
+    selectedBundleMember = null
+    renderDetails(state)
+    val memberRow = bundleDetails?.memberSelection(id)?.row?.component ?: return
+    IdeFocusManager.getGlobalInstance().requestFocus(memberRow, true)
+  }
+
+  private fun renderDetails(state: UnifiedPluginsPageState) {
+    val bundle = state.selectedBundle?.let { id -> state.bundles.firstOrNull { it.id == id } }
+    val member = selectedBundleMember?.let { bundleDetails?.memberSelection(it) }
+    if (member == null) selectedBundleMember = null
+    bundleMemberHeader?.isVisible = member != null
+    if (bundle != null && member != null) {
+      bundleBackLink?.text = IdeBundle.message("plugin.bundles.details.back", bundle.name)
+    }
+    detailsCards?.let { cards ->
+      (cards.layout as CardLayout).show(cards, if (bundle != null && member == null) "bundle" else "plugin")
+    }
+
     val presenter = detailsPresenter ?: return
+    if (member != null) {
+      presenter.render(pluginDetailsMode(member.occurrenceId.sectionId), listOf(member))
+      return
+    }
     val occurrenceId = state.selectedOccurrence
     val mode = occurrenceId?.let { pluginDetailsMode(it.sectionId) }
                ?: if (state.query.usesMarketplaceSearch()) PluginDetailsMode.MARKETPLACE else PluginDetailsMode.LOCAL
     val selection = state.selectedOccurrences.mapNotNull { selectedOccurrence ->
-      reconciler.row(selectedOccurrence)?.let { PluginDetailsSelection(selectedOccurrence, it) }
+      rowReconciler?.row(selectedOccurrence)?.let { PluginDetailsSelection(selectedOccurrence, it) }
     }
     presenter.render(mode, selection)
   }
 
   internal fun focusTraversalOrder(): List<Component> {
-    val sections = renderedState?.sections.orEmpty().mapNotNull { sectionViews[it.id] }
-    val selectedRow = renderedState?.selectedOccurrence?.let { rowReconciler?.row(it) }
+    val state = renderedState ?: return emptyList()
+    val sections = state.sections.mapNotNull { sectionViews[it.id] }
+    val selectedRow = state.selectedOccurrence?.let { rowReconciler?.row(it) }
     val activeRow = selectedRow ?: sections.firstNotNullOfOrNull { section ->
       section.firstRealRowOccurrence()?.let { rowReconciler?.row(it) }
     }
-    return sections.flatMap { it.focusTraversalComponents(activeRow) }
+    return sectionComponents(state, { it.focusTraversalComponents(activeRow) }, { listOfNotNull(it.focusRow(state.selectedBundle)) })
+  }
+
+  private fun <T> sectionComponents(
+    state: UnifiedPluginsPageState,
+    pluginComponents: (SectionView) -> List<T>,
+    bundleComponents: (UnifiedPluginBundleSectionView) -> List<T>,
+  ): List<T> = buildList {
+    val bundleIndex = bundleSectionIndex(state)
+    state.sections.forEachIndexed { index, section ->
+      if (index == bundleIndex) bundleSection?.let { addAll(bundleComponents(it)) }
+      sectionViews[section.id]?.let { addAll(pluginComponents(it)) }
+    }
+    if (bundleIndex == state.sections.size) bundleSection?.let { addAll(bundleComponents(it)) }
+  }
+
+  private fun bundleSectionIndex(state: UnifiedPluginsPageState): Int {
+    if (bundleSection == null || state.bundles.isEmpty()) return -1
+    return state.sections.indexOfFirst { section ->
+      section.id != PluginSectionId.Installing && section.id != PluginSectionId.Installed && section.id != PluginSectionId.Bundled
+    }.takeIf { it >= 0 } ?: state.sections.size
   }
 
   private fun createStaticDetailsComponent(): JComponent {
@@ -501,16 +611,24 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     }
   }
 
-  private fun reconcileSectionOrder(orderedSectionViews: List<SectionView>) {
-    orderedSectionViews.forEachIndexed { index, sectionView ->
-      val sectionComponent = sectionView.component
+  private fun reconcileSectionOrder(orderedSectionViews: List<SectionView>, state: UnifiedPluginsPageState) {
+    val order = orderedSectionViews.mapTo(ArrayList()) { it.component }
+    val bundleIndex = bundleSectionIndex(state)
+    bundleSection?.component?.let { component ->
+      if (bundleIndex < 0) sectionsPanel.remove(component)
+      else order.add(bundleIndex, component)
+    }
+    bundleSection?.setDividerVisible(bundleIndex > 0)
+    order.forEachIndexed { index, sectionComponent ->
       if (sectionComponent.parent !== sectionsPanel) {
         sectionsPanel.add(sectionComponent, index)
       }
       else if (sectionsPanel.getComponent(index) !== sectionComponent) {
         sectionsPanel.setComponentZOrder(sectionComponent, index)
       }
-      sectionView.setDividerVisible(index > 0)
+    }
+    orderedSectionViews.forEachIndexed { index, sectionView ->
+      sectionView.setDividerVisible(index > 0 || bundleIndex == 0)
     }
   }
 
@@ -629,6 +747,12 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
       return
     }
 
+    val bundle = bundleSection?.component?.takeIf { it.parent === sectionsPanel }
+    if (bundle != null && viewRect.y in bundle.y until bundle.y + bundle.height) {
+      setStickySection(null)
+      return
+    }
+
     val orderedSections = sectionViews.values.sortedBy { it.component.y }
     val stickyIndex = orderedSections.indexOfLast { sectionView ->
       sectionView.headerBounds(sectionsPanel).y <= viewRect.y
@@ -709,6 +833,7 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
       sections = state.sections.map { section ->
         SectionAnnouncementSignature(section.id, section.count, section.status)
       },
+      bundleCount = state.bundles.size,
     )
   }
 
@@ -754,6 +879,12 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
   private fun focusListFromSearch(): Boolean {
     if (rowFactory == null) return false
     val state = renderedState ?: return false
+    if (state.selectedBundle != null) {
+      bundleSection?.focusRow(state.selectedBundle)?.let {
+        focusKeyboardControl(it)
+        return true
+      }
+    }
     val selectedRow = state.selectedOccurrence?.let { rowReconciler?.row(it) }
     if (selectedRow != null) {
       focusKeyboardControl(selectedRow.component)
@@ -906,12 +1037,6 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
         forwardMouseEventsFromChildren()
       }
       header = fullHeaderButton
-      header.apply {
-        val fixedHeight = JBUI.scale(SECTION_HEADER_HEIGHT)
-        preferredSize = Dimension(0, fixedHeight)
-        minimumSize = Dimension(0, fixedHeight)
-        maximumSize = Dimension(Int.MAX_VALUE, fixedHeight)
-      }
       headerSlot.add(header)
 
       component = SectionPanel().apply {
@@ -1093,101 +1218,6 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
           )
           componentPopupMenu = manager.createActionPopupMenu("popup@browser.link.context.menu", actions).component
         }
-      }
-    }
-
-    private class SectionHeaderButton(
-      isFooter: Boolean = false,
-      onExpansionVisibilityChanged: ((Boolean) -> Unit)? = null,
-      private val onToggle: () -> Unit,
-    ) : SelectablePanel() {
-      private var restoringMouseFocus = false
-      private val toggleButton = object : JToggleButton() {
-        override fun getAccessibleContext(): AccessibleContext {
-          if (accessibleContext == null) {
-            accessibleContext = object : AccessibleJToggleButton() {
-              override fun getAccessibleRole(): AccessibleRole =
-                if (isEnabled) AccessibleRole.TOGGLE_BUTTON else AccessibleRole.PANEL
-
-              override fun getAccessibleStateSet(): AccessibleStateSet {
-                return super.getAccessibleStateSet().apply {
-                  if (isEnabled) add(if (isSelected) AccessibleState.EXPANDED else AccessibleState.COLLAPSED)
-                }
-              }
-            }
-          }
-          return accessibleContext
-        }
-      }
-
-      val focusComponent: JComponent = toggleButton
-      var hasKeyboardFocus: Boolean = false
-        private set
-
-      init {
-        toggleButton.layout = BorderLayout()
-        toggleButton.addActionListener { onToggle() }
-        configureSectionButton(this, toggleButton, isFooter, onExpansionVisibilityChanged, ::consumeMouseFocusRestore) {
-          hasKeyboardFocus = it
-        }
-      }
-
-      fun restoreFocus(focusOwner: Component, hadKeyboardFocus: Boolean) {
-        restoringMouseFocus = !hadKeyboardFocus
-        IdeFocusManager.getGlobalInstance().requestFocus(focusOwner, false)
-      }
-
-      private fun consumeMouseFocusRestore(): Boolean {
-        val restoring = restoringMouseFocus
-        restoringMouseFocus = false
-        return restoring
-      }
-
-      override fun doLayout() {
-        super.doLayout()
-        toggleButton.doLayout()
-      }
-
-      fun addContent(component: Component, constraints: String) {
-        toggleButton.add(component, constraints)
-      }
-
-      fun setPresentation(enabled: Boolean, selected: Boolean, accessibleName: @Nls String) {
-        toggleButton.isEnabled = enabled
-        toggleButton.isFocusable = enabled
-        toggleButton.isSelected = selected
-        toggleButton.accessibleContext.accessibleName = accessibleName
-      }
-
-      fun forwardMouseEventsFromChildren() {
-        toggleButton.components.forEach(::forwardMouseEvents)
-      }
-
-      private fun forwardMouseEvents(component: Component) {
-        component.addMouseListener(object : MouseAdapter() {
-          override fun mouseEntered(event: MouseEvent) {
-            toggleButton.model.isRollover = true
-          }
-
-          override fun mouseExited(event: MouseEvent) {
-            val point = SwingUtilities.convertPoint(component, event.point, toggleButton)
-            toggleButton.model.isRollover = toggleButton.contains(point)
-          }
-
-          override fun mousePressed(event: MouseEvent) = forward(event)
-
-          override fun mouseReleased(event: MouseEvent) = forward(event)
-
-          private fun forward(event: MouseEvent) {
-            toggleButton.dispatchEvent(SwingUtilities.convertMouseEvent(component, event, toggleButton))
-          }
-        })
-        component.addMouseMotionListener(object : MouseMotionAdapter() {
-          override fun mouseDragged(event: MouseEvent) {
-            toggleButton.dispatchEvent(SwingUtilities.convertMouseEvent(component, event, toggleButton))
-          }
-        })
-        if (component is Container) component.components.forEach(::forwardMouseEvents)
       }
     }
 
@@ -1527,6 +1557,107 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     }
   }
 
+  internal class SectionHeaderButton(
+    isFooter: Boolean = false,
+    onExpansionVisibilityChanged: ((Boolean) -> Unit)? = null,
+    private val onToggle: () -> Unit,
+  ) : SelectablePanel() {
+    private var restoringMouseFocus = false
+    private val toggleButton = object : JToggleButton() {
+      override fun getAccessibleContext(): AccessibleContext {
+        if (accessibleContext == null) {
+          accessibleContext = object : AccessibleJToggleButton() {
+            override fun getAccessibleRole(): AccessibleRole =
+              if (isEnabled) AccessibleRole.TOGGLE_BUTTON else AccessibleRole.PANEL
+
+            override fun getAccessibleStateSet(): AccessibleStateSet {
+              return super.getAccessibleStateSet().apply {
+                if (isEnabled) add(if (isSelected) AccessibleState.EXPANDED else AccessibleState.COLLAPSED)
+              }
+            }
+          }
+        }
+        return accessibleContext
+      }
+    }
+
+    val focusComponent: JComponent = toggleButton
+    var hasKeyboardFocus: Boolean = false
+      private set
+
+    init {
+      if (!isFooter) {
+        val fixedHeight = JBUI.scale(SECTION_HEADER_HEIGHT)
+        preferredSize = Dimension(0, fixedHeight)
+        minimumSize = Dimension(0, fixedHeight)
+        maximumSize = Dimension(Int.MAX_VALUE, fixedHeight)
+      }
+      toggleButton.layout = BorderLayout()
+      toggleButton.addActionListener { onToggle() }
+      configureSectionButton(this, toggleButton, isFooter, onExpansionVisibilityChanged, ::consumeMouseFocusRestore) {
+        hasKeyboardFocus = it
+      }
+    }
+
+    fun restoreFocus(focusOwner: Component, hadKeyboardFocus: Boolean) {
+      restoringMouseFocus = !hadKeyboardFocus
+      IdeFocusManager.getGlobalInstance().requestFocus(focusOwner, false)
+    }
+
+    private fun consumeMouseFocusRestore(): Boolean {
+      val restoring = restoringMouseFocus
+      restoringMouseFocus = false
+      return restoring
+    }
+
+    override fun doLayout() {
+      super.doLayout()
+      toggleButton.doLayout()
+    }
+
+    fun addContent(component: Component, constraints: String) {
+      toggleButton.add(component, constraints)
+    }
+
+    fun setPresentation(enabled: Boolean, selected: Boolean, accessibleName: @Nls String) {
+      toggleButton.isEnabled = enabled
+      toggleButton.isFocusable = enabled
+      toggleButton.isSelected = selected
+      toggleButton.accessibleContext.accessibleName = accessibleName
+    }
+
+    fun forwardMouseEventsFromChildren() {
+      toggleButton.components.forEach(::forwardMouseEvents)
+    }
+
+    private fun forwardMouseEvents(component: Component) {
+      component.addMouseListener(object : MouseAdapter() {
+        override fun mouseEntered(event: MouseEvent) {
+          toggleButton.model.isRollover = true
+        }
+
+        override fun mouseExited(event: MouseEvent) {
+          val point = SwingUtilities.convertPoint(component, event.point, toggleButton)
+          toggleButton.model.isRollover = toggleButton.contains(point)
+        }
+
+        override fun mousePressed(event: MouseEvent) = forward(event)
+
+        override fun mouseReleased(event: MouseEvent) = forward(event)
+
+        private fun forward(event: MouseEvent) {
+          toggleButton.dispatchEvent(SwingUtilities.convertMouseEvent(component, event, toggleButton))
+        }
+      })
+      component.addMouseMotionListener(object : MouseMotionAdapter() {
+        override fun mouseDragged(event: MouseEvent) {
+          toggleButton.dispatchEvent(SwingUtilities.convertMouseEvent(component, event, toggleButton))
+        }
+      })
+      if (component is Container) component.components.forEach(::forwardMouseEvents)
+    }
+  }
+
   private class CategoryHeaderView(
     private val onAction: (BundledPluginCategoryGroupState) -> Unit,
   ) {
@@ -1695,8 +1826,8 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     }
   }
 
-  private companion object {
-    fun configureSectionButton(
+  companion object {
+    private fun configureSectionButton(
       panel: SelectablePanel,
       button: AbstractButton,
       isFooter: Boolean,
@@ -1779,46 +1910,46 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
       updatePresentation()
     }
 
-    fun sectionHighlightColor() = ColorUtil.alphaBlending(ListPluginComponent.HOVER_COLOR, PluginManagerConfigurable.MAIN_BG_COLOR)
+    private fun sectionHighlightColor() = ColorUtil.alphaBlending(ListPluginComponent.HOVER_COLOR, PluginManagerConfigurable.MAIN_BG_COLOR)
 
-    fun addFocusableDescendants(component: Component, result: MutableList<Component>) {
+    private fun addFocusableDescendants(component: Component, result: MutableList<Component>) {
       if (!component.isVisible) return
       if (component.isFocusable && component.isEnabled) result.add(component)
       if (component is Container) component.components.forEach { addFocusableDescendants(it, result) }
     }
 
-    const val ACTIVATE_SECTION_BUTTON: String = "activate-section-button"
-    const val DETAILS_MIN_WIDTH: Int = 220
-    const val OPERATION_STATUS_MAX_WIDTH: Int = 260
-    const val CATEGORY_ACTIONS_PLACE: String = "UnifiedPluginsBundledCategory"
-    const val ERROR_INSET: Int = 10
-    const val ERROR_LEFT_INSET: Int = 16
-    const val ERROR_RETRY_GAP: Int = 8
-    const val PLUGIN_LIST_MIN_WIDTH: Int = 280
-    const val PLUGIN_LIST_DEFAULT_WIDTH: Int = 350
-    const val SPLIT_PROPORTION_KEY: String = "UnifiedPluginsPage.SplitProportion"
-    const val SPLIT_STORAGE_DEFAULT_PROPORTION: Float = 0f
-    const val REALIZATION_CHUNK_SIZE: Int = 100
-    const val RESULTS_ANNOUNCEMENT_DELAY_MS: Int = 250
-    const val REAL_ROW_ESTIMATED_HEIGHT: Int = 80
-    const val SEARCH_COMPONENT_WIDTH: Int = 340
-    const val SEARCH_HISTORY_PROPERTY: String = "UnifiedPluginsSearchHistory"
-    const val SECTION_GAP: Int = 8
-    const val SECTION_FOOTER_HEIGHT: Int = 24
-    const val ROW_GAP: Int = 4
-    const val SECTION_HEADER_BOTTOM_INSET: Int = 4
-    const val EXPANSION_CONTROL_GAP: Int = 2
-    const val SECTION_HEADER_HEIGHT: Int = 40
-    const val SECTION_HEADER_LEFT_INSET: Int = 16
-    const val SECTION_HEADER_RIGHT_INSET: Int = 12
-    const val SECTION_HEADER_HOVER_HORIZONTAL_INSET: Int = 8
-    const val SECTION_HEADER_HOVER_TOP_INSET: Int = 8
-    const val SECTION_HEADER_HOVER_BOTTOM_INSET: Int = 4
-    const val SECTION_HEADER_TEXT_GAP: Int = 6
-    const val PLUGIN_CARD_SELECTION_ARC: Int = 8
-    const val SECTION_HEADER_TOP_INSET: Int = 8
-    const val STATIC_ROW_HEIGHT: Int = 36
-    const val STICKY_HEADER_GRADIENT_HEIGHT: Int = 8
+    private const val ACTIVATE_SECTION_BUTTON: String = "activate-section-button"
+    private const val DETAILS_MIN_WIDTH: Int = 220
+    private const val OPERATION_STATUS_MAX_WIDTH: Int = 260
+    private const val CATEGORY_ACTIONS_PLACE: String = "UnifiedPluginsBundledCategory"
+    private const val ERROR_INSET: Int = 10
+    private const val ERROR_LEFT_INSET: Int = 16
+    private const val ERROR_RETRY_GAP: Int = 8
+    private const val PLUGIN_LIST_MIN_WIDTH: Int = 280
+    private const val PLUGIN_LIST_DEFAULT_WIDTH: Int = 350
+    private const val SPLIT_PROPORTION_KEY: String = "UnifiedPluginsPage.SplitProportion"
+    private const val SPLIT_STORAGE_DEFAULT_PROPORTION: Float = 0f
+    private const val REALIZATION_CHUNK_SIZE: Int = 100
+    private const val RESULTS_ANNOUNCEMENT_DELAY_MS: Int = 250
+    private const val REAL_ROW_ESTIMATED_HEIGHT: Int = 80
+    private const val SEARCH_COMPONENT_WIDTH: Int = 340
+    private const val SEARCH_HISTORY_PROPERTY: String = "UnifiedPluginsSearchHistory"
+    private const val SECTION_GAP: Int = 8
+    private const val SECTION_FOOTER_HEIGHT: Int = 24
+    internal const val ROW_GAP: Int = 4
+    private const val SECTION_HEADER_BOTTOM_INSET: Int = 4
+    internal const val EXPANSION_CONTROL_GAP: Int = 2
+    private const val SECTION_HEADER_HEIGHT: Int = 40
+    private const val SECTION_HEADER_LEFT_INSET: Int = 16
+    private const val SECTION_HEADER_RIGHT_INSET: Int = 12
+    private const val SECTION_HEADER_HOVER_HORIZONTAL_INSET: Int = 8
+    private const val SECTION_HEADER_HOVER_TOP_INSET: Int = 8
+    private const val SECTION_HEADER_HOVER_BOTTOM_INSET: Int = 4
+    internal const val SECTION_HEADER_TEXT_GAP: Int = 6
+    private const val PLUGIN_CARD_SELECTION_ARC: Int = 8
+    private const val SECTION_HEADER_TOP_INSET: Int = 8
+    private const val STATIC_ROW_HEIGHT: Int = 36
+    private const val STICKY_HEADER_GRADIENT_HEIGHT: Int = 8
 
   }
 
@@ -1842,6 +1973,7 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
   private data class ResultsAnnouncementSignature(
     val queryRevision: Long,
     val sections: List<SectionAnnouncementSignature>,
+    val bundleCount: Int,
   )
 
   private data class SectionAnnouncementSignature(
@@ -1881,5 +2013,8 @@ internal fun pluginResultsAnnouncement(state: UnifiedPluginsPageState): @Nls Str
   if (error != null) return error
 
   val resultCount = state.sections.sumOf { it.items.size }
+  if (state.bundles.isNotEmpty()) {
+    return IdeBundle.message("plugin.bundles.results.updated", resultCount, state.bundles.size)
+  }
   return IdeBundle.message("plugins.configurable.results.updated", resultCount)
 }

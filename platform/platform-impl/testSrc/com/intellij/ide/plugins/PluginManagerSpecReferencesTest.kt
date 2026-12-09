@@ -31,6 +31,7 @@ class PluginManagerSpecReferencesTest {
           "Descriptor",
           "Custom Repositories",
           "Installed Bundles",
+          "Browse Bundles",
           "First Install Preview",
           "Verification",
           "Open Questions",

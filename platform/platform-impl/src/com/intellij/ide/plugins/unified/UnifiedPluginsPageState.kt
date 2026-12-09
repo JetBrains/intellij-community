@@ -3,6 +3,9 @@ package com.intellij.ide.plugins.unified
 
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.MarketplaceTabSearchSortByOptions
+import com.intellij.ide.plugins.PluginBundleId
+import com.intellij.ide.plugins.UnifiedPluginBundleItem
+import com.intellij.ide.plugins.newui.PluginInstallationState
 import com.intellij.ide.plugins.newui.PluginUiModel
 import com.intellij.ide.plugins.newui.PluginRowInput
 import com.intellij.openapi.extensions.PluginId
@@ -187,7 +190,19 @@ internal data class UnifiedPluginsPageState(
   val sections: List<PluginSectionState>,
   val selectedOccurrences: List<PluginOccurrenceId>,
   val searchControls: UnifiedPluginsSearchControlsState = UnifiedPluginsSearchControlsState(),
+  val bundles: List<UnifiedPluginBundleItem> = emptyList(),
+  val selectedBundle: PluginBundleId? = null,
+  val bundleMembers: BundleMemberModels = BundleMemberModels(),
 ) {
   val selectedOccurrence: PluginOccurrenceId?
     get() = selectedOccurrences.lastOrNull()
+}
+
+internal data class BundleMemberModels(
+  val installed: Map<PluginId, PluginUiModel> = emptyMap(),
+  val available: Map<PluginId, PluginUiModel> = emptyMap(),
+  val installationStates: Map<PluginId, PluginInstallationState> = emptyMap(),
+  val rows: Map<PluginId, PluginItemState> = emptyMap(),
+) {
+  operator fun get(id: PluginId): PluginUiModel? = installed[id] ?: available[id]
 }

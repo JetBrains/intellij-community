@@ -24,6 +24,7 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
   onKeyboardNavigation: ((PluginOccurrenceId) -> Unit)? = null,
   onSelectAllRequested: ((PluginOccurrenceId) -> Unit)? = null,
   onKeyboardControlFocus: ((JComponent) -> Unit)? = null,
+  onRowActivated: ((PluginOccurrenceId) -> Unit)? = null,
 ) : PluginRowFactory {
   private val sectionContexts = HashMap<PluginSectionId, SectionContext>()
   private val eventHandler = UnifiedPluginRowEventHandler(
@@ -31,6 +32,7 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
     onKeyboardNavigation,
     onSelectAllRequested,
     onKeyboardControlFocus,
+    onRowActivated,
   )
 
   @RequiresEdt

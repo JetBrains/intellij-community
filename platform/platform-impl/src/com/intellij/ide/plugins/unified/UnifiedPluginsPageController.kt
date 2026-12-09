@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins.unified
 
+import com.intellij.ide.plugins.PluginBundleId
+import com.intellij.ide.plugins.UnifiedPluginBundleItem
 import com.intellij.openapi.extensions.PluginId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +35,9 @@ internal class UnifiedPluginsPageController(
   private val automaticallyCollapsedSections = HashSet<PluginSectionId>()
   private var searchControls = UnifiedPluginsSearchControlsState()
   private var selectedOccurrences: List<PluginOccurrenceId> = emptyList()
+  private var bundleItems: List<UnifiedPluginBundleItem> = emptyList()
+  private var bundleMembers = BundleMemberModels()
+  private var selectedBundle: PluginBundleId? = null
   private var initialSelectionPending = true
   private var pendingQuerySelectionRevision: Long? = null
   private val priorityBundledCategories = priorityBundledCategories.toSet()
@@ -100,6 +105,26 @@ internal class UnifiedPluginsPageController(
     updateSections(listOf(section))
   }
 
+  fun updateBundles(items: List<UnifiedPluginBundleItem>, members: BundleMemberModels) {
+    synchronized(lock) {
+      if (bundleItems == items && bundleMembers == members) return
+      bundleItems = items
+      bundleMembers = members
+      publish(establishSelection = false)
+    }
+  }
+
+  fun selectBundle(id: PluginBundleId?) {
+    synchronized(lock) {
+      if (id != null && mutableState.value.bundles.none { it.id == id }) return
+      selectedBundle = id
+      selectedOccurrences = emptyList()
+      initialSelectionPending = false
+      pendingQuerySelectionRevision = null
+      publish(establishSelection = false)
+    }
+  }
+
   fun removeSection(sectionId: PluginSectionId) {
     synchronized(lock) {
       if (sectionId in REQUIRED_SECTION_IDS || sections.remove(sectionId) == null) {
@@ -147,6 +172,7 @@ internal class UnifiedPluginsPageController(
     synchronized(lock) {
       val visibleSections = visibleSections()
       if (occurrenceIds.any { !containsOccurrence(visibleSections, it) }) return
+      selectedBundle = null
       selectedOccurrences = normalizeSelection(occurrenceIds)
       initialSelectionPending = false
       pendingQuerySelectionRevision = null
@@ -166,6 +192,7 @@ internal class UnifiedPluginsPageController(
       selectedOccurrences = normalizeSelection(visibleSections()
         .filter { pluginDetailsMode(it.id) == mode }
         .flatMap { section -> section.displayItems.map { section.occurrenceId(it.pluginId) } })
+      selectedBundle = null
       initialSelectionPending = false
       pendingQuerySelectionRevision = null
       publish(establishSelection = false)
@@ -190,6 +217,7 @@ internal class UnifiedPluginsPageController(
         }
       }
       selectedOccurrences = normalizeSelection(occurrenceIds)
+      selectedBundle = null
       initialSelectionPending = false
       pendingQuerySelectionRevision = null
       publish(establishSelection = false)
@@ -239,6 +267,8 @@ internal class UnifiedPluginsPageController(
   }
 
   private fun publish(establishSelection: Boolean, collapsedSectionId: PluginSectionId? = null) {
+    val bundles = visibleBundles()
+    selectedBundle = selectedBundle?.takeIf { id -> bundles.any { it.id == id } }
     val orderedSections = visibleSections()
     val installed = orderedSections.firstOrNull { it.id == PluginSectionId.Installed }
     val sessionInstallIds = installed?.sessionInstallGroups.orEmpty().flatMapTo(HashSet(), SessionPluginInstallGroup::pluginIds)
@@ -278,7 +308,7 @@ internal class UnifiedPluginsPageController(
         initialSelectionPending = true
       }
       selectedOccurrences = emptyList()
-      if (establishSelection && initialSelectionPending && projectedQueryRevision == query.revision) {
+      if (selectedBundle == null && establishSelection && initialSelectionPending && projectedQueryRevision == query.revision) {
         firstOccurrence(visibleSections)?.let { selectedOccurrences = listOf(it) }
         if (selectedOccurrences.isNotEmpty()) {
           initialSelectionPending = false
@@ -292,7 +322,23 @@ internal class UnifiedPluginsPageController(
       sections = visibleSections,
       selectedOccurrences = selectedOccurrences,
       searchControls = searchControls,
+      bundles = bundles,
+      selectedBundle = selectedBundle,
+      bundleMembers = bundleMembers,
     )
+  }
+
+  private fun visibleBundles(): List<UnifiedPluginBundleItem> {
+    if (bundleItems.isEmpty() || query.scope != PluginsQueryScope.Unified) return emptyList()
+    val text = query.normalizedQuery
+    if (text.isEmpty()) return bundleItems
+    if (text.startsWith('/')) return emptyList()
+    return bundleItems.filter { bundle ->
+      sequenceOf(bundle.name, bundle.vendor, bundle.id.value, bundle.replaces).filterNotNull().any { it.contains(text, ignoreCase = true) } ||
+      (bundle.included.asSequence() + bundle.recommended.asSequence()).any { id ->
+        id.idString.contains(text, ignoreCase = true) || bundleMembers[id]?.name?.contains(text, ignoreCase = true) == true
+      }
+    }
   }
 
   private fun updateInstalledExpansion(

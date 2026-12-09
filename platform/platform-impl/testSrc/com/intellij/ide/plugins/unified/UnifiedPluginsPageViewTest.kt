@@ -7,7 +7,9 @@ import com.intellij.ide.IdeBundle
 import com.intellij.ide.browsers.BrowserLauncher
 import com.intellij.ide.browsers.BrowserLauncherImpl
 import com.intellij.ide.browsers.WebBrowser
+import com.intellij.ide.plugins.PluginBundleDescriptorReader
 import com.intellij.ide.plugins.PluginManagerConfigurable
+import com.intellij.ide.plugins.UnifiedPluginBundleItem
 import com.intellij.ide.plugins.api.PluginDto
 import com.intellij.ide.plugins.newui.ListPluginComponent
 import com.intellij.ide.ui.LafManager
@@ -240,10 +242,15 @@ internal class UnifiedPluginsPageViewTest {
         status = PluginSectionStatus.Failed(PluginSectionError("Marketplace unavailable", retryable = true)),
       )
     )
+    val bundle = UnifiedPluginBundleItem(descriptor = PluginBundleDescriptorReader.read("""
+      {"id":"go","name":"Go","vendor":"Team","version":"1.0","description":""}
+    """.trimIndent().byteInputStream()))
 
     assertThat(pluginResultsAnnouncement(loading)).isEqualTo(IdeBundle.message("plugins.configurable.results.loading"))
     assertThat(pluginResultsAnnouncement(ready)).isEqualTo(IdeBundle.message("plugins.configurable.results.updated", 2))
     assertThat(pluginResultsAnnouncement(failed)).isEqualTo("Marketplace unavailable")
+    assertThat(pluginResultsAnnouncement(ready.copy(sections = emptyList(), bundles = listOf(bundle))))
+      .isEqualTo("Results updated. 0 plugins, 1 bundle.")
   }
 
   @Test

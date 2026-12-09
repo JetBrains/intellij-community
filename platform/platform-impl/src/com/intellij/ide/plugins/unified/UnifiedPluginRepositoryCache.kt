@@ -2,6 +2,8 @@
 package com.intellij.ide.plugins.unified
 
 import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.ide.plugins.PluginBundleRepositoryEntry
+import com.intellij.ide.plugins.loadLocalRepositoryContent
 import com.intellij.ide.plugins.newui.CustomPluginRepository
 import com.intellij.ide.plugins.newui.CustomPluginRepositoryLoadResult
 import com.intellij.ide.plugins.newui.PluginUiModel
@@ -23,7 +25,15 @@ internal interface UnifiedPluginRepositoryDataProvider {
   suspend fun loadCatalog(): UnifiedPluginRepositoryCatalogResult
 
   suspend fun loadRepository(repository: CustomPluginRepository): CustomPluginRepositoryLoadResult
+
+  suspend fun loadRepositoryContent(repository: CustomPluginRepository): UnifiedPluginRepositoryContent =
+    UnifiedPluginRepositoryContent(loadRepository(repository))
 }
+
+internal data class UnifiedPluginRepositoryContent(
+  val pluginResult: CustomPluginRepositoryLoadResult,
+  val bundles: List<PluginBundleRepositoryEntry> = emptyList(),
+)
 
 internal data class UnifiedPluginRepositoryCatalogResult(
   val repositories: List<CustomPluginRepository>,
@@ -37,6 +47,7 @@ internal data class UnifiedPluginRepositoryAggregate(
 
 internal class DefaultUnifiedPluginRepositoryDataProvider(
   private val pluginManager: UiPluginManager = UiPluginManager.getInstance(),
+  private val loadBundles: Boolean = false,
 ) : UnifiedPluginRepositoryDataProvider {
   override suspend fun loadCatalog(): UnifiedPluginRepositoryCatalogResult {
     return UnifiedPluginRepositoryCatalogResult(pluginManager.getCustomPluginRepositories())
@@ -44,6 +55,11 @@ internal class DefaultUnifiedPluginRepositoryDataProvider(
 
   override suspend fun loadRepository(repository: CustomPluginRepository): CustomPluginRepositoryLoadResult {
     return pluginManager.loadCustomPluginRepository(repository)
+  }
+
+  override suspend fun loadRepositoryContent(repository: CustomPluginRepository): UnifiedPluginRepositoryContent {
+    return if (loadBundles) loadLocalRepositoryContent(repository)
+    else super.loadRepositoryContent(repository)
   }
 }
 
@@ -60,7 +76,7 @@ internal class UnifiedPluginRepositoryCache(
   private val lock = Mutex()
   private var requestToken = 0L
   private var catalogRequest: CacheRequest<UnifiedPluginRepositoryCatalogResult>? = null
-  private val repositoryRequests = HashMap<String, CacheRequest<CustomPluginRepositoryLoadResult>>()
+  private val repositoryRequests = HashMap<String, CacheRequest<UnifiedPluginRepositoryContent>>()
 
   suspend fun loadCatalog(refresh: Boolean = false): UnifiedPluginRepositoryCatalogResult {
     val request = lock.withLock {
@@ -87,7 +103,12 @@ internal class UnifiedPluginRepositoryCache(
   suspend fun loadRepository(
     repository: CustomPluginRepository,
     refresh: Boolean = false,
-  ): CustomPluginRepositoryLoadResult {
+  ): CustomPluginRepositoryLoadResult = loadRepositoryContent(repository, refresh).pluginResult
+
+  suspend fun loadRepositoryContent(
+    repository: CustomPluginRepository,
+    refresh: Boolean = false,
+  ): UnifiedPluginRepositoryContent {
     val request = lock.withLock {
       val current = repositoryRequests[repository.id]
       if (!refresh && current != null) return@withLock current
@@ -97,7 +118,9 @@ internal class UnifiedPluginRepositoryCache(
         scope.async(start = CoroutineStart.LAZY) {
           val result = loadRepositorySafely(repository)
           lock.withLock {
-            if (repositoryRequests[repository.id]?.token == token && result.error != null && result.plugins.isEmpty() && current != null) {
+            val plugins = result.pluginResult
+            if (repositoryRequests[repository.id]?.token == token && plugins.error != null &&
+                plugins.plugins.isEmpty() && result.bundles.isEmpty() && current != null) {
               repositoryRequests[repository.id] = current
             }
           }
@@ -140,16 +163,18 @@ internal class UnifiedPluginRepositoryCache(
     }
   }
 
-  private suspend fun loadRepositorySafely(repository: CustomPluginRepository): CustomPluginRepositoryLoadResult {
+  private suspend fun loadRepositorySafely(repository: CustomPluginRepository): UnifiedPluginRepositoryContent {
     return try {
-      dataProvider.loadRepository(repository)
+      dataProvider.loadRepositoryContent(repository)
     }
     catch (t: Throwable) {
       rethrowControlFlowException(t)
-      CustomPluginRepositoryLoadResult(
-        emptyList(),
-        t.message ?: t.javaClass.simpleName,
-        (t as? HttpRequests.HttpStatusException)?.statusCode,
+      UnifiedPluginRepositoryContent(
+        CustomPluginRepositoryLoadResult(
+          emptyList(),
+          t.message ?: t.javaClass.simpleName,
+          (t as? HttpRequests.HttpStatusException)?.statusCode,
+        ),
       )
     }
   }

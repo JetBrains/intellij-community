@@ -3,6 +3,7 @@ package com.intellij.ide.plugins.unified
 
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.IdeBundle
+import com.intellij.ide.plugins.PluginBundleRepositoryEntry
 import com.intellij.ide.plugins.newui.CustomPluginRepository
 import com.intellij.ide.plugins.newui.PluginInstallationState
 import com.intellij.ide.plugins.newui.PluginUiModel
@@ -37,6 +38,7 @@ internal data class UnifiedPluginRepositorySourceState(
   val repositoryContentRevision: Long = 0,
   val catalogLoading: Boolean = false,
   val facetsLoading: Boolean = false,
+  val bundles: List<PluginBundleRepositoryEntry> = emptyList(),
 )
 
 /**
@@ -258,7 +260,8 @@ internal class UnifiedPluginRepositorySourceCoordinator(
     publish()
     requestJobs[repositoryId] = scope.launch {
       try {
-        val result = repositoryCache.loadRepository(repository, refresh)
+        val content = repositoryCache.loadRepositoryContent(repository, refresh)
+        val result = content.pluginResult
         if (result.error != null && result.plugins.isEmpty()) {
           commands.trySend(Command.RepositoryFailed(requestCatalogToken, repositoryId, token, result.error, result.httpStatusCode, null))
           return@launch
@@ -276,6 +279,7 @@ internal class UnifiedPluginRepositorySourceCoordinator(
             snapshot,
             updatesAtRequest,
             sharedFactsAtRequest,
+            content.bundles,
           )
         )
       }
@@ -298,6 +302,7 @@ internal class UnifiedPluginRepositorySourceCoordinator(
     val revision = ++contentRevision
     val fetchError = entry.fetchError
     val fetchHttpStatusCode = entry.fetchHttpStatusCode
+    val bundles = entry.bundles
     entry.requestToken = token
     entry.requestKind = RequestKind.Enrichment
     entry.status = PluginSectionStatus.Loading(showingStaleContent = entry.snapshot != null)
@@ -316,6 +321,7 @@ internal class UnifiedPluginRepositorySourceCoordinator(
             snapshot,
             updatesAtRequest,
             sharedFactsAtRequest,
+            bundles,
           )
         )
       }
@@ -331,6 +337,7 @@ internal class UnifiedPluginRepositorySourceCoordinator(
     requestJobs.remove(command.repositoryId)
     entry.requestKind = null
     entry.fetchedModels = command.models
+    entry.bundles = command.bundles
     entry.fetchError = command.error
     entry.fetchHttpStatusCode = command.httpStatusCode
     entry.snapshot = command.snapshot
@@ -484,6 +491,7 @@ internal class UnifiedPluginRepositorySourceCoordinator(
       repositoryContentRevision = repositoryContentRevision,
       catalogLoading = catalogLoading,
       facetsLoading = catalogLoading || entries.values.any { it.status is PluginSectionStatus.Loading },
+      bundles = entries.values.flatMap(RepositoryEntry::bundles),
     )
   }
 
@@ -496,6 +504,7 @@ internal class UnifiedPluginRepositorySourceCoordinator(
     var status: PluginSectionStatus = PluginSectionStatus.Loading(showingStaleContent = false),
     var requestToken: Long = 0,
     var requestKind: RequestKind? = null,
+    var bundles: List<PluginBundleRepositoryEntry> = emptyList(),
   )
 
   private data class RepositoryAggregates(
@@ -531,6 +540,7 @@ internal class UnifiedPluginRepositorySourceCoordinator(
       val snapshot: UnifiedPluginMarketplaceSnapshot,
       val updateRevision: Long,
       val sharedFactsRevision: Long,
+      val bundles: List<PluginBundleRepositoryEntry>,
     ) : Command
 
     data class RepositoryFailed(
