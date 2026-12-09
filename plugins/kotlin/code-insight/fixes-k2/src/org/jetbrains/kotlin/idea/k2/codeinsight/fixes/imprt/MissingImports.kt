@@ -59,6 +59,20 @@ fun addMissingImports(file: KtFile, takeBestCandidate: Boolean, optimize: Boolea
     return MissingImportsResult(foundNames.values.toList(), command, remainingNames)
 }
 
+/**
+ * Tells whether [file] has a name that an import could fix, with no search for the candidates:
+ * an unresolved reference or a missing operator function.
+ */
+@ApiStatus.Internal
+@RequiresReadLock
+fun hasMissingNames(file: KtFile): Boolean = analyze(file) {
+    file.diagnostics().withCheckers(KaDiagnosticCheckerKind.COMMON).any { diagnostic ->
+        diagnostic.severity == KaSeverity.ERROR && canTakeImport(diagnostic.psi) &&
+        (diagnostic is KaFirDiagnostic.UnresolvedReference || diagnostic is KaFirDiagnostic.UnresolvedReferenceWrongReceiver ||
+         findMissingOperatorName(diagnostic) != null)
+    }
+}
+
 private fun importAll(file: KtFile, takeBestCandidate: Boolean, foundNames: MutableMap<String, MissingName>) {
     // A pass that adds no import ends the loop, so a name that no import can fix stops it too.
     do {

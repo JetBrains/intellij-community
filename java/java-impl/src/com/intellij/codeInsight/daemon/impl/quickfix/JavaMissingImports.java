@@ -83,6 +83,12 @@ public final class JavaMissingImports {
     return new Result(new ArrayList<>(foundNames.values()), command, remainingNames);
   }
 
+  /** Tells whether {@code file} has a name that an import could fix, with no search for the candidates. */
+  @RequiresReadLock
+  public static boolean hasUnresolvedNames(@NotNull PsiJavaFile file) {
+    return collectUnresolvedReferences(file).iterator().hasNext();
+  }
+
   private static @NotNull Set<String> collectImports(@NotNull PsiJavaFile javaFile) {
     PsiImportList importList = javaFile.getImportList();
     if (importList == null) return Set.of();
