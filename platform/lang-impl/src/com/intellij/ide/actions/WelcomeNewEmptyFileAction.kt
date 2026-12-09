@@ -516,13 +516,13 @@ private fun closeAllEditors(fileEditorManager: FileEditorManager, file: VirtualF
 }
 
 /**
- * The count of the editor tabs of [file] in [project], over each editor area, also of a detached window.
+ * The count of the editor tabs of this file in [project], over each editor area, also of a detached window.
  * An editor manager with no windows has one tab for an open file.
  */
 @ApiStatus.Internal
-fun welcomeFileTabCount(project: Project, file: VirtualFile): Int {
+fun VirtualFile.editorTabCount(project: Project): Int {
   val manager = FileEditorManager.getInstance(project)
-  return if (manager is FileEditorManagerImpl) manager.getAllComposites(file).size else if (manager.isFileOpen(file)) 1 else 0
+  return if (manager is FileEditorManagerImpl) manager.getAllComposites(this).size else if (manager.isFileOpen(this)) 1 else 0
 }
 
 /**

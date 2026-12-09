@@ -2,7 +2,7 @@
 package com.intellij.platform.ide.nonModalWelcomeScreen.frontend.welcomeFiles
 
 import com.intellij.ide.actions.askSaveWelcomeFile
-import com.intellij.ide.actions.welcomeFileTabCount
+import com.intellij.ide.actions.editorTabCount
 import com.intellij.ide.welcomeScreen.WelcomeUtils
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.tabActions.ALWAYS_SHOW_MODIFIED_MARKER
@@ -38,7 +38,7 @@ internal class WelcomeFilePreCloseCheck : VirtualFilePreCloseCheck {
       }
       val project = findWelcomeProject(file) ?: continue
       // A request that leaves a tab of the file open asks nothing. A request with no count closes one tab.
-      if (welcomeFileTabCount(project, file) > (closingTabCounts[file] ?: 1)) {
+      if (file.editorTabCount(project) > (closingTabCounts[file] ?: 1)) {
         continue
       }
       if (cancelled || FrontendWelcomeFilesService.getInstance(project).isSaving(file)) {
