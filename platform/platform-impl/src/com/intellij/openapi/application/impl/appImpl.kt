@@ -6,9 +6,11 @@ import com.intellij.concurrency.currentThreadContext
 import com.intellij.concurrency.installThreadContext
 import com.intellij.ide.IdeEventQueue
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ThreadingSupport.RunnableWithTransferredWriteAction
 import com.intellij.openapi.application.TransactionGuard
 import com.intellij.openapi.application.TransactionGuardImpl
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.readLockCompensationTimeout
 import com.intellij.openapi.application.useBackgroundWriteAction
 import com.intellij.openapi.progress.ProcessCanceledException
@@ -280,13 +282,16 @@ object InternalThreading {
     assert(EDT.isCurrentThreadEdt()) { "Transferring of write action to BG thread is permitted only on EDT" }
     val exceptionRef = Ref.create<Throwable?>()
     val currentVersion = InternalPsiVersioning.getCurrentPsiVersion()
+    val modalityState = ModalityState.defaultModalityState()
     val capturedRunnable = AppScheduledExecutorService.captureContextCancellationForRunnableThatDoesNotOutliveContextScope {
       try {
         // we can appear here if someone tries to acquire a read action in a forced slow-op section
         // the users have no control over computations that run inside transferred write action, hence we reset the slow-op section
         SlowOperations.startSection(SlowOperations.RESET).use {
           InternalPsiVersioning.unsafeInstallThreadLocalVersion(currentVersion).use {
-            runnable.run()
+            installThreadContext(currentThreadContext() + modalityState.asContextElement(), replace = true) {
+              runnable.run()
+            }
           }
         }
       }
