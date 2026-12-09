@@ -11,8 +11,11 @@ import git4idea.branch.GitBranchesCollection;
 import git4idea.config.GitVcsApplicationSettings;
 import git4idea.repo.GitRepository;
 import git4idea.test.GitExecutor;
+import com.intellij.testFramework.junit5.TestApplication;
 import git4idea.test.GitTestUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,26 +23,20 @@ import java.io.IOException;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static git4idea.test.GitExecutor.cd;
 import static git4idea.test.GitExecutor.git;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestApplication
 public class GitTaskBranchesTest extends TaskBranchesTest {
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     GitVcsApplicationSettings.getInstance().setPathToGit(GitExecutor.gitExecutable());
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      GitVcsApplicationSettings.getInstance().setPathToGit(null);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    GitVcsApplicationSettings.getInstance().setPathToGit(null);
   }
 
   @NotNull

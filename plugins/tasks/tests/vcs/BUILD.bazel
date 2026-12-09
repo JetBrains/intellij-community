@@ -84,6 +84,7 @@ jvm_library(
         "//plugins/git4idea/testFramework",
         "//plugins/hg4idea:vcs-hg-tests_test_lib",
         "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
         "//plugins/tasks/tests/base/testFramework",
     ],

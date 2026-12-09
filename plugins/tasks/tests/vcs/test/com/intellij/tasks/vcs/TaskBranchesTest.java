@@ -2,7 +2,10 @@
 package com.intellij.tasks.vcs;
 
 import com.intellij.dvcs.repo.Repository;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vcs.VcsTaskHandler;
@@ -13,44 +16,49 @@ import com.intellij.tasks.TaskManager;
 import com.intellij.tasks.actions.OpenTaskDialog;
 import com.intellij.tasks.impl.LocalTaskImpl;
 import com.intellij.tasks.impl.TaskManagerImpl;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.RunAll;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * @author Dmitry Avdeev
  */
-public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
+public abstract class TaskBranchesTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
   private TaskManagerImpl myTaskManager;
 
-  @Override
-  protected boolean runInDispatchThread() {
-    return false;
+  @AfterEach
+  void tearDownTaskBranches() {
+    RunAll.runAll(
+      () -> ChangeListManagerImpl.getInstanceImpl(getProject()).forceStopInTestMode(),
+      () -> ChangeListManagerImpl.getInstanceImpl(getProject()).waitEverythingDoneInTestMode(),
+      () -> myTaskManager = null
+    );
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    new RunAll(
-      () -> ChangeListManagerImpl.getInstanceImpl(myProject).forceStopInTestMode(),
-      () -> ChangeListManagerImpl.getInstanceImpl(myProject).waitEverythingDoneInTestMode(),
-      () -> myTaskManager = null,
-      () -> ApplicationManager.getApplication().invokeAndWait(() -> {
-        try {
-          super.tearDown();
-        }
-        catch (Exception e) {
-          throw new RuntimeException(e);
-        }
-      })
-    ).run();
+  protected final Project getProject() {
+    return projectFixture.get();
   }
 
+  @Test
   public void testVcsTaskHandler() {
 
     List<Repository> repositories = initRepositories("community", "idea");
@@ -91,6 +99,7 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
     assertEquals(2, getNumberOfBranches(repository));
   }
 
+  @Test
   public void testTaskManager() {
     List<Repository> repositories = initRepositories("community", "idea");
     LocalTask defaultTask = myTaskManager.getActiveTask();
@@ -127,6 +136,7 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
     ApplicationManager.getApplication().invokeAndWait(() -> myTaskManager.activateTask(foo2, false));
   }
 
+  @Test
   public void testCommit() {
     Repository repository = initRepository("foo");
     LocalTask defaultTask = myTaskManager.getActiveTask();
@@ -140,13 +150,14 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
     assertEquals(1, getNumberOfBranches(repository));
   }
 
-  public void testOpenTaskDialog() {
+  @Test
+  public void testOpenTaskDialog(@TestDisposable Disposable disposable) {
     initRepository("foo");
     String defaultBranchName = getDefaultBranchName();
     LocalTaskImpl task = myTaskManager.createLocalTask("foo");
     ApplicationManager.getApplication().invokeAndWait(() -> {
       OpenTaskDialog dialog = new OpenTaskDialog(getProject(), task);
-      Disposer.register(getTestRootDisposable(), dialog.getDisposable());
+      Disposer.register(disposable, dialog.getDisposable());
       try {
         dialog.createTask();
         assertEquals("foo", myTaskManager.getActiveTask().getSummary());
@@ -164,6 +175,7 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testBranchBloating() {
     Repository repository = initRepository("foo");
     LocalTask defaultTask = myTaskManager.getActiveTask();
@@ -184,6 +196,7 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
     assertEquals(1, defaultTask.getBranches().size());
   }
 
+  @Test
   public void testCleanupRemovedBranch() {
     Repository repository = initRepository("foo");
     LocalTask defaultTask = myTaskManager.getActiveTask();
@@ -209,6 +222,7 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
     assertEquals(2, getNumberOfBranches(repository));
   }
 
+  @Test
   public void testSuggestBranchName() {
     initRepositories("community", "idea");
     VcsTaskHandler[] handlers = VcsTaskHandler.getAllHandlers(getProject());
@@ -234,7 +248,7 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
 
     handler.closeTask(task, defaultTask);
     VcsTaskHandler.TaskInfo[] existingTasks = handler.getAllExistingTasks();
-    assertEquals(Arrays.asList(existingTasks).toString(), 1, existingTasks.length);
+    assertEquals(1, existingTasks.length, Arrays.asList(existingTasks).toString());
     assertEquals(1, handler.getCurrentTasks().length);
   }
 
@@ -246,9 +260,8 @@ public abstract class TaskBranchesTest extends HeavyPlatformTestCase {
     return result;
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUpTaskBranches() {
     myTaskManager = (TaskManagerImpl)TaskManager.getManager(getProject());
   }
 

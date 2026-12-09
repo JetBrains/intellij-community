@@ -2,7 +2,9 @@
 package com.intellij.tasks.vcs;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.NlsSafe;
@@ -44,10 +46,13 @@ import com.intellij.tasks.impl.LocalTaskImpl;
 import com.intellij.tasks.impl.TaskChangelistSupport;
 import com.intellij.tasks.impl.TaskCheckinHandlerFactory;
 import com.intellij.tasks.impl.TaskManagerImpl;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.RunAll;
 import com.intellij.testFramework.VfsTestUtil;
-import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.EDT;
 import com.intellij.vcs.commit.ChangeListCommitState;
@@ -60,6 +65,9 @@ import org.easymock.EasyMock;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.JPanel;
@@ -69,9 +77,22 @@ import java.util.Date;
 import java.util.List;
 import java.util.Set;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
 import static java.util.Collections.singletonList;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class TaskVcsTest extends CodeInsightFixtureTestCase {
+@TestApplication
+public class TaskVcsTest {
+  private static final Logger LOG = Logger.getInstance(TaskVcsTest.class);
+
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
   private TestRepository myRepository;
   private MockAbstractVcs myVcs;
   private MyMockChangeProvider myChangeProvider;
@@ -80,6 +101,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
   private TaskManagerImpl myTaskManager;
   private static final String TEST_FILE = "Test.txt";
 
+  @Test
   public void testInitialState() {
     assertEquals(1, myTaskManager.getLocalTasks().size());
     final LocalTask defaultTask = myTaskManager.getLocalTasks().get(0);
@@ -94,6 +116,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals(defaultTask.getChangeLists().get(0), new ChangeListInfo(myChangeListManager.getChangeLists().get(0)));
   }
 
+  @Test
   public void testSwitchingTasks() {
     final LocalTask defaultTask = myTaskManager.getLocalTasks().get(0);
 
@@ -153,6 +176,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals("TEST-001 Summary", anotherChangeList.getName());
   }
 
+  @Test
   public void testAddChangeListViaCreateChangeListAction() {
     Task task = myRepository.findTask("TEST-001");
     assertNotNull(task);
@@ -192,6 +216,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals("TEST-001 Summary", anotherChangeList.getName());
   }
 
+  @Test
   public void testRemoveChangelistViaVcsAction() {
     Task task = myRepository.findTask("TEST-001");
     assertNotNull(task);
@@ -221,6 +246,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals(LocalChangeList.getDefaultName(), defaultChangeList.getName());
   }
 
+  @Test
   public void testAddChangeListViaVcsAction() {
     Task task = myRepository.findTask("TEST-001");
     assertNotNull(task);
@@ -243,7 +269,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
 
     LocalChangeList defaultChangeListActive = myChangeListManager.findChangeList(LocalChangeList.getDefaultName());
     assertNotNull(defaultChangeListActive);
-    assertTrue(myChangeListManager.getDefaultListName(), defaultChangeListActive.isDefault());
+    assertTrue(defaultChangeListActive.isDefault(), myChangeListManager.getDefaultListName());
 
     LocalChangeList defaultChangeListInactive = myChangeListManager.findChangeList("Default (1)");
     assertNotNull(defaultChangeListInactive);
@@ -260,6 +286,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals("TEST-001 Summary", anotherChangeList.getName());
   }
 
+  @Test
   public void testTrackContext() {
     myTaskManager.getState().trackContextForNewChangelist = true;
 
@@ -275,6 +302,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     myTaskManager.getState().trackContextForNewChangelist = false;
   }
 
+  @Test
   public void testCreateComment() {
     myRepository.setShouldFormatCommitMessage(true);
     myRepository.setCommitMessageFormat("{id} {summary} {number} {project}");
@@ -290,6 +318,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals("TEST-001 Summary 001 TEST", lists.get(0).comment);
   }
 
+  @Test
   public void testSaveContextOnCommitForExistingTask() {
     myTaskManager.getState().saveContextOnCommit = true;
 
@@ -303,7 +332,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
 
     assertEquals(2, myTaskManager.getLocalTasks().size());
     List<LocalChangeList> copy = myChangeListManager.getChangeLists();
-    assertEquals(copy.toString(), 2, copy.size());
+    assertEquals(2, copy.size(), copy.toString());
     LocalTask localTask = myTaskManager.getActiveTask();
     List<ChangeListInfo> changelists = localTask.getChangeLists();
     ChangeListInfo info = changelists.get(0);
@@ -319,6 +348,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals(localTask, myTaskManager.getAssociatedTask(changeList)); // association should survive
   }
 
+  @Test
   public void testSaveContextOnCommit() {
     myTaskManager.getState().saveContextOnCommit = true;
 
@@ -339,6 +369,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertTrue(ContainerUtil.exists(myTaskManager.getLocalTasks(), task -> task.getSummary().equals("New Changelist")));
   }
 
+  @Test
   public void testDoNotOverrideRealTasksOnCommit() {
     myTaskManager.getState().saveContextOnCommit = true;
     myTaskManager.getState().taskHistoryLength = 2;
@@ -367,15 +398,15 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
       SingleChangeListCommitter.create(getProject(), commitState, new CommitContext(), "Commit");
 
     committer.addResultHandler(new CheckinHandlersNotifier(committer, singletonList(checkinHandler)));
-    committer.runCommit("Commit", true);
+    EdtTestUtil.runInEdtAndWait(() -> committer.runCommit("Commit", true));
 
     ChangeListManagerImpl.getInstanceImpl(getProject()).waitEverythingDoneInTestMode();
-    EDT.dispatchAllInvocationEvents(); // wait com.intellij.vcs.commit.Committer.finishCommit
+    EdtTestUtil.runInEdtAndWait(() -> EDT.dispatchAllInvocationEvents()); // wait com.intellij.vcs.commit.Committer.finishCommit
   }
 
   private LocalChangeList addChangeList(String title) {
     final LocalChangeList list = myChangeListManager.addChangeList(title, "");
-    new TaskChangelistSupport(getProject()).addControls(new JPanel(), null).consume(list);
+    EdtTestUtil.runInEdtAndWait(() -> new TaskChangelistSupport(getProject()).addControls(new JPanel(), null).consume(list));
     return list;
   }
 
@@ -386,7 +417,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
 
   @NotNull
   private List<Change> addChanges(@NotNull LocalChangeList list) {
-    VirtualFile file = myFixture.getTempDirFixture().createFile(TEST_FILE);
+    VirtualFile file = codeInsightFixture.get().getTempDirFixture().createFile(TEST_FILE);
     FilePath path = VcsUtil.getFilePath(file);
     Change change = new Change(null,
                                new CurrentContentRevision(path));
@@ -405,6 +436,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     return changes;
   }
 
+  @Test
   public void testProjectWithDash() {
     LocalTaskImpl task = new LocalTaskImpl("foo-bar-001", "summary") {
       @Override
@@ -423,6 +455,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals("foo-bar-001 summary", name);
   }
 
+  @Test
   public void testIds() {
     LocalTaskImpl task = new LocalTaskImpl("", "");
     assertEquals("", task.getNumber());
@@ -441,17 +474,18 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertNull(task.getProject());
   }
 
+  @Test
   public void testRestoreChangelist() {
     final LocalTaskImpl task = new LocalTaskImpl("foo", "bar");
     runOpenTaskDialog(task);
 
     myChangeListManager.ensureUpToDate();
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // event from TaskManagerImpl.myChangeListListener
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()); // event from TaskManagerImpl.myChangeListListener
 
     runOpenTaskDialog(new LocalTaskImpl("next", ""));
 
     myChangeListManager.ensureUpToDate();
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // event from TaskManagerImpl.myChangeListListener
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()); // event from TaskManagerImpl.myChangeListListener
 
     final String changelistName = myTaskManager.getChangelistName(task);
     myChangeListManager.removeChangeList(changelistName);
@@ -462,6 +496,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertNotNull(myChangeListManager.findChangeList(changelistName));
   }
 
+  @Test
   public void testSuggestBranchName() {
     Task task = myRepository.findTask("TEST-001");
     assertNotNull(task);
@@ -482,6 +517,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals("1-contains-Illegal$Symbols", myTaskManager.suggestBranchName(withIllegalSymbolsInIssue));
   }
 
+  @Test
   public void testShelveChanges() {
     LocalTask activeTask = myTaskManager.getActiveTask();
     addChanges(myChangeListManager.getDefaultChangeList());
@@ -490,22 +526,23 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     LocalTaskImpl task = new LocalTaskImpl("id", "summary");
     runOpenTaskDialog(task);
 
-    assertEquals(dumpChangeListManager(), activeTask.getSummary(), activeTask.getShelfName());
+    assertEquals(activeTask.getSummary(), activeTask.getShelfName(), dumpChangeListManager());
 
     List<ShelvedChangeList> lists = ShelveChangesManager.getInstance(getProject()).getShelvedChangeLists();
     assertTrue(lists.stream().anyMatch(list -> list.getDescription().equals(activeTask.getShelfName())));
 
-    assertEmpty(myChangeListManager.getDefaultChangeList().getChanges());
+    assertThat(myChangeListManager.getDefaultChangeList().getChanges()).isEmpty();
     //avoid overwrite file conflict
-    VirtualFile virtualFile = myFixture.getTempDirFixture().getFile(TEST_FILE);
+    VirtualFile virtualFile = codeInsightFixture.get().getTempDirFixture().getFile(TEST_FILE);
     if (virtualFile.exists()) {
       VfsTestUtil.deleteFile(virtualFile);
     }
     myTaskManager.activateTask(activeTask, true);
     Collection<Change> changes = myChangeListManager.getDefaultChangeList().getChanges();
-    assertNotEmpty(changes);
+    assertThat(changes).isNotEmpty();
   }
 
+  @Test
   public void testAssociatedChangelist() {
     LocalChangeList changeList = myChangeListManager.getDefaultChangeList();
     assertNotNull(changeList);
@@ -523,6 +560,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     assertEquals("007 Bond", myChangeListManager.getDefaultChangeList().getComment());
   }
 
+  @Test
   public void testOpenTask() {
     LocalTaskImpl task = new LocalTaskImpl("id", "summary");
     runOpenTaskDialog(task);
@@ -531,25 +569,26 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
   }
 
   private void runOpenTaskDialog(Task task) {
-    OpenTaskDialog dialog = new OpenTaskDialog(getProject(), task);
-    try {
-      dialog.createTask();
-    }
-    finally {
-      dialog.close(DialogWrapper.OK_EXIT_CODE);
-    }
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      OpenTaskDialog dialog = new OpenTaskDialog(getProject(), task);
+      try {
+        dialog.createTask();
+      }
+      finally {
+        dialog.close(DialogWrapper.OK_EXIT_CODE);
+      }
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    });
   }
 
+  @Test
   public void testChangelistNameWithoutId() {
     LocalTaskImpl task = new LocalTaskImpl("", "foo");
     assertEquals("foo", myTaskManager.getChangelistName(task));
   }
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-
+  @BeforeEach
+  void setUp() {
     myVcs = new MockAbstractVcs(getProject());
     myChangeProvider = new MyMockChangeProvider();
     myVcs.setChangeProvider(myChangeProvider);
@@ -560,7 +599,7 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     vcsManager.registerVcs(myVcs);
     vcsManager.waitForInitialized();
 
-    String tempDirPath = myFixture.getTempDirFixture().getTempDirPath();
+    String tempDirPath = codeInsightFixture.get().getTempDirFixture().getTempDirPath();
     vcsManager.setDirectoryMappings(singletonList(new VcsDirectoryMapping(tempDirPath, myVcs.getName())));
     assertTrue(vcsManager.hasActiveVcss());
 
@@ -571,8 +610,8 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
     PlatformTestUtil.saveProject(getProject());
   }
 
-  @Override
-  protected void tearDown() {
+  @AfterEach
+  void tearDown() {
     new RunAll(
       () -> AsyncVfsEventsPostProcessorImpl.waitEventsProcessed(),
       () -> {
@@ -584,9 +623,12 @@ public class TaskVcsTest extends CodeInsightFixtureTestCase {
         myTaskManager = null;
         myVcs = null;
         myChangeListManager = null;
-      },
-      () -> super.tearDown()
+      }
     ).run();
+  }
+
+  private Project getProject() {
+    return projectFixture.get();
   }
 
   @NotNull
