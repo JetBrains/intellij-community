@@ -146,10 +146,12 @@ internal class RemoveExplicitLambdaParameterTypesProcessing : FileBasedPostProce
         val factory = KtPsiFactory(lambda.project, markGenerated = false)
         val replacement = factory.createExpression(lambda.text) as? KtLambdaExpression ?: return null
         replacement.removeExplicitParameterTypes()
-        val range = lambda.textRange.shiftLeft(owner.textRange.startOffset)
+        val expression = call.getQualifiedExpressionForSelectorOrThis()
+        val statement = expression.parent as? KtProperty ?: expression.parent as? KtReturnExpression ?: expression
+        val range = lambda.textRange.shiftLeft(statement.textRange.startOffset)
         val fragment = factory.createBlockCodeFragment(
-            owner.text.replaceRange(range.startOffset, range.endOffset, replacement.text),
-            owner
+            statement.text.replaceRange(range.startOffset, range.endOffset, replacement.text),
+            statement
         )
         return PsiTreeUtil.findElementOfClassAtRange(
             fragment, range.startOffset, range.startOffset + replacement.textLength, KtLambdaExpression::class.java
