@@ -93,4 +93,19 @@ class C {
   void m6() {
     try (GenRT gen = null) { }
   }
+
+  void x(String url) throws E3 {
+    try {
+      try (MyResource r = new MyResource()) {
+      }
+    } catch (Exception ex) {
+      <error descr="Unhandled exception: C.E1">throw ex;</error>
+    }
+    try {
+      try (MyResource r = new MyResource()) {
+      } catch (E1 e) {}
+    } catch (Exception ex) {
+      throw ex;
+    }
+  }
 }
