@@ -1,11 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins.newui
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.plugins.ListPluginModel
 import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.ide.plugins.InstallFromDiskAction
+import com.intellij.ide.plugins.InstalledPluginsState
 import com.intellij.ide.plugins.PluginInstallCallbackData
 import com.intellij.ide.plugins.PluginManagerCoroutineScopeHolder
+import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.ide.plugins.marketplace.ApplyPluginsStateResult
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -31,9 +35,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Component
@@ -235,6 +242,66 @@ class LegacyPluginUiHost @RequiresEdt constructor(
   }
 
   @RequiresEdt
+  internal fun startBundlePluginInstalls(
+    plugins: List<PluginUiModel>,
+    parentComponent: JComponent,
+    restartStaging: MutableSet<PluginId>,
+    finished: suspend (PluginManagerSession?) -> Unit,
+  ) {
+    lifecycle.checkActive()
+    val uiHandle = operationUiBridge.createHandle(parentComponent)
+    val operationUi = uiHandle.captureContext(parentComponent)
+    val customizer = PluginManagerCustomizer.getInstance()
+    val job = operationLauncher.launch(Dispatchers.IO) {
+      var session: PluginManagerSession? = null
+      try {
+        model.waitForSessionInitialization()
+        session = PluginManagerSessionService.getInstance().getSession(sessionId) ?: return@launch
+        session.bundleRestartStaging = restartStaging
+        val state = InstalledPluginsState.getInstance()
+        for (plugin in plugins) {
+          val id = plugin.pluginId
+          if (PluginManagerCore.isPluginInstalled(id) || state.wasInstalled(id) || id in session.dynamicPluginsToInstall) continue
+          PluginModelAsyncOperationsExecutor.installPlugin(facade, plugin, customizer, operationUi)
+        }
+      }
+      finally {
+        finished(session)
+      }
+    }
+    job.invokeOnCompletion {
+      uiScope.launch(Dispatchers.EDT + ModalityState.any().asContextElement()) { uiHandle.detach() }
+    }
+  }
+
+  @RequiresEdt
+  internal fun startBundlePluginUninstalls(
+    pluginIds: Set<PluginId>,
+    parentComponent: JComponent,
+    failed: (Exception) -> Unit,
+  ): Job? {
+    if (pluginIds.isEmpty()) return null
+    lifecycle.checkActive()
+    val modality = ModalityState.stateForComponent(parentComponent)
+    return operationLauncher.launch(Dispatchers.EDT + modality.asContextElement()) {
+      try {
+        model.waitForSessionInitialization()
+        val controller = UiPluginManager.getInstance().getController()
+        for (plugin in controller.findInstalledPlugins(pluginIds).values) {
+          ensureActive()
+          if (plugin.canUninstallAsBundleMember() && !facade.isUninstalled(plugin.pluginId)) {
+            facade.uninstallAndUpdateUi(plugin, controller)
+          }
+        }
+      }
+      catch (e: Exception) {
+        rethrowControlFlowException(e)
+        failed(e)
+      }
+    }
+  }
+
+  @RequiresEdt
   fun requestRestart(customizer: PluginManagerCustomizer, parentComponent: JComponent) {
     customizer.requestRestart(facade, parentComponent)
   }
@@ -390,6 +457,21 @@ class LegacyPluginUiHost @RequiresEdt constructor(
     failureCallback: Consumer<Throwable>,
   ) {
     lifecycle.apply(parentComponent, successCallback, failureCallback)
+  }
+
+  internal fun applyWithChanges(
+    parentComponent: JComponent?,
+    successCallback: Consumer<Boolean>,
+    failureCallback: Consumer<Throwable>,
+    waitForBundleUninstalls: suspend () -> Unit,
+    afterApply: suspend (ApplyPluginsStateResult) -> Unit,
+  ) {
+    lifecycle.checkActive()
+    applyBridge.submit(parentComponent, successCallback, failureCallback) {
+      model.waitForSessionInitialization()
+      waitForBundleUninstalls()
+      model.applyAsync(it, afterApply)
+    }
   }
 
   fun reset(parentComponent: JComponent?) {
@@ -564,15 +646,18 @@ internal class PluginApplyCallbackBridge(
     Dispatchers.EDT + modality.asContextElement()
   },
 ) {
+  private val applyLock = Mutex()
+
   fun submit(
     parentComponent: JComponent?,
     successCallback: Consumer<Boolean>,
     failureCallback: Consumer<Throwable>,
+    applyChanges: suspend (JComponent?) -> Boolean = apply,
   ): Job {
     val completionContext = callbackContext(parentComponent)
     return operationScope.launch(CoroutineName("Plugins application")) {
       val installedWithoutRestart = try {
-        apply(parentComponent)
+        applyLock.withLock { applyChanges(parentComponent) }
       }
       catch (c: CancellationException) {
         withContext(completionContext + NonCancellable) {

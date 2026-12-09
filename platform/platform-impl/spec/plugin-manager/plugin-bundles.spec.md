@@ -19,6 +19,7 @@ targets:
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleInstallDialog.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleReviewUi.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleUninstallDialog.kt
+  - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleActions.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleView.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginsPageView.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
@@ -172,6 +173,7 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
   Use standard colors for hover and selection.
 - Show a focus outline only on an unselected bundle row with keyboard focus.
 - Use the standard font and top divider in the details pane.
+- Keep bundle actions in the keyboard focus order. Keep focus on the current control when the user presses a bundle action with the mouse.
 - Show Included and Recommended entries with the standard plugin rows and actions when the plugin model is available.
 - Lay out Included and Recommended entries in grids. Keep descriptor order from one row to the next.
 - Limit each plugin row to 360 pixels at the default UI scale. Fit more columns as the pane widens.
@@ -218,6 +220,15 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 
 ## Install and Uninstall
 
+- Show Install Bundle for a catalog bundle and Uninstall Bundle for an installed bundle.
+- For Install Bundle, prepare the included plugins and their required dependencies. Offer recommended plugins through their individual rows.
+- Start the install directly if the bundle has included plugins and each is enabled or available from the bundle source. All required dependencies must be satisfied or available from that source.
+- Show the review dialog if a source must change or an included plugin or required dependency is disabled or unavailable. Also show the review dialog for an empty included list.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (
+    `allows direct install when the bundle source can supply the plan`;
+    `requires review when the bundle source cannot supply the plan`
+  )
+
 - Show compact rows with plugin icons, names, and available details. Place the status or proposed source on the right.
 - Align checkboxes in one column to the left of the plugin icons. Let users click a plugin name to toggle its checkbox.
 - Explain above the rows what needs review. Label plugins and required plugins that use an alternative source.
@@ -227,11 +238,23 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Update the explanation, required plugins, and unresolved requirements when the user changes the selection or a source. Confirm the plan in the same dialog.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (`shows plugin rows and switches fallback sources by full URL`)
 
+- Start the ordinary plugin installation operations from Install Bundle or after confirmation in the review dialog.
+- Prepare selected dependencies before their dependent plugins. Preserve each selected source.
+- Use the same download, Apply, and restart behavior as individual plugin installs. Show when the bundle still needs Apply.
+- Reject operations when bundles are unavailable. Warn the user when the entry point can show a message.
+- Send the selected plugins and their confirmed dependencies through the Plugin Manager installer.
+- Register the bundle when an enabled included plugin is already installed, or when a selected plugin installs or is staged for restart.
+- Report selected plugins that fail to install. Keep the bundle when another plugin qualifies it for registration.
+
 - Use the same compact rows and checkbox placement for installed members in the uninstall dialog. Hide groups with no installed members.
 - Select removable included plugins by default. Leave recommended plugins clear by default.
 - Show the status of members that the user cannot select. Allow an empty selection to uninstall only the bundle.
 - Warn about installed plugins that depend on the selection. Update the warning when the selection changes.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (`uninstall defaults to removable included plugins and warns about dependents`)
+
+- Start the ordinary plugin uninstall operation for each selected plugin after confirmation. Show its uninstall state in the plugin row before Apply.
+- Keep the bundle registered until Apply or OK removes its descriptor and update source. Reset and Cancel discard the pending bundle removal.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle starts plugin install and uninstall before Apply`)
 
 ## Verification
 

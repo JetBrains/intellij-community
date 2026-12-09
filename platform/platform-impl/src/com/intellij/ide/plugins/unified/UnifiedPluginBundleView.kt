@@ -46,6 +46,7 @@ import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import javax.swing.Icon
 import javax.swing.ImageIcon
+import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JToggleButton
@@ -315,6 +316,7 @@ internal class UnifiedPluginBundleSectionView @RequiresEdt constructor(
 
 // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
 internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
+  private val requestAction: ((UnifiedPluginBundleItem) -> Unit)?,
   private val rowFactory: PluginRowFactory?,
   beforeRowRelease: (PluginOccurrenceId, PluginRow) -> Unit,
 ) : AutoCloseable {
@@ -348,6 +350,11 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
     border = JBUI.Borders.empty()
     columns = 20
   }
+  private val actionButton = JButton().apply {
+    isRequestFocusEnabled = false
+    addActionListener { displayed?.let { requestAction?.invoke(it) } }
+  }
+  private val actionStatus = JBLabel().apply { foreground = UIUtil.getContextHelpForeground() }
   private val included = MemberGroup()
   private val recommended = MemberGroup()
 
@@ -361,6 +368,13 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
         add(vendorLabel)
       })
     })
+    if (requestAction != null) {
+      contents.add(JPanel(HorizontalLayout(JBUI.scale(8))).apply {
+        isOpaque = false
+        add(actionButton)
+        add(actionStatus)
+      })
+    }
     contents.add(description)
     contents.add(included.component)
     contents.add(recommended.component)
@@ -375,7 +389,16 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
   }
 
   @RequiresEdt
-  fun render(item: UnifiedPluginBundleItem, members: BundleMemberModels) {
+  fun render(item: UnifiedPluginBundleItem, members: BundleMemberModels, actionState: PluginBundleActionState) {
+    actionButton.text = IdeBundle.message(if (item.installed) "plugin.bundles.uninstall.action" else "plugin.bundles.install.action")
+    actionButton.isEnabled = actionState == PluginBundleActionState.READY
+    actionStatus.text = when (actionState) {
+      PluginBundleActionState.READY -> ""
+      PluginBundleActionState.WORKING -> IdeBundle.message("plugin.bundles.operation.working")
+      PluginBundleActionState.INSTALL_PENDING -> IdeBundle.message("plugin.bundles.install.pending")
+      PluginBundleActionState.UNINSTALL_PENDING -> IdeBundle.message("plugin.bundles.uninstall.pending")
+    }
+    actionStatus.isVisible = actionStatus.text.isNotEmpty()
     if (displayed == item && displayedMembers == members) return
     if (displayed?.id != item.id) placeholders.clear()
     if (displayed != item) {

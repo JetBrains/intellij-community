@@ -63,6 +63,7 @@ class PluginManagerSession(val sessionId: String) {
   val dynamicPluginsToInstall: MutableMap<PluginId, PendingDynamicPluginInstall> = ConcurrentHashMap()
   val pluginsToRemoveOnCancel: MutableSet<IdeaPluginDescriptorImpl> = ConcurrentCollectionFactory.createConcurrentSet()
   val dynamicPluginsToUninstall: MutableSet<IdeaPluginDescriptor> = ConcurrentCollectionFactory.createConcurrentSet()
+  @Volatile internal var bundleRestartStaging: MutableSet<PluginId>? = null
   val dependentToRequiredListMap: MutableMap<PluginId, MutableSet<PluginId>> = ConcurrentHashMap()
   val installsInProgress:  MutableMap<PluginId, PluginUiModel> = ConcurrentHashMap()
   val updatesInProgress:  MutableMap<PluginId, PluginUiModel> = ConcurrentHashMap()

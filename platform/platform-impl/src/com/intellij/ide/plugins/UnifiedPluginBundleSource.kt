@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ internal class UnifiedPluginBundleSource(
 ) {
   private val descriptorDispatcher = Dispatchers.IO.limitedParallelism(4)
   private val mutableState = MutableStateFlow<List<UnifiedPluginBundleItem>>(emptyList())
+  private val installedRevision = MutableStateFlow(0L)
   private val requestedMemberIds = MutableStateFlow<Set<PluginId>>(emptySet())
   private val mutableMarketplaceMembers = MutableStateFlow<Map<PluginId, PluginItemState>>(emptyMap())
   val state = mutableState.asStateFlow()
@@ -71,11 +73,15 @@ internal class UnifiedPluginBundleSource(
       }
     }
     scope.launch {
-      val installed = readInstalled()
-      val installedIds = installed.mapTo(HashSet(), UnifiedPluginBundleItem::id)
       val requests = HashMap<PluginBundleRepositoryEntry, Job>()
-      mutableState.value = installed
-      catalog.distinctUntilChanged().collect { records ->
+      var revision = -1L
+      var installed = emptyList<UnifiedPluginBundleItem>()
+      combine(catalog.distinctUntilChanged(), installedRevision, ::Pair).collect { (records, newRevision) ->
+        if (revision != newRevision) {
+          installed = readInstalled()
+          revision = newRevision
+        }
+        val installedIds = installed.mapTo(HashSet(), UnifiedPluginBundleItem::id)
         val entries = records.filterNot { it.id in installedIds }.distinctBy { it.id }
         val entrySet = entries.toHashSet()
         requests.keys.filterNot(entrySet::contains).forEach { requests.remove(it)?.cancel() }
@@ -94,6 +100,10 @@ internal class UnifiedPluginBundleSource(
         }
       }
     }
+  }
+
+  fun refreshInstalled() {
+    installedRevision.update { it + 1 }
   }
 
   fun requestMarketplaceMembers(ids: Set<PluginId>) {

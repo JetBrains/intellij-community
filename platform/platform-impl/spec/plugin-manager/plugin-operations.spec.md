@@ -131,6 +131,9 @@ Untested: No focused page test covers the complete action set.
 ## Settings Session
 
 - Apply and OK must commit prepared changes through one plugin session.
+- In the standalone unified IDE, bundle changes start the ordinary plugin install and uninstall operations.
+- Apply and OK wait for selected plugin uninstalls to prepare their changes. They commit bundle uninstalls and pending bundle installs.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle starts plugin install and uninstall before Apply`)
 
 Untested: No focused test verifies complete Apply and OK result handling.
 

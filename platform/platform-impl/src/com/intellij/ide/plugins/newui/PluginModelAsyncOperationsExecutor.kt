@@ -110,31 +110,36 @@ internal object PluginModelAsyncOperationsExecutor {
     operationUi: PluginOperationUiContext,
   ) {
     operationLauncher.launch(Dispatchers.IO) {
-      val pluginUpdateSourceApplier = PluginUpdateSourceApplier.createApplier(descriptor, modelFacade)
-      pluginUpdateSourceApplier.runWithRevertOnException {
-        val pluginToInstall = loadModelForAutoInstall(descriptor, customizer)
-        if (pluginToInstall == null) {
-          pluginUpdateSourceApplier.applyPluginUpdateSourcesBasedOnResult(null)
-          return@runWithRevertOnException
+      installPlugin(modelFacade, descriptor, customizer, operationUi)
+    }
+  }
+
+  suspend fun installPlugin(
+    modelFacade: PluginModelFacade,
+    descriptor: PluginUiModel,
+    customizer: PluginManagerCustomizer?,
+    operationUi: PluginOperationUiContext,
+  ) {
+    val pluginUpdateSourceApplier = PluginUpdateSourceApplier.createApplier(descriptor, modelFacade)
+    pluginUpdateSourceApplier.runWithRevertOnException {
+      val pluginToInstall = loadModelForAutoInstall(descriptor, customizer)
+      if (pluginToInstall == null) {
+        pluginUpdateSourceApplier.applyPluginUpdateSourcesBasedOnResult(null)
+        return@runWithRevertOnException
+      }
+      val customizationModel = customizer?.getInstallButonCustomizationModel(
+        modelFacade,
+        pluginToInstall,
+        operationUi.modalityState,
+      )
+      withContext(Dispatchers.EDT + operationUi.modalityState.asContextElement()) {
+        val customAction = customizationModel?.mainAction
+        if (customAction != null) {
+          customAction()
+          return@withContext
         }
-        val customizationModel = customizer?.getInstallButonCustomizationModel(
-          modelFacade,
-          pluginToInstall,
-          operationUi.modalityState,
-        )
-        withContext(Dispatchers.EDT + operationUi.modalityState.asContextElement()) {
-          val customAction = customizationModel?.mainAction
-          if (customAction != null) {
-            customAction()
-            return@withContext
-          }
-          val result = modelFacade.installOrUpdatePlugin(
-            operationUi,
-            pluginToInstall,
-            null,
-          )
-          pluginUpdateSourceApplier.applyPluginUpdateSourcesBasedOnResult(result)
-        }
+        val result = modelFacade.installOrUpdatePlugin(operationUi, pluginToInstall, null)
+        pluginUpdateSourceApplier.applyPluginUpdateSourcesBasedOnResult(result)
       }
     }
   }

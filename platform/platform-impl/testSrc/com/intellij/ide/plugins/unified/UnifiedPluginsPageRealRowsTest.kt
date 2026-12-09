@@ -108,8 +108,8 @@ internal class UnifiedPluginsPageRealRowsTest {
       val factory = RecordingRowFactory()
       val ids = bundle.included + bundle.recommended
       val members = BundleMemberModels(rows = ids.associateWith { item(it.idString) })
-      UnifiedPluginBundleDetailsView(factory) { _, _ -> }.use { view ->
-        view.render(bundle, members)
+      UnifiedPluginBundleDetailsView(null, factory) { _, _ -> }.use { view ->
+        view.render(bundle, members, PluginBundleActionState.READY)
         val groups = listOf(bundle.included, bundle.recommended).map { group ->
           group.map { id -> factory.row(PluginSectionId.Marketplace, members.rows.getValue(id)).component }
         }

@@ -182,12 +182,15 @@ open class MyPluginModel @JvmOverloads constructor(
     }
   }
 
-  suspend fun applyAsync(parent: JComponent?): Boolean {
+  suspend fun applyAsync(parent: JComponent?): Boolean = applyAsync(parent) {}
+
+  internal suspend fun applyAsync(parent: JComponent?, afterApply: suspend (ApplyPluginsStateResult) -> Unit): Boolean {
     val applyResult = withContext(Dispatchers.IO) { UiPluginManager.getInstance().apply(parent, project) }
     val error = applyResult.error
     if (error != null) {
       throw ConfigurationException(XmlStringUtil.wrapInHtml(error)).withHtmlMessage()
     }
+    afterApply(applyResult)
     applyResult.pluginsToEnable.forEach { id -> super.setEnabled(id, PluginEnabledState.ENABLED) }
     updateSourceFilter.clear()
     myUninstalled.clear()

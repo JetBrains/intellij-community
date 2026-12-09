@@ -5,6 +5,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.PluginBundleId
+import com.intellij.ide.plugins.UnifiedPluginBundleItem
 import com.intellij.ide.plugins.UnifiedPluginsPageDensityVariant
 import com.intellij.ide.plugins.PluginManagerConfigurable
 import com.intellij.ide.plugins.newui.ListPluginComponent
@@ -109,6 +110,8 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
   private val onBundledCategoryAction: (BundledPluginCategoryGroupState) -> Unit = {},
   private val createBundledCategoryPromotion: (String) -> JComponent? = { null },
   onBundleSelected: ((PluginBundleId?) -> Unit)? = null,
+  onBundleAction: ((UnifiedPluginBundleItem) -> Unit)? = null,
+  private val bundleActionState: (PluginBundleId) -> PluginBundleActionState = { PluginBundleActionState.READY },
   bundleDensity: UnifiedPluginsPageDensityVariant = UnifiedPluginsPageDensityVariant.Baseline,
   bundleMemberRowFactory: PluginRowFactory? = null,
 ) : AutoCloseable {
@@ -149,7 +152,7 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     }, ::onSectionRealizationChanged)
   }
   private val bundleDetails = bundleSection?.let {
-    UnifiedPluginBundleDetailsView(bundleMemberRowFactory) { occurrenceId, row ->
+    UnifiedPluginBundleDetailsView(onBundleAction, bundleMemberRowFactory) { occurrenceId, row ->
       detailsPresenter?.beforeRowRelease(occurrenceId, row)
     }
   }
@@ -523,7 +526,7 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     val overview = bundleDetails ?: return
     val bundle = state.bundles.firstOrNull { it.id == state.selectedBundle }
     if (bundle == null) overview.close()
-    else overview.render(bundle, state.bundleMembers)
+    else overview.render(bundle, state.bundleMembers, bundleActionState(bundle.id))
   }
 
   @RequiresEdt

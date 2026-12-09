@@ -517,6 +517,7 @@ object DefaultUiPluginManagerController : UiPluginManagerController {
       if (needRestart) {
         try {
           PluginInstaller.installAfterRestartAndKeepIfNecessary(pluginDescriptor, file, null)
+          session.bundleRestartStaging?.add(pluginId)
         }
         catch (e: IOException) {
           LOG.error(e)
@@ -625,8 +626,8 @@ object DefaultUiPluginManagerController : UiPluginManagerController {
     val plugin = PluginManagerCore.getPlugin(pluginId)
     val isDeleted = (plugin as? IdeaPluginDescriptorImpl)?.isDeleted ?: false
     val status = when {
-      pluginsState.wasInstalledWithoutRestart(pluginId) -> PluginStatus.INSTALLED_WITHOUT_RESTART
       pluginsState.wasUninstalledWithoutRestart(pluginId) || isDeleted -> PluginStatus.UNINSTALLED_WITHOUT_RESTART
+      pluginsState.wasInstalledWithoutRestart(pluginId) -> PluginStatus.INSTALLED_WITHOUT_RESTART
       pluginsState.wasInstalled(pluginId) -> PluginStatus.INSTALLED_AND_REQUIRED_RESTART
       pluginsState.wasUpdatedWithRestart(pluginId) -> PluginStatus.UPDATED_WITH_RESTART
       pluginsState.wasUpdated(pluginId) -> PluginStatus.UPDATED
@@ -667,7 +668,8 @@ object DefaultUiPluginManagerController : UiPluginManagerController {
         for (install in operation.pendingDynamicPluginInstalls) {
           // A UI-only plugin loads now if it depends on no plugin that is not loaded yet.
           // Otherwise, it loads with the dynamic update or on Apply.
-          if (DynamicPlugins.allowLoadUnloadSynchronously(install.pluginDescriptor) && !install.dependsOnAnyOf(pendingPluginIds)) {
+          if (DynamicPlugins.allowLoadUnloadSynchronously(install.pluginDescriptor) &&
+              !install.dependsOnAnyOf(pendingPluginIds)) {
             pluginsToInstallSynchronously.add(install)
             session.pluginsToRemoveOnCancel.add(install.pluginDescriptor)
           }
@@ -697,6 +699,9 @@ object DefaultUiPluginManagerController : UiPluginManagerController {
         LOG.error(e)
       }
       finally {
+        session.bundleRestartStaging?.let { staged ->
+          operation.installedDependentPlugins.filter { it.restartNeeded }.mapTo(staged) { it.pluginDescriptor.pluginId }
+        }
         result.installedDependencyDescriptors = collectInstalledDependencyDescriptors(
           request.pluginId,
           operation.installedDependentPlugins.map { installedPlugin -> PluginUiModelAdapter(installedPlugin.pluginDescriptor) },
