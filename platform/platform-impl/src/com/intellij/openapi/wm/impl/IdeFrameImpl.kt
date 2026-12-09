@@ -370,7 +370,7 @@ class IdeFrameImpl : JFrame(), IdeFrame, UiDataProvider, DisposableWindow {
       WindowEvent.WINDOW_ACTIVATED -> clickActivationDetector.frameActivated()
       MouseEvent.MOUSE_PRESSED -> {
         e as MouseEvent
-        clickActivationDetector.mousePressed(e.xOnScreen, e.yOnScreen)
+        clickActivationDetector.mousePressed(e.xOnScreen, e.yOnScreen, isActive)
       }
     }
   }

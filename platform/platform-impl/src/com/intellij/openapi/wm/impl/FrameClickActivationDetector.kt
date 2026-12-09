@@ -6,18 +6,18 @@ import kotlin.math.abs
 /**
  * Detects whether a frame was activated by a mouse click.
  *
- * When the frame is activated, it's impossible to tell the reason,
- * as the JRE doesn't report it, and if the frame was activated by a mouse click,
- * the mouse-pressed event may not even be in the queue yet.
+ * The JRE does not report the cause of an activation, so this class uses heuristics.
+ * A click into an inactive frame sends the activation and the mouse press in either order:
+ * - If the press comes first, the frame is still inactive at the press. Then the press is the activating click.
+ * - If the activation comes first, the class cannot know at the activation whether a press follows.
+ *   So the class compares the first press after the activation with the last mouse position of the inactive frame.
+ *   If the two positions are close, the press is probably the activating click.
  *
- * Therefore, we detect it using heuristics: we record the mouse coordinates
- * when the frame is inactive and then compare them with the mouse coordinates
- * when the first mouse-pressed event arrives after frame activation.
- * If the coordinates are close enough, the click is likely to be the cause of the activation.
+ * The order depends on the platform, the window manager and the timing.
  *
- * This heuristic doesn't work in the case when the user alt-tabs into the frame
- * and then clicks the mouse without moving it much.
- * But it's a highly unlikely sequence of events, and we're willing to accept false positives in such cases.
+ * The heuristic gives a false positive when the user activates the frame with Alt+Tab
+ * and then clicks without much mouse movement.
+ * This sequence is unlikely, so the class accepts the false positive.
  *
  * Call the methods on the EDT, in the order of the events.
  */
@@ -33,6 +33,7 @@ internal class FrameClickActivationDetector {
   private var lastInactiveMouseX: Int = 0
   private var lastInactiveMouseY: Int = 0
   private var mouseNotPressedYetSinceLastActivation: Boolean = false
+  private var pressedBeforeActivation: Boolean = false
 
   fun mouseMoved(xOnScreen: Int, yOnScreen: Int, isFrameActive: Boolean) {
     if (!isFrameActive) {
@@ -42,12 +43,24 @@ internal class FrameClickActivationDetector {
   }
 
   fun frameActivated() {
+    if (pressedBeforeActivation) {
+      // The press already set wasJustActivatedByClick, and the next press is not the activating click.
+      pressedBeforeActivation = false
+      return
+    }
     mouseNotPressedYetSinceLastActivation = true
   }
 
-  fun mousePressed(xOnScreen: Int, yOnScreen: Int) {
-    wasJustActivatedByClick = mouseNotPressedYetSinceLastActivation &&
-                              isClose(xOnScreen, yOnScreen, lastInactiveMouseX, lastInactiveMouseY)
+  fun mousePressed(xOnScreen: Int, yOnScreen: Int, isFrameActive: Boolean) {
+    if (isFrameActive) {
+      wasJustActivatedByClick = mouseNotPressedYetSinceLastActivation &&
+                                isClose(xOnScreen, yOnScreen, lastInactiveMouseX, lastInactiveMouseY)
+      pressedBeforeActivation = false
+    }
+    else {
+      wasJustActivatedByClick = true
+      pressedBeforeActivation = true
+    }
     mouseNotPressedYetSinceLastActivation = false
   }
 }
