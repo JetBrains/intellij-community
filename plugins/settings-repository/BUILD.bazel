@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "settingsRepository-tests_test",
@@ -10,30 +10,6 @@ jps_test(
     runtime_deps = [":settingsRepository-tests_test_lib"],
 )
 ### skip generation section `test intellij.settingsRepository.tests`
-
-### auto-generated section `dev intellij.settingsRepository` start
-dist_plugin(
-    content_modules = {
-        "intellij.libraries.sshd.osgi": "//libraries/sshd-osgi",
-        "intellij.libraries.jgit.ssh": "//libraries/jgit-ssh",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {
-        "lib/intellij.libraries.sshd.osgi.jar": [
-            "intellij.libraries.sshd.osgi",
-            "@lib//:libraries-sshd-osgi-apache-sshd-osgi",
-        ],
-        "lib/intellij.libraries.jgit.ssh.jar": [
-            "intellij.libraries.jgit.ssh",
-            "@lib//:libraries-jgit-ssh-eclipse-jgit-ssh-apache",
-            "@lib//:libraries-jgit-ssh-eclipse-jgit-ssh-apache-agent",
-        ],
-        "lib/settingsRepository.jar": ["intellij.settingsRepository"],
-    },
-    main_module = "intellij.settingsRepository",
-    module_labels = {"intellij.settingsRepository": "//plugins/settings-repository"},
-)
-### auto-generated section `dev intellij.settingsRepository` end
 
 ### auto-generated section `build intellij.settingsRepository` start
 jvm_library(
@@ -99,10 +75,24 @@ jvm_library(
 )
 ### auto-generated section `build intellij.settingsRepository` end
 
+### auto-generated section `plugin intellij.settingsRepository` start
+ij_plugin(
+    name = "settings-repository_plugin",
+    descriptor_module = ":settings-repository",
+    content_modules = [
+        # do not sort,
+        "//libraries/sshd-osgi:sshd-osgi_plugin_module",
+        "//libraries/jgit-ssh:jgit-ssh_plugin_module",
+    ],
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.settingsRepository` end
+
 ### auto-generated section `iml intellij.settingsRepository` start
 jps_module(
     name = "intellij.settingsRepository",
     descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
     target = "settings-repository",
 )
 ### auto-generated section `iml intellij.settingsRepository` end

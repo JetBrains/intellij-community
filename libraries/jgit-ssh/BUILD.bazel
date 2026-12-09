@@ -1,14 +1,32 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 
 ### auto-generated section `build intellij.libraries.jgit.ssh` start
-jvm_library(
+ij_plugin_module(
     name = "jgit-ssh",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.libraries.jgit.ssh",
+    packed_deps = [
+        # do not sort,
+        "@lib//:libraries-jgit-ssh-eclipse-jgit-ssh-apache",
+        "@lib//:libraries-jgit-ssh-eclipse-jgit-ssh-apache-agent",
+    ],
+    # manually written attribute
+    packed_deps_entry_renaming = {
+        "@lib//:libraries-jgit-ssh-eclipse-jgit-ssh-apache": {
+            "META-INF/ECLIPSE_.RSA": "$skip",
+            "META-INF/ECLIPSE_.SF": "$skip",
+        },
+        "@lib//:libraries-jgit-ssh-eclipse-jgit-ssh-apache-agent": {
+            "about.html": "$skip",
+            "META-INF/ECLIPSE_.RSA": "$skip",
+            "META-INF/ECLIPSE_.SF": "$skip",
+            "plugin.properties": "$skip",
+        },
+    },
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
