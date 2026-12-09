@@ -30,7 +30,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.ListPopup
@@ -42,6 +41,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.wm.IdeFrame
+import com.intellij.openapi.wm.ex.guessProjectDirForUser
 import com.intellij.openapi.wm.impl.ExpandableComboAction
 import com.intellij.openapi.wm.impl.ToolbarComboButton
 import com.intellij.openapi.wm.impl.ToolbarComboButtonModel
@@ -171,7 +171,9 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
     e.presentation.setText(projectName, false)
     e.presentation.putClientProperty(projectKey, project)
     if (projectInitialized) { // compute paths only for fully initialized projects
-      e.presentation.description = FileUtil.getLocationRelativeToUserHome(project?.guessProjectDir()?.path) ?: projectName
+      // a project with no location for the user shows only its name, see ProjectFrameCapability.SUPPRESS_OWN_LOCATION
+      val projectDir = project?.let(::guessProjectDirForUser)
+      e.presentation.description = FileUtil.getLocationRelativeToUserHome(projectDir?.path) ?: projectName
     }
 
     if (projectName.isNotEmpty()) { // chevron appears only when project ready

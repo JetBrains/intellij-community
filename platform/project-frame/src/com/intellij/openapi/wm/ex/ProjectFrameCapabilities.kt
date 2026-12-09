@@ -8,7 +8,9 @@ import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus.Experimental
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.VisibleForTesting
@@ -113,6 +115,17 @@ enum class ProjectFrameCapability {
    * See `IdeFrameGuests.isHiddenGuest`.
    */
   HIDDEN_FRAME_GUEST,
+
+  /**
+   * Marks a project whose directory is internal to the product.
+   *
+   * The user did not choose this directory, so the UI shows no path of it: the frame title, the project widget and the
+   * list of the project windows show only the name of the project. The directory is no location for the user either:
+   * a file chooser does not start in it, and a macro of the project directory has no value.
+   *
+   * See [isOwnLocationSuppressed] and [guessProjectDirForUser].
+   */
+  SUPPRESS_OWN_LOCATION,
 }
 
 /**
@@ -316,6 +329,34 @@ suspend fun isIndexingActivitiesSuppressed(project: Project?): Boolean {
   val capabilitiesService = serviceAsync<ProjectFrameCapabilitiesService>()
   return capabilitiesService.has(project, ProjectFrameCapability.SUPPRESS_BACKGROUND_ACTIVITIES) ||
          capabilitiesService.has(project, ProjectFrameCapability.SUPPRESS_INDEXING_ACTIVITIES)
+}
+
+/**
+ * Tells whether the UI must not show or offer the directory of [project], see [ProjectFrameCapability.SUPPRESS_OWN_LOCATION].
+ * `false` for no project, for the default project and for a disposed project.
+ */
+@Internal
+@Experimental
+fun isOwnLocationSuppressed(project: Project?): Boolean {
+  if (project == null || project.isDefault || project.isDisposed) {
+    return false
+  }
+  return service<ProjectFrameCapabilitiesService>().has(project, ProjectFrameCapability.SUPPRESS_OWN_LOCATION)
+}
+
+/**
+ * The directory of [project] that the UI can show or offer to the user: [guessProjectDir], but never the own directory of
+ * a project with [ProjectFrameCapability.SUPPRESS_OWN_LOCATION]. A base directory of such a project that is another
+ * directory stays a location for the user.
+ */
+@Internal
+@Experimental
+fun guessProjectDirForUser(project: Project): VirtualFile? {
+  if (project.isDefault || project.isDisposed) {
+    return null
+  }
+  val directory = project.guessProjectDir() ?: return null
+  return if (isOwnLocationSuppressed(project) && directory.path == project.basePath) null else directory
 }
 
 private class CachedCapabilities(

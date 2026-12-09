@@ -7,7 +7,6 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.options.UnnamedConfigurable
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.ComponentWithBrowseButton.BrowseFolderActionListener
 import com.intellij.openapi.ui.DialogWrapper
@@ -24,6 +23,8 @@ import com.intellij.openapi.vcs.VcsDirectoryMapping
 import com.intellij.openapi.vcs.configurable.VcsDirectoryConfigurationPanel.Companion.buildVcsesComboBox
 import com.intellij.openapi.vcs.impl.DefaultVcsRootPolicy
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.ex.guessProjectDirForUser
+import com.intellij.openapi.wm.ex.isOwnLocationSuppressed
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.AlignX
@@ -152,7 +153,7 @@ internal class VcsMappingConfigurationDialog(
     override fun getInitialFile(): VirtualFile? {
       // suggest project base dir only if nothing is typed in the component
       if (componentText.isEmpty()) {
-        return project?.guessProjectDir()
+        return project?.let(::guessProjectDirForUser)
       }
       return super.getInitialFile()
     }
@@ -207,7 +208,9 @@ internal class VcsMappingConfigurationDialog(
       ContainerUtil.sort(vcses, SuggestedVcsComparator.create(project))
       val defaultVcsName = vcses.firstOrNull()?.name.orEmpty()
 
-      val basePath = project.basePath ?: return VcsDirectoryMapping.createDefault(defaultVcsName)
+      // the directory of a project with ProjectFrameCapability.SUPPRESS_OWN_LOCATION is no location for the user
+      val basePath = project.basePath?.takeUnless { isOwnLocationSuppressed(project) }
+                     ?: return VcsDirectoryMapping.createDefault(defaultVcsName)
       return VcsDirectoryMapping(basePath, defaultVcsName)
     }
   }

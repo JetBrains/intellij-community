@@ -32,6 +32,8 @@ class ProjectWindowAction(
   val projectLocation: Path,
   previous: ProjectWindowAction?,
   val excludedFromProjectWindowSwitchOrder: Boolean = false,
+  /** `true` when the entry never shows [projectLocation], see `ProjectFrameCapability.SUPPRESS_OWN_LOCATION`. */
+  val locationSuppressed: Boolean = false,
 ) : ToggleAction(IdeBundle.message("action.switch.project.text")), DumbAware {
   private var myPrevious: ProjectWindowAction? = null
   private var myNext: ProjectWindowAction? = null

@@ -15,6 +15,7 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.VfsPresentationUtil
+import com.intellij.openapi.wm.ex.isOwnLocationSuppressed
 import com.intellij.ui.ExperimentalUI
 import com.intellij.util.PathUtil
 import com.intellij.util.PlatformUtils
@@ -24,6 +25,10 @@ import org.jetbrains.annotations.SystemIndependent
 open class PlatformFrameTitleBuilder : FrameTitleBuilder() {
   override fun getProjectTitle(project: Project): String {
     val basePath: @SystemIndependent @NonNls String = project.basePath ?: return project.name
+    // a project with no location for the user shows only its name, see ProjectFrameCapability.SUPPRESS_OWN_LOCATION
+    if (isOwnLocationSuppressed(project)) {
+      return project.name
+    }
     // only another frame owner with the same name asks for the path: a frame guest shares the frame and the name of its owner
     val frameOwner = IdeFrameGuests.frameOwnerOf(project)
     val otherSameNamed = IdeFrameGuests.openFrameOwners().any { it !== frameOwner && it.name == project.name }

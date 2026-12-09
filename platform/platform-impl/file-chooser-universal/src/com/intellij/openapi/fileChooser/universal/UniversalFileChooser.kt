@@ -618,7 +618,7 @@ object UniversalFileChooser {
         }
       }
 
-      val projectAction = if (!project.isDefault) object : AnAction(
+      val projectAction = if (FileChooserUtil.hasProjectDirShortcut(project)) object : AnAction(
         IdeBundle.message("universal.file.chooser.action.project.text"),
         IdeBundle.message("universal.file.chooser.action.project.description"),
         ProductIcons.getInstance().getProjectIcon()
@@ -734,10 +734,8 @@ object UniversalFileChooser {
       return contributors.findOwner(projectPath)
     }
 
-    private fun Project.guessedProjectPath(): Path? {
-      if (this.isDefault) return null
-      return this.guessProjectDir()?.toNioPathOrNull()
-    }
+    /** The directory of the project that the chooser offers, see [FileChooserUtil.getProjectDir]. */
+    private fun Project.guessedProjectPath(): Path? = FileChooserUtil.getProjectDir(this)?.toNioPathOrNull()
 
     private fun localContributor(contributors: Collection<UniversalFileChooserContributor>): UniversalFileChooserContributor? {
       val localHome = runCatching { Path.of(SystemProperties.getUserHome()) }.getOrNull() ?: return null
@@ -988,7 +986,7 @@ object UniversalFileChooser {
           text = IdeBundle.message("universal.file.chooser.action.desktop.text"),
           action = { navigateToDesktop() }
         ))
-        if (!project.isDefault) {
+        if (FileChooserUtil.hasProjectDirShortcut(project)) {
           add(LocationData(
             icon = AllIcons.Nodes.Project,
             text = IdeBundle.message("universal.file.chooser.location.project"),

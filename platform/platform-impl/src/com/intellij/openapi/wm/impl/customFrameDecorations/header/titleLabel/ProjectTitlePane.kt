@@ -5,6 +5,7 @@ package com.intellij.openapi.wm.impl.customFrameDecorations.header.titleLabel
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.wm.ex.isOwnLocationSuppressed
 import com.intellij.util.ui.UIUtil
 import java.awt.FontMetrics
 import javax.swing.JComponent
@@ -35,13 +36,15 @@ internal class ProjectTitlePane : ShrinkingTitlePart {
       }
 
       val name = it.name
-      val path = FileUtil.toSystemDependentName(FileUtil.getLocationRelativeToUserHome(it.basePath))
+      // a project with no location for the user shows only its name, see ProjectFrameCapability.SUPPRESS_OWN_LOCATION
+      val path = if (isOwnLocationSuppressed(it)) ""
+      else FileUtil.toSystemDependentName(FileUtil.getLocationRelativeToUserHome(it.basePath))
 
       projectTitle.project = name
       projectTitle.path = path
 
       unparsed.shortText = name
-      unparsed.longText = "$name$openChat$path$closeChar"
+      unparsed.longText = if (path.isEmpty()) name else "$name$openChat$path$closeChar"
 
       projectTitle.openChar = openChat
       projectTitle.closeChar = closeChar

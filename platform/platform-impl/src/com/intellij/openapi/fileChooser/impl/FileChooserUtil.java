@@ -6,12 +6,13 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDialog;
 import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.project.ProjectUtil;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.ArchiveFileSystem;
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesKt;
+import com.intellij.openapi.wm.ex.ProjectFrameCapability;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -130,14 +131,32 @@ public final class FileChooserUtil {
       return toSelect.getPath();
     }
 
-    if (project != null && !project.isDefault()) {
-      VirtualFile projectDir = ProjectUtil.guessProjectDir(project);
-      if (projectDir != null) {
-        return projectDir.getPath();
-      }
+    VirtualFile projectDir = getProjectDir(project);
+    if (projectDir != null) {
+      return projectDir.getPath();
     }
 
     return SystemProperties.getUserHome();
+  }
+
+  /**
+   * The directory of {@code project} that a file chooser offers: its start directory when nothing else gives one, and the target of
+   * its "Project" shortcut. {@code null} for no project, for the default project, and for a project whose own directory is no location
+   * for the user, see {@link ProjectFrameCapability#SUPPRESS_OWN_LOCATION}.
+   */
+  @ApiStatus.Internal
+  public static @Nullable VirtualFile getProjectDir(@Nullable Project project) {
+    return project == null ? null : ProjectFrameCapabilitiesKt.guessProjectDirForUser(project);
+  }
+
+  /**
+   * Tells whether a file chooser of {@code project} has a "Project" shortcut. The answer needs no file system access, unlike
+   * {@link #getProjectDir}. {@code false} for the default project and for a project with
+   * {@link ProjectFrameCapability#SUPPRESS_OWN_LOCATION}.
+   */
+  @ApiStatus.Internal
+  public static boolean hasProjectDirShortcut(@NotNull Project project) {
+    return !project.isDefault() && !ProjectFrameCapabilitiesKt.isOwnLocationSuppressed(project);
   }
 
   public static @Unmodifiable @NotNull List<VirtualFile> getChosenFiles(@NotNull FileChooserDescriptor descriptor, @NotNull List<VirtualFile> selectedFiles) {

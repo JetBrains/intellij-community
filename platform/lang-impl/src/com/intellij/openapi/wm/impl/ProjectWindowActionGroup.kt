@@ -15,6 +15,7 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.NaturalComparator
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
+import com.intellij.openapi.wm.ex.isOwnLocationSuppressed
 import com.intellij.platform.getMultiProjectDisplayName
 import com.intellij.project.ProjectStoreOwner
 import com.intellij.util.SystemProperties
@@ -42,16 +43,28 @@ class ProjectWindowActionGroup : IdeDependentActionGroup(), ActionRemoteBehavior
         project,
         ProjectFrameCapability.EXCLUDE_FROM_PROJECT_WINDOW_SWITCH_ORDER,
       ),
+      locationSuppressed = isOwnLocationSuppressed(project),
     )
     val duplicateWindowActions = findWindowActionsWithProjectName(projectName)
     if (!duplicateWindowActions.isEmpty()) {
       for (action in duplicateWindowActions) {
-        action.getTemplatePresentation().setText(getLocationRelativeToUserHome(action.projectLocation))
+        showLocation(action)
       }
-      windowAction.getTemplatePresentation().setText(getLocationRelativeToUserHome(windowAction.projectLocation))
+      showLocation(windowAction)
     }
     add(windowAction)
     latest = windowAction
+  }
+
+  /**
+   * Gives [action] its location as the text, so the user can tell it from an entry with the same name. An entry with no
+   * location for the user keeps its name, see [ProjectWindowAction.locationSuppressed].
+   */
+  private fun showLocation(action: ProjectWindowAction) {
+    if (action.locationSuppressed) {
+      return
+    }
+    action.getTemplatePresentation().setText(getLocationRelativeToUserHome(action.projectLocation))
   }
 
   fun removeProject(project: Project) {
