@@ -66,5 +66,6 @@ internal fun generateResolveExtensionFileContent(
     }
   }
 
-  project.service<ComposeResourcesResolveExtensionFileCacheService>().updateContent(composeResourcesDirectoryPath, packageName, contents)
+  project.service<ComposeResourcesResolveExtensionFileCacheService>()
+    .updateComposeResourcesDirectoryFiles(composeResourcesDirectoryPath, packageName, contents)
 }

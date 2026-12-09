@@ -26,7 +26,17 @@ internal class ComposeResourcesResolveExtension(
 
   override fun getContainedPackages(): Set<FqName> = setOf(FqName(packageName))
 
+  /**
+   * Shadows the Gradle-generated accessor roots of [module] only when [getKtFiles] has files to replace them.
+   * The content scope of the module caches this scope, so
+   * [ComposeResourcesResolveExtensionFileCacheService.updateComposeResourcesDirectoryFiles] invalidates the module state when the
+   * condition changes.
+   */
   override fun getShadowedScope(): GlobalSearchScope {
+    if (getKtFiles().isEmpty()) {
+      return GlobalSearchScope.EMPTY_SCOPE
+    }
+
     val generatedRoots = module.sourceRoots.filter(VirtualFile::isComposeResourceAccessorRoot)
 
     if (generatedRoots.isEmpty()) {

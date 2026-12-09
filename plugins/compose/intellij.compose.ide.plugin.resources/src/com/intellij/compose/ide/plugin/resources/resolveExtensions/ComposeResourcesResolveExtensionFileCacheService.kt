@@ -1,4 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:OptIn(KaPlatformInterface::class)
+
 package com.intellij.compose.ide.plugin.resources.resolveExtensions
 
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesDataProvider
@@ -8,6 +10,9 @@ import com.intellij.openapi.components.Service
 import com.intellij.platform.diagnostic.telemetry.helpers.use
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
+import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModuleStateModificationKind
+import org.jetbrains.kotlin.analysis.api.platform.modification.publishModuleStateModificationEvent
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.idea.base.projectStructure.openapiModule
 import org.jetbrains.kotlin.idea.util.publishModuleOutOfBlockModificationEvent
@@ -78,7 +83,7 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
    * at [composeResourcesDirectoryPath].
    * Then invalidates K2 analysis caches of these modules so [ComposeResourcesResolveExtension.getKtFiles] gets called again.
    */
-  internal fun updateContent(
+  internal fun updateComposeResourcesDirectoryFiles(
     composeResourcesDirectoryPath: Path,
     packageName: String,
     contents: List<ComposeResourcesResolveExtensionFileCacheEntry>,
@@ -88,19 +93,23 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
         .filter { it.composeResourcesDirectoryPath == composeResourcesDirectoryPath }
         .map { entry ->
           val files = contents.map { ComposeResourcesResolveExtensionFile(packageName, it) }
-          entry.copy(files = files).also { moduleCache[it.module.name] = it }
+          moduleCache[entry.module.name] = entry.copy(files = files)
+          entry
         }
     }
-    invalidateModulesForAnalysis(updatedEntries)
+    invalidateModulesForAnalysis(updatedEntries, contents.isEmpty())
   }
 
-  private fun invalidateModulesForAnalysis(entries: List<ModuleCacheEntry>) {
+  private fun invalidateModulesForAnalysis(entries: List<ModuleCacheEntry>, empty: Boolean) {
     if (entries.isEmpty()) return
     scope.launch {
       backgroundWriteAction {
         entries.forEach { entry ->
           val openapiModule = entry.module.openapiModule
           if (!openapiModule.isDisposed) {
+            if (entry.files.isEmpty() != empty) {
+              entry.module.publishModuleStateModificationEvent(KotlinModuleStateModificationKind.UPDATE)
+            }
             openapiModule.publishModuleOutOfBlockModificationEvent()
           }
         }
