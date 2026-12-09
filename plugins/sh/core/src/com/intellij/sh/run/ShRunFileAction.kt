@@ -34,9 +34,12 @@ import java.nio.file.InvalidPathException
 import java.nio.file.Path
 
 /**
- * Runs the current shell file directly in the Terminal tool window. No run configuration is created or consulted; the
- * command is built by [ShTerminalCommandBuilder] and handed to [ShRunner], the same path the run configuration's
- * "Execute in the terminal" option takes.
+ * Runs the current shell file in the Terminal tool window. The action first gives the file to [ShRunConfigurationStarter].
+ * The file then runs through a temporary run configuration, and the Run widget shows it.
+ *
+ * Without the starter, or for a file without a Shell Script run configuration, the file runs directly. The command is built
+ * by [ShTerminalCommandBuilder] and handed to [ShRunner], the same path the run configuration's "Execute in the terminal"
+ * option takes.
  *
  * The action lives in the embedded core module, so it is registered in every product mode. In remote development it is
  * performed on the backend ([ActionRemoteBehaviorSpecification.BackendOnly]): the gutter click already runs there, and
@@ -65,10 +68,16 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
     // The shebang needs the parsed file and the default shell lookup talks to the target environment: both leave the EDT.
     // The ClientId travels along so that the runner reaches the client that asked for the run.
     ShRunFileScope.getInstance(project).coroutineScope.launch(Dispatchers.IO + ClientId.current.asContextElement()) {
+      if (startRunConfiguration(project, psiFile)) return@launch
       val shebang = shellFile?.let { file -> readAction { if (file.isValid) ShShebangParserUtil.getShebangExecutable(file) else null } }
       val request = buildRequest(project, virtualFile, isShellFile = shellFile != null, shebang) ?: return@launch
       runner.run(project, request.command, request.workingDirectory, virtualFile.name, true)
     }
+  }
+
+  private suspend fun startRunConfiguration(project: Project, file: PsiFile): Boolean {
+    val starter = project.getService(ShRunConfigurationStarter::class.java) ?: return false
+    return starter.start(file)
   }
 
   private class Request(val command: String, val workingDirectory: String)

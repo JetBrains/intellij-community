@@ -29,6 +29,8 @@
     <programRunner implementation="com.intellij.sh.run.ShRunProgramRunner"/>
     <!--suppress SplitModeXmlApiUsage -->
     <runConfigurationBeforeRunProviderDelegate implementation="com.intellij.sh.run.ShBeforeRunProviderDelegate"/>
+    <projectService serviceInterface="com.intellij.sh.run.ShRunConfigurationStarter"
+                    serviceImplementation="com.intellij.sh.run.ShRunConfigurationStarterImpl"/>
     <execution.editConfigurationsDialogCustomizer implementation="com.intellij.sh.run.ShEditConfigurationsDialogCustomizer"/>
     <registryKey key="sh.run.configuration.new.editor" defaultValue="true" restartRequired="false"
                  description="Shows the new editor of the Shell Script run configuration"/>
