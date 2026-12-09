@@ -8,6 +8,7 @@ import com.intellij.ide.projectWizard.NewProjectWizard;
 import com.intellij.ide.util.newProjectWizard.AbstractProjectWizard;
 import com.intellij.ide.util.projectWizard.ModuleBuilder;
 import com.intellij.ide.util.projectWizard.ProjectBuilder;
+import com.intellij.ide.welcomeScreen.WelcomeUtils;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
@@ -95,7 +96,9 @@ public class NewModuleAction extends AnAction implements DumbAware, NewProjectOr
 
   @Override
   public void update(@NotNull AnActionEvent e) {
-    e.getPresentation().setEnabled(getEventProject(e) != null);
+    Project project = getEventProject(e);
+    e.getPresentation().setEnabled(project != null);
+    e.getPresentation().setVisible(project == null || !WelcomeUtils.isWelcomeProject(project));
     NewProjectAction.Companion.updateActionText$intellij_java_ui(this, e);
   }
 

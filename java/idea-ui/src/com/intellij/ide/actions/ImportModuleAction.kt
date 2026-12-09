@@ -10,6 +10,7 @@ import com.intellij.ide.impl.ProjectUtilCore
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.ide.util.newProjectWizard.AbstractProjectWizard
 import com.intellij.ide.util.newProjectWizard.AddModuleWizard
+import com.intellij.ide.welcomeScreen.WelcomeUtils
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -45,8 +46,10 @@ open class ImportModuleAction : AnAction(), NewProjectOrModuleAction {
   }
 
   override fun update(e: AnActionEvent) {
+    val project = getEventProject(e)
     val presentation = e.presentation
-    presentation.isEnabled = getEventProject(e) != null
+    presentation.isEnabled = project != null
+    presentation.isVisible = project == null || !WelcomeUtils.isWelcomeProject(project)
     NewProjectAction.updateActionText(this, e)
   }
 
