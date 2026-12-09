@@ -511,9 +511,11 @@ public class ModCommandExecutorImpl extends ModCommandBatchExecutorImpl {
         throw new ErrorInTestException(message.messageText());
       }
     }
+    // The hint shows HTML, and the message is plain text.
+    String html = StringUtil.escapeXmlEntities(message.messageText());
     switch (message.kind()) {
-      case INFORMATION -> HintManager.getInstance().showInformationHint(editor, message.messageText());
-      case ERROR -> HintManager.getInstance().showErrorHint(editor, message.messageText());
+      case INFORMATION -> HintManager.getInstance().showInformationHint(editor, html);
+      case ERROR -> HintManager.getInstance().showErrorHint(editor, html);
     }
     return true;
   }
