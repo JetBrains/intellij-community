@@ -3,6 +3,7 @@ package com.intellij.openapi.wm.impl
 
 import com.intellij.icons.AllIcons
 import com.intellij.ide.actions.ActivateToolWindowAction
+import com.intellij.ide.actions.StoreDefaultLayoutAction
 import com.intellij.ide.actions.ToolWindowEmptyStateAction
 import com.intellij.ide.actions.ToolWindowsGroup
 import com.intellij.ide.impl.ContentManagerWatcher
@@ -20,6 +21,7 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
@@ -56,6 +58,7 @@ import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.InternalDecoratorImpl
 import com.intellij.toolWindow.ShowMoreToolWindowsAction
 import com.intellij.toolWindow.ToolWindowButtonManager
+import com.intellij.toolWindow.ToolWindowDefaultLayoutManager
 import com.intellij.toolWindow.ToolWindowEventSource
 import com.intellij.toolWindow.ToolWindowHeader
 import com.intellij.toolWindow.ToolWindowPaneNewButtonManager
@@ -1799,6 +1802,43 @@ internal class FrameGuestToolWindowPresentationTest {
     managers.owner.doUnregisterToolWindow(ID)
 
     assertThat(managers.owner.getToolWindow(ID)).isNull()
+  }
+
+  @Test
+  @RegistryKey(key = "toolwindow.layout.save.appearance", value = "false")
+  fun `a restore of the layout for a frame guest applies the layout to the tool windows of the frame owner`() = onEdt {
+    val managers = createManagers()
+    val firstToolWindow = managers.register(first)
+    firstToolWindow.show()
+    val layoutManager = replaceLayoutManager()
+    // only the visible state changes: a headless manager has no pane for a move of the tool window
+    val hiddenInfo = managers.owner.layoutState.getInfo(ID)!!.copy().also { it.isVisible = false }
+    layoutManager.setLayout(DesktopLayout().also { it.addInfo(ID, hiddenInfo) })
+
+    // the Restore Current Layout action gets the active project of the frame, which is a frame guest
+    layoutManager.restoreLayout(first)
+
+    assertThat(managers.owner.getToolWindow(ID)!!.isVisible).isFalse()
+    assertThat(firstToolWindow.isVisible).isFalse()
+  }
+
+  @Test
+  @RegistryKey(key = "toolwindow.layout.save.appearance", value = "false")
+  fun `a save of the layout for a frame guest stores the layout of the tool windows of the frame owner`() = onEdt {
+    val managers = createManagers()
+    managers.register(first).show()
+    val layoutManager = replaceLayoutManager()
+
+    StoreDefaultLayoutAction().actionPerformed(activationEvent(first))
+
+    assertThat(layoutManager.getLayoutCopy().getInfo(ID)?.isVisible).isTrue()
+  }
+
+  /** The layout manager of the test, so that a test changes no stored layout of the application. */
+  private fun replaceLayoutManager(): ToolWindowDefaultLayoutManager {
+    val layoutManager = ToolWindowDefaultLayoutManager(isNewUi = false)
+    ApplicationManager.getApplication().replaceService(ToolWindowDefaultLayoutManager::class.java, layoutManager, disposable)
+    return layoutManager
   }
 
   /** Makes [owner] a frame owner without tool window content of its own, as the host of a JetBrains Light workspace. */

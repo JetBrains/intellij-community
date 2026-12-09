@@ -5,7 +5,6 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.NlsSafe
-import com.intellij.openapi.wm.ex.ToolWindowManagerEx
 import com.intellij.toolWindow.ToolWindowDefaultLayoutManager
 import org.jetbrains.annotations.ApiStatus
 
@@ -16,7 +15,7 @@ abstract class StoreNamedLayoutAction(protected val layoutNameSupplier: () -> @N
 
   override fun actionPerformed(e: AnActionEvent) {
     val project = e.project ?: return
-    ToolWindowDefaultLayoutManager.getInstance().saveLayout(layoutNameSupplier(), ToolWindowManagerEx.getInstanceEx(project).getLayout())
+    ToolWindowDefaultLayoutManager.getInstance().saveLayout(project, layoutNameSupplier())
   }
 
   override fun update(e: AnActionEvent) {

@@ -20,6 +20,7 @@ import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.WindowManager
 import com.intellij.openapi.wm.ex.ToolWindowManagerEx
 import com.intellij.openapi.wm.impl.DesktopLayout
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.UnifiedToolWindowWeights
 import com.intellij.openapi.wm.impl.WindowInfoImpl
 import com.intellij.openapi.wm.impl.WindowManagerImpl
@@ -78,7 +79,19 @@ class ToolWindowDefaultLayoutManager(private val isNewUi: Boolean)
     setLayout(name, layout, appearanceSettings?.let(ToolWindowsAppearanceSettings::fromSettings))
   }
 
-  /** Makes the layout [name] active and restores it with its appearance settings at the user's request. */
+  /**
+   * Saves the layout of the tool windows of the frame owner of [project] as the layout [name] at the user's request.
+   * See [IdeFrameGuests.frameOwnerOf].
+   */
+  @Internal
+  fun saveLayout(project: Project, name: String) {
+    saveLayout(name, ToolWindowManagerEx.getInstanceEx(IdeFrameGuests.frameOwnerOf(project)).getLayout())
+  }
+
+  /**
+   * Makes the layout [name] active and restores it with its appearance settings at the user's request.
+   * The layout goes to the tool windows of the frame owner of [project], see [IdeFrameGuests.frameOwnerOf].
+   */
   @Internal
   @JvmOverloads
   fun restoreLayout(project: Project, name: String = activeLayoutName) {
@@ -88,7 +101,7 @@ class ToolWindowDefaultLayoutManager(private val isNewUi: Boolean)
     if (ToolWindowsAppearanceSettings.isEnabled) {
       state.getAppearanceSettings(name, isNewUi).applyTo(UISettings.getInstance())
     }
-    ToolWindowManagerEx.getInstanceEx(project).setLayout(getLayoutCopy())
+    ToolWindowManagerEx.getInstanceEx(IdeFrameGuests.frameOwnerOf(project)).setLayout(getLayoutCopy())
   }
 
   fun getFactoryDefaultLayoutCopy(): DesktopLayout = state.getLayoutCopy(FACTORY_DEFAULT_LAYOUT_NAME, isNewUi)

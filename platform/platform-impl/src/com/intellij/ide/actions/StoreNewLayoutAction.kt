@@ -5,7 +5,6 @@ import com.intellij.ide.IdeBundle
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
-import com.intellij.openapi.wm.ex.ToolWindowManagerEx
 import com.intellij.toolWindow.ToolWindowDefaultLayoutManager
 import org.jetbrains.annotations.ApiStatus
 
@@ -26,7 +25,7 @@ class StoreNewLayoutAction : DumbAwareAction() {
     if (name.isNullOrBlank()) {
       return
     }
-    ToolWindowDefaultLayoutManager.getInstance().saveLayout(name, ToolWindowManagerEx.getInstanceEx(project).getLayout())
+    ToolWindowDefaultLayoutManager.getInstance().saveLayout(project, name)
   }
 
   override fun update(e: AnActionEvent) {
