@@ -36,7 +36,7 @@ pub(crate) struct Change {
 
 impl Change {
     /// The change of the checkout `root` under `system` since `base`, or since the merge base of `HEAD` and `master`.
-    pub(crate) fn of_checkout(root: &Path, system: &str, base: Option<&str>) -> Result<Change, Box<dyn Error>> {
+    pub(crate) fn of_checkout(root: &Path, system: &str, base: Option<&str>) -> Result<Self, Box<dyn Error>> {
         let base = match base {
             Some(base) => git(root, &["rev-parse", "--verify", &format!("{base}^{{commit}}")])?,
             None => git(root, &["merge-base", "HEAD", DEFAULT_BRANCH])
@@ -72,26 +72,26 @@ impl Change {
                 system,
             ],
         )?;
-        Ok(Change::read(base, &diff, &untracked))
+        Ok(Self::read(base, &diff, &untracked))
     }
 
     /// The change of the output of `git diff --unified=0 --no-prefix` and of `git ls-files --others`.
-    pub(crate) fn read(base: String, diff: &str, untracked: &str) -> Change {
+    pub(crate) fn read(base: String, diff: &str, untracked: &str) -> Self {
         let mut files = HashMap::new();
         let mut current: Option<String> = None;
         for line in diff.lines() {
             if let Some(path) = line.strip_prefix("+++ ") {
                 current = (path != "/dev/null").then(|| path.to_owned());
-            } else if let (Some(path), Some(range)) = (&current, line.strip_prefix("@@ ").and_then(new_range)) {
-                if let Lines::Ranges(ranges) = files.entry(path.clone()).or_insert_with(|| Lines::Ranges(Vec::new())) {
-                    ranges.push(range);
-                }
+            } else if let (Some(path), Some(range)) = (&current, line.strip_prefix("@@ ").and_then(new_range))
+                && let Lines::Ranges(ranges) = files.entry(path.clone()).or_insert_with(|| Lines::Ranges(Vec::new()))
+            {
+                ranges.push(range);
             }
         }
         for path in untracked.lines().filter(|path| !path.is_empty()) {
             files.insert(path.to_owned(), Lines::All);
         }
-        Change { base, files }
+        Self { base, files }
     }
 
     /// Whether the change holds a line of `path` from `start` to `end`.
