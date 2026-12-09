@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.documentation.mdn
 
 import com.github.benmanes.caffeine.cache.Caffeine
@@ -9,6 +9,7 @@ import com.intellij.openapi.project.DefaultProjectFactory
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.StringUtil.capitalize
 import com.intellij.openapi.util.text.StringUtil.toLowerCase
+import com.intellij.openapi.vfs.DiskQueryRelay
 import com.intellij.polySymbols.PolySymbolApiStatus
 import com.intellij.polySymbols.PolySymbolsBundle
 import com.intellij.psi.PsiElement
@@ -53,9 +54,9 @@ fun getJsMdnDocumentation(namespace: MdnApiNamespace, qualifiedName: String): Md
   if (jsNamespace.endsWith("EventMap")) {
     getDomEventDocumentation(qualifiedName.substring(jsNamespace.length + 1))?.let { return it }
   }
-  val documentation = documentationCache[
-    Pair(namespace, if (namespace == MdnApiNamespace.WebApi) getWebApiFragment(mdnQualifiedName) else null)
-  ] as? MdnJsDocumentation ?: return null
+  val documentation = getDocumentation(
+    namespace, if (namespace == MdnApiNamespace.WebApi) getWebApiFragment(mdnQualifiedName) else null
+  ) as? MdnJsDocumentation ?: return null
   return documentation.symbols[mdnQualifiedName]
            ?.let { MdnSymbolDocumentationAdapter(mdnQualifiedName, documentation, it) }
          ?: qualifiedName.takeIf { it.startsWith("CSSStyleDeclaration.") }
@@ -66,7 +67,7 @@ fun getDomEventDocumentation(name: String): MdnSymbolDocumentation? =
   innerGetEventDoc(name)?.let { MdnSymbolDocumentationAdapter(name, it.first, it.second) }
 
 fun getCssMdnDocumentation(name: String, kind: MdnCssSymbolKind): MdnSymbolDocumentation? {
-  val documentation = documentationCache[Pair(MdnApiNamespace.Css, null)] as? MdnCssDocumentation ?: return null
+  val documentation = getDocumentation(MdnApiNamespace.Css) as? MdnCssDocumentation ?: return null
   return kind.getSymbolDoc(documentation, name) ?: getUnprefixedName(name)?.let { kind.getSymbolDoc(documentation, it) }
 }
 
@@ -146,7 +147,7 @@ fun getHtmlMdnAttributeDocumentation(
 }
 
 private fun getTagDocumentation(namespace: MdnApiNamespace, tagName: String): Pair<MdnHtmlDocumentation, MdnHtmlElementDocumentation>? {
-  val documentation = documentationCache[Pair(namespace, null)] as? MdnHtmlDocumentation ?: return null
+  val documentation = getDocumentation(namespace) as? MdnHtmlDocumentation ?: return null
   return documentation.tags[tagName.let { documentation.tagAliases[it] ?: it }]?.let { Pair(documentation, it) }
 }
 
@@ -155,7 +156,7 @@ private fun getAttributeDocumentation(
   tagName: String?,
   attributeName: String,
 ): Pair<MdnDocumentation, MdnRawSymbolDocumentation>? {
-  val documentation = documentationCache[Pair(namespace, null)] as? MdnHtmlDocumentation ?: return null
+  val documentation = getDocumentation(namespace) as? MdnHtmlDocumentation ?: return null
   return tagName
            ?.let { name ->
              getTagDocumentation(namespace, name)
@@ -182,7 +183,7 @@ private fun mergeWithGlobal(tag: MdnHtmlAttributeDocumentation, global: MdnHtmlA
   } ?: tag
 
 private fun innerGetEventDoc(eventName: String): Pair<MdnDocumentation, MdnDomEventDocumentation>? =
-  (documentationCache[Pair(MdnApiNamespace.DomEvents, null)] as MdnDomEventsDocumentation)
+  (getDocumentation(MdnApiNamespace.DomEvents) as MdnDomEventsDocumentation)
     .let { Pair(it, it.events[eventName] ?: return@let null) }
 
 interface MdnSymbolDocumentation {
@@ -677,6 +678,19 @@ private val documentationCache: LoadingCache<Pair<MdnApiNamespace, Char?>, MdnDo
   .expireAfterAccess(10, TimeUnit.MINUTES)
   .build { (namespace, segment) -> loadDocumentation(namespace, segment) }
 
+private val documentationLoader = DiskQueryRelay<Pair<MdnApiNamespace, Char?>, MdnDocumentation> { documentationCache[it] }
+
+private val documentationMapper = jacksonObjectMapper()
+
+/**
+ * Loads the documentation on a pooled thread and waits for it with a cancellation check.
+ * A canceled caller does not stop the load, so the next call gets the cached documentation.
+ */
+private fun getDocumentation(namespace: MdnApiNamespace, segment: Char? = null): MdnDocumentation {
+  val key = Pair(namespace, segment)
+  return documentationCache.getIfPresent(key) ?: documentationLoader.accessDiskWithCheckCanceled(key)
+}
+
 private val webApiIndex: Map<String, String> by lazy {
   val mapper = jacksonMapperBuilder()
     .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -722,7 +736,7 @@ private fun <T : MdnDocumentation> loadDocumentation(namespace: MdnApiNamespace,
   val obsoleteFile = MdnHtmlDocumentation::class.java.getResource("${namespace.name}${segment?.let { "-$it" } ?: ""}-obsolete.json")
   return sequenceOf(mainFile, obsoleteFile)
     .filterNotNull()
-    .map { it.openStream().use { stream -> jacksonObjectMapper().readValue(stream, clazz) } }
+    .map { it.openStream().use { stream -> documentationMapper.readValue(stream, clazz) } }
     .reduce(::mergeDocumentation)
 }
 
