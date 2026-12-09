@@ -437,7 +437,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
       else -> error("No more inheritances")
     }
     val repository = localRepositoryProvider.getLocalRepository(state.headRepo) ?: return HeadPushState.NoRepository(state)
-    val pushTarget = repository.findPushTarget(state.headRepo.remoteUrl.remote, headBranch)
+    val pushTarget = repository.findPushTarget(headBranch)
                      ?: return HeadPushState.NoRemoteBranch(state, headBranch)
     return if (pushTarget.isInSync) HeadPushState.Pushed(state, pushTarget.remoteBranch)
     else HeadPushState.NotInSync(state, headBranch, pushTarget.remoteBranch)
@@ -445,17 +445,16 @@ internal class GitLabMergeRequestCreateViewModelImpl(
 
   private suspend fun findOrPushRemoteBranch(headPushState: HeadPushState, newRemoteBranchName: String?): GitRemoteBranch {
     val headRepo = headPushState.branchState.headRepo
-    val remote = headRepo.remoteUrl.remote
     return when (headPushState) {
       is HeadPushState.Pushed -> headPushState.remoteBranch
       is HeadPushState.NotInSync -> withPushing {
-        getLocalRepository(headRepo).pushBranch(remote, headPushState.headBranch, headPushState.remoteBranch)
+        getLocalRepository(headRepo).pushBranch(headPushState.headBranch, headPushState.remoteBranch)
         headPushState.remoteBranch
       }
       is HeadPushState.NoRemoteBranch -> {
         val remoteBranchName = requireNotNull(newRemoteBranchName) { "The name of the new remote branch is missing" }
         withPushing {
-          getLocalRepository(headRepo).pushToNewBranch(remote, headPushState.headBranch, remoteBranchName)
+          getLocalRepository(headRepo).pushToNewBranch(headPushState.headBranch, remoteBranchName)
         }
       }
       is HeadPushState.NoRepository -> throw missingRepositoryException(headRepo)

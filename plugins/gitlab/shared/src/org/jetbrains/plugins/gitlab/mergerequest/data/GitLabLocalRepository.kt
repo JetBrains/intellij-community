@@ -14,7 +14,6 @@ import com.intellij.vcs.log.Hash
 import git4idea.GitBranch
 import git4idea.GitRemoteBranch
 import git4idea.GitStandardLocalBranch
-import git4idea.repo.GitRemote
 import git4idea.remote.hosting.HostedGitRepositoryRemote
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsMethod
@@ -162,30 +161,30 @@ interface GitLabLocalRepository {
   suspend fun loadCommits(baseRevision: Hash, headRevision: Hash): List<CodeReviewCommit>
 
   /**
-   * The remote branch on [remote] that the local [branch] pushes to.
+   * The remote branch on the git remote of the GitLab project that the local [branch] pushes to.
    * It reads the repository state. It runs no git command.
    *
-   * @return null when [branch] has no remote branch on [remote]
+   * @return null when [branch] has no remote branch on the git remote of the GitLab project
    */
-  fun findPushTarget(remote: GitRemote, branch: GitStandardLocalBranch): PushTarget?
+  fun findPushTarget(branch: GitStandardLocalBranch): PushTarget?
 
   /**
-   * Pushes the local [branch] to [remoteBranch], which is the push target of [branch] on [remote].
+   * Pushes the local [branch] to [remoteBranch], which is the push target of [branch] that [findPushTarget] gives.
    * The cancellation of the coroutine stops `git push`.
    *
-   * @throws IllegalStateException when the push target of [branch] on [remote] is not [remoteBranch] now, or git fails to push
+   * @throws IllegalStateException when the push target of [branch] is not [remoteBranch] now, or git fails to push
    */
-  suspend fun pushBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch)
+  suspend fun pushBranch(branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch)
 
   /**
-   * Pushes the local [branch] to a new branch on [remote], sets the new branch as the upstream of [branch],
-   * and returns the new branch.
+   * Pushes the local [branch] to a new branch on the git remote of the GitLab project,
+   * sets the new branch as the upstream of [branch], and returns the new branch.
    * The function first changes [remoteBranchName], which the user enters, to a valid git branch name.
    * The cancellation of the coroutine stops `git push`.
    *
    * @throws IllegalStateException when git fails to push
    */
-  suspend fun pushToNewBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranchName: String): GitRemoteBranch
+  suspend fun pushToNewBranch(branch: GitStandardLocalBranch, remoteBranchName: String): GitRemoteBranch
 
   /**
    * Whether the git settings of the project protect the branch [branchName] from a force push.

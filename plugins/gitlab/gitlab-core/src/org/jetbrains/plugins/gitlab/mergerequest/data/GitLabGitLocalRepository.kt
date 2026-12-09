@@ -48,7 +48,6 @@ import git4idea.remote.hosting.localCommitsSyncStatus
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
 import git4idea.remote.hosting.ui.ResolveConflictsMethod
-import git4idea.repo.GitRemote
 import git4idea.validators.GitRefNameValidator
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
@@ -168,26 +167,26 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
         .map { it.toCodeReviewCommit() }
     }
 
-  override fun findPushTarget(remote: GitRemote, branch: GitStandardLocalBranch): GitLabLocalRepository.PushTarget? {
+  override fun findPushTarget(branch: GitStandardLocalBranch): GitLabLocalRepository.PushTarget? {
     val localBranch = branch.toGitLocalBranch()
-    val pushTarget = GitPushUtil.findPushTarget(repository, remote, localBranch) ?: return null
+    val pushTarget = GitPushUtil.findPushTarget(repository, remote.remote, localBranch) ?: return null
     val branches = repository.branches
     val isInSync = branches.getHash(localBranch) == branches.getHash(pushTarget.branch)
     return GitLabLocalRepository.PushTarget(pushTarget.branch, isInSync)
   }
 
-  override suspend fun pushBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch) {
+  override suspend fun pushBranch(branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch) {
     val localBranch = branch.toGitLocalBranch()
-    val pushTarget = GitPushUtil.findPushTarget(repository, remote, localBranch)
+    val pushTarget = GitPushUtil.findPushTarget(repository, remote.remote, localBranch)
     check(pushTarget != null && pushTarget.branch == remoteBranch) {
-      "The push target of the branch ${branch.name} on the remote ${remote.name} is not ${remoteBranch.name} now"
+      "The push target of the branch ${branch.name} on the remote ${remote.remote.name} is not ${remoteBranch.name} now"
     }
     GitPushUtil.pushBranch(repository, localBranch, pushTarget)
   }
 
-  override suspend fun pushToNewBranch(remote: GitRemote, branch: GitStandardLocalBranch, remoteBranchName: String): GitRemoteBranch {
+  override suspend fun pushToNewBranch(branch: GitStandardLocalBranch, remoteBranchName: String): GitRemoteBranch {
     val cleanBranchName = GitRefNameValidator.getInstance().cleanUpBranchName(remoteBranchName)
-    val pushTarget = GitPushTarget(GitStandardRemoteBranch(remote, cleanBranchName), true, GitPushTargetType.TRACKING_BRANCH)
+    val pushTarget = GitPushTarget(GitStandardRemoteBranch(remote.remote, cleanBranchName), true, GitPushTargetType.TRACKING_BRANCH)
     GitPushUtil.pushBranch(repository, branch.toGitLocalBranch(), pushTarget)
     return pushTarget.branch
   }
