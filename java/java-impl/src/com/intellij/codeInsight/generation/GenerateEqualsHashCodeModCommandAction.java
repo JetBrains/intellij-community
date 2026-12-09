@@ -232,7 +232,7 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
 
   /**
    * Generates the methods in the writable copy of the class, inserts them at the caret, like {@link GenerateMembersHandlerBase} does,
-   * and puts the caret into the first generated method.
+   * runs the code cleanup on them, and puts the caret into the first generated method.
    * When the wizard replaces the existing methods, it deletes them first, so the generation does not skip them.
    */
   private static void insert(@NotNull PsiClass aClass, @NotNull Wizard wizard, @NotNull ModPsiUpdater updater) {
@@ -260,9 +260,7 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
     }
     List<PsiGenerationInfo<PsiMethod>> inserted =
       GenerateMembersUtil.insertMembersAtOffset(aClass, offset, OverrideImplementUtil.convert2GenerationInfos(methods));
-    if (!inserted.isEmpty()) {
-      inserted.getFirst().positionCaret(updater, false);
-    }
+    GenerateMembersUtil.cleanupAndPositionCaret(inserted, updater, false);
   }
 
   /**

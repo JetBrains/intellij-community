@@ -3,12 +3,14 @@ package com.intellij.java.codeInsight.generation;
 
 import com.intellij.codeInsight.generation.GenerateGetterSetterModCommandAction;
 import com.intellij.codeInsight.generation.GetterTemplatesManager;
+import com.intellij.codeInspection.localCanBeFinal.LocalCanBeFinal;
 import com.intellij.codeInspection.options.OptDropdown;
 import com.intellij.codeInspection.options.OptHorizontalStack;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.options.OptionContainer;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
 import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.modcommand.ModEditOptions;
 import com.intellij.openapi.application.ReadAction;
@@ -21,6 +23,7 @@ import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
+import com.siyeh.ig.style.UnqualifiedFieldAccessInspection;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
@@ -106,9 +109,47 @@ public final class GenerateGetterSetterModCommandActionTest {
     }
   }
 
+  @Test
+  public void cleanupGeneratedAccessors() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.enableInspections(new UnqualifiedFieldAccessInspection(), new LocalCanBeFinal());
+    fixture.configureByText("Test.java", """
+      class Test {
+        int x;<caret>
+      }
+      """);
+    Pair<ActionContext, ModCommand> pair = ReadAction.computeBlocking(() -> {
+      ActionContext context = ActionContext.from(fixture.getEditor(), fixture.getFile());
+      ModEditOptions<?> editOptions = findEditOptions(fixture, GenerateGetterSetterModCommandAction.gettersAndSetters());
+      return Pair.create(context, editOptions.applyOptions(Map.of()));
+    });
+    EdtTestUtil.runInEdtAndWait(() -> CommandProcessor.getInstance().executeCommand(
+      fixture.getProject(),
+      () -> ModCommandExecutor.getInstance().executeInteractively(pair.first, pair.second, fixture.getEditor()),
+      null, null));
+    fixture.checkResult("""
+      class Test {
+        int x;
+
+          public int getX() {
+              return this.x;
+          }
+
+          public void setX(final int x) {
+              this.x = x;
+          }
+      }
+      """);
+  }
+
   private static @NotNull ModEditOptions<?> findEditOptions(@NotNull LightJavaCodeInsightTestFixture fixture) {
+    return findEditOptions(fixture, GenerateGetterSetterModCommandAction.getters());
+  }
+
+  private static @NotNull ModEditOptions<?> findEditOptions(@NotNull LightJavaCodeInsightTestFixture fixture,
+                                                            @NotNull ModCommandAction action) {
     ActionContext context = ActionContext.from(fixture.getEditor(), fixture.getFile());
-    ModCommand command = GenerateGetterSetterModCommandAction.getters().perform(context);
+    ModCommand command = action.perform(context);
     return assertInstanceOf(ModEditOptions.class, ContainerUtil.findLast(command.unpack(), c -> c instanceof ModEditOptions));
   }
 }

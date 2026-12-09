@@ -7,8 +7,11 @@ import com.intellij.codeInsight.ExceptionUtil;
 import com.intellij.codeInsight.NullableNotNullManager;
 import com.intellij.codeInsight.daemon.impl.quickfix.CreateFromUsageUtils;
 import com.intellij.codeInsight.intention.AddAnnotationPsiFix;
+import com.intellij.codeInspection.ex.GlobalInspectionContextBase;
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
@@ -65,6 +68,8 @@ import com.intellij.psi.PsiTypeParameterListOwner;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.PsiWildcardType;
+import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.codeStyle.CodeStyleManager;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
@@ -280,6 +285,25 @@ public final class GenerateMembersUtil {
 
     int offset = getOffsetInMethod(firstMember);
     navigator.moveCaretTo(offset);
+  }
+
+  /**
+   * Runs the code cleanup on the inserted members in the writable copy of a {@link ModCommandAction},
+   * like {@link GenerateMembersHandlerBase} does on the physical file, and puts the caret into the first member.
+   *
+   * @see GlobalInspectionContextBase#cleanupElementsInCopy(PsiElement...)
+   */
+  public static void cleanupAndPositionCaret(@NotNull List<? extends GenerationInfo> inserted,
+                                             @NotNull ModPsiUpdater updater,
+                                             boolean toEditMethodBody) {
+    List<PsiMember> members = ContainerUtil.mapNotNull(inserted, GenerationInfo::getPsiMember);
+    if (members.isEmpty()) return;
+    SmartPsiElementPointer<PsiMember> first = SmartPointerManager.createPointer(members.getFirst());
+    GlobalInspectionContextBase.cleanupElementsInCopy(members.toArray(PsiElement.EMPTY_ARRAY));
+    PsiMember firstMember = first.getElement();
+    if (firstMember != null) {
+      positionCaret(updater, firstMember, toEditMethodBody);
+    }
   }
 
   private static @NotNull PositionInfo getPositionInfo(PsiCodeBlock body) {

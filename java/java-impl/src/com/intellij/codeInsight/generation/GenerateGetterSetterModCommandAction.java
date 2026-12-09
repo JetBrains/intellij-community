@@ -171,7 +171,7 @@ public final class GenerateGetterSetterModCommandAction implements ModCommandAct
 
   /**
    * Inserts the prototypes into the writable copy of the class, like {@link GenerateMembersHandlerBase} does,
-   * and puts the caret into the first generated method.
+   * runs the code cleanup on them, and puts the caret into the first generated method.
    */
   private static void insert(@NotNull PsiClass aClass, int offset, @NotNull List<GenerationInfo> prototypes, @NotNull ModPsiUpdater updater) {
     List<GenerationInfo> inserted = GenerateMembersUtil.insertMembersAtOffset(aClass, offset, prototypes);
@@ -182,9 +182,7 @@ public final class GenerateGetterSetterModCommandAction implements ModCommandAct
         manager.reformat(member);
       }
     }
-    if (!inserted.isEmpty()) {
-      inserted.getFirst().positionCaret(updater, false);
-    }
+    GenerateMembersUtil.cleanupAndPositionCaret(inserted, updater, false);
   }
 
   private enum Mode {

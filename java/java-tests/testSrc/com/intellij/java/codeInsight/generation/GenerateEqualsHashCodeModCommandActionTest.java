@@ -6,6 +6,7 @@ import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.generation.EqualsHashCodeTemplatesManager;
 import com.intellij.codeInsight.generation.EqualsHashCodeTemplatesManagerBase;
 import com.intellij.codeInsight.generation.GenerateEqualsHashCodeModCommandAction;
+import com.intellij.codeInspection.PatternVariableCanBeUsedInspection;
 import com.intellij.codeInspection.options.OptGroup;
 import com.intellij.codeInspection.options.OptMultiSelector;
 import com.intellij.codeInspection.options.OptPane;
@@ -246,6 +247,36 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
       templatesManager.getState().defaultTemplateName = null;
       settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER = useInstanceof;
       settings.USE_ACCESSORS_IN_EQUALS_HASHCODE = useGetters;
+    }
+  }
+
+  @Test
+  public void cleanupIntroducesPatternVariable() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    EqualsHashCodeTemplatesManager templatesManager = EqualsHashCodeTemplatesManager.getInstance();
+    CodeInsightSettings settings = CodeInsightSettings.getInstance();
+    boolean useInstanceof = settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER;
+    try {
+      fixture.enableInspections(new PatternVariableCanBeUsedInspection());
+      fixture.configureByText("Test.java", """
+        class Test {
+          int first;
+          <caret>
+        }
+        """);
+      ActionContext context = createContext(fixture);
+      ModEditOptions<?> templateForm = ReadAction.computeBlocking(() -> findEditOptions(perform(context)));
+      ModEditOptions<?> fieldsForm = answer(templateForm, Map.of(
+        "template", EqualsHashCodeTemplatesManagerBase.INTELLI_J_DEFAULT,
+        "typeComparison", findTypeComparison(templateForm, "INSTANCEOF")));
+      execute(fixture, context, ReadAction.computeBlocking(() -> fieldsForm.applyOptions(Map.of())));
+      String text = fixture.getEditor().getDocument().getText();
+      assertTrue(text.contains("o instanceof Test test"), text);
+      assertFalse(text.contains("(Test) o"), text);
+    }
+    finally {
+      templatesManager.getState().defaultTemplateName = null;
+      settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER = useInstanceof;
     }
   }
 

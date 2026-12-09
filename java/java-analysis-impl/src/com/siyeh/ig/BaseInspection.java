@@ -137,7 +137,7 @@ public abstract class BaseInspection extends AbstractBaseJavaLocalInspectionTool
   @Override
   public final @NotNull PsiElementVisitor buildVisitor(@NotNull ProblemsHolder holder, boolean isOnTheFly) {
     final PsiFile file = holder.getFile();
-    assert file.isPhysical();
+    assert file.getOriginalFile().isPhysical();
     if (!shouldInspect(file)) {
       return PsiElementVisitor.EMPTY_VISITOR;
     }

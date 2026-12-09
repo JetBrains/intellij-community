@@ -51,6 +51,7 @@ import com.intellij.psi.controlFlow.ControlFlow;
 import com.intellij.psi.controlFlow.ControlFlowFactory;
 import com.intellij.psi.controlFlow.ControlFlowPolicy;
 import com.intellij.psi.controlFlow.ControlFlowUtil;
+import com.intellij.psi.impl.light.LightElement;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.util.containers.ContainerUtil;
@@ -344,7 +345,7 @@ public class LocalCanBeFinal extends AbstractBaseJavaLocalInspectionTool impleme
     if (result.isEmpty() && problems.isEmpty()) return null;
 
     for (PsiVariable variable : result) {
-      if (!variable.isPhysical()) continue;
+      if (variable instanceof LightElement) continue;
       final PsiIdentifier nameIdentifier = variable.getNameIdentifier();
       PsiElement problemElement = nameIdentifier != null ? nameIdentifier : variable;
       if (variable instanceof PsiParameter && !(((PsiParameter)variable).getDeclarationScope() instanceof PsiForeachStatementBase)) {

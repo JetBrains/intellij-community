@@ -136,8 +136,13 @@ public class ProblemDescriptorBase extends CommonProblemDescriptorImpl implement
            : startElement.getTextRange();
   }
 
-  private void assertPhysical(@NotNull PsiElement element) {
-    if (!element.isPhysical()) {
+  /**
+   * Accepts an element of a non-physical copy of a physical file, too.
+   * The code cleanup of a ModCommand inspects such a copy, see {@link com.intellij.codeInspection.ex.GlobalInspectionContextBase#cleanupElementsInCopy}.
+   */
+  private static void assertPhysical(@NotNull PsiElement element) {
+    PsiFile file = element.getContainingFile();
+    if (!element.isPhysical() && (file == null || file == file.getOriginalFile() || !file.getOriginalFile().isPhysical())) {
       LOG.error("Non-physical PsiElement. Physical element is required to be able to anchor the problem in the source tree: " +
                 element + "; parent: " + element.getParent() +"; file: " + element.getContainingFile());
     }

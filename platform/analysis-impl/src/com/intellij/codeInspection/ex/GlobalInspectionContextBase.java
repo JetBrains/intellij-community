@@ -7,12 +7,15 @@ import com.intellij.codeInsight.daemon.impl.DaemonProgressIndicator;
 import com.intellij.codeInspection.GlobalInspectionContext;
 import com.intellij.codeInspection.GlobalInspectionTool;
 import com.intellij.codeInspection.InspectionEP;
+import com.intellij.codeInspection.InspectionEngine;
 import com.intellij.codeInspection.InspectionManager;
 import com.intellij.codeInspection.InspectionManagerBase;
 import com.intellij.codeInspection.InspectionProfile;
 import com.intellij.codeInspection.InspectionProfileEntry;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.ProblemDescriptor;
+import com.intellij.codeInspection.ProblemDescriptorBase;
+import com.intellij.codeInspection.QuickFix;
 import com.intellij.codeInspection.SuppressionUtil;
 import com.intellij.codeInspection.lang.GlobalInspectionContextExtension;
 import com.intellij.codeInspection.lang.InspectionExtensionsFactory;
@@ -21,10 +24,18 @@ import com.intellij.codeInspection.reference.RefElementImpl;
 import com.intellij.codeInspection.reference.RefEntity;
 import com.intellij.codeInspection.reference.RefManager;
 import com.intellij.codeInspection.reference.RefManagerImpl;
+import com.intellij.concurrency.ConcurrencyUtils;
 import com.intellij.diagnostic.PluginException;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandExecutor;
+import com.intellij.modcommand.ModCommandQuickFix;
+import com.intellij.modcommand.ModHighlight;
+import com.intellij.modcommand.ModNavigate;
+import com.intellij.modcommand.ModUpdateFileText;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.PerformInBackgroundOption;
@@ -42,19 +53,25 @@ import com.intellij.openapi.util.EmptyRunnable;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Predicates;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.util.registry.Registry;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ex.ProgressIndicatorEx;
 import com.intellij.profile.codeInspection.InspectionProfileManager;
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager;
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileSystemItem;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.search.LocalSearchScope;
 import com.intellij.psi.search.scope.packageSet.NamedScope;
+import com.intellij.util.ObjectUtils;
+import com.intellij.util.PairProcessor;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.containers.CollectionFactory;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.HashingStrategy;
@@ -67,6 +84,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -574,6 +592,96 @@ public class GlobalInspectionContextBase extends UserDataHolderBase implements G
                                      @NotNull Predicate<? super ProblemDescriptor> shouldApplyFix,
                                      PsiElement @NotNull ... scope) {
     cleanupElements(project, runnable, shouldApplyFix, null, scope);
+  }
+
+  /**
+   * Runs code cleanup on elements of a non-physical file copy with the project current profile, for example,
+   * in the {@link com.intellij.modcommand.ModPsiUpdater} of a {@link com.intellij.modcommand.ModCommandAction}.
+   * Unlike {@link #cleanupElements(Project, Runnable, PsiElement...)}, it changes the copy synchronously.
+   * <p>
+   * It applies only the {@link ModCommandQuickFix} fixes whose commands change the copy only. It skips the other fixes.
+   * The scope of the inspections of the original file selects the inspections.
+   * The cleanup can replace the PSI of the elements. Keep a {@link com.intellij.psi.SmartPsiElementPointer} to use an element after it.
+   *
+   * @param scope the elements to clean up. They must be in the same non-physical file that has a document.
+   */
+  @ApiStatus.Internal
+  @RequiresReadLock
+  public static void cleanupElementsInCopy(PsiElement @NotNull ... scope) {
+    List<PsiElement> elements = ContainerUtil.filter(scope, e -> e != null && e.isValid());
+    if (elements.isEmpty()) return;
+    PsiFile file = elements.getFirst().getContainingFile();
+    if (file.isPhysical()) {
+      throw new IllegalArgumentException("The elements must be in a non-physical copy: " + file);
+    }
+    Document document = file.getViewProvider().getDocument();
+    if (document == null) return;
+    Project project = file.getProject();
+    PsiDocumentManager documentManager = PsiDocumentManager.getInstance(project);
+    documentManager.doPostponedOperationsAndUnblockDocument(document);
+    documentManager.commitDocument(document);
+    List<TextRange> ranges = ContainerUtil.mapNotNull(elements, PsiElement::getTextRange);
+    List<LocalInspectionToolWrapper> tools = getCleanupTools(project, file.getOriginalFile());
+    if (ranges.isEmpty() || tools.isEmpty()) return;
+
+    TextRange restrictRange = ranges.stream().reduce(TextRange::union).orElseThrow();
+    Map<LocalInspectionToolWrapper, List<ProblemDescriptor>> map = ConcurrencyUtils.runWithIndicatorOrContextCancellation(
+      _ -> InspectionEngine.inspectEx(tools, file, restrictRange, restrictRange, false, false, true, PairProcessor.alwaysTrue()));
+    // From the end of the file to its start, thus a fix does not move the problems that are not fixed yet.
+    List<ProblemDescriptorBase> descriptors = map.values().stream()
+      .flatMap(List::stream)
+      .map(descriptor -> ObjectUtils.tryCast(descriptor, ProblemDescriptorBase.class))
+      .filter(descriptor -> {
+        if (descriptor == null) return false;
+        TextRange range = descriptor.getTextRange();
+        return range != null && ContainerUtil.exists(ranges, r -> r.contains(range));
+      })
+      .sorted(Comparator.comparingInt((ProblemDescriptorBase descriptor) -> descriptor.getTextRange().getStartOffset()).reversed())
+      .toList();
+    VirtualFile virtualFile = file.getOriginalFile().getVirtualFile();
+    ModCommandExecutor executor = ModCommandExecutor.getInstance();
+    for (ProblemDescriptorBase descriptor : descriptors) {
+      if (descriptor.getStartElement() == null || descriptor.getEndElement() == null) continue;
+      QuickFix<?>[] fixes = descriptor.getFixes();
+      ModCommandQuickFix fix = fixes == null ? null : ContainerUtil.findInstance(fixes, ModCommandQuickFix.class);
+      if (fix == null) continue;
+      ModCommand command = fix.perform(project, descriptor);
+      if (!changesOnlyFile(command, virtualFile)) continue;
+      executor.executeForFileCopy(command, file);
+    }
+  }
+
+  /**
+   * @return true when {@link ModCommandExecutor#executeForFileCopy} can execute the command:
+   * it changes only the file and needs no UI
+   */
+  private static boolean changesOnlyFile(@NotNull ModCommand command, @Nullable VirtualFile file) {
+    return ContainerUtil.and(command.unpack(), c -> c instanceof ModUpdateFileText update ? update.file().equals(file) :
+                                                    c instanceof ModNavigate || c instanceof ModHighlight);
+  }
+
+  /**
+   * @return the enabled cleanup inspections of the project current profile for the file, with the inspections that they depend on
+   */
+  private static @NotNull List<LocalInspectionToolWrapper> getCleanupTools(@NotNull Project project, @NotNull PsiFile file) {
+    InspectionProfileImpl profile = InspectionProjectProfileManager.getInstance(project).getCurrentProfile();
+    Set<LocalInspectionToolWrapper> result = new LinkedHashSet<>();
+    for (Tools tools : profile.getAllEnabledInspectionTools(project)) {
+      if (!tools.getTool().isCleanupTool()) continue;
+      InspectionToolWrapper<?, ?> tool = tools.getEnabledTool(file, false);
+      if (tool == null) continue;
+      Set<InspectionToolWrapper<?, ?>> dependent = new LinkedHashSet<>();
+      profile.collectDependentInspections(tool, dependent, project);
+      dependent.add(tool);
+      for (InspectionToolWrapper<?, ?> wrapper : dependent) {
+        LocalInspectionToolWrapper local = wrapper instanceof GlobalInspectionToolWrapper global ? global.getSharedLocalInspectionToolWrapper() :
+                                           ObjectUtils.tryCast(wrapper, LocalInspectionToolWrapper.class);
+        if (local != null) {
+          result.add(local);
+        }
+      }
+    }
+    return new ArrayList<>(result);
   }
 
   public void close(boolean noSuspiciousCodeFound) {
