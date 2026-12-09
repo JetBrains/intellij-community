@@ -176,6 +176,29 @@ internal class LafDynamicPluginManagerTest {
       assertThat(manager.selectsAddedTheme(themePlugin, "plugin.theme")).isTrue()
     }
   }
+
+  @Test
+  fun `a reloaded theme provider keeps the current theme when its plugin is not unloaded`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val manager = service<LafDynamicPluginManager>()
+      val themePlugin = PluginId.getId("test.theme.plugin")
+      val uninstalledPlugin = PluginId.getId("test.uninstalled.plugin")
+
+      manager.beforePluginsUnloaded(currentThemeId = "current.theme")
+      manager.beforePluginUnload(PluginId.getId("test.dependency.plugin"), isUpdate = true)
+      manager.beforePluginUnload(uninstalledPlugin, isUpdate = false)
+      manager.themeProviderRemoved(themePlugin, "plugin.theme")
+      manager.themeProviderRemoved(uninstalledPlugin, "uninstalled.theme")
+      try {
+        assertThat(manager.selectsAddedTheme(themePlugin, "plugin.theme")).isFalse()
+        assertThat(manager.selectsAddedTheme(uninstalledPlugin, "uninstalled.theme")).isTrue()
+      }
+      finally {
+        manager.pluginsLoaded()
+      }
+      assertThat(manager.selectsAddedTheme(themePlugin, "plugin.theme")).isTrue()
+    }
+  }
 }
 
 private fun createColorsManager(configPath: Path, disposable: Disposable): EditorColorsManagerImpl {
