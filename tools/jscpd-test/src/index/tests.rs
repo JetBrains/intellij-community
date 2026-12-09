@@ -1,7 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use super::{Measures, index_files, index_home};
+use crate::accio::{Accio, IndexSource};
 use std::ffi::OsString;
+use std::path::Path;
 
 fn measures() -> Measures {
     Measures {
@@ -9,6 +11,15 @@ fn measures() -> Measures {
         cpu_ms: Some(420_000),
         max_rss_mb: Some(3_100),
         files: Some(20_455),
+    }
+}
+
+fn accio(closure: &str, gate: &str) -> Accio {
+    Accio {
+        index: IndexSource::Prebuilt,
+        closure: closure.to_owned(),
+        gate: gate.to_owned(),
+        ..Accio::shared(Path::new("accio.cmd"), Path::new("."))
     }
 }
 
@@ -23,8 +34,9 @@ fn the_index_needs_a_home_of_its_own() {
 #[test]
 fn the_summary_states_every_measure_on_one_line() {
     assert_eq!(
-        measures().summary("plugins/air", "plugins/air/", "/ci/accio-home"),
-        "plugins/air: accio index of plugins/air/ in /ci/accio-home: wall 61000 ms, CPU 420000 ms, max RSS 3100 MB, 20455 files"
+        measures().summary("plugins/air", &accio("plugins/air/", "check:rust unused:kotlin"), "/ci/accio-home"),
+        "plugins/air: accio index of plugins/air/ for the gate check:rust unused:kotlin in /ci/accio-home: wall 61000 ms, CPU \
+         420000 ms, max RSS 3100 MB, 20455 files"
     );
     let unknown = Measures {
         cpu_ms: None,
@@ -33,7 +45,7 @@ fn the_summary_states_every_measure_on_one_line() {
         ..measures()
     };
     assert_eq!(
-        unknown.summary("plugins/air", "", "C:\\ci"),
+        unknown.summary("plugins/air", &accio("", ""), "C:\\ci"),
         "plugins/air: accio index of the whole checkout in C:\\ci: wall 61000 ms, CPU unknown, max RSS unknown, unknown files"
     );
 }

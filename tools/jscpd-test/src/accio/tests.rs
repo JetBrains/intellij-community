@@ -1,18 +1,16 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-#[cfg(unix)]
-use super::Accio;
-use super::IndexSource;
+use super::{Accio, IndexSource};
+use std::ffi::OsStr;
 #[cfg(unix)]
 use std::fs;
-#[cfg(unix)]
 use std::path::Path;
 
 /// A wrapper that logs each call to `calls.log` of the checkout. `accio index` creates the index, a marker file. A
 /// query answers `{"answer": 1}` with the index, and the answer of accio without an index otherwise, with exit code 3.
 /// A query with the argument `broken` fails with exit code 1.
 #[cfg(unix)]
-const FAKE_WRAPPER: &str = r#"echo "$* NO_BUILD=${ACCIO_NO_BUILD-} CLOSURE=${ACCIO_CLOSURE-}" >> calls.log
+const FAKE_WRAPPER: &str = r#"echo "$* NO_BUILD=${ACCIO_NO_BUILD-} CLOSURE=${ACCIO_CLOSURE-} GATE=${ACCIO_GATE-}" >> calls.log
 case "$1" in
   index) touch indexed; exit 0 ;;
   broken) echo 'Error: broken' >&2; exit 1 ;;
@@ -32,6 +30,7 @@ fn accio(root: &Path, index: IndexSource) -> Accio {
     Accio {
         index,
         closure: "plugins/air/".to_owned(),
+        gate: "check:rust unused:kotlin".to_owned(),
         ..Accio::shared(&wrapper, root)
     }
 }
@@ -69,7 +68,10 @@ fn a_query_of_the_prebuilt_index_builds_no_index_and_takes_the_answer_without_an
         .ask(&args(&["check", "--format", "json"]), &[4, 5])
         .expect("an answer");
     assert_eq!(answer, NO_INDEX_ANSWER);
-    assert_eq!(calls(root.path()), ["check --format json NO_BUILD=1 CLOSURE=plugins/air/"]);
+    assert_eq!(
+        calls(root.path()),
+        ["check --format json NO_BUILD=1 CLOSURE=plugins/air/ GATE=check:rust unused:kotlin"]
+    );
 }
 
 #[cfg(unix)]
@@ -80,7 +82,47 @@ fn a_failed_query_of_the_prebuilt_index_is_an_error_and_builds_no_index() {
         .ask(&args(&["broken"]), &[])
         .expect_err("a failed query");
     assert_eq!(error.to_string(), "accio broken failed with exit status: 1:\nError: broken\n");
-    assert_eq!(calls(root.path()), ["broken NO_BUILD=1 CLOSURE=plugins/air/"]);
+    assert_eq!(
+        calls(root.path()),
+        ["broken NO_BUILD=1 CLOSURE=plugins/air/ GATE=check:rust unused:kotlin"]
+    );
+}
+
+#[test]
+fn a_command_of_the_prebuilt_index_names_its_closure_and_its_gate_or_neither() {
+    let variables = |closure: &str, gate: &str| {
+        let accio = Accio {
+            index: IndexSource::Prebuilt,
+            closure: closure.to_owned(),
+            gate: gate.to_owned(),
+            ..Accio::shared(Path::new("accio.cmd"), Path::new("."))
+        };
+        let command = accio.command();
+        let mut variables: Vec<(String, Option<String>)> = command
+            .get_envs()
+            .map(|(name, value)| {
+                let text = |text: &OsStr| text.to_string_lossy().into_owned();
+                (text(name), value.map(text))
+            })
+            .filter(|(name, _)| name.starts_with("ACCIO_"))
+            .collect();
+        variables.sort();
+        variables
+    };
+    let set = |name: &str, value: &str| (name.to_owned(), Some(value.to_owned()));
+    let removed = |name: &str| (name.to_owned(), None);
+    assert_eq!(
+        variables("plugins/air/", "check:rust unused:kotlin"),
+        [
+            set("ACCIO_CLOSURE", "plugins/air/"),
+            set("ACCIO_GATE", "check:rust unused:kotlin"),
+            set("ACCIO_NO_BUILD", "1")
+        ]
+    );
+    assert_eq!(
+        variables("", ""),
+        [removed("ACCIO_CLOSURE"), removed("ACCIO_GATE"), set("ACCIO_NO_BUILD", "1")]
+    );
 }
 
 #[cfg(unix)]

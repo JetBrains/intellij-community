@@ -33,8 +33,8 @@ use std::path::Path;
 /// the runner of the test.
 pub(crate) const ACCIO_ENV_VAR: &str = "ACCIO_CHECK_TEST_ACCIO";
 
-/// The prefix of the variables of the rule, see [`RuleInput`]. The facts file gives the check guide and the closure of
-/// the prebuilt index.
+/// The prefix of the variables of the rule, see [`RuleInput`]. The facts file gives the check guide, and the closure and
+/// the gate of the prebuilt index.
 const PREFIX: &str = "ACCIO_CHECK_TEST_";
 
 /// The class of every case of the report, as a Rust test names the module of its cases.

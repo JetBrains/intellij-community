@@ -13,14 +13,15 @@
   with violations is a failed case. It has the tag `manual`, so only its label or `code-gates.cmd` runs it.
 
 All read the facts file of the system, `code-gates.json` (`src/facts.rs`), when `facts` names it: the guide sentences,
-the scope of the unused test and the closure of the CI index. `community/tools/code-gates.cmd` runs the same binary on
+the scope of the unused test, and the closure and the gate of the CI index. `community/tools/code-gates.cmd` runs the same binary on
 the command line with the same file, and with no Bazel.
 
 An accio test reads the index home of the user by default. On CI, `code-gates.cmd <system> --index` first builds one
 index in the `ACCIO_HOME` of the build, and the Bazel step passes `--test_env=ACCIO_HOME=<home>` and
 `--test_env=ACCIO_GATE_INDEX=prebuilt`. The step also passes the `CARGO_HOME` and the `RUST_SRC_PATH` of the index
 build, because accio opens an index with the library environment of its process. The test then reads that index and
-builds none. The module documentation of
+builds none. The runner itself sets `ACCIO_CLOSURE` and `ACCIO_GATE` from the facts file for each accio command of that
+index, so the step passes neither. The module documentation of
 `src/main.rs`, `src/unused.rs`, `src/check.rs`, `src/accio.rs`, `src/index.rs` and `src/cli.rs` describes the runs.
 """
 
@@ -299,8 +300,8 @@ def accio_check_test(
       name: the name of the test target.
       anchor: a file of the directory of the system, such as its jscpd configuration; the test finds the checkout
         through it, and checks the files under its directory.
-      facts: the facts file of the system, `code-gates.json`: its `checkGuide` a failure prints, and its
-        `index.closure` names the prebuilt index.
+      facts: the facts file of the system, `code-gates.json`: its `checkGuide` a failure prints. Its `index.closure`
+        names the prebuilt index, and its `checkLanguages` and `unusedLanguages` give the gate of that index.
       tags: the tags of the test.
       **kwargs: the common attributes of a test, such as `size` or `timeout`.
     """
@@ -345,7 +346,7 @@ def code_gates(
       code_rules: declare the accio check of the rules of `.accio/rules.toml`. Its report has the form of a Rust test,
         so it takes no class name.
       facts: the facts file of the system, `code-gates.json` beside `jscpd_config`: the guide sentences, the scope
-        entries of the unused test and the closure of the CI index.
+        entries of the unused test, and the closure and the gate of the CI index.
       srcs: the scanned files of a hermetic copy-paste test.
       working_copy: the copy-paste test scans the checkout instead of the runfiles.
       duplicate_code_name: the name of the copy-paste test instead of `<name>-duplicate-code_test`, so an older

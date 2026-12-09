@@ -21,7 +21,7 @@ fn a_missing_key_takes_its_default() {
 fn every_key_is_read() {
     let facts = Facts::parse(
         r#"{"guide": "a", "unusedGuide": "b", "unusedScopes": ["../x", "!**/gen/**"], "unusedLanguages": ["kotlin", "rust"],
-            "checkGuide": "c", "index": {"closure": "plugins/air/"}}"#,
+            "checkGuide": "c", "checkLanguages": ["java", "rust"], "index": {"closure": "plugins/air/"}}"#,
     )
     .expect("facts");
     assert_eq!(
@@ -32,11 +32,33 @@ fn every_key_is_read() {
             unused_scopes: vec!["../x".to_owned(), "!**/gen/**".to_owned()],
             unused_languages: vec!["kotlin".to_owned(), "rust".to_owned()],
             check_guide: "c".to_owned(),
+            check_languages: vec!["java".to_owned(), "rust".to_owned()],
             index: IndexFacts {
                 closure: "plugins/air/".to_owned(),
             },
         }
     );
+}
+
+#[test]
+fn the_gate_names_the_languages_of_each_query_of_a_closure() {
+    let facts = Facts::parse(
+        r#"{"unusedLanguages": ["kotlin", "java", "rust"], "checkLanguages": ["java", "rust"], "index": {"closure": "plugins/air/"}}"#,
+    )
+    .expect("facts");
+    assert_eq!(facts.index_gate(), "check:java,rust unused:kotlin,java,rust");
+}
+
+#[test]
+fn a_query_without_languages_reads_every_language() {
+    let facts = Facts::parse(r#"{"index": {"closure": "plugins/air/"}}"#).expect("facts");
+    assert_eq!(facts.index_gate(), "check unused");
+}
+
+#[test]
+fn the_index_of_the_whole_checkout_has_no_gate() {
+    let facts = Facts::parse(r#"{"unusedLanguages": ["kotlin"], "checkLanguages": ["rust"]}"#).expect("facts");
+    assert_eq!(facts.index_gate(), "");
 }
 
 #[test]

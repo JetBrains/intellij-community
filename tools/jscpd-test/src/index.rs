@@ -5,7 +5,9 @@
 //!
 //! A CI build runs the command once, before the Bazel step. The command needs `ACCIO_HOME`, the index home of the
 //! build, and it fails without it, so it never builds into the index home of the user. It sets `ACCIO_CLOSURE` to
-//! `index.closure` of the facts file and runs `accio index` through `community/tools/accio.cmd` in the checkout. The
+//! `index.closure` of the facts file and `ACCIO_GATE` to the gate of the facts, see `Facts::index_gate`, and runs
+//! `accio index` through `community/tools/accio.cmd` in the checkout. The index then holds only the files that the
+//! queries of the accio tests read. The tests set the same two variables for each query, see the `accio` module. The
 //! rest of the environment, such as `CARGO_HOME` and `RUST_SRC_PATH`, goes to accio as it is. The Bazel step then runs
 //! the tests with the same `ACCIO_HOME`, `CARGO_HOME` and `RUST_SRC_PATH`, and with `ACCIO_GATE_INDEX=prebuilt`, see the
 //! `accio` module. accio opens an index with the library environment of its process, so the test must see the
@@ -22,6 +24,7 @@ use serde::Deserialize;
 use std::env;
 use std::error::Error;
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -47,12 +50,20 @@ pub(crate) struct Measures {
 }
 
 impl Measures {
-    /// The line that states the measures of the index of `system`, built with `closure` in `home`.
-    pub(crate) fn summary(&self, system: &str, closure: &str, home: &str) -> String {
-        let closure = if closure.is_empty() { "the whole checkout" } else { closure };
+    /// The line that states the measures of the index of `system`, built with the closure and the gate of `accio` in
+    /// `home`.
+    pub(crate) fn summary(&self, system: &str, accio: &Accio, home: &str) -> String {
+        let mut index = if accio.closure.is_empty() {
+            "the whole checkout".to_owned()
+        } else {
+            accio.closure.clone()
+        };
+        if !accio.gate.is_empty() {
+            let _ = write!(index, " for the gate {}", accio.gate);
+        }
         let known = |value: Option<u64>, unit: &str| value.map_or_else(|| "unknown".to_owned(), |value| format!("{value} {unit}"));
         format!(
-            "{system}: accio index of {closure} in {home}: wall {} ms, CPU {}, max RSS {}, {} files",
+            "{system}: accio index of {index} in {home}: wall {} ms, CPU {}, max RSS {}, {} files",
             self.wall_ms,
             known(self.cpu_ms, "ms"),
             known(self.max_rss_mb, "MB"),
@@ -98,12 +109,7 @@ pub(crate) fn run(accio: &Path, root: &Path, system: &str, facts: &Facts) -> Res
             return Ok(false);
         }
     };
-    let accio = Accio {
-        wrapper: accio.to_path_buf(),
-        root: root.to_path_buf(),
-        index: IndexSource::Prebuilt,
-        closure: facts.index.closure.clone(),
-    };
+    let accio = Accio::of_system(accio, root, IndexSource::Prebuilt, facts);
     let started = Instant::now();
     let status = accio.command().arg("index").status()?;
     let wall = started.elapsed();
@@ -119,7 +125,7 @@ pub(crate) fn run(accio: &Path, root: &Path, system: &str, facts: &Facts) -> Res
         max_rss_mb: usage.as_ref().map(|usage| usage.max_rss_mb),
         files: index_files(&String::from_utf8_lossy(&stats.stdout)),
     };
-    println!("{}", measures.summary(system, &facts.index.closure, &home));
+    println!("{}", measures.summary(system, &accio, &home));
     if env::var_os(TEAMCITY_ENV_VAR).is_some() {
         for statistic in measures.statistics() {
             println!("{statistic}");

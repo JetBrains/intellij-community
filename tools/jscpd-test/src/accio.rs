@@ -5,7 +5,9 @@
 //!
 //! A query reads one of two indexes, see [`IndexSource`]. By default it reads the index home of the user, and a query
 //! without an answer builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, it reads the index that
-//! `code-gates.cmd <system> --index` built before, see the `index` module, and it never builds an index.
+//! `code-gates.cmd <system> --index` built before, see the `index` module, and it never builds an index. The closure
+//! and the gate of the facts name that index, and the runner sets both variables of accio for each command that it
+//! starts, see [`Accio::command`].
 
 use crate::facts::Facts;
 use crate::{env_var, resolve, root_of, rule_facts, wrapper_command};
@@ -24,6 +26,9 @@ const PREBUILT: &str = "prebuilt";
 
 /// The variable of accio that names the directories of a partial index, see `accio index --help`.
 const CLOSURE_ENV_VAR: &str = "ACCIO_CLOSURE";
+
+/// The variable of accio that names the queries of a gate on a partial index, see `accio index --help`.
+const GATE_ENV_VAR: &str = "ACCIO_GATE";
 
 /// The variable of accio that stops a query from a build, a wait for a build, or a refresh of the index.
 const NO_BUILD_ENV_VAR: &str = "ACCIO_NO_BUILD";
@@ -65,13 +70,7 @@ impl RuleInput {
 
     /// The accio of the checkout of the test, with the index that [`GATE_INDEX_ENV_VAR`] selects.
     pub(crate) fn accio(&self) -> Result<Accio, Box<dyn Error>> {
-        let index = IndexSource::parse(env::var(GATE_INDEX_ENV_VAR).ok().as_deref()).map_err(io::Error::other)?;
-        Ok(Accio {
-            wrapper: self.accio.clone(),
-            root: self.root.clone(),
-            index,
-            closure: self.facts.index.closure.clone(),
-        })
+        Ok(Accio::of_system(&self.accio, &self.root, IndexSource::from_env()?, &self.facts))
     }
 }
 
@@ -96,6 +95,11 @@ impl IndexSource {
             Some(other) => Err(format!("{GATE_INDEX_ENV_VAR} is {other}, and only {PREBUILT} or no value is known")),
         }
     }
+
+    /// The index that [`GATE_INDEX_ENV_VAR`] of the process selects.
+    pub(crate) fn from_env() -> io::Result<Self> {
+        Self::parse(env::var(GATE_INDEX_ENV_VAR).ok().as_deref()).map_err(io::Error::other)
+    }
 }
 
 /// The wrapper `accio.cmd` of a checkout, and the index that its queries read.
@@ -106,6 +110,8 @@ pub(crate) struct Accio {
     pub(crate) index: IndexSource,
     /// The closure of the prebuilt index, see `IndexFacts::closure`.
     pub(crate) closure: String,
+    /// The gate of the prebuilt index, see [`Facts::index_gate`].
+    pub(crate) gate: String,
 }
 
 impl Accio {
@@ -116,21 +122,36 @@ impl Accio {
             root: root.to_path_buf(),
             index: IndexSource::Shared,
             closure: String::new(),
+            gate: String::new(),
         }
     }
 
-    /// A command of the wrapper, without arguments. A command of the prebuilt index names its closure, or no closure
-    /// for the index of the whole checkout, and it builds nothing unless it is `accio index`. The command keeps every
-    /// other variable of the process: accio opens an index with the library environment of its process, such as
-    /// `CARGO_HOME` and `RUST_SRC_PATH`, so a query must see the environment that built the index.
+    /// The accio of the checkout `root` with the index `index`, and with the closure and the gate of the facts of the
+    /// system for a prebuilt index.
+    pub(crate) fn of_system(wrapper: &Path, root: &Path, index: IndexSource, facts: &Facts) -> Self {
+        Self {
+            index,
+            closure: facts.index.closure.clone(),
+            gate: facts.index_gate(),
+            ..Self::shared(wrapper, root)
+        }
+    }
+
+    /// A command of the wrapper, without arguments. A command of the prebuilt index names its closure and its gate,
+    /// or neither for the index of the whole checkout, and it builds nothing unless it is `accio index`. accio keeps
+    /// the index of each closure and gate apart, so the build and each query of one index name the same values. The
+    /// command keeps every other variable of the process: accio opens an index with the library environment of its
+    /// process, such as `CARGO_HOME` and `RUST_SRC_PATH`, so a query must see the environment that built the index.
     pub(crate) fn command(&self) -> Command {
         let mut command = wrapper_command(&self.wrapper, &self.root);
         if self.index == IndexSource::Prebuilt {
             command.env(NO_BUILD_ENV_VAR, "1");
-            if self.closure.is_empty() {
-                command.env_remove(CLOSURE_ENV_VAR);
-            } else {
-                command.env(CLOSURE_ENV_VAR, &self.closure);
+            for (variable, value) in [(CLOSURE_ENV_VAR, &self.closure), (GATE_ENV_VAR, &self.gate)] {
+                if value.is_empty() {
+                    command.env_remove(variable);
+                } else {
+                    command.env(variable, value);
+                }
             }
         }
         command

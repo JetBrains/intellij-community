@@ -18,7 +18,7 @@
 //! The wrapper sets `BUILD_WORKSPACE_DIRECTORY` to the checkout root, as `bt.cmd` does: the path of the binary is in a
 //! cache and says nothing about the checkout.
 
-use crate::accio::{Accio, GATE_INDEX_ENV_VAR, IndexSource};
+use crate::accio::{Accio, IndexSource};
 use crate::change::Change;
 use crate::check::check_cases;
 use crate::facts::Facts;
@@ -126,14 +126,7 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
     let tools = tools_dir(&root);
     let wrapper = tools.join("accio.cmd");
     let jscpd = tools.join("jscpd.cmd");
-    let accio = || -> Result<Accio, Box<dyn Error>> {
-        let index = IndexSource::parse(env::var(GATE_INDEX_ENV_VAR).ok().as_deref()).map_err(io::Error::other)?;
-        Ok(Accio {
-            index,
-            closure: facts.index.closure.clone(),
-            ..Accio::shared(&wrapper, &root)
-        })
-    };
+    let accio = || IndexSource::from_env().map(|index| Accio::of_system(&wrapper, &root, index, &facts));
     let cases = match &request.gate {
         Gate::CopyPaste => copy_paste(&jscpd, &root, &config_file, &facts.guide, None)?,
         Gate::CopyPasteOfChange { base } => {
