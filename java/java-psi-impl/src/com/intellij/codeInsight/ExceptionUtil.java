@@ -75,16 +75,13 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class ExceptionUtil {
   private static final @NonNls String CLONE_METHOD_NAME = "clone";
-  private static final int MAXIMUM_CATCH_BLOCK_COUNT = 30;
 
   private ExceptionUtil() {}
 
@@ -282,7 +279,7 @@ public final class ExceptionUtil {
 
   private static void addException(@NotNull List<PsiClassType> array, @Nullable PsiClassType exception) {
     if (exception == null) return ;
-    for (int i = array.size()-1; i>=0; i--) {
+    for (int i = array.size() - 1; i >= 0; i--) {
       PsiClassType exception1 = array.get(i);
       if (exception1.isAssignableFrom(exception)) return;
       if (exception.isAssignableFrom(exception1)) {
@@ -306,18 +303,17 @@ public final class ExceptionUtil {
     return UnhandledExceptions.collect(element, topElement, includeSelfCalls).exceptions();
   }
 
-  private static @NotNull List<PsiClassType> getUnhandledExceptions(@NotNull PsiMethodReferenceExpression methodReferenceExpression,
-                                                                    PsiElement topElement) {
+  private static @NotNull List<PsiClassType> getUnhandledExceptions(@NotNull PsiMethodReferenceExpression methodReferenceExpression) {
     final JavaResolveResult resolveResult = methodReferenceExpression.advancedResolve(false);
     final PsiElement resolve = resolveResult.getElement();
     if (resolve instanceof PsiMethod) {
       final PsiElement referenceNameElement = methodReferenceExpression.getReferenceNameElement();
-      return getUnhandledExceptions((PsiMethod)resolve, referenceNameElement, topElement, resolveResult::getSubstitutor);
+      return getUnhandledExceptions((PsiMethod)resolve, referenceNameElement, resolveResult::getSubstitutor);
     }
     return Collections.emptyList();
   }
 
-  public static @NotNull List<PsiClassType> getUnhandledExceptions(final PsiElement @NotNull [] elements) {
+  public static @NotNull List<PsiClassType> getUnhandledExceptions(PsiElement @NotNull [] elements) {
     final List<PsiClassType> array = new ArrayList<>();
 
     final PsiElementVisitor visitor = new JavaRecursiveElementWalkingVisitor() {
@@ -356,7 +352,7 @@ public final class ExceptionUtil {
     if (element instanceof PsiEnumConstant) {
       final PsiMethod method = ((PsiEnumConstant)element).resolveMethod();
       if (method != null) {
-        return getUnhandledExceptions(method, element, null, () -> PsiSubstitutor.EMPTY);
+        return getUnhandledExceptions(method, element, () -> PsiSubstitutor.EMPTY);
       }
       return Collections.emptyList();
     }
@@ -367,7 +363,7 @@ public final class ExceptionUtil {
       return getUnhandledExceptions((PsiThrowStatement)element, null);
     }
     if (element instanceof PsiMethodReferenceExpression) {
-      return getUnhandledExceptions((PsiMethodReferenceExpression)element, null);
+      return getUnhandledExceptions((PsiMethodReferenceExpression)element);
     }
     if (element instanceof PsiResourceListElement) {
       return getUnhandledCloserExceptions((PsiResourceListElement)element, null);
@@ -382,12 +378,12 @@ public final class ExceptionUtil {
     return getUnhandledExceptions(new PsiElement[]{element});
   }
 
-  public static @NotNull List<PsiClassType> getUnhandledExceptions(final @NotNull PsiCallExpression methodCall, final @Nullable PsiElement topElement) {
+  public static @NotNull List<PsiClassType> getUnhandledExceptions(@NotNull PsiCallExpression methodCall, @Nullable PsiElement topElement) {
     return getUnhandledExceptions(methodCall, topElement, c -> false);
   }
 
-  static @NotNull List<PsiClassType> getUnhandledExceptions(final @NotNull PsiCall methodCall,
-                                                            final @Nullable PsiElement topElement,
+  static @NotNull List<PsiClassType> getUnhandledExceptions(@NotNull PsiCall methodCall,
+                                                            @Nullable PsiElement topElement,
                                                             @NotNull Predicate<? super PsiCall> skipCondition) {
     //exceptions only influence the invocation type after overload resolution is complete
     if (MethodCandidateInfo.isOverloadCheck()) {
@@ -662,7 +658,6 @@ public final class ExceptionUtil {
 
   private static @NotNull List<PsiClassType> getUnhandledExceptions(@NotNull PsiMethod method,
                                                                     PsiElement element,
-                                                                    PsiElement topElement,
                                                                     @NotNull Supplier<? extends PsiSubstitutor> substitutor) {
     if (isArrayClone(method, element)) {
       return Collections.emptyList();
@@ -672,7 +667,7 @@ public final class ExceptionUtil {
       return Collections.emptyList();
     }
 
-    return getUnhandledExceptions(element, topElement, substitutor.get(), referencedTypes);
+    return getUnhandledExceptions(element, null, substitutor.get(), referencedTypes);
   }
 
   private static List<PsiClassType> getUnhandledExceptions(PsiElement element,
@@ -686,12 +681,12 @@ public final class ExceptionUtil {
         final PsiType type = PsiClassImplUtil.correctType(GenericsUtil.eliminateWildcards(substitutor.substitute(referencedType), false), element.getResolveScope());
         if (!(type instanceof PsiClassType)) continue;
         PsiClassType classType = (PsiClassType)type;
-        PsiClass exceptionClass = ((PsiClassType)type).resolve();
+        PsiClass exceptionClass = classType.resolve();
         if (exceptionClass != null && isUncheckedException(classType)) continue;
 
         if (getHandlePlace(element, classType, topElement) != HandlePlace.UNHANDLED) continue;
 
-        result.add((PsiClassType)type);
+        result.add(classType);
       }
 
       return result;
@@ -726,11 +721,11 @@ public final class ExceptionUtil {
            InheritanceUtil.isInheritor(psiClass, CommonClassNames.JAVA_LANG_ERROR);
   }
 
-  public static boolean isUncheckedExceptionOrSuperclass(final @NotNull PsiClassType type) {
+  public static boolean isUncheckedExceptionOrSuperclass(@NotNull PsiClassType type) {
     return isGeneralExceptionType(type) || isUncheckedException(type);
   }
 
-  public static boolean isGeneralExceptionType(final @NotNull PsiType type) {
+  public static boolean isGeneralExceptionType(@NotNull PsiType type) {
     return type.equalsToText(CommonClassNames.JAVA_LANG_THROWABLE) ||
            type.equalsToText(CommonClassNames.JAVA_LANG_EXCEPTION) ||
            type.equalsToText(CommonClassNames.JAVA_LANG_ERROR);
@@ -800,7 +795,7 @@ public final class ExceptionUtil {
         // exception thrown from within class instance initializer must be handled in every class constructor
         // check each constructor throws exception or superclass (there must be at least one)
         final PsiClass aClass = ((PsiClassInitializer)parent).getContainingClass();
-        return HandlePlace.fromBoolean(areAllConstructorsThrow(aClass, exceptionType));
+        return HandlePlace.fromBoolean(allConstructorsThrow(aClass, exceptionType));
       }
     }
     else if (parent instanceof PsiTryStatement) {
@@ -838,7 +833,7 @@ public final class ExceptionUtil {
       final PsiClass aClass = ((PsiField)parent).getContainingClass();
       if (aClass != null && !(aClass instanceof PsiAnonymousClass) && !((PsiField)parent).hasModifierProperty(PsiModifier.STATIC)) {
         // exceptions thrown in field initializers should be thrown in all class constructors
-        return HandlePlace.fromBoolean(areAllConstructorsThrow(aClass, exceptionType));
+        return HandlePlace.fromBoolean(allConstructorsThrow(aClass, exceptionType));
       }
     }
     return getHandlePlace(parent, exceptionType, topElement);
@@ -855,7 +850,7 @@ public final class ExceptionUtil {
     return true;
   }
 
-  private static boolean areAllConstructorsThrow(final @Nullable PsiClass aClass, @NotNull PsiClassType exceptionType) {
+  private static boolean allConstructorsThrow(@Nullable PsiClass aClass, @NotNull PsiClassType exceptionType) {
     if (aClass == null) return false;
     final PsiMethod[] constructors = aClass.getConstructors();
     boolean thrown = constructors.length != 0;
@@ -873,8 +868,7 @@ public final class ExceptionUtil {
     PsiCodeBlock finallyBlock = tryStatement.getFinallyBlock();
     if (finallyBlock != null && blockCompletesAbruptly(finallyBlock)) return HandlePlace.UNKNOWN;
 
-    final PsiParameter[] catchBlockParameters = tryStatement.getCatchBlockParameters();
-    for (PsiParameter parameter : catchBlockParameters) {
+    for (PsiParameter parameter : tryStatement.getCatchBlockParameters()) {
       PsiType paramType = parameter.getType();
       if (paramType.isAssignableFrom(exceptionType)) return new HandlePlace.TryCatch(tryStatement, parameter);
     }
@@ -882,7 +876,7 @@ public final class ExceptionUtil {
     return HandlePlace.UNHANDLED;
   }
 
-  private static boolean blockCompletesAbruptly(final @NotNull PsiCodeBlock finallyBlock) {
+  private static boolean blockCompletesAbruptly(@NotNull PsiCodeBlock finallyBlock) {
     try {
       ControlFlow flow = ControlFlowFactory.getInstance(finallyBlock.getProject()).getControlFlow(finallyBlock, LocalsOrMyInstanceFieldsControlFlowPolicy.getInstance(), false);
       int completionReasons = ControlFlowUtil.getCompletionReasons(flow, 0, flow.getSize());
@@ -922,62 +916,11 @@ public final class ExceptionUtil {
   public static void sortExceptionsByHierarchy(@NotNull List<? extends PsiClassType> exceptions) {
     if (exceptions.size() <= 1) return;
     sortExceptionsByHierarchy(exceptions.subList(1, exceptions.size()));
-    for (int i=0; i<exceptions.size()-1;i++) {
-      if (TypeConversionUtil.isAssignable(exceptions.get(i), exceptions.get(i+1))) {
-        Collections.swap(exceptions, i,i+1);
+    for (int i = 0; i < exceptions.size() - 1; i++) {
+      if (TypeConversionUtil.isAssignable(exceptions.get(i), exceptions.get(i + 1))) {
+        Collections.swap(exceptions, i, i + 1);
       }
     }
-  }
-
-
-  /**
-   * Sorts the list of catch sections based on their exception hierarchy.
-   * This method only works with single exceptions in the catch block.
-   *
-   * @param catchSectionList a not-null list of {@code PsiCatchSection} representing the catch sections to be sorted
-   * @return true if the sorting operation was successful; {@code false} otherwise.
-   */
-  public static boolean sortCatchSectionByHierarchy(@NotNull List<? extends PsiCatchSection> catchSectionList) {
-    if (catchSectionList.size() > MAXIMUM_CATCH_BLOCK_COUNT) return false;
-    for (int i = 0; i < catchSectionList.size() - 1; i++) {
-      for (int j = 0; j < catchSectionList.size() - i - 1; j++) {
-        PsiType current = catchSectionList.get(j).getCatchType();
-        PsiType next = catchSectionList.get(j + 1).getCatchType();
-        if (current == null || next == null) return false;
-        if (!(current instanceof PsiClassType) || !(next instanceof PsiClassType)) return false;
-        if (TypeConversionUtil.isAssignable(current, next)) {
-          Collections.swap(catchSectionList, j, j + 1);
-        }
-      }
-    }
-    return true;
-  }
-
-  /**
-   * Checks if there are duplicate exception types across.
-   * This includes both individual exception types and disjunction types in multi-catch blocks.
-   *
-   * @param catchSectionList a list of {@code PsiCatchSection}
-   * @return {@code true} if there is any duplicate exception type across the provided catch sections, {@code false} if it is
-   * impossible to detect an exception type or {@code catchSectionList} contains duplicate exceptions.
-   */
-  public static boolean hasDuplicateExceptions(@NotNull List<? extends PsiCatchSection> catchSectionList) {
-    Set<PsiType> uniqueTypeSet = new HashSet<>();
-    int typesCount = 0;
-    for (PsiCatchSection catchSection : catchSectionList) {
-      PsiType type = catchSection.getCatchType();
-      if (type instanceof PsiDisjunctionType) {
-        List<PsiType> disjunctionTypeList = ((PsiDisjunctionType) type).getDisjunctions();
-        typesCount += disjunctionTypeList.size();
-        uniqueTypeSet.addAll(disjunctionTypeList);
-      } else if (type instanceof PsiClassType) {
-        uniqueTypeSet.add(type);
-        typesCount++;
-      } else {
-        return false;
-      }
-    }
-    return typesCount != uniqueTypeSet.size();
   }
 
   /**
