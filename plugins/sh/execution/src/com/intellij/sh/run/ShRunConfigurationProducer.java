@@ -37,14 +37,15 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
     if (virtualFile == null || virtualFile instanceof LightVirtualFile) return false;
     if (!TrustedFiles.isTrusted(virtualFile, psiFile.getProject())) return false;
 
-    String defaultShell = ShShellDetection.getDefaultShell(psiFile.getProject());
     String shebang = ShShebangParserUtil.getShebangExecutable((ShFile)psiFile);
     if (shebang != null) {
       Pair<String, String> result = parseInterpreterAndOptions(shebang);
       configuration.setInterpreterPath(result.first);
       configuration.setInterpreterOptions(result.second);
     } else {
-      configuration.setInterpreterPath(defaultShell);
+      configuration.setInterpreterPath(
+        ShShellDetection.getDefaultShell(psiFile.getProject())
+      );
     }
     configuration.setScriptWorkingDirectory(virtualFile.getParent().getPath());
     configuration.setName(virtualFile.getPresentableName());
