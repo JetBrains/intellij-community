@@ -50,7 +50,56 @@ class PyCollectionTypeTest : PyCodeInsightTestCase() {
           expr = homogeneous[0]
       #   └ TYPE int | bytes
           expr = variadic[1]
-      #   └ TYPE int | str | bytes | bool
+      #   └ TYPE str | bool
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94853"])
+    fun `literal index into a variadic tuple takes the elements it can reach`() = test("""
+      def f[*Ts](prefix: tuple[int, *tuple[str, ...]], both: tuple[int, *tuple[str, ...], bytes],
+                 union: tuple[int, *tuple[str, ...], bytes] | tuple[bool, list[int], dict[str, int]], ts: tuple[int, *Ts]):
+          expr = prefix[0]
+      #   └ TYPE int
+          expr = prefix[5]
+      #   └ TYPE str
+          expr = prefix[-1]
+      #   └ TYPE int | str
+          expr = both[1]
+      #   └ TYPE str | bytes
+          expr = both[-1]
+      #   └ TYPE bytes
+          expr = both[-3]
+      #   └ TYPE int | str
+          expr = union[0]
+      #   └ TYPE int | bool
+          expr = union[1]
+      #   └ TYPE str | bytes | list[int]
+          expr = union[-1]
+      #   └ TYPE bytes | dict[str, int]
+          expr = ts[0]
+      #   └ TYPE int
+          expr = ts[-1]
+      #   └ TYPE int | Unknown
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94853"])
+    fun `index into a tuple that starts with a variadic part, with several or extreme values`() = test("""
+      from typing import Literal
+
+      def f(suffix: tuple[*tuple[str, ...], bytes, int], both: tuple[int, *tuple[str, ...], bytes], i: Literal[0, -1]):
+          expr = suffix[0]
+      #   └ TYPE str | bytes
+          expr = suffix[-2]
+      #   └ TYPE bytes
+          expr = suffix[-3]
+      #   └ TYPE str
+          expr = both[i]
+      #   └ TYPE int | bytes
+          expr = both[-2147483648]
+      #   └ TYPE int | str
+          expr = both[2147483647]
+      #   └ TYPE str | bytes
       """.trimIndent())
 
     @Test

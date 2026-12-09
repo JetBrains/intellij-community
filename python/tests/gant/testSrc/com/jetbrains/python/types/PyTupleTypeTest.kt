@@ -1313,11 +1313,11 @@ class PyTupleTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(classes = [PySubscriptionExpressionImpl::class])
+    @TestFor(issues = ["PY-94853"], classes = [PySubscriptionExpressionImpl::class])
     fun `index into the unbounded middle of a tuple gives the possible elements`() = test("""
       def func(var: tuple[int, *tuple[str, ...], int]) -> None:
           res = var[1]
-      #    └ TYPE *tuple[str, ...] FIXME str | int
+      #    └ TYPE str | int
       """.trimIndent())
   }
 

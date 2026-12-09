@@ -24,6 +24,7 @@ import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.PyTypedDictType;
 import com.jetbrains.python.psi.types.PyUnionType;
+import com.jetbrains.python.psi.types.PyUnpackedTupleType;
 import com.jetbrains.python.psi.types.PyUnsafeUnionType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.ApiStatus;
@@ -89,7 +90,14 @@ public class PySubscriptionExpressionImpl extends PyElementImpl implements PySub
   }
 
   private static @Nullable PyType getTupleItemType(@NotNull PyTupleType tupleType, @NotNull List<Integer> indexPossibleValues) {
+    List<PyType> elementTypes = tupleType.asUnpackedTupleType().getElementTypes();
+    int variadicIndex = ContainerUtil.indexOf(elementTypes, elementType -> elementType instanceof PyPositionalVariadicType);
+    boolean singleVariadic = variadicIndex >= 0 &&
+                             ContainerUtil.lastIndexOf(elementTypes, elementType -> elementType instanceof PyPositionalVariadicType) == variadicIndex;
     List<@Nullable PyType> possibleTypes = ContainerUtil.map(indexPossibleValues, index -> {
+      if (!tupleType.isHomogeneous() && singleVariadic) {
+        return getVariadicTupleItemType(elementTypes, variadicIndex, index);
+      }
       if (!tupleType.isHomogeneous() && index < 0) {
         index += tupleType.getElementCount();
       }
@@ -98,16 +106,30 @@ public class PySubscriptionExpressionImpl extends PyElementImpl implements PySub
     return PyUnionType.unionOrUnknown(possibleTypes);
   }
 
-  /**
-   * A literal index into `tuple[str, A] | tuple[str, B]` takes each member, as `[1]` gives `A | B`, not every element of both.
-   * A variadic member, as `tuple[int, *tuple[str, ...]]`, has no element at a fixed index, so such a union keeps `__getitem__`.
-   */
+  private static @Nullable PyType getVariadicTupleItemType(@NotNull List<PyType> elementTypes, int variadicIndex, int index) {
+    int size = elementTypes.size();
+    int suffixLength = size - variadicIndex - 1;
+    if (index >= 0 && index < variadicIndex) return elementTypes.get(index);
+    if (index < 0 && index >= -suffixLength) return elementTypes.get(size + index);
+
+    PyType variadicType = elementTypes.get(variadicIndex);
+    // An element of an unresolved `*Ts` is a single unknown value, not the pack itself
+    PyType variadicItemType = variadicType instanceof PyUnpackedTupleType unpackedTupleType
+                              ? unpackedTupleType.getElementTypes().getFirst()
+                              : PyAnyType.getUnknown();
+    if (index >= 0) {
+      List<PyType> reachableSuffix = elementTypes.subList(variadicIndex + 1, (int)Math.min(size, index + 2L));
+      return PyUnionType.unionOrUnknown(ContainerUtil.prepend(reachableSuffix, variadicItemType));
+    }
+    List<PyType> reachablePrefix = elementTypes.subList(Math.max(0, variadicIndex + index + suffixLength), variadicIndex);
+    return PyUnionType.unionOrUnknown(ContainerUtil.append(reachablePrefix, variadicItemType));
+  }
+
+  /** A literal index into `tuple[str, A] | tuple[str, B]` takes each member, as `[1]` gives `A | B`, not every element of both. */
   private static boolean isUnionOfTuples(@Nullable PyType type) {
     return (type instanceof PyUnionType || type instanceof PyUnsafeUnionType) &&
            ContainerUtil.all(((PyCompositeType)type).getMembers(), member ->
-             member instanceof PyTupleType tupleType &&
-             !tupleType.isDefinition() &&
-             !ContainerUtil.exists(tupleType.getElementTypes(), elementType -> elementType instanceof PyPositionalVariadicType));
+             member instanceof PyTupleType tupleType && !tupleType.isDefinition());
   }
 
   /**

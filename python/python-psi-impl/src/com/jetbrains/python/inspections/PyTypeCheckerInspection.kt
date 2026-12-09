@@ -294,7 +294,8 @@ open class PyTypeCheckerInspection : PyInspection() {
 
     override fun visitPySubscriptionExpression(node: PySubscriptionExpression) {
       val operandType = myTypeEvalContext.getType(node.operand)
-      if (operandType is PyTupleType && !operandType.isHomogeneous) {
+      if (operandType is PyTupleType && !operandType.isHomogeneous &&
+          operandType.asUnpackedTupleType().elementTypes.none { it is PyPositionalVariadicType }) {
         val indexExpression = node.indexExpression
         for (index in PySubscriptionExpressionImpl.getIndexExpressionPossibleValues(
           indexExpression,
