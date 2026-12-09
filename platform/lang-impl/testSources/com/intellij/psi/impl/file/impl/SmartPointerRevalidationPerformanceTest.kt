@@ -65,7 +65,7 @@ internal class SmartPointerRevalidationPerformanceTest {
    *
    * This is the isolated number for the scan. It bumps the counter directly, so it does not include
    * the walk of the view provider cache. See
-   * [SmartPointerBulkInvalidationPerformanceTest.benchmarkBulkInvalidationManyFiles] for the
+   * [SmartPointerBulkInvalidationPerformanceTest.benchmarkBulkInvalidationManyFilesWithRevalidation] for the
    * end-to-end number.
    */
   @Test

@@ -16,6 +16,7 @@ import com.intellij.psi.SmartPsiFileRange
 import com.intellij.psi.impl.smartPointers.SmartPointerManagerEx
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PerformanceUnitTest
+import com.intellij.testFramework.PsiRevalidationTestUtil
 import com.intellij.testFramework.SkipSlowTestLocally
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.StressTestApplication
@@ -27,10 +28,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * A benchmark for the end-to-end cost of a bulk invalidation of a project with many files.
+ * Benchmarks for bulk invalidation of smart pointers across many files.
  *
- * See `smartPointerBenchmarks.kt` for the rules a body must follow, and for the other three
- * benchmark classes.
+ * Each round invalidates the PSI in a write action and resolves the file pointers in a separate read action.
+ * [SmartPointerRevalidationPerformanceTest.benchmarkLazyRevalidationUnderRepeatedBumps] measures the tracker scan in isolation.
+ * See `smartPointerBenchmarks.kt` for the rules a benchmark body must follow.
  */
 @SkipSlowTestLocally
 @StressTestApplication
@@ -53,25 +55,28 @@ internal class SmartPointerBulkInvalidationPerformanceTest {
   private val manyFilePointers = mutableListOf<SmartPsiElementPointer<PsiFile>>()
   private val rangePointers = mutableListOf<SmartPsiFileRange>()
 
-  /**
-   * This benchmark calls the real `possiblyInvalidatePhysicalPsi`, because a direct bump of the
-   * counter skips the code under test. So the number holds three things: the walk of the view
-   * provider cache in `MultiverseFileViewProviderCache.markPossiblyInvalidated`, the reanimation of
-   * every file provider map on the first touch, and one tracker scan per file.
-   *
-   * It is not the isolated number for the scan.
-   * [SmartPointerRevalidationPerformanceTest.benchmarkLazyRevalidationUnderRepeatedBumps] is.
-   *
-   * The bump and the resolution stay in separate actions. The bump needs the write lock, and the
-   * reanimation of a provider map behaves differently inside a versioning transaction.
-   */
+  /** Resolves the file pointers immediately after each bulk invalidation. */
   @Test
   fun benchmarkBulkInvalidationManyFiles() {
+    runBulkInvalidationBenchmark(::benchmarkBulkInvalidationManyFiles.name, waitForRevalidation = false)
+  }
+
+  /** Resolves the file pointers after the view providers finish revalidation in each round. */
+  @Test
+  fun benchmarkBulkInvalidationManyFilesWithRevalidation() {
+    runBulkInvalidationBenchmark(::benchmarkBulkInvalidationManyFilesWithRevalidation.name, waitForRevalidation = true)
+  }
+
+  private fun runBulkInvalidationBenchmark(testName: String, waitForRevalidation: Boolean) {
     timeoutRunBlocking(timeout = BENCHMARK_PREPARE_TIMEOUT) { prepareManyFiles() }
 
-    Benchmark.newBenchmark("smart pointer bulk invalidation across many files") {
+    val description = "smart pointer bulk invalidation across many files"
+    Benchmark.newBenchmark(if (waitForRevalidation) "$description with revalidation" else description) {
       repeat(BULK_ROUNDS) {
         project.bulkInvalidatePsi()
+        if (waitForRevalidation) {
+          PsiRevalidationTestUtil.waitForRevalidation(project)
+        }
         runReadActionBlocking {
           for (i in manyFilePointers.indices) {
             val restored = manyFilePointers[i].element
@@ -83,7 +88,7 @@ internal class SmartPointerBulkInvalidationPerformanceTest {
     }
       .setup { runReadActionBlocking { manyFilePointers.forEach { it.element } } }
       .attempts(BENCHMARK_ATTEMPTS)
-      .start("${javaClass.name}.benchmarkBulkInvalidationManyFiles")
+      .start("${javaClass.name}.$testName")
 
     assertTrue(manyPsiFiles.all { it.isValid }, "Every file must still be valid")
   }
