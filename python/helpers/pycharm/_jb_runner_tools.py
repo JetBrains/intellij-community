@@ -125,9 +125,9 @@ class NewTeamcityServiceMessages(_old_service_messages):
                 _old_service_messages.message(self, messageName, **properties)
             return
 
-        full_name = properties["name"]
         try:
             # Report directory so Java site knows which folder to resolve names against
+            full_name = properties["name"]
 
             # tests with docstrings are reported in format "test.name (some test here)".
             # text should be part of name, but not location.
