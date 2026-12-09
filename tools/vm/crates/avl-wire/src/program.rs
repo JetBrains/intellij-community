@@ -129,6 +129,10 @@ pub struct SuiteProgram {
     /// The launch of an IDE of the suite alone. Absent for a suite on the shared IDE of its lane.
     #[serde(default, deserialize_with = "crate::json::non_null")]
     pub launch: Option<SuiteLaunch>,
+    /// The variant of the lane IDE that the suite runs on, a name of `variants` of the lane document. Absent for a suite
+    /// on the IDE of its lane.
+    #[serde(default, deserialize_with = "crate::json::non_null")]
+    pub variant: Option<String>,
     /// The bridge request that installs the managed agents of the fixtures of the suite before its first scenario, as
     /// the generator renders it: a whole request body, `type` first, with its `timeoutMs`. A runner sends it as it is.
     /// Absent for a suite whose fixtures install no agent.
@@ -467,6 +471,12 @@ impl SuiteProgram {
                     launch.profile
                 ));
             }
+            if let Some(variant) = &self.variant {
+                refusals.push(format!(
+                    "the suite launches a {} IDE, which is no IDE of the lane, and it states the variant '{variant}'",
+                    launch.profile
+                ));
+            }
         }
         for (kind, entries) in [
             (IdKind::Action, &self.vocabulary.actions),
@@ -490,6 +500,20 @@ impl SuiteProgram {
                     ));
                 }
             }
+        }
+        refusals
+    }
+
+    /// Every way in which this program does not fit `lane`, the lane document of its lane, one line each. Empty for a
+    /// program that the IDE of the lane or one of its variants can run.
+    pub fn lane_refusals(&self, lane: &lane::LaneDocument) -> Vec<String> {
+        let mut refusals = Vec::new();
+        if let Some(variant) = self.variant.as_deref().filter(|variant| lane.variant(variant).is_none()) {
+            let declared: Vec<&str> = lane.variants.iter().map(|variant| variant.name.as_str()).collect();
+            refusals.push(format!(
+                "the suite runs on the variant '{variant}' of the lane IDE, and the lane document of {} declares the variants {declared:?}",
+                lane.lane
+            ));
         }
         refusals
     }

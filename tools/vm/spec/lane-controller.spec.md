@@ -1659,7 +1659,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/run/tests.rs (`the_junit_xml_goes_to_the_run_directory_and_to_the_file_of_the_bazel_test`)
 
 - `lane-run` runs each failed scenario of the lane IDE once more. The reruns start after the last suite of the lane
-  IDE and before the suites of a bare IDE. The IDE is recycled once before the first rerun. So each rerun runs on a
+  IDE and before the suites of a variant. The failed scenarios of a variant rerun after the last suite of that variant. The IDE is recycled once before the first rerun. So each rerun runs on a
   new IDE process on the same context, after the reset of its scenario. The prologue of a suite runs again before the
   reruns of the suite. A note on the run stream names the scenarios, and a note at the end says how many passed. The
   lane daemon of a worker reruns no scenario, so a run of the controller shows each flake.
@@ -1735,6 +1735,11 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/split/tests.rs (`the_position_split_runs_without_durations_and_when_the_season_names_no_selected_suite`)
   [@test] ../crates/avl-guest/src/lane/run/tests.rs (`a_season_without_the_duration_flag_or_the_flag_without_a_season_splits_by_position_with_a_note`)
   [@test] ../crates/avl-guest/src/lane/run/tests.rs (`the_durations_of_the_season_come_from_the_season_directory_and_their_absence_is_a_note`)
+
+- Both splits keep the suites of one variant of the lane on one runner, so only that runner switches to the IDE of the
+  variant. The position split puts the suites of a variant at the position of the first of them. The duration split
+  gives them the sum of their durations.
+  [@test] ../crates/avl-guest/src/lane/split/tests.rs (`the_suites_of_one_variant_stay_on_one_runner_in_both_splits`)
   [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`the_runners_of_a_split_run_each_selected_suite_once_and_one_runner_runs_the_whole_lane`)
   [@test] ../crates/avl-guest/tests/cli.rs (`lane_run_plan_only_writes_the_plan_and_launches_no_ide`)
 
@@ -1935,8 +1940,8 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 - `lane-run --plan-only` stages the inputs and selects the documents as a run does. It then writes the plan on
   standard output: the key of the lane IDE, the digests of the inputs, and the suites in run order. The plan also holds
   the notes that the run stream gives before the first suite. The last note of a plan of a runner of a TeamCity job
-  names the split and the expected total of each runner. It launches no IDE, and a plan of suites of a bare IDE alone
-  names no lane key.
+  names the split and the expected total of each runner. Each suite of a variant names its variant. It launches no IDE,
+  and a plan of suites of a bare IDE alone names no lane key.
   [@test] ../crates/avl-guest/tests/cli.rs (`lane_run_plan_only_writes_the_plan_and_launches_no_ide`)
   [@test] ../crates/avl-guest/src/lane/run/tests.rs (`the_selectors_and_the_filters_come_from_the_flags_and_the_environment`)
 
@@ -2121,6 +2126,32 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-wire/src/program/tests.rs (`a_launch_key_that_is_no_plain_name_is_refused`)
   [@test] ../crates/avl-wire/src/program/tests.rs (`a_bare_launch_of_a_story_suite_or_of_a_host_id_is_refused`)
 
+- A lane document may state `variants`, sorted by name: each one `{name, properties}`. A suite document may state
+  `variant: <name>`, and the lane document must declare that variant. The suites of a variant run after the suites of
+  the IDE of the lane and their reruns, and before the bare suites. The variants run in name order, so a run switches
+  the IDE once for each variant.
+  [@test] ../crates/avl-guest/src/lane/program/tests/variants.rs (`the_suites_of_a_variant_run_after_the_lane_suites_and_their_reruns_and_before_the_bare_suites`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/variants.rs (`the_run_order_is_the_lane_then_each_variant_by_name_then_the_bare_suites`)
+
+- A variant name is a word of uppercase letters, digits and underscores, and a variant states at least one launch
+  property. A suite of a variant that its lane document does not declare is one container failure `lane_document`.
+  The verb switches no IDE for it. A bare suite states no variant.
+  [@test] ../crates/avl-wire/src/program/lane/tests.rs (`a_variant_that_does_not_fit_the_document_is_refused`)
+  [@test] ../crates/avl-wire/src/program/tests.rs (`a_suite_on_a_variant_that_its_lane_does_not_declare_is_refused`)
+  [@test] ../crates/avl-wire/src/program/tests.rs (`a_bare_suite_with_a_variant_is_refused`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/variants.rs (`a_suite_of_a_variant_that_the_lane_does_not_declare_is_a_failed_container`)
+
+- The IDE of a variant is an IDE of the lane with the launch key `<lane key>-<variant in lowercase>`. It gets the lane
+  services, the context files, the bridge token and the launch properties of the lane. The properties of the variant
+  come last, so a property of the variant wins. A switch quits the held IDE and keeps its record, so the next switch to
+  that IDE relaunches it on its context. A switch keeps the lane services. The verb quits the IDE of a variant after the
+  suites of the variant. The next run then launches the IDE of the lane again on its context.
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_variant_ide_gets_the_lane_properties_and_then_those_of_its_variant`)
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_switch_keeps_the_record_of_the_ide_that_it_quits_and_holds_the_kept_record_of_the_other`)
+
+- An IDE of a variant that does not get ready fails each suite of the variant as a container failure `lane_launch`.
+  [@test] ../crates/avl-guest/src/lane/program/tests/variants.rs (`a_variant_ide_that_does_not_get_ready_fails_each_suite_of_the_variant`)
+
 - A suite document states its schema version, and the verb reads version 2 only. A document of another version fails to
   parse, so the verb never reads a field that it does not know as an absent field.
   [@test] ../crates/avl-wire/src/program/tests.rs (`a_document_of_another_schema_version_is_refused`)
@@ -2145,7 +2176,8 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 
 - A recycle of a lane IDE starts on its context with no editor tab of the run before it. A reset that did not hold
   recycles the IDE. The decision of a run recycles it too. It does so for an IDE that exited or does not answer, and
-  for a change of the context plugins. It also does so for a failed reload and after a bare suite. While no IDE runs,
+  for a change of the context plugins. It also does so for a failed reload, after a bare suite and after the suites of
+  a variant. While no IDE runs,
   the daemon removes the components `FileEditorManager` and `DockManager` from each product workspace file of the
   context, `config/workspace/*.xml`. The platform reopens the tabs of a project from these two components. Every other
   component stays, and a file that does not parse goes as a whole. A `restart-ide` keeps the tabs, because its

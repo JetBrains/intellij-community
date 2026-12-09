@@ -32,7 +32,7 @@ use super::identity::{BRIDGE_PORT, BRIDGE_TOKEN_PURPOSE, KeyInputs, LaneIdentity
 use super::inputs::TraceInputs;
 use super::live::LiveRun;
 use super::package::sha256_hex;
-use super::program::{Failure, IdeProcess, Lane, Runner, Suite, case_identity, class_label, kind};
+use super::program::{Failure, IdeProcess, Lane, RunOrder, Runner, Suite, case_identity, class_label, kind};
 use super::readiness::{self, Bridge, READY_TIMEOUT, request};
 use super::rerun::Rerun;
 use super::session_logs;
@@ -520,12 +520,25 @@ fn execute_selection(
         plugins: &plugins,
         live,
     };
-    // Each suite of a bare IDE launches its own, so a run of such suites alone needs no IDE of the lane.
-    if selection.suites.iter().any(|suite| suite.program.launch.is_none()) {
+    // Each suite of a bare IDE launches its own, so a run of such suites alone needs no IDE of the lane. A run with no
+    // suite of the IDE of the lane starts the IDE of its first variant, so the runner switches to it at no cost.
+    let order = RunOrder::of(&selection.suites);
+    let first = if order.lane.is_empty() {
+        order
+            .variants
+            .keys()
+            .copied()
+            .find(|variant| selection.lane.variant(variant).is_some())
+            .map(Some)
+    } else {
+        Some(None)
+    };
+    if let Some(variant) = first {
         let decision = daemon
-            .with_ide(|owner| owner.ensure(&launch, &mut Records(&mut |record| stream.emit(&record))))
+            .with_ide(|owner| owner.ensure(&launch, variant, &mut Records(&mut |record| stream.emit(&record))))
             .map_err(|refusal| format!("{}: {}", refusal.code, refusal.message))?;
-        stream.note(format!("lane {lane}: ide {}", decision.action.as_str()));
+        let ide = variant.map_or_else(String::new, |variant| format!(" of the variant {variant}"));
+        stream.note(format!("lane {lane}: ide{ide} {}", decision.action.as_str()));
         // A fresh context got its seed from the context writer. A reused one lost its copies at the end of the last
         // iteration, and the proxy of this iteration has a new secret, so it gets its seed here.
         if let Some(live) = live {
@@ -537,7 +550,8 @@ fn execute_selection(
         }
     } else {
         stream.note(format!(
-            "lane {lane}: every selected suite launches a bare IDE, so the IDE of the lane does not start"
+            "lane {lane}: no selected suite runs on the IDE of the lane or of a variant that it declares, so the IDE of \
+             the lane does not start"
         ));
     }
 
@@ -656,6 +670,14 @@ struct DaemonLane<'a, 's> {
 }
 
 impl DaemonLane<'_, '_> {
+    /// The launch key of the held IDE, which its bridge names in the lifecycle: the key of the lane when the owner holds
+    /// no IDE.
+    fn held_key(&self) -> String {
+        self.daemon
+            .with_ide(|owner| owner.held_key())
+            .unwrap_or_else(|| self.launch.identity.key().to_owned())
+    }
+
     fn with_services<T>(&self, work: impl FnOnce(&super::ide::LaneServices) -> Result<T, String>) -> Result<T, String> {
         self.daemon.with_ide(|owner| {
             owner
@@ -711,7 +733,7 @@ impl Lane for DaemonLane<'_, '_> {
     fn ide_process(&self) -> Result<IdeProcess, String> {
         Ok(IdeProcess {
             launched: self.daemon.with_ide(|owner| owner.pid()),
-            bridge: readiness::bridge_pid(&self.bridge, self.launch.identity.key())?,
+            bridge: readiness::bridge_pid(&self.bridge, &self.held_key())?,
         })
     }
 
@@ -728,14 +750,32 @@ impl Lane for DaemonLane<'_, '_> {
 
     fn reload_air(&self, within: Duration) -> Result<(), String> {
         let client = avl_bridge::Client::new(&avl_bridge::url(BRIDGE_PORT), &self.token).map_err(|error| error.to_string())?;
-        super::reload::reload_air(&client, self.launch.identity.key(), within, &mut |text| self.stream.note(text))?;
+        super::reload::reload_air(&client, &self.held_key(), within, &mut |text| self.stream.note(text))?;
         readiness::ping(&self.bridge).map_err(|refusal| format!("the reloaded bridge plugin does not answer: {}", refusal.message))
     }
 
     fn end_bare(&self) -> Result<(), String> {
+        let lane_key = self.launch.identity.key();
         let ended = self
             .daemon
-            .with_ide(|owner| owner.end_bare(&mut Records(&mut |record| self.stream.emit(&record))));
+            .with_ide(|owner| owner.end_bare(lane_key, &mut Records(&mut |record| self.stream.emit(&record))));
+        ended.map_err(|refusal| format!("{}: {}", refusal.code, refusal.message))
+    }
+
+    fn launch_variant(&self, variant: &str) -> Result<(), String> {
+        let launched = self
+            .daemon
+            .with_ide(|owner| owner.ensure(self.launch, Some(variant), &mut Records(&mut |record| self.stream.emit(&record))));
+        launched
+            .map(|decision| self.stream.note(format!("variant {variant}: ide {}", decision.action.as_str())))
+            .map_err(|refusal| format!("{}: {}", refusal.code, refusal.message))
+    }
+
+    fn end_variant(&self) -> Result<(), String> {
+        let lane_key = self.launch.identity.key();
+        let ended = self
+            .daemon
+            .with_ide(|owner| owner.end_variant(lane_key, &mut Records(&mut |record| self.stream.emit(&record))));
         ended.map_err(|refusal| format!("{}: {}", refusal.code, refusal.message))
     }
 

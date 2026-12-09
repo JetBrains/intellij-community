@@ -4,8 +4,12 @@
 //! the runners of one job together run each selected suite once. The duration split reads the season file of the JVM
 //! duration bucketing, `<season>.csv` of `tests/classes-duration/seasons`, which the rule of the lane test names as
 //! `--season-dir`. A run without that file, or whose file names no selected suite, takes the position split.
+//!
+//! Both splits keep the suites of one variant of the lane on one runner, so only that runner switches to the IDE of the
+//! variant. Such suites are one group: at the position of its first suite in the position split, and with the sum of
+//! their durations in the duration split.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use avl_wire::daemon::LaneClass;
@@ -74,11 +78,17 @@ impl RunnerSplit {
         }
         let selected = suites.len() + undocumented.len();
         let runner = format!("lane {lane}: the runner with index {} of {} runners", self.index, self.count);
+        let groups = groups(&suites);
         if let Some(durations) = &self.durations {
-            let classes: Vec<&str> = suites
+            let classes: Vec<Vec<&str>> = groups
                 .iter()
-                .map(|suite| suite.program.test_class_name.as_str())
-                .chain(undocumented.iter().map(|class| class.test_class_name.as_str()))
+                .map(|group| {
+                    group
+                        .iter()
+                        .map(|position| suites[*position].program.test_class_name.as_str())
+                        .collect()
+                })
+                .chain(undocumented.iter().map(|class| vec![class.test_class_name.as_str()]))
                 .collect();
             if let Some(plan) = durations.plan(&classes, self.count) {
                 let takes = |class: &str| plan.runner_of.get(class) == Some(&self.index);
@@ -91,7 +101,7 @@ impl RunnerSplit {
                     note: Some(note),
                 };
             }
-            let suites = self.by_position(suites);
+            let suites = self.suites_by_position(suites, groups);
             let undocumented = self.by_position(undocumented);
             let note = format!(
                 "{runner} takes {} of the {selected} selected suite(s) by the position split, because the season {} names no \
@@ -107,7 +117,7 @@ impl RunnerSplit {
                 note: Some(note),
             };
         }
-        let suites = self.by_position(suites);
+        let suites = self.suites_by_position(suites, groups);
         let undocumented = self.by_position(undocumented);
         let note = format!(
             "{runner} takes {} of the {selected} selected suite(s) by the position split: each one whose position in the \
@@ -123,6 +133,16 @@ impl RunnerSplit {
         }
     }
 
+    /// The suites of the groups `groups` of `suites` at the positions that this runner takes, in the order of `suites`.
+    fn suites_by_position(&self, suites: Vec<Suite>, groups: Vec<Vec<usize>>) -> Vec<Suite> {
+        let taken: BTreeSet<usize> = self.by_position(groups).into_iter().flatten().collect();
+        suites
+            .into_iter()
+            .enumerate()
+            .filter_map(|(position, suite)| taken.contains(&position).then_some(suite))
+            .collect()
+    }
+
     /// The items at the positions that this runner takes: each one whose position is the index modulo the count.
     fn by_position<T>(&self, items: Vec<T>) -> Vec<T> {
         items
@@ -135,6 +155,25 @@ impl RunnerSplit {
             })
             .collect()
     }
+}
+
+/// The groups of `suites` that one runner takes whole, each a list of positions in `suites`, in the order of their first
+/// suites. The suites of one variant of the lane are one group. Every other suite is a group of its own.
+fn groups(suites: &[Suite]) -> Vec<Vec<usize>> {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut of_variant: BTreeMap<&str, usize> = BTreeMap::new();
+    for (position, suite) in suites.iter().enumerate() {
+        let variant = suite.program.variant.as_deref().filter(|_| suite.program.launch.is_none());
+        match variant.map(|variant| (variant, of_variant.get(variant).copied())) {
+            Some((_, Some(group))) => groups[group].push(position),
+            Some((variant, None)) => {
+                of_variant.insert(variant, groups.len());
+                groups.push(vec![position]);
+            }
+            None => groups.push(vec![position]),
+        }
+    }
+    groups
 }
 
 impl SeasonDurations {
@@ -204,37 +243,42 @@ impl SeasonDurations {
         )
     }
 
-    /// The greedy split of the suites `classes` across `count` runners: the longest suite first, to the runner with the
-    /// least expected total. Equal durations go in the order of the class name, and equal totals to the lower index. A
-    /// suite that the season does not name takes the median of the selected suites that it names. `None` when the
-    /// season names no selected suite.
-    pub(crate) fn plan(&self, classes: &[&str], count: u32) -> Option<DurationPlan> {
-        let mut known: Vec<u64> = classes.iter().filter_map(|class| self.by_class.get(*class).copied()).collect();
+    /// The greedy split of the groups of suites `groups` across `count` runners, each group a list of test classes: the
+    /// longest group first, to the runner with the least expected total. The duration of a group is the sum of its
+    /// suites. Equal durations go in the order of the first class name, and equal totals to the lower index. A suite that
+    /// the season does not name takes the median of the selected suites that it names. `None` when the season names no
+    /// selected suite.
+    pub(crate) fn plan(&self, groups: &[Vec<&str>], count: u32) -> Option<DurationPlan> {
+        let classes = groups.iter().flatten();
+        let mut known: Vec<u64> = classes.clone().filter_map(|class| self.by_class.get(*class).copied()).collect();
         if known.is_empty() || count == 0 {
             return None;
         }
         known.sort_unstable();
         let median = known[(known.len() - 1) / 2];
-        let mut suites: Vec<(u64, &str)> = classes
+        let duration = |class: &str| self.by_class.get(class).copied().unwrap_or(median);
+        let mut ordered: Vec<(u64, &Vec<&str>)> = groups
             .iter()
-            .map(|class| (self.by_class.get(*class).copied().unwrap_or(median), *class))
+            .filter(|group| !group.is_empty())
+            .map(|group| (group.iter().map(|class| duration(class)).sum(), group))
             .collect();
-        suites.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(right.1)));
+        ordered.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1[0].cmp(right.1[0])));
         let mut totals = vec![0_u64; count as usize];
         let mut runner_of = BTreeMap::new();
-        for (duration, class) in suites {
+        for (duration, group) in ordered {
             let (runner, total) = totals
                 .iter_mut()
                 .enumerate()
                 .min_by_key(|(runner, total)| (**total, *runner))
                 .expect("a split has at least one runner");
             *total += duration;
-            runner_of.insert(class.to_owned(), u32::try_from(runner).expect("the runner count is a u32"));
+            let runner = u32::try_from(runner).expect("the runner count is a u32");
+            runner_of.extend(group.iter().map(|class| ((*class).to_owned(), runner)));
         }
         Some(DurationPlan {
             runner_of,
             totals,
-            defaulted: classes.len() - known.len(),
+            defaulted: classes.count() - known.len(),
             median,
         })
     }

@@ -20,6 +20,13 @@
 //! launches a bare IDE on a fresh context of the launch key of the suite, and holds the record of the lane IDE again
 //! when the suite ends. The next run then relaunches the lane IDE on its context.
 //!
+//! A suite of a variant of the lane runs on the IDE of that variant. Its launch key is `<lane key>-<variant in
+//! lowercase>`. That IDE is an IDE of the lane: it gets the lane services, the context files and the bridge token of the
+//! lane. It gets the launch properties of the lane document, and then those of the variant. A switch between two IDEs
+//! of the lane quits the held IDE and keeps its record. So the next switch to that IDE relaunches it on its context. A
+//! switch keeps the lane services, because both IDEs have the config key of the lane. When the suites of a variant end,
+//! the owner quits the IDE of the variant. It then holds the record of the lane IDE again, as after a bare suite.
+//!
 //! A relaunch keeps the config, system and project directories of the context, which a restart scenario asserts
 //! across. A recycle removes the editor tabs that the start would reopen, see [`Relaunch::restores_editors`]. A quit
 //! asks the IDE through its bridge and waits for the run to end. It kills the process after a grace, with a thread dump
@@ -337,8 +344,23 @@ struct HeldIde {
     relaunches: u32,
     /// Whether the end of this run was reported, so each run reports its end once.
     exit_reported: bool,
-    /// Whether this is the IDE of a suite of the launch profile `bare`.
-    bare: bool,
+    role: IdeRole,
+}
+
+/// Which IDE of a lane the owner holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum IdeRole {
+    /// The IDE of the lane.
+    Lane,
+    /// The IDE of the lane with the launch properties of the variant of this name on top.
+    Variant(String),
+    /// The IDE of a suite of the launch profile `bare`.
+    Bare,
+}
+
+/// The launch key of the IDE of the variant `variant` of the lane whose config key is `lane_key`.
+pub(crate) fn variant_key(lane_key: &str, variant: &str) -> String {
+    format!("{lane_key}-{}", variant.to_lowercase())
 }
 
 impl HeldIde {
@@ -385,8 +407,9 @@ pub(crate) struct IdeOwner {
     inputs: LaunchInputs,
     services: Option<LaneServices>,
     held: Option<HeldIde>,
-    /// The record of the lane IDE that a bare launch quit, until the bare suite ends.
-    parked: Option<HeldIde>,
+    /// The records of the IDEs of the lane and of its variants that a switch quit, by their launch keys. The next
+    /// switch to one of them relaunches it on its context.
+    parked: BTreeMap<String, HeldIde>,
     /// The held run as the target of a kill of the watchdog, see [`KillTarget`].
     target: KillTarget,
 }
@@ -397,7 +420,7 @@ impl IdeOwner {
             inputs,
             services: None,
             held: None,
-            parked: None,
+            parked: BTreeMap::new(),
             target: KillTarget::default(),
         }
     }
@@ -412,6 +435,11 @@ impl IdeOwner {
         &self.inputs.runtimes
     }
 
+    /// The launch key of the held IDE, which its bridge names in the lifecycle, or `None` when the owner holds none.
+    pub(crate) fn held_key(&self) -> Option<String> {
+        self.held.as_ref().map(|held| held.key.clone())
+    }
+
     /// The paths of the context of the held IDE, or `None` when the owner holds none.
     pub(crate) fn held_paths(&self) -> Option<IdePrepared> {
         self.held.as_ref().map(|held| held.paths.clone())
@@ -422,10 +450,17 @@ impl IdeOwner {
         self.held.as_ref().is_some_and(|held| live_state(held).is_some())
     }
 
-    /// Makes the IDE of `launch` ready: decides, launches when the decision asks for it, and waits for readiness.
-    /// `records` gets the `ideLaunched` and `ideExited` records, and each line of what the owner did.
-    pub(crate) fn ensure(&mut self, launch: &LaneLaunch<'_>, records: &mut Records<'_>) -> Result<IdeDecision, AgentRefusal> {
-        let key = launch.identity.key().to_owned();
+    /// Makes the IDE of `launch` ready: decides, launches when the decision asks for it, and waits for readiness. The
+    /// IDE is the IDE of the lane, or the IDE of the variant `variant` of the lane. `records` gets the `ideLaunched` and
+    /// `ideExited` records, and each line of what the owner did.
+    pub(crate) fn ensure(
+        &mut self,
+        launch: &LaneLaunch<'_>,
+        variant: Option<&str>,
+        records: &mut Records<'_>,
+    ) -> Result<IdeDecision, AgentRefusal> {
+        let (key, role) = target(launch, variant)?;
+        let lane_key = launch.identity.key().to_owned();
         let runtimes = self.inputs.runtimes_named(&launch.document.cli_runtimes)?;
         let java = self.inputs.java();
         let context = LaneContext {
@@ -438,17 +473,17 @@ impl IdeOwner {
             live: launch.live,
         };
         let ports = context.check()?;
-        if let Some(other) = self.held.as_ref().map(|held| held.key.clone()).filter(|held| *held != key) {
-            records.note(format!("the run asks for '{key}', and the IDE runs '{other}'; quitting it"));
-            self.quit(records)?;
-        }
-        if self.services.as_ref().is_none_or(|services| services.key != key) {
+        self.hold(&key, records)?;
+        // The IDE of a variant has the config key of its lane, so a switch to it keeps the lane services.
+        if self.services.as_ref().is_none_or(|services| services.key != lane_key) {
             // The Codex model has one fixed port, so the services of the previous key close first.
             self.services = None;
+            // The records of another config key name contexts that this key does not launch again.
+            self.parked.clear();
             self.services = Some(LaneServices::start(&context, ports)?);
             let port = |port: Option<u16>| port.map_or_else(|| "none".to_owned(), |port| port.to_string());
             records.note(format!(
-                "the lane services of '{key}' listen: registry {}, cloud {}, feedback {}, codex {}",
+                "the lane services of '{lane_key}' listen: registry {}, cloud {}, feedback {}, codex {}",
                 port(ports.registry),
                 ports.cloud,
                 port(ports.feedback),
@@ -456,7 +491,7 @@ impl IdeOwner {
             ));
         }
         if self.held.is_none()
-            && let Some(adopted) = self.adopt(&key, launch.product_stamp)
+            && let Some(adopted) = self.adopt(launch, &key, &role)
         {
             records.note(format!(
                 "the IDE of '{key}' outlived the previous daemon as pid {}; adopting it",
@@ -476,7 +511,7 @@ impl IdeOwner {
                 decision
             }
             IdeAction::Fresh => {
-                self.launch_fresh(launch, &context, records)?;
+                self.launch_fresh(launch, &context, &key, role, records)?;
                 decision
             }
             IdeAction::Reload => match self.reload(launch, &bridge, records) {
@@ -504,6 +539,49 @@ impl IdeOwner {
         Ok(decision)
     }
 
+    /// Makes the record of the IDE of `key` the held one. A held IDE of another key quits. The owner keeps the record of
+    /// a quit IDE of the lane or of a variant, and forgets a bare one. A kept record of `key` becomes the held one, so
+    /// the decision relaunches that IDE on its context.
+    fn hold(&mut self, key: &str, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
+        if let Some(other) = self.held.clone().filter(|held| held.key != key) {
+            let kept = other.role != IdeRole::Bare;
+            records.note(format!(
+                "the run asks for the IDE of '{key}', and the IDE of '{}' runs; quitting it{}",
+                other.key,
+                if kept { " and keeping its record" } else { "" }
+            ));
+            self.quit(records)?;
+            if kept {
+                self.parked.insert(
+                    other.key.clone(),
+                    HeldIde {
+                        exit_reported: true,
+                        ..other
+                    },
+                );
+            }
+        }
+        if self.held.is_none() {
+            self.held = self.parked.remove(key);
+        }
+        Ok(())
+    }
+
+    /// Quits the IDE of a variant of the lane of `lane_key` and keeps its record, and holds the record of the IDE of the
+    /// lane again, so the next run relaunches the lane IDE on its context. An owner that holds no IDE of a variant does
+    /// nothing.
+    pub(crate) fn end_variant(&mut self, lane_key: &str, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
+        let Some(variant) = self.held.clone().filter(|held| matches!(held.role, IdeRole::Variant(_))) else {
+            return Ok(());
+        };
+        records.note(format!(
+            "the suites of a variant end: the IDE of '{}' quits and keeps its record, and the next run launches the IDE \
+             of '{lane_key}' again on its context",
+            variant.key
+        ));
+        self.hold(lane_key, records)
+    }
+
     /// The `ideReady` record of the held IDE, which got `ready`.
     pub(super) fn emit_ready(&self, ready: Ready, records: &mut Records<'_>) {
         let Some(held) = &self.held else { return };
@@ -523,7 +601,7 @@ impl IdeOwner {
             return Err("a reload was decided without an IDE".to_owned());
         };
         let started = Instant::now();
-        let key = launch.identity.key();
+        let key = held.key.as_str();
         let reloaded = Client::new(&url(BRIDGE_PORT), &launch.identity.secret(BRIDGE_TOKEN_PURPOSE))
             .map_err(|error| error.to_string())
             .and_then(|client| reload::reload(&client, key, held.context(), launch.plugins, &mut |text| records.note(text)))
@@ -598,9 +676,10 @@ impl IdeOwner {
         )
     }
 
-    /// The IDE of `key` that outlived the previous daemon: its launch record names `key` and `product_stamp`, and its
-    /// run is live.
-    fn adopt(&self, key: &str, product_stamp: &str) -> Option<HeldIde> {
+    /// The IDE of `key` in the role `role` that outlived the previous daemon: its launch record names `key` and the
+    /// product of `launch`, and its run is live. It serves the bridge token of the lane of `launch`.
+    fn adopt(&self, launch: &LaneLaunch<'_>, key: &str, role: &IdeRole) -> Option<HeldIde> {
+        let product_stamp = launch.product_stamp;
         let context = self.inputs.ide_root.join(key);
         let record: LaunchRecord = wire_ide::decode_launch_record(&fs::read(context.join(wire_ide::LAUNCH_RECORD_FILE)).ok()?).ok()?;
         if record.launch_key != key || product_stamp.is_empty() || record.product_digest != product_stamp {
@@ -608,13 +687,13 @@ impl IdeOwner {
         }
         let held = HeldIde {
             key: key.to_owned(),
-            token: LaneIdentity::new(key, 0).secret(BRIDGE_TOKEN_PURPOSE),
+            token: launch.identity.secret(BRIDGE_TOKEN_PURPOSE),
             paths: self.layout(&context),
             launch_name: record.launch_name,
             pid: None,
             relaunches: 0,
             exit_reported: false,
-            bare: false,
+            role: role.clone(),
         };
         let state = live_state(&held)?;
         Some(HeldIde { pid: state.pid, ..held })
@@ -640,32 +719,35 @@ impl IdeOwner {
         }
     }
 
-    /// Stops every IDE run under the IDE root, makes the context of the key again, writes its files and plugins, and
-    /// launches the IDE as `start-<millis>`.
-    fn launch_fresh(&mut self, launch: &LaneLaunch<'_>, context: &LaneContext<'_>, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
+    /// Stops every IDE run under the IDE root, makes the context of `key` again, writes the files of the lane and the
+    /// plugins, and launches the IDE in the role `role` as `start-<millis>`.
+    fn launch_fresh(
+        &mut self,
+        launch: &LaneLaunch<'_>,
+        context: &LaneContext<'_>,
+        key: &str,
+        role: IdeRole,
+        records: &mut Records<'_>,
+    ) -> Result<(), AgentRefusal> {
         if self.held.is_some() {
             self.quit(records)?;
         }
         self.stop_every_run(records)?;
         records.note(format!(
-            "preparing a fresh context of '{}' under {}",
-            launch.identity.key(),
+            "preparing a fresh context of '{key}' under {}",
             self.inputs.ide_root.display()
         ));
-        let paths = crate::ide::prepare::prepare(
-            &LiveSystem,
-            &fresh_context(&self.inputs, launch.identity.key(), launch.document, false),
-        )?;
+        let paths = crate::ide::prepare::prepare(&LiveSystem, &fresh_context(&self.inputs, key, launch.document, false))?;
         context.write(&paths)?;
         let held = HeldIde {
-            key: launch.identity.key().to_owned(),
+            key: key.to_owned(),
             token: launch.identity.secret(BRIDGE_TOKEN_PURPOSE),
             paths,
             launch_name: launch_name(FIRST_LAUNCH),
             pid: None,
             relaunches: 0,
             exit_reported: false,
-            bare: false,
+            role,
         };
         self.start_run(held, launch, records)
     }
@@ -761,10 +843,10 @@ impl IdeOwner {
     }
 
     /// The `-D` properties of the launch of `held`. A later property wins, in this order: the paths of the launch, the
-    /// launch properties of the lane document, the properties of the lane services, and the bridge. A bare IDE gets
-    /// the launch properties of the lane document without the internal mode, and no property of a lane service.
+    /// properties of [`document_properties`], the properties of the lane services, and the bridge. A bare IDE gets no
+    /// property of a lane service.
     fn launch_properties(&self, launch: &LaneLaunch<'_>, held: &HeldIde) -> Result<BTreeMap<String, String>, AgentRefusal> {
-        let services = if held.bare {
+        let services = if held.role == IdeRole::Bare {
             None
         } else {
             Some(
@@ -792,7 +874,7 @@ impl IdeOwner {
         put("user.home", paths.home_dir.clone());
         put("java.util.prefs.userRoot", paths.home_dir.clone());
         put(DRIVEN_PROJECT_PROPERTY, project.display().to_string());
-        for (key, value) in document_properties(launch.document, host, held.bare) {
+        for (key, value) in document_properties(launch.document, host, &held.role) {
             put(key, value.to_owned());
         }
         for (key, value) in services.into_iter().flat_map(LaneServices::launch_properties) {
@@ -817,16 +899,19 @@ impl IdeOwner {
                 "the bare launch key '{key}' is the key of the lane, and a bare launch makes its context again"
             )));
         }
-        if let Some(lane) = self.held.clone().filter(|held| !held.bare) {
+        if let Some(lane) = self.held.clone().filter(|held| held.role != IdeRole::Bare) {
             records.note(format!(
                 "a suite of a bare IDE quits the IDE of '{}', and the next run launches it again on its context",
                 lane.key
             ));
             self.quit(records)?;
-            self.parked = Some(HeldIde {
-                exit_reported: true,
-                ..lane
-            });
+            self.parked.insert(
+                lane.key.clone(),
+                HeldIde {
+                    exit_reported: true,
+                    ..lane
+                },
+            );
         } else {
             self.quit(records)?;
         }
@@ -847,7 +932,7 @@ impl IdeOwner {
             pid: None,
             relaunches: 0,
             exit_reported: false,
-            bare: true,
+            role: IdeRole::Bare,
         };
         self.start_run(held, launch, records)?;
         records.note(format!(
@@ -876,14 +961,14 @@ impl IdeOwner {
         }
     }
 
-    /// Quits the bare IDE, and holds the record of the IDE of the lane again, so the next run relaunches it on its
-    /// context.
-    pub(crate) fn end_bare(&mut self, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
-        if self.held.as_ref().is_some_and(|held| held.bare) {
+    /// Quits the bare IDE, and holds the record of the IDE of the lane of `lane_key` again, so the next run relaunches
+    /// it on its context.
+    pub(crate) fn end_bare(&mut self, lane_key: &str, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
+        if self.held.as_ref().is_some_and(|held| held.role == IdeRole::Bare) {
             self.quit(records)?;
         }
         if self.held.is_none() {
-            self.held = self.parked.take();
+            self.held = self.parked.remove(lane_key);
         }
         Ok(())
     }
@@ -1060,17 +1145,39 @@ pub(crate) fn fresh_context(inputs: &LaunchInputs, key: &str, document: &LaneDoc
     }
 }
 
-/// The launch properties of `document` on `host`. The IDE of a lane gets the stated properties and those of the
-/// requirements. A bare IDE gets the stated properties without the internal mode, as the IDE of a user starts.
-pub(crate) fn document_properties(document: &LaneDocument, host: LaunchHost, bare: bool) -> Vec<(&str, &str)> {
-    if !bare {
-        return document.launch_properties_on(host);
+/// The launch properties of `document` on `host` for an IDE in the role `role`, in launch order, so a later property
+/// wins. The IDE of a lane gets the stated properties and those of the requirements. The IDE of a variant gets them, and
+/// then the properties of the variant. A bare IDE gets the stated properties without the internal mode, as the IDE of a
+/// user starts.
+pub(crate) fn document_properties<'d>(document: &'d LaneDocument, host: LaunchHost, role: &IdeRole) -> Vec<(&'d str, &'d str)> {
+    match role {
+        IdeRole::Lane => document.launch_properties_on(host),
+        IdeRole::Variant(name) => {
+            let mut properties = document.launch_properties_on(host);
+            let variant = document.variant(name).into_iter().flat_map(|variant| &variant.properties);
+            properties.extend(variant.map(|(key, value)| (key.as_str(), value.as_str())));
+            properties
+        }
+        IdeRole::Bare => document
+            .stated_launch_properties_on(host)
+            .into_iter()
+            .filter(|(key, _)| *key != INTERNAL_MODE_PROPERTY)
+            .collect(),
     }
-    document
-        .stated_launch_properties_on(host)
-        .into_iter()
-        .filter(|(key, _)| *key != INTERNAL_MODE_PROPERTY)
-        .collect()
+}
+
+/// The launch key and the role of the IDE that `launch` asks for: the IDE of the lane, or the IDE of its variant
+/// `variant`. A variant that the lane document does not declare is a refusal.
+fn target(launch: &LaneLaunch<'_>, variant: Option<&str>) -> Result<(String, IdeRole), AgentRefusal> {
+    let lane_key = launch.identity.key();
+    match variant {
+        None => Ok((lane_key.to_owned(), IdeRole::Lane)),
+        Some(name) if launch.document.variant(name).is_some() => Ok((variant_key(lane_key, name), IdeRole::Variant(name.to_owned()))),
+        Some(name) => Err(refused(format!(
+            "the run asks for the variant '{name}' of the lane IDE, and the lane document of {} declares no such variant",
+            launch.document.lane
+        ))),
+    }
 }
 
 /// What a relaunch of `cause` does to the context with the config directory `config` while no IDE runs on it. A cause

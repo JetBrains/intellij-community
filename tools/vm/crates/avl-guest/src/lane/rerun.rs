@@ -2,7 +2,8 @@
 //!
 //! A TeamCity lane job runs a whole lane in one Bazel test. One failed scenario fails the test, and the retry policy of
 //! the build then starts all scenarios again. So `lane-run` runs each failed scenario of the lane IDE once more, after
-//! the last suite of the lane IDE and before the suites of a bare IDE. The program runner recycles the IDE once before
+//! the last suite of the lane IDE. The failed scenarios of a variant rerun after the last suite of that variant, and all
+//! reruns come before the suites of a bare IDE. The program runner recycles the IDE once before
 //! the first rerun, so each rerun gets a new IDE process on the same context, and then the reset of its scenario. The
 //! run stream holds both attempts under one id. A later pass of a scenario clears its failure in the counts of the
 //! stream, so the run is green, and the JUnit XML keeps the failed attempt for TeamCity.

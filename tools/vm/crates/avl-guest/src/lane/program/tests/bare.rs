@@ -8,7 +8,7 @@ use super::{BTreeMap, Fake, Ordering, Script, Suite, ide, json, run, scenario, s
 const STARTUP: &str = "startup-class-loading-within-budget";
 
 /// The suite document `startup-class-loading`: one scenario of a bare IDE whose program is the start-up measurement.
-fn startup_class_loading() -> Suite {
+pub(super) fn startup_class_loading() -> Suite {
     let document = json!({
         "schemaVersion": 2, "suite": "startup-class-loading", "lane": "UI", "testClassName": "AirStartupClassLoadingBudgetUiTest",
         "authored": true, "launch": {"profile": "bare", "key": "air-startup-class-loading"},

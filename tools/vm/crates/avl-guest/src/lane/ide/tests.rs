@@ -142,8 +142,8 @@ fn a_bare_ide_gets_the_stated_defaults_without_the_internal_mode_or_the_requirem
         windows: false,
         team_city: false,
     };
-    let lane = document_properties(&document, host, false);
-    let bare = document_properties(&document, host, true);
+    let lane = document_properties(&document, host, &IdeRole::Lane);
+    let bare = document_properties(&document, host, &IdeRole::Bare);
     assert!(lane.contains(&("idea.is.internal", "true")), "{lane:?}");
     assert!(lane.contains(&("air.workflows", "true")), "{lane:?}");
     let expected: Vec<(&str, &str)> = document
@@ -202,9 +202,14 @@ fn a_recycle_removes_the_restored_tabs_and_a_restart_keeps_them() {
 
 /// A held IDE of the context `context`, whose launch `launch_name` has no run on disk, so a quit finds it ended.
 fn held_ide(context: &Path, launch_name: &str) -> HeldIde {
+    held_ide_of("air-ui-lane", IdeRole::Lane, context, launch_name)
+}
+
+/// [`held_ide`] of the launch key `key` in the role `role`.
+fn held_ide_of(key: &str, role: IdeRole, context: &Path, launch_name: &str) -> HeldIde {
     let path = |name: &str| context.join(name).display().to_string();
     HeldIde {
-        key: "air-ui-lane".to_owned(),
+        key: key.to_owned(),
         token: "token".to_owned(),
         paths: IdePrepared {
             context_dir: context.display().to_string(),
@@ -219,7 +224,7 @@ fn held_ide(context: &Path, launch_name: &str) -> HeldIde {
         pid: None,
         relaunches: 0,
         exit_reported: true,
-        bare: false,
+        role,
     }
 }
 
@@ -358,5 +363,112 @@ sshfs /ctx/home/with\\040space fuse rw 0 0
     assert_eq!(
         fuse_mounts_under(mounts, Path::new("/ctx")),
         vec![PathBuf::from("/ctx/home/.cache/doc"), PathBuf::from("/ctx/home/with space")],
+    );
+}
+
+// The IDE of a variant is the IDE of the lane with the properties of the variant on top: it keeps the internal mode
+// and the requirements, and a property of the variant wins over the same property of the lane document.
+#[test]
+fn a_variant_ide_gets_the_lane_properties_and_then_those_of_its_variant() {
+    let bytes = fs::read(avl_testkit::crate_path!("testdata/lane-context/ui.json")).unwrap();
+    let mut document = avl_wire::program::lane::parse_lane_document(&bytes).unwrap();
+    document.variants.push(avl_wire::program::lane::LaneVariant {
+        name: "UPGRADED".to_owned(),
+        properties: BTreeMap::from([
+            ("idea.is.internal".to_owned(), "false".to_owned()),
+            ("intellij.platform.product.mode".to_owned(), "monolith".to_owned()),
+        ]),
+    });
+    let host = LaunchHost {
+        linux: true,
+        windows: false,
+        team_city: false,
+    };
+    let lane = document_properties(&document, host, &IdeRole::Lane);
+    let variant = document_properties(&document, host, &IdeRole::Variant("UPGRADED".to_owned()));
+    assert_eq!(variant[..lane.len()], lane[..]);
+    assert_eq!(
+        variant[lane.len()..],
+        [("idea.is.internal", "false"), ("intellij.platform.product.mode", "monolith")]
+    );
+    // The launch puts the properties in order into one map, so the property of the variant wins.
+    let launched: BTreeMap<&str, &str> = variant.into_iter().collect();
+    assert_eq!(launched["idea.is.internal"], "false");
+    assert!(launched.contains_key("air.workflows"), "{launched:?}");
+    assert_eq!(
+        variant_key("air-ui-0123456789abcdef", "UPGRADED"),
+        "air-ui-0123456789abcdef-upgraded"
+    );
+}
+
+// A switch to the IDE of a variant quits the IDE of the lane and keeps its record, and the end of the variant keeps the
+// record of the variant IDE and holds the lane record again. So each switch relaunches an IDE on its own context. A
+// bare IDE leaves no record.
+#[test]
+fn a_switch_keeps_the_record_of_the_ide_that_it_quits_and_holds_the_kept_record_of_the_other() {
+    let root = TempDir::new().unwrap();
+    let lane_context = root.path().join("ide/air-ui-lane");
+    let variant_context = root.path().join("ide/air-ui-lane-upgraded");
+    let mut owner = IdeOwner::new(launch_inputs(root.path()));
+    let mut lines = Vec::new();
+    let mut records = Records(&mut |record| {
+        if let RunEventKind::Output(output) = record {
+            lines.push(output.text);
+        }
+    });
+    owner.held = Some(held_ide(&lane_context, "start-mve37si6"));
+
+    owner.hold("air-ui-lane-upgraded", &mut records).unwrap();
+    assert!(
+        owner.held.is_none(),
+        "no record of the variant exists yet, so the decision makes a fresh context"
+    );
+    assert_eq!(owner.parked.keys().collect::<Vec<_>>(), ["air-ui-lane"]);
+
+    // What a fresh launch of the variant holds.
+    owner.held = Some(held_ide_of(
+        "air-ui-lane-upgraded",
+        IdeRole::Variant("UPGRADED".to_owned()),
+        &variant_context,
+        "start-mve37si7",
+    ));
+    owner.end_variant("air-ui-lane", &mut records).unwrap();
+    let held = owner.held.clone().unwrap();
+    assert_eq!(
+        (held.key.as_str(), &held.role, held.context()),
+        ("air-ui-lane", &IdeRole::Lane, lane_context.as_path())
+    );
+    assert_eq!(owner.parked.keys().collect::<Vec<_>>(), ["air-ui-lane-upgraded"]);
+
+    owner.hold("air-ui-lane-upgraded", &mut records).unwrap();
+    let held = owner.held.clone().unwrap();
+    assert_eq!(
+        (held.key.as_str(), held.launch_name.as_str(), held.context()),
+        ("air-ui-lane-upgraded", "start-mve37si7", variant_context.as_path())
+    );
+    assert_eq!(owner.parked.keys().collect::<Vec<_>>(), ["air-ui-lane"]);
+
+    // A bare IDE quits for good, and the end of a bare suite holds the lane record again.
+    owner.held = Some(held_ide_of(
+        "air-startup",
+        IdeRole::Bare,
+        &root.path().join("ide/air-startup"),
+        "start-mve37si8",
+    ));
+    owner.end_bare("air-ui-lane", &mut records).unwrap();
+    assert_eq!(owner.held.as_ref().map(|held| held.key.as_str()), Some("air-ui-lane"));
+    assert_eq!(owner.parked.keys().collect::<Vec<_>>(), Vec::<&String>::new());
+    assert_eq!(
+        lines,
+        [
+            "the run asks for the IDE of 'air-ui-lane-upgraded', and the IDE of 'air-ui-lane' runs; quitting it and keeping \
+             its record",
+            "the suites of a variant end: the IDE of 'air-ui-lane-upgraded' quits and keeps its record, and the next run \
+             launches the IDE of 'air-ui-lane' again on its context",
+            "the run asks for the IDE of 'air-ui-lane', and the IDE of 'air-ui-lane-upgraded' runs; quitting it and \
+             keeping its record",
+            "the run asks for the IDE of 'air-ui-lane-upgraded', and the IDE of 'air-ui-lane' runs; quitting it and keeping \
+             its record",
+        ]
     );
 }

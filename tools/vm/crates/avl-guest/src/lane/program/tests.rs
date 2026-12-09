@@ -26,6 +26,7 @@ mod parts;
 mod recycle;
 mod reruns;
 mod scenarios;
+mod variants;
 
 /// The prefix of the hand-written requests of the bridge.
 const BRIDGE: &str = "com.intellij.air.integration.bridge.";
@@ -126,6 +127,10 @@ struct Fake {
     bare: Mutex<Vec<&'static str>>,
     /// A bare launch fails, as an IDE that never gets ready does.
     bare_launch_fails: AtomicBool,
+    /// The switches to the IDE of a variant and the ends of a variant, in order: `launch <variant>` and `end`.
+    variants: Mutex<Vec<String>>,
+    /// A switch to the IDE of a variant fails, as an IDE that never gets ready does.
+    variant_launch_fails: AtomicBool,
     /// The deadline of each reload of Air, in order.
     air_reloads: Mutex<Vec<Duration>>,
     /// A reload of Air fails, as one that the resident plugin refuses does.
@@ -184,6 +189,8 @@ impl Fake {
             refused_part: Mutex::new(None),
             bare: Mutex::new(Vec::new()),
             bare_launch_fails: AtomicBool::new(false),
+            variants: Mutex::new(Vec::new()),
+            variant_launch_fails: AtomicBool::new(false),
             air_reloads: Mutex::new(Vec::new()),
             air_reload_fails: AtomicBool::new(false),
             leftovers: Mutex::new(Vec::new()),
@@ -373,6 +380,23 @@ impl Lane for Fake {
 
     fn end_bare(&self) -> Result<(), String> {
         self.bare.lock().unwrap().push("end");
+        Ok(())
+    }
+
+    fn launch_variant(&self, variant: &str) -> Result<(), String> {
+        self.variants.lock().unwrap().push(format!("launch {variant}"));
+        if self.variant_launch_fails.load(Ordering::SeqCst) {
+            return Err(format!(
+                "lane_ide_not_ready: the IDE of 'air-ui-lane-{}' did not get ready",
+                variant.to_lowercase()
+            ));
+        }
+        self.pid.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn end_variant(&self) -> Result<(), String> {
+        self.variants.lock().unwrap().push("end".to_owned());
         Ok(())
     }
 
