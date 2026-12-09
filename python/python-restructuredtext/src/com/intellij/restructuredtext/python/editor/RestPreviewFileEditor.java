@@ -108,7 +108,6 @@ public class RestPreviewFileEditor extends UserDataHolderBase implements FileEdi
     }
 
     final Pair<String, String> htmlAndError = RestPythonPreviewProviderKt.toHtml(myDocument.getText(), myFile, myProject);
-    if (htmlAndError == null) return;
 
     String html = htmlAndError.getFirst();
     if (html.isEmpty()) {
