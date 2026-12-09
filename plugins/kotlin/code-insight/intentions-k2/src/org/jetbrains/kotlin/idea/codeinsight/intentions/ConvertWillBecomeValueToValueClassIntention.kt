@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.idea.searching.inheritors.DirectKotlinClassInheritor
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.psiUtil.endOffset
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
 
 /**
@@ -62,9 +63,13 @@ internal class ConvertWillBecomeValueToValueClassIntention :
         return element.languageVersionSettings.supportsFeature(LanguageFeature.FullValueClasses)
     }
 
+    /**
+     * The range starts at the modifiers and the annotations of the class, and ends at its name.
+     */
     override fun getApplicableRanges(element: KtClass): List<TextRange> {
         val nameIdentifier = element.nameIdentifier ?: return emptyList()
-        return listOf(nameIdentifier.textRange.shiftLeft(element.startOffset))
+        val start = element.modifierList ?: element.getClassOrInterfaceKeyword() ?: nameIdentifier
+        return listOf(TextRange(start.startOffset, nameIdentifier.endOffset).shiftLeft(element.startOffset))
     }
 
     /**

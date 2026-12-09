@@ -1479,6 +1479,18 @@ abstract class SharedK2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("caretOnAnnotation.kt")
+        fun testCaretOnAnnotation() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/caretOnAnnotation.kt")
+        }
+
+        @Test
+        @TestMetadata("caretOnModifier.kt")
+        fun testCaretOnModifier() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/caretOnModifier.kt")
+        }
+
+        @Test
         @TestMetadata("hierarchyFromSubclass.kt")
         fun testHierarchyFromSubclass() {
             runTest("testData/intentions/convertWillBecomeValueToValueClass/hierarchyFromSubclass.kt")
