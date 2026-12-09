@@ -6,6 +6,7 @@ import java.awt.Component
 import java.awt.Container
 import java.awt.Rectangle
 import javax.swing.JScrollPane
+import javax.swing.SwingUtilities
 import javax.swing.border.Border
 
 /**
@@ -16,6 +17,9 @@ import javax.swing.border.Border
  * or on the layered pane when sticky lines are enabled. The viewport strip for the minimap is
  * reserved via [createViewportBorder], so [JBScrollPane.Layout] makes scrollbar decisions using
  * the reduced editor width.
+ *
+ * The minimap starts below the status component of the scroll pane, such as the traffic light of an editor.
+ * When the status component is at the bottom, the minimap ends above it.
  */
 internal class MinimapScrollPaneLayout(private val minimap: Component) : JBScrollPane.Layout() {
   override fun layoutContainer(parent: Container) {
@@ -35,7 +39,8 @@ internal class MinimapScrollPaneLayout(private val minimap: Component) : JBScrol
     }
 
     val vsbOnLeft = isMinimapVerticalScrollBarOnLeft(scrollPane)
-    val minimapBounds = computeMinimapBounds(scrollPane, viewport.bounds, minimapWidth, vsbOnLeft)
+    val stripBounds = computeMinimapBounds(scrollPane, viewport.bounds, minimapWidth, vsbOnLeft)
+    val minimapBounds = excludeStatusComponent(scrollPane, stripBounds)
     minimap.bounds = minimapBounds
     trimHorizontalScrollbar(scrollPane, minimapBounds, vsbOnLeft)
     updateZOrder(scrollPane)
@@ -71,6 +76,27 @@ internal class MinimapScrollPaneLayout(private val minimap: Component) : JBScrol
       val width = minimapWidth.coerceAtMost((scrollPane.width - x).coerceAtLeast(0))
       Rectangle(x, viewportBounds.y, width, viewportBounds.height)
     }
+  }
+
+  /**
+   * Returns the part of [bounds] that the status component of [scrollPane] does not cover.
+   * The status component is at the top or at the bottom of the vertical scrollbar.
+   */
+  private fun excludeStatusComponent(scrollPane: JScrollPane, bounds: Rectangle): Rectangle {
+    val status = (scrollPane as? JBScrollPane)?.statusComponent ?: return bounds
+    val statusParent = status.parent
+    if (statusParent == null || !status.isVisible) return bounds
+
+    val statusBounds = SwingUtilities.convertRectangle(statusParent, status.bounds, scrollPane)
+    if (!statusBounds.intersects(bounds)) return bounds
+
+    val bottom = bounds.y + bounds.height
+    if (statusBounds.centerY < bounds.centerY) {
+      val top = (statusBounds.y + statusBounds.height).coerceAtMost(bottom)
+      return Rectangle(bounds.x, top, bounds.width, bottom - top)
+    }
+    val statusTop = statusBounds.y.coerceAtLeast(bounds.y)
+    return Rectangle(bounds.x, bounds.y, bounds.width, statusTop - bounds.y)
   }
 
   private fun trimHorizontalScrollbar(scrollPane: JScrollPane, minimapBounds: Rectangle, vsbOnLeft: Boolean) {

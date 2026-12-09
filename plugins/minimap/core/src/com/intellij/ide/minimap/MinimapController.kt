@@ -100,6 +100,7 @@ class MinimapController(
     parentDisposable = this,
     container = container,
     contentComponent = editor.contentComponent,
+    panel = panel,
     updateParameters = ::refreshSnapshot,
     revalidate = panel::revalidate,
     repaint = panel::repaint

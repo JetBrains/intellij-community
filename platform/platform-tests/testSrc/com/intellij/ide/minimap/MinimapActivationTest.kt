@@ -18,6 +18,8 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.ui.ComponentUtil
+import com.intellij.ui.components.JBScrollPane
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -27,11 +29,13 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.awt.Dimension
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
 import java.awt.event.MouseWheelListener
 import javax.swing.JPanel
 import javax.swing.JScrollPane
+import javax.swing.SwingUtilities
 
 /**
  * Guards the minimap *activation* path: given availability + the enabled setting + a supported file, the
@@ -67,9 +71,9 @@ class MinimapActivationTest {
     originalState?.let { MinimapSettings.getInstance().setState(it) }
   }
 
-  private fun setSettings(enabled: Boolean) {
+  private fun setSettings(enabled: Boolean, insideScrollbar: Boolean = false) {
     MinimapSettings.getInstance().setState(
-      MinimapSettings.getInstance().state.copy(enabled = enabled, insideScrollbar = false)
+      MinimapSettings.getInstance().state.copy(enabled = enabled, insideScrollbar = insideScrollbar)
     )
   }
 
@@ -180,5 +184,44 @@ class MinimapActivationTest {
     minimap.mouseWheelListeners.single().mouseWheelMoved(zeroDeltaEvent)
 
     assertNotNull(forwardedEvent, "the editor scroll pane must receive a zero-delta wheel event")
+  }
+
+  @Test
+  fun testInsideScrollbarMinimapStartsBelowStatus(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    setSettings(enabled = true, insideScrollbar = true)
+    val editor = openAndUpdate("a.txt", (0 until 100).joinToString("\n") { "line $it" })
+    val scrollPane = editor.scrollPane as JBScrollPane
+    val status = scrollPane.statusComponent!!
+    status.preferredSize = Dimension(200, 30)
+    layoutEditor(editor)
+
+    val statusBounds = SwingUtilities.convertRectangle(status.parent, status.bounds, scrollPane)
+    val minimap = scrollPane.components.filterIsInstance<MinimapPanel>().single()
+    val viewport = scrollPane.viewport
+    assertTrue(statusBounds.height > 0, "The status component has no height: $statusBounds")
+    assertTrue(statusBounds.y < viewport.y + viewport.height, "The status component is below the viewport: $statusBounds")
+    assertTrue(statusBounds.x < minimap.x + minimap.width, "The status component is right of the minimap: $statusBounds")
+    assertEquals(statusBounds.y + statusBounds.height, minimap.y)
+    assertEquals(viewport.y + viewport.height, minimap.y + minimap.height)
+    waitForSnapshotOfPanelHeight(minimap)
+
+    status.isVisible = false
+    layoutEditor(editor)
+    assertEquals(viewport.y, minimap.y)
+    waitForSnapshotOfPanelHeight(minimap)
+  }
+
+  private fun layoutEditor(editor: EditorImpl) {
+    val component = editor.component
+    component.setSize(800, 600)
+    UIUtil.layoutRecursively(component)
+  }
+
+  private fun waitForSnapshotOfPanelHeight(minimap: MinimapPanel) {
+    PlatformTestUtil.waitWithEventsDispatching(
+      { "The minimap snapshot height ${minimap.currentSnapshot()?.context?.panelHeight} is not the panel height ${minimap.height}." },
+      { minimap.currentSnapshot()?.context?.panelHeight == minimap.height },
+      5,
+    )
   }
 }
