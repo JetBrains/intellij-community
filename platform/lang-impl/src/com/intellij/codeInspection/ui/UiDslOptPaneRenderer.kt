@@ -106,7 +106,13 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
                                      val project: Project,
                                      val refreshPane: Runnable) {
     fun getOption(bindId: String): Any? = controller.getOption(bindId)
-    fun setOption(bindId: String, value: Any) = controller.setOption(bindId, value)
+    fun setOption(bindId: String, value: Any) {
+      controller.setOption(bindId, value)
+      optionListeners.forEach { it() }
+    }
+
+    /** Run after each [setOption], so a validator that reads another option checks the current value of it. */
+    val optionListeners: MutableList<() -> Unit> = ArrayList()
 
     /** The radio buttons of the pane by bindId. [groupRadioButtons] joins the buttons of each bindId. */
     val radioButtons: MutableMap<String, MutableList<JBRadioButton>> = LinkedHashMap()
@@ -441,8 +447,18 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
           val scroll = JBScrollPane(list)
           scroll.minimumSize = JBDimension(350, 150)
 
+          val validator = component.validator
           cell(scroll)
             .align(Align.FILL)
+            .apply {
+              if (validator == null) return@apply
+              validationRequestor { validate -> context.optionListeners.add(validate) }
+              validationOnInput {
+                @Suppress("UNCHECKED_CAST")
+                val selection = context.getOption(component.bindId) as? List<OptMultiSelector.OptElement> ?: emptyList()
+                validator.getErrorMessage(selection)?.let { error(it) }
+              }
+            }
         }
 
         is OptDropdown -> {

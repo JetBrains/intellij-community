@@ -192,6 +192,7 @@
     <inspectionsReportConverter implementation="com.intellij.codeInspection.ex.JsonSingleFileInspectionsReportConverter"/>
     <optionController implementation="com.intellij.codeInspection.ex.CurrentProfileOptionControllerProvider"/>
     <optionController implementation="com.intellij.codeInspection.options.PropertiesComponentOptionControllerProvider"/>
+    <optionController implementation="com.intellij.codeInsight.CodeInsightSettings$Provider"/>
     <highlightingPassFactory implementation="com.intellij.codeInsight.daemon.impl.GeneralHighlightingPassFactory"/>
     <globalInspection language="" shortName="Annotator" groupKey="inspection.general.tools.group.name" groupBundle="messages.InspectionsBundle"
                       enabledByDefault="true" level="ERROR"

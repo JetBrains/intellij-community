@@ -13,8 +13,6 @@ import com.intellij.codeInspection.options.OptMultiSelector;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.options.OptRegularComponent;
 import com.intellij.codeInspection.options.OptionContainer;
-import com.intellij.codeInspection.options.OptionController;
-import com.intellij.codeInspection.options.OptionControllerProvider;
 import com.intellij.java.JavaBundle;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommand;
@@ -76,7 +74,7 @@ import java.util.regex.Pattern;
  * As the wizard, the action makes the selected template the default one, and stores the type comparison and the checkbox.
  */
 public final class GenerateEqualsHashCodeModCommandAction implements ModCommandAction {
-  private static final String SETTINGS_PROVIDER_NAME = "GenerateEqualsHashCode";
+  private static final String SETTINGS_PROVIDER_NAME = "CodeInsightSettings";
   private static final String HELP_ID = "editing.altInsert.equals";
   private static final Pattern NOT_NULL_CHECK = Pattern.compile("\\.notNull\\W");
 
@@ -492,28 +490,6 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
     @Override
     public @NotNull ModCommand perform(@NotNull ActionContext context) {
       return ModCommand.nop();
-    }
-  }
-
-  /**
-   * Provides the bindIds {@code GenerateEqualsHashCode.USE_INSTANCEOF_ON_EQUALS_PARAMETER} and
-   * {@code GenerateEqualsHashCode.USE_ACCESSORS_IN_EQUALS_HASHCODE} of {@link CodeInsightSettings}.
-   * Thus, the action can store the type comparison and the "Use getters" checkbox of its form.
-   */
-  public static final class SettingsProvider implements OptionControllerProvider {
-    @Override
-    public @NotNull OptionController forContext(@NotNull PsiElement context) {
-      CodeInsightSettings settings = CodeInsightSettings.getInstance();
-      return OptionController.empty()
-        .onValue("USE_INSTANCEOF_ON_EQUALS_PARAMETER", () -> settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER,
-                 (Boolean value) -> settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER = value)
-        .onValue("USE_ACCESSORS_IN_EQUALS_HASHCODE", () -> settings.USE_ACCESSORS_IN_EQUALS_HASHCODE,
-                 (Boolean value) -> settings.USE_ACCESSORS_IN_EQUALS_HASHCODE = value);
-    }
-
-    @Override
-    public @NotNull String name() {
-      return SETTINGS_PROVIDER_NAME;
     }
   }
 }

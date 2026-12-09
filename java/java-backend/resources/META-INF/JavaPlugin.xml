@@ -83,7 +83,6 @@
     <applicationService serviceImplementation="org.jetbrains.java.generate.template.toString.ToStringTemplatesManager"/>
     <optionController implementation="org.jetbrains.java.generate.template.TemplatesManager$Provider"/>
     <optionController implementation="com.intellij.refactoring.JavaRefactoringSettings$Provider"/>
-    <optionController implementation="com.intellij.codeInsight.generation.GenerateEqualsHashCodeModCommandAction$SettingsProvider"/>
     <generation.toStringTemplatesManager language="JAVA"
                                          implementationClass="org.jetbrains.java.generate.template.toString.JavaToStringTemplatesManagerProvider"/>
     <applicationService serviceImplementation="com.intellij.codeInsight.javadoc.JavaDocInfoGeneratorFactory" open="true"/>

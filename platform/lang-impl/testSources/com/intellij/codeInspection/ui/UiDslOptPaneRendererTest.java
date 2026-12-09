@@ -18,6 +18,8 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.openapi.ui.ComponentValidator;
+import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.ui.ContextHelpLabel;
@@ -25,6 +27,7 @@ import com.intellij.ui.GroupHeaderSeparator;
 import com.intellij.ui.SeparatorComponent;
 import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.components.JBList;
+import com.intellij.ui.components.JBScrollPane;
 import com.intellij.ui.components.JBTextField;
 import com.intellij.ui.components.fields.ExpandableTextField;
 import com.intellij.util.containers.ContainerUtil;
@@ -44,6 +47,7 @@ import java.awt.Component;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import static com.intellij.codeInspection.options.OptPane.checkbox;
 import static com.intellij.codeInspection.options.OptPane.dropdown;
@@ -60,6 +64,7 @@ import static com.intellij.codeInspection.options.OptPane.tabs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
@@ -374,6 +379,43 @@ public class UiDslOptPaneRendererTest {
   private record ChildElement(@NotNull String getText, @NotNull ParentElement getParentNodeDelegate) implements ClassMember {
     @Override
     public void renderTreeNode(SimpleColoredComponent component, JTree tree) { }
+  }
+
+  private static class MyValidatedMultiSelectorInspection extends LocalInspectionTool {
+    public List<StringElement> elements = List.of(new StringElement("String"), new StringElement("Integer"));
+    public List<StringElement> first = new ArrayList<>(elements);
+    public List<StringElement> second = List.of();
+
+    @Override
+    public @NotNull OptPane getOptionsPane() {
+      return pane(
+        multiSelector("first", elements, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY),
+        multiSelector("second", elements, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY)
+          .validator(selection -> first.containsAll(selection) ? null : "not in first")
+      );
+    }
+  }
+
+  @Test
+  public void testMultiSelectorValidatorReadsAnotherSelector() {
+    MyValidatedMultiSelectorInspection inspection = new MyValidatedMultiSelectorInspection();
+    JComponent component = render(inspection);
+    //noinspection rawtypes
+    List<JBList> lists = UIUtil.findComponentsOfType(component, JBList.class);
+    JBScrollPane secondScroll = Objects.requireNonNull(UIUtil.getParentOfType(JBScrollPane.class, lists.get(1)));
+    ApplicationManager.getApplication().invokeAndWait(() -> {
+      lists.get(1).setSelectedIndices(new int[]{0, 1});
+      assertNull(findValidationMessage(secondScroll));
+      lists.get(0).setSelectedIndices(new int[]{0});
+      assertEquals("not in first", findValidationMessage(secondScroll));
+      lists.get(1).setSelectedIndices(new int[]{0});
+      assertNull(findValidationMessage(secondScroll));
+    });
+  }
+
+  private static @Nullable String findValidationMessage(@NotNull JComponent component) {
+    ValidationInfo info = ComponentValidator.getInstance(component).orElseThrow().getValidationInfo();
+    return info == null ? null : info.message;
   }
 
   private static class MyGroupedMultiSelectorInspection extends LocalInspectionTool {

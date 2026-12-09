@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInspection.options;
 
 import com.intellij.openapi.util.NlsContexts;
@@ -18,7 +18,8 @@ import java.util.List;
  *               It's expected that it contains only the elements from the {@code elements} list
  * @param elements a complete list of elements that could be selected in the control.
  * @param mode selection mode
- * @param validator checks the selection when the user confirms the form; null when any selection that the mode allows is valid
+ * @param validator checks the selection, as {@link OptString#validator()} checks the string;
+ *                  null when any selection that the mode allows is valid
  */
 @ApiStatus.Experimental
 public record OptMultiSelector(@Language("jvm-field-name") @NotNull String bindId,
@@ -47,7 +48,7 @@ public record OptMultiSelector(@Language("jvm-field-name") @NotNull String bindI
 
   /**
    * Checks the selection of a selector. It can read the other options of the container of the form,
-   * because a form renderer writes all the options before it runs the validators.
+   * because a form renderer writes each option when it changes, before it runs the validators.
    */
   @FunctionalInterface
   public interface SelectionValidator {
