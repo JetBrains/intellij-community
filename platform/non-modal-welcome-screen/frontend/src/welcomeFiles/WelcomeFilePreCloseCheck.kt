@@ -24,21 +24,20 @@ internal class WelcomeFilePreCloseCheck : VirtualFilePreCloseCheck {
 
   override fun canCloseFiles(files: Collection<VirtualFile>): Boolean = filterFilesToClose(files).size == files.size
 
-  override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> = filterFilesToClose(files, emptyMap())
-
-  override fun filterFilesToClose(files: Collection<VirtualFile>, closingTabCounts: Map<VirtualFile, Int>): Collection<VirtualFile> {
+  override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
     val filesToSave = ArrayList<Pair<Project, VirtualFile>>()
     val filesToDiscard = ArrayList<Pair<Project, VirtualFile>>()
     val filesToKeep = HashSet<VirtualFile>()
     var cancelled = false
 
-    for (file in files) {
+    // A file repeats once for each of its tabs that the request closes. The map keeps the order of the files.
+    for ((file, closingTabCount) in files.groupingBy { it }.eachCount()) {
       if (file.getUserData(ALWAYS_SHOW_MODIFIED_MARKER) != true) {
         continue
       }
       val project = findWelcomeProject(file) ?: continue
-      // A request that leaves a tab of the file open asks nothing. A request with no count closes one tab.
-      if (file.editorTabCount(project) > (closingTabCounts[file] ?: 1)) {
+      // A request that leaves a tab of the file open asks nothing.
+      if (file.editorTabCount(project) > closingTabCount) {
         continue
       }
       if (cancelled || FrontendWelcomeFilesService.getInstance(project).isSaving(file)) {

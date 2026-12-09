@@ -25,20 +25,16 @@ interface VirtualFilePreCloseCheck {
 
   /**
    * Returns the files that can be closed after running the check.
-   * The default implementation preserves the legacy all-or-nothing behavior of [canCloseFiles].
+   *
+   * [files] holds a file once for each of its editor tabs that the request closes, so a file with a split copy can repeat.
+   * A check that acts only on the close of the last tab of a file compares the count of the file in [files] with the count
+   * of its open tabs. The result keeps each entry of a file that can close. The caller reads the result as a set: a file of the
+   * result closes each of its tabs of the request.
+   *
+   * The default implementation gives each file once to [canCloseFiles], and preserves its legacy all-or-nothing behavior.
    */
   @Internal
   fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
-    return if (canCloseFiles(files)) files else emptyList()
-  }
-
-  /**
-   * Returns the files that can be closed after running the check, as [filterFilesToClose] does.
-   * [closingTabCounts] gives, for each file of [files], the count of its editor tabs that the request closes.
-   * A check that acts only on the close of the last tab of a file compares this count with the count of the open tabs.
-   */
-  @Internal
-  fun filterFilesToClose(files: Collection<VirtualFile>, closingTabCounts: Map<VirtualFile, Int>): Collection<VirtualFile> {
-    return filterFilesToClose(files)
+    return if (canCloseFiles(LinkedHashSet(files))) files else emptyList()
   }
 }

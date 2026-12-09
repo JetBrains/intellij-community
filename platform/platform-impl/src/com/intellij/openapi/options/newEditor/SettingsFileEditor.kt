@@ -124,6 +124,11 @@ internal class SettingsTabPreCloseCheck : VirtualFilePreCloseCheck {
   override fun canCloseFiles(files: Collection<VirtualFile>): Boolean = filterFilesToClose(files).size == files.size
 
   override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
-    return files.filter { it !is SettingsVirtualFile || SettingsToolWindowManager.findByFile(it)?.canCloseTab() != false }
+    // A file repeats once for each of its tabs that the request closes. The question shows once for a file, and the result keeps
+    // each entry of a file that can close, so the next check still sees the count of the closing tabs.
+    val filesToKeep = files.distinct().filter {
+      it is SettingsVirtualFile && SettingsToolWindowManager.findByFile(it)?.canCloseTab() == false
+    }
+    return if (filesToKeep.isEmpty()) files else files.filter { it !in filesToKeep }
   }
 }

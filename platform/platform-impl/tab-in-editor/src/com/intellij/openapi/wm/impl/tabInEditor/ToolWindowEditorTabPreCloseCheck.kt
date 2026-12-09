@@ -14,7 +14,8 @@ internal class ToolWindowEditorTabPreCloseCheck : VirtualFilePreCloseCheck {
   override fun canCloseFiles(files: Collection<VirtualFile>): Boolean = filterFilesToClose(files).size == files.size
 
   override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
-    val toolWindowTabFiles = files.filterIsInstance<ToolWindowEditorTabFile>()
+    // A file repeats once for each of its tabs that the request closes, and a support gets its content once.
+    val toolWindowTabFiles = files.filterIsInstanceTo(LinkedHashSet<ToolWindowEditorTabFile>())
     if (toolWindowTabFiles.isEmpty()) {
       return files
     }

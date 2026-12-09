@@ -1180,18 +1180,16 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   }
 
   @Test
-  fun testPreCloseCheckGetsCountOfClosingTabs(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testPreCloseCheckGetsFileOncePerClosingTab(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = openSourceFile("1.txt")
     val primaryWindow = currentWindow()
     val secondaryWindow = createVerticalSplitter(primaryWindow)
     var checkedFiles: List<VirtualFile> = emptyList()
-    var checkedCounts: Map<VirtualFile, Int> = emptyMap()
     registerPreCloseCheck(object : VirtualFilePreCloseCheck {
       override fun canCloseFile(file: VirtualFile): Boolean = true
 
-      override fun filterFilesToClose(files: Collection<VirtualFile>, closingTabCounts: Map<VirtualFile, Int>): Collection<VirtualFile> {
+      override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
         checkedFiles = files.toList()
-        checkedCounts = closingTabCounts.toMap()
         return emptyList()
       }
     })
@@ -1199,15 +1197,40 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val bothTabs = listOf(primaryWindow, secondaryWindow).map { Pair.create(assertThatNotNull(it.getComposite(file)), it) }
     assertThat(manager.closeFilesWithChecks(bothTabs)).isFalse()
 
-    assertThat(checkedFiles).containsExactly(file)
-    assertThat(checkedCounts).isEqualTo(mapOf(file to 2))
+    assertThat(checkedFiles).containsExactly(file, file)
 
     assertThat(manager.closeFileWithChecks(file, secondaryWindow)).isFalse()
 
     assertThat(checkedFiles).containsExactly(file)
-    assertThat(checkedCounts).isEqualTo(mapOf(file to 1))
     assertThat(primaryWindow.fileList).containsExactly(file)
     assertThat(secondaryWindow.fileList).containsExactly(file)
+  }
+
+  @Test
+  fun testBatchPreCloseCheckGetsFileOnceForItsSplitCopies(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    val primaryWindow = currentWindow()
+    val secondaryWindow = createVerticalSplitter(primaryWindow)
+    var singleChecks = 0
+    val batchChecks = ArrayList<List<VirtualFile>>()
+    registerPreCloseCheck(object : VirtualFilePreCloseCheck {
+      override fun canCloseFile(file: VirtualFile): Boolean {
+        singleChecks++
+        return true
+      }
+
+      override fun canCloseFiles(files: Collection<VirtualFile>): Boolean {
+        batchChecks += files.toList()
+        return true
+      }
+    })
+
+    val bothTabs = listOf(primaryWindow, secondaryWindow).map { Pair.create(assertThatNotNull(it.getComposite(file)), it) }
+    assertThat(manager.closeFilesWithChecks(bothTabs)).isTrue()
+
+    assertThat(singleChecks).isZero()
+    assertThat(batchChecks).containsExactly(listOf(file))
+    assertOpenFiles()
   }
 
   @Test
