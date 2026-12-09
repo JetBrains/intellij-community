@@ -6736,14 +6736,6 @@ copy_file(
 )
 
 copy_file(
-    name = "com.squareup.okio/okio-jvm-3.11.0.jar_copy",
-    src = "@com_squareup_okio-okio-jvm-3_11_0_http//file",
-    out = "com.squareup.okio/okio-jvm-3.11.0.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-copy_file(
     name = "io.coil-kt.coil3/coil-compose-core-jvm-3.2.0.jar_copy",
     src = "@io_coil-kt_coil3-coil-compose-core-jvm-3_2_0_http//file",
     out = "io.coil-kt.coil3/coil-compose-core-jvm-3.2.0.jar",
@@ -6759,7 +6751,6 @@ java_library(
         ":io_coil-kt_coil3-coil-compose-jvm-3_2_0_http_import",
         ":io_coil-kt_coil3-coil-jvm-3_2_0_http_import",
         ":io_coil-kt_coil3-coil-core-jvm-3_2_0_http_import",
-        ":com_squareup_okio-okio-jvm-3_11_0_http_import",
         ":io_coil-kt_coil3-coil-compose-core-jvm-3_2_0_http_import",
     ],
 )
@@ -6780,12 +6771,6 @@ jvm_import(
     name = "io_coil-kt_coil3-coil-core-jvm-3_2_0_http_import",
     jar = "@io_coil-kt_coil3-coil-core-jvm-3_2_0_http//file",
     source_jar = "@io_coil-kt_coil3-coil-core-jvm-3_2_0-sources_http//file",
-)
-
-jvm_import(
-    name = "com_squareup_okio-okio-jvm-3_11_0_http_import",
-    jar = "@com_squareup_okio-okio-jvm-3_11_0_http//file",
-    source_jar = "@com_squareup_okio-okio-jvm-3_11_0-sources_http//file",
 )
 
 jvm_import(

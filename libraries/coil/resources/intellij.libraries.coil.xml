@@ -2,5 +2,6 @@
   <dependencies>
     <module name="intellij.libraries.compose.foundation.desktop" />
     <module name="intellij.libraries.ktor.client" />
+    <module name="intellij.libraries.squareup.okio.jvm" />
   </dependencies>
 </idea-plugin>

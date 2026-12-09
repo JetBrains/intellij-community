@@ -43,6 +43,7 @@ ij_plugin_module(
         # do not sort,
         "//libraries/ktor/client",
         "//libraries/compose-foundation-desktop",
+        "//libraries/okio:squareup-okio-jvm",
         "@lib//:libraries-coil-io-coil-kt-coil3-network-ktor3-jvm",
         "@lib//:libraries-coil-io-coil-kt-coil3-svg-jvm",
         "@lib//:libraries-coil-io-coil-kt-coil3-compose-jvm",
