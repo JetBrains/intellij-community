@@ -94,6 +94,11 @@ jvm_library(
         "//aether-dependency-resolver/plugin",
         "//xml/plugin",
         "//idea/customization/plugin",
+        "//platform/core-api:core",
+        "//platform/core-ui",
+        "//platform/ide-core",
+        "//java/idea-ui:ui",
+        "//platform/lang-core",
     ],
 )
 ### auto-generated section `build intellij.java.ide.customization.backend.tests` end
