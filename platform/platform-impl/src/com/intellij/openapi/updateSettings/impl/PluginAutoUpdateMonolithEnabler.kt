@@ -114,13 +114,9 @@ internal object PluginAutoUpdateMonolithEnabler {
 
   private fun <T> onceWithFeatureAndAutoUpdate(feature: Feature, provider: () -> T): T? {
     if (!feature.isEnabled()) return null
-    try {
-      if (!UpdateSettings.getInstance().isPluginsAutoUpdateEnabled) return null
-      return provider()
-    }
-    finally {
-      feature.disable()
-    }
+    feature.disable()
+    if (!UpdateSettings.getInstance().isPluginsAutoUpdateEnabled) return null
+    return provider()
   }
 
   @TestOnly
