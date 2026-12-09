@@ -13,6 +13,7 @@ import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.getCommandResultFuture
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandlineToExecuteWithoutAddingToHistory
 import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.terminal.tests.eel.util.envVariablesWithoutMountedWindowsPath
 import com.intellij.terminal.tests.eel.util.withShellPath
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -82,7 +83,12 @@ internal class ShellBaseGeneratorsTest(private val eelHolder: EelHolder) {
   @TestFactory
   fun `get available commands`() = withShellPath(eelHolder.eel, includeFish = false, timeout = 60.seconds) { shellPath, disposable ->
     ExtensionTestUtil.maskExtensions(ShellCommandSpecsProvider.EP_NAME, emptyList(), disposable)
-    val session = TerminalSessionTestUtil.startBlockTerminalSession(project, shellPath.toString(), disposable)
+    val session = TerminalSessionTestUtil.startBlockTerminalSession(
+      project,
+      shellPath.toString(),
+      disposable,
+      envVariables = eelHolder.envVariablesWithoutMountedWindowsPath(),
+    )
     Assumptions.assumeTrue(session.isBashZshPwsh())
 
     val commands = runGenerator(session, availableCommandsGenerator())

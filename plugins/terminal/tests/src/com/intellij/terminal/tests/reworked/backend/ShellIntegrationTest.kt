@@ -4,6 +4,7 @@ package com.intellij.terminal.tests.reworked.backend
 import com.google.common.base.Ascii
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.EelUserPosixInfo
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
@@ -414,9 +415,11 @@ internal class ShellIntegrationTest(private val eelHolder: EelHolder) {
     val options = ShellStartupOptions.Builder().shellCommand(initialCommand + listOf("--rcfile", rcFile.asEelPath().toString())).build()
     val events = startSessionAndCollectOutputEvents(shellPath, options) {}
 
+    val promptSymbol = if ((eelHolder.eel.userInfo as? EelUserPosixInfo)?.uid == 0) '#' else '$'
+    val expectedPrompt = "(bt) (ds) $promptSymbol"
     assertThat(calculateResultingOutput(events))
-      .overridingErrorMessage { "Expected the prompt '(bt) (ds) $'.\n${dumpTerminalState(events)}" }
-      .contains("(bt) (ds) $")
+      .overridingErrorMessage { "Expected the prompt '$expectedPrompt'.\n${dumpTerminalState(events)}" }
+      .contains(expectedPrompt)
   }
 
   /**

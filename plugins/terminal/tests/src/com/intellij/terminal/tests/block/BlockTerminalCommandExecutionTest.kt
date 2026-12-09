@@ -396,7 +396,7 @@ internal class BlockTerminalCommandExecutionTest(private val eelHolder: EelHolde
     parentDisposable,
     termSize,
     disableSavingHistory,
-    terminalCustomCommandListener,
+    terminalCustomCommandListener = terminalCustomCommandListener,
   )
 
   companion object {

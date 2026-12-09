@@ -5,9 +5,12 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelExecApi
+import com.intellij.platform.eel.EelExecPosixApi
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.EelResult.Error
 import com.intellij.platform.eel.EelResult.Ok
+import com.intellij.platform.eel.environmentVariables
 import com.intellij.platform.eel.fs.EelFileInfo
 import com.intellij.platform.eel.fs.EelPosixFileInfo
 import com.intellij.platform.eel.fs.stat
@@ -33,6 +36,38 @@ fun EelHolder.assumeWsl() {
     EelType.Docker, EelType.Local, EelType.Ssh -> false
   }
   Assumptions.assumeTrue(isWsl)
+}
+
+/**
+ * Returns `PATH` overrides without `/mnt/...` entries on WSL.
+ * This prevents shell command generators from scanning Windows drives over 9P.
+ */
+@TestOnly
+suspend fun EelHolder.envVariablesWithoutMountedWindowsPath(): Map<String, String> {
+  if (type != EelType.Wsl) {
+    return emptyMap()
+  }
+  val exec = eel.exec as? EelExecPosixApi ?: return emptyMap()
+  val path = try {
+    exec.environmentVariables().minimal().eelIt().await()["PATH"]
+  }
+  catch (_: EelExecApi.EnvironmentVariablesException) {
+    null
+  } ?: return emptyMap()
+  val linuxPath = removeMountedWindowsPaths(path)
+  if (linuxPath.isEmpty() || linuxPath == path) {
+    return emptyMap()
+  }
+  return mapOf(
+    "PATH" to linuxPath,
+    "_INTELLIJ_FORCE_SET_PATH" to linuxPath,
+  )
+}
+
+private fun removeMountedWindowsPaths(path: String): String {
+  return path.split(':')
+    .filter { it.isNotEmpty() && !it.startsWith("/mnt/") }
+    .joinToString(":")
 }
 
 @TestOnly

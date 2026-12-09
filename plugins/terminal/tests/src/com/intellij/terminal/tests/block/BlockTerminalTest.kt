@@ -20,6 +20,7 @@ import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.getCommand
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandToExecuteWithoutAddingToHistory
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandlineToExecuteWithoutAddingToHistory
 import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.terminal.tests.eel.util.envVariablesWithoutMountedWindowsPath
 import com.intellij.terminal.tests.eel.util.withShellPath
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -212,10 +213,16 @@ internal class BlockTerminalTest(private val eelHolder: EelHolder) {
     }
   }
 
-  private fun startBlockTerminalSession(
+  private suspend fun startBlockTerminalSession(
     shellPath: EelPath,
     parentDisposable: Disposable,
     termSize: TermSize = TermSize(80, 24),
   ): BlockTerminalSession =
-    TerminalSessionTestUtil.startBlockTerminalSession(project, shellPath.toString(), parentDisposable, termSize)
+    TerminalSessionTestUtil.startBlockTerminalSession(
+      project,
+      shellPath.toString(),
+      parentDisposable,
+      termSize,
+      envVariables = eelHolder.envVariablesWithoutMountedWindowsPath(),
+    )
 }

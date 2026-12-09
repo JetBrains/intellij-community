@@ -48,16 +48,20 @@ internal object TerminalSessionTestUtil {
     parentDisposable: Disposable,
     initialTermSize: TermSize = TermSize(200, 20),
     disableSavingHistory: Boolean = true,
+    envVariables: Map<String, String> = emptyMap(),
     terminalCustomCommandListener: TerminalCustomCommandListener = TerminalCustomCommandListener {}
   ): BlockTerminalSession {
     TerminalTestUtil.setTerminalEngineForTest(TerminalEngine.NEW_TERMINAL, parentDisposable)
     Registry.get(LocalBlockTerminalRunner.BLOCK_TERMINAL_FISH_REGISTRY).setValue(true, parentDisposable)
     val runner = LocalBlockTerminalRunner(project)
     val baseOptions = ShellStartupOptions.Builder().shellCommand(listOf(shellPath)).initialTermSize(initialTermSize)
-      .envVariables(listOfNotNull(
-        "DISABLE_AUTO_UPDATE" to "true",
-        ("HISTFILE" to "/dev/null").takeIf { disableSavingHistory }
-      ).toMap())
+      .envVariables(buildMap {
+        put("DISABLE_AUTO_UPDATE", "true")
+        if (disableSavingHistory) {
+          put("HISTFILE", "/dev/null")
+        }
+        putAll(envVariables)
+      })
       .build()
     val configuredOptions = runner.configureStartupOptions(baseOptions)
     assumeBlockShellIntegration(configuredOptions)
