@@ -1,0 +1,6 @@
+@WillBecomeValue
+class <spot>Money</spot>(val amount: Long) {
+    override fun equals(other: Any?): Boolean = other is Money && other.amount == amount
+    override fun hashCode(): Int = amount.hashCode()
+    override fun toString(): String = "Money($amount)"
+}
