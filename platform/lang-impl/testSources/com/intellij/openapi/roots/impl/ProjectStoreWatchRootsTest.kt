@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.createDirectory
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
@@ -41,6 +43,21 @@ internal class ProjectStoreWatchRootsTest {
       readAction {
         assertFalse(ProjectFileIndex.getInstance(project).isInContent(store))
         assertTrue(store.path in rootManager.watchedRootPaths.first)
+      }
+    }
+  }
+
+  @Test
+  fun `watch the project and workspace files`(@TempDir projectDir: Path): Unit = timeoutRunBlocking(timeout = 30.seconds) {
+    val projectFile = projectDir.resolve("test.ipr")
+    projectFile.writeText("""<project version="4"/>""")
+    val project = checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(projectFile, OpenProjectTask { createModule = false }))
+    project.useProjectAsync {
+      val rootManager = ProjectRootManager.getInstance(project) as ProjectRootManagerComponent
+      readAction {
+        val (recursivePaths, _) = rootManager.watchedRootPaths
+        assertTrue(projectFile.invariantSeparatorsPathString in recursivePaths)
+        assertTrue(projectDir.resolve("test.iws").invariantSeparatorsPathString in recursivePaths)
       }
     }
   }

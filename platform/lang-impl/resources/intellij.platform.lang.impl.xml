@@ -1820,6 +1820,7 @@
     <applicationSettings service="com.intellij.codeInspection.ex.ApplicationInspectionProfileManager"/>
     <projectService serviceInterface="com.intellij.openapi.module.AutomaticModuleUnloader"
                     serviceImplementation="com.intellij.openapi.module.impl.AutomaticModuleUnloaderImpl" overrides="true"/>
+    <roots.watchedRootsProvider implementation="com.intellij.openapi.roots.impl.ProjectStoreWatchedRootsProvider"/>
     <projectService serviceInterface="com.intellij.openapi.roots.ProjectRootManager"
                     serviceImplementation="com.intellij.workspaceModel.ide.impl.legacyBridge.project.ProjectRootManagerBridge"/>
     <applicationService serviceImplementation="com.intellij.openapi.roots.ui.configuration.projectRoot.SdkDownloadTracker"/>
