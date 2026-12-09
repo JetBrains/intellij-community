@@ -763,7 +763,7 @@ private suspend fun doUpdateAndShowResult(
   // The check has completed and there is no usual platform update: a migration build is not one, unless the check announces it.
   // Custom settings are a probe with another channel, and its answer is not about the real state
   val isUsualUpdate = platformUpdates is PlatformUpdates.Loaded && platformUpdates.newBuild.distribution == null
-  if (!isUsualUpdate && decision.migrationAnnounced == null && customSettings == null) {
+  if (!isUsualUpdate && decision.migrationAnnounced == null && decision.migration == null && customSettings == null) {
     UpdateSettingsEntryPointActionProvider.clearPlatformUpdateInfo()
   }
 
@@ -848,6 +848,10 @@ private suspend fun doUpdateAndShowResult(
         }
       }
       null -> {}
+    }
+    // a clear before the modal dialog leaves the widget button with no text
+    if (decision.migration != null && customSettings == null) {
+      UpdateSettingsEntryPointActionProvider.clearPlatformUpdateInfo()
     }
     if (decision.migrationReady) {
       showMigrationReady(project, ready = null, forceNotification = true)
