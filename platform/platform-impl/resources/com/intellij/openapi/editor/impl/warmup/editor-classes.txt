@@ -963,3 +963,25 @@ com.intellij.openapi.editor.impl.marker.PMarkerDirectRoot$OverlappingEntryTraver
 com.intellij.openapi.editor.impl.SnapshotHighlighterStorage$markupIterator$iterator$1
 com.intellij.openapi.editor.impl.marker.PMarkerDirectRoot$OverlappingEntryTraversal$Companion
 com.intellij.openapi.editor.impl.softwrap.EmptySoftWrapPainter
+# The EDT loads the classes below when it lays out and paints the first soft-wrapped editor.
+com.intellij.openapi.editor.LineWrapPositionStrategy
+com.intellij.openapi.editor.LanguageLineWrapPositionStrategy
+com.intellij.openapi.editor.GenericLineWrapPositionStrategy
+com.intellij.openapi.editor.GenericLineWrapPositionStrategy$Rule
+com.intellij.openapi.editor.GenericLineWrapPositionStrategy$Storage
+com.intellij.openapi.editor.GenericLineWrapPositionStrategy$WrapCondition
+com.intellij.openapi.editor.DefaultLineWrapPositionStrategy
+com.intellij.openapi.editor.impl.ColorProvider
+com.intellij.openapi.editor.impl.ColorProvider$ColorSchemeBasedHolder
+com.intellij.openapi.editor.impl.SoftWrapEngine
+com.intellij.openapi.editor.impl.TextChangeImpl
+com.intellij.openapi.editor.impl.softwrap.ArrowSoftWrapPainter
+com.intellij.openapi.editor.impl.softwrap.ArrowSoftWrapPainter$HeightProvider
+com.intellij.openapi.editor.impl.softwrap.ArrowSoftWrapPainter$WidthProvider
+com.intellij.openapi.editor.impl.softwrap.CustomWrapToSoftWrapAdapter
+com.intellij.openapi.editor.impl.softwrap.SoftWrapImpl
+com.intellij.openapi.editor.impl.softwrap.TextBasedSoftWrapPainter
+com.intellij.openapi.editor.impl.softwrap.WrapElementIterator
+com.intellij.openapi.editor.impl.view.ApproximationFragment
+com.intellij.openapi.editor.impl.view.GlyphSubFragment
+com.intellij.openapi.editor.impl.view.WrapElementMeasuringIterator

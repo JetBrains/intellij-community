@@ -16,13 +16,10 @@ import java.awt.GraphicsEnvironment
 import java.awt.font.FontRenderContext
 
 /**
- * Measures the fonts of a new editor off the EDT, so the EDT does not do this work.
- * The first measurement of a font reads the font file and starts the JDK font code, and that can take seconds.
- * The fonts are the editor fonts of the global colors scheme and the font of the line numbers.
+ * Overhead: the first measurement of a font reads the font file and starts the JDK font code.
  */
 internal object EditorFontWarmUp {
   /**
-   * Measures the fonts that the constructor of an editor measures.
    * Call it before the EDT creates the first editor.
    */
   fun warmUpConstructorFonts() {
@@ -32,7 +29,6 @@ internal object EditorFontWarmUp {
 
   /**
    * Measures the fonts that an editor measures after its constructor.
-   * They are the bold font and the italic font, and all fonts again for a screen with another scale.
    * The first paint of an editor needs them, so the creation of an editor does not wait for this call.
    */
   fun warmUpPaintFonts() {
@@ -57,9 +53,6 @@ internal object EditorFontWarmUp {
     }
   }
 
-  /**
-   * Measures the plain font and the bold italic font as the view of an editor does, and the font of the line numbers as the gutter does.
-   */
   private fun measureConstructorFonts(colorsScheme: EditorColorsScheme, context: FontRenderContext) {
     EditorView.measureMetrics(colorsScheme, context, colorsScheme.fontPreferences.letterSpacing, false, false)
     val lineNumberFont = EditorUIUtil.getLineNumberFont(colorsScheme.getFont(EditorFontType.PLAIN))
@@ -92,7 +85,7 @@ internal object EditorFontWarmUp {
 
   /**
    * Returns the font render context on JBR of a new editor whose content component has this graphics configuration.
-   * Without a configuration, the component is outside a window, as in the constructor of the editor.
+   * W/o a configuration, the component is outside a window, as in the constructor of the editor.
    * `EditorComponentImpl.updateUI` gives these hints to the component.
    *
    * @return `null` for a degenerate transform. The editor reports that transform, see [EditorView.normalizeFontRenderContext].
