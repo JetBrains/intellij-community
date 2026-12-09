@@ -27,7 +27,7 @@ internal fun MutableTWorkspace.generateK2NavigationTests() {
             model("multifile", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractMultiModuleNavigationTest> {
+        testClass<AbstractMultiModuleNavigationTest>(junit5 = Junit5Suite()) {
             model("multimodule", pattern = DIRECTORY, isRecursive = false)
         }
     }

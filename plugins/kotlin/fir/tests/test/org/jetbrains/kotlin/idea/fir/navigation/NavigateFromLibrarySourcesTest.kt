@@ -2,52 +2,59 @@
 
 package org.jetbrains.kotlin.idea.fir.navigation
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.decompiler.navigation.setUpMockLibraries
+import org.jetbrains.kotlin.idea.decompiler.navigation.tearDownMockLibraries
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.MockLibraryFacility
-import org.jetbrains.kotlin.idea.test.navigation.AbstractNavigateFromLibrarySourcesTest
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.jetbrains.kotlin.idea.test.navigation.navigationElementForReferenceInLibrarySource
 import org.jetbrains.kotlin.psi.KtClass
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class NavigateFromLibrarySourcesTest : AbstractNavigateFromLibrarySourcesTest() {
+@TestApplication
+class NavigateFromLibrarySourcesTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
     private val mockLibraryFacility = MockLibraryFacility(IDEA_TEST_DATA_DIR.resolve("decompiler/navigation/fromLibSource"))
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    @BeforeEach
+    fun setUpLibrary() {
+        setUpMockLibraries(myFixture.module, mockLibraryFacility)
+    }
 
+    @AfterEach
+    fun tearDownLibrary() {
+        tearDownMockLibraries(myFixture.module, mockLibraryFacility)
+    }
+
+    @Test
     fun testJdkClass() {
         checkNavigationFromLibrarySource("Thread", "java.lang.Thread")
     }
 
+    @Test
     fun testOurKotlinClass() {
         checkNavigationFromLibrarySource("Foo", "a.Foo")
     }
 
+    @Test
     fun testBuiltinClass() {
         checkNavigationFromLibrarySource("String", "kotlin.String")
     }
 
     private fun checkNavigationFromLibrarySource(referenceText: String, targetFqName: String) {
-        checkNavigationElement(navigationElementForReferenceInLibrarySource("usage.kt", referenceText), targetFqName)
-    }
-
-    override fun setUp() {
-        super.setUp()
-        mockLibraryFacility.setUp(module)
-    }
-
-    override fun tearDown() {
-        runAll(
-            ThrowableRunnable { mockLibraryFacility.tearDown(module) },
-            ThrowableRunnable { super.tearDown() }
-        )
+        val element = navigationElementForReferenceInLibrarySource(myFixture.module, "usage.kt", referenceText)
+        runReadAction { checkNavigationElement(element, targetFqName) }
     }
 
     private fun checkNavigationElement(element: PsiElement, expectedFqName: String) {
@@ -56,5 +63,10 @@ class NavigateFromLibrarySourcesTest : AbstractNavigateFromLibrarySourcesTest() 
             is KtClass -> assertEquals(expectedFqName, element.fqName!!.asString())
             else -> fail("Navigation element should be JetClass or PsiClass: " + element::class.java + ", " + element.text)
         }
+    }
+
+    private companion object {
+        val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

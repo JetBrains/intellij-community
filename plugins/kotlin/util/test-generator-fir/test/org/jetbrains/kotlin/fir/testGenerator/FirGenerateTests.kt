@@ -2,7 +2,6 @@
 
 package org.jetbrains.kotlin.fir.testGenerator
 
-import com.intellij.testFramework.TestIndexingModeSupporter.IndexingMode
 import org.jetbrains.fir.uast.test.AbstractFirLegacyUastDeclarationTest
 import org.jetbrains.fir.uast.test.AbstractFirLegacyUastIdentifiersTest
 import org.jetbrains.fir.uast.test.AbstractFirLegacyUastResolveEverythingTest
@@ -441,15 +440,15 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", testDataPath = "../../idea/tests/testData", category = NAVIGATION) {
-        testClass<AbstractFirGotoTypeDeclarationTest> {
+        testClass<AbstractFirGotoTypeDeclarationTest>(junit5 = Junit5Suite()) {
             model("navigation/gotoTypeDeclaration", pattern = TEST)
         }
 
-        testClass<AbstractFirMoveToNextMethodTest> {
-            model("navigation/moveToNextMethod", pattern = TEST, testMethodName = "doTest")
+        testClass<AbstractFirMoveToNextMethodTest>(junit5 = Junit5Suite()) {
+            model("navigation/moveToNextMethod", pattern = TEST)
         }
 
-        testClass<AbstractFirGotoTest>(indexingMode = listOf(IndexingMode.DUMB_FULL_INDEX, IndexingMode.SMART)) {
+        testClass<AbstractFirGotoTest>(junit5 = Junit5Suite()) {
             model("navigation/gotoClass", testMethodName = "doClassTest")
             model("navigation/gotoSymbol", testMethodName = "doSymbolTest")
         }
@@ -459,27 +458,27 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
         }
 
 
-        testClass<AbstractFirGotoDeclarationTest> {
+        testClass<AbstractFirGotoDeclarationTest>(junit5 = Junit5Suite()) {
             model("navigation/gotoDeclaration", pattern = TEST)
         }
 
-        testClass<AbstractFirNavigateToLibrarySourceTest> {
+        testClass<AbstractFirNavigateToLibrarySourceTest>(junit5 = Junit5Suite()) {
             model("decompiler/navigation/usercode")
         }
 
-        testClass<AbstractFirNavigateJavaSourceToLibraryTest> {
+        testClass<AbstractFirNavigateJavaSourceToLibraryTest>(junit5 = Junit5Suite()) {
             model("decompiler/navigation/userJavaCode", pattern = Patterns.forRegex("^(.+)\\.java$"))
         }
 
-        testClass<AbstractFirNavigateJavaSourceToLibrarySourceTest> {
+        testClass<AbstractFirNavigateJavaSourceToLibrarySourceTest>(junit5 = Junit5Suite()) {
             model("navigation/javaSource", pattern = Patterns.forRegex("^(.+)\\.java$"))
         }
 
-        testClass<AbstractFirNavigateToLibrarySourceTestWithJS> {
+        testClass<AbstractFirNavigateToLibrarySourceTestWithJS>(junit5 = Junit5Suite()) {
             model("decompiler/navigation/usercode", testClassName = "UsercodeWithJSModule")
         }
 
-        testClass<AbstractFirNavigateToDecompiledLibraryTest> {
+        testClass<AbstractFirNavigateToDecompiledLibraryTest>(junit5 = Junit5Suite()) {
             model("decompiler/navigation/usercode")
         }
     }
@@ -627,7 +626,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("fir/tests", testDataPath = "../../idea/tests/testData", category = CODE_INSIGHT) {
-        testClass<AbstractK2ProjectViewTest> {
+        testClass<AbstractK2ProjectViewTest>(junit5 = Junit5Suite()) {
             model("projectView", pattern = TEST)
         }
 

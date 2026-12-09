@@ -8,11 +8,13 @@ import com.intellij.navigation.PsiElementNavigationItem
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
 import com.intellij.psi.PsiElement
+import com.intellij.openapi.application.runReadAction
 import com.intellij.testFramework.DumbModeTestUtils
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.test.util.renderAsGotoImplementation
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.pathString
@@ -35,9 +37,9 @@ object GotoCheck {
     ) {
         val documentText = editor.document.text
         val searchTextList = InTextDirectivesUtils.findListWithPrefixes(documentText, SEARCH_TEXT_DIRECTIVE)
-        Assert.assertFalse(
+        assertFalse(
+            searchTextList.isEmpty(),
             "There's no search text in test data file given. Use '$SEARCH_TEXT_DIRECTIVE' directive",
-            searchTextList.isEmpty()
         )
 
         val expectedReferences =
@@ -71,9 +73,9 @@ object GotoCheck {
 
 
         if (inexactMatching) {
-            UsefulTestCase.assertContainsElements(renderedSymbols, expectedReferences)
+            assertTrue(renderedSymbols.containsAll(expectedReferences), "$renderedSymbols must contain all of $expectedReferences")
         } else {
-            UsefulTestCase.assertOrderedEquals(renderedSymbols.sorted(), expectedReferences)
+            assertEquals(expectedReferences, renderedSymbols.sorted())
         }
         if (!checkNavigation) return
 
@@ -84,13 +86,18 @@ object GotoCheck {
     }
 
 
+    /**
+     * Finds the symbols of [model] for the `// SEARCH_TEXT:` directive of [editor], and compares their rendering with [expectedFile].
+     * Call it without a read action. Each read runs in its own read action, and the `// DUMB_MODE` directive starts the dumb mode
+     * between the reads.
+     */
     @JvmStatic
     fun checkGotoResult(
         model: FilteringGotoByModel<LanguageRef>,
         editor: Editor,
         expectedFile: Path,
     ) {
-        val documentText = editor.document.text
+        val documentText = runReadAction { editor.document.text }
         val searchTextList = InTextDirectivesUtils.findListWithPrefixes(documentText, SEARCH_TEXT_DIRECTIVE)
 
         val dumbMode = InTextDirectivesUtils.isDirectiveDefined(documentText, DUMB_MODE_DIRECTIVE)
@@ -99,9 +106,11 @@ object GotoCheck {
         val includeNonProjectSymbols = InTextDirectivesUtils.isDirectiveDefined(documentText, "// CHECK_BOX")
 
         val symbolsTask: () -> List<Any?> = {
-            val names = model.getNames(includeNonProjectSymbols)
-            names.filter { it?.startsWith(searchText) == true }.flatMap {
-                model.getElementsByName(it, includeNonProjectSymbols, "$it*").toList()
+            runReadAction {
+                val names = model.getNames(includeNonProjectSymbols)
+                names.filter { it?.startsWith(searchText) == true }.flatMap {
+                    model.getElementsByName(it, includeNonProjectSymbols, "$it*").toList()
+                }
             }
         }
         val foundSymbols = if (dumbMode) {
@@ -116,7 +125,13 @@ object GotoCheck {
             symbolsTask()
         }
 
-        val renderedSymbols = foundSymbols.mapIndexed { i, element ->
+        val renderedSymbols = runReadAction { renderGotoResult(model, foundSymbols) }
+
+        PlatformTestUtil.assertSameLinesWithFile(expectedFile.pathString, renderedSymbols)
+    }
+
+    private fun renderGotoResult(model: FilteringGotoByModel<LanguageRef>, foundSymbols: List<Any?>): String {
+        return foundSymbols.mapIndexed { i, element ->
             val navigationItem = element as NavigationItem
             val psiTarget = getPsiTarget(navigationItem)
             val presentation = navigationItem.presentation
@@ -133,9 +148,6 @@ object GotoCheck {
         }
             .sorted()
             .joinToString(separator = "\n\n")
-
-
-        UsefulTestCase.assertSameLinesWithFile(expectedFile.pathString, renderedSymbols)
     }
 
     private fun getPsiTarget(
@@ -153,7 +165,7 @@ object GotoCheck {
         val expectedSourceFile = InTextDirectivesUtils.findStringWithPrefixes(textWithDirectives, "// SRC:")
         assertEquals(expectedBinaryFile, getFileWithDir(resolved))
         val srcElement = resolved.navigationElement
-        Assert.assertNotEquals(srcElement, resolved)
+        assertNotEquals(srcElement, resolved)
         assertEquals(expectedSourceFile, getFileWithDir(srcElement))
     }
 

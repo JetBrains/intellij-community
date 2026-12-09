@@ -1,20 +1,39 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.navigation
 
-import org.jetbrains.kotlin.idea.navigation.AbstractMoveToNextMethodTest
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.navigation.doMoveToNextMethodTest
+import org.jetbrains.kotlin.idea.navigation.gotoActionTestDescriptor
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
 
-abstract class AbstractFirMoveToNextMethodTest: AbstractMoveToNextMethodTest() {
-    override fun getDefaultProjectDescriptor(): KotlinLightProjectDescriptor =
-        KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+/**
+ * Runs the "Move to Next Method" tests of [doMoveToNextMethodTest].
+ * The name of the test file selects the descriptor, see [gotoActionTestDescriptor].
+ */
+abstract class AbstractFirMoveToNextMethodTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptorForMainFile = {
+        gotoActionTestDescriptor(it, DESCRIPTOR)
+    })
 
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doMoveToNextMethodTest(myFixture, it) }, javaClass, testDataFilePath)
+    }
+
+    @AfterEach
+    fun invalidateProjectCaches() {
+        myFixture.project.invalidateCaches()
+    }
+
+    private companion object {
+        val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }
