@@ -21,7 +21,9 @@ import org.jetbrains.kotlin.analysis.api.symbols.fakeOverrideOriginal
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.type
+import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.shortenReferences
+import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.psi.addMemberDeclaration
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
@@ -33,6 +35,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringS
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.isOptInAllowed
 import org.jetbrains.kotlin.idea.k2.codeinsight.generate.GenerateEqualsAndHashCodeUtils
 import org.jetbrains.kotlin.idea.k2.codeinsight.generate.KotlinToStringTemplatesManager
+import org.jetbrains.kotlin.idea.k2.codeinsight.valueClasses.WillBecomeValueConversion
 import org.jetbrains.kotlin.idea.quickfix.AddModifierFix
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
 import org.jetbrains.kotlin.idea.search.ExpectActualUtils.collectAllExpectAndActualDeclaration
@@ -47,7 +50,9 @@ import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
+import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
+import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.resolve.checkers.OptInNames
 import org.jetbrains.kotlin.util.OperatorNameConventions.EQUALS
 import org.jetbrains.kotlin.util.OperatorNameConventions.HASH_CODE
@@ -67,7 +72,7 @@ internal object WillBecomeValueFixFactories {
     val cannotExtendIdentityClassesFactory =
         KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.WillBecomeValueClassCannotExtendIdentityClasses ->
             val entry = diagnostic.psi.getNonStrictParentOfType<KtSuperTypeListEntry>() ?: return@ModCommandBased emptyList()
-            listOfNotNull(createMarkSuperclassesFix(entry))
+            listOfNotNull(createMarkSuperclassesFix(entry), createConvertToValueClassFix(entry))
         }
 
     private val identityBasedMemberNames: List<Name> = listOf(EQUALS, HASH_CODE, TO_STRING)
@@ -104,6 +109,34 @@ internal object WillBecomeValueFixFactories {
                 MarkSuperclassesFix.Target(declaration.createSmartPointer(), addOptIn)
             }
         return MarkSuperclassesFix(entry, MarkSuperclassesFix.Context(targets, text))
+    }
+
+    /**
+     * Converts the class and its superclasses to value classes, so the class extends no identity class.
+     * When the class inherits `equals`, `hashCode` and `toString` from `Any`, the fix also generates them.
+     * The fix is not available when a class of the hierarchy cannot become a value class.
+     */
+    context(_: KaSession)
+    private fun createConvertToValueClassFix(entry: KtSuperTypeListEntry): ConvertToValueClassFix? {
+        val declaration = entry.getStrictParentOfType<KtClass>() ?: return null
+        if (!declaration.languageVersionSettings.supportsFeature(LanguageFeature.FullValueClasses)) return null
+        val conversion = WillBecomeValueConversion.collect(declaration, convertIdentitySuperclasses = true) ?: return null
+        val classSymbol = declaration.symbol as? KaNamedClassSymbol ?: return null
+        val generateMembers = classSymbol.modality == KaSymbolModality.FINAL && identityBasedMemberNames.all { classSymbol.inheritsFromAny(it) }
+        val functionTexts = if (generateMembers) generateAllMembers(declaration) ?: return null else emptyList()
+        val text = if (generateMembers) {
+            KotlinBundle.message("fix.generate.members.and.convert.to.value.class")
+        } else {
+            KotlinBundle.message("intention.convert.will.become.value.to.value.class.hierarchy")
+        }
+        val context = ConvertToValueClassFix.Context(
+            declaration.createSmartPointer(),
+            functionTexts,
+            conversion.classes.map { it.createSmartPointer() },
+            conversion.redundantOptInArguments.map { it.createSmartPointer() },
+            text,
+        )
+        return ConvertToValueClassFix(entry, context)
     }
 
     /**
@@ -207,12 +240,17 @@ internal object WillBecomeValueFixFactories {
      */
     context(_: KaSession)
     private fun createGenerateAllMembersFix(declaration: KtClass): GenerateMembersFix? {
-        val toString = generateToString(declaration) ?: return null
-        val functions = GenerateEqualsAndHashCodeUtils.generateEquals(declaration) +
-                GenerateEqualsAndHashCodeUtils.generateHashCode(declaration) +
-                toString
+        val functions = generateAllMembers(declaration) ?: return null
         val text = KotlinBundle.message("generate.equals.hashcode.and.tostring.fix.text")
         return GenerateMembersFix(declaration, functions, text, PriorityAction.Priority.HIGH)
+    }
+
+    context(_: KaSession)
+    private fun generateAllMembers(declaration: KtClass): List<String>? {
+        val toString = generateToString(declaration) ?: return null
+        return GenerateEqualsAndHashCodeUtils.generateEquals(declaration) +
+                GenerateEqualsAndHashCodeUtils.generateHashCode(declaration) +
+                toString
     }
 
     context(_: KaSession)
@@ -278,6 +316,53 @@ internal object WillBecomeValueFixFactories {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Generates [Context.functionTexts] in [Context.declaration], and converts [Context.classes] to value classes.
+     */
+    private class ConvertToValueClassFix(
+        element: KtSuperTypeListEntry,
+        elementContext: Context,
+    ) : KotlinPsiUpdateModCommandAction.ElementBased<KtSuperTypeListEntry, ConvertToValueClassFix.Context>(element, elementContext) {
+
+        class Context(
+            val declaration: SmartPsiElementPointer<KtClass>,
+            val functionTexts: List<String>,
+            val classes: List<SmartPsiElementPointer<KtClass>>,
+            val redundantOptInArguments: List<SmartPsiElementPointer<KtValueArgument>>,
+            val text: @IntentionName String,
+        )
+
+        private val text: @IntentionName String = elementContext.text
+
+        override fun getFamilyName(): @IntentionFamilyName String =
+            KotlinBundle.message("intention.convert.will.become.value.to.value.class")
+
+        override fun getActionPresentation(context: ActionContext, element: KtSuperTypeListEntry): Presentation =
+            Presentation.of(text).withPriority(PriorityAction.Priority.LOW)
+
+        /**
+         * Two subclasses of one superclass give two fixes that convert the same superclass.
+         */
+        override fun addFixAllOption(context: ActionContext, element: KtSuperTypeListEntry): Boolean = false
+
+        override fun invoke(
+            actionContext: ActionContext,
+            element: KtSuperTypeListEntry,
+            elementContext: Context,
+            updater: ModPsiUpdater,
+        ) {
+            // The updater gives a writable copy only before the first change
+            val declaration = elementContext.declaration.element?.let(updater::getWritable) ?: return
+            val classes = elementContext.classes.mapNotNull { pointer -> pointer.element?.let(updater::getWritable) }
+            val optInArguments = elementContext.redundantOptInArguments.mapNotNull { pointer -> pointer.element?.let(updater::getWritable) }
+            val psiFactory = KtPsiFactory.contextual(declaration)
+            for (functionText in elementContext.functionTexts) {
+                shortenReferences(declaration.addMemberDeclaration(psiFactory.createFunction(functionText)))
+            }
+            WillBecomeValueConversion.apply(classes, optInArguments)
         }
     }
 

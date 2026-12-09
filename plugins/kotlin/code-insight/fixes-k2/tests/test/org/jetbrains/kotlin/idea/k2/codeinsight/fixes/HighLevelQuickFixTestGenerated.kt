@@ -22787,6 +22787,36 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("convertFeatureOff.kt")
+            fun testConvertFeatureOff() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/convertFeatureOff.kt")
+            }
+
+            @Test
+            @TestMetadata("convertGenerateMembers.kt")
+            fun testConvertGenerateMembers() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/convertGenerateMembers.kt")
+            }
+
+            @Test
+            @TestMetadata("convertHierarchy.kt")
+            fun testConvertHierarchy() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/convertHierarchy.kt")
+            }
+
+            @Test
+            @TestMetadata("convertIdentitySibling.kt")
+            fun testConvertIdentitySibling() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/convertIdentitySibling.kt")
+            }
+
+            @Test
+            @TestMetadata("convertOpenSuperclass.kt")
+            fun testConvertOpenSuperclass() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/convertOpenSuperclass.kt")
+            }
+
+            @Test
             @TestMetadata("fixAll.kt")
             fun testFixAll() {
                 runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/fixAll.kt")

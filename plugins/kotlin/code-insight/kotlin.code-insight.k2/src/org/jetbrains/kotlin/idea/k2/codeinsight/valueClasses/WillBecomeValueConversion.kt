@@ -49,10 +49,13 @@ class WillBecomeValueConversion(
 
         /**
          * Gives the conversion of [element], or `null` when a class of the hierarchy cannot become a value class.
+         *
+         * @param convertIdentitySuperclasses also converts the abstract and sealed superclasses without `@WillBecomeValue`.
+         * Their subclasses must still have `@WillBecomeValue`.
          */
         context(_: KaSession)
-        fun collect(element: KtClass): WillBecomeValueConversion? {
-            val superclasses = collectSuperclasses(element) ?: return null
+        fun collect(element: KtClass, convertIdentitySuperclasses: Boolean = false): WillBecomeValueConversion? {
+            val superclasses = collectSuperclasses(element, convertIdentitySuperclasses) ?: return null
             val classes = LinkedHashSet<KtClass>(superclasses)
             classes += element
             val queue = ArrayDeque(classes)
@@ -70,7 +73,7 @@ class WillBecomeValueConversion(
             val allClasses = classes
                 .flatMap { declaration -> declaration.collectAllExpectAndActualDeclaration(withSelf = true).filterIsInstance<KtClass>() }
                 .distinct()
-            if (allClasses.any { !it.canConvert() }) return null
+            if (allClasses.any { !it.canConvert() && !(convertIdentitySuperclasses && it.canConvertIdentitySuperclass()) }) return null
             return WillBecomeValueConversion(allClasses, allClasses.mapNotNull { findRedundantOptInArgument(it) })
         }
 
@@ -119,14 +122,16 @@ class WillBecomeValueConversion(
         /**
          * Gives the `@WillBecomeValue` superclasses up to the first value class.
          * Gives `null` when a superclass is an identity class, because a value class cannot extend it.
+         * With [convertIdentitySuperclasses], an abstract or sealed identity superclass in the project sources is also converted.
          */
         context(_: KaSession)
-        private fun collectSuperclasses(element: KtClass): List<KtClass>? {
+        private fun collectSuperclasses(element: KtClass, convertIdentitySuperclasses: Boolean): List<KtClass>? {
             val superclasses = mutableListOf<KtClass>()
             var current = (element.symbol as? KaNamedClassSymbol)?.superclass()
             while (current != null && current.classId != StandardClassIds.Any && !(current.isValue && !current.isInline)) {
                 val declaration = current.psi as? KtClass ?: return null
-                if (!declaration.canConvert() || declaration in superclasses) return null
+                val canConvert = declaration.canConvert() || convertIdentitySuperclasses && declaration.canConvertIdentitySuperclass()
+                if (!canConvert || declaration in superclasses) return null
                 superclasses += declaration
                 current = current.superclass()
             }
@@ -140,5 +145,8 @@ class WillBecomeValueConversion(
 
         private fun KtClass.canConvert(): Boolean =
             findWillBecomeValueAnnotation() != null && !isValue() && !isInline() && canRefactorElement()
+
+        private fun KtClass.canConvertIdentitySuperclass(): Boolean =
+            (hasModifier(KtTokens.ABSTRACT_KEYWORD) || isSealed()) && !isInterface() && !isValue() && !isInline() && canRefactorElement()
     }
 }
