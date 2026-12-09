@@ -34,6 +34,18 @@ class TerminalProgressParserTest {
   }
 
   @Test
+  fun `parses progress reports without a percentage`() {
+    val events = parse("$ESC]9;4;1$BEL$ESC]9;4;2$BEL$ESC]9;4;3$BEL$ESC]9;4;4$BEL")
+
+    assertEquals(listOf(
+      TerminalProgressState.normal(0),
+      TerminalProgressState.error(null),
+      TerminalProgressState.indeterminate(),
+      TerminalProgressState.warning(null),
+    ), events)
+  }
+
+  @Test
   fun `parses split sequence`() {
     val events = mutableListOf<TerminalProgressState>()
     val parser = TerminalProgressParser(events::add)

@@ -10,7 +10,7 @@ import org.jetbrains.plugins.terminal.progress.TerminalProgressStatus
 @Serializable
 data class TerminalProgressStateDto(
   val status: TerminalProgressStatusDto = TerminalProgressStatusDto.NONE,
-  val percent: Int = 0,
+  val percent: Int? = null,
 )
 
 @ApiStatus.Internal
@@ -30,7 +30,7 @@ fun TerminalProgressState.toDto(): TerminalProgressStateDto {
 
 @ApiStatus.Internal
 fun TerminalProgressStateDto.toTerminalProgressState(): TerminalProgressState {
-  val coercedPercent = percent.coerceIn(0, 100)
+  val coercedPercent = percent?.coerceIn(0, 100)
   return when (status) {
     TerminalProgressStatusDto.NONE -> TerminalProgressState.NONE
     TerminalProgressStatusDto.NORMAL -> TerminalProgressState.normal(coercedPercent)

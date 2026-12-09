@@ -51,7 +51,7 @@ class TerminalProgressStripe(
     progressBar.putClientProperty(ProgressBarUtil.STATUS_KEY, progressState.progressBarStatus)
     progressBar.isIndeterminate = progressState.isIndeterminate
     if (!progressState.isIndeterminate) {
-      progressBar.value = progressState.percent.coerceIn(0, 100)
+      progressBar.value = progressState.percent?.coerceIn(0, 100) ?: 0
     }
 
     if (progressState.isVisible) {

@@ -93,16 +93,21 @@ class TerminalProgressParser(private val progressHandler: (TerminalProgressState
 
     return when (parts[2].toIntOrNull()) {
       0 -> TerminalProgressState.NONE
-      1 -> parseDeterminateProgress(parts, TerminalProgressState::normal)
-      2 -> parseDeterminateProgress(parts, TerminalProgressState::error)
+      1 -> parseProgressWithPercent(parts, 0, TerminalProgressState::normal)
+      2 -> parseProgressWithPercent(parts, null, TerminalProgressState::error)
       3 -> TerminalProgressState.indeterminate()
-      4 -> parseDeterminateProgress(parts, TerminalProgressState::warning)
+      4 -> parseProgressWithPercent(parts, null, TerminalProgressState::warning)
       else -> null
     }
   }
 
-  private fun parseDeterminateProgress(parts: List<String>, factory: (Int) -> TerminalProgressState): TerminalProgressState? {
-    val percent = parts.getOrNull(3)?.toIntOrNull()?.takeIf { it in 0..100 } ?: return null
+  private fun parseProgressWithPercent(
+    parts: List<String>,
+    defaultPercent: Int?,
+    factory: (Int?) -> TerminalProgressState,
+  ): TerminalProgressState? {
+    val value = parts.getOrNull(3) ?: return factory(defaultPercent)
+    val percent = value.toIntOrNull()?.takeIf { it in 0..100 } ?: return null
     return factory(percent)
   }
 

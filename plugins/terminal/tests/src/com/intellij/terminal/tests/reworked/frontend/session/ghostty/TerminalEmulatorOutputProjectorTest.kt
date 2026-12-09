@@ -22,6 +22,7 @@ import org.jetbrains.plugins.terminal.session.impl.dto.Osc8HyperlinkDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalStateDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TextStyleOptionDto
 import org.junit.jupiter.api.Disabled
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalProgressStatusDto
 import org.junit.jupiter.api.Test
 
 /**
@@ -36,6 +37,26 @@ import org.junit.jupiter.api.Test
  * tracking, and the first update over an emulator from a snapshot.
  */
 internal class TerminalEmulatorOutputProjectorTest {
+  @Test
+  fun `progress reports reach state without visible output`(): Unit = withProjector {
+    val statuses = listOf(
+      1 to TerminalProgressStatusDto.NORMAL,
+      2 to TerminalProgressStatusDto.ERROR,
+      3 to TerminalProgressStatusDto.INDETERMINATE,
+      4 to TerminalProgressStatusDto.WARNING,
+    )
+    for ((code, status) in statuses) {
+      write("\u001B]9;4;$code;42\u0007")
+      val progress = projector.buildState(false, null).terminalProgressState
+      assertThat(progress.status).isEqualTo(status)
+      assertThat(progress.percent).isEqualTo(if (code == 3) 0 else 42)
+    }
+    write("\u001B]9;4;2\u0007")
+    assertThat(projector.buildState(false, null).terminalProgressState.percent).isNull()
+    write("\u001B]9;4;0\u0007")
+    assertThat(projector.buildState(false, null).terminalProgressState.status).isEqualTo(TerminalProgressStatusDto.NONE)
+  }
+
 
   // ---------------------------------------------------------------------------
   // Text and line separators
