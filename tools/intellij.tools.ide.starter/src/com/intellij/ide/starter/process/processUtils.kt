@@ -38,11 +38,8 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readLines
 import kotlin.jvm.optionals.getOrNull
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
 internal const val THREAD_DUMP_FILE_PREFIX: String = "threadDump"
@@ -88,45 +85,10 @@ private suspend fun getProcessWithChildrenList(pid: Long): List<ProcessInfo> =
  * IDEA-256265: shared-indexes tests on Linux suspiciously fail with 137 (killed by OOM)
  */
 suspend fun findAndKillLeftoverProcessesFromTestRuns(reportErrors: Boolean = false, testClassWithLeftoverProcesses: String? = null) {
-  findAndKillLeftoverProcessesBySubPath(IDE_TESTS_SUBSTRING, reportErrors, testClassWithLeftoverProcesses)
-}
-
-/** [findAndKillLeftoverProcessesFromTestRuns] for the processes whose arguments contain [pathSegment] as a path segment. */
-internal suspend fun findAndKillLeftoverProcessesBySubPath(pathSegment: String, reportErrors: Boolean, testClassWithLeftoverProcesses: String?) {
-  if (reportErrors) {
-    awaitLeftoverProcessesExit(pathSegment, LEFTOVER_PROCESSES_GRACE_PERIOD, LEFTOVER_PROCESSES_POLL_INTERVAL)
-  }
-  findAndKillProcessesBySubPathInArguments(pathSegment) { processes ->
+  findAndKillProcessesBySubPathInArguments(IDE_TESTS_SUBSTRING) { processes ->
     if (reportErrors) {
       processes.reportEachOutdatedProcessSeparately(testClassWithLeftoverProcesses)
     }
-  }
-}
-
-/** How long a process started by the test (a Kotlin or Gradle daemon) may take to exit by itself after the IDE has stopped. */
-private val LEFTOVER_PROCESSES_GRACE_PERIOD: Duration = 10.seconds
-private val LEFTOVER_PROCESSES_POLL_INTERVAL: Duration = 500.milliseconds
-
-/** Waits up to [gracePeriod] for the processes with [pathSegment] in their arguments to exit by themselves. */
-private suspend fun awaitLeftoverProcessesExit(pathSegment: String, gracePeriod: Duration, pollInterval: Duration) {
-  val filter = subPathInArgumentsFilter(pathSegment)
-  val initial = getProcessList(filter)
-  if (initial.isEmpty()) return
-  logOutput("Waiting up to $gracePeriod for processes with subpath '$pathSegment' in arguments to exit: " +
-            initial.joinToString { "${it.pid} (${it.name})" })
-  val start = TimeSource.Monotonic.markNow()
-  var running = initial
-  while (running.isNotEmpty() && start.elapsedNow() < gracePeriod) {
-    delay(pollInterval)
-    running = getProcessList(filter)
-  }
-  val runningPids = running.map { it.pid }.toSet()
-  val exited = initial.filter { it.pid !in runningPids }
-  if (exited.isNotEmpty()) {
-    logOutput("Processes exited within ${start.elapsedNow().inWholeMilliseconds} ms: " + exited.joinToString { "${it.pid} (${it.name})" })
-  }
-  if (running.isNotEmpty()) {
-    logOutput("Processes still running after $gracePeriod: " + running.joinToString { "${it.pid} (${it.name})" })
   }
 }
 
@@ -166,14 +128,10 @@ suspend fun findAndKillProcessesBySubstring(vararg substringToSearch: String, on
 
 
 suspend fun findAndKillProcessesBySubPathInArguments(pathToSearch: String, onFoundProcesses: (List<ProcessInfo>) -> Unit = {}) {
-  return findAndKillProcesses(message = "Killing process containing subpath '${pathToSearch}' in arguments",
-                              filter = subPathInArgumentsFilter(pathToSearch),
-                              onFoundProcesses = onFoundProcesses)
-}
-
-private fun subPathInArgumentsFilter(pathToSearch: String): Predicate<ProcessInfo> {
   val regex = Regex("""(^|[\\/])${Regex.escape(pathToSearch)}([\\/]|$)""")
-  return Predicate { p -> p.arguments.any { regex.containsMatchIn(it) } }
+  return findAndKillProcesses(message = "Killing process containing subpath '${pathToSearch}' in arguments",
+                              filter = { p -> p.arguments.any { regex.containsMatchIn(it) } },
+                              onFoundProcesses = onFoundProcesses)
 }
 
 suspend fun findAndKillProcessesByName(nameToSearch: String, onFoundProcesses: (List<ProcessInfo>) -> Unit = {}) {
