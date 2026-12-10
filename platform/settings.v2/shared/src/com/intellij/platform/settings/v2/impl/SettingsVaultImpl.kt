@@ -638,14 +638,14 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
   /**
    * Returns the localities whose layers a key of [keyLocality] uses at [context]: for a read, a write and a slot
-   * operation. They are the localities that [keyLocality] accepts. A write tries only the ones of its
-   * [KeyLocality.writePreference] ([writeLocalities]). While [EDIT_TEAM_LAYER] resolves `true` at [context], a
+   * operation. They are the localities that [keyLocality] reads. A write tries only the
+   * [writable][KeyLocality.isWritableTo] ones ([writeLocalities]). While [EDIT_TEAM_LAYER] resolves `true` at [context], a
    * [KeyLocality.SHAREABLE] or a [KeyLocality.TEAM_WRITTEN] key uses no [LayerLocality.LOCAL] layer. This is the
    * team-editing mode (ADR 00OB5G, ADR 0159O3). A [KeyLocality.ENVIRONMENTAL] key does not read the mode.
    * The mode is environmental itself, so its read does not recurse.
    */
   private fun activeLocalities(keyLocality: KeyLocality, context: SettingsContext): Set<LayerLocality> {
-    val accepted = LayerLocality.entries.filterTo(LinkedHashSet()) { keyLocality.accepts(it) }
+    val accepted = LayerLocality.entries.filterTo(LinkedHashSet()) { keyLocality.isReadableFrom(it) }
     val isTeamEditing = when (keyLocality) {
       KeyLocality.SHAREABLE, KeyLocality.TEAM_WRITTEN -> EDIT_TEAM_LAYER[context]
       KeyLocality.ENVIRONMENTAL -> false
@@ -925,14 +925,16 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     isCandidate(provider, key) && locality in provider.availableLocalities(context)
 
   /**
-   * Returns the localities that a write of [key] at [context] tries, in order: the [KeyLocality.writePreference] of
-   * the key, without a locality that is not [active][activeLocalities] at [context]. So in the team-editing mode a
+   * Returns the localities that a write of [key] at [context] tries, in the order of
+   * [LayerLocality.byResolutionPrecedence]: the [active][activeLocalities] ones at [context] that the key
+   * [may write][KeyLocality.isWritableTo]. The context is the outer axis: a write tries each of them at one context
+   * before it moves to a wider one. So in the team-editing mode a
    * shareable write tries only `TEAM`, with no fallback to `LOCAL` (ADR 00OB5G). A team-written write tries only
    * `TEAM` in each mode (ADR 0159O3).
    */
   private fun writeLocalities(key: SettingsKey<*>, context: SettingsContext): List<LayerLocality> {
     val localities = activeLocalities(key.locality, context)
-    return key.locality.writePreference.filter { it in localities }
+    return LayerLocality.byResolutionPrecedence.filter { it in localities && key.locality.isWritableTo(it) }
   }
 
   // -- persistence -----------------------------------------------------------------------------------------------

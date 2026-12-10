@@ -84,7 +84,7 @@ private class SeedBuilder(
   override fun <T> store(key: SettingsKey<T>, value: T) {
     requirePlain(key)
     if (key.readonly) throw ReadOnlySettingsException(key)
-    require(key.locality.accepts(LayerLocality.ENVIRONMENTAL)) {
+    require(key.locality.isWritableTo(LayerLocality.ENVIRONMENTAL)) {
       "Settings key '${key.identity}' does not accept the environmental layer, the only layer a seed writes."
     }
     require(key.contextFilter(context)) {

@@ -93,15 +93,10 @@ enum class KeyLocality(
   ;
 
   /** Returns whether a key with this policy may resolve from a layer of the [layer] locality. */
-  fun accepts(layer: LayerLocality): Boolean = layer in readableFrom
+  fun isReadableFrom(layer: LayerLocality): Boolean = layer in readableFrom
 
-  /**
-   * Lists the localities a write tries at each context, most-preferred first: the writable ones, in the order of
-   * [LayerLocality.byResolutionPrecedence]. The context is the outer axis: a write tries every locality at one
-   * context before it moves to a wider one. So a `SHAREABLE` write lands in a `TEAM` layer at a narrower context
-   * before a `LOCAL` layer at a wider one.
-   */
-  val writePreference: List<LayerLocality> = LayerLocality.byResolutionPrecedence.filter { it in writableTo }
+  /** Returns whether a write of a key with this policy may land in a layer of the [layer] locality. */
+  fun isWritableTo(layer: LayerLocality): Boolean = layer in writableTo
 }
 
 /**

@@ -28,9 +28,9 @@
 - sf:ENVIRONMENTAL:com.intellij.platform.settings.v2.KeyLocality
 - sf:SHAREABLE:com.intellij.platform.settings.v2.KeyLocality
 - sf:TEAM_WRITTEN:com.intellij.platform.settings.v2.KeyLocality
-- f:accepts(com.intellij.platform.settings.v2.LayerLocality):Z
 - s:getEntries():kotlin.enums.EnumEntries
-- f:getWritePreference():java.util.List
+- f:isReadableFrom(com.intellij.platform.settings.v2.LayerLocality):Z
+- f:isWritableTo(com.intellij.platform.settings.v2.LayerLocality):Z
 - s:valueOf(java.lang.String):com.intellij.platform.settings.v2.KeyLocality
 - s:values():com.intellij.platform.settings.v2.KeyLocality[]
 *f:com.intellij.platform.settings.v2.LayerData
