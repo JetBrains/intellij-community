@@ -14,7 +14,6 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinTest" scope="TEST" />
     <orderEntry type="library" scope="TEST" name="kotlin-test-junit5" level="project" />
     <orderEntry type="module" module-name="intellij.platform.testFramework" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.java.rt" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.testFramework.selfContainedProjects" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.platform.testFramework.selfContainedProjects" />

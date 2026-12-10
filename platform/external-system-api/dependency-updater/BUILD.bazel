@@ -101,7 +101,6 @@ jvm_library(
         "//platform/vcs/plugin",
         "//xml/xml-psi-api:psi",
         "//platform/testFramework",
-        "//java/java-runtime:rt",
         "//jps/model-api:model",
         "//libraries/junit4",
         "//libraries/junit6",

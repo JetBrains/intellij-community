@@ -46,7 +46,6 @@ jvm_library(
     exports = ["//platform/ide-core-impl"],
     runtime_deps = [
         # do not sort,
-        "//java/java-runtime:rt",
         "//libraries/assertj-core",
         "//jps/model-api:model",
         "//platform/util/jdom",

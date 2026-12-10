@@ -56,7 +56,6 @@ jvm_library(
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
-        "//java/java-runtime:rt",
         "//platform/indexing-api:indexing",
         "//platform/ide-core",
         "//platform/code-style-api:codeStyle",

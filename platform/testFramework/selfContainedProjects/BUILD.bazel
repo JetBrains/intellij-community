@@ -74,7 +74,6 @@ jvm_library(
         "//libraries/kotlin/test:libraries-kotlinTest",
         "@lib//:kotlin-test-junit5",
         "//platform/testFramework",
-        "//java/java-runtime:rt",
     ],
 )
 ### auto-generated section `build intellij.platform.testFramework.selfContainedProjects.tests` end

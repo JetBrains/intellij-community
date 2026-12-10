@@ -81,7 +81,6 @@ jvm_library(
         "//libraries/assertj-core",
         "@lib//:kotlin-stdlib",
         "//libraries/kotlinx/coroutines/core",
-        "//java/java-runtime:rt",
         "//platform/analysis-api:analysis",
         "//platform/analysis-impl",
         "//platform/backend/observation",

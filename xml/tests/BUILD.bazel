@@ -101,7 +101,6 @@ jvm_library(
         "//platform/syntax/syntax-scripts:scripts",
         "//platform/syntax/syntax-util:util",
         "//xml/xml-syntax:syntax",
-        "//java/java-runtime:rt",
         "//libraries/jetcheck",
         "//xml/xml-analysis-api:analysis",
         "//xml/emmet",

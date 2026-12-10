@@ -44,7 +44,6 @@ jvm_library(
         "//platform/testFramework",
         "//platform/statistics",
         "//platform/statistics/testFramework",
-        "//java/java-runtime:rt",
         "//plugins/terminal",
         "//plugins/terminal/backend",
         "//platform/platform-impl/codeinsight-inline:ide-codeinsight-inline",

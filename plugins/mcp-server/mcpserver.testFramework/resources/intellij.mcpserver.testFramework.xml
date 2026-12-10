@@ -2,7 +2,6 @@
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <plugin id="com.intellij.mcpServer"/>
-    <module name="intellij.java.rt"/>
     <module name="intellij.libraries.jetbrains.annotations"/>
     <module name="intellij.libraries.junit6"/>
     <module name="intellij.libraries.kotlin.reflect"/>

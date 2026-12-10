@@ -90,7 +90,6 @@ jvm_library(
         "//platform/testFramework/core",
         "//jps/jps-builders:build",
         "//platform/testFramework",
-        "//java/java-runtime:rt",
         "//platform/runtime/repository",
         "//platform/testFramework/monorepo",
     ],

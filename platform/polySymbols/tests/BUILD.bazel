@@ -58,7 +58,6 @@ jvm_library(
         "//platform/polySymbols/backend",
         "//platform/polySymbols/web",
         "//platform/polySymbols/testFramework",
-        "//java/java-runtime:rt",
         "//libraries/junit6",
     ],
 )
