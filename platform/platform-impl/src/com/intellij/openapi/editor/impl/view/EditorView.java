@@ -217,6 +217,18 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return myMapper.offsetToVisualPosition(document, offset, leanTowardsLargerOffsets, beforeSoftWrap);
   }
 
+  /**
+   * Returns {@link #offsetToVisualPosition}{@code (offset, false, false)} with the x of {@link #visualPositionToXY} for that
+   * position.
+   */
+  @RequiresEdt
+  VisualPoint offsetToVisualPoint(int offset) {
+    assertNotInBulkMode();
+    getSoftWrapModel().prepareToMapping();
+    DocumentText document = myDocument.getDocumentText();
+    return myMapper.offsetToVisualPoint(document, offset);
+  }
+
   @RequiresEdt
   public int visualPositionToOffset(VisualPosition visualPosition) {
     assertNotInBulkMode();
