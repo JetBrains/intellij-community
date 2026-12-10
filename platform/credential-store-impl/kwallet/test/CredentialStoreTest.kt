@@ -4,38 +4,32 @@
 package com.intellij.credentialStore
 
 import com.intellij.credentialStore.keePass.InMemoryCredentialStore
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.system.OS
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.AssumptionViolatedException
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.Timeout
+import org.junit.jupiter.api.Assumptions.abort
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import java.io.Closeable
-import java.util.concurrent.TimeUnit
 import java.util.UUID
 
+@TestApplication
+@Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 internal class CredentialStoreTest {
-  @Rule
-  fun timeout() = Timeout(20, TimeUnit.SECONDS)
-  @Rule
-  fun application() = ApplicationRule()
-
   private val TEST_SERVICE_NAME = generateServiceName("Test", "test")
 
   @Test fun linux() {
     assumeLocalLinux()
-    val store = SecretCredentialStore.create("com.intellij.test") ?: throw AssumptionViolatedException("No secret service")
+    val store = SecretCredentialStore.create("com.intellij.test") ?: abort("No secret service")
     doTest(store)
   }
 
   @Test fun linuxKWallet() {
     assumeLocalLinux()
-    val kWallet = KWalletCredentialStore.create() ?: throw AssumptionViolatedException("No KWallet")
+    val kWallet = KWalletCredentialStore.create() ?: abort("No KWallet")
     doTest(kWallet)
   }
 
@@ -60,7 +54,7 @@ internal class CredentialStoreTest {
 
   @Test fun `linux - testEmptyAccountName`() {
     assumeLocalLinux()
-    val store = SecretCredentialStore.create("com.intellij.test") ?: throw AssumptionViolatedException("No store")
+    val store = SecretCredentialStore.create("com.intellij.test") ?: abort("No store")
     testEmptyAccountName(store)
   }
 
@@ -87,7 +81,7 @@ internal class CredentialStoreTest {
 
   @Test fun `linux - memoryOnlyPassword`() {
     assumeLocalLinux()
-    val store = SecretCredentialStore.create("com.intellij.test") ?: throw AssumptionViolatedException("No store")
+    val store = SecretCredentialStore.create("com.intellij.test") ?: abort("No store")
     memoryOnlyPassword(store)
   }
 
@@ -226,9 +220,9 @@ internal class CredentialStoreTest {
 }
 
 private fun assumeLocalMac() =
-  assumeTrue("Local macOS only", OS.CURRENT == OS.macOS && !UsefulTestCase.IS_UNDER_TEAMCITY)
+  assumeTrue(OS.CURRENT == OS.macOS && System.getenv("TEAMCITY_VERSION") == null, "Local macOS only")
 
 private fun assumeLocalLinux() =
-  assumeTrue("Local Linux only", OS.CURRENT == OS.Linux && (!UsefulTestCase.IS_UNDER_TEAMCITY || System.getenv("FORCE_CREDENTIALS_TEST") != null))
+  assumeTrue(OS.CURRENT == OS.Linux && (System.getenv("TEAMCITY_VERSION") == null || System.getenv("FORCE_CREDENTIALS_TEST") != null), "Local Linux only")
 
 private fun randomString() = UUID.randomUUID().toString()
