@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package com.intellij.codeInsight.template.impl;
 
@@ -838,10 +838,11 @@ public class TemplateImpl extends TemplateBase implements SchemeElement {
       CharSequence chars = document.getCharsSequence();
       boolean postSpaceBefore = start > 0 && chars.charAt(start - 1) == ' ';
       boolean postSpaceAfter = end < chars.length() && chars.charAt(end) == ' ';
-      if (postSpaceBefore && postSpaceAfter && !(seg.preSpaceBefore() && seg.preSpaceAfter())) {
-        end++;
-      }
       document.deleteString(start, end);
+      // A deletion wider than the marker would invalidate it, and the field would keep its stale range.
+      if (postSpaceBefore && postSpaceAfter && !(seg.preSpaceBefore() && seg.preSpaceAfter())) {
+        document.deleteString(start, start + 1);
+      }
     }
   }
 
