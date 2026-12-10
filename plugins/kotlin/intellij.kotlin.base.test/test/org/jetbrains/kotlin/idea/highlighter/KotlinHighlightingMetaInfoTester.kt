@@ -50,12 +50,14 @@ import kotlin.io.path.writeText
  * Then an expected file with the suffix of the platform replaces the expected file without it.
  *
  * The tester runs on a background thread. It runs the highlighting check on the EDT.
+ * [beforeHighlighting] gets the files of the test after the tester creates them, before the highlighting check.
  */
 @TestOnly
 class KotlinHighlightingMetaInfoTester(
     private val fixture: CodeInsightTestFixture,
     private val testPlatform: KMPTestPlatform = KMPTestPlatform.Unspecified,
     private val highlightingFileNameSuffix: (mainFile: File) -> String = { HIGHLIGHTING_EXTENSION },
+    private val beforeHighlighting: (files: List<PsiFile>) -> Unit = {},
 ) {
     /**
      * Runs the test of the main file [mainFilePath].
@@ -78,6 +80,7 @@ class KotlinHighlightingMetaInfoTester(
 
             val virtualFiles = testFiles.map { fixture.tempDirFixture.createFile(it.name, it.content) }
             val psiFiles = runReadAction { virtualFiles.mapNotNull { it.toPsiFile(fixture.project) } }
+            beforeHighlighting(psiFiles)
             checkHighlighting(mainFile.toFile(), psiFiles, testFiles.firstOrNull()?.directives ?: Directives())
         } finally {
             runAll(

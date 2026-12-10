@@ -1,26 +1,21 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.core.script.completion
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.edtWriteAction
-import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
-import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
-import com.intellij.testFramework.fixtures.JavaTestFixtureFactory
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerExtension
-import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.kotlin.idea.base.test.KotlinRoot
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.idea.core.script.configurations.KotlinScriptService
 import org.jetbrains.kotlin.idea.core.script.definitions.ScriptDefinitionProviderImpl
-import kotlin.script.experimental.intellij.ScriptDefinitionsProvider
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.jetbrains.kotlin.idea.test.invalidateLibraryCache
-import kotlin.script.experimental.host.ScriptDefinition
-import kotlin.script.experimental.host.ScriptingHostConfiguration
+import org.jetbrains.kotlin.idea.core.script.scriptCodeInsightFixture
+import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.script.experimental.api.KotlinType
 import kotlin.script.experimental.api.ResultWithDiagnostics
@@ -38,9 +33,13 @@ import kotlin.script.experimental.api.importScripts
 import kotlin.script.experimental.api.refineConfiguration
 import kotlin.script.experimental.api.with
 import kotlin.script.experimental.host.FileScriptSource
+import kotlin.script.experimental.host.ScriptDefinition
+import kotlin.script.experimental.host.ScriptingHostConfiguration
 import kotlin.script.experimental.host.createScriptDefinitionFromTemplate
+import kotlin.script.experimental.intellij.ScriptDefinitionsProvider
 import kotlin.script.experimental.jvm.defaultJvmScriptingHostConfiguration
 import kotlin.script.experimental.templates.ScriptWithArgs
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * A file-level import annotation for a synthetic custom script definition. Used to prove that imported-script
@@ -56,25 +55,19 @@ annotation class CustomImport(val path: String)
  * [org.jetbrains.kotlin.idea.core.script.k2.codeInsight.KotlinImportedScriptCompletionProvider] for a
  * non-`main.kts` definition.
  */
-class KotlinCustomImportScriptDefinitionCompletionTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun runInDispatchThread(): Boolean = false
-
-    override fun setUp() {
-        val projectBuilder = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name)
-        myFixture = JavaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(projectBuilder.fixture)
-        projectBuilder.addModule(JavaModuleFixtureBuilder::class.java).addContentRoot(myFixture.tempDirPath)
-        myFixture.setUp()
-
-        VfsRootAccess.allowRootAccess(myFixture.testRootDisposable, KotlinRoot.DIR.path)
-        invalidateLibraryCache(project)
-
-        runBlocking(Dispatchers.EDT) {
-            edtWriteAction {
-                ProjectRootManager.getInstance(project).projectSdk = IdeaTestUtil.getMockJdk17()
-            }
-        }
+@TestApplication
+class KotlinCustomImportScriptDefinitionCompletionTest {
+    companion object {
+        private val projectFixture = projectFixture(openAfterCreation = true)
     }
 
+    private val myFixture by scriptCodeInsightFixture(projectFixture)
+    private val project get() = myFixture.project
+
+    @TestDisposable
+    lateinit var testRootDisposable: Disposable
+
+    @Test
     fun `test imported script symbols of a custom definition are completed`() {
         registerCustomImportScriptDefinition()
 
@@ -97,14 +90,14 @@ class KotlinCustomImportScriptDefinitionCompletionTest : KotlinLightCodeInsightF
             """.trimIndent(),
         )
 
-        runInEdtAndWait { myFixture.configureFromExistingVirtualFile(mainFile) }
+        onEdt { myFixture.configureFromExistingVirtualFile(mainFile) }
         runBlocking { KotlinScriptService.getInstance(project).load(mainFile) }
 
-        runInEdtAndWait {
+        onEdt {
             myFixture.completeBasic()
             val lookups = myFixture.lookupElementStrings.orEmpty()
-            assertContainsElements(lookups, "helperFromCustom", "helperUtility")
-            assertDoesntContain(lookups, "helperSecret")
+            assertThat(lookups).contains("helperFromCustom", "helperUtility")
+            assertThat(lookups).doesNotContain("helperSecret")
         }
     }
 
@@ -147,5 +140,9 @@ class KotlinCustomImportScriptDefinitionCompletionTest : KotlinLightCodeInsightF
 
         if (imported.isEmpty()) return context.compilationConfiguration.asSuccess()
         return context.compilationConfiguration.with { importScripts(imported) }.asSuccess()
+    }
+
+    private fun onEdt(action: () -> Unit) {
+        timeoutRunBlocking(1.minutes) { withContext(Dispatchers.EDT) { action() } }
     }
 }

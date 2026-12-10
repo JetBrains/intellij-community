@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.core.script.configurations
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -12,21 +13,29 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.registerExtension
 import com.intellij.testFramework.workspaceModel.update
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.runBlocking
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCompilerSettings
+import org.jetbrains.kotlin.idea.core.script.ScriptDependenciesModificationTracker
+import org.jetbrains.kotlin.idea.core.script.definition.moduleSupplier
 import org.jetbrains.kotlin.idea.core.script.definitions.ScriptDefinitionProviderImpl
 import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptEntity
 import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptEntityProvider
-import org.jetbrains.kotlin.idea.core.script.definition.moduleSupplier
-import kotlin.script.experimental.intellij.ScriptDefinitionsProvider
-import org.jetbrains.kotlin.idea.core.script.ScriptDependenciesModificationTracker
 import org.jetbrains.kotlin.idea.notification.catchNotificationsAsync
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import kotlin.script.experimental.host.ScriptDefinition
-import kotlin.script.experimental.host.ScriptingHostConfiguration
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.script.experimental.api.KotlinType
 import kotlin.script.experimental.api.ResultWithDiagnostics
@@ -44,16 +53,30 @@ import kotlin.script.experimental.api.importScripts
 import kotlin.script.experimental.api.refineConfiguration
 import kotlin.script.experimental.api.with
 import kotlin.script.experimental.host.FileScriptSource
+import kotlin.script.experimental.host.ScriptDefinition
+import kotlin.script.experimental.host.ScriptingHostConfiguration
 import kotlin.script.experimental.host.createScriptDefinitionFromTemplate
+import kotlin.script.experimental.intellij.ScriptDefinitionsProvider
 import kotlin.script.experimental.jvm.defaultJvmScriptingHostConfiguration
 import kotlin.script.experimental.templates.ScriptWithArgs
 
 @Target(AnnotationTarget.FILE)
 annotation class CircularImport(val path: String)
 
-class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class KotlinScriptServiceTest {
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
 
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
+    private val project get() = myFixture.project
+    private val module get() = myFixture.module
+
+    @TestDisposable
+    lateinit var testRootDisposable: Disposable
+
+    @Test
     fun `test script configuration changes notify the traffic light`(): Unit = timeoutRunBlocking {
         val file = myFixture.addFileToProject("status.kts", "val x = 1")
         val states = Channel<Boolean>(Channel.UNLIMITED)
@@ -69,13 +92,14 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         )
 
         KotlinScriptService.getInstance(project).load(file.virtualFile)
-        assertTrue("The configuration must exist when the traffic light is notified", states.receive())
+        assertTrue(states.receive(), "The configuration must exist when the traffic light is notified")
 
         val entity = requireNotNull(KotlinScriptEntityProvider.findKotlinScriptEntity(project, file.virtualFile))
         project.workspaceModel.update { storage -> storage.removeEntity(entity) }
-        assertFalse("The notification must include a return to the suspended status", states.receive())
+        assertFalse(states.receive(), "The notification must include a return to the suspended status")
     }
 
+    @Test
     fun `test load creates workspace model entity for kts file`() {
         val file = myFixture.configureByText("test.kts", "val x = 1")
 
@@ -84,11 +108,12 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         }
 
         assertNotNull(
-            "KotlinScriptEntity must be created after load",
-            KotlinScriptEntityProvider.findKotlinScriptEntity(project, file.virtualFile)
+            KotlinScriptEntityProvider.findKotlinScriptEntity(project, file.virtualFile),
+            "KotlinScriptEntity must be created after load"
         )
     }
 
+    @Test
     fun `test load is idempotent`() {
         val file = myFixture.configureByText("test.kts", "val x = 1")
 
@@ -101,9 +126,10 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
             .entities(KotlinScriptEntity::class.java)
             .filter { it.virtualFileUrl.url.endsWith("test.kts") }
             .toList()
-        assertEquals("Exactly one entity must exist after loading the same file twice", 1, entities.size)
+        assertEquals(1, entities.size, "Exactly one entity must exist after loading the same file twice")
     }
 
+    @Test
     fun `test load stores containing module when compiler allows scripts in source roots`() {
         val settings = KotlinCompilerSettings.getInstance(project)
         val arguments = settings.settings.additionalArguments
@@ -122,6 +148,7 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         }
     }
 
+    @Test
     fun `test load stores module from definition moduleSupplier`() {
         registerModuleSupplierScriptDefinition()
         val file = myFixture.configureByText("test.module.kts", "val x = 1")
@@ -134,6 +161,7 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(listOf(ModuleId(module.name)), entity.relatedModuleIds)
     }
 
+    @Test
     fun `test load does not create entities for circular imported scripts`() = runBlocking {
         registerCircularImportScriptDefinition()
 
@@ -157,15 +185,16 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         KotlinScriptService.getInstance(project).load(first)
 
         assertNull(
-            "Circular imported scripts must not create an entity for the entry script",
-            KotlinScriptEntityProvider.findKotlinScriptEntity(project, first)
+            KotlinScriptEntityProvider.findKotlinScriptEntity(project, first),
+            "Circular imported scripts must not create an entity for the entry script"
         )
         assertNull(
-            "Circular imported scripts must not create an entity for transitively imported scripts",
-            KotlinScriptEntityProvider.findKotlinScriptEntity(project, second)
+            KotlinScriptEntityProvider.findKotlinScriptEntity(project, second),
+            "Circular imported scripts must not create an entity for transitively imported scripts"
         )
     }
 
+    @Test
     fun `test load names the file type of a kts file that is not Kotlin`() = runBlocking {
         val file = LightVirtualFile("plain.kts", FileTypes.PLAIN_TEXT, "val x = 1")
 
@@ -173,9 +202,10 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
             KotlinScriptService.getInstance(project).load(file)
         }
 
-        assertTrue(notifications.joinToString { it.content }, notifications.single().content.endsWith("its file type is 'Text'"))
+        assertTrue(notifications.single().content.endsWith("its file type is 'Text'"), notifications.joinToString { it.content })
     }
 
+    @Test
     fun `test load skips a file without content`() = runBlocking {
         val file = object : LightVirtualFile("build.gradle.kts", FileTypes.PLAIN_TEXT, ""), VirtualFileWithoutContent {}
 
@@ -183,9 +213,10 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
             KotlinScriptService.getInstance(project).load(file)
         }
 
-        assertEmpty(notifications)
+        assertThat(notifications).isEmpty()
     }
 
+    @Test
     fun `test load skips file rejected by processing filter`() {
         project.registerExtension(
             KotlinScriptProcessingFilter.EP_NAME,
@@ -202,11 +233,12 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         }
 
         assertNull(
-            "KotlinScriptEntity must NOT be created when filter rejects the file",
-            KotlinScriptEntityProvider.findKotlinScriptEntity(project, file.virtualFile)
+            KotlinScriptEntityProvider.findKotlinScriptEntity(project, file.virtualFile),
+            "KotlinScriptEntity must NOT be created when filter rejects the file"
         )
     }
 
+    @Test
     fun `test reload removes existing entity and creates a new one`() {
         val file = myFixture.configureByText("test.kts", "val x = 1")
 
@@ -220,11 +252,12 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         }
 
         assertNotNull(
-            "KotlinScriptEntity must exist after reload",
-            KotlinScriptEntityProvider.findKotlinScriptEntity(project, file.virtualFile)
+            KotlinScriptEntityProvider.findKotlinScriptEntity(project, file.virtualFile),
+            "KotlinScriptEntity must exist after reload"
         )
     }
 
+    @Test
     fun `test load reloads a script with an outdated definition`() = runBlocking {
         val script = myFixture.addFileToProject("outdated.claimed.kts", "val x = 1").virtualFile
         val service = KotlinScriptService.getInstance(project)
@@ -241,13 +274,14 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
             testRootDisposable,
         )
         ScriptDefinitionProviderImpl.getInstance(project).awaitLoading()
-        assertTrue("A new definition must make the script outdated", service.hasOutdatedDefinition(script))
+        assertTrue(service.hasOutdatedDefinition(script), "A new definition must make the script outdated")
 
         service.load(script)
 
-        assertFalse("A load must reload the outdated script", service.hasOutdatedDefinition(script))
+        assertFalse(service.hasOutdatedDefinition(script), "A load must reload the outdated script")
     }
 
+    @Test
     fun `test workspace model listener drops script caches before script entity change`() = runBlocking {
         val file = myFixture.addFileToProject("test.kts", "val x = 1")
         KotlinScriptService.getInstance(project).load(file.virtualFile)
@@ -261,11 +295,12 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         }
 
         assertTrue(
-            "Workspace model listener must drop Kotlin script caches before entity changes are applied",
-            tracker.modificationCount > countBefore
+            tracker.modificationCount > countBefore,
+            "Workspace model listener must drop Kotlin script caches before entity changes are applied"
         )
     }
 
+    @Test
     fun `test scheduleReloadOutdatedOpenScripts waits for the scheduled load of the definitions`() = runBlocking {
         var provided = definitionFor("first.kts")
         project.registerExtension(
@@ -281,22 +316,23 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         )
         val definitionProvider = ScriptDefinitionProviderImpl.getInstance(project)
         definitionProvider.awaitLoading()
-        assertTrue("first.kts must be provided before the reload", providedExtensions().contains("first.kts"))
+        assertTrue(providedExtensions().contains("first.kts"), "first.kts must be provided before the reload")
 
         provided = definitionFor("second.kts")
         definitionProvider.scheduleLoading()
         KotlinScriptService.getInstance(project).scheduleReloadOutdatedOpenScripts().join()
 
         val after = providedExtensions()
-        assertFalse("first.kts must be gone after the reload", after.contains("first.kts"))
-        assertTrue("second.kts must be provided after the reload", after.contains("second.kts"))
+        assertFalse(after.contains("first.kts"), "first.kts must be gone after the reload")
+        assertTrue(after.contains("second.kts"), "second.kts must be provided after the reload")
     }
 
+    @Test
     fun `test scheduleReloadOutdatedOpenScripts waits for the scheduled load when no script is open`() = runBlocking {
         val openScripts = readAction {
             FileEditorManager.getInstance(project).openFiles.filter { it.name.endsWith(".kts") }
         }
-        assertEmpty("This test needs a fixture with no open script", openScripts)
+        assertThat(openScripts).describedAs("This test needs a fixture with no open script").isEmpty()
 
         val provider = ScriptDefinitionProviderImpl.getInstance(project)
         val before = provider.cachedProvidedDefinitions
@@ -304,7 +340,7 @@ class KotlinScriptServiceTest : KotlinLightCodeInsightFixtureTestCase() {
         provider.scheduleLoading()
         KotlinScriptService.getInstance(project).scheduleReloadOutdatedOpenScripts().join()
 
-        assertNotSame("The definition cache must be rebuilt even with no open script", before, provider.cachedProvidedDefinitions)
+        assertNotSame(before, provider.cachedProvidedDefinitions, "The definition cache must be rebuilt even with no open script")
     }
 
     private fun providedExtensions(): List<String> =

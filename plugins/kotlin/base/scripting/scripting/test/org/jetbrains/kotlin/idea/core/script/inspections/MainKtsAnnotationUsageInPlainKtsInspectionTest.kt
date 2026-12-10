@@ -2,13 +2,20 @@
 
 package org.jetbrains.kotlin.idea.core.script.inspections
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.registerExtension
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.idea.core.script.definitions.ScriptDefinitionProviderImpl
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.script.experimental.api.KotlinType
 import kotlin.script.experimental.api.fileExtension
 import kotlin.script.experimental.host.ScriptDefinition
@@ -22,28 +29,44 @@ import kotlin.script.experimental.templates.ScriptWithArgs
  * Checks [MainKtsAnnotationUsageInPlainKtsInspection.isApplicableByPsi] directly.
  * A light test cannot highlight a script, because the script has no workspace model entity.
  */
-class MainKtsAnnotationUsageInPlainKtsInspectionTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): KotlinLightProjectDescriptor = KotlinLightProjectDescriptor.INSTANCE
+@TestApplication
+class MainKtsAnnotationUsageInPlainKtsInspectionTest {
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
+
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
+    private val project get() = myFixture.project
+
+    @TestDisposable
+    lateinit var testRootDisposable: Disposable
 
     private val inspection = MainKtsAnnotationUsageInPlainKtsInspection()
 
+    @Test
     fun testDependsOnInBundledDefinitionScript() = assertTrue(isApplicable("test.kts", "DependsOn"))
 
+    @Test
     fun testRepositoryInBundledDefinitionScript() = assertTrue(isApplicable("test.kts", "Repository"))
 
+    @Test
     fun testImportInBundledDefinitionScript() = assertTrue(isApplicable("test.kts", "Import"))
 
+    @Test
     fun testCustomDefinitionScript() {
         registerCustomDefinition()
         assertFalse(isApplicable("test.custom.kts", "DependsOn"))
     }
 
+    @Test
     fun testNonScriptFile() = assertFalse(isApplicable("test.kt", "DependsOn"))
 
     private fun isApplicable(fileName: String, annotationName: String): Boolean {
         myFixture.configureByText(fileName, "@file:$annotationName(\"org.example:demo:1.0\")\n")
-        val annotationEntry = PsiTreeUtil.findChildOfType(myFixture.file, KtAnnotationEntry::class.java)!!
-        return inspection.isApplicableByPsi(annotationEntry)
+        return runReadActionBlocking {
+            val annotationEntry = PsiTreeUtil.findChildOfType(myFixture.file, KtAnnotationEntry::class.java)!!
+            inspection.isApplicableByPsi(annotationEntry)
+        }
     }
 
     private fun registerCustomDefinition() {

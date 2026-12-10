@@ -1,36 +1,51 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.core.script.actions
 
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.scripting.definitions.ScriptDefinition
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.script.experimental.api.ScriptAcceptedLocation
 import kotlin.script.experimental.api.ScriptCompilationConfiguration
 import kotlin.script.experimental.api.acceptedLocations
 import kotlin.script.experimental.api.ide
 import kotlin.script.experimental.host.ScriptingHostConfiguration
 
-class NewKotlinScriptActionTest : BasePlatformTestCase() {
+@TestApplication
+class NewKotlinScriptActionTest {
+    companion object {
+        private val projectFixture = sharedCodeInsightProjectFixture()
+    }
 
-    
+    private val myFixture by sharedCodeInsightFixture(projectFixture)
 
+    @Test
     fun testEmptyAcceptedLocationsAcceptsAnyDirectory() {
-        val directory = myFixture.tempDirFixture.findOrCreateDir(".")
-        assertTrue(isScriptLocationAccepted(testDefinition(emptyList()), directory, project))
+        assertTrue(isAccepted(emptyList()))
     }
 
+    @Test
     fun testEverywhereAcceptedLocationAcceptsAnyDirectory() {
-        val directory = myFixture.tempDirFixture.findOrCreateDir(".")
-        assertTrue(isScriptLocationAccepted(testDefinition(listOf(ScriptAcceptedLocation.Everywhere)), directory, project))
+        assertTrue(isAccepted(listOf(ScriptAcceptedLocation.Everywhere)))
     }
 
+    @Test
     fun testProjectAcceptedLocationAcceptsContentRootDirectory() {
-        val directory = myFixture.tempDirFixture.findOrCreateDir(".")
-        assertTrue(isScriptLocationAccepted(testDefinition(listOf(ScriptAcceptedLocation.Project)), directory, project))
+        assertTrue(isAccepted(listOf(ScriptAcceptedLocation.Project)))
     }
 
+    @Test
     fun testLibrariesAcceptedLocationRejectsContentRootDirectory() {
+        assertFalse(isAccepted(listOf(ScriptAcceptedLocation.Libraries)))
+    }
+
+    private fun isAccepted(acceptedLocations: List<ScriptAcceptedLocation>): Boolean {
         val directory = myFixture.tempDirFixture.findOrCreateDir(".")
-        assertFalse(isScriptLocationAccepted(testDefinition(listOf(ScriptAcceptedLocation.Libraries)), directory, project))
+        return runReadActionBlocking { isScriptLocationAccepted(testDefinition(acceptedLocations), directory, myFixture.project) }
     }
 
     private fun testDefinition(acceptedLocations: List<ScriptAcceptedLocation>): ScriptDefinition =

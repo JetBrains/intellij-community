@@ -2,6 +2,8 @@
 package org.jetbrains.kotlin.idea.core.script
 
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.roots.CompilerModuleExtension
 import com.intellij.openapi.roots.LibraryOrderEntry
@@ -10,27 +12,35 @@ import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.DumbModeTestUtils
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.registerExtension
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.testFramework.runInEdtAndGet
-import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.testFramework.DumbModeTestUtils
+import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.registerExtension
 import com.intellij.util.io.Decompressor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
 import org.jetbrains.kotlin.idea.base.projectStructure.getKaModule
 import org.jetbrains.kotlin.idea.core.script.configurations.KotlinScriptService
 import org.jetbrains.kotlin.idea.core.script.definitions.ScriptDefinitionProviderImpl
 import org.jetbrains.kotlin.idea.test.KotlinCompilerStandalone
-import org.jetbrains.kotlin.psi.KtNamedDeclaration
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.jetbrains.kotlin.psi.KtNamedDeclaration
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.script.experimental.api.KotlinType
 import kotlin.script.experimental.api.ScriptAcceptedLocation
@@ -44,6 +54,7 @@ import kotlin.script.experimental.intellij.ScriptDefinitionsProvider
 import kotlin.script.experimental.jvm.defaultJvmScriptingHostConfiguration
 import kotlin.script.experimental.jvm.updateClasspath
 import kotlin.script.templates.standard.ScriptTemplateWithArgs
+import kotlin.time.Duration.Companion.minutes
 
 private val HELPER_SOURCE = """
     package dep
@@ -69,20 +80,30 @@ private val NAVIGATION_SCRIPT = """
 """.trimIndent()
 
 /** Checks that a script resolves a class from a class directory on the classpath of its definition. */
-class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
+@TestApplication
+class KotlinScriptClassDirectoryDependencyTest {
+    companion object {
+        private val DESCRIPTOR: LightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
 
-    override fun runInDispatchThread(): Boolean = false
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+    private val project get() = myFixture.project
+    private val module get() = myFixture.module
+
+    @TestDisposable
+    lateinit var testRootDisposable: Disposable
 
     // KTIJ-40452: Gradle sync makes `build/classes/kotlin/main` the compiler output of the module
+    @Test
     fun testClassDirectoryIsCompilerOutputOfModule() {
         val classes = compileHelperTo(FileUtil.createTempDirectory("output", null, true))
-        runInEdtAndWait { PsiTestUtil.setCompilerOutputPath(module, refreshAndFind(classes).url, false) }
+        onEdt { PsiTestUtil.setCompilerOutputPath(module, refreshAndFind(classes).url, false) }
         try {
             checkHelperResolves(classes)
         }
         finally {
-            runInEdtAndWait {
+            onEdt {
                 ModuleRootModificationUtil.updateModel(module) {
                     it.getModuleExtension(CompilerModuleExtension::class.java).inheritCompilerOutputPath(true)
                 }
@@ -90,16 +111,18 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
         }
     }
 
+    @Test
     fun testNavigationFromModuleOutputLeadsToModuleSource() {
         withScriptOnModuleOutput("navigation.probe.kts") { script, helperSource ->
             runReadActionBlocking {
                 assertNavigationLeadsToSource(resolveScriptTargets(script), helperSource)
                 val helperFile = PsiManager.getInstance(project).findFile(helperSource)!!
-                assertInstanceOf(helperFile.getKaModule(project, useSiteModule = null), KaSourceModule::class.java)
+                assertInstanceOf(KaSourceModule::class.java, helperFile.getKaModule(project, useSiteModule = null))
             }
         }
     }
 
+    @Test
     fun testNavigationFromModuleOutputInDumbMode() {
         withScriptOnModuleOutput("dumbNavigation.probe.kts") { script, helperSource ->
             // The IDE resolves in the smart mode. Only the navigation runs in the dumb mode.
@@ -110,10 +133,11 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
         }
     }
 
+    @Test
     fun testRegularLibraryOnModuleOutputKeepsStandardNavigation() {
         val classes = compileHelperTo(FileUtil.createTempDirectory("output", null, true))
         val classesUrl = refreshAndFind(classes).url
-        runInEdtAndWait {
+        onEdt {
             PsiTestUtil.setCompilerOutputPath(module, classesUrl, false)
             PsiTestUtil.addLibrary(module, classes.path)
             myFixture.addFileToProject("dep/Helper.kt", HELPER_SOURCE)
@@ -122,11 +146,11 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
             runReadActionBlocking {
                 val helperClass = refreshAndFind(File(classes, "dep/Helper.class"))
                 val compiledHelper = PsiTreeUtil.findChildOfType(PsiManager.getInstance(project).findFile(helperClass), PsiNameIdentifierOwner::class.java)!!
-                assertEquals("Only a script library gets the module source", helperClass, compiledHelper.navigationElement.containingFile.virtualFile)
+                assertEquals(helperClass, compiledHelper.navigationElement.containingFile.virtualFile, "Only a script library gets the module source")
             }
         }
         finally {
-            runInEdtAndWait {
+            onEdt {
                 ModuleRootModificationUtil.updateModel(module) { model ->
                     model.orderEntries.filterIsInstance<LibraryOrderEntry>()
                         .filter { classesUrl in it.getRootUrls(OrderRootType.CLASSES) }
@@ -140,7 +164,7 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
     /** The light project keeps the script entity of an earlier test, so each test needs a script of its own. */
     private fun withScriptOnModuleOutput(scriptName: String, check: (script: VirtualFile, helperSource: VirtualFile) -> Unit) {
         val classes = compileHelperTo(FileUtil.createTempDirectory("output", null, true))
-        val helperSource = runInEdtAndGet {
+        val helperSource = onEdt {
             PsiTestUtil.setCompilerOutputPath(module, refreshAndFind(classes).url, false)
             myFixture.addFileToProject("dep/Helper.kt", HELPER_SOURCE).virtualFile
         }
@@ -150,11 +174,11 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
             runBlocking {
                 KotlinScriptService.getInstance(project).load(script)
             }
-            runInEdtAndWait { myFixture.configureFromExistingVirtualFile(script) }
+            onEdt { myFixture.configureFromExistingVirtualFile(script) }
             check(script, helperSource)
         }
         finally {
-            runInEdtAndWait {
+            onEdt {
                 ModuleRootModificationUtil.updateModel(module) {
                     it.getModuleExtension(CompilerModuleExtension::class.java).inheritCompilerOutputPath(true)
                 }
@@ -173,7 +197,7 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
         fun navigationAt(text: String): KtNamedDeclaration? = targets.getValue(text)?.navigationElement as? KtNamedDeclaration
         for (name in listOf("Helper", "greet", "helperTop")) {
             val navigationElement = navigationAt(name)
-            assertEquals("Navigation of $name must lead to the module source", helperSource, navigationElement?.containingFile?.virtualFile)
+            assertEquals(helperSource, navigationElement?.containingFile?.virtualFile, "Navigation of $name must lead to the module source")
             assertEquals(name, navigationElement?.name)
         }
         // The overloads and the extensions with the String variant come first, so a match by name alone takes the wrong one.
@@ -185,6 +209,7 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
         assertEquals("fun Int.pretty(): String = toString()", pretty?.text)
     }
 
+    @Test
     fun testClassDirectoryOutsideProject() {
         checkHelperResolves(compileHelperTo(FileUtil.createTempDirectory("classes", null, true)))
     }
@@ -197,9 +222,9 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
             KotlinScriptService.getInstance(project).load(script)
         }
 
-        runInEdtAndWait {
+        onEdt {
             myFixture.configureFromExistingVirtualFile(script)
-            assertEmpty(myFixture.doHighlighting(HighlightSeverity.ERROR).map { it.description })
+            assertThat(myFixture.doHighlighting(HighlightSeverity.ERROR).map { it.description }).isEmpty()
         }
     }
 
@@ -237,4 +262,6 @@ class KotlinScriptClassDirectoryDependencyTest : KotlinLightCodeInsightFixtureTe
         )
         runBlocking { ScriptDefinitionProviderImpl.getInstance(project).awaitLoading() }
     }
+
+    private fun <T> onEdt(action: () -> T): T = timeoutRunBlocking(1.minutes) { withContext(Dispatchers.EDT) { action() } }
 }

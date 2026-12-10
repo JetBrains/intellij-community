@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.core.script.definitions
 
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import org.jetbrains.kotlin.idea.k2.highlighting.ProjectDescriptorWithStdlibSourcesAndExtraLibraries
+import org.junit.jupiter.api.BeforeEach
 import kotlin.script.experimental.api.ScriptEvaluationConfiguration
 import kotlin.script.experimental.api.compilerOptions
 import kotlin.script.experimental.api.with
@@ -10,9 +11,9 @@ import kotlin.script.experimental.host.ScriptDefinition
 import kotlin.script.experimental.host.ScriptingHostConfiguration
 
 abstract class AbstractScriptWithBundledCompilerPluginHighlightingMetaInfoTest : AbstractScriptHighlightingMetaInfoTest() {
-    override fun setUp() {
-        super.setUp()
-
+    @BeforeEach
+    fun addExtraLibraries() {
+        val module = fixture.module
         ModuleRootModificationUtil.updateModel(module) { model ->
             ProjectDescriptorWithStdlibSourcesAndExtraLibraries.configureModule(module, model)
         }

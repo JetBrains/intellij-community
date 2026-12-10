@@ -23,6 +23,7 @@ import kotlin.io.path.extension
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.writeText
 
+@Deprecated("Use org.jetbrains.kotlin.idea.test.kotlinTestDataFixture with lightJavaProjectFixture in a JUnit 6 test.")
 abstract class NewLightKotlinCodeInsightFixtureTestCase : LightJavaCodeInsightFixtureTestCase() {
 
     private val testRoot: String by lazy {

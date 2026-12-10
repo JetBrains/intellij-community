@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.idea.k2.codeInsight.postfix.test.AbstractK2CustomCon
 import org.jetbrains.kotlin.idea.k2.codeInsight.postfix.test.AbstractK2PostfixTemplateTest
 import org.jetbrains.kotlin.idea.liveTemplates.k2.macro.AbstractK2LiveTemplateTest
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.CODE_INSIGHT
+import org.jetbrains.kotlin.testGenerator.model.Junit5Suite
 import org.jetbrains.kotlin.testGenerator.model.MutableTWorkspace
 import org.jetbrains.kotlin.testGenerator.model.Patterns
 import org.jetbrains.kotlin.testGenerator.model.model
@@ -25,7 +26,7 @@ internal fun MutableTWorkspace.generateK2PostfixTemplateTests() {
 
 internal fun MutableTWorkspace.generateK2LiveTemplateTests() {
     testGroup("code-insight/live-templates-k2", category = CODE_INSIGHT) {
-        testClass<AbstractK2LiveTemplateTest> {
+        testClass<AbstractK2LiveTemplateTest>(junit5 = Junit5Suite()) {
             model("liveTemplates", pattern = Patterns.KT_WITHOUT_DOTS, passTestDataPath = false)
         }
     }

@@ -1,19 +1,40 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.core.script.notifications
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.jps.model.java.JavaResourceRootType
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class KotlinScriptMoveTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinScriptMoveTest {
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
 
-    
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
+    private val project get() = myFixture.project
+    private val module get() = myFixture.module
 
-    fun `test empty script is moved by file processor`() {
+    @Test
+    fun `test empty script is moved by file processor`(): Unit = onEdt {
         val sourceRoot = runWriteAction { myFixture.tempDirFixture.findOrCreateDir("src/main/kotlin") }
         PsiTestUtil.addSourceRoot(module, sourceRoot)
         val script = myFixture.addFileToProject("src/main/kotlin/empty.kts", "") as KtFile
@@ -26,7 +47,8 @@ class KotlinScriptMoveTest : KotlinLightCodeInsightFixtureTestCase() {
         assertNull(sourceRoot.findFileByRelativePath("empty.kts"))
     }
 
-    fun `test move targets start with recommended module root`() {
+    @Test
+    fun `test move targets start with recommended module root`(): Unit = onEdt {
         val moduleRoot = addModuleContentRoot()
         val sourceRoot = addSourceRoot("module/src/main/kotlin")
         val resourcesRoot = addResourceRoot("module/src/main/resources")
@@ -46,7 +68,8 @@ class KotlinScriptMoveTest : KotlinLightCodeInsightFixtureTestCase() {
         assertSame(KotlinScriptMoveTarget.SelectDirectory, targets[2])
     }
 
-    fun `test move targets omit resources when module has no resources root`() {
+    @Test
+    fun `test move targets omit resources when module has no resources root`(): Unit = onEdt {
         val moduleRoot = addModuleContentRoot()
         val sourceRoot = addSourceRoot("module/src/main/kotlin")
         myFixture.addFileToProject("module/src/main/kotlin/script.kts", "")
@@ -60,7 +83,8 @@ class KotlinScriptMoveTest : KotlinLightCodeInsightFixtureTestCase() {
         assertSame(KotlinScriptMoveTarget.SelectDirectory, targets[1])
     }
 
-    fun `test script prefers test resources root`() {
+    @Test
+    fun `test script prefers test resources root`(): Unit = onEdt {
         addModuleContentRoot()
         val sourceRoot = addSourceRoot("module/src/test/kotlin", isTestSource = true)
         addResourceRoot("module/src/main/resources")
@@ -94,4 +118,8 @@ class KotlinScriptMoveTest : KotlinLightCodeInsightFixtureTestCase() {
 
     private fun createDirectory(relativePath: String): VirtualFile =
         runWriteAction { myFixture.tempDirFixture.findOrCreateDir(relativePath) }
+
+    private fun onEdt(action: () -> Unit) {
+        timeoutRunBlocking(1.minutes) { withContext(Dispatchers.EDT) { action() } }
+    }
 }

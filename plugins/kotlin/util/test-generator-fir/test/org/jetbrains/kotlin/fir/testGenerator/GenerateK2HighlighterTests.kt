@@ -62,6 +62,7 @@ internal fun MutableTWorkspace.generateK2HighlighterTests() {
     testGroup("base/scripting/scripting", category = HIGHLIGHTING, testDataPath = "../../../idea/tests/testData") {
         testClass<AbstractScriptHighlightingMetaInfoTest>(
             generatedPackagePostfix = "generated",
+            junit5 = Junit5Suite(),
         ) {
             model("highlighterMetaInfo", pattern = Patterns.KTS)
             model("mainKts/highlighting", testClassName = File("mainKts/highlighting/singleFile").toJavaIdentifier().capitalize(), pattern = Patterns.MAIN_KTS)
@@ -70,6 +71,7 @@ internal fun MutableTWorkspace.generateK2HighlighterTests() {
 
         testClass<AbstractScriptWithBundledCompilerPluginHighlightingMetaInfoTest>(
             generatedPackagePostfix = "generated",
+            junit5 = Junit5Suite(),
         ) {
             model("highlighterMetaInfoWithBundledCompilerPlugins", pattern = Patterns.KTS)
         }

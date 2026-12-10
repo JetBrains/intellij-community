@@ -6,6 +6,8 @@ import com.intellij.execution.configurations.JavaCommandLineState
 import com.intellij.execution.configurations.JavaParameters
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
@@ -15,73 +17,93 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.idea.core.script.script.KotlinStandaloneScriptRunConfiguration
 import org.jetbrains.kotlin.idea.core.script.script.kotlinStandaloneScriptRunConfigurationType
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-class KotlinStandaloneScriptRunConfigurationTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinStandaloneScriptRunConfigurationTest {
+    companion object {
+        private val DESCRIPTOR: LightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
+
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+    private val project get() = myFixture.project
+    private val module get() = myFixture.module
 
     private var registeredJre: Sdk? = null
 
-    override fun getProjectDescriptor(): LightProjectDescriptor =
-        KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-
-    override fun tearDown() {
-        try {
-            registeredJre?.let { jre -> runWriteAction { ProjectJdkTable.getInstance().removeJdk(jre) } }
-            registeredJre = null
-        } catch (e: Throwable) {
-            addSuppressedException(e)
-        } finally {
-            super.tearDown()
-        }
+    @AfterEach
+    fun removeRegisteredJre() {
+        registeredJre?.let { jre -> timeoutRunBlocking { edtWriteAction { ProjectJdkTable.getInstance().removeJdk(jre) } } }
+        registeredJre = null
     }
 
-    fun testArgsFileMode() {
+    @Test
+    fun testArgsFileMode(): Unit = onEdt {
         val parameters = javaParameters(ShortenCommandLine.ARGS_FILE)
-        assertTrue("arg file", parameters.isArgFile)
-        assertFalse("classpath jar", parameters.isUseClasspathJar)
-        assertFalse("classpath file", parameters.isClasspathFile)
+        assertTrue(parameters.isArgFile, "arg file")
+        assertFalse(parameters.isUseClasspathJar, "classpath jar")
+        assertFalse(parameters.isClasspathFile, "classpath file")
         assertShortensEverything(parameters)
     }
 
-    fun testManifestMode() {
+    @Test
+    fun testManifestMode(): Unit = onEdt {
         val parameters = javaParameters(ShortenCommandLine.MANIFEST)
-        assertTrue("classpath jar", parameters.isUseClasspathJar)
-        assertFalse("arg file", parameters.isArgFile)
+        assertTrue(parameters.isUseClasspathJar, "classpath jar")
+        assertFalse(parameters.isArgFile, "arg file")
         assertOnlyClasspathIsShortened(parameters)
     }
 
-    fun testClasspathFileMode() {
+    @Test
+    fun testClasspathFileMode(): Unit = onEdt {
         val parameters = javaParameters(ShortenCommandLine.CLASSPATH_FILE)
-        assertTrue("classpath file", parameters.isClasspathFile)
-        assertFalse("arg file", parameters.isArgFile)
+        assertTrue(parameters.isClasspathFile, "classpath file")
+        assertFalse(parameters.isArgFile, "arg file")
         assertOnlyClasspathIsShortened(parameters)
     }
 
-    fun testNoneMode() {
+    @Test
+    fun testNoneMode(): Unit = onEdt {
         val parameters = javaParameters(ShortenCommandLine.NONE)
-        assertFalse("classpath must not be shortened", parameters.isDynamicClasspath)
-        assertFalse("arg file", parameters.isArgFile)
-        assertFalse("classpath jar", parameters.isUseClasspathJar)
-        assertFalse("classpath file", parameters.isClasspathFile)
+        assertFalse(parameters.isDynamicClasspath, "classpath must not be shortened")
+        assertFalse(parameters.isArgFile, "arg file")
+        assertFalse(parameters.isUseClasspathJar, "classpath jar")
+        assertFalse(parameters.isClasspathFile, "classpath file")
     }
 
-    fun testUnsetModeStillShortens() {
+    @Test
+    fun testUnsetModeStillShortens(): Unit = onEdt {
         val parameters = javaParameters(shortenCommandLine = null)
-        assertTrue("classpath must be shortened by default", parameters.isDynamicClasspath)
-        assertEquals("program parameters", parameters.isArgFile, parameters.isDynamicParameters)
-        assertEquals("vm options", parameters.isArgFile, parameters.isDynamicVMOptions)
+        assertTrue(parameters.isDynamicClasspath, "classpath must be shortened by default")
+        assertEquals(parameters.isArgFile, parameters.isDynamicParameters, "program parameters")
+        assertEquals(parameters.isArgFile, parameters.isDynamicVMOptions, "vm options")
     }
 
-    fun testModuleJdkIsUsedByDefault() {
+    @Test
+    fun testModuleJdkIsUsedByDefault(): Unit = onEdt {
         val parameters = javaParameters(configuration())
         assertEquals(moduleSdkHome(), parameters.jdk?.homePath)
     }
 
-    fun testAlternativeJreOverridesModuleJdk() {
+    @Test
+    fun testAlternativeJreOverridesModuleJdk(): Unit = onEdt {
         val alternativeJre = registerAlternativeJre()
         val parameters = javaParameters(configuration().apply {
             isAlternativeJrePathEnabled = true
@@ -90,7 +112,8 @@ class KotlinStandaloneScriptRunConfigurationTest : KotlinLightCodeInsightFixture
         assertEquals(alternativeJre.homePath, parameters.jdk?.homePath)
     }
 
-    fun testAlternativeJreIgnoredWhenDisabled() {
+    @Test
+    fun testAlternativeJreIgnoredWhenDisabled(): Unit = onEdt {
         val parameters = javaParameters(configuration().apply {
             isAlternativeJrePathEnabled = false
             alternativeJrePath = "/definitely/not/a/real/jdk/home"
@@ -98,25 +121,27 @@ class KotlinStandaloneScriptRunConfigurationTest : KotlinLightCodeInsightFixture
         assertEquals(moduleSdkHome(), parameters.jdk?.homePath)
     }
 
-    fun testScriptOutsideProjectHasNoModule() {
+    @Test
+    fun testScriptOutsideProjectHasNoModule(): Unit = onEdt {
         val configuration = configuration()
-        assertEmpty(configuration.modules)
+        assertThat(configuration.modules).isEmpty()
         assertFalse(
-            "a script outside project sources must not pull in module dependencies",
             compilerClasspath(configuration).any { it.contains("kotlin-stdlib") },
+            "a script outside project sources must not pull in module dependencies",
         )
     }
 
-    fun testScriptInsideModuleUsesItsClasspath() {
-        val sourceRoot = FileUtil.createTempDirectory(getTestName(true), "src", true)
+    @Test
+    fun testScriptInsideModuleUsesItsClasspath(): Unit = onEdt {
+        val sourceRoot = FileUtil.createTempDirectory(myFixture.getTestName(true), "src", true)
         val virtualSourceRoot = checkNotNull(StandardFileSystems.local().refreshAndFindFileByPath(sourceRoot.absolutePath))
         PsiTestUtil.addSourceContentToRoots(module, virtualSourceRoot)
         try {
             val configuration = configuration(File(sourceRoot, "script.kts"))
             assertEquals(listOf(module), configuration.modules.toList())
             assertTrue(
-                "a script inside a module must pull in that module's dependencies",
                 compilerClasspath(configuration).any { it.contains("kotlin-stdlib") },
+                "a script inside a module must pull in that module's dependencies",
             )
         } finally {
             PsiTestUtil.removeContentEntry(module, virtualSourceRoot)
@@ -141,19 +166,19 @@ class KotlinStandaloneScriptRunConfigurationTest : KotlinLightCodeInsightFixture
     }
 
     private fun assertShortensEverything(parameters: JavaParameters) {
-        assertTrue("classpath", parameters.isDynamicClasspath)
-        assertTrue("program parameters", parameters.isDynamicParameters)
-        assertTrue("vm options", parameters.isDynamicVMOptions)
+        assertTrue(parameters.isDynamicClasspath, "classpath")
+        assertTrue(parameters.isDynamicParameters, "program parameters")
+        assertTrue(parameters.isDynamicVMOptions, "vm options")
     }
 
     private fun assertOnlyClasspathIsShortened(parameters: JavaParameters) {
-        assertTrue("classpath", parameters.isDynamicClasspath)
-        assertFalse("program parameters", parameters.isDynamicParameters)
-        assertFalse("vm options", parameters.isDynamicVMOptions)
+        assertTrue(parameters.isDynamicClasspath, "classpath")
+        assertFalse(parameters.isDynamicParameters, "program parameters")
+        assertFalse(parameters.isDynamicVMOptions, "vm options")
     }
 
     private fun configuration(
-        scriptFile: File = File(FileUtil.createTempDirectory(getTestName(true), null, true), "script.kts"),
+        scriptFile: File = File(FileUtil.createTempDirectory(myFixture.getTestName(true), null, true), "script.kts"),
     ): KotlinStandaloneScriptRunConfiguration {
         scriptFile.writeText("println(\"hello\")")
         checkNotNull(StandardFileSystems.local().refreshAndFindFileByPath(scriptFile.absolutePath)) {
@@ -173,5 +198,9 @@ class KotlinStandaloneScriptRunConfigurationTest : KotlinLightCodeInsightFixture
         val environment = ExecutionEnvironmentBuilder.create(project, executor, configuration).build()
         val state = configuration.getState(executor, environment) as JavaCommandLineState
         return state.javaParameters
+    }
+
+    private fun onEdt(action: () -> Unit) {
+        timeoutRunBlocking(1.minutes) { withContext(Dispatchers.EDT) { action() } }
     }
 }
