@@ -36,6 +36,7 @@ internal class UnhandledReportSinkServiceImpl(coroutineScope: CoroutineScope) : 
           sink.submit(report)
         }
         catch (e: Exception) {
+          rethrowControlFlowException(e)
           thisLogger().warn("Failed to submit an unhandled error report to ${sink.javaClass}", e)
         }
       }
