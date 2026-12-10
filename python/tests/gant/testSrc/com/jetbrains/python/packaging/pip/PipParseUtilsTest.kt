@@ -15,6 +15,40 @@ import org.junit.jupiter.api.Test
 @Subsystems.PackagingRequirements
 @Layers.Functional
 internal class PipParseUtilsTest {
+  @Test // junit5-skill
+  @TestFor(issues = ["PY-94877"])
+  fun `installed packages come from JSON after Docker build output`() {
+    val output = """
+      #1 [internal] load build definition from Dockerfile
+      #1 DONE 0.0s
+      [{"name":"requests","version":"2.32.3"},{"name":"pip","version":"24.0"}]
+    """.trimIndent() + "\n\n"
+
+    assertThat(PipParseUtils.parseListResult(output))
+      .extracting({ it.name }, { it.version })
+      .containsExactly(tuple("requests", "2.32.3"), tuple("pip", "24.0"))
+  }
+
+  @Test // junit5-skill
+  @TestFor(issues = ["PY-94877"])
+  fun `installed packages accept a formatted JSON array`() {
+    val output = """
+      [
+        {"name":"requests","version":"2.32.3"}
+      ]
+    """.trimIndent()
+
+    assertThat(PipParseUtils.parseListResult(output))
+      .extracting({ it.name }, { it.version })
+      .containsExactly(tuple("requests", "2.32.3"))
+  }
+
+  @Test // junit5-skill
+  @TestFor(issues = ["PY-94877"])
+  fun `installed packages accept an empty JSON array after Docker build output`() {
+    assertThat(PipParseUtils.parseListResult("#1 DONE 0.0s\n[]\n")).isEmpty()
+  }
+
   @Test
   fun `outdated packages come from the JSON list`() {
     val result = PipParseUtils.parseOutdatedOutputs("""[{"name": "requests", "version": "2.0.0", "latest_version": "2.32.3"}]""")

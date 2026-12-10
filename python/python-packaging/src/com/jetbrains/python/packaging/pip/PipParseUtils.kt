@@ -33,7 +33,9 @@ object PipParseUtils {
 
   @JvmStatic
   fun parseListResult(jsonContent: String): List<PythonPackage> {
-    val parsed = json.decodeFromStringLogError<List<PipPackageInfo>>(jsonContent)
+    val lastLine = jsonContent.trimEnd().substringAfterLast('\n').trimStart()
+    val packageList = lastLine.takeIf { it.startsWith('[') && it.endsWith(']') } ?: jsonContent
+    val parsed = json.decodeFromStringLogError<List<PipPackageInfo>>(packageList)
     return parsed.map {
       PythonPackage(it.name, it.version, it.isEditable).also { pkg ->
         pkg.editableLocation = it.editableProjectLocation.takeIf { loc -> loc.isNotEmpty() }?.let { loc -> Path.of(loc).toUri() }
