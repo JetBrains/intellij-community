@@ -227,6 +227,23 @@ class PyTypesWithoutBuiltinsTest : PyCodeInsightTestCase() {
   )
 
   @Test
+  @TestFor(issues = ["PY-93158"], classes = [PyGeneratorExpressionImpl::class])
+  fun `generator expression as a call argument`() = test("""
+    from typing import Generator
+
+    def f(xs: Generator) -> None: ...
+
+    def g(ys):
+        expr = (y for y in ys)
+    #   └ TYPE Generator[Unknown, Unknown, Unknown]
+        f(expr)
+    """.trimIndent(),
+    "typing.py" to """
+    class Generator: ...
+    """.trimIndent(),
+  )
+
+  @Test
   @TestFor(classes = [PyTypeAliasStatementImpl::class])
   fun `type alias statement`() = test("""
     type Alias = int
