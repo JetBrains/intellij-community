@@ -23,18 +23,25 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.CustomizedDataContext;
 import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.actionSystem.DataKey;
+import com.intellij.openapi.actionSystem.DataSink;
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.concurrency.AppExecutorUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import org.jetbrains.concurrency.Promise;
+import org.jetbrains.concurrency.Promises;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -46,6 +53,10 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
   private static final Key<Boolean> AUTO_TRIGGERED = Key.create("AUTO_TRIGGERED");
 
   private static final AtomicLong myIdHolder = new AtomicLong(1L);
+
+  /** The keys that the data context keeps after the start, see {@link #releaseDataContext()}. */
+  private static final List<DataKey<?>> RERUN_DATA_KEYS = List.of(
+    CommonDataKeys.PROJECT, PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY, PlatformCoreDataKeys.MODULE, CommonDataKeys.VIRTUAL_FILE);
 
   private final @NotNull Project myProject;
 
@@ -62,7 +73,8 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
   private @Nullable RunContentDescriptor myContentToReuse;
   private final ProgramRunner<?> myRunner;
   private long myExecutionId = 0;
-  private @Nullable DataContext myDataContext;
+  private volatile @Nullable DataContext myDataContext;
+  private volatile @Nullable DataContext myRerunDataContext;
   private @Nullable String myModulePath;
 
   private @Nullable ProgramRunner.Callback callback;
@@ -183,6 +195,10 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
   @Override
   public void dispose() {
     myContentToReuse = null;
+    synchronized (this) {
+      myDataContext = null;
+      myRerunDataContext = null;
+    }
   }
 
   public @NotNull Project getProject() {
@@ -275,7 +291,7 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
   public void setDataContext(@NotNull DataContext dataContext) {
     DataContext asyncContext = IdeUiService.getInstance().createAsyncDataContext(dataContext);
     Project contextProject = CommonDataKeys.PROJECT.getData(asyncContext);
-    myDataContext = CustomizedDataContext.withSnapshot(asyncContext, sink -> {
+    DataContext startContext = CustomizedDataContext.withSnapshot(asyncContext, sink -> {
       // the context can come from another project of the same frame, and a before-launch task reads the project from the context
       if (contextProject != null && contextProject != myProject) {
         sink.set(CommonDataKeys.PROJECT, myProject);
@@ -300,10 +316,66 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
         sink.setNull(PlatformCoreDataKeys.MODULE);
       }
     });
+    synchronized (this) {
+      myDataContext = startContext;
+    }
   }
 
+  /**
+   * Returns the data context of the start.
+   * After the start, the context holds only the project, the project directory, the module and the file.
+   *
+   * @see #releaseDataContext()
+   */
   public @Nullable DataContext getDataContext() {
     return myDataContext;
+  }
+
+  /**
+   * Replaces the data context with a copy that holds only the values of {@link #RERUN_DATA_KEYS}.
+   * The execution manager calls this method when the start ends.
+   * The copy holds no UI component, editor or file editor, so the run content does not retain them.
+   * A rerun of this environment gets the copy.
+   * The method reads the values in a background read action, because a data rule can supply a value.
+   *
+   * @return the promise that resolves when the environment holds the copy
+   */
+  @ApiStatus.Internal
+  public @NotNull Promise<?> releaseDataContext() {
+    DataContext context = myDataContext;
+    if (context == null || context == myRerunDataContext) {
+      return Promises.resolvedPromise();
+    }
+    return ReadAction.nonBlocking(() -> createRerunDataContext(context))
+      .submit(AppExecutorUtil.getAppExecutorService())
+      .then(rerunContext -> {
+        synchronized (this) {
+          // a new start can set a new context, and the disposal clears the context
+          if (myDataContext == context) {
+            myDataContext = rerunContext;
+            myRerunDataContext = rerunContext;
+          }
+        }
+        return null;
+      });
+  }
+
+  private static @NotNull DataContext createRerunDataContext(@NotNull DataContext context) {
+    return CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT, sink -> {
+      for (DataKey<?> key : RERUN_DATA_KEYS) {
+        copyData(sink, key, context);
+      }
+    });
+  }
+
+  private static <T> void copyData(@NotNull DataSink sink, @NotNull DataKey<T> key, @NotNull DataContext context) {
+    T value = key.getData(context);
+    if (value != null) {
+      sink.set(key, value);
+    }
+    else {
+      sink.setNull(key);
+    }
   }
 
 

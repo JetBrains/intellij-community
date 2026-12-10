@@ -248,6 +248,7 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
     inProgress.update { it - inProgressEntry }
     environment.callback?.processNotStarted(e)
     project.messageBus.syncPublisher(EXECUTION_TOPIC).processNotStarted(executorId, environment, e)
+    environment.releaseDataContext()
   }
 
   /**
@@ -383,6 +384,7 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
                   }
                 }
               }
+              environment.releaseDataContext()
             }
           }
           .onError(::handleError)
