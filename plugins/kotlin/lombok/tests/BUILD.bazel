@@ -65,7 +65,6 @@ jvm_library(
         "//plugins/kotlin/intellij.kotlin.base.test:base-test_test_lib",
         "//plugins/kotlin/base/util",
         "//plugins/kotlin/lombok",
-        "//libraries/junit4",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:tests.shared_test_lib",
         "//plugins/gradle/testFramework",
         "//libraries/junit6",

@@ -1,16 +1,25 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.findUsages
 
-import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.junit5.TestApplication
 import de.plushnikov.intellij.plugin.LombokTestUtil
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Test
 
-class KotlinLombokFindUsagesTest: KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return LombokTestUtil.LOMBOK_JAVA21_DESCRIPTOR
+@TestApplication
+class KotlinLombokFindUsagesTest {
+    companion object {
+        private val DESCRIPTOR = LombokTestUtil.LOMBOK_JAVA21_DESCRIPTOR
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+
+    @Test
     fun testFindUsagesForSetter() {
         val aClass = myFixture.addClass(
             """import lombok.Getter;
@@ -28,10 +37,10 @@ public class SomeJavaClass {
                 a.someValue = 10
             }
         """.trimIndent())
-        val field = aClass.fields[0]
+        val field = runReadActionBlocking { aClass.fields[0] }
 
         val usages = (myFixture as CodeInsightTestFixtureImpl).findUsages(field)
 
-        assertNotEmpty(usages)
+        assertTrue(usages.isNotEmpty())
     }
 }

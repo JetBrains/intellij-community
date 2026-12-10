@@ -163,7 +163,7 @@ jvm_library(
         "//libraries/kotlinc/kotlin-scripting-common:libraries-kotlinc-kotlin-scripting-common",
         "//libraries/kotlinc/kotlin-scripting-jvm:libraries-kotlinc-kotlin-scripting-jvm",
         "//libraries/junit6",
-        "//libraries/junit4",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

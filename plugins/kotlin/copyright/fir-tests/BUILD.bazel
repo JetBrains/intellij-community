@@ -56,7 +56,8 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/util",
         "//plugins/copyright",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

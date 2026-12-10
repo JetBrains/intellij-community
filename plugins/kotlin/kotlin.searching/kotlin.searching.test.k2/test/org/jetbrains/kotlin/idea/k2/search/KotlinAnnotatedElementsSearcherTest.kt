@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.k2.search
 
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.readActionBlocking
+import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.AnnotatedElementsSearch
@@ -10,23 +11,34 @@ import com.intellij.psi.stubs.StubUpdatingIndex
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexEx
 import com.intellij.util.indexing.FileContentImpl
+import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.lang.ref.Reference
 import kotlin.time.Duration.Companion.minutes
 
-class KotlinAnnotatedElementsSearcherTest : AbstractSearcherTest() {
-    override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class KotlinAnnotatedElementsSearcherTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
+    @Test
     fun testReindexesFileWhenAnnotationIndexPointsToClass(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
-        myFixture.addClass("package test; public @interface StubRecoveryAnnotation {}")
+        val project = fixture.project
+        fixture.addClass("package test; public @interface StubRecoveryAnnotation {}")
         val packageLine = "package test\n"
         val annotation = "@StubRecoveryAnnotation\n"
         val precedingClasses = "class First\nclass Second\n"
         val target = "class StubRecoveryTarget\n"
-        val file = myFixture.addFileToProject(
+        val file = fixture.addFileToProject(
             "test/StubRecoveryTarget.kt",
             packageLine + precedingClasses + annotation + target
         )
@@ -57,22 +69,29 @@ class KotlinAnnotatedElementsSearcherTest : AbstractSearcherTest() {
                     stubIndex.mapInputAndPrepareUpdate(FileBasedIndex.getFileId(virtualFile), staleContent).update()
                 }
                 LoggedErrorProcessor.executeWith(errorProcessor).use {
-                    assertEmpty(findAnnotatedMembers(scope))
+                    val members = findAnnotatedMembers(project, scope)
+                    assertTrue(members.isEmpty(), members.toString())
                 }
             } finally {
                 Reference.reachabilityFence(ast)
             }
         }
-        val error = assertOneElement(errors)
-        assertTrue(error, error.contains("Looking for StubRecoveryAnnotation in"))
+        assertEquals(1, errors.size, errors.toString())
+        val error = errors.single()
+        assertTrue(error.contains("Looking for StubRecoveryAnnotation in"), error)
 
         IndexingTestUtil.suspendUntilIndexesAreReady(project)
-        assertEquals(listOf("StubRecoveryTarget"), readAction { findAnnotatedMembers(scope) })
+        assertEquals(listOf("StubRecoveryTarget"), readAction { findAnnotatedMembers(project, scope) })
     }
 
     @RequiresReadLock
-    private fun findAnnotatedMembers(scope: GlobalSearchScope): List<String?> {
-        val annotationClass = getPsiClass("test.StubRecoveryAnnotation")
+    private fun findAnnotatedMembers(project: Project, scope: GlobalSearchScope): List<String?> {
+        val annotationClass = findPsiClass(project, "test.StubRecoveryAnnotation")
         return AnnotatedElementsSearch.searchElements(annotationClass, scope, PsiClass::class.java).findAll().map { it.name }
+    }
+
+    companion object {
+        private val DESCRIPTOR = KotlinLightProjectDescriptor.INSTANCE
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

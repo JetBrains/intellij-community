@@ -4,37 +4,50 @@ package org.jetbrains.kotlin.idea.core.script.scratch
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.roots.ModuleRootManager
-import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import org.jetbrains.kotlin.idea.core.script.configurations.defaultJavaHome
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import kotlin.time.Duration.Companion.seconds
 
-class KotlinScratchJdkSelectTest : LightJavaCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinScratchJdkSelectTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+    private val project get() = myFixture.project
+
     private val testScope = CoroutineScope(SupervisorJob())
+    private lateinit var testName: String
 
-    override fun tearDown() {
-        try {
-            testScope.cancel()
-            PlatformTestUtil.waitWithEventsDispatching(
-                "The scratch coroutines must finish before the project closes",
-                { testScope.coroutineContext.job.isCompleted },
-                60,
-            )
-        } catch (e: Throwable) {
-            addSuppressedException(e)
-        } finally {
-            super.tearDown()
+    @BeforeEach
+    fun rememberTestName(testInfo: TestInfo) {
+        testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, false)
+    }
+
+    /**
+     * The scratch coroutines must finish before the project closes.
+     */
+    @AfterEach
+    fun cancelScope() {
+        timeoutRunBlocking(60.seconds) {
+            testScope.coroutineContext.job.cancelAndJoin()
         }
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor =
-        KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
-
+    @Test
     fun testModuleJdkOverridesSelectedJdkHome() {
         val scratchFile = createScratchFile()
         val moduleSdk = checkNotNull(ModuleRootManager.getInstance(myFixture.module).sdk) {
@@ -44,31 +57,33 @@ class KotlinScratchJdkSelectTest : LightJavaCodeInsightFixtureTestCase() {
         scratchFile.setModule(myFixture.module)
         scratchFile.saveOptions { copy(selectedJdkHome = "/definitely/not/a/real/jdk/home") }
 
-        assertEquals("moduleJdk should resolve to the module SDK", moduleSdk, scratchFile.jdk)
-        assertEquals("selectedJdk must prefer moduleJdk over the persisted home", moduleSdk, scratchFile.jdk)
+        assertEquals(moduleSdk, scratchFile.jdk, "moduleJdk should resolve to the module SDK")
+        assertEquals(moduleSdk, scratchFile.jdk, "selectedJdk must prefer moduleJdk over the persisted home")
         assertEquals(
-            "editor jdkSupplier path must mirror moduleJdk",
             moduleSdk.homePath,
             scratchModuleSdkHome(project, scratchFile.virtualFile),
+            "editor jdkSupplier path must mirror moduleJdk",
         )
     }
 
+    @Test
     fun testSelectedJdkHomeUsedWhenNoModule() {
         val scratchFile = createScratchFile()
         scratchFile.setModule(null)
         scratchFile.saveOptions { copy(selectedJdkHome = null) }
 
         assertNotNull(
-            "defaultJavaHome must resolve from JAVA_HOME / java.home in the test JVM",
             defaultJavaHome,
+            "defaultJavaHome must resolve from JAVA_HOME / java.home in the test JVM",
         )
         assertEquals(
-            "selectedJdk must fall back to defaultJdk (i.e., defaultJavaHome)",
             defaultJavaHome,
             scratchFile.jdk?.homePath,
+            "selectedJdk must fall back to defaultJdk (i.e., defaultJavaHome)",
         )
     }
 
+    @Test
     fun testModuleJdkIsNullWhenBoundModuleHasNoJavaSdk() {
         val scratchFile = createScratchFile()
         scratchFile.setModule(myFixture.module)
@@ -81,8 +96,8 @@ class KotlinScratchJdkSelectTest : LightJavaCodeInsightFixtureTestCase() {
         }
         try {
             assertNull(
-                "moduleJdk must be null while the bound module has no SDK (combobox would stay enabled)",
                 scratchFile.jdk,
+                "moduleJdk must be null while the bound module has no SDK (combobox would stay enabled)",
             )
         } finally {
             val restore = originalSdk ?: ProjectJdkTable.getInstance().allJdks.firstOrNull()
@@ -98,8 +113,12 @@ class KotlinScratchJdkSelectTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     private fun createScratchFile(): KotlinScratchFile {
-        val name = "KotlinScratchJdkSelectTest_${getTestName(false)}.txt"
+        val name = "KotlinScratchJdkSelectTest_$testName.txt"
         val vFile = myFixture.configureByText(name, "").virtualFile
         return KotlinScratchFile(project, vFile, testScope)
+    }
+
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk())
     }
 }

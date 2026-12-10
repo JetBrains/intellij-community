@@ -62,7 +62,8 @@ jvm_library(
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//plugins/kotlin/base/plugin",
         "//plugins/kotlin/gradle/code-insight-groovy:kotlin-gradle-codeInsight-groovy",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

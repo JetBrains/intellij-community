@@ -4,22 +4,31 @@ package org.jetbrains.kotlin.idea.i18n
 
 import com.intellij.lang.properties.psi.PropertiesFile
 import com.intellij.lang.properties.psi.Property
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.ModuleRootModificationUtil.addDependency
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class I18nReferencesTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class I18nReferencesTest {
+    // Two tests add a module with a fixed name, so each test gets a new project, as in JUnit 3.
+    private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath().replace('\\', '/'))
 
-    override fun setUp() {
-        super.setUp()
+    private val project get() = myFixture.project
+
+    private val module get() = myFixture.module
+
+    @BeforeEach
+    fun setUp() {
         myFixture.addClass(
             """package org.jetbrains.annotations;
         import java.lang.annotation.*;
@@ -29,6 +38,7 @@ public @interface PropertyKey { String resourceBundle(); }"""
         myFixture.addFileToProject("messages/MyBundle.properties", "key1=value1\nkey2=value2 {0}")
     }
 
+    @Test
     fun testResolveResourceBundle() {
         myFixture.configureByText(
             "FooBar.kt", """
@@ -39,10 +49,13 @@ public @interface PropertyKey { String resourceBundle(); }"""
             }
             """.trimIndent()
         )
-        val elementAtCaret = myFixture.elementAtCaret
-        Assert.assertTrue(elementAtCaret.text, elementAtCaret is PropertiesFile)
+        runReadActionBlocking {
+            val elementAtCaret = myFixture.elementAtCaret
+            assertTrue(elementAtCaret is PropertiesFile, elementAtCaret.text)
+        }
     }
 
+    @Test
     fun testResolveResourceBundleKey() {
         myFixture.configureByText(
             "FooBar.kt", """import org.jetbrains.annotations.PropertyKey
@@ -52,10 +65,13 @@ fun bar() {
     FooBar("k<caret>ey1")
 }"""
         )
-        val elementAtCaret = myFixture.elementAtCaret
-        Assert.assertTrue(elementAtCaret.text, elementAtCaret is Property)
+        runReadActionBlocking {
+            val elementAtCaret = myFixture.elementAtCaret
+            assertTrue(elementAtCaret is Property, elementAtCaret.text)
+        }
     }
 
+    @Test
     fun testResolveResourceBundleFromRuntimeScope() {
         val resourcesRoot = myFixture.tempDirFixture.findOrCreateDir("resourcesModule/resources")
         myFixture.tempDirFixture.createFile(
@@ -78,10 +94,13 @@ fun bar() {
                 }
             """.trimIndent()
         )
-        val elementAtCaret = myFixture.elementAtCaret
-        Assert.assertTrue(elementAtCaret.text, elementAtCaret is PropertiesFile)
+        runReadActionBlocking {
+            val elementAtCaret = myFixture.elementAtCaret
+            assertTrue(elementAtCaret is PropertiesFile, elementAtCaret.text)
+        }
     }
 
+    @Test
     fun testResolveResourceBundleKeyFromRuntimeScope() {
         val resourcesRoot = myFixture.tempDirFixture.findOrCreateDir("resourcesModule/resources")
         myFixture.tempDirFixture.createFile(
@@ -104,11 +123,14 @@ fun bar() {
                 }
             """.trimIndent()
         )
-        val elementAtCaret = myFixture.elementAtCaret
-        Assert.assertTrue(elementAtCaret.text, elementAtCaret is Property)
+        runReadActionBlocking {
+            val elementAtCaret = myFixture.elementAtCaret
+            assertTrue(elementAtCaret is Property, elementAtCaret.text)
+        }
     }
 
 
+    @Test
     fun testInvalidKey() {
         myFixture.enableInspections(KotlinInvalidBundleOrPropertyInspection())
         myFixture.configureByText(
@@ -122,6 +144,7 @@ fun bar() {
         myFixture.testHighlighting(false, false, false)
     }
 
+    @Test
     fun testWrongNumberOfArguments() {
         myFixture.enableInspections(KotlinInvalidBundleOrPropertyInspection())
         myFixture.configureByText(

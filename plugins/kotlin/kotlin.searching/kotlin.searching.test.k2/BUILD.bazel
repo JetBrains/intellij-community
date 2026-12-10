@@ -68,7 +68,8 @@ jvm_library(
         "//plugins/kotlin/base/analysis",
         "//platform/analysis-api:analysis",
         "//jps/model-api:model",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

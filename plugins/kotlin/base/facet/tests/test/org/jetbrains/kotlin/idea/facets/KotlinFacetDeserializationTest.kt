@@ -14,50 +14,34 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.JpsProjectFileEntitySource
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.PlatformTestUtil.getCommunityPath
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertEquals
-import com.intellij.testFramework.UsefulTestCase.assertFalse
-import com.intellij.testFramework.UsefulTestCase.assertNotNull
-import com.intellij.testFramework.UsefulTestCase.assertSize
-import com.intellij.testFramework.UsefulTestCase.assertTrue
 import com.intellij.testFramework.createOrLoadProject
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.config.KotlinModuleKind
 import org.jetbrains.kotlin.config.LanguageVersion
 import org.jetbrains.kotlin.idea.workspaceModel.KotlinFacetBridgeFactory
 import org.jetbrains.kotlin.idea.workspaceModel.KotlinFacetConfigurationBridge
 import org.jetbrains.kotlin.idea.workspaceModel.KotlinSettingsEntity
-import org.junit.Assume
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 
+@TestApplication
 class KotlinFacetDeserializationTest {
-    companion object {
-        @JvmField
-        @ClassRule
-        val appRule = ApplicationRule()
-    }
+    private val tempDir by tempPathFixture()
 
-    @JvmField
-    @Rule
-    val disposableRule = DisposableRule()
-
-    @JvmField
-    @Rule
-    val tempDirManager = TemporaryDirectory()
-
-    @Before
+    @BeforeEach
     fun setUp() {
-        Assume.assumeTrue("Execute only if kotlin facet bridge enabled", KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled)
+        assumeTrue(KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled, "Execute only if kotlin facet bridge enabled")
     }
 
     @Test
@@ -65,13 +49,13 @@ class KotlinFacetDeserializationTest {
         loadProjectAndCheckResults("simpleProject", false) { project ->
             val moduleManager = ModuleManager.getInstance(project)
             val facetManager = FacetManager.getInstance(moduleManager.modules[0])
-            assertSize(1, facetManager.allFacets)
+            assertEquals(1, facetManager.allFacets.size)
             val facetBridge = facetManager.allFacets[0]
             assertEquals("Kotlin", facetBridge.name)
 
             val entityStorage = WorkspaceModel.getInstance(project).currentSnapshot
             val kotlinSettingsEntities = entityStorage.entities(KotlinSettingsEntity::class.java).toList()
-            assertSize(1, kotlinSettingsEntities)
+            assertEquals(1, kotlinSettingsEntities.size)
 
             val kotlinSettingsEntity = kotlinSettingsEntities[0]
             with(kotlinSettingsEntity) {
@@ -105,13 +89,13 @@ class KotlinFacetDeserializationTest {
         loadProjectAndCheckResults("projectWithDetails", false) { project ->
             val moduleManager = ModuleManager.getInstance(project)
             val facetManager = FacetManager.getInstance(moduleManager.modules[0])
-            assertSize(1, facetManager.allFacets)
+            assertEquals(1, facetManager.allFacets.size)
             val facetBridge = facetManager.allFacets[0]
             assertEquals("Kotlin", facetBridge.name)
 
             val entityStorage = WorkspaceModel.getInstance(project).currentSnapshot
             val kotlinSettingsEntities = entityStorage.entities(KotlinSettingsEntity::class.java).toList()
-            assertSize(1, kotlinSettingsEntities)
+            assertEquals(1, kotlinSettingsEntities.size)
 
             checkComplexProjectConfiguration(kotlinSettingsEntities, facetBridge)
         }
@@ -122,13 +106,13 @@ class KotlinFacetDeserializationTest {
         loadProjectAndCheckResults("projectFromExternalSystem", true) { project ->
             val moduleManager = ModuleManager.getInstance(project)
             val facetManager = FacetManager.getInstance(moduleManager.modules[0])
-            assertSize(1, facetManager.allFacets)
+            assertEquals(1, facetManager.allFacets.size)
             val facetBridge = facetManager.allFacets[0]
             assertEquals("Kotlin", facetBridge.name)
 
             val entityStorage = WorkspaceModel.getInstance(project).currentSnapshot
             val kotlinSettingsEntities = entityStorage.entities(KotlinSettingsEntity::class.java).toList()
-            assertSize(1, kotlinSettingsEntities)
+            assertEquals(1, kotlinSettingsEntities.size)
 
             checkComplexProjectConfiguration(kotlinSettingsEntities, facetBridge)
         }
@@ -209,10 +193,18 @@ class KotlinFacetDeserializationTest {
         }
         doNotEnableExternalStorageByDefaultInTests {
             runBlocking {
-                createOrLoadProject(tempDirManager, ::copyProjectFiles, loadComponentState = true, useDefaultProjectSettings = false) {
+                createOrLoadProject(tempDir, ::copyProjectFiles, loadComponentState = true, useDefaultProjectSettings = false) {
                     checkProject(it)
                 }
             }
         }
     }
+}
+
+private fun assertEmpty(value: String?) {
+    assertTrue(value.isNullOrEmpty(), value)
+}
+
+private fun assertEmpty(value: Collection<*>) {
+    assertTrue(value.isEmpty(), value.toString())
 }

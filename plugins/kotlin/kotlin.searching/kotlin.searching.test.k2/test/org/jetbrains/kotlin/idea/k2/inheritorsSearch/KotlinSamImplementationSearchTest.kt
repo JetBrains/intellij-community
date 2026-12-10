@@ -1,24 +1,30 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.inheritorsSearch
 
-import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.QueryExecutor
 import org.jetbrains.kotlin.idea.searching.inheritors.KotlinFirDefinitionsSearcher
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicBoolean
 
-class KotlinSamImplementationSearchTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): KotlinWithJdkAndRuntimeLightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+@TestApplication
+class KotlinSamImplementationSearchTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
+    @Test
     fun testExplicitJavaSamConstructors() {
-        val predicate = myFixture.addClass("package sample; public interface Predicate889 { boolean test(String value); }")
-        myFixture.addFileToProject("usage.kt", """
+        val predicate = fixture.addClass("package sample; public interface Predicate889 { boolean test(String value); }")
+        fixture.addFileToProject("usage.kt", """
             import sample.Predicate889
 
             val predicate = Predicate889 { value -> value.isNotEmpty() }
@@ -27,7 +33,7 @@ class KotlinSamImplementationSearchTest : KotlinLightCodeInsightFixtureTestCase(
             fun accept(predicate: Predicate889) {}
             fun implicit() = accept { true }
         """.trimIndent())
-        myFixture.addFileToProject("factory.kt", """
+        fixture.addFileToProject("factory.kt", """
             package factory
 
             fun Predicate889(check: (String) -> Boolean): sample.Predicate889 = error("factory")
@@ -36,16 +42,21 @@ class KotlinSamImplementationSearchTest : KotlinLightCodeInsightFixtureTestCase(
 
         val method = runReadActionBlocking { predicate.methods.single() }
         for (target in listOf(predicate, method)) {
-            val implementations = ActionUtil.underModalProgress(project, "Find implementations") {
+            val implementations = runReadActionBlocking {
                 DefinitionsScopedSearch.search(target).findAll()
             }
             val calls = runReadActionBlocking { implementations.filterIsInstance<KtCallExpression>().map { it.text } }
-            assertSameElements(calls, "Predicate889 { value -> value.isNotEmpty() }", "Predicate889({ value -> value.isBlank() })")
+            assertEquals(
+                setOf("Predicate889 { value -> value.isNotEmpty() }", "Predicate889({ value -> value.isBlank() })"),
+                calls.toSet(),
+            )
+            assertEquals(2, calls.size, calls.toString())
         }
     }
 
+    @Test
     fun testNonSamInterfaceSkipsReferenceSearch() {
-        val target = myFixture.addClass("package sample; public interface NonSam { void first(); void second(); }")
+        val target = fixture.addClass("package sample; public interface NonSam { void first(); void second(); }")
         val searched = AtomicBoolean()
         ExtensionTestUtil.addExtensions(
             ReferencesSearch.EP_NAME,
@@ -53,13 +64,18 @@ class KotlinSamImplementationSearchTest : KotlinLightCodeInsightFixtureTestCase(
                 if (parameters.elementToSearch == target) searched.set(true)
                 true
             }),
-            testRootDisposable
+            fixture.testRootDisposable
         )
 
-        ActionUtil.underModalProgress(project, "Find implementations") {
+        runReadActionBlocking {
             KotlinFirDefinitionsSearcher().execute(DefinitionsScopedSearch.SearchParameters(target)) { true }
         }
 
-        assertFalse("The Kotlin search must skip references for a non-SAM interface", searched.get())
+        assertFalse(searched.get(), "The Kotlin search must skip references for a non-SAM interface")
+    }
+
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

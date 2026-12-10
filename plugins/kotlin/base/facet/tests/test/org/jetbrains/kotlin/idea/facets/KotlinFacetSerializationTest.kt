@@ -9,11 +9,10 @@ import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.TemporaryDirectory
-import junit.framework.TestCase
+import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -24,36 +23,38 @@ import org.jetbrains.kotlin.config.LanguageVersion
 import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.facet.KotlinFacetType
 import org.jetbrains.kotlin.idea.workspaceModel.KotlinFacetBridgeFactory
-import org.junit.Assume
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
+import kotlin.time.Duration.Companion.minutes
 
+@TestApplication
 class KotlinFacetSerializationTest {
-    companion object {
-        @JvmField
-        @ClassRule
-        val appRule = ApplicationRule()
-    }
+    /**
+     * Each test gets a new project, as the JUnit 4 `ProjectRule` gave it.
+     * Each test saves the module file, and [verifyImlDoesntExist] checks that the module file does not exist before the test.
+     */
+    private val project by projectFixture()
 
-    @JvmField
-    @Rule
-    val projectRule = ProjectRule()
+    private lateinit var module: Module
 
-    @JvmField
-    @Rule
-    val disposableRule = DisposableRule()
-
-    @JvmField
-    @Rule
-    val tempDirManager = TemporaryDirectory()
-
-    @Before
+    @BeforeEach
     fun verifyImlDoesntExist() {
-        Assume.assumeTrue("Execute only if kotlin facet bridge enabled", KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled)
-        TestCase.assertFalse(Files.exists(projectRule.module.moduleNioFile))
+        assumeTrue(KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled, "Execute only if kotlin facet bridge enabled")
+        timeoutRunBlocking(1.minutes) {
+            withContext(Dispatchers.EDT) {
+                LightProjectDescriptor().setUpProject(project, object : LightProjectDescriptor.SetupHandler {
+                    override fun moduleCreated(module: Module) {
+                        this@KotlinFacetSerializationTest.module = module
+                    }
+                })
+            }
+        }
+        assertFalse(Files.exists(module.moduleNioFile))
     }
 
     @Test
@@ -79,16 +80,13 @@ class KotlinFacetSerializationTest {
 
     @Test
     fun `test complex kotlin settings serialization new implementation`() = runBlocking {
-        Assume.assumeTrue("Execute only if kotlin facet bridge enabled", KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled)
+        assumeTrue(KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled, "Execute only if kotlin facet bridge enabled")
         executeWithKotlinFacetBridgeAsync(true) {
             checkComplexKotlinSettingsSerialization()
         }
     }
 
     private suspend fun checkComplexKotlinSettingsSerialization() {
-        val project = projectRule.project
-        val module = projectRule.module
-
         withContext(Dispatchers.EDT) {
             val mainFacet = FacetUtil.addFacet(module, KotlinFacetType.INSTANCE)
 
@@ -115,7 +113,7 @@ class KotlinFacetSerializationTest {
         project.stateStore.save()
 
         val content: String = Files.readString(module.moduleNioFile).replace("\r\n", "\n")
-        TestCase.assertEquals(
+        assertEquals(
             """
             <?xml version="1.0" encoding="UTF-8"?>
             <module type="EMPTY_MODULE" version="4">
@@ -182,17 +180,14 @@ class KotlinFacetSerializationTest {
     }
 
     private suspend fun checkSimpleKotlinSettingsSerialization() {
-        val project = projectRule.project
-        val module = projectRule.module
-
         withContext(Dispatchers.EDT) {
             FacetUtil.addFacet(module, KotlinFacetType.INSTANCE)
         }
         project.stateStore.save()
 
-        TestCase.assertTrue(Files.exists(module.moduleNioFile))
+        assertTrue(Files.exists(module.moduleNioFile))
         val content: String = Files.readString(module.moduleNioFile).replace("\r\n", "\n")
-        TestCase.assertEquals(
+        assertEquals(
             """
             <?xml version="1.0" encoding="UTF-8"?>
             <module type="EMPTY_MODULE" version="4">

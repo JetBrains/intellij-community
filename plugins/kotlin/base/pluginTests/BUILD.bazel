@@ -41,7 +41,8 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/testFramework",
         "//platform/core-api:core",
         "//platform/core-impl",

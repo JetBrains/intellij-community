@@ -76,7 +76,8 @@ jvm_library(
         "//plugins/kotlin/base/facet",
         "//plugins/kotlin/test-framework",
         "//plugins/kotlin/project-configuration",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

@@ -1,28 +1,40 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.inheritorsSearch
 
-import com.intellij.psi.PsiClass
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiMethod
 import com.intellij.psi.search.searches.DefinitionsScopedSearch
-import com.intellij.util.Query
-import org.jetbrains.kotlin.psi.KtCallableDeclaration
-import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 
-abstract class AbstractKotlinDefinitionsSearchTest : AbstractKotlinSearchersTest() {
-    override fun searchClass(ktClass: KtClass): Query<PsiElement> {
-        return DefinitionsScopedSearch.search(ktClass)
+abstract class AbstractKotlinDefinitionsSearchTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, defaultDescriptor = DESCRIPTOR)
+
+    private val tester
+        get() = KotlinSearchersTester(
+            fixture,
+            searchClass = { DefinitionsScopedSearch.search(it) },
+            searchCallable = { DefinitionsScopedSearch.search(it) },
+            searchJavaClass = { DefinitionsScopedSearch.search(it) },
+            searchJavaMethod = { DefinitionsScopedSearch.search(it) },
+        )
+
+    /**
+     * Runs [test] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it with one of the `doTest*` methods.
+     */
+    protected fun runTest(testDataFilePath: String, test: (String) -> Unit) {
+        KotlinTestUtils.runTest({ test(it) }, javaClass, testDataFilePath)
     }
 
-    override fun searchCallable(ktFunction: KtCallableDeclaration): Query<PsiElement> {
-        return DefinitionsScopedSearch.search(ktFunction)
-    }
+    protected fun doTestKotlinClass(testFilePath: String): Unit = tester.doTestKotlinClass(testFilePath)
 
-    override fun searchJavaClass(psiClass: PsiClass): Query<PsiElement> {
-        return DefinitionsScopedSearch.search(psiClass)
-    }
+    protected fun doTestCallable(testFilePath: String): Unit = tester.doTestCallable(testFilePath)
 
-    override fun searchJavaMethod(psiMethod: PsiMethod): Query<PsiElement> {
-        return DefinitionsScopedSearch.search(psiMethod)
+    protected fun doTestJavaClass(testFilePath: String): Unit = tester.doTestJavaClass(testFilePath)
+
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }

@@ -1,72 +1,61 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.inheritorsSearch
 
-import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.openapi.progress.ProgressManager
-import com.intellij.openapi.progress.Task
-import com.intellij.psi.ElementDescriptionUtil
-import com.intellij.psi.PsiElement
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.search.searches.DefinitionsScopedSearch
-import com.intellij.psi.util.parentOfType
-import com.intellij.usageView.UsageViewLongNameLocation
-import org.jetbrains.kotlin.idea.test.KotlinLightMultiplatformCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.configureMultiPlatformModuleStructure
+import org.jetbrains.kotlin.idea.test.kotlinLightMultiplatformCodeInsightFixture
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClassOrObject
-import java.nio.file.Paths
+import org.junit.jupiter.api.Assertions.assertNotNull
+import kotlin.time.Duration.Companion.minutes
 
-abstract class AbstractKotlinDefinitionsSearcherMultiplatformTest : KotlinLightMultiplatformCodeInsightFixtureTestCase() {
+abstract class AbstractKotlinDefinitionsSearcherMultiplatformTest {
+    private val fixture by kotlinLightMultiplatformCodeInsightFixture()
 
-    fun doTestKotlinClass(path: String) {
-        val virtualFile = myFixture.configureMultiPlatformModuleStructure(path).mainFile
-        require(virtualFile != null)
-
-        myFixture.configureFromExistingVirtualFile(virtualFile)
-        val element = myFixture.getFile().findElementAt(myFixture.editor.caretModel.offset)
-        assertNotNull("Can't find element at caret in file: $path", element)
-
-        val ktClass = myFixture.elementAtCaret.parentOfType<KtClassOrObject>(withSelf = true)
-            ?: error("No declaration found at caret")
-
-        val result = ProgressManager.getInstance().run(object : Task.WithResult<List<PsiElement>, RuntimeException>(myFixture.project, "", false) {
-            override fun compute(indicator: ProgressIndicator): List<PsiElement> {
-                return DefinitionsScopedSearch.search(ktClass).asIterable().toList()
-            }
-        })
-        val actual = render(result)
-        KotlinTestUtils.assertEqualsToSibling(Paths.get(path), ".result.kt", actual)
+    /**
+     * Runs [test] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it with [doTestKotlinClass] or [doTestCallable].
+     */
+    protected fun runTest(testDataFilePath: String, test: (String) -> Unit) {
+        KotlinTestUtils.runTest({ test(it) }, javaClass, testDataFilePath)
     }
 
+    protected fun doTestKotlinClass(path: String) {
+        configureMainFile(path)
 
-    fun doTestCallable(path: String) {
-        val virtualFile = myFixture.configureMultiPlatformModuleStructure(path).mainFile
-        require(virtualFile != null)
+        val ktClass = declarationAtCaret<KtClassOrObject>(fixture)
 
-        myFixture.configureFromExistingVirtualFile(virtualFile)
-        val element = myFixture.getFile().findElementAt(myFixture.editor.caretModel.offset)
-        assertNotNull("Can't find element at caret in file: $path", element)
+        checkSearchResults(path, DefinitionsScopedSearch.search(ktClass).asIterable().toList())
+    }
 
-        val ktFunction = myFixture.elementAtCaret.parentOfType<KtCallableDeclaration>(withSelf = true)
-            ?: error("No declaration found at caret")
+    protected fun doTestCallable(path: String) {
+        configureMainFile(path)
+
+        val ktFunction = declarationAtCaret<KtCallableDeclaration>(fixture)
 
         if (path.contains("withJava")) {
-            myFixture.configureByFile(path.replace("kt", "java"))
+            fixture.configureByFile(path.replace("kt", "java"))
         }
 
-        val result = ProgressManager.getInstance().run(object : Task.WithResult<List<PsiElement>, RuntimeException>(myFixture.project, "", false) {
-            override fun compute(indicator: ProgressIndicator): List<PsiElement> {
-                return DefinitionsScopedSearch.search(ktFunction).asIterable().toList()
-            }
-        })
-        val actual = render(result)
-        KotlinTestUtils.assertEqualsToSibling(Paths.get(path), ".result.kt", actual)
+        checkSearchResults(path, DefinitionsScopedSearch.search(ktFunction).asIterable().toList())
     }
 
-    protected fun render(elements: Collection<PsiElement>): String = buildList {
-        for (declaration in elements) {
-          val name = ElementDescriptionUtil.getElementDescription(declaration, UsageViewLongNameLocation.INSTANCE)
-          add(declaration::class.simpleName!! + ": " + name)
+    private fun configureMainFile(path: String) {
+        timeoutRunBlocking(1.minutes) {
+            withContext(Dispatchers.EDT) {
+                val virtualFile = fixture.configureMultiPlatformModuleStructure(path).mainFile
+                require(virtualFile != null)
+
+                fixture.configureFromExistingVirtualFile(virtualFile)
+            }
         }
-    }.sorted().joinToString(separator = "\n")
+        val element = runReadActionBlocking { fixture.file.findElementAt(fixture.editor.caretModel.offset) }
+        assertNotNull(element, "Can't find element at caret in file: $path")
+    }
 }

@@ -183,7 +183,6 @@ jvm_library(
         "//platform/consoleView/impl",
         "//platform/ide-core",
         "//platform/util:util-ui",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",

@@ -1,12 +1,14 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.coverage
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 import java.nio.file.Files
@@ -15,13 +17,22 @@ import java.util.Comparator
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 
-abstract class AbstractKotlinCoverageOutputFilesTest : KotlinLightCodeInsightFixtureTestCase() {
-    fun doTest(unused: String) {
-        val kotlinFile = myFixture.configureByFile(fileName()) as KtFile
+abstract class AbstractKotlinCoverageOutputFilesTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
+
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTest(path: String) {
+        val testFile = File(path)
+        val kotlinFile = myFixture.configureByFile(testFile.name) as KtFile
         val outDirPath = Files.createTempDirectory("coverageTestOut")
         val jarPath = Files.createTempFile("coverageTestOut", ".jar")
-
-        val testFile = dataFile()
 
         try {
             val classesFile = File(testFile.parent, testFile.nameWithoutExtension + ".classes.txt")
@@ -43,10 +54,14 @@ abstract class AbstractKotlinCoverageOutputFilesTest : KotlinLightCodeInsightFix
             Files.deleteIfExists(jarPath)
         }
     }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
 }
 
 private fun assertGeneratedClassNames(outputRoot: VirtualFile, kotlinFile: KtFile, expectedFile: File) {
-    val actualClasses = KotlinCoverageExtension.collectGeneratedClassQualifiedNames(outputRoot, kotlinFile)
+    val actualClasses = runReadActionBlocking { KotlinCoverageExtension.collectGeneratedClassQualifiedNames(outputRoot, kotlinFile) }
     KotlinTestUtils.assertEqualsToFile(expectedFile, actualClasses.sortedBy { it.replace('$', '.') }.joinToString("\n"))
 }
 

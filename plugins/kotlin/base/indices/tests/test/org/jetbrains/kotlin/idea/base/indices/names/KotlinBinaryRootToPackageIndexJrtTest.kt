@@ -1,6 +1,9 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.indices.names
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
@@ -8,15 +11,21 @@ import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.impl.jrt.JrtFileSystemImpl
 import com.intellij.openapi.vfs.jrt.JrtFileSystem
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.testFramework.common.runAll
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.util.indexing.FileBasedIndex
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
-import java.io.File
+import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -30,38 +39,50 @@ import java.nio.file.Path
  * The source for the `customRuntime` module can be found in `binary-root-to-package-index-test-data-origin-project.zip`, together with a
  * guide on how to create the JRT image using `jlink`.
  */
-@RunWith(JUnit4::class)
-class KotlinBinaryRootToPackageIndexJrtTest : AbstractMultiModuleTest() {
-    private val testDataPath = KotlinRoot.DIR.resolve("base/indices/tests/testData/kotlinBinaryRootToPackageIndex/jrt").toPath()
+@TestApplication
+class KotlinBinaryRootToPackageIndexJrtTest {
+    companion object {
+        private val testDataPath = KotlinRoot.DIR.resolve("base/indices/tests/testData/kotlinBinaryRootToPackageIndex/jrt").toPath()
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
+
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, testDataPath.toFile().invariantSeparatorsPath)
+
+    @TempDir
+    lateinit var tempDir: Path
 
     lateinit var jrtPath: Path
     lateinit var jrtRoot: VirtualFile
 
-    override fun getTestDataDirectory(): File = testDataPath.toFile()
-
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUp() {
         setupJrtFileSystem()
     }
 
-    override fun tearDown() {
-        runAll(
-            { releaseJrtFileSystem() },
-            { super.tearDown() },
-        )
+    @AfterEach
+    fun tearDown() {
+        if (::jrtRoot.isInitialized) {
+            releaseJrtFileSystem()
+        }
     }
 
     @Test
-    fun testCustomRuntime() {
-        val module = createMainModule()
-        module.addLibrary(jrtRoot, "JRT-based library")
+    fun testCustomRuntime(): Unit = timeoutRunBlocking {
+        val module = fixture.module
+        withContext(Dispatchers.EDT) {
+            ConfigLibraryUtil.addLibrary(module, "JRT-based library") {
+                addRoot(jrtRoot, OrderRootType.CLASSES)
+            }
+        }
 
         // The custom Java module in the JRT image is called `customRuntime`.
-        val values = FileBasedIndex.getInstance().getValues(
-            KotlinBinaryRootToPackageIndex.NAME,
-            "customRuntime",
-            GlobalSearchScope.allScope(project),
-        ).toSet()
+        val values = readAction {
+            FileBasedIndex.getInstance().getValues(
+                KotlinBinaryRootToPackageIndex.NAME,
+                "customRuntime",
+                GlobalSearchScope.allScope(fixture.project),
+            ).toSet()
+        }
 
         assertEquals(
             setOf("foo.kotlinClass", "foo.kotlinCallable"),
@@ -70,7 +91,7 @@ class KotlinBinaryRootToPackageIndexJrtTest : AbstractMultiModuleTest() {
     }
 
     private fun setupJrtFileSystem() {
-        jrtPath = Path.of(FileUtil.getTempDirectory()).createDirectory("jrt")
+        jrtPath = tempDir.createDirectory("jrt")
 
         Files.createDirectories(jrtPath)
         Files.writeString(jrtPath.resolve("release"), "JAVA_VERSION=9\n")

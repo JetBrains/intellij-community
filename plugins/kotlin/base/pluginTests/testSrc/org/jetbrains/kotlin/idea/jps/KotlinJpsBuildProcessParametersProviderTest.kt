@@ -1,14 +1,33 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.jps
 
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.project.Project
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinJpsPluginSettingsTestUtil
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.fail
+import org.junit.jupiter.api.Test
 
-class KotlinJpsBuildProcessParametersProviderTest : BasePlatformTestCase() {
+@TestApplication
+class KotlinJpsBuildProcessParametersProviderTest {
+    companion object {
+        private val projectFixture = projectFixture()
+    }
+
+    private val project: Project get() = projectFixture.get()
+
+    @TestDisposable
+    lateinit var testRootDisposable: Disposable
+
+    @Test
     fun `test an unsupported Kotlin version fails the classpath with the rejection message`() {
         assertProviderFailsWithRejectionMessage { classPath }
     }
 
+    @Test
     fun `test an unsupported Kotlin version fails the path parameters with the rejection message`() {
         assertProviderFailsWithRejectionMessage { pathParameters }
     }

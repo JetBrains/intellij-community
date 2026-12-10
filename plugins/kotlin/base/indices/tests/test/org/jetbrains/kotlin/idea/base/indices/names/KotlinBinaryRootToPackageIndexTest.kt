@@ -1,11 +1,23 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.indices.names
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.indexing.FileBasedIndex
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
+import org.jetbrains.kotlin.idea.test.addModuleLibrary
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.name
@@ -20,9 +32,16 @@ import kotlin.io.path.name
  * be put under the same key in the index. (The current index includes file extensions, so this won't happen, but the test shouldn't rely
  * on this behavior.)
  */
-class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
+@TestApplication
+class KotlinBinaryRootToPackageIndexTest {
+    companion object {
+        private val testDataDirectory: File = KotlinRoot.DIR.resolve("base/indices/tests/testData/kotlinBinaryRootToPackageIndex")
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
 
-    override fun getTestDataDirectory(): File = KotlinRoot.DIR.resolve("base/indices/tests/testData/kotlinBinaryRootToPackageIndex")
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, testDataDirectory.invariantSeparatorsPath)
+
+    private val project get() = fixture.project
 
     private val fooBarJarPath = Path.of("jars", "fooBar.jar")
     private val fooBarKlibPath = Path.of("klibs", "fooBar.klib")
@@ -60,147 +79,168 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
     private val allKlibPaths = listOf(fooBarKlibPath, monthsKlibPath, months2KlibPath)
     private val allUnpackedKlibPaths = listOf(fooBarUnpackedKlibPath, monthsUnpackedKlibPath, months2UnpackedKlibPath)
 
-    fun testFooBarJar() {
+    @Test
+    fun testFooBarJar(): Unit = timeoutRunBlocking {
         checkPackageNamesInJar(
             listOf(fooBarJarPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testFooBarJarWithUnrelatedJars() {
+    @Test
+    fun testFooBarJarWithUnrelatedJars(): Unit = timeoutRunBlocking {
         checkPackageNamesInJarWithUnrelatedLibraries(
             listOf(fooBarJarPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testFooBarKlib() {
+    @Test
+    fun testFooBarKlib(): Unit = timeoutRunBlocking {
         checkPackageNamesInKlib(
             listOf(fooBarKlibPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testFooBarKlibWithUnrelatedKlibs() {
+    @Test
+    fun testFooBarKlibWithUnrelatedKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInKlibWithUnrelatedLibraries(
             listOf(fooBarKlibPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testFooBarUnpackedKlib() {
+    @Test
+    fun testFooBarUnpackedKlib(): Unit = timeoutRunBlocking {
         checkPackageNamesInUnpackedKlib(
             listOf(fooBarUnpackedKlibPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testFooBarUnpackedKlibWithUnrelatedUnpackedKlibs() {
+    @Test
+    fun testFooBarUnpackedKlibWithUnrelatedUnpackedKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInUnpackedKlibWithUnrelatedLibraries(
             listOf(fooBarUnpackedKlibPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testMonthsJar() {
+    @Test
+    fun testMonthsJar(): Unit = timeoutRunBlocking {
         checkPackageNamesInJar(
             listOf(monthsJarPath),
             monthsExpectedPackages,
         )
     }
 
-    fun testMonthsJarWithUnrelatedJars() {
+    @Test
+    fun testMonthsJarWithUnrelatedJars(): Unit = timeoutRunBlocking {
         checkPackageNamesInJarWithUnrelatedLibraries(
             listOf(monthsJarPath),
             monthsExpectedPackages,
         )
     }
 
-    fun testMonthsKlib() {
+    @Test
+    fun testMonthsKlib(): Unit = timeoutRunBlocking {
         checkPackageNamesInKlib(
             listOf(monthsKlibPath),
             monthsExpectedPackages,
         )
     }
 
-    fun testMonthsKlibWithUnrelatedKlibs() {
+    @Test
+    fun testMonthsKlibWithUnrelatedKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInKlibWithUnrelatedLibraries(
             listOf(monthsKlibPath),
             monthsExpectedPackages,
         )
     }
 
-    fun testMonthsUnpackedKlib() {
+    @Test
+    fun testMonthsUnpackedKlib(): Unit = timeoutRunBlocking {
         checkPackageNamesInUnpackedKlib(
             listOf(monthsUnpackedKlibPath),
             monthsExpectedPackages,
         )
     }
 
-    fun testMonthsUnpackedKlibWithUnrelatedUnpackedKlibs() {
+    @Test
+    fun testMonthsUnpackedKlibWithUnrelatedUnpackedKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInUnpackedKlibWithUnrelatedLibraries(
             listOf(monthsUnpackedKlibPath),
             monthsExpectedPackages,
         )
     }
 
-    fun testMonths2Jar() {
+    @Test
+    fun testMonths2Jar(): Unit = timeoutRunBlocking {
         checkPackageNamesInJar(
             listOf(months2JarPath),
             months2ExpectedPackages,
         )
     }
 
-    fun testMonths2JarWithUnrelatedJars() {
+    @Test
+    fun testMonths2JarWithUnrelatedJars(): Unit = timeoutRunBlocking {
         checkPackageNamesInJarWithUnrelatedLibraries(
             listOf(months2JarPath),
             months2ExpectedPackages,
         )
     }
 
-    fun testMonths2Klib() {
+    @Test
+    fun testMonths2Klib(): Unit = timeoutRunBlocking {
         checkPackageNamesInKlib(
             listOf(months2KlibPath),
             months2ExpectedPackages,
         )
     }
 
-    fun testMonths2KlibWithUnrelatedKlibs() {
+    @Test
+    fun testMonths2KlibWithUnrelatedKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInKlibWithUnrelatedLibraries(
             listOf(months2KlibPath),
             months2ExpectedPackages,
         )
     }
 
-    fun testMonths2UnpackedKlib() {
+    @Test
+    fun testMonths2UnpackedKlib(): Unit = timeoutRunBlocking {
         checkPackageNamesInUnpackedKlib(
             listOf(months2UnpackedKlibPath),
             months2ExpectedPackages,
         )
     }
 
-    fun testMonths2UnpackedKlibWithUnrelatedUnpackedKlibs() {
+    @Test
+    fun testMonths2UnpackedKlibWithUnrelatedUnpackedKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInUnpackedKlibWithUnrelatedLibraries(
             listOf(months2UnpackedKlibPath),
             months2ExpectedPackages,
         )
     }
 
-    fun testOnlyJavaJar() {
+    @Test
+    fun testOnlyJavaJar(): Unit = timeoutRunBlocking {
         checkPackageNamesInJar(
             listOf(onlyJavaJarPath),
             onlyJavaExpectedPackages,
         )
     }
 
-    fun testOnlyJavaJarWithUnrelatedJars() {
+    @Test
+    fun testOnlyJavaJarWithUnrelatedJars(): Unit = timeoutRunBlocking {
         checkPackageNamesInJarWithUnrelatedLibraries(
             listOf(onlyJavaJarPath),
             onlyJavaExpectedPackages,
         )
     }
 
-    fun testAllJars() {
+    @Test
+    fun testAllJars(): Unit = timeoutRunBlocking {
         checkPackageNamesInJar(
             allJarPaths,
             buildSet {
@@ -212,7 +252,8 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun testAllKlibs() {
+    @Test
+    fun testAllKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInKlib(
             allKlibPaths,
             buildSet {
@@ -223,7 +264,8 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun testAllUnpackedKlibs() {
+    @Test
+    fun testAllUnpackedKlibs(): Unit = timeoutRunBlocking {
         checkPackageNamesInUnpackedKlib(
             allUnpackedKlibPaths,
             buildSet {
@@ -237,8 +279,9 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
     /**
      * If JARs share the same file name, their package names will be indexed under the same key.
      */
-    fun testDuplicateJarNames() {
-        val module = createMainModule()
+    @Test
+    fun testDuplicateJarNames(): Unit = timeoutRunBlocking {
+        val module = fixture.module
 
         module.addLibraryFromPath(Path.of("duplicateJarNames", "months", "months.jar"))
         module.addLibraryFromPath(Path.of("duplicateJarNames", "months2", "months.jar"))
@@ -259,28 +302,28 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
         assertEquals(expectedValues, values)
     }
 
-    private fun checkPackageNamesInJar(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
+    private suspend fun checkPackageNamesInJar(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
         checkPackageNamesInLibrary(targetLibraryPaths, emptyList(), expectedValues)
     }
 
-    private fun checkPackageNamesInJarWithUnrelatedLibraries(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
+    private suspend fun checkPackageNamesInJarWithUnrelatedLibraries(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
         checkPackageNamesInLibrary(targetLibraryPaths, allJarPaths - targetLibraryPaths, expectedValues)
     }
 
-    private fun checkPackageNamesInKlib(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
+    private suspend fun checkPackageNamesInKlib(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
         // Metadata in KLIBs contains parent packages, even if they don't contain any Kotlin code, so we have to allow false positives.
         checkPackageNamesInLibrary(targetLibraryPaths, emptyList(), expectedValues, allowFalsePositives = true)
     }
 
-    private fun checkPackageNamesInKlibWithUnrelatedLibraries(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
+    private suspend fun checkPackageNamesInKlibWithUnrelatedLibraries(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
         checkPackageNamesInLibrary(targetLibraryPaths, allKlibPaths - targetLibraryPaths, expectedValues, allowFalsePositives = true)
     }
 
-    private fun checkPackageNamesInUnpackedKlib(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
+    private suspend fun checkPackageNamesInUnpackedKlib(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
         checkPackageNamesInLibrary(targetLibraryPaths, emptyList(), expectedValues, allowFalsePositives = true)
     }
 
-    private fun checkPackageNamesInUnpackedKlibWithUnrelatedLibraries(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
+    private suspend fun checkPackageNamesInUnpackedKlibWithUnrelatedLibraries(targetLibraryPaths: List<Path>, expectedValues: Set<String>) {
         checkPackageNamesInLibrary(
             targetLibraryPaths,
             allUnpackedKlibPaths - targetLibraryPaths,
@@ -289,13 +332,13 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
         )
     }
 
-    private fun checkPackageNamesInLibrary(
+    private suspend fun checkPackageNamesInLibrary(
         targetLibraryPaths: List<Path>,
         unrelatedLibraryPaths: List<Path>,
         expectedValues: Set<String>,
         allowFalsePositives: Boolean = false,
     ) {
-        val module = createMainModule()
+        val module = fixture.module
 
         val targetLibraryFiles = targetLibraryPaths.map { resolveLibraryFile(it) }
         val unrelatedLibraryFiles = unrelatedLibraryPaths.map { resolveLibraryFile(it) }
@@ -305,10 +348,10 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
 
         // Ensure that the index supports all target libraries.
         targetLibraryFiles.forEach { file ->
-            val virtualFile = getVirtualFile(file)
+            val virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file)!!
             assertTrue(
-                "The target library file '${file.name}' must be a supported library file.",
                 virtualFile.isSupportedByBinaryRootToPackageIndex,
+                "The target library file '${file.name}' must be a supported library file.",
             )
         }
 
@@ -319,27 +362,30 @@ class KotlinBinaryRootToPackageIndexTest : AbstractMultiModuleTest() {
         }
 
         if (allowFalsePositives) {
-            assertContainsElements(values, expectedValues)
+            assertTrue(values.containsAll(expectedValues), "$values")
         } else {
             assertEquals(expectedValues, values)
         }
     }
 
     private fun resolveLibraryFile(libraryPath: Path): File {
-        val libraryFile = getTestDataDirectory().resolve(libraryPath.toString())
+        val libraryFile = testDataDirectory.resolve(libraryPath.toString())
 
         require(libraryFile.exists()) { "The library file '${libraryPath.name}' does not exist." }
         return libraryFile
     }
 
-    private fun Module.addLibraryWithFileName(libraryFile: File) {
-        addLibrary(libraryFile, libraryFile.nameWithoutExtension)
+    private suspend fun Module.addLibraryWithFileName(libraryFile: File) {
+        withContext(Dispatchers.EDT) {
+            addModuleLibrary(libraryFile, libraryFile.nameWithoutExtension)
+        }
     }
 
-    private fun Module.addLibraryFromPath(path: Path) {
+    private suspend fun Module.addLibraryFromPath(path: Path) {
         addLibraryWithFileName(resolveLibraryFile(path))
     }
 
-    private fun accessIndex(rootName: String): Set<String> =
+    private suspend fun accessIndex(rootName: String): Set<String> = readAction {
         FileBasedIndex.getInstance().getValues(KotlinBinaryRootToPackageIndex.NAME, rootName, GlobalSearchScope.allScope(project)).toSet()
+    }
 }

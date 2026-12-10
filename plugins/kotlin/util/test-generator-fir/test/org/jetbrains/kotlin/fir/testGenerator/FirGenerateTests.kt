@@ -674,7 +674,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("coverage/tests") {
-        testClass<AbstractKotlinCoverageOutputFilesTest> {
+        testClass<AbstractKotlinCoverageOutputFilesTest>(junit5 = Junit5Suite()) {
             model("outputFiles")
         }
     }
@@ -845,8 +845,8 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("copyright/fir-tests", testDataPath = "../../copyright/tests/testData", category = CODE_INSIGHT) {
-        testClass<AbstractFirUpdateKotlinCopyrightTest> {
-            model("update", pattern = KT_OR_KTS, testMethodName = "doTest")
+        testClass<AbstractFirUpdateKotlinCopyrightTest>(junit5 = Junit5Suite()) {
+            model("update", pattern = KT_OR_KTS)
         }
     }
 

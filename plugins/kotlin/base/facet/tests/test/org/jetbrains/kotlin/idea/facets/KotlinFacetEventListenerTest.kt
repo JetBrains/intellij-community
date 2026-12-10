@@ -6,6 +6,7 @@ import com.intellij.facet.Facet
 import com.intellij.facet.FacetManager
 import com.intellij.facet.FacetManagerListener
 import com.intellij.facet.impl.FacetUtil
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.util.registry.Registry
@@ -14,16 +15,14 @@ import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.platform.workspace.storage.EntitySource
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.createOrLoadProject
-import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.workspaceModel.ide.impl.jps.serialization.BaseIdeSerializationContext
 import com.intellij.workspaceModel.ide.legacyBridge.WorkspaceFacetContributor
-import junit.framework.TestCase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.config.KotlinFacetSettings
 import org.jetbrains.kotlin.config.KotlinModuleKind
 import org.jetbrains.kotlin.idea.facet.KotlinFacet
@@ -34,34 +33,24 @@ import org.jetbrains.kotlin.idea.workspaceModel.KotlinModuleSettingsSerializer
 import org.jetbrains.kotlin.idea.workspaceModel.KotlinSettingsEntity
 import org.jetbrains.kotlin.idea.workspaceModel.kotlinSettings
 import org.jetbrains.kotlin.idea.workspaceModel.modifyKotlinSettingsEntity
-import org.junit.Assume
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class KotlinFacetEventListenerTest {
-    companion object {
-        @JvmField
-        @ClassRule
-        val appRule = ApplicationRule()
-    }
+    private val tempDir by tempPathFixture()
 
-    @JvmField
-    @Rule
-    val disposableRule = DisposableRule()
-
-    @JvmField
-    @Rule
-    val tempDirManager = TemporaryDirectory()
-
-    @Before
+    @BeforeEach
     fun setUp() {
-        Assume.assumeTrue("Execute only if kotlin facet bridge enabled", KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled)
-        TestCase.assertTrue("KotlinFacetContributor is not registered",
-                            !WorkspaceFacetContributor.EP_NAME.extensions.none { (it as Any) is KotlinFacetContributor })
-        TestCase.assertTrue("KotlinModuleSettingsSerializer is not registered",
-                            !BaseIdeSerializationContext.CUSTOM_FACET_RELATED_ENTITY_SERIALIZER_EP.extensions.none { (it as Any) is KotlinModuleSettingsSerializer })
+        assumeTrue(KotlinFacetBridgeFactory.kotlinFacetBridgeEnabled, "Execute only if kotlin facet bridge enabled")
+        assertTrue(!WorkspaceFacetContributor.EP_NAME.extensions.none { (it as Any) is KotlinFacetContributor },
+                   "KotlinFacetContributor is not registered")
+        assertTrue(!BaseIdeSerializationContext.CUSTOM_FACET_RELATED_ENTITY_SERIALIZER_EP.extensions.none { (it as Any) is KotlinModuleSettingsSerializer },
+                   "KotlinModuleSettingsSerializer is not registered")
     }
 
     @Test
@@ -72,7 +61,7 @@ class KotlinFacetEventListenerTest {
         val eventFromNewImplementation = executeWithKotlinFacetBridge(true) {
             return@executeWithKotlinFacetBridge basicScenarioWithFacetEvents("workspaceModel")
         }
-        TestCase.assertEquals(eventFromOldImplementation, eventFromNewImplementation)
+        assertEquals(eventFromOldImplementation, eventFromNewImplementation)
     }
 
     @Test
@@ -80,7 +69,7 @@ class KotlinFacetEventListenerTest {
         val eventFromNewImplementation = executeWithKotlinFacetBridge(true) {
             return@executeWithKotlinFacetBridge facetUpdateUseProjectSettingsViaEntities()
         }
-        TestCase.assertEquals(
+        assertEquals(
             """
         before added[Kotlin]
         added[Kotlin]
@@ -97,7 +86,7 @@ class KotlinFacetEventListenerTest {
         val eventFromNewImplementation = executeWithKotlinFacetBridge(true) {
             return@executeWithKotlinFacetBridge facetRenameViaEntities()
         }
-        TestCase.assertEquals(
+        assertEquals(
             """
         before added[Kotlin]
         added[Kotlin]
@@ -112,8 +101,8 @@ class KotlinFacetEventListenerTest {
 
     private fun facetRenameViaEntities(): String = runBlocking {
         val listener = MyFacetManagerListener()
-        createOrLoadProject(tempDirManager, useDefaultProjectSettings = false) { project ->
-            runInEdtAndWait {
+        createOrLoadProject(tempDir, useDefaultProjectSettings = false) { project ->
+            withContext(Dispatchers.EDT) {
                 runWriteActionAndWait {
                     project.messageBus.connect().subscribe(FacetManager.FACETS_TOPIC, listener)
                     val moduleManager = ModuleManager.getInstance(project)
@@ -132,9 +121,9 @@ class KotlinFacetEventListenerTest {
 
                     val module = moduleManager.modules[0]
                     val facetManager = FacetManager.getInstance(module)
-                    UsefulTestCase.assertSize(1, facetManager.allFacets)
+                    assertEquals(1, facetManager.allFacets.size)
                     val kotlinFacet = facetManager.allFacets[0] as KotlinFacet
-                    TestCase.assertEquals("Kotlin", kotlinFacet.name)
+                    assertEquals("Kotlin", kotlinFacet.name)
 
                     workspaceModel.updateProjectModel("rename") {
                         val kotlinSettingsEntity = it.entities(KotlinSettingsEntity::class.java).first()
@@ -142,18 +131,18 @@ class KotlinFacetEventListenerTest {
                             name = "New Name"
                         }
                     }
-                    UsefulTestCase.assertSize(1, facetManager.allFacets)
+                    assertEquals(1, facetManager.allFacets.size)
                     val sameKotlinFacet = facetManager.allFacets[0] as KotlinFacet
-                    TestCase.assertSame(kotlinFacet, sameKotlinFacet)
-                    TestCase.assertEquals("New Name", sameKotlinFacet.name)
+                    assertSame(kotlinFacet, sameKotlinFacet)
+                    assertEquals("New Name", sameKotlinFacet.name)
 
                     workspaceModel.updateProjectModel("remove") {
                         val kotlinSettingsEntity = it.entities(KotlinSettingsEntity::class.java).first()
                         it.removeEntity(kotlinSettingsEntity)
                     }
-                    UsefulTestCase.assertSize(0, facetManager.allFacets)
-                    TestCase.assertTrue(kotlinFacet.isDisposed)
-                    TestCase.assertTrue(sameKotlinFacet.isDisposed)
+                    assertEquals(0, facetManager.allFacets.size)
+                    assertTrue(kotlinFacet.isDisposed)
+                    assertTrue(sameKotlinFacet.isDisposed)
                 }
             }
         }
@@ -162,8 +151,8 @@ class KotlinFacetEventListenerTest {
 
     private fun facetUpdateUseProjectSettingsViaEntities(): String = runBlocking {
         val listener = MyFacetManagerListener()
-        createOrLoadProject(tempDirManager, useDefaultProjectSettings = false) { project ->
-            runInEdtAndWait {
+        createOrLoadProject(tempDir, useDefaultProjectSettings = false) { project ->
+            withContext(Dispatchers.EDT) {
                 runWriteActionAndWait {
                     project.messageBus.connect().subscribe(FacetManager.FACETS_TOPIC, listener)
                     val moduleManager = ModuleManager.getInstance(project)
@@ -182,9 +171,9 @@ class KotlinFacetEventListenerTest {
 
                     val module = moduleManager.modules[0]
                     val facetManager = FacetManager.getInstance(module)
-                    UsefulTestCase.assertSize(1, facetManager.allFacets)
+                    assertEquals(1, facetManager.allFacets.size)
                     val kotlinFacet = facetManager.allFacets[0] as KotlinFacet
-                    TestCase.assertEquals("Kotlin", kotlinFacet.name)
+                    assertEquals("Kotlin", kotlinFacet.name)
 
                     workspaceModel.updateProjectModel("Don't use project settings") {
                         val kotlinSettingsEntity = it.entities(KotlinSettingsEntity::class.java).first()
@@ -192,21 +181,21 @@ class KotlinFacetEventListenerTest {
                             useProjectSettings = false
                         }
                     }
-                    UsefulTestCase.assertSize(1, facetManager.allFacets)
+                    assertEquals(1, facetManager.allFacets.size)
                     var sameKotlinFacet = facetManager.allFacets[0] as KotlinFacet
-                    TestCase.assertSame(kotlinFacet, sameKotlinFacet)
+                    assertSame(kotlinFacet, sameKotlinFacet)
 
-                    UsefulTestCase.assertSize(1, facetManager.allFacets)
+                    assertEquals(1, facetManager.allFacets.size)
                     sameKotlinFacet = facetManager.allFacets[0] as KotlinFacet
-                    TestCase.assertSame(kotlinFacet, sameKotlinFacet)
+                    assertSame(kotlinFacet, sameKotlinFacet)
 
                     workspaceModel.updateProjectModel("remove") {
                         val kotlinSettingsEntity = it.entities(KotlinSettingsEntity::class.java).first()
                         it.removeEntity(kotlinSettingsEntity)
                     }
-                    UsefulTestCase.assertSize(0, facetManager.allFacets)
-                    TestCase.assertTrue(kotlinFacet.isDisposed)
-                    TestCase.assertTrue(sameKotlinFacet.isDisposed)
+                    assertEquals(0, facetManager.allFacets.size)
+                    assertTrue(kotlinFacet.isDisposed)
+                    assertTrue(sameKotlinFacet.isDisposed)
                 }
             }
         }
@@ -226,8 +215,8 @@ class KotlinFacetEventListenerTest {
 
     private fun basicScenarioWithFacetEvents(implementation: String): String = runBlocking {
         val listener = MyFacetManagerListener()
-        createOrLoadProject(tempDirManager, useDefaultProjectSettings = false) { project ->
-            runInEdtAndWait {
+        createOrLoadProject(tempDir, useDefaultProjectSettings = false) { project ->
+            withContext(Dispatchers.EDT) {
                 runWriteActionAndWait {
                     project.messageBus.connect().subscribe(FacetManager.FACETS_TOPIC, listener)
                     val moduleManager = ModuleManager.getInstance(project)
@@ -240,7 +229,7 @@ class KotlinFacetEventListenerTest {
                     val module = moduleManager.modules[0]
                     val facetManager = FacetManager.getInstance(module)
                     val facets = facetManager.allFacets
-                    TestCase.assertTrue("facets must not be empty", facets.isNotEmpty())
+                    assertTrue(facets.isNotEmpty(), "facets must not be empty")
                     val kotlinFacet = facets[0] as KotlinFacet
 
                     var modifiableModel = facetManager.createModifiableModel()

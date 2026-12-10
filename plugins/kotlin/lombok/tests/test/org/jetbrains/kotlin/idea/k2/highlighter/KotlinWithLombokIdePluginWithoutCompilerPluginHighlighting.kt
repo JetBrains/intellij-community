@@ -2,26 +2,46 @@
 package org.jetbrains.kotlin.idea.k2.highlighter
 
 import com.intellij.idea.IJIgnore
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import de.plushnikov.intellij.plugin.LombokTestUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-internal class KotlinWithLombokIdePluginWithoutCompilerPluginHighlighting : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+internal class KotlinWithLombokIdePluginWithoutCompilerPluginHighlighting {
+    // Each test adds modules with fixed names, so each test gets a new project, as in JUnit 3.
+    private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath().replace('\\', '/'))
+
+    private val project get() = myFixture.project
+
+    @TestDisposable
+    lateinit var testRootDisposable: Disposable
 
     private val sdk: Sdk
         get() = LombokTestUtil.LOMBOK_JAVA_1_8_DESCRIPTOR.sdk ?: error("Lombok SDK is not found")
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUp() {
         LombokTestUtil.LOMBOK_JAVA_1_8_DESCRIPTOR.registerSdk(testRootDisposable)
     }
 
-    fun `test lombok builder methods`() {
+    @Test
+    fun `test lombok builder methods`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val javaWithLombokModule = PsiTestUtil.addModule(
             project,
             JavaModuleType.getModuleType(),
@@ -98,12 +118,15 @@ internal class KotlinWithLombokIdePluginWithoutCompilerPluginHighlighting : Java
         ConfigLibraryUtil.configureKotlinRuntimeAndSdk(kotlinModule, sdk)
         ModuleRootModificationUtil.addDependency(kotlinModule, javaWithLombokModule)
 
-        myFixture.openFileInEditor(kotlinMainFile.virtualFile)
+        withContext(Dispatchers.EDT) {
+            myFixture.openFileInEditor(kotlinMainFile.virtualFile)
+        }
         myFixture.checkHighlighting()
     }
 
+    @Test
     @IJIgnore(issue = "AT-3959")
-    fun `test lombok generic container with builder`() {
+    fun `test lombok generic container with builder`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val javaWithLombokModule = PsiTestUtil.addModule(
             project,
             JavaModuleType.getModuleType(),
@@ -173,7 +196,9 @@ internal class KotlinWithLombokIdePluginWithoutCompilerPluginHighlighting : Java
         ConfigLibraryUtil.configureKotlinRuntimeAndSdk(kotlinModule, sdk)
         ModuleRootModificationUtil.addDependency(kotlinModule, javaWithLombokModule)
 
-        myFixture.openFileInEditor(kotlinMainFile.virtualFile)
+        withContext(Dispatchers.EDT) {
+            myFixture.openFileInEditor(kotlinMainFile.virtualFile)
+        }
         myFixture.checkHighlighting()
     }
 }

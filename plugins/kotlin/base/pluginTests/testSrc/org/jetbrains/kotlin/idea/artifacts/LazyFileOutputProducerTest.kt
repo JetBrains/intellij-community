@@ -1,62 +1,66 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.artifacts
 
 import com.intellij.util.io.DigestUtil
-import junit.framework.TestCase
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.AbstractLazyFileOutputProducer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.security.MessageDigest
-import kotlin.io.path.createTempDirectory
 
 private const val TEST_ID = "test-id"
 
-class LazyFileOutputProducerTest : TestCase() {
-    private lateinit var tempDir: File
+class LazyFileOutputProducerTest {
+    @TempDir
+    lateinit var tempDir: File
     private val producer by lazy { TestFileOutputProducer(tempDir.resolve("output")) }
 
-    override fun setUp() {
-        super.setUp()
-        tempDir = createTempDirectory().toFile()
+    @BeforeEach
+    fun setUp() {
         AbstractLazyFileOutputProducer.invalidateCaches()
     }
 
-    override fun tearDown() {
-        try {
-            tempDir.deleteRecursively()
-            AbstractLazyFileOutputProducer.invalidateCaches()
-        } finally {
-            super.tearDown()
-        }
+    @AfterEach
+    fun tearDown() {
+        AbstractLazyFileOutputProducer.invalidateCaches()
     }
 
+    @Test
     fun `test simple upToDate`() {
-        assertFalse("Not yet expected to be up-to-date", producer.isUpToDate("foo"))
+        assertFalse(producer.isUpToDate("foo"), "Not yet expected to be up-to-date")
         val output = producer.lazyTestOutput("foo")
         checkOutput(output)
-        assertTrue("Expected to be up-to-date", producer.isUpToDate("foo"))
+        assertTrue(producer.isUpToDate("foo"), "Expected to be up-to-date")
     }
 
+    @Test
     fun `test recalculate when input changes`() {
-        assertFalse("Not yet expected to be up-to-date", producer.isUpToDate("foo"))
+        assertFalse(producer.isUpToDate("foo"), "Not yet expected to be up-to-date")
         val output = producer.lazyTestOutput("foo")
         checkOutput(output)
-        assertTrue("Expected to be up-to-date", producer.isUpToDate("foo"))
+        assertTrue(producer.isUpToDate("foo"), "Expected to be up-to-date")
         // Not up-to-date with changed input
-        assertFalse("Input changed so not expected to be up-to-date", producer.isUpToDate("bar"))
+        assertFalse(producer.isUpToDate("bar"), "Input changed so not expected to be up-to-date")
     }
 
+    @Test
     fun `test recalculate when output changes`() {
-        assertFalse("Not yet expected to be up-to-date", producer.isUpToDate("foo"))
+        assertFalse(producer.isUpToDate("foo"), "Not yet expected to be up-to-date")
         val output = producer.lazyTestOutput("foo")
         checkOutput(output)
-        assertTrue("Expected to be up-to-date", producer.isUpToDate("foo"))
+        assertTrue(producer.isUpToDate("foo"), "Expected to be up-to-date")
         // Manually change output
         output.writeText("bar")
-        assertFalse("Output changed so not expected to be up-to-date", producer.isUpToDate("foo"))
+        assertFalse(producer.isUpToDate("foo"), "Output changed so not expected to be up-to-date")
     }
 
     private fun checkOutput(output: File) {
-        assertTrue("$output should exist", output.exists())
+        assertTrue(output.exists(), "$output should exist")
         assertEquals("foo", output.readText())
     }
 }
