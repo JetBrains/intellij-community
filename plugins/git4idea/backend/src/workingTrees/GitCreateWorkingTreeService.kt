@@ -23,7 +23,6 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.util.Disposer
@@ -312,15 +311,19 @@ class GitCreateWorkingTreeService(private val coroutineScope: CoroutineScope) {
   }
 
   /**
-   * Searches for a directory that doesn't lie under any of roots of the [project]. Falls back to [defaultParentDir]
-   * when that search fails to leave [systemTempDir], e.g. when [project] itself is a scratch worktree opened
-   * from a temp directory (IJPL-252877). [defaultParentDir] runs only on that fallback path.
+   * Searches, starting from [repository]'s own root, for a directory that doesn't lie under any of [project]'s roots.
+   * Anchors on [repository] rather than on [project]'s own guessed directory: that guess can be unrelated to
+   * [repository] whenever a project's content doesn't line up with the repository being worktree'd - e.g. a
+   * JetBrains Light host shows every member's repositories but holds no content root of its own (IJPL-263751).
+   * [repository]'s root is always a real, on-disk location that actually belongs to the repository in question.
+   *
+   * Falls back to [defaultParentDir] when the search fails to leave [systemTempDir], e.g. when [repository] itself is
+   * a scratch worktree opened from a temp directory (IJPL-252877).
    */
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   internal fun computeInitialParentPath(project: Project, repository: GitRepository, systemTempDir: Path, defaultParentDir: () -> Path): String {
-    val fromProject = project.guessProjectDir()?.parent
-    var root: VirtualFile? = fromProject ?: repository.root.parent
     val index = ProjectFileIndex.getInstance(project)
+    var root: VirtualFile? = repository.root.parent
     while (root != null && index.isInProjectOrExcluded(root)) {
       root = root.parent
     }

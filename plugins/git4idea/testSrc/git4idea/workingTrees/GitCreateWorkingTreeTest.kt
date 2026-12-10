@@ -5,6 +5,7 @@ import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.ui.getPresentablePath
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.utils.io.deleteRecursively
 import git4idea.GitWorkingTree
 import git4idea.commands.Git
@@ -25,6 +26,9 @@ import kotlin.io.path.pathString
 internal class GitCreateWorkingTreeTest {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
+
+  // stands for the host project of a JetBrains Light workspace, whose own directory is unrelated to the repository (IJPL-263751)
+  private val otherProjectFixture = projectFixture(openAfterCreation = true)
 
   @Test
   fun `test computeInitialParentPath for a normal project does not fall back to base dir`(): Unit = with(context) {
@@ -53,6 +57,22 @@ internal class GitCreateWorkingTreeTest {
     }
 
     assertThat(initialParentPath).isEqualTo(ProjectUtil.getBaseDir())
+  }
+
+  @Test
+  fun `test computeInitialParentPath anchors on the repository even when the given project is unrelated to it`(): Unit = with(context) {
+    val unrelatedProject = otherProjectFixture.get()
+    val unrelatedSystemTempDir = testNioRoot.resolveSibling("notTemp")
+    val initialParentPath = runBlocking {
+      val eel = withContext(Dispatchers.IO) { getEel(project)!! }
+      readAction {
+        GitCreateWorkingTreeService.getInstance().computeInitialParentPath(unrelatedProject, repo, unrelatedSystemTempDir) {
+          GitCreateWorkingTreeService.getDefaultParentDir(eel)
+        }
+      }
+    }
+
+    assertThat(initialParentPath).isEqualTo(testNioRoot.pathString)
   }
 
   @Test
