@@ -28,5 +28,6 @@
     <pom.declarationSearcher implementation="org.jetbrains.plugins.groovy.ext.spock.SpockPomDeclarationSearcher"/>
     <cantBeStatic implementation="org.jetbrains.plugins.groovy.ext.spock.SpockCantBeStaticExtension"/>
     <runConfigurationExtension implementation="com.intellij.groovy.spock.SpockRunConfigurationExtension"/>
+    <externalTestMethodRecognizer implementation="com.intellij.groovy.spock.SpockTestMethodRecognizer"/>
   </extensions>
 </idea-plugin>

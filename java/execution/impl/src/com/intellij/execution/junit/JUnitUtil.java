@@ -13,6 +13,7 @@ import com.intellij.execution.junit2.info.MethodLocation;
 import com.intellij.execution.testframework.SourceScope;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.progress.ProgressManager;
@@ -124,6 +125,9 @@ public final class JUnitUtil {
             RULE_ANNOTATION,
             JUnitCommonClassNames.ORG_JUNIT_PLATFORM_SUITE_API_AFTERSUITE, JUnitCommonClassNames.ORG_JUNIT_PLATFORM_SUITE_API_BEFORESUITE);
 
+  private static final ExtensionPointName<ExternalTestMethodRecognizer> TEST_METHOD_RECOGNIZER_EP_NAME =
+    new ExtensionPointName<>("com.intellij.externalTestMethodRecognizer");
+
   public static final String PARAMETERIZED_CLASS_NAME = "org.junit.runners.Parameterized";
   public static final String SUITE_CLASS_NAME = "org.junit.runners.Suite";
   public static final String JUNIT5_NESTED = "org.junit.jupiter.api.Nested";
@@ -186,6 +190,7 @@ public final class JUnitUtil {
     if (psiMethod.hasModifierProperty(PsiModifier.PRIVATE)) return false;
     if (isTestAnnotated(psiMethod, true)) return !psiMethod.hasModifierProperty(PsiModifier.STATIC);
     if (AnnotationUtil.isAnnotated(psiMethod, CONFIGURATIONS_ANNOTATION_NAME, 0)) return false;
+    if (ContainerUtil.or(TEST_METHOD_RECOGNIZER_EP_NAME.getExtensionList(), r -> r.isTestMethod(psiMethod))) return true;
     if (psiMethod.hasModifierProperty(PsiModifier.ABSTRACT)) return hasInheritedTest(aClass, psiMethod);
     if (!psiMethod.hasModifierProperty(PsiModifier.PUBLIC)) return false;
     if (checkClass && checkRunWith) {

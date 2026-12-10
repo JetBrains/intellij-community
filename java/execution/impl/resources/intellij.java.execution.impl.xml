@@ -70,6 +70,8 @@
     <extensionPoint qualifiedName="com.intellij.jreProvider" interface="com.intellij.execution.ui.JreProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.junitRunnerSelectionPolicy"
                     interface="com.intellij.execution.junit.JUnitRunnerSelectionPolicy" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.externalTestMethodRecognizer"
+                    interface="com.intellij.execution.junit.ExternalTestMethodRecognizer" dynamic="true"/>
 
     <extensionPoint qualifiedName="com.intellij.threadDumpProvider"
                     interface="com.intellij.execution.impl.ThreadDumpProvider" dynamic="true"/>
