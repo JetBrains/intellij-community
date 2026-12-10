@@ -35,8 +35,8 @@ import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.Inter
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalIdeaModule
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalIdeaProject
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalProjectIdentifier
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.objenesis.Objenesis
 import org.objenesis.ObjenesisStd
 import java.io.File
@@ -54,7 +54,7 @@ class ToolingSerializerTest {
   private lateinit var myRandom: EasyRandom
   private lateinit var myRandomParameters: EasyRandomParameters
 
-  @Before
+  @BeforeEach
   fun setUp() {
     myRandomParameters = EasyRandomParameters()
       .seed(Random.nextLong())

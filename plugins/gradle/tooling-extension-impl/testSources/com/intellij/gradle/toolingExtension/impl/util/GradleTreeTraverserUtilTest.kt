@@ -3,8 +3,8 @@ package com.intellij.gradle.toolingExtension.impl.util
 
 import com.intellij.platform.testFramework.assertion.treeAssertion.buildTree
 import com.intellij.platform.testFramework.assertion.treeAssertion.getTreeString
-import org.junit.Test
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
 class GradleTreeTraverserUtilTest {
 

@@ -122,7 +122,6 @@ jvm_library(
         "//java/openapi:java",
         "//plugins/gradle",
         "//platform/util/trove",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//libraries/junit5-pioneer",
