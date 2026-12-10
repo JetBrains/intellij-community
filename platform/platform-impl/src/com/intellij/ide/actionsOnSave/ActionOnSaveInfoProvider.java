@@ -3,6 +3,9 @@ package com.intellij.ide.actionsOnSave;
 
 import com.intellij.ide.actionsOnSave.impl.ActionsOnSaveFileDocumentManagerListener;
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.project.Project;
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -32,6 +35,10 @@ public abstract class ActionOnSaveInfoProvider {
     return infos;
   }
 
+  static void preloadAllStoredStates(@NotNull Project project) {
+    EP_NAME.forEachExtensionSafe(provider -> provider.preloadStoredState(project));
+  }
+
   /**
    * This method is called each time when the 'Actions on Save' page in Settings (Preferences) becomes visible. If a user moves
    * to a different page in Settings (Preferences) and then back to the 'Actions on Save' page, this method will be called once again.
@@ -44,6 +51,17 @@ public abstract class ActionOnSaveInfoProvider {
    * @see ActionOnSaveContext
    */
   protected abstract @NotNull Collection<? extends ActionOnSaveInfo> getActionOnSaveInfos(@NotNull ActionOnSaveContext context);
+
+  /**
+   * Loads the stored state that the {@link ActionOnSaveInfo} instances of this provider read.
+   * A typical implementation gets the project service that keeps this state.
+   * The 'Actions on Save' page calls this method on a background thread before it creates its UI.
+   * Then the getters of {@link ActionOnSaveInfo} do not load the stored state on the EDT.
+   */
+  @ApiStatus.Internal
+  @RequiresBackgroundThread
+  protected void preloadStoredState(@NotNull Project project) {
+  }
 
   /**
    * Strings that help to find 'Actions on Save' page when using 'Find Action' or 'Search Everywhere' or when using a search field in

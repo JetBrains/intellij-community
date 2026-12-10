@@ -9,6 +9,7 @@ import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ConfigurableProvider;
 import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.options.SearchableConfigurable;
+import com.intellij.openapi.options.ex.BackgroundPreparableConfigurable;
 import com.intellij.openapi.options.ex.Settings;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
@@ -18,6 +19,7 @@ import com.intellij.ui.components.ActionLink;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.ui.hover.TableHoverListener;
 import com.intellij.ui.table.TableView;
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.ui.ListTableModel;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -33,7 +35,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 
-public final class ActionsOnSaveConfigurable implements SearchableConfigurable, Configurable.NoScroll {
+public final class ActionsOnSaveConfigurable implements SearchableConfigurable, Configurable.NoScroll, BackgroundPreparableConfigurable {
   @ApiStatus.Internal
   public static final class ActionsOnSaveConfigurableProvider extends ConfigurableProvider {
     private final @NotNull Project myProject;
@@ -81,6 +83,13 @@ public final class ActionsOnSaveConfigurable implements SearchableConfigurable, 
   @Override
   public String getHelpTopic() {
     return "settings.actions.on.save";
+  }
+
+  @ApiStatus.Internal
+  @Override
+  @RequiresBackgroundThread
+  public void prepareInBackground() {
+    ActionOnSaveInfoProvider.preloadAllStoredStates(myProject);
   }
 
   @Override
