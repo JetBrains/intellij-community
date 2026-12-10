@@ -330,6 +330,7 @@ com.intellij.notification.Notifications
 - register(java.lang.String,com.intellij.notification.NotificationDisplayType,Z,Z,java.lang.String):V
 f:com.intellij.notification.Notifications$Bus
 - s:notify(com.intellij.notification.Notification):V
+- s:notifyAndHide(com.intellij.notification.Notification,com.intellij.openapi.project.Project):V
 a:com.intellij.notification.NotificationsConfiguration
 - com.intellij.notification.Notifications
 - a:getDisplayType(java.lang.String):com.intellij.notification.NotificationDisplayType

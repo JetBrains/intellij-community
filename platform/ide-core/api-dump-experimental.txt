@@ -36,8 +36,6 @@ c:com.intellij.notification.Notification
 *f:com.intellij.notification.NotificationLocation$Companion
 - f:getDefaultLocation():com.intellij.notification.NotificationLocation
 - f:getLocation(java.lang.String):com.intellij.notification.NotificationLocation
-f:com.intellij.notification.Notifications$Bus
-- *s:notifyAndHide(com.intellij.notification.Notification,com.intellij.openapi.project.Project):V
 c:com.intellij.openapi.fileChooser.FileChooserDescriptor
 - *:withPathFilter(com.intellij.openapi.util.Condition):com.intellij.openapi.fileChooser.FileChooserDescriptor
 *:com.intellij.openapi.fileChooser.universal.FileWatcherAdapter

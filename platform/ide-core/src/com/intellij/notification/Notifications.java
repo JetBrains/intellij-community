@@ -9,7 +9,6 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.serviceContainer.AlreadyDisposedException;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.messages.Topic;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -105,9 +104,9 @@ public interface Notifications {
       }
     }
 
-    @ApiStatus.Experimental
+    /// Automatically expires the notification after a fixed timeout of 5 seconds.
     public static void notifyAndHide(@NotNull Notification notification, @Nullable Project project) {
-      notify(notification);
+      notify(notification, project);
       AppExecutorUtil.getAppScheduledExecutorService().schedule(() -> notification.expire(), 5, TimeUnit.SECONDS);
     }
   }
