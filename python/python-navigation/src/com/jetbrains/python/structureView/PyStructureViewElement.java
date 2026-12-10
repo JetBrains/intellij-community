@@ -23,6 +23,7 @@ import com.jetbrains.python.psi.PyTypeAliasStatement;
 import com.jetbrains.python.psi.icons.PythonPsiApiIcons;
 import com.jetbrains.python.psi.impl.PyPsiUtils;
 import com.jetbrains.python.psi.types.TypeEvalContext;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -211,6 +212,7 @@ public class PyStructureViewElement implements StructureViewTreeElement {
    * The default skips calls, references and subscriptions.
    * Override it together with {@link #isWorthyItem} when a worthy item can occur inside such an expression.
    */
+  @ApiStatus.Internal
   protected boolean canContainStructureItems(@NotNull PsiElement element) {
     return !(element instanceof PyCallExpression ||
              element instanceof PyReferenceExpression ||
