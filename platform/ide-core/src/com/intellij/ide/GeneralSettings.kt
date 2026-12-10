@@ -165,7 +165,8 @@ class GeneralSettings : PersistentStateComponent<GeneralSettingsState> {
     @JvmStatic
     fun getInstance(): GeneralSettings = ApplicationManager.getApplication().service<GeneralSettings>()
 
-    fun defaultConfirmNewProject(): Int = OPEN_PROJECT_ASK
+    /** The value of [confirmOpenNewProject] while the user chose none, see [ProjectLifecycleUiCustomization.defaultConfirmOpenNewProject]. */
+    fun defaultConfirmNewProject(): Int = ProjectLifecycleUiCustomization.getInstance().defaultConfirmOpenNewProject
   }
 
   @Suppress("EnumEntryName")
