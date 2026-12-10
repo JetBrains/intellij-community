@@ -553,17 +553,21 @@ private abstract class BaseUpdateQueue<T>(
   channelCapacity: Int
 ) : UpdateQueue<T> {
 
+  private data class QueuedItem<T>(val item: T, val epoch: Long)
+
   init {
     require(context[Job] == null) { "context must not contain a Job" }
   }
 
-  protected val channel: Channel<T> = Channel(capacity = channelCapacity, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val channel: Channel<QueuedItem<T>> = Channel(
+    capacity = channelCapacity,
+    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
 
   // Notifies the processor that a new item was queued, before it is consumed from the main channel.
   protected val notifyChannel: Channel<Unit> = Channel(capacity = channelCapacity)
 
-  // Incremented by cancelPending() to invalidate items that were already taken out of the channel
-  // by the collector but not yet dispatched to the action.
+  // Incremented by cancelPending() to invalidate queued or collected items that have not been dispatched.
   private val epoch = AtomicLong(0)
 
   protected abstract val job: Job
@@ -580,7 +584,7 @@ private abstract class BaseUpdateQueue<T>(
       logger<DebouncedUpdates>().warn("Ignoring queue() call to cancelled UpdateQueue '$name'")
       return
     }
-    val result = channel.trySend(item)
+    val result = channel.trySend(QueuedItem(item, epoch.get()))
     check(result.isSuccess) { "Failed to send value to channel in UpdateQueue '$name': $result" }
 
     // Signal after trySend so the item is already in the channel when the receiver wakes up.
@@ -719,20 +723,6 @@ private abstract class BaseUpdateQueue<T>(
       // Wait for sync signal that indicates an item was queued
       notifyChannel.receive()
 
-      // Taken before claiming an item, so that a concurrent cancelPending() is always observed below.
-      var cycleEpoch = epoch.get()
-
-      // Discards the items collected so far when cancelPending() was called after they were claimed,
-      // and keeps the ones that arrived after the cancellation.
-      fun receiveItem(item: T) {
-        val currentEpoch = epoch.get()
-        if (currentEpoch != cycleEpoch) {
-          onCancel()
-          cycleEpoch = currentEpoch
-        }
-        onReceive(item)
-      }
-
       // Must be set before reading the channel to avoid a window where channel.isEmpty=true and isCollecting=false.
       isCollecting = true
 
@@ -745,7 +735,19 @@ private abstract class BaseUpdateQueue<T>(
         isCollecting = false
         continue
       }
-      receiveItem(first.getOrThrow())
+      val firstItem = first.getOrThrow()
+      var cycleEpoch = firstItem.epoch
+
+      // An item queued concurrently with cancelPending() can be kept or dropped, depending on when the collector receives it.
+      fun receiveItem(queuedItem: QueuedItem<T>) {
+        if (queuedItem.epoch > cycleEpoch) {
+          onCancel()
+          cycleEpoch = queuedItem.epoch
+        }
+        onReceive(queuedItem.item)
+      }
+
+      receiveItem(firstItem)
 
       if (restartTimerOnAdd) {
         // Debounce mode: restart timer on each new item
