@@ -2,7 +2,8 @@
 package org.jetbrains.settingsRepository.test
 
 import com.intellij.openapi.vcs.merge.MergeSession
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.Repository
 import org.jetbrains.settingsRepository.CannotResolveConflictInTestMode
@@ -11,35 +12,17 @@ import org.jetbrains.settingsRepository.conflictResolver
 import org.jetbrains.settingsRepository.git.GitRepositoryManager
 import org.jetbrains.settingsRepository.git.commit
 import org.jetbrains.settingsRepository.git.resetHard
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.rules.ExternalResource
 import java.nio.file.FileSystem
+import java.nio.file.Path
 
-internal abstract class SettingsRepositoryGitTestBase : IcsTestCase() {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule(runPostStartUpActivities = false)
-  }
+internal class GitSyncFixture(private val ics: IcsFixture, private val tempDir: Path) : AutoCloseable {
+  val repositoryManager: GitRepositoryManager
+    get() = ics.icsManager.repositoryManager
 
-  protected val repositoryManager: GitRepositoryManager
-    get() = icsManager.repositoryManager
-
-  protected val repository: Repository
+  val repository: Repository
     get() = repositoryManager.repository
 
-  protected lateinit var remoteRepository: Repository
-
-  @JvmField
-  @Rule
-  val remoteRepositoryRule = object: ExternalResource() {
-    override fun after() {
-      if (::remoteRepository.isInitialized) {
-        remoteRepository.close()
-      }
-    }
-  }
+  lateinit var remoteRepository: Repository
 
   init {
     conflictResolver = { files, mergeProvider ->
@@ -63,17 +46,23 @@ internal abstract class SettingsRepositoryGitTestBase : IcsTestCase() {
     }
   }
 
+  override fun close() {
+    if (::remoteRepository.isInitialized) {
+      remoteRepository.close()
+    }
+  }
+
   class FileInfo(val name: String, val data: ByteArray)
 
-  protected suspend fun addAndCommit(path: String): FileInfo {
+  suspend fun addAndCommit(path: String): FileInfo {
     val data = """<file path="$path" />""".toByteArray()
-    provider.write(path, data)
+    ics.provider.write(path, data)
     repositoryManager.commit()
     return FileInfo(path, data)
   }
 
-  protected fun createRemoteRepository(branchName: String? = null, initialCommit: Boolean = false) {
-    val repository = tempDirManager.createRepository("upstream")
+  fun createRemoteRepository(branchName: String? = null, initialCommit: Boolean = false) {
+    val repository = tempDir.createRepository("upstream")
     if (initialCommit) {
       repository
         .add(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT)
@@ -90,7 +79,7 @@ internal abstract class SettingsRepositoryGitTestBase : IcsTestCase() {
     remoteRepository = repository
   }
 
-  protected fun restoreRemoteAfterPush() {
+  fun restoreRemoteAfterPush() {
     /** we must not push to non-bare repository - but we do it in test (our sync merge equals to "pull&push"),
     "
     By default, updating the current branch in a non-bare repository
@@ -102,11 +91,11 @@ internal abstract class SettingsRepositoryGitTestBase : IcsTestCase() {
     remoteRepository.resetHard()
   }
 
-  protected suspend fun sync(syncType: SyncType) {
-    icsManager.sync(syncType)
+  suspend fun sync(syncType: SyncType) {
+    ics.icsManager.sync(syncType)
   }
 
-  protected suspend fun createLocalAndRemoteRepositories(remoteBranchName: String? = null, initialCommit: Boolean = false) {
+  suspend fun createLocalAndRemoteRepositories(remoteBranchName: String? = null, initialCommit: Boolean = false) {
     createRemoteRepository(remoteBranchName, true)
     configureLocalRepository(remoteBranchName)
     if (initialCommit) {
@@ -114,14 +103,21 @@ internal abstract class SettingsRepositoryGitTestBase : IcsTestCase() {
     }
   }
 
-  protected fun configureLocalRepository(remoteBranchName: String? = null) {
+  fun configureLocalRepository(remoteBranchName: String? = null) {
     repositoryManager.setUpstream(remoteRepository.workTree.absolutePath, remoteBranchName)
   }
 
-  protected fun FileSystem.compare(): FileSystem {
-    val root = getPath("/")
+  fun compare(fs: FileSystem): FileSystem {
+    val root = fs.getPath("/")
     compareFiles(root, repository.workTreePath)
     compareFiles(root, remoteRepository.workTreePath)
-    return this
+    return fs
+  }
+}
+
+internal fun gitSyncFixture(ics: TestFixture<IcsFixture>, tempDir: TestFixture<Path>): TestFixture<GitSyncFixture> = testFixture {
+  val fixture = GitSyncFixture(ics.init(), tempDir.init())
+  initialized(fixture) {
+    fixture.close()
   }
 }

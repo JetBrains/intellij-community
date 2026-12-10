@@ -1,11 +1,13 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.settingsRepository.test
 
+import com.intellij.configurationStore.TestScheme
+import com.intellij.configurationStore.TestSchemeProcessor
 import com.intellij.configurationStore.schemeManager.SchemeManagerFactoryBase
-import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.configurationStore.schemeManager.SchemeManagerImpl
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.testFramework.refreshVfs
 import com.intellij.util.io.write
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -15,10 +17,8 @@ import org.jetbrains.settingsRepository.git.AddLoadedFile
 import org.jetbrains.settingsRepository.git.DeleteFile
 import org.jetbrains.settingsRepository.git.buildRepository
 import org.jetbrains.settingsRepository.git.edit
-import org.junit.Rule
-import org.junit.rules.RuleChain
-import java.nio.file.FileSystem
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.EmptyCoroutineContext
 
 fun Repository.add(path: String, data: String) = add(path, data.toByteArray())
@@ -42,21 +42,22 @@ const val SAMPLE_FILE_CONTENT = """<application>
   <component name="Encoding" default_encoding="UTF-8" />
 </application>"""
 
-abstract class IcsTestCase {
-  val tempDirManager = TemporaryDirectory()
-  fun getTemporaryFolder() = tempDirManager
+internal const val dirName = "keymaps"
 
-  private val fsRule: InMemoryFsRule = InMemoryFsRule()
-  private val disposableRule: DisposableRule = DisposableRule()
+private val pathCounter = AtomicInteger()
 
-  @JvmField
-  @Rule
-  val ruleChain: RuleChain = RuleChain.outerRule(fsRule).around(tempDirManager).around(disposableRule)
+fun Path.newPath(fileName: String? = null, refreshVfs: Boolean = false): Path {
+  val path = resolve("${fileName ?: "path"}_${pathCounter.incrementAndGet()}")
+  if (refreshVfs) {
+    path.refreshVfs()
+  }
+  return path
+}
 
-  val fs: FileSystem
-    get() = fsRule.fs
+class IcsFixture(tempDir: Path, private val createAndActivateRepository: Boolean) : AutoCloseable {
+  private val coroutineScope = CoroutineScope(EmptyCoroutineContext)
 
-  val configDir = lazy { tempDirManager.newPath() }
+  val configDir = lazy { tempDir.newPath() }
 
   private val settingsRepositoryDir: Path
     get() = configDir.value.resolve("settingsRepository")
@@ -65,28 +66,37 @@ abstract class IcsTestCase {
     get() = settingsRepositoryDir.resolve("repository")
 
   val icsManager by lazy(LazyThreadSafetyMode.NONE) {
-    val coroutineScope = CoroutineScope(EmptyCoroutineContext)
-    Disposer.register(disposableRule.disposable) {
-      coroutineScope.cancel()
-    }
     val icsManager = IcsManager(dir = settingsRepositoryDir,
                                 coroutineScope = coroutineScope,
                                 schemeManagerFactory = lazy { SchemeManagerFactoryBase.TestSchemeManagerFactory(repositoryDir) })
 
-    if (createAndActivateRepository()) {
+    if (createAndActivateRepository) {
       icsManager.repositoryManager.createRepositoryIfNeeded()
       icsManager.isRepositoryActive = true
     }
     icsManager
   }
 
-  open fun createAndActivateRepository(): Boolean = true
-
   val provider by lazy(LazyThreadSafetyMode.NONE) { icsManager.IcsStreamProvider() }
 
+  fun createSchemeManager(dirPath: String): SchemeManagerImpl<TestScheme, TestScheme> {
+    @Suppress("UNCHECKED_CAST")
+    return icsManager.schemeManagerFactory.value.create(dirPath, TestSchemeProcessor(), streamProvider = provider) as SchemeManagerImpl<TestScheme, TestScheme>
+  }
+
+  override fun close() {
+    coroutineScope.cancel()
+  }
 }
 
-fun TemporaryDirectory.createRepository(directoryName: String? = null) = createGitRepository(newPath(directoryName))
+fun icsFixture(tempDir: TestFixture<Path>, createAndActivateRepository: Boolean = true): TestFixture<IcsFixture> = testFixture {
+  val fixture = IcsFixture(tempDir.init(), createAndActivateRepository)
+  initialized(fixture) {
+    fixture.close()
+  }
+}
+
+fun Path.createRepository(directoryName: String? = null) = createGitRepository(newPath(directoryName))
 
 private fun createGitRepository(dir: Path): Repository {
   val repository = buildRepository(workTree = dir)

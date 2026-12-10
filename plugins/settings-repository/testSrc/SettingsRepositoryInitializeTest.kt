@@ -5,6 +5,8 @@ import com.intellij.configurationStore.TestScheme
 import com.intellij.configurationStore.serialize
 import com.intellij.openapi.application.EDT
 import com.intellij.platform.ide.progress.ModalTaskOwner
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.toByteArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -13,19 +15,26 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.settingsRepository.SyncType
 import org.jetbrains.settingsRepository.doSync
 import org.jetbrains.settingsRepository.git.commit
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
-class SettingsRepositoryInitializeTest : LoadTestBase() {
-  override fun createAndActivateRepository() = false
+@TestApplication
+class SettingsRepositoryInitializeTest {
+  private val tempDirFixture = tempPathFixture()
+  private val icsFixture = icsFixture(tempDirFixture, createAndActivateRepository = false)
+
+  private val tempDir get() = tempDirFixture.get()
+  private val ics get() = icsFixture.get()
+  private val icsManager get() = ics.icsManager
+  private val provider get() = ics.provider
 
   @Test
   fun `scheme is loaded on settings repository initialization`() {
     val remoteScheme = TestScheme("remote")
-    val remoteRepository = tempDirManager.createRepository()
+    val remoteRepository = tempDir.createRepository()
     remoteRepository
       .add("$dirName/CustomKeymap.xml", serialize(remoteScheme)!!.toByteArray())
       .commit("add")
-    val schemeManager = createSchemeManager(dirName)
+    val schemeManager = ics.createSchemeManager(dirName)
 
     runBlocking {
       // use EDT as production
@@ -44,11 +53,11 @@ class SettingsRepositoryInitializeTest : LoadTestBase() {
   @Test
   fun `scheme is reloaded in case of merge`() {
     val remoteScheme = TestScheme("remote")
-    val remoteRepository = tempDirManager.createRepository()
+    val remoteRepository = tempDir.createRepository()
     remoteRepository
       .add("$dirName/CustomKeymap.xml", serialize(remoteScheme)!!.toByteArray())
       .commit("add")
-    val schemeManager = createSchemeManager(dirName)
+    val schemeManager = ics.createSchemeManager(dirName)
 
     runBlocking {
       // use EDT as production

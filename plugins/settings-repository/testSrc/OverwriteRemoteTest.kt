@@ -2,14 +2,33 @@
 package org.jetbrains.settingsRepository.test
 
 import com.intellij.testFramework.file
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.io.directoryStreamIfExists
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.settingsRepository.SyncType
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.io.path.readBytes
 
 // empty means "no files, no HEAD, no commits"
-internal class OverwriteRemote : SettingsRepositoryGitTestBase() {
+@TestApplication
+internal class OverwriteRemote {
+  private val tempDirFixture = tempPathFixture()
+  private val icsFixture = icsFixture(tempDirFixture)
+  private val gitFixture = gitSyncFixture(icsFixture, tempDirFixture)
+
+  @RegisterExtension
+  @JvmField
+  val inMemoryFs = InMemoryFsExtension()
+
+  private val ics get() = icsFixture.get()
+  private val git get() = gitFixture.get()
+  private val provider get() = ics.provider
+  private val repositoryManager get() = git.repositoryManager
+  private val fs get() = inMemoryFs.fs
+
   @Test
   fun `not empty local and not empty remote`() {
     addLocalToFs()
@@ -37,8 +56,8 @@ internal class OverwriteRemote : SettingsRepositoryGitTestBase() {
   }
 
   private fun doTest(initialRemoteCommit: Boolean) = runBlocking<Unit> {
-    createRemoteRepository(initialCommit = initialRemoteCommit)
-    configureLocalRepository()
+    git.createRemoteRepository(initialCommit = initialRemoteCommit)
+    git.configureLocalRepository()
 
     val root = fs.getPath("/")
     root.directoryStreamIfExists {
@@ -48,37 +67,36 @@ internal class OverwriteRemote : SettingsRepositoryGitTestBase() {
       repositoryManager.commit()
     }
 
-    sync(SyncType.OVERWRITE_REMOTE)
-    restoreRemoteAfterPush()
-    fs.compare()
+    git.sync(SyncType.OVERWRITE_REMOTE)
+    git.restoreRemoteAfterPush()
+    git.compare(fs)
   }
 
   @Test
   fun `second merge is null`() = runBlocking<Unit> {
-    createLocalAndRemoteRepositories(initialCommit = true)
+    git.createLocalAndRemoteRepositories(initialCommit = true)
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
-    restoreRemoteAfterPush()
+    git.restoreRemoteAfterPush()
 
-    val fs = fs
+    git.compare(fs
       .file("local.xml", """<file path="local.xml" />""")
-      .file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT)
-      .compare()
+      .file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT))
 
     val localToFilePath = "_mac/local2.xml"
-    addAndCommit(localToFilePath)
-    sync(SyncType.OVERWRITE_REMOTE)
-    restoreRemoteAfterPush()
+    git.addAndCommit(localToFilePath)
+    git.sync(SyncType.OVERWRITE_REMOTE)
+    git.restoreRemoteAfterPush()
 
     fs.file(localToFilePath, """<file path="$localToFilePath" />""")
-    fs.compare()
+    git.compare(fs)
 
     // test: merge to remote after such reset
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
-    restoreRemoteAfterPush()
+    git.restoreRemoteAfterPush()
 
-    fs.compare()
+    git.compare(fs)
   }
 }

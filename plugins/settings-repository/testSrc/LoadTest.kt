@@ -10,6 +10,8 @@ import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.write
 import com.intellij.util.toByteArray
 import com.intellij.util.xmlb.XmlSerializerUtil
@@ -21,18 +23,28 @@ import org.jetbrains.settingsRepository.SyncType
 import org.jetbrains.settingsRepository.getOsFolderName
 import org.jetbrains.settingsRepository.git.cloneBare
 import org.jetbrains.settingsRepository.git.commit
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.io.path.exists
 
-class LoadTest : LoadTestBase() {
+@TestApplication
+class LoadTest {
+  private val tempDirFixture = tempPathFixture()
+  private val icsFixture = icsFixture(tempDirFixture, createAndActivateRepository = true)
+
+  private val tempDir get() = tempDirFixture.get()
+  private val ics get() = icsFixture.get()
+  private val icsManager get() = ics.icsManager
+  private val provider get() = ics.provider
+  private val configDir get() = ics.configDir
+  private val repositoryDir get() = ics.repositoryDir
 
   @Test fun `load scheme`() {
     val localScheme = TestScheme("local")
     provider.write("$dirName/local.xml", serialize(localScheme)!!.toByteArray())
 
-    val schemeManager = createSchemeManager(dirName)
+    val schemeManager = ics.createSchemeManager(dirName)
     schemeManager.loadSchemes()
     assertThat(schemeManager.allSchemes).containsOnly(localScheme)
     val actualLocalScheme = schemeManager.findSchemeByName("local")!!
@@ -67,7 +79,7 @@ class LoadTest : LoadTestBase() {
     provider.write("$dirName/local.xml", data)
     provider.write("$dirName/local2.xml", data)
 
-    val schemeManager = createSchemeManager(dirName)
+    val schemeManager = ics.createSchemeManager(dirName)
     schemeManager.loadSchemes()
     assertThat(schemeManager.allSchemes).containsOnly(localScheme)
   }
@@ -79,13 +91,13 @@ class LoadTest : LoadTestBase() {
     provider.write("$dirName/local.xml", serialize(localScheme)!!.toByteArray())
 
     val remoteScheme = TestScheme("remote")
-    tempDirManager.createRepository().use { remoteRepository ->
+    tempDir.createRepository().use { remoteRepository ->
       remoteRepository
         .add("$dirName/Mac OS X from RubyMine.xml", serialize(remoteScheme)!!.toByteArray())
         .commit("add")
 
       remoteRepository.useAsReadOnlySource {
-        val schemeManager = createSchemeManager(dirName)
+        val schemeManager = ics.createSchemeManager(dirName)
         schemeManager.loadSchemes()
         assertThat(schemeManager.allSchemes).containsOnly(remoteScheme, localScheme)
         assertThat(schemeManager.isMetadataEditable(localScheme)).isTrue()
@@ -108,13 +120,13 @@ class LoadTest : LoadTestBase() {
     provider.write("$dirName/$schemeName.xml", serialize(localScheme)!!.toByteArray())
 
     val remoteScheme = TestScheme(schemeName, "remote")
-    tempDirManager.createRepository("remote").use { remoteRepository ->
+    tempDir.createRepository("remote").use { remoteRepository ->
       remoteRepository
         .add("$dirName/$schemeName.xml", serialize(remoteScheme)!!.toByteArray())
         .commit("")
 
       remoteRepository.useAsReadOnlySource {
-        val schemeManager = createSchemeManager(dirName)
+        val schemeManager = ics.createSchemeManager(dirName)
         schemeManager.loadSchemes()
         assertThat(schemeManager.allSchemes).containsOnly(localScheme)
         assertThat(schemeManager.isMetadataEditable(localScheme)).isFalse()

@@ -6,6 +6,9 @@ import com.intellij.configurationStore.StreamProvider
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.vcs.merge.MergeSession
 import com.intellij.testFramework.file
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.PathUtilRt
 import com.intellij.util.io.delete
 import com.intellij.util.io.write
@@ -19,7 +22,8 @@ import org.jetbrains.settingsRepository.git.commit
 import org.jetbrains.settingsRepository.git.computeIndexDiff
 import org.jetbrains.settingsRepository.git.deletePath
 import org.jetbrains.settingsRepository.git.writePath
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
 internal val MARKER_ACCEPT_MY = "__accept my__".toByteArray()
 internal val MARKER_ACCEPT_THEIRS = "__accept theirs__".toByteArray()
@@ -28,28 +32,25 @@ private fun StreamProvider.write(path: String, content: String) {
   write(path, content.toByteArray())
 }
 
-internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
-  init {
-    conflictResolver = { files, mergeProvider ->
-      val mergeSession = mergeProvider.createMergeSession(files)
-      for (file in files) {
-        val mergeData = mergeProvider.loadRevisions(file)
-        if (mergeData.CURRENT.contentEquals(MARKER_ACCEPT_MY) || mergeData.LAST.contentEquals(MARKER_ACCEPT_THEIRS)) {
-          mergeSession.conflictResolvedForFile(file, MergeSession.Resolution.AcceptedYours)
-        }
-        else if (mergeData.CURRENT.contentEquals(MARKER_ACCEPT_THEIRS) || mergeData.LAST.contentEquals(MARKER_ACCEPT_MY)) {
-          mergeSession.conflictResolvedForFile(file, MergeSession.Resolution.AcceptedTheirs)
-        }
-        else if (mergeData.LAST.contentEquals(MARKER_ACCEPT_MY)) {
-          file.setBinaryContent(mergeData.LAST)
-          mergeProvider.conflictResolvedForFile(file)
-        }
-        else {
-          throw CannotResolveConflictInTestMode()
-        }
-      }
-    }
-  }
+@TestApplication
+internal class SettingsRepositoryGitTest {
+  private val tempDirFixture = tempPathFixture()
+  private val icsFixture = icsFixture(tempDirFixture)
+  private val gitFixture = gitSyncFixture(icsFixture, tempDirFixture)
+
+  @RegisterExtension
+  @JvmField
+  val inMemoryFs = InMemoryFsExtension()
+
+  private val tempDir get() = tempDirFixture.get()
+  private val ics get() = icsFixture.get()
+  private val git get() = gitFixture.get()
+  private val icsManager get() = ics.icsManager
+  private val provider get() = ics.provider
+  private val repositoryManager get() = git.repositoryManager
+  private val repository get() = git.repository
+  private val remoteRepository get() = git.remoteRepository
+  private val fs get() = inMemoryFs.fs
 
   @Test fun add() {
     provider.write(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT)
@@ -118,7 +119,7 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
   }
 
   private suspend fun doPullToRepositoryWithoutCommits(remoteBranchName: String?) {
-    createLocalAndRemoteRepositories(remoteBranchName)
+    git.createLocalAndRemoteRepositories(remoteBranchName)
     repositoryManager.pull()
     compareFiles(repository.workTreePath, remoteRepository.workTreePath)
   }
@@ -134,8 +135,8 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
   }
 
   private suspend fun doPullToRepositoryWithCommits(remoteBranchName: String?) {
-    createLocalAndRemoteRepositories(remoteBranchName)
-    val file = addAndCommit("local.xml")
+    git.createLocalAndRemoteRepositories(remoteBranchName)
+    val file = git.addAndCommit("local.xml")
 
     repositoryManager.commit()
     repositoryManager.pull()
@@ -146,58 +147,56 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
   // never was merged. we reset using "merge with strategy "theirs", so, we must test - what's happen if it is not first merge? - see next test
   @Test
   fun resetToTheirsIfFirstMerge() = runBlocking<Unit> {
-    createLocalAndRemoteRepositories(initialCommit = true)
+    git.createLocalAndRemoteRepositories(initialCommit = true)
 
-    sync(SyncType.OVERWRITE_LOCAL)
-    fs
-      .file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT)
-      .compare()
+    git.sync(SyncType.OVERWRITE_LOCAL)
+    git.compare(fs
+      .file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT))
   }
 
   @Test fun `overwrite local - second merge is null`() = runBlocking {
-    createLocalAndRemoteRepositories(initialCommit = true)
+    git.createLocalAndRemoteRepositories(initialCommit = true)
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
-    restoreRemoteAfterPush()
+    git.restoreRemoteAfterPush()
 
     fun testRemote() {
-      fs
+      git.compare(fs
         .file("local.xml", """<file path="local.xml" />""")
-        .file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT)
-        .compare()
+        .file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT))
     }
     testRemote()
 
-    addAndCommit("_mac/local2.xml")
-    sync(SyncType.OVERWRITE_LOCAL)
+    git.addAndCommit("_mac/local2.xml")
+    git.sync(SyncType.OVERWRITE_LOCAL)
 
-    fs.compare()
+    git.compare(fs)
 
     // test: merge and push to remote after such reset
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
-    restoreRemoteAfterPush()
+    git.restoreRemoteAfterPush()
 
     testRemote()
   }
 
   @Test fun `merge - resolve conflicts to my`() = runBlocking<Unit> {
-    createLocalAndRemoteRepositories()
+    git.createLocalAndRemoteRepositories()
 
     val data = MARKER_ACCEPT_MY
     provider.write(SAMPLE_FILE_NAME, data)
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
-    restoreRemoteAfterPush()
-    fs.file(SAMPLE_FILE_NAME, data.toString(Charsets.UTF_8)).compare()
+    git.restoreRemoteAfterPush()
+    git.compare(fs.file(SAMPLE_FILE_NAME, data.toString(Charsets.UTF_8)))
   }
 
   @Test fun `merge - theirs file deleted, my modified, accept theirs`() = runBlocking<Unit> {
-    createLocalAndRemoteRepositories()
+    git.createLocalAndRemoteRepositories()
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
     val data = MARKER_ACCEPT_THEIRS
     provider.write(SAMPLE_FILE_NAME, data)
@@ -206,16 +205,16 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
     remoteRepository.deletePath(SAMPLE_FILE_NAME)
     remoteRepository.commit("delete $SAMPLE_FILE_NAME")
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
-    fs.compare()
+    git.compare(fs)
   }
 
   @Test
   fun `merge - my file deleted, theirs modified, accept my`() = runBlocking<Unit> {
-    createLocalAndRemoteRepositories()
+    git.createLocalAndRemoteRepositories()
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
     provider.delete(SAMPLE_FILE_NAME)
     repositoryManager.commit()
@@ -223,21 +222,21 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
     remoteRepository.writePath(SAMPLE_FILE_NAME, MARKER_ACCEPT_THEIRS)
     remoteRepository.commit("")
 
-    sync(SyncType.MERGE)
-    restoreRemoteAfterPush()
+    git.sync(SyncType.MERGE)
+    git.restoreRemoteAfterPush()
 
-    fs.compare()
+    git.compare(fs)
   }
 
   @Test
   fun `commit if unmerged`() = runBlocking<Unit> {
-    createLocalAndRemoteRepositories()
+    git.createLocalAndRemoteRepositories()
 
     val data = "<foo />"
     provider.write(SAMPLE_FILE_NAME, data)
 
     try {
-      sync(SyncType.MERGE)
+      git.sync(SyncType.MERGE)
     }
     catch (_: CannotResolveConflictInTestMode) {
     }
@@ -249,9 +248,9 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
       val mergeSession = mergeProvider.createMergeSession(files)
       mergeSession.conflictResolvedForFile(files.first(), MergeSession.Resolution.AcceptedTheirs)
     }
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
-    fs.file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT).compare()
+    git.compare(fs.file(SAMPLE_FILE_NAME, SAMPLE_FILE_CONTENT))
   }
 
   // remote is uninitialized (empty - initial commit is not done)
@@ -269,11 +268,11 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
 
   @Test
   fun `remove deleted files`() = runBlocking<Unit> {
-    createLocalAndRemoteRepositories()
+    git.createLocalAndRemoteRepositories()
 
     val workDir = repositoryManager.repository.workTree.toPath()
     provider.write("foo.xml", SAMPLE_FILE_CONTENT)
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
     var diff = repository.computeIndexDiff()
     assertThat(diff.diff()).isFalse()
@@ -292,7 +291,7 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
     assertThat(diff.untrackedFolders).isEmpty()
     assertThat(diff.missing).containsOnly("foo.xml")
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
     diff = repository.computeIndexDiff()
     assertThat(diff.diff()).isFalse()
@@ -300,10 +299,10 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
 
   @Test
   fun gitignore() = runBlocking {
-    createLocalAndRemoteRepositories()
+    git.createLocalAndRemoteRepositories()
 
     provider.write(".gitignore", "*.html")
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
     val workDir = repositoryManager.repository.workTree.toPath()
 
@@ -341,7 +340,7 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
 
     assertThatFileExist()
 
-    sync(SyncType.MERGE)
+    git.sync(SyncType.MERGE)
 
     assertThatFileExist()
     assertStatus()
@@ -349,21 +348,21 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
 
   @Test
   fun `initial copy to repository - no local files`() = runBlocking {
-    createRemoteRepository(initialCommit = false)
+    git.createRemoteRepository(initialCommit = false)
     // check error during findRemoteRefUpdatesFor (no master ref)
     testInitialCopy(false)
   }
 
   @Test
   fun `initial copy to repository - some local files`() = runBlocking {
-    createRemoteRepository(initialCommit = false)
+    git.createRemoteRepository(initialCommit = false)
     // check error during findRemoteRefUpdatesFor (no master ref)
     testInitialCopy(true)
   }
 
   @Test
   fun `initial copy to repository - remote files removed`() = runBlocking {
-    createRemoteRepository(initialCommit = true)
+    git.createRemoteRepository(initialCommit = true)
 
     // check error during findRemoteRefUpdatesFor (no master ref)
     testInitialCopy(true, SyncType.OVERWRITE_REMOTE)
@@ -374,7 +373,7 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
     repositoryManager.setUpstream(remoteRepository.workTree.absolutePath)
 
     val store = ApplicationStoreImpl(ApplicationManager.getApplication())
-    val localConfigPath = tempDirManager.newPath("local_config", refreshVfs = true)
+    val localConfigPath = tempDir.newPath("local_config", refreshVfs = true)
 
     val lafData = """<application>
       <component name="UISettings">
@@ -394,28 +393,28 @@ internal class SettingsRepositoryGitTest : SettingsRepositoryGitTestBase() {
       assertThat(localConfigPath).isDirectory()
       fs
         .file("ui.lnf.xml", lafData)
-      restoreRemoteAfterPush()
+      git.restoreRemoteAfterPush()
     }
     else {
       assertThat(localConfigPath).doesNotExist()
     }
-    fs.compare()
+    git.compare(fs)
   }
 
   private fun doSyncWithUninitializedUpstream(syncType: SyncType) = runBlocking<Unit> {
-    createRemoteRepository(initialCommit = false)
+    git.createRemoteRepository(initialCommit = false)
     repositoryManager.setUpstream(remoteRepository.workTree.absolutePath)
 
     val path = "local.xml"
     val data = "<application />"
     provider.write(path, data)
 
-    sync(syncType)
+    git.sync(syncType)
 
     if (syncType != SyncType.OVERWRITE_LOCAL) {
       fs.file(path, data)
     }
-    restoreRemoteAfterPush()
-    fs.compare()
+    git.restoreRemoteAfterPush()
+    git.compare(fs)
   }
 }

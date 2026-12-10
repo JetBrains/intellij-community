@@ -2,26 +2,20 @@ package org.jetbrains.settingsRepository.test
 
 import com.intellij.credentialStore.Credentials
 import com.intellij.credentialStore.OneTimeString
-import com.intellij.testFramework.ApplicationRule
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.eclipse.jgit.transport.CredentialItem
 import org.eclipse.jgit.transport.URIish
 import org.jetbrains.settingsRepository.IcsCredentialsStore
 import org.jetbrains.settingsRepository.git.JGitCredentialsProvider
 import org.jetbrains.settingsRepository.git.buildBareRepository
-import org.junit.ClassRule
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 import java.nio.file.Paths
 
-@Ignore("AT-3959")
+@Disabled("AT-3959")
+@TestApplication
 internal class IcsCredentialTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ApplicationRule()
-  }
-
   private fun createProvider(credentialsStore: IcsCredentialsStore): JGitCredentialsProvider {
     return JGitCredentialsProvider(lazyOf(credentialsStore), buildBareRepository(Paths.get("/tmp/fake")))
   }

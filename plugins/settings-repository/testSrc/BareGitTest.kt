@@ -2,7 +2,8 @@
 package org.jetbrains.settingsRepository.test
 
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.SmartList
 import com.intellij.util.containers.CollectionFactory
 import org.assertj.core.api.Assertions.assertThat
@@ -11,28 +12,28 @@ import org.jetbrains.settingsRepository.git.cloneBare
 import org.jetbrains.settingsRepository.git.commit
 import org.jetbrains.settingsRepository.git.processChildren
 import org.jetbrains.settingsRepository.git.read
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestFixtures
 internal class BareGitTest {
-  @Rule
-  @JvmField
-  val tempDirManager = TemporaryDirectory()
+  private val tempDirFixture = tempPathFixture()
+
+  private val tempDir get() = tempDirFixture.get()
 
   @Test fun `remote doesn't have commits`() {
-    cloneBare(tempDirManager.createRepository("remote").workTree.absolutePath, tempDirManager.newPath("local")).use { repository ->
+    cloneBare(tempDir.createRepository("remote").workTree.absolutePath, tempDir.newPath("local")).use { repository ->
       assertThat(repository.read("\$ROOT_CONFIG$/keymaps/Mac OS X from RubyMine.xml")).isNull()
     }
   }
 
   @Test fun bare() {
-    tempDirManager.createRepository().use { remoteRepository ->
+    tempDir.createRepository().use { remoteRepository ->
       val filePath = "keymaps/Mac OS X from RubyMine.xml"
       remoteRepository.add(filePath, SAMPLE_FILE_CONTENT)
       remoteRepository.add("keymapsZ.xml", "test")
       remoteRepository.commit("")
 
-      cloneBare(remoteRepository.workTree.absolutePath, tempDirManager.newPath()).use { repository ->
+      cloneBare(remoteRepository.workTree.absolutePath, tempDir.newPath()).use { repository ->
         assertThat(FileUtil.loadTextAndClose(repository.read(filePath)!!)).isEqualTo(SAMPLE_FILE_CONTENT)
 
         val list = SmartList<String>()
@@ -45,7 +46,7 @@ internal class BareGitTest {
   }
 
   @Test fun defaultBranch() {
-    tempDirManager.createRepository().use { remoteRepository ->
+    tempDir.createRepository().use { remoteRepository ->
       val filePath = "keymaps/Mac OS X from RubyMine.xml"
       remoteRepository.add(filePath, SAMPLE_FILE_CONTENT)
       remoteRepository.add("keymapsZ.xml", "test")
@@ -57,20 +58,20 @@ internal class BareGitTest {
         forceUpdate()
       }
 
-      cloneBare(remoteRepository.workTree.absolutePath, tempDirManager.newPath()).use { repository ->
+      cloneBare(remoteRepository.workTree.absolutePath, tempDir.newPath()).use { repository ->
         assertThat(FileUtil.loadTextAndClose(repository.read(filePath)!!)).isEqualTo(SAMPLE_FILE_CONTENT)
       }
     }
   }
 
   @Test fun processChildren() {
-    tempDirManager.createRepository().use { remoteRepository ->
+    tempDir.createRepository().use { remoteRepository ->
 
       val filePath = "keymaps/Mac OS X from RubyMine.xml"
       remoteRepository.add(filePath, SAMPLE_FILE_CONTENT)
       remoteRepository.commit("")
 
-      cloneBare(remoteRepository.workTree.absolutePath, tempDirManager.newPath()).use { repository ->
+      cloneBare(remoteRepository.workTree.absolutePath, tempDir.newPath()).use { repository ->
 
         val data = HashMap<String, String>()
         repository.processChildren("keymaps") { name, input ->
@@ -86,7 +87,7 @@ internal class BareGitTest {
 
   @Test
   fun `processChildren not-master branch`() {
-    val clonePath = tempDirManager.newPath()
+    val clonePath = tempDir.newPath()
     cloneBare("https://github.com/pronskiy/PhpStorm-Live-Templates-Craft-CMS.git", clonePath).use { repository ->
 
       val filePath = "templates"
