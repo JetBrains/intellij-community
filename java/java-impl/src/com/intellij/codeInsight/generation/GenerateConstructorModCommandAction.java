@@ -307,14 +307,13 @@ public final class GenerateConstructorModCommandAction implements ModCommandActi
     public @NotNull OptPane getOptionsPane() {
       List<OptRegularComponent> custom = new ArrayList<>();
       if (mySuperConstructorsVisible) {
-        custom.add(OptPane.group(JavaBundle.message("generate.constructor.super.constructors.label"),
-                                 OptPane.multiSelector("superConstructors", myAllSuperConstructors,
-                                                       OptMultiSelector.SelectionMode.MULTIPLE),
-                                 OptPane.checkbox("copyJavadoc", IdeBundle.message("checkbox.copy.javadoc"))));
+        custom.add(OptPane.multiSelector("superConstructors", JavaBundle.message("generate.constructor.super.constructors.label"),
+                                         myAllSuperConstructors, OptMultiSelector.SelectionMode.MULTIPLE));
+        custom.add(OptPane.checkbox("copyJavadoc", IdeBundle.message("checkbox.copy.javadoc")));
       }
       if (!myAllFields.isEmpty()) {
-        OptMultiSelector fieldSelector = OptPane.multiSelector("fields", myAllFields, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY);
-        custom.add(custom.isEmpty() ? fieldSelector : OptPane.group(JavaBundle.message("generate.constructor.fields.label"), fieldSelector));
+        String fieldsLabel = custom.isEmpty() ? "" : JavaBundle.message("generate.constructor.fields.label");
+        custom.add(OptPane.multiSelector("fields", fieldsLabel, myAllFields, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY));
       }
       if (!myRecordKindVisible) return new OptPane(custom);
       return OptPane.pane(

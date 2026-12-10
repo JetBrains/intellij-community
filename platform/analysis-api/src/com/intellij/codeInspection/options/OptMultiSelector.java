@@ -16,6 +16,7 @@ import java.util.List;
  * @param bindId identifier of binding variable used by an option controller; 
  *               the corresponding variable is expected to be a mutable {@code List<? extends OptElement>}.
  *               It's expected that it contains only the elements from the {@code elements} list
+ * @param label the label above the control, as the label of {@link OptTable}; empty for no label
  * @param elements a complete list of elements that could be selected in the control.
  * @param mode selection mode
  * @param validator checks the selection, as {@link OptString#validator()} checks the string;
@@ -23,27 +24,28 @@ import java.util.List;
  */
 @ApiStatus.Experimental
 public record OptMultiSelector(@Language("jvm-field-name") @NotNull String bindId,
-                        @NotNull List<? extends @NotNull OptElement> elements,
-                        @NotNull SelectionMode mode,
-                        @Nullable SelectionValidator validator) implements OptControl, OptRegularComponent {
+                               @NotNull LocMessage label,
+                               @NotNull List<? extends @NotNull OptElement> elements,
+                               @NotNull SelectionMode mode,
+                               @Nullable SelectionValidator validator) implements OptControl, OptRegularComponent {
 
   public OptMultiSelector(@Language("jvm-field-name") @NotNull String bindId,
                           @NotNull List<? extends @NotNull OptElement> elements,
                           @NotNull SelectionMode mode) {
-    this(bindId, elements, mode, null);
+    this(bindId, LocMessage.empty(), elements, mode, null);
   }
 
   /**
    * @return a copy of this selector that checks the selection with {@code validator}
    */
   public @NotNull OptMultiSelector validator(@NotNull SelectionValidator validator) {
-    return new OptMultiSelector(bindId, elements, mode, validator);
+    return new OptMultiSelector(bindId, label, elements, mode, validator);
   }
 
   @SuppressWarnings("InjectedReferences")
   @Override
   public @NotNull OptMultiSelector prefix(@NotNull String bindPrefix) {
-    return new OptMultiSelector(bindPrefix + "." + bindId, elements, mode, validator);
+    return new OptMultiSelector(bindPrefix + "." + bindId, label, elements, mode, validator);
   }
 
   /**

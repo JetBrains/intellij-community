@@ -432,14 +432,14 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
     public @NotNull OptPane getOptionsPane() {
       List<OptRegularComponent> components = new ArrayList<>();
       if (myWizard.needEquals()) {
-        components.add(OptPane.group(JavaBundle.message("generate.equals.hashcode.equals.fields.chooser.title"),
-                                     OptPane.multiSelector("equalsFields", myWizard.fields(), OptMultiSelector.SelectionMode.MULTIPLE)));
+        components.add(OptPane.multiSelector("equalsFields", JavaBundle.message("generate.equals.hashcode.equals.fields.chooser.title"),
+                                             myWizard.fields(), OptMultiSelector.SelectionMode.MULTIPLE));
       }
       if (myWizard.needHashCode()) {
         OptMultiSelector selector =
-          OptPane.multiSelector("hashCodeFields", myWizard.fields(), OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY);
-        components.add(OptPane.group(JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title"),
-                                     myWizard.needEquals() ? selector.validator(this::findHashCodeError) : selector));
+          OptPane.multiSelector("hashCodeFields", JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title"),
+                                myWizard.fields(), OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY);
+        components.add(myWizard.needEquals() ? selector.validator(this::findHashCodeError) : selector);
       }
       return new OptPane(components, HELP_ID);
     }
@@ -476,7 +476,7 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
 
     @Override
     public @NotNull OptPane getOptionsPane() {
-      return new OptPane(List.of(OptPane.group(myLabel, OptPane.multiSelector("fields", myAllFields, myMode))), HELP_ID);
+      return new OptPane(List.of(OptPane.multiSelector("fields", myLabel, myAllFields, myMode)), HELP_ID);
     }
   }
 

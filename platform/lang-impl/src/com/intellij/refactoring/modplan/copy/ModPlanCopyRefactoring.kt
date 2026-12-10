@@ -12,6 +12,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -318,34 +319,35 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
   }
 
   /**
-   * The question which of [existingFiles] are overwritten; with [appendableFiles], also which of them are appended to, in a group of each
-   * option, as the legacy copy of Kotlin declarations asks "Append", "Overwrite" or "Cancel". A file that is chosen in no group is skipped.
+   * The question which of [existingFiles] are overwritten; with [appendableFiles], also which of them are appended to, in a list of each
+   * option, as the legacy copy of Kotlin declarations asks "Append", "Overwrite" or "Cancel". A file that is chosen in no list is skipped.
    *
    * For example, `target/a.txt` and `target/b.txt` exist, and the owner of `a.txt` can append:
    * ```
-   * group "Append"     -> [target/a.txt]
-   * group "Overwrite"  -> [target/a.txt, target/b.txt]
+   * list "Append"     -> [target/a.txt]
+   * list "Overwrite"  -> [target/a.txt, target/b.txt]
    * ```
-   * With no appendable file, the form has only the group of the overwrite. If no target file exists, there is no question.
+   * With no appendable file, the form has only the list of the overwrite. If no target file exists, there is no question.
    */
   private fun findExistingFilesQuestion(existingFiles: List<VirtualFile>, appendableFiles: List<VirtualFile>): ModPlanQuestion? {
     if (existingFiles.isEmpty()) return null
-    val overwrittenFilesSelector = createFilesSelector(ModPlanCopyOptions.OVERWRITTEN_FILES, existingFiles)
     if (appendableFiles.isEmpty()) {
-      val pane = OptPane.pane(OptPane.group(RefactoringBundle.message("copy.existing.files.overwrite.group"), overwrittenFilesSelector))
-      return ModPlanQuestion.Form(pane, listOf(ModPlanCopyOptions.OVERWRITTEN_FILES), null)
+      val overwrittenFilesSelector = createFilesSelector(ModPlanCopyOptions.OVERWRITTEN_FILES,
+                                                         RefactoringBundle.message("copy.existing.files.overwrite.group"), existingFiles)
+      return ModPlanQuestion.Form(OptPane.pane(overwrittenFilesSelector), listOf(ModPlanCopyOptions.OVERWRITTEN_FILES), null)
     }
     val pane = OptPane.pane(
-      OptPane.group(ModPlanCopyOptions.APPENDED_FILES.description.get(),
-                    createFilesSelector(ModPlanCopyOptions.APPENDED_FILES, appendableFiles)),
-      OptPane.group(ModPlanCopyOptions.OVERWRITTEN_FILES.description.get(), overwrittenFilesSelector),
+      createFilesSelector(ModPlanCopyOptions.APPENDED_FILES, ModPlanCopyOptions.APPENDED_FILES.description.get(), appendableFiles),
+      createFilesSelector(ModPlanCopyOptions.OVERWRITTEN_FILES, ModPlanCopyOptions.OVERWRITTEN_FILES.description.get(), existingFiles),
     )
     return ModPlanQuestion.Form(pane, listOf(ModPlanCopyOptions.APPENDED_FILES, ModPlanCopyOptions.OVERWRITTEN_FILES), null)
   }
 
-  private fun createFilesSelector(option: ModPlanOption<String>, files: List<VirtualFile>): OptMultiSelector {
+  private fun createFilesSelector(option: ModPlanOption<String>,
+                                  label: @NlsContexts.Label String,
+                                  files: List<VirtualFile>): OptMultiSelector {
     val choices = files.map { ModPlanQuestion.Choice(it.path, it.presentableUrl, null) }
-    return OptPane.multiSelector(option.id, choices, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY)
+    return OptPane.multiSelector(option.id, label, choices, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY)
   }
 
   companion object {

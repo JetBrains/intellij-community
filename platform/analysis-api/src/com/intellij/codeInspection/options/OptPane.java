@@ -1,10 +1,11 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInspection.options;
 
 import com.intellij.codeInspection.InspectionProfileEntry;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.util.containers.ContainerUtil;
 import org.intellij.lang.annotations.Language;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
@@ -437,6 +438,21 @@ public record OptPane(@NotNull List<@NotNull OptRegularComponent> components, @N
                                                         @NotNull List<? extends OptMultiSelector.OptElement> elements,
                                                         @NotNull OptMultiSelector.SelectionMode mode) {
     return new OptMultiSelector(bindId, elements, mode);
+  }
+
+  /**
+   * @param bindId   identifier of binding variable used by inspection; the corresponding variable is expected to be a mutable {@code List<OptElement>}.
+   * @param label    label above the control
+   * @param elements list of elements present in the list
+   * @param mode     selection mode
+   * @return a list with elements to select
+   */
+  @ApiStatus.Experimental
+  public static @NotNull OptMultiSelector multiSelector(@Language("jvm-field-name") @NotNull String bindId,
+                                                        @NotNull @NlsContexts.Label String label,
+                                                        @NotNull List<? extends OptMultiSelector.OptElement> elements,
+                                                        @NotNull OptMultiSelector.SelectionMode mode) {
+    return new OptMultiSelector(bindId, LocMessage.of(label), elements, mode, null);
   }
 
   /**

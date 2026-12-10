@@ -7,7 +7,6 @@ import com.intellij.codeInsight.generation.EqualsHashCodeTemplatesManager;
 import com.intellij.codeInsight.generation.EqualsHashCodeTemplatesManagerBase;
 import com.intellij.codeInsight.generation.GenerateEqualsHashCodeModCommandAction;
 import com.intellij.codeInspection.PatternVariableCanBeUsedInspection;
-import com.intellij.codeInspection.options.OptGroup;
 import com.intellij.codeInspection.options.OptMultiSelector;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.options.OptionContainer;
@@ -69,7 +68,7 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     ModEditOptions<?> fieldsForm = answer(templateForm, Map.of());
     assertEquals(List.of(JavaBundle.message("generate.equals.hashcode.equals.fields.chooser.title"),
                          JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title")),
-                 ReadAction.computeBlocking(() -> ContainerUtil.map(findGroups(fieldsForm), group -> group.label().label())));
+                 ReadAction.computeBlocking(() -> ContainerUtil.map(findSelectors(fieldsForm), selector -> selector.label().label())));
     Object first = firstElement(fieldsForm);
     ModCommand command = ReadAction.computeBlocking(() -> fieldsForm.applyOptions(Map.of("equalsFields", List.of(first),
                                                                                          "hashCodeFields", List.of(first))));
@@ -138,11 +137,11 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     ModEditOptions<?> fieldsForm = answer(ReadAction.computeBlocking(() -> findEditOptions(perform(createContext(fixture)))), Map.of());
     ReadAction.computeBlocking(() -> {
       OptionContainer container = fieldsForm.containerSupplier().get();
-      List<OptGroup> groups = ContainerUtil.map(container.getOptionsPane().components(), c -> assertInstanceOf(OptGroup.class, c));
-      List<? extends OptMultiSelector.OptElement> fields = assertInstanceOf(OptMultiSelector.class, groups.getFirst().children().getFirst()).elements();
+      List<OptMultiSelector> selectors =
+        ContainerUtil.map(container.getOptionsPane().components(), c -> assertInstanceOf(OptMultiSelector.class, c));
+      List<? extends OptMultiSelector.OptElement> fields = selectors.getFirst().elements();
       container.getOptionController().setOption("equalsFields", List.of(fields.getFirst()));
-      OptMultiSelector.SelectionValidator validator =
-        Objects.requireNonNull(assertInstanceOf(OptMultiSelector.class, groups.getLast().children().getFirst()).validator());
+      OptMultiSelector.SelectionValidator validator = Objects.requireNonNull(selectors.getLast().validator());
       assertNull(validator.getErrorMessage(List.of(fields.getFirst())));
       assertEquals(JavaBundle.message("generate.equals.hashcode.hashcode.fields.not.in.equals", fields.getLast().getText()),
                    validator.getErrorMessage(fields));
@@ -166,10 +165,10 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     ModEditOptions<?> templateForm = ReadAction.computeBlocking(() -> findEditOptions(perform(context)));
     assertEquals(JavaBundle.message("generate.hashcode.wizard.title"), templateForm.title());
     ModEditOptions<?> fieldsForm = answer(templateForm, Map.of());
-    List<OptGroup> groups = ReadAction.computeBlocking(() -> findGroups(fieldsForm));
-    assertEquals(1, groups.size());
-    assertEquals(JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title"), groups.getFirst().label().label());
-    assertNull(assertInstanceOf(OptMultiSelector.class, groups.getFirst().children().getFirst()).validator());
+    List<OptMultiSelector> selectors = ReadAction.computeBlocking(() -> findSelectors(fieldsForm));
+    assertEquals(1, selectors.size());
+    assertEquals(JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title"), selectors.getFirst().label().label());
+    assertNull(selectors.getFirst().validator());
   }
 
   @Test
@@ -259,7 +258,7 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     ModEditOptions<?> fieldsForm = answer(templateForm, Map.of("template", EqualsHashCodeTemplatesManagerBase.INTELLI_J_DEFAULT));
     ModEditOptions<?> nonNullForm = answer(fieldsForm, Map.of());
     assertEquals(JavaBundle.message("generate.equals.hashcode.non.null.fields.chooser.title"),
-                 ReadAction.computeBlocking(() -> findGroups(nonNullForm).getFirst().label().label()));
+                 ReadAction.computeBlocking(() -> findSelectors(nonNullForm).getFirst().label().label()));
 
     ModEditOptions<?> objectsFieldsForm = answer(templateForm, Map.of(
       "template", EqualsHashCodeTemplatesManager.JAVA_UTIL_OBJECTS_EQUALS_AND_HASH_CODE));
@@ -411,14 +410,14 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     return (ModEditOptions<?>)ContainerUtil.findLast(command.unpack(), c -> c instanceof ModEditOptions);
   }
 
-  private static @NotNull List<OptGroup> findGroups(@NotNull ModEditOptions<?> form) {
+  private static @NotNull List<OptMultiSelector> findSelectors(@NotNull ModEditOptions<?> form) {
     OptPane pane = form.containerSupplier().get().getOptionsPane();
-    return ContainerUtil.map(pane.components(), component -> assertInstanceOf(OptGroup.class, component));
+    return ContainerUtil.map(pane.components(), component -> assertInstanceOf(OptMultiSelector.class, component));
   }
 
   private static @NotNull Object firstElement(@NotNull ModEditOptions<?> form) {
     return ReadAction.computeBlocking(
-      () -> assertInstanceOf(OptMultiSelector.class, findGroups(form).getFirst().children().getFirst()).elements().getFirst());
+      () -> findSelectors(form).getFirst().elements().getFirst());
   }
 
   /**

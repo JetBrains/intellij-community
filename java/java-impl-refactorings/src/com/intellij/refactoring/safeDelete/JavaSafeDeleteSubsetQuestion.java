@@ -219,8 +219,9 @@ final class JavaSafeDeleteSubsetQuestion implements ModPlanQuestion.Custom {
    */
   @Override
   public @NotNull Form fallback() {
-    OptMultiSelector selector = OptPane.multiSelector(myNames.getId(), myOfferedChoices, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY);
+    OptMultiSelector selector = OptPane.multiSelector(myNames.getId(), myNames.getDescription().get(), myOfferedChoices,
+                                                      OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY);
     Storage storage = mySwitch.getDefaultValue() ? Storage.chooseAll(myNames, myOfferedNames) : null;
-    return new Form(OptPane.pane(OptPane.group(myNames.getDescription().get(), selector)), List.of(myNames), storage);
+    return new Form(OptPane.pane(selector), List.of(myNames), storage);
   }
 }

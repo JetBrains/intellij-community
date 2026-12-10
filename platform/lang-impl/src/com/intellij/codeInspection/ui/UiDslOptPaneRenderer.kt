@@ -494,6 +494,12 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
           cell(scroll)
             .align(Align.FILL)
             .apply {
+              val label = component.label.label()
+              if (label.isNotBlank()) {
+                label(label, LabelPosition.TOP)
+              }
+            }
+            .apply {
               if (validator == null) return@apply
               validationRequestor { validate -> context.optionListeners.add(validate) }
               validationOnInput {

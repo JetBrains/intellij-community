@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.refactoring;
 
-import com.intellij.codeInspection.options.OptGroup;
 import com.intellij.codeInspection.options.OptMultiSelector;
 import com.intellij.codeInspection.options.OptRegularComponent;
 import com.intellij.model.SymbolPointer;
@@ -200,11 +199,8 @@ public class ModPlanCopyRefactoringTest {
       assertEquals(List.of(ModPlanCopyOptions.APPENDED_FILES, ModPlanCopyOptions.OVERWRITTEN_FILES), form.options());
       Map<String, List<String>> choicesById = new HashMap<>();
       for (OptRegularComponent component : form.pane().components()) {
-        for (OptRegularComponent child : ((OptGroup)component).children()) {
-          if (child instanceof OptMultiSelector selector) {
-            choicesById.put(selector.bindId(), ContainerUtil.map(selector.elements(), OptMultiSelector.OptElement::getText));
-          }
-        }
+        OptMultiSelector selector = assertInstanceOf(OptMultiSelector.class, component);
+        choicesById.put(selector.bindId(), ContainerUtil.map(selector.elements(), OptMultiSelector.OptElement::getText));
       }
       assertEquals(List.of(existingAppended.getPresentableUrl()), choicesById.get(ModPlanCopyOptions.APPENDED_FILES.getId()));
       assertEquals(List.of(existingAppended.getPresentableUrl(), existingOverwritten.getPresentableUrl()),

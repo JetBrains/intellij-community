@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.refactoring;
 
-import com.intellij.codeInspection.options.OptGroup;
+import com.intellij.codeInspection.options.OptMultiSelector;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
@@ -9,10 +9,10 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
-import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiImplicitClass;
 import com.intellij.psi.PsiJavaFile;
@@ -234,8 +234,8 @@ public class CopyClassOnModPlanTest extends CopyClassTest {
       });
 
       ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, questions.getLast());
-      OptGroup group = assertInstanceOf(OptGroup.class, form.pane().components().getFirst());
-      assertEquals(RefactoringBundle.message("copy.existing.files.overwrite.group"), group.label().label());
+      OptMultiSelector selector = assertInstanceOf(OptMultiSelector.class, form.pane().components().getFirst());
+      assertEquals(RefactoringBundle.message("copy.existing.files.overwrite.group"), selector.label().label());
     });
   }
 

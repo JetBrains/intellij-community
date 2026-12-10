@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("ReplacePutWithAssignment", "ReplaceGetOrSet")
 
 package com.intellij.inspectopedia.extractor
@@ -13,6 +13,7 @@ import com.intellij.codeInspection.options.OptDescribedComponent
 import com.intellij.codeInspection.options.OptDropdown
 import com.intellij.codeInspection.options.OptExpandableString
 import com.intellij.codeInspection.options.OptGroup
+import com.intellij.codeInspection.options.OptMultiSelector
 import com.intellij.codeInspection.options.OptNumber
 import com.intellij.codeInspection.options.OptPane
 import com.intellij.codeInspection.options.OptRadioButton
@@ -187,6 +188,7 @@ private fun getMyText(cmp: OptComponent): LocMessage? {
     is OptExpandableString -> cmp.label
     is OptStringList -> cmp.label
     is OptTable -> cmp.label
+    is OptMultiSelector -> cmp.label
     is OptTableColumn -> cmp.name
     is OptTab -> cmp.label
     is OptDropdown -> cmp.splitLabel
