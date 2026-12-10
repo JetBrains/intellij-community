@@ -513,6 +513,8 @@
                     beanClass="com.intellij.refactoring.modplan.rename.ModPlanRenameSupportedLanguage" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.refactoring.modPlanCopyProvider"
                     interface="com.intellij.refactoring.modplan.copy.ModPlanCopyProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.refactoring.modPlanChangeSignatureProvider"
+                    interface="com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.moveFileHandler" interface="com.intellij.refactoring.move.moveFilesOrDirectories.MoveFileHandler" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.rename.symbolRenameTargetFactory" dynamic="true"
                     interface="com.intellij.refactoring.rename.symbol.SymbolRenameTargetFactory"/>

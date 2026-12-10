@@ -912,6 +912,48 @@ a:com.intellij.refactoring.RefactoringCodeVisionSupport
 c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - com.intellij.refactoring.BaseRefactoringProcessor
 - *:<init>(com.intellij.psi.PsiElement,java.util.List,com.intellij.refactoring.util.DocCommentPolicy,Z):V
+*f:com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureOptions
+- sf:CHANGE_BASE_METHOD:com.intellij.refactoring.modplan.ModPlanOption
+- sf:PARAMETERS:com.intellij.refactoring.modplan.ModPlanOption
+*:com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureProvider
+- sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
+- a:analyze(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange):com.intellij.refactoring.modplan.ModPlanChain
+- a:isApplicable(com.intellij.model.SymbolPointer):Z
+- a:prepareRequest(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.ModPlanChain
+*f:com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureRefactoring
+- com.intellij.refactoring.modplan.ModPlanRefactoring
+- *sf:Companion:com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureRefactoring$Companion
+- <init>():V
+- chain(com.intellij.refactoring.modplan.ModPlanChainBuilder):com.intellij.refactoring.modplan.ModPlanChain
+- *sf:getInstance():com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureRefactoring
+- id():java.lang.String
+- isSupported(com.intellij.refactoring.modplan.ModPlanRequest):Z
+- *sf:request(com.intellij.openapi.project.Project,com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange,com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanRequest
+- *sf:request(com.intellij.openapi.project.Project,com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange,com.intellij.refactoring.modplan.ModPlanOptionValues,com.intellij.psi.search.SearchScope):com.intellij.refactoring.modplan.ModPlanRequest
+- title():java.lang.String
+*f:com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureRefactoring$Companion
+- f:getInstance():com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureRefactoring
+- f:request(com.intellij.openapi.project.Project,com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange,com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanRequest
+- f:request(com.intellij.openapi.project.Project,com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange,com.intellij.refactoring.modplan.ModPlanOptionValues,com.intellij.psi.search.SearchScope):com.intellij.refactoring.modplan.ModPlanRequest
+- bs:request$default(com.intellij.refactoring.modplan.changeSignature.ModPlanChangeSignatureRefactoring$Companion,com.intellij.openapi.project.Project,com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange,com.intellij.refactoring.modplan.ModPlanOptionValues,com.intellij.psi.search.SearchScope,I,java.lang.Object):com.intellij.refactoring.modplan.ModPlanRequest
+*f:com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange
+- java.lang.Record
+- <init>(java.util.List):V
+- f:equals(java.lang.Object):Z
+- format():java.lang.String
+- f:hashCode():I
+- parameters():java.util.List
+- s:parse(java.lang.String):com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange
+*f:com.intellij.refactoring.modplan.changeSignature.ModPlanSignatureChange$Parameter
+- java.lang.Record
+- sf:NEW_PARAMETER:I
+- <init>(I,java.lang.String,java.lang.String,java.lang.String):V
+- defaultValue():java.lang.String
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- name():java.lang.String
+- oldIndex():I
+- typeText():java.lang.String
 *f:com.intellij.refactoring.modplan.copy.ModPlanCopyOptions
 - sf:APPENDED_FILES:com.intellij.refactoring.modplan.ModPlanOption
 - sf:NEW_NAME:com.intellij.refactoring.modplan.ModPlanOption
