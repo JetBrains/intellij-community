@@ -69,7 +69,9 @@ interface ActionCallback {
  * So some fixed component needs to be passed into [ActionManager.tryToExecute]
  */
 fun Driver.invokeGlobalBackendAction(actionId: String, project: Project? = null, now: Boolean = true) {
-  val contextProject = project ?: service<ProjectManager>(rdTarget = RdTarget.BACKEND).getOpenProjects().single()
+  val contextProject = project
+                       ?: singleOpenProjectOrNull(RdTarget.BACKEND)
+                       ?: throw IllegalStateException(noSingleProjectMessage(RdTarget.BACKEND))
   val targetComponent = service<WindowManager>(rdTarget = RdTarget.BACKEND).getIdeFrame(contextProject)?.getComponent() // make sure there's an action in the context
   invokeAction(actionId, now, component = targetComponent, rdTarget = RdTarget.BACKEND)
 }

@@ -3,6 +3,7 @@ package com.intellij.driver.sdk
 import com.intellij.driver.client.Driver
 import com.intellij.driver.client.Remote
 import com.intellij.driver.client.service
+import com.intellij.driver.client.utility
 import com.intellij.driver.model.RdTarget
 import com.intellij.driver.sdk.jdk.RemotePath
 import com.intellij.driver.sdk.jdk.remotePath
@@ -34,16 +35,64 @@ fun Driver.getDefaultProject(): Project {
   return service<ProjectManager>().getDefaultProject()
 }
 
+/**
+ * The project of the test, see [singleProjectOrNull].
+ *
+ * @throws IllegalStateException when no project fits. The message names the open projects.
+ */
 fun Driver.singleProject(rdTarget: RdTarget = RdTarget.DEFAULT): Project {
-  val project = service<ProjectManager>(rdTarget).getOpenProjects().singleOrNull() ?: service<LightEditService>().getProject()
-  if (project == null) {
-    throw IllegalStateException("No projects are opened")
+  return singleProjectOrNull(rdTarget) ?: throw IllegalStateException(noSingleProjectMessage(rdTarget))
+}
+
+/**
+ * The project of the test: the project of [singleOpenProjectOrNull], else the LightEdit project, else `null`.
+ */
+internal fun Driver.singleProjectOrNull(rdTarget: RdTarget = RdTarget.DEFAULT): Project? {
+  return singleOpenProjectOrNull(rdTarget) ?: service<LightEditService>().getProject()
+}
+
+/**
+ * The only open project, else the frame guest of two open projects, else `null`.
+ *
+ * A workspace of JetBrains Light with one folder opens two projects: the host owns the frame, and the folder is its frame guest.
+ * The folder holds the files of the test, so the guest is the project of the test.
+ */
+internal fun Driver.singleOpenProjectOrNull(rdTarget: RdTarget): Project? {
+  val openProjects = getOpenProjects(rdTarget)
+  return openProjects.singleOrNull() ?: singleFrameGuest(openProjects, rdTarget)
+}
+
+/**
+ * The frame guest of two open projects, else `null`. The other project is then the owner of the frame of the guest.
+ * Two open projects cannot both be frame guests, because the owner of a frame guest stays open.
+ */
+private fun Driver.singleFrameGuest(openProjects: List<Project>, rdTarget: RdTarget): Project? {
+  if (openProjects.size != 2) return null
+  val frameGuests = utility<IdeFrameGuests>(rdTarget)
+  return openProjects.firstOrNull { frameGuests.isFrameGuest(it) }
+}
+
+/**
+ * The message for a failed search of the project of the test. It names each open project with its path and tells which of them
+ * are frame guests.
+ */
+internal fun Driver.noSingleProjectMessage(rdTarget: RdTarget): String {
+  val openProjects = getOpenProjects(rdTarget)
+  if (openProjects.isEmpty()) return "No projects are opened"
+  val frameGuests = utility<IdeFrameGuests>(rdTarget)
+  return openProjects.joinToString(prefix = "Cannot select the project of the test among ${openProjects.size} open projects: ") {
+    val frameGuest = if (frameGuests.isFrameGuest(it)) ", frame guest" else ""
+    "${it.getName()} (${it.getBasePath()}$frameGuest)"
   }
-  return project
+}
+
+@Remote("com.intellij.openapi.wm.impl.IdeFrameGuests")
+private interface IdeFrameGuests {
+  fun isFrameGuest(project: Project): Boolean
 }
 
 fun Driver.isProjectOpened(project: Project? = null): Boolean {
-  val projectToCheck = project ?: getOpenProjects().singleOrNull() ?: service<LightEditService>().getProject()
+  val projectToCheck = project ?: singleProjectOrNull()
   if (projectToCheck?.isInitialized() == true) {
     val ideFrame = getIdeFrame(projectToCheck)
     return ideFrame?.getComponent()?.isShowing() == true
