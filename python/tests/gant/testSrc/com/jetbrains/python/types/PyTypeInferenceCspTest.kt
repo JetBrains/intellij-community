@@ -4,6 +4,7 @@ package com.jetbrains.python.types
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.junit5.RegistryKey
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
@@ -661,6 +662,7 @@ class PyTypeInferenceCspTest : PyCodeInsightTestCase() {
 
   @TestFor(issues = ["PY-91194"])
   @Test
+  @RegistryKey("python.use.better.control.flow.type.inference", "true")
   fun `Performance of combination of overloads and control flow and csp`() = test("""
     class Solution:
         def maxProduct(self, nums: list[int]) -> int:

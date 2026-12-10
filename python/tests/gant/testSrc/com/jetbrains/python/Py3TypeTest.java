@@ -11,6 +11,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.RegistryKey;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
@@ -500,6 +501,7 @@ public class Py3TypeTest {
 
   @TestFor(issues = "PY-89956")
   @Test
+  @RegistryKey(key = "python.use.better.control.flow.type.inference", value = "true")
   public void testLongDefUseChainStackOverflow() {
     String code = """
                   x = 0

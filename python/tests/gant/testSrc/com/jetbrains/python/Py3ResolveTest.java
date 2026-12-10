@@ -23,6 +23,7 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.RegistryKey;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
@@ -1396,6 +1397,7 @@ public class Py3ResolveTest {
 
   // PY-82850, PY-83181
   @Test
+  @RegistryKey(key = "python.use.better.control.flow.type.inference", value = "true")
   public void testNonIdempotentComputation() {
     CodeInsightTestFixture myFixture = resolve.get().getFixture();
     RecursionManager.assertOnRecursionPrevention(resolve.get().getTestRootDisposable());
@@ -1410,6 +1412,7 @@ public class Py3ResolveTest {
 
   // PY-83803
   @Test
+  @RegistryKey(key = "python.use.better.control.flow.type.inference", value = "true")
   public void testNonIdempotentComputation2() {
     CodeInsightTestFixture myFixture = resolve.get().getFixture();
     RecursionManager.assertOnRecursionPrevention(resolve.get().getTestRootDisposable());

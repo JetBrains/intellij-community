@@ -12,6 +12,7 @@ import com.intellij.psi.util.QualifiedName;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.RegistryKey;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
@@ -721,6 +722,7 @@ public class Py3UnresolvedReferencesInspectionTest {
 
   // PY-89245
   @Test
+  @RegistryKey(key = "python.use.better.control.flow.type.inference", value = "true")
   public void testFlakyLoop() {
     inspectionFixture.get().doTestByText("""
                    class ListNode:

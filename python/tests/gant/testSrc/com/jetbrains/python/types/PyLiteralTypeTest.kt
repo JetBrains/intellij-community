@@ -8,6 +8,7 @@ import com.intellij.idea.TestFor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestDisposable
 import com.jetbrains.python.codeInsight.controlflow.PyTypeAssertionEvaluator
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
@@ -1497,6 +1498,7 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-80620"])
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `unary minus on int literal variable reassigned in loop`() = test("""
       def f(c: bool):
           x = 1
@@ -1508,6 +1510,7 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-80620"])
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `unary operators that make new literals in loop widen to int`() = test("""
       def f(c: bool):
           x = 0
@@ -1519,6 +1522,7 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-80620"])
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `unary operators in loop branches widen to int`() = test("""
       def f(c: bool, d: bool):
           x = 1

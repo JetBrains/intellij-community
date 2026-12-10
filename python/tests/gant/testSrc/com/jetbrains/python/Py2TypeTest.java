@@ -7,6 +7,7 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.RecursionManager;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.RegistryKey;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
@@ -68,6 +69,7 @@ public class Py2TypeTest {
 
   // PY-91387
   @Test
+  @RegistryKey(key = "python.use.better.control.flow.type.inference", value = "true")
   public void testMutuallyRecursiveFunctionsWithUnannotatedParameters() {
     RecursionManager.assertOnRecursionPrevention(py.get().getTestRootDisposable());
     final String text = """
@@ -102,6 +104,7 @@ public class Py2TypeTest {
 
   // PY-91387
   @Test
+  @RegistryKey(key = "python.use.better.control.flow.type.inference", value = "true")
   public void testSelfRecursiveFunctionWithUnannotatedParameter() {
     RecursionManager.assertOnRecursionPrevention(py.get().getTestRootDisposable());
     final String text = """

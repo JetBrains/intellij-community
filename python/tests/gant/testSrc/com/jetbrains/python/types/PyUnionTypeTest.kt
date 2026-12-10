@@ -14,6 +14,7 @@ import com.intellij.openapi.util.registry.RegistryValueSource
 import com.intellij.openapi.util.registry.ValueWithSource
 import com.intellij.openapi.util.registry.migrateRegistryToAdvSettings
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestDisposable
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
@@ -1002,6 +1003,7 @@ class PyUnionTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-89798"])
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `augmented assignment on multiple local variables no false positive`() = test("""
       def foo() -> None:
           left, right = 0, 42
