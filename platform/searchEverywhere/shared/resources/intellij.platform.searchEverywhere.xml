@@ -4,6 +4,7 @@
     <module name="intellij.libraries.jetbrains.annotations"/>
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.libraries.kotlinx.serialization.core"/>
+    <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
@@ -90,6 +91,12 @@
       implementation="com.intellij.platform.searchEverywhere.providers.classes.SeClassesProviderFactory"/>
     <searchEverywhere.itemsProviderFactory
       implementation="com.intellij.platform.searchEverywhere.providers.symbols.SeSymbolsProviderFactory"/>
+
+    <!-- The recent files provider reads the editor history, which is local in monolith, light and RD backend.
+         Same as for the providers above, this declaration also brings it to ThinClient,
+         where it is de-prioritized in favor of the BE one -->
+    <searchEverywhere.itemsProviderFactory
+      implementation="com.intellij.platform.searchEverywhere.providers.recentFiles.SeRecentFilesProviderFactory"/>
 
     <!-- The fallback presentation provider. It answers for every item, so it must stay last. -->
     <searchEverywhere.targetPresentationProvider

@@ -53,6 +53,7 @@ jvm_library(
         "//platform/refactoring",
         "//platform/indexing-api:indexing",
         "//platform/welcome-screen",
+        "//platform/analysis-api:analysis",
     ],
 )
 ### auto-generated section `build intellij.platform.searchEverywhere` end

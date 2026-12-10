@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.platform.searchEverywhere.backend.providers.recentFiles
+package com.intellij.platform.searchEverywhere.providers.recentFiles
 
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.util.gotoByName.ChooseByNameItemProvider
