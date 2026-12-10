@@ -374,6 +374,7 @@ def rust_tool_crate(
         cross_module_crates = {},
         test_data = [],
         compile_data = [],
+        data = [],
         native_deps = [],
         testdata_env = None,
         closure = False,
@@ -441,6 +442,8 @@ def rust_tool_crate(
       test_data: more run-time data of the unit test, such as the `<name>_testdata` filegroup of another crate.
       compile_data: the files that the crate reads at compile time (`include_str!`). Its unit test gets them as
         run-time data too.
+      data: the run-time data of the library or the binary, such as a binary that it starts. The data is in the
+        runfiles of the binary and of each target that depends on the crate.
       native_deps: the C libraries that the crate links, which a `build.rs` of the crate builds under cargo. Bazel runs
         no build script of a crate of the workspace.
       testdata_env: the environment variable that gives a test the path of `testdata/`. The test also gets
@@ -530,6 +533,7 @@ def rust_tool_crate(
         test_deps = test_deps,
         integration_test_deps = integration_test_deps,
         compile_data = compile_data,
+        data = data,
         test_data = test_data,
         testdata_env = testdata_env,
         closure = closure,
@@ -650,6 +654,7 @@ def _rust_tool_targets(
         clippy_config = None,
         closure_platform = None,
         binaries = {},
+        data = [],
         rustc_env = {},
         target_compatible_with = None,
         library_tags = [],
@@ -687,6 +692,8 @@ def _rust_tool_targets(
     crate_extra = dict(clippy_attrs)
     if binaries:
         srcs = [src for src in srcs if src not in binaries.values()]
+    if data:
+        crate_extra["data"] = data
     if rustc_env:
         crate_extra["rustc_env"] = rustc_env
     if library_tags and not is_binary:
