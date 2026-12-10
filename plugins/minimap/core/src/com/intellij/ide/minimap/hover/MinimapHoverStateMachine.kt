@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.minimap.hover
 
-import com.intellij.ide.minimap.MinimapPanel
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -13,21 +12,26 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-internal class MinimapHoverStateMachine(
+@ApiStatus.Internal
+class MinimapHoverStateMachine(
   parentScope: CoroutineScope,
-  private val panel: MinimapPanel,
-  private val onStateChanged: (MinimapHoverTarget?) -> Unit
+  private val timerContext: CoroutineContext = Dispatchers.EDT + ModalityState.nonModal().asContextElement(), // runs the delays
+  private val timeSource: TimeSource = TimeSource.Monotonic,
+  private val onStateChanged: (MinimapHoverTarget?) -> Unit,
 ): Disposable {
   private val scope = parentScope.childScope("MinimapHoverStateMachine")
   private var activeTarget: MinimapHoverTarget? = null
   private var pendingTarget: MinimapHoverTarget? = null
   private var pendingActivationJob: Job? = null
   private var pendingDeactivationJob: Job? = null
-  private var lastDeactivation: TimeSource.Monotonic.ValueTimeMark? = null
+  private var lastDeactivation: TimeMark? = null
 
   override fun dispose() {
     cancelPendingActivation()
@@ -84,7 +88,7 @@ internal class MinimapHoverStateMachine(
     cancelPendingActivation()
     if (activeTarget == null || pendingDeactivationJob != null) return
 
-    pendingDeactivationJob = scope.launch(Dispatchers.EDT + ModalityState.nonModal().asContextElement()) {
+    pendingDeactivationJob = scope.launch(timerContext) {
       delay(LEAVE_DELAY)
       pendingDeactivationJob = null
       deactivateNow()
@@ -120,12 +124,11 @@ internal class MinimapHoverStateMachine(
 
     activeTarget = target
     onStateChanged(target)
-    panel.repaint()
   }
 
   private fun scheduleActivation(target: MinimapHoverTarget, activationDelay: Duration) {
     pendingTarget = target
-    pendingActivationJob = scope.launch(Dispatchers.EDT + ModalityState.nonModal().asContextElement()) {
+    pendingActivationJob = scope.launch(timerContext) {
       delay(activationDelay)
       val latest = pendingTarget
       if (latest != null) {
@@ -154,16 +157,14 @@ internal class MinimapHoverStateMachine(
     pendingTarget = null
     activeTarget = target
     onStateChanged(activeTarget)
-    panel.repaint()
   }
 
   private fun deactivateNow() {
     pendingTarget = null
     if (activeTarget == null) return
     activeTarget = null
-    lastDeactivation = TimeSource.Monotonic.markNow()
+    lastDeactivation = timeSource.markNow()
     onStateChanged(null)
-    panel.repaint()
   }
 
   private fun cancelPendingDeactivation() {
@@ -177,8 +178,8 @@ internal class MinimapHoverStateMachine(
   }
 
   companion object {
-    private val INITIAL_HOVER_DELAY: Duration = 300.milliseconds
-    private val LEAVE_DELAY: Duration = 100.milliseconds
-    private val RESHOW_WINDOW: Duration = 500.milliseconds
+    val INITIAL_HOVER_DELAY: Duration = 300.milliseconds
+    val LEAVE_DELAY: Duration = 100.milliseconds
+    val RESHOW_WINDOW: Duration = 500.milliseconds
   }
 }

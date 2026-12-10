@@ -39,8 +39,9 @@ class MinimapHoverController(
   private var hoverEnabled = true
   private var hoverComputationJob: Job? = null
 
-  private val hoverStateMachine = MinimapHoverStateMachine(scope, panel) { target ->
+  private val hoverStateMachine = MinimapHoverStateMachine(scope) { target ->
     presenter.setTarget(target)
+    panel.repaint()
   }.also {
     Disposer.register(this, it)
   }
