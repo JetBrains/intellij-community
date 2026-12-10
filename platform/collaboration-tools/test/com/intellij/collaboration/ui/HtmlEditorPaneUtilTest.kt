@@ -59,6 +59,39 @@ class HtmlEditorPaneUtilTest {
       }
     }
 
+  // https://youtrack.jetbrains.com/issue/IJPL-264418
+  @Test
+  fun `the text of each table cell starts at the top of its row`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.UI) {
+      val pane = SimpleHtmlPane(addBrowserListener = false).apply {
+        setHtmlBody(table("Area" to "Settings ".repeat(20) + "End"))
+      }
+      layOutAndPaint(pane, NARROW_WIDTH)
+      val text = pane.document.getText(0, pane.document.length)
+      val name = pane.modelToView2D(text.indexOf("Area"))
+      val value = pane.modelToView2D(text.indexOf("Settings"))
+      val valueEnd = pane.modelToView2D(text.indexOf("End"))
+
+      assertThat(valueEnd.y).describedAs("the value has more than one line").isGreaterThan(value.maxY)
+      assertThat(name.y).isEqualTo(value.y)
+    }
+  }
+
+  @Test
+  fun `a table cell keeps the alignment of its valign`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.UI) {
+      val pane = SimpleHtmlPane(addBrowserListener = false).apply {
+        setHtmlBody("<table><tr><td valign=\"bottom\">Area</td><td>${"Settings ".repeat(20)}End</td></tr></table>")
+      }
+      layOutAndPaint(pane, NARROW_WIDTH)
+      val text = pane.document.getText(0, pane.document.length)
+      val name = pane.modelToView2D(text.indexOf("Area"))
+      val valueEnd = pane.modelToView2D(text.indexOf("End"))
+
+      assertThat(name.y).isEqualTo(valueEnd.y)
+    }
+  }
+
   private fun layOutAndPaint(pane: JEditorPane, width: Int): BufferedImage {
     pane.setSize(width, Int.MAX_VALUE / 2)
     pane.setSize(width, pane.preferredSize.height)

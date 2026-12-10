@@ -69,9 +69,12 @@ private const val CUSTOM_IMAGE_STYLE = "p.custom_image { padding: 4px 0 4px 0; }
 /**
  * A line in the bounds color above each row of `td` cells. The header row of a Markdown table has `th` cells, so it
  * gets no line. The table has no spacing between its cells, so the line goes across the full row.
+ *
+ * The text of each cell starts at the top of its row. The rule is on the row, so the `valign` of a cell still wins.
  */
 private fun tableRowRuleStyleSheet(): StyleSheet = StyleSheetUtil.loadStyleSheet(
   "table { border-spacing: 0; }\n" +
+  "tr { vertical-align: top; }\n" +
   "td { border-top: ${JBUIScale.scale(1)}px solid ${ColorUtil.toHtmlColor(UIUtil.getBoundsColor())}; }"
 )
 

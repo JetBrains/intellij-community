@@ -23,6 +23,8 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.Element;
 import javax.swing.text.MutableAttributeSet;
+import javax.swing.text.Style;
+import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 import javax.swing.text.ViewFactory;
 import javax.swing.text.html.CSS;
@@ -40,6 +42,7 @@ import java.beans.PropertyChangeListener;
 import java.net.URL;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.StreamSupport;
 
@@ -312,6 +315,48 @@ public class JBHtmlEditorKit extends HTMLEditorKit {
 
     public long getModCount() {
       return myModCount;
+    }
+
+    @Override
+    protected Element createBranchElement(Element parent, AttributeSet a) {
+      Object tag = a.getAttribute(StyleConstants.NameAttribute);
+      if (tag == HTML.Tag.TD || tag == HTML.Tag.TH || tag == HTML.Tag.TR) {
+        return new TableCellElement(parent, a);
+      }
+      return super.createBranchElement(parent, a);
+    }
+
+    /**
+     * A table cell or row whose {@code valign} follows its CSS {@code vertical-align}: {@code top}, {@code middle} or
+     * {@code bottom}. A Swing table cell reads only {@code valign}, from the cell or else from its row.
+     * <p>
+     * The element reads the CSS at each query, so a style sheet rule added after the parse applies at the next layout.
+     * As in a browser, the {@code style} attribute comes first, then the style sheet rules, then the {@code valign} of the HTML.
+     */
+    private final class TableCellElement extends BlockElement {
+      private TableCellElement(Element parent, AttributeSet a) {
+        super(parent, a);
+      }
+
+      @Override
+      public Object getAttribute(Object attrName) {
+        if (attrName == HTML.Attribute.VALIGN) {
+          String alignment = cssVerticalAlign();
+          if (alignment != null) return alignment;
+        }
+        return super.getAttribute(attrName);
+      }
+
+      private @Nullable String cssVerticalAlign() {
+        // The parent element does not give its value. CSS does not inherit vertical-align.
+        Object value = isDefined(CSS.Attribute.VERTICAL_ALIGN) ? super.getAttribute(CSS.Attribute.VERTICAL_ALIGN) : null;
+        if (value == null && super.getAttribute(StyleConstants.NameAttribute) instanceof HTML.Tag tag) {
+          Style rule = getStyleSheet().getRule(tag, this);
+          value = rule == null ? null : rule.getAttribute(CSS.Attribute.VERTICAL_ALIGN);
+        }
+        String alignment = value == null ? null : value.toString().trim().toLowerCase(Locale.ROOT);
+        return "top".equals(alignment) || "middle".equals(alignment) || "bottom".equals(alignment) ? alignment : null;
+      }
     }
 
     public void tryRunUnderWriteLock(Runnable runnable) {

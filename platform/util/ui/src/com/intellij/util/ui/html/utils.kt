@@ -22,6 +22,7 @@ import javax.swing.text.Element
 import javax.swing.text.FlowView
 import javax.swing.text.GlyphView
 import javax.swing.text.LabelView
+import javax.swing.text.StyleConstants
 import javax.swing.text.StyleContext
 import javax.swing.text.View
 import javax.swing.text.View.X_AXIS
@@ -110,6 +111,10 @@ fun visitViews(view: View, visitor: (View) -> Unit) {
   visitor(view)
 }
 
+/**
+ * Reads the CSS of each view in the tree again. Each table cell and its ancestors lay out again at the next layout pass,
+ * because a new style sheet rule can change the `vertical-align` of a cell without a change of a size.
+ */
 @ApiStatus.Internal
 fun View.reapplyCss() {
   visitViews(this) { childView ->
@@ -117,6 +122,21 @@ fun View.reapplyCss() {
       is BlockView -> blockViewSetPropertiesFromAttributesMethod.invoke(childView)
       is LabelView -> labelViewSetPropertiesFromAttributesMethod.invoke(childView)
     }
+    if (childView is BoxView && childView.isTableCell()) {
+      childView.invalidateVerticalLayoutUpToRoot()
+    }
+  }
+  preferenceChanged(null, true, true)
+}
+
+private fun View.isTableCell(): Boolean =
+  element?.attributes?.getAttribute(StyleConstants.NameAttribute).let { it == HTML.Tag.TD || it == HTML.Tag.TH }
+
+private fun View.invalidateVerticalLayoutUpToRoot() {
+  var view: View? = this
+  while (view != null) {
+    (view as? BoxView)?.layoutChanged(View.Y_AXIS)
+    view = view.parent
   }
 }
 
