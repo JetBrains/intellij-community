@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.codeInsight
 
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
 import com.intellij.codeInsight.daemon.GutterIconNavigationHandler
 import com.intellij.codeInsight.daemon.LineMarkerInfo
 import com.intellij.find.FindManager
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.awt.event.MouseEvent
@@ -78,6 +80,15 @@ import javax.swing.JLabel
 @Layers.Functional
 class PyEdtSearchWorkTest : PyCodeInsightTestCase() {
   private val disposable: Disposable = Disposer.newDisposable("PyEdtSearchWorkTest")
+
+  /**
+   * The daemon highlights the file of the test in the background and runs the same searches,
+   * so a recorder would count the work of the daemon too.
+   */
+  @BeforeEach
+  fun disableDaemonUpdateByTimer() = runInEdtAndWait {
+    DaemonCodeAnalyzer.getInstance(myFixture.project).disableUpdateByTimer(disposable)
+  }
 
   @AfterEach
   fun disposeRecorders() {
