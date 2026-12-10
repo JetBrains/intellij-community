@@ -95,7 +95,7 @@ public abstract class TextEditorHighlightingPass implements HighlightingPass {
 
   @Override
   public @NotNull Condition<?> getExpiredCondition() {
-    return (Condition<Object>)o -> ReadAction.computeBlocking(() -> !isValid());
+    return (Condition<Object>)_ -> ReadAction.computeBlocking(() -> !isValid());
   }
 
   /**
@@ -174,8 +174,9 @@ public abstract class TextEditorHighlightingPass implements HighlightingPass {
 
   @ApiStatus.Internal
   public void setContext(@NotNull CodeInsightContext context) {
-    LOG.assertTrue(myContext == null || myContext == CodeInsightContexts.anyContext(),
-                   "context is already assigned for highlighting pass " + this);
+    if (myContext != null && myContext != CodeInsightContexts.anyContext()) {
+      LOG.error("context is already assigned for highlighting pass " + this);
+    }
     myContext = context;
   }
 
