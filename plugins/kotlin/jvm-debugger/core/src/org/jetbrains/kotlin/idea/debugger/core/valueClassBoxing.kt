@@ -22,8 +22,8 @@ import kotlin.metadata.isDefinitelyNonNull
 import kotlin.metadata.isNullable
 import kotlin.metadata.jvm.KotlinClassMetadata
 
-private const val BOX_METHOD_NAME = "box-impl"
-private const val UNBOX_METHOD_NAME = "unbox-impl"
+internal const val BOX_METHOD_NAME = "box-impl"
+internal const val UNBOX_METHOD_NAME = "unbox-impl"
 
 /**
  * An instance of the inline class [type].
