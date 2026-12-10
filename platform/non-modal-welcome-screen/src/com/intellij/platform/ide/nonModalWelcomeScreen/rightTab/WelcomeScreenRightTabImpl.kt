@@ -422,8 +422,22 @@ internal class WelcomeScreenRightTabImpl(
   }
 
   private fun createFooter() {
-    val coroutineScope = contentProvider.coroutineScope
+    // The layout of the tab places its second child at the bottom, so the footer exists also with no control.
+    val footerWrapper = JPanel(VerticalLayout(UIUtil.DEFAULT_VGAP, SwingConstants.CENTER))
+    footerWrapper.isOpaque = false
+    component.add(footerWrapper)
+
     val models = createFooterModels()
+    // A toolbar with no action still takes its height.
+    if (models.isNotEmpty()) {
+      footerWrapper.add(createFooterToolbar(models))
+    }
+
+    addErrorReportAlert(footerWrapper)
+  }
+
+  private fun createFooterToolbar(models: List<InfoPanelModel>): JComponent {
+    val coroutineScope = contentProvider.coroutineScope
     val actions = models.mapIndexed { index, model ->
       val addBorder = index < models.size - 1
       when (model) {
@@ -436,13 +450,7 @@ internal class WelcomeScreenRightTabImpl(
     toolbar.targetComponent = component
     toolbar.layoutStrategy = ToolbarLayoutStrategy.NOWRAP_STRATEGY
     toolbar.component.isOpaque = false
-
-    val footerWrapper = JPanel(VerticalLayout(UIUtil.DEFAULT_VGAP, SwingConstants.CENTER))
-    footerWrapper.isOpaque = false
-    component.add(footerWrapper)
-    footerWrapper.add(toolbar.component)
-
-    addErrorReportAlert(footerWrapper)
+    return toolbar.component
   }
 
   private fun addErrorReportAlert(footerWrapper: JPanel) {
@@ -482,7 +490,8 @@ internal class WelcomeScreenRightTabImpl(
               })
 
               footerWrapper.add(horizontalPanel)
-              footerWrapper.invalidate()
+              // The footer can hold no other component, so nothing else lays it out again.
+              footerWrapper.revalidate()
               footerWrapper.repaint()
 
               horizontalPanel.launchOnShow("isAutoReportAllowedByUser") {
@@ -501,16 +510,33 @@ internal class WelcomeScreenRightTabImpl(
   }
 
   private fun createFooterModels(): List<InfoPanelModel> {
-    return buildList {
-      add(ButtonInfoPanelModel(WelcomeRightTabContentProvider.InfoButtonModel(IdeBundle.message("welcome.screen.plugins.title"),
-                                                                              AllIcons.Nodes.Plugin) { project, _ ->
-        WelcomeScreenTabUsageCollector.logPluginsClicked()
-        PluginManagerConfigurable.showSettingsDialogFromWelcomeScreen(project)
-      }))
-      add(ComboBoxInfoPanelModel(ThemeModel.getIcon(), "welcome.screen.right.tab.theme.switch.prefix", ThemeModel()))
-      add(ComboBoxInfoPanelModel(AllIcons.General.Keyboard, "welcome.screen.right.tab.keymap.switch.prefix", KeymapModel()))
-      addAll(contentProvider.getAdditionalInfoButtonModels(project).map { ButtonInfoPanelModel(it) })
+    return footerModels(contentProvider.hasDefaultFooterControls, contentProvider.getAdditionalInfoButtonModels(project)) {
+      listOf(
+        ButtonInfoPanelModel(WelcomeRightTabContentProvider.InfoButtonModel(IdeBundle.message("welcome.screen.plugins.title"),
+                                                                            AllIcons.Nodes.Plugin) { project, _ ->
+          WelcomeScreenTabUsageCollector.logPluginsClicked()
+          PluginManagerConfigurable.showSettingsDialogFromWelcomeScreen(project)
+        }),
+        ComboBoxInfoPanelModel(ThemeModel.getIcon(), "welcome.screen.right.tab.theme.switch.prefix", ThemeModel()),
+        ComboBoxInfoPanelModel(AllIcons.General.Keyboard, "welcome.screen.right.tab.keymap.switch.prefix", KeymapModel()),
+      )
     }
+  }
+}
+
+/**
+ * The controls of the footer in their order. The default controls come first, when the product shows them, see
+ * [WelcomeRightTabContentProvider.hasDefaultFooterControls]. The buttons of the product follow. [defaultModels] builds
+ * the default controls only when the footer shows them.
+ */
+internal fun footerModels(
+  hasDefaultControls: Boolean,
+  additionalButtons: List<WelcomeRightTabContentProvider.InfoButtonModel>,
+  defaultModels: () -> List<InfoPanelModel>,
+): List<InfoPanelModel> {
+  return buildList {
+    if (hasDefaultControls) addAll(defaultModels())
+    additionalButtons.mapTo(this) { ButtonInfoPanelModel(it) }
   }
 }
 
@@ -689,12 +715,12 @@ private fun getStatisticLogger(comboBoxInfoPanelModel: ComboBoxInfoPanelModel): 
   }
 }
 
-private sealed interface InfoPanelModel {
+internal sealed interface InfoPanelModel {
   val icon: Icon
   val itemPrefix: @NlsSafe String
 }
 
-private class ComboBoxInfoPanelModel(
+internal class ComboBoxInfoPanelModel(
   override val icon: Icon,
   val itemPrefixKey: String,
   val model: WelcomeScreenRightTabComboBoxModel<out Any>,
@@ -705,7 +731,7 @@ private class ComboBoxInfoPanelModel(
     get() = NonModalWelcomeScreenBundle.message(itemPrefixKey)
 }
 
-private class ButtonInfoPanelModel(private val model: WelcomeRightTabContentProvider.InfoButtonModel) : InfoPanelModel {
+internal class ButtonInfoPanelModel(private val model: WelcomeRightTabContentProvider.InfoButtonModel) : InfoPanelModel {
   override val icon: Icon
     get() = model.icon
   override val itemPrefix: @NlsSafe String

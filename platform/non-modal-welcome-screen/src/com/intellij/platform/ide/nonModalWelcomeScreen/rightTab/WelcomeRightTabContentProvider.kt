@@ -62,11 +62,18 @@ interface WelcomeRightTabContentProvider {
   val featureKeysReplacingFeatureGrid: Set<String>
     get() = emptySet()
 
+  /**
+   * Tells if the footer shows its default controls: the Plugins button, the Theme control and the Keymap control.
+   * The buttons of [getAdditionalInfoButtonModels] and the notice about error reports show in both cases. The default is `true`.
+   */
+  val hasDefaultFooterControls: Boolean
+    get() = true
+
   fun getAdditionalInfoButtonModels(project: Project): List<InfoButtonModel> = emptyList()
 
   /**
    * Button model for additional buttons displayed at the bottom of the welcome screen.
-   * These will be displayed after the default theme and keymap buttons.
+   * These will be displayed after the default controls of the footer, see [hasDefaultFooterControls].
    */
   class InfoButtonModel(
     val text: String,
