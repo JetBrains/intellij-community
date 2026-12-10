@@ -1860,6 +1860,12 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("DataClassNameBasedAnnotation.kt")
+        fun testDataClassNameBasedAnnotation() {
+            runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassNameBasedAnnotation.kt")
+        }
+
+        @Test
         @TestMetadata("DataClassNameConflict.kt")
         fun testDataClassNameConflict() {
             runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassNameConflict.kt")
@@ -1893,6 +1899,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("DataClassParametersOrder.kt")
         fun testDataClassParametersOrder() {
             runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassParametersOrder.kt")
+        }
+
+        @Test
+        @TestMetadata("DataClassPositionalAnnotation.kt")
+        fun testDataClassPositionalAnnotation() {
+            runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassPositionalAnnotation.kt")
         }
 
         @Test

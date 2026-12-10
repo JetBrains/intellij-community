@@ -207,10 +207,20 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
         val joinedNames = entries.joinToString()
         when (element) {
             is KtParameter -> {
-                val loopRange = (element.parent as? KtForExpression)?.loopRange
+                val forExpression = element.parent as? KtForExpression
+                val loopRange = forExpression?.loopRange
+                // the annotations, the modifiers and the comments before the name
+                val prefix = element.nameIdentifier?.let { element.text.substring(0, it.startOffsetInParent) }.orEmpty()
                 runWriteActionIfPhysical(element) {
                     val type = element.typeReference?.let { ": ${it.text}" } ?: ""
-                    element.replace(psiFactory.createDestructuringParameter("($joinedNames)$type"))
+                    val parameterText = "$prefix($joinedNames)$type"
+                    // a lambda parameter cannot have annotations, so only a loop parameter keeps them
+                    val parameter = if (forExpression != null) {
+                        (psiFactory.createExpression("for ($parameterText in x) {}") as KtForExpression).loopParameter
+                    } else {
+                        null
+                    } ?: psiFactory.createDestructuringParameter(parameterText)
+                    element.replace(parameter)
                     if (context.removeSelectorInLoopRange && loopRange is KtDotQualifiedExpression) {
                         loopRange.replace(loopRange.receiverExpression)
                     }
@@ -360,6 +370,9 @@ private fun collectUsagesToRemove(declaration: KtDeclaration, maxUnusedComponent
     }
 
     val usagesToRemove = componentNames.map { name -> UsageData(componentName = name) }.toMutableList()
+
+    // a positional destructuring parameter cannot have annotations or modifiers
+    if (declaration is KtParameter && declaration.modifierList != null && !useFullFormNameBasedDestructuring) return null
 
     if (usageScopeElement.hasBadRefences(variableName, componentNames, isMapEntry, declaration, usagesToRemove)) return null
 
