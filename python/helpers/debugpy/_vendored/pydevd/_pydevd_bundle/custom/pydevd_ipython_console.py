@@ -78,8 +78,6 @@ def _get_shell():
 
         config = Config()
         if sys.version_info < (3, 12):
-            # The thread which saves the history deadlocks under sys.settrace while the frame is suspended.
-            config.HistoryManager.enabled = False
             # The detailed traceback takes over a minute on these versions, the plain one is instant.
             config.InteractiveShell.xmode = "Plain"
         shell = InteractiveShell.instance(config=config, colors="NoColor")
