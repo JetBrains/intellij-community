@@ -5,19 +5,22 @@ package com.intellij.serialization
 
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestName
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.io.ByteArrayOutputStream
 import java.util.EnumMap
 
 class MapTest {
-  @Rule
-  @JvmField
-  val testName = TestName()
+  private lateinit var methodName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    methodName = testInfo.testMethod.orElseThrow().name
+  }
 
   private fun <T : Any> test(bean: T, writeConfiguration: WriteConfiguration = defaultTestWriteConfiguration): T {
-    return test(bean, testName, writeConfiguration)
+    return test(bean, methodName, writeConfiguration)
   }
 
   @Test

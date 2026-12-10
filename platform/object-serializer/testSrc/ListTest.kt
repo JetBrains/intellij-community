@@ -4,27 +4,31 @@ package com.intellij.serialization
 import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.SmartList
 import com.intellij.util.io.readChars
 import com.intellij.util.io.write
-import org.junit.Ignore
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestName
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.ByteArrayOutputStream
 
 class ListTest {
-  @Rule
-  @JvmField
-  val testName = TestName()
+  private lateinit var methodName: String
 
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    methodName = testInfo.testMethod.orElseThrow().name
+  }
+
+  @RegisterExtension
   @JvmField
-  @Rule
-  val fsRule = InMemoryFsRule()
+  val fsRule = InMemoryFsExtension()
 
   private fun <T : Any> test(bean: T, writeConfiguration: WriteConfiguration = defaultTestWriteConfiguration): T {
-    return test(bean, testName, writeConfiguration)
+    return test(bean, methodName, writeConfiguration)
   }
 
   @Test
@@ -111,7 +115,7 @@ class ListTest {
     assertThat(deserializedBean).isEqualTo(bean)
   }
 
-  @Ignore
+  @Disabled
   @Test
   fun `parameterized array`() {
     class TestBean<T> {

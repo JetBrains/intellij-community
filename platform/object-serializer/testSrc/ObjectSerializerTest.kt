@@ -3,21 +3,24 @@ package com.intellij.serialization
 
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestName
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.io.File
 import java.nio.file.Paths
 import java.util.Base64
 
 class ObjectSerializerTest {
-  @Rule
-  @JvmField
-  val testName = TestName()
+  private lateinit var methodName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    methodName = testInfo.testMethod.orElseThrow().name
+  }
 
   private fun <T : Any> test(bean: T, writeConfiguration: WriteConfiguration = defaultTestWriteConfiguration): T {
-    return test(bean, testName, writeConfiguration)
+    return test(bean, methodName, writeConfiguration)
   }
 
   @Test

@@ -5,22 +5,26 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.assertions.Assertions.assertThatThrownBy
 import com.intellij.testFramework.rethrowLoggedErrorsIn
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.io.write
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestName
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.extension.RegisterExtension
 
 class NonDefaultConstructorTest {
-  @Rule
-  @JvmField
-  val testName = TestName()
+  private lateinit var methodName: String
 
-  @JvmField
-  @Rule
-  val fsRule = InMemoryFsRule()
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    methodName = testInfo.testMethod.orElseThrow().name
+  }
 
-  private fun test(bean: Any, writeConfiguration: WriteConfiguration = defaultTestWriteConfiguration) = test(bean, testName, writeConfiguration)
+  @RegisterExtension
+  @JvmField
+  val fsRule = InMemoryFsExtension()
+
+  private fun test(bean: Any, writeConfiguration: WriteConfiguration = defaultTestWriteConfiguration) = test(bean, methodName, writeConfiguration)
 
   @Test
   fun `no default constructor`() {
@@ -32,7 +36,7 @@ class NonDefaultConstructorTest {
     @Suppress("unused")
     class NoDefaultConstructorAndNoAnnotationBean(@JvmField val someParameter: String, @JvmField val intList: List<Int>)
 
-    test(NoDefaultConstructorAndNoAnnotationBean("foo", arrayListOf(42, 21)), testName, defaultTestWriteConfiguration, ReadConfiguration(resolvePropertyMapping = {
+    test(NoDefaultConstructorAndNoAnnotationBean("foo", arrayListOf(42, 21)), methodName, defaultTestWriteConfiguration, ReadConfiguration(resolvePropertyMapping = {
       val clazz = NoDefaultConstructorAndNoAnnotationBean::class.java
       if (it.name == clazz.name) {
         NonDefaultConstructorInfo(listOf("someParameter", "intList"), clazz.constructors.first())
