@@ -163,6 +163,9 @@ class ExtendableHTMLViewFactory internal constructor(
     /**
      * Wrap words that are too long, for example, A_TEST_TABLE_SINGLE_ROW_UPDATE_AUTOCOMMIT_A_FIK
      *
+     * A paragraph in a table cell keeps its widest word whole, up to a width of 16 em. A word of a cell ends at a
+     * white space, a no-break space, a zero width space, a `<wbr>`, and a forced break.
+     *
      * A paragraph supports the CSS `line-height` and the `title` tooltip, as with [PARAGRAPH_VIEW_EX]. A paragraph
      * with a CSS `width` or `height` keeps that size. A narrower pane makes the paragraph narrower.
      */
