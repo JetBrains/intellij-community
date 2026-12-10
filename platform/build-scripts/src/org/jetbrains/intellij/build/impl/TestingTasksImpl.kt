@@ -1214,7 +1214,7 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
         modulePath = modulePath,
         suiteName = suiteName,
         methodName = methodName,
-        devBuildModeSettings = null,
+        devBuildModeSettings = devBuildSettings,
         classpath = if (LibcImpl.current(OsFamily.currentOs) == LinuxLibcImpl.MUSL) prepareMuslClassPath(classpath) else classpath,
       )
     }

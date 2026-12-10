@@ -85,6 +85,12 @@ data class DevBuildServerSettings(
       effectiveArg.replacePlaceholders(mainModule)
     })
 
+    if (this.mainClass.isEmpty()) {
+      // A runner without a main class only adds its JVM arguments and environment variables, as the IDE does.
+      args.add(mainClass)
+      return
+    }
+
     args.add("-Didea.dev.build.test.entry.point.class=$mainClass")
     args.add(this.mainClass)
   }
