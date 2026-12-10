@@ -111,7 +111,13 @@ class MPSProperties : JetBrainsProductProperties() {
         }
 
         productLayout.addPlatformSpec { layout ->
-            for (moduleName in listOf("intellij.platform.testFramework", "intellij.platform.testFramework.common", "intellij.java.testFramework", "intellij.platform.testFramework.core", "intellij.platform.testFramework.teamCity")) {
+            val listOf = listOf("intellij.platform.testFramework",
+                                "intellij.platform.testFramework.common",
+                                "intellij.java.testFramework",
+                                "intellij.platform.testFramework.core",
+                                "intellij.platform.jps.build.testFramework",
+                                "intellij.platform.testFramework.teamCity")
+          for (moduleName in listOf) {
               layout.withModule(moduleName, "testFramework.jar")
             }
             // To be used in the app classpath
