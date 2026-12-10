@@ -53,10 +53,8 @@ internal abstract class UpdateCheckerTestBase {
 
     application.replaceService(InstalledPluginsState::class.java, InstalledPluginsState(), testDisposable.get())
     application.replaceService(UpdateCheckerPluginsFacade::class.java, TestUpdateCheckerPluginsFacade(), testDisposable.get())
-    application.replaceService(PluginUpdateSourcePluginsProvider::class.java, TestPluginUpdateSourcePluginsProvider(),
-                               testDisposable.get())
-    application.replaceService(MarketplaceCustomizationService::class.java, TestMarketplaceCustomizationService(server.url),
-                               testDisposable.get())
+    application.replaceService(PluginUpdateSourcePluginsProvider::class.java, TestPluginUpdateSourcePluginsProvider(), testDisposable.get())
+    application.replaceService(MarketplaceCustomizationService::class.java, TestMarketplaceCustomizationService(server.url), testDisposable.get())
 
     server.createContext("/plugins/files/brokenPlugins.json") { handler ->
       handler.sendResponseHeaders(200, 0)
@@ -203,9 +201,11 @@ internal abstract class UpdateCheckerTestBase {
   }
 
   protected fun replaceMarketplaceChannelUrlService(marketplaceBaseUrl: String) {
-    application.replaceService(MarketplaceChannelUrlService::class.java,
-                               MarketplaceChannelUrlService.createInstance(marketplaceBaseUrl),
-                               testDisposable.get())
+    application.replaceService(
+      MarketplaceChannelUrlService::class.java,
+      MarketplaceChannelUrlService.createInstance(marketplaceBaseUrl),
+      testDisposable.get()
+    )
   }
 
   private val pluginUpdateSourcePluginsProvider: TestPluginUpdateSourcePluginsProvider
@@ -311,22 +311,13 @@ internal class TestUpdateCheckerPluginsFacade : UpdateCheckerPluginsFacade {
     this.hosts.addAll(repositories)
   }
 
-  override fun getPlugin(id: PluginId): IdeaPluginDescriptor? {
-    return descriptors[id]
-  }
+  override fun getPlugin(id: PluginId): IdeaPluginDescriptor? = descriptors[id]
 
-  override fun getInstalledPlugins(): Collection<IdeaPluginDescriptor> {
-    return descriptors.values
-  }
+  override fun getInstalledPlugins(): Collection<IdeaPluginDescriptor> = descriptors.values
 
-  override fun isDisabled(id: PluginId): Boolean {
-    return plugins.find { it.id == id.idString }?.enabled == false
-  }
+  override fun isDisabled(id: PluginId): Boolean = plugins.find { it.id == id.idString }?.enabled == false
 
-  override fun isCompatible(
-    descriptor: IdeaPluginDescriptor,
-    buildNumber: BuildNumber?,
-  ): Boolean {
+  override fun isCompatible(descriptor: IdeaPluginDescriptor, buildNumber: BuildNumber?): Boolean {
     return PluginManagerCore.isCompatible(descriptor, buildNumber)
   }
 
@@ -347,7 +338,5 @@ internal class TestPluginUpdateSourcePluginsProvider : PluginUpdateSourcePlugins
     this.plugins.addAll(plugins)
   }
 
-  override fun getAllPlugins(): Collection<PluginDescriptor> {
-    return plugins
-  }
+  override fun getAllPlugins(): Collection<PluginDescriptor> = plugins
 }
