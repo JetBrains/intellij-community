@@ -79,4 +79,11 @@ describe('the declaration of a test', () => {
     assert.ok(!declaresTest('startup.json', source, 'Air loads few'), 'a prefix of a name')
     assert.ok(!declaresTest('startup.json', source, 'bare'), 'the value of another field')
   })
+
+  it('in TOML is the id of a rule, and no prefix of it or the value of another key', () => {
+    const source = '[[rule]]\nid = "runtime-glue-builds-row"\nmessage = "let the model build the row"\n'
+    assert.ok(declaresTest('rules.toml', source, 'runtime-glue-builds-row'))
+    assert.ok(!declaresTest('rules.toml', source, 'runtime-glue'), 'a prefix of an id')
+    assert.ok(!declaresTest('rules.toml', source, 'let the model build the row'), 'the value of another key')
+  })
 })
