@@ -1,18 +1,27 @@
 package com.jetbrains.performancePlugin;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.project.Project;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.FixturesKt;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.performancePlugin.commands.RunClassInPlugin;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
-public class RunClassInPluginCommandTest extends HeavyPlatformTestCase {
+@TestApplication
+public class RunClassInPluginCommandTest {
+  private static final TestFixture<Project> projectFixture =
+    FixturesKt.projectFixture(FixturesKt.tempPathFixture(), OpenProjectTask.build(), true);
 
+  @Test
   public void test_execute_script_in_classpath1() throws Exception {
     doTest(TestClass1.class);
   }
 
+  @Test
   public void test_execute_script_in_classpath2() throws Exception {
     doTest(TestClass2.class);
   }
@@ -27,8 +36,8 @@ public class RunClassInPluginCommandTest extends HeavyPlatformTestCase {
                   PathManager.getJarPathForClass(test) +
                   "\"";
 
-    new RunClassInPlugin(line, 123).computePromise(getProject());
-    Assert.assertEquals("123", System.getProperty(test.getName()));
+    new RunClassInPlugin(line, 123).computePromise(projectFixture.get());
+    Assertions.assertEquals("123", System.getProperty(test.getName()));
   }
 
   public static class TestClass1 {

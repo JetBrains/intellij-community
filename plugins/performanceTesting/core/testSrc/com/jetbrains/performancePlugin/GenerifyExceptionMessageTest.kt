@@ -1,8 +1,8 @@
 package com.jetbrains.performancePlugin
 
 import com.intellij.platform.testFramework.teamCity.generifyErrorMessage
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
 class GenerifyExceptionMessageTest {
   companion object {
@@ -17,7 +17,7 @@ class GenerifyExceptionMessageTest {
 
       // both distinct UIDs collapse to <UID>; the long non-UID token still becomes <NUM>
       val cleanedMessage = generifyErrorMessageFunc(exceptionMessage)
-      Assert.assertEquals(
+      Assertions.assertEquals(
         """
             No session found for request: RpcCompletionRequestId(id=<UID>)
             No session found for request: RpcCompletionRequestId(id=<UID>)
@@ -60,8 +60,8 @@ class GenerifyExceptionMessageTest {
     )
 
     links.forEach { link ->
-      Assert.assertEquals("Link: <LINK>.", generifyErrorMessage("Link: $link."))
+      Assertions.assertEquals("Link: <LINK>.", generifyErrorMessage("Link: $link."))
     }
-    Assert.assertEquals("File: file://<FILE>", generifyErrorMessage("File: file:///tmp/log.txt"))
+    Assertions.assertEquals("File: file://<FILE>", generifyErrorMessage("File: file:///tmp/log.txt"))
   }
 }

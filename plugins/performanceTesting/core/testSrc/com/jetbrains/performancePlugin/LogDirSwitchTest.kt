@@ -10,12 +10,11 @@ import com.intellij.openapi.diagnostic.RollingFileHandler
 import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments
 import com.intellij.openapi.util.Disposer
 import com.jetbrains.performancePlugin.commands.MemoryDumpCommand
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,8 +45,8 @@ private const val SWITCHES = 10
  * would leave the rest of the run without a log.
  */
 internal class LogDirSwitchTest {
-  @get:Rule
-  val tempFolder: TemporaryFolder = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
   private val rootLogger = java.util.logging.Logger.getLogger("")
 
@@ -63,21 +62,21 @@ internal class LogDirSwitchTest {
   /** One for the whole test, the way a running IDE has one application service of it. */
   private val logDirSetter = LogDirHandler()
 
-  @Before
+  @BeforeEach
   fun startAsAnIdeThatAlreadyWritesALog() {
     handlersOfThisTestRun = rootLogger.handlers.toList()
     handlersOfThisTestRun.forEach { rootLogger.removeHandler(it) }  // detached, deliberately not closed
     logPathOfThisTestRun = System.getProperty(PathManager.PROPERTY_LOG_PATH)
 
-    firstMethodLogDir = tempFolder.newFolder("log-of-the-first-method").toPath()
-    secondMethodLogDir = tempFolder.newFolder("log-of-the-second-method").toPath()
+    firstMethodLogDir = Files.createDirectory(tempDir.resolve("log-of-the-first-method"))
+    secondMethodLogDir = Files.createDirectory(tempDir.resolve("log-of-the-second-method"))
 
     probeLogger.level = Level.ALL
     rootLogger.addHandler(rollingFileHandler(firstMethodLogDir.resolve("idea.log")))
     System.setProperty(PathManager.PROPERTY_LOG_PATH, firstMethodLogDir.toString())
   }
 
-  @After
+  @AfterEach
   fun restoreTheLoggingOfThisTestRun() {
     probeLogger.level = null
     Disposer.dispose(logDirSetter)  // closes the log of the dir the last switch left, which no further switch is going to close
@@ -208,10 +207,10 @@ internal class LogDirSwitchTest {
     val written = probesIn(*(logsIn(firstMethodLogDir) + logsIn(secondMethodLogDir)).toTypedArray())
     val lost = (1..logged.get()) - written.toSet()
     assertEquals(
+      0, lost.size,
       "${lost.size} of the ${logged.get()} lines logged by another thread were lost over $SWITCHES log dir switches" +
       (if (lost.isEmpty()) "" else ", lines ${lost.first()}..${lost.last()}") +
-      ", which together took $switchesTookMs ms. They are in none of the logs of either dir.",
-      0, lost.size
+      ", which together took $switchesTookMs ms. They are in none of the logs of either dir."
     )
   }
 

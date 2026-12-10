@@ -193,7 +193,6 @@ jvm_library(
         "//platform/structure-view-impl:structureView",
         "//platform/testFramework/teamCity",
         "//plugins/performanceTesting/freezes",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/testFramework/junit5",
