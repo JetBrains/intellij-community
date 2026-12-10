@@ -4,6 +4,7 @@ package com.intellij.notebooks.visualization.ui.cell.runCell
 import com.intellij.icons.AllIcons
 import com.intellij.notebooks.jupyter.core.jupyter.CellType
 import com.intellij.notebooks.ui.afterDistinctChange
+import com.intellij.notebooks.ui.visualization.NotebookUtil.notebookAppearance
 import com.intellij.notebooks.visualization.controllers.selfUpdate.SelfManagedCellController
 import com.intellij.notebooks.visualization.ui.EditorCell
 import com.intellij.notebooks.visualization.ui.ProgressStatus
@@ -42,6 +43,9 @@ class EditorCellRunGutterController(
     }
     cell.executionStatus.afterDistinctChange(this) {
       updateGutterAction()
+    }
+    cell.notebook.technologyChangeCount.afterChange(this) {
+      runInEdt { updateGutterAction() }
     }
     updateGutterAction()
   }
@@ -83,8 +87,9 @@ class EditorCellRunGutterController(
     if (status == ProgressStatus.RUNNING || status == ProgressStatus.QUEUED) {
       return stopAction
     }
-    else {
-      return runAction
+    if (!editor.notebookAppearance.shouldShowRunButtonInGutter()) {
+      return null
     }
+    return runAction
   }
 }

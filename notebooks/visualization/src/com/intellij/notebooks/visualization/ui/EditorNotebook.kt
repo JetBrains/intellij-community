@@ -7,11 +7,15 @@ import com.intellij.notebooks.visualization.NotebookIntervalPointer
 import com.intellij.notebooks.visualization.ui.EditorCellEventListener.CellCreated
 import com.intellij.notebooks.visualization.ui.EditorCellEventListener.CellRemoved
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.state.ObservableStateListener
+import com.intellij.openapi.extensions.TechnologyFilter
+import com.intellij.openapi.extensions.TechnologyFilterListener
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
+import com.intellij.openapi.observable.properties.AtomicProperty
 import com.intellij.openapi.observable.properties.ObservableMutableProperty
 import com.intellij.openapi.observable.properties.ObservableProperty
 import com.intellij.openapi.util.Disposer
@@ -35,6 +39,12 @@ class EditorNotebook(val editor: EditorImpl) : Disposable {
   val showCellToolbar: ObservableMutableProperty<Boolean> = AtomicBooleanProperty(true)
     .distinct()
 
+  private val _technologyChangeCount = AtomicProperty(0L)
+
+  /** Grows after each change of the technologies that apply to the project of [editor], see [TechnologyFilter.TOPIC]. */
+  val technologyChangeCount: ObservableProperty<Long>
+    get() = _technologyChangeCount
+
   private val cellEventListeners = EventDispatcher.create(EditorCellEventListener::class.java)
 
   private val extensions = mutableMapOf<KClass<*>, EditorNotebookExtension>()
@@ -48,6 +58,11 @@ class EditorNotebook(val editor: EditorImpl) : Disposable {
         }
       }
     }, this)
+    ApplicationManager.getApplication().messageBus.connect(this).subscribe(TechnologyFilter.TOPIC, TechnologyFilterListener { project ->
+      if (project == editor.project) {
+        _technologyChangeCount.updateAndGet { it + 1 }
+      }
+    })
   }
 
 
