@@ -12,6 +12,7 @@ jps_test(
     data = [
         "//plugins/ui-designer/jps-plugin:java-guiForms-jps",
         BAZEL_TARGETS_JSON,
+        "@community//java/java-tests:testData",
     ],
     jvm_flags = [
         "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON,
@@ -227,7 +228,6 @@ jvm_library(
         "//platform/execution",
         "//plugins/ui-designer:java-guiForms-designer",
         "//java/java-frontback-psi-api:frontback-psi",
-        "//libraries/junit4",
         "//platform/testRunner/plugin",
         "//platform/structuralsearch/plugin",
         "//xml/plugin",

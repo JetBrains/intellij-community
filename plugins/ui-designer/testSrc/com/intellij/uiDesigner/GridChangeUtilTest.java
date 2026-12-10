@@ -19,13 +19,17 @@ import com.intellij.uiDesigner.core.GridConstraints;
 import com.intellij.uiDesigner.core.GridLayoutManager;
 import com.intellij.uiDesigner.radComponents.RadContainer;
 import com.intellij.uiDesigner.radComponents.RadHSpacer;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Insets;
 import java.awt.LayoutManager;
 
-public final class GridChangeUtilTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+public final class GridChangeUtilTest {
+
+  @Test
   public void test_margins_and_gaps() {
     final Insets margin = new Insets(11,12,13,14);
 
@@ -60,6 +64,7 @@ public final class GridChangeUtilTest extends TestCase {
     }
   }
 
+  @Test
   public void test_invalid_parameters() {
     final RadContainer grid = SampleGrid.create();
 
@@ -168,6 +173,7 @@ public final class GridChangeUtilTest extends TestCase {
     }
   }
 
+  @Test
   public void test_split() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.splitColumn(grid, 1);
@@ -181,6 +187,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertComponentCellAndSpan(grid, 5, 0, 1);
   }
 
+  @Test
   public void test_insert_1() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.insertRowOrColumn(grid, 1, false, false);
@@ -194,6 +201,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertComponentCellAndSpan(grid, 5, 0, 1);
   }
 
+  @Test
   public void test_insert_first() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.insertRowOrColumn(grid, 0, false, true);
@@ -208,6 +216,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertComponentCellAndSpan(grid, 5, SampleGrid.C5 + 1, SampleGrid.S5);
   }
 
+  @Test
   public void test_insert_last() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.insertRowOrColumn(grid, SampleGrid.ORIGINAL_COLUMNS-1, false, false);
@@ -222,6 +231,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertComponentCellAndSpan(grid, 5, SampleGrid.C5, SampleGrid.S5);
   }
 
+  @Test
   public void test_insert_after_and_before() {
     for (int i=0; i < SampleGrid.ORIGINAL_COLUMNS-1; i++){
       final RadContainer afterCurrent = SampleGrid.create();
@@ -237,6 +247,7 @@ public final class GridChangeUtilTest extends TestCase {
     }
   }
 
+  @Test
   public void test_delete() {
     {
       final RadContainer grid = SampleGrid.create();
@@ -275,6 +286,7 @@ public final class GridChangeUtilTest extends TestCase {
     }
   }
 
+  @Test
   public void testMoveRowDown() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.moveCells(grid, true, new int[] { 3 }, 6);
@@ -283,6 +295,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertEquals(4, grid.getComponent(5).getConstraints().getRow());
   }
 
+  @Test
   public void testMoveRowUp() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.moveCells(grid, true, new int[] { 5 }, 3);
@@ -291,6 +304,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertEquals(3, grid.getComponent(5).getConstraints().getRow());
   }
 
+  @Test
   public void testMoveAdjacentRowsDown() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.moveCells(grid, true, new int[] { 3, 4 }, 6);
@@ -299,6 +313,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertEquals(3, grid.getComponent(5).getConstraints().getRow());
   }
 
+  @Test
   public void testMoveAdjacentRowsUp() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.moveCells(grid, true, new int[] { 4, 5 }, 3);
@@ -307,6 +322,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertEquals(4, grid.getComponent(5).getConstraints().getRow());
   }
 
+  @Test
   public void testMoveDisjointRowsDown() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.moveCells(grid, true, new int[] { 0, 2 }, 5);
@@ -315,6 +331,7 @@ public final class GridChangeUtilTest extends TestCase {
     assertEquals(1, grid.getComponent(3).getConstraints().getRow());
   }
 
+  @Test
   public void testMoveDisjointRowsUp() {
     final RadContainer grid = SampleGrid.create();
     GridChangeUtil.moveCells(grid, true, new int[] { 2, 4 }, 0);

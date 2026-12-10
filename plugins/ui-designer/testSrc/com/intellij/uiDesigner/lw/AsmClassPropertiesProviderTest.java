@@ -3,10 +3,12 @@ package com.intellij.uiDesigner.lw;
 
 import com.intellij.compiler.instrumentation.InstrumentationClassFinder;
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.uiDesigner.compiler.Utils;
 import com.sun.tools.javac.Main;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.net.URL;
@@ -16,24 +18,27 @@ import java.util.HashMap;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * IDEA-392515: reading a form file must never execute code from the component classes it names.
  * {@link CompiledClassPropertiesProvider} used to do exactly that through
  * {@code Introspector.getBeanInfo()}, which loads and instantiates {@code <Component>BeanInfo}.
  */
-public class AsmClassPropertiesProviderTest extends UsefulTestCase {
+public class AsmClassPropertiesProviderTest {
   private static final String MARKER_PROPERTY = "uiDesigner.test.payloadMarker";
 
+  @TempDir
   private Path myOutputDir;
   private Path myMarkerFile;
   private InstrumentationClassFinder myClassFinder;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-
-    myOutputDir = FileUtil.createTempDirectory("uiDesignerProviderTest", "").toPath();
+  @BeforeEach
+  void setUp() throws Exception {
     myMarkerFile = myOutputDir.resolve("payload-marker.txt");
     System.setProperty(MARKER_PROPERTY, myMarkerFile.toString());
 
@@ -48,29 +53,22 @@ public class AsmClassPropertiesProviderTest extends UsefulTestCase {
     for (int i = 0; i < sources.size(); i++) {
       args[i + 2] = testDataPath + sources.get(i);
     }
-    assertEquals("testData sources failed to compile", 0, Main.compile(args));
+    assertEquals(0, Main.compile(args), "testData sources failed to compile");
 
     URL platformUrl = InstrumentationClassFinder.createJDKPlatformUrl(System.getProperty("java.home"));
     myClassFinder = new InstrumentationClassFinder(new URL[]{platformUrl}, new URL[]{outputDirUrl()});
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      System.clearProperty(MARKER_PROPERTY);
-      if (myClassFinder != null) {
-        myClassFinder.releaseResources();
-        myClassFinder = null;
-      }
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
+  @AfterEach
+  void tearDown() {
+    System.clearProperty(MARKER_PROPERTY);
+    if (myClassFinder != null) {
+      myClassFinder.releaseResources();
+      myClassFinder = null;
     }
   }
 
+  @Test
   public void testReadingFormDoesNotExecuteComponentCode() throws Exception {
     LwRootContainer rootContainer = readHostileForm(new AsmClassPropertiesProvider(myClassFinder));
 
@@ -88,6 +86,7 @@ public class AsmClassPropertiesProviderTest extends UsefulTestCase {
    * cannot resolve types from non-base JDK modules - it would have to define {@code java.sql.Timestamp} itself, and
    * the JVM refuses to let a class loader define anything in a {@code java.*} package. Reading bytecode sidesteps it.
    */
+  @Test
   public void testComponentWithNonBaseModuleTypeIsReadableThroughTheFinder() throws Exception {
     LwRootContainer rootContainer =
       readForm("nonBaseModuleType/TestTimestampComponent.form", new AsmClassPropertiesProvider(myClassFinder));
@@ -103,6 +102,7 @@ public class AsmClassPropertiesProviderTest extends UsefulTestCase {
    * loading it would run its static initializer, and would bind the value to this class loader rather than to the
    * one that owns the component instance the value is applied to.
    */
+  @Test
   public void testEnumPropertyIsReadAsADescriptor() throws Exception {
     LwRootContainer rootContainer =
       readForm("enumProperty/TestEnumPropertyComponent.form", new AsmClassPropertiesProvider(myClassFinder));
@@ -114,7 +114,7 @@ public class AsmClassPropertiesProviderTest extends UsefulTestCase {
     assertThat(properties).extracting(LwIntrospectedProperty::getName).containsExactly("alignment");
 
     LwIntrospectedProperty property = properties[0];
-    assertInstanceOf(property, LwIntroEnumProperty.class);
+    assertInstanceOf(LwIntroEnumProperty.class, property);
     assertEquals("Alignment", property.getPropertyClassName());
 
     EnumDescriptor value = (EnumDescriptor)component.getPropertyValue(property);
@@ -127,6 +127,7 @@ public class AsmClassPropertiesProviderTest extends UsefulTestCase {
    * to stay usable across that, and it has to pick up what the last build produced rather than answer from the classes
    * it read before.
    */
+  @Test
   public void testFinderIsUsableAfterItsClasspathIsReleased() throws Exception {
     HashMap<String, LwIntrospectedProperty> before =
       new AsmClassPropertiesProvider(myClassFinder).getLwProperties("EnumPropertyComponent");
@@ -137,7 +138,7 @@ public class AsmClassPropertiesProviderTest extends UsefulTestCase {
     // same roots, so the same properties - a released finder that could not read its roots again would return null here
     HashMap<String, LwIntrospectedProperty> afterRelease =
       new AsmClassPropertiesProvider(myClassFinder).getLwProperties("EnumPropertyComponent");
-    assertNotNull("the finder stopped resolving its classpath after being released", afterRelease);
+    assertNotNull(afterRelease, "the finder stopped resolving its classpath after being released");
     assertThat(afterRelease.keySet()).contains("alignment").doesNotContain("title");
 
     // recompile the component with a second property, as a build would
@@ -166,11 +167,13 @@ public class AsmClassPropertiesProviderTest extends UsefulTestCase {
     assertThat(afterRebuild.keySet()).contains("alignment", "title");
   }
 
+  @Test
   public void testUnknownComponentClassHasNoProperties() {
     // null (rather than an empty map) is what makes XmlReader render a per-component error placeholder
     assertNull(new AsmClassPropertiesProvider(myClassFinder).getLwProperties("no.such.Component"));
   }
 
+  @Test
   public void testOnlyPublicInstanceAccessorsAreProperties() {
     HashMap<String, LwIntrospectedProperty> properties =
       new AsmClassPropertiesProvider(myClassFinder).getLwProperties("NonPublicAccessorsComponent");

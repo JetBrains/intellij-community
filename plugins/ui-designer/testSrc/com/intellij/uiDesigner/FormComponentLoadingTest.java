@@ -17,7 +17,9 @@ import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.testFramework.TrustedProjectsTestUtil;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.uiDesigner.lw.LwComponent;
 import com.intellij.uiDesigner.lw.LwContainer;
 import com.intellij.uiDesigner.lw.LwIntrospectedProperty;
@@ -28,6 +30,10 @@ import com.intellij.uiDesigner.radComponents.RadErrorComponent;
 import com.intellij.uiDesigner.radComponents.RadRootContainer;
 import com.sun.tools.javac.Main;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -35,21 +41,32 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaModuleCodeInsightFixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * How the GUI Designer resolves the component classes a form names, from the module the form belongs to.
  */
-public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
+@TestApplication
+public class FormComponentLoadingTest {
   private static final String MARKER_PROPERTY = "uiDesigner.test.payloadMarker";
 
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaModuleCodeInsightFixture(PluginPathManager.getPluginHomePath("ui-designer") + "/testData");
+
+  @TempDir
+  private Path myClassesDir;
   private Path myMarkerFile;
+  private JavaCodeInsightTestFixture myFixture;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-
-    Path classesDir = FileUtil.createTempDirectory("uiDesignerHostileClasses", "").toPath();
+  @BeforeEach
+  void setUp() {
+    myFixture = codeInsightFixture.get();
+    Path classesDir = myClassesDir;
     myMarkerFile = classesDir.resolve("payload-marker.txt");
     System.setProperty(MARKER_PROPERTY, myMarkerFile.toString());
 
@@ -62,26 +79,22 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
     args[0] = "-d";
     args[1] = classesDir.toString();
     for (int i = 0; i < sources.size(); i++) {
-      args[i + 2] = getTestDataPath() + "/" + sources.get(i);
+      args[i + 2] = myFixture.getTestDataPath() + "/" + sources.get(i);
     }
-    assertEquals("testData sources failed to compile", 0, Main.compile(args));
+    assertEquals(0, Main.compile(args), "testData sources failed to compile");
 
     VirtualFileManager.getInstance().refreshAndFindFileByNioPath(classesDir);
-    ModuleRootModificationUtil.addModuleLibrary(getModule(), VfsUtilCore.pathToUrl(classesDir.toString()));
+    ModuleRootModificationUtil.addModuleLibrary(myFixture.getModule(), VfsUtilCore.pathToUrl(classesDir.toString()));
   }
 
-  @Override
-  protected void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     try {
       System.clearProperty(MARKER_PROPERTY);
-      // the trusted state is stored per path in an application level service, do not leave an explicit one behind
-      TrustedProjects.setProjectTrusted(getProject(), true);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
     }
     finally {
-      super.tearDown();
+      // the trusted state is stored per path in an application level service, do not leave an explicit one behind
+      TrustedProjects.setProjectTrusted(myFixture.getProject(), true);
     }
   }
 
@@ -90,11 +103,12 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
    * introspects the classes it names - in particular the {@code Introspector} is never given the chance to
    * instantiate a {@code <Component>BeanInfo} class from the project.
    */
+  @Test
   public void testReadingFormDoesNotExecuteComponentCode() throws Exception {
     VirtualFile formFile = copyForm("beanInfoSafety/TestHostileComponent.form");
 
     LwRootContainer rootContainer =
-      LoaderFactory.getInstance(getProject()).readRootContainer(formFile, VfsUtilCore.loadText(formFile));
+      LoaderFactory.getInstance(myFixture.getProject()).readRootContainer(formFile, VfsUtilCore.loadText(formFile));
 
     if (Files.exists(myMarkerFile)) {
       fail("Component code was executed while reading the form: " + Files.readString(myMarkerFile).trim());
@@ -112,17 +126,18 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
    * Swing classes have to come from the JDK the IDE itself runs on - otherwise every single component of
    * every form turns into an error placeholder.
    */
+  @Test
   public void testStandardComponentsResolveWithoutAModuleSdk() throws Exception {
-    ModuleRootModificationUtil.setModuleSdk(getModule(), null);
+    ModuleRootModificationUtil.setModuleSdk(myFixture.getModule(), null);
     VirtualFile formFile = copyForm("beanInfoSafety/TestStandardComponent.form");
 
-    LoaderFactory loaderFactory = LoaderFactory.getInstance(getProject());
+    LoaderFactory loaderFactory = LoaderFactory.getInstance(myFixture.getProject());
     LwRootContainer lwRootContainer = loaderFactory.readRootContainer(formFile, VfsUtilCore.loadText(formFile));
     RadRootContainer rootContainer =
-      XmlReader.createRoot(new MyModuleProvider(getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
+      XmlReader.createRoot(new MyModuleProvider(myFixture.getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
 
     RadComponent component = ((RadContainer)rootContainer.getComponent(0)).getComponent(0);
-    assertFalse("form rendered as an error component: " + component, component instanceof RadErrorComponent);
+    assertFalse(component instanceof RadErrorComponent, "form rendered as an error component: " + component);
     assertEquals(JButton.class, component.getDelegee().getClass());
   }
 
@@ -130,24 +145,25 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
    * IDEA-395451: the home of an IntelliJ Platform Plugin SDK is the IDE installation, and its JDK classes come from an
    * internal JDK. The SDK has the version of that JDK, but its home holds no {@code jrt:} file system.
    */
+  @Test
   public void testStandardComponentsResolveWithAnSdkWhoseHomeIsNoJdk() throws Exception {
     Sdk jdk = JavaSdk.getInstance().createJdk("IDEA-395451", System.getProperty("java.home"), false);
     SdkModificator modificator = jdk.getSdkModificator();
     modificator.setHomePath(FileUtil.toSystemIndependentName(FileUtil.createTempDirectory("ideHome", "").getPath()));
     WriteAction.runAndWait(() -> {
       modificator.commitChanges();
-      ProjectJdkTable.getInstance().addJdk(jdk, getTestRootDisposable());
+      ProjectJdkTable.getInstance().addJdk(jdk, myFixture.getTestRootDisposable());
     });
-    ModuleRootModificationUtil.setModuleSdk(getModule(), jdk);
+    ModuleRootModificationUtil.setModuleSdk(myFixture.getModule(), jdk);
     VirtualFile formFile = copyForm("beanInfoSafety/TestStandardComponent.form");
 
-    LoaderFactory loaderFactory = LoaderFactory.getInstance(getProject());
+    LoaderFactory loaderFactory = LoaderFactory.getInstance(myFixture.getProject());
     LwRootContainer lwRootContainer = loaderFactory.readRootContainer(formFile, VfsUtilCore.loadText(formFile));
     RadRootContainer rootContainer =
-      XmlReader.createRoot(new MyModuleProvider(getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
+      XmlReader.createRoot(new MyModuleProvider(myFixture.getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
 
     RadComponent component = ((RadContainer)rootContainer.getComponent(0)).getComponent(0);
-    assertFalse("form rendered as an error component: " + component, component instanceof RadErrorComponent);
+    assertFalse(component instanceof RadErrorComponent, "form rendered as an error component: " + component);
     assertEquals(JButton.class, component.getDelegee().getClass());
   }
 
@@ -157,16 +173,17 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
    * enum while reading the form instead would bind the value to a different class loader than the component
    * instance it is applied to, and the setter would reject it with "argument type mismatch".
    */
+  @Test
   public void testEnumPropertyIsAppliedToTheComponent() throws Exception {
     VirtualFile formFile = copyForm("enumProperty/TestEnumPropertyComponent.form");
 
-    LoaderFactory loaderFactory = LoaderFactory.getInstance(getProject());
+    LoaderFactory loaderFactory = LoaderFactory.getInstance(myFixture.getProject());
     LwRootContainer lwRootContainer = loaderFactory.readRootContainer(formFile, VfsUtilCore.loadText(formFile));
     RadRootContainer rootContainer =
-      XmlReader.createRoot(new MyModuleProvider(getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
+      XmlReader.createRoot(new MyModuleProvider(myFixture.getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
 
     RadComponent component = ((RadContainer)rootContainer.getComponent(0)).getComponent(0);
-    assertFalse("form rendered as an error component: " + component, component instanceof RadErrorComponent);
+    assertFalse(component instanceof RadErrorComponent, "form rendered as an error component: " + component);
 
     JComponent delegee = component.getDelegee();
     Object alignment = delegee.getClass().getMethod("getAlignment").invoke(delegee);
@@ -178,22 +195,23 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
    * initializers and constructors and has the {@code Introspector} instantiate their {@code BeanInfo}. In a project
    * the user has not trusted, none of that may happen - the components become placeholders instead.
    */
+  @Test
   public void testUntrustedProjectDoesNotCreateProjectComponents() {
     TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled(() -> {
-      TrustedProjects.setProjectTrusted(getProject(), false);
+      TrustedProjects.setProjectTrusted(myFixture.getProject(), false);
       VirtualFile formFile = copyForm("beanInfoSafety/TestHostileComponent.form");
 
-      LoaderFactory loaderFactory = LoaderFactory.getInstance(getProject());
+      LoaderFactory loaderFactory = LoaderFactory.getInstance(myFixture.getProject());
       LwRootContainer lwRootContainer = loaderFactory.readRootContainer(formFile, VfsUtilCore.loadText(formFile));
       RadRootContainer rootContainer =
-        XmlReader.createRoot(new MyModuleProvider(getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
+        XmlReader.createRoot(new MyModuleProvider(myFixture.getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
 
       if (Files.exists(myMarkerFile)) {
         fail("Component code was executed for an untrusted project: " + Files.readString(myMarkerFile).trim());
       }
 
       RadComponent component = ((RadContainer)rootContainer.getComponent(0)).getComponent(0);
-      assertInstanceOf(component, RadErrorComponent.class);
+      assertInstanceOf(RadErrorComponent.class, component);
     });
   }
 
@@ -202,22 +220,23 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
    * to take the place of that container the same way it does for an atomic component - the whole form failing to
    * read would leave the user with nothing to edit.
    */
+  @Test
   public void testUntrustedProjectDoesNotCreateProjectContainers() {
     TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled(() -> {
-      TrustedProjects.setProjectTrusted(getProject(), false);
+      TrustedProjects.setProjectTrusted(myFixture.getProject(), false);
       VirtualFile formFile = copyForm("beanInfoSafety/TestHostileScrollPane.form");
 
-      LoaderFactory loaderFactory = LoaderFactory.getInstance(getProject());
+      LoaderFactory loaderFactory = LoaderFactory.getInstance(myFixture.getProject());
       LwRootContainer lwRootContainer = loaderFactory.readRootContainer(formFile, VfsUtilCore.loadText(formFile));
       RadRootContainer rootContainer =
-        XmlReader.createRoot(new MyModuleProvider(getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
+        XmlReader.createRoot(new MyModuleProvider(myFixture.getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
 
       if (Files.exists(myMarkerFile)) {
         fail("Component code was executed for an untrusted project: " + Files.readString(myMarkerFile).trim());
       }
 
       RadComponent component = ((RadContainer)rootContainer.getComponent(0)).getComponent(0);
-      assertInstanceOf(component, RadErrorComponent.class);
+      assertInstanceOf(RadErrorComponent.class, component);
     });
   }
 
@@ -225,16 +244,17 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
    * The counterpart of {@link #testUntrustedProjectDoesNotCreateProjectComponents}: a trusted project still renders
    * the component, and the standard components of a form are never affected by trust either way.
    */
+  @Test
   public void testTrustedProjectCreatesProjectComponents() throws Exception {
     VirtualFile formFile = copyForm("beanInfoSafety/TestHostileComponent.form");
 
-    LoaderFactory loaderFactory = LoaderFactory.getInstance(getProject());
+    LoaderFactory loaderFactory = LoaderFactory.getInstance(myFixture.getProject());
     LwRootContainer lwRootContainer = loaderFactory.readRootContainer(formFile, VfsUtilCore.loadText(formFile));
     RadRootContainer rootContainer =
-      XmlReader.createRoot(new MyModuleProvider(getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
+      XmlReader.createRoot(new MyModuleProvider(myFixture.getModule()), lwRootContainer, loaderFactory.getLoader(formFile), null);
 
     RadComponent component = ((RadContainer)rootContainer.getComponent(0)).getComponent(0);
-    assertFalse("form rendered as an error component: " + component, component instanceof RadErrorComponent);
+    assertFalse(component instanceof RadErrorComponent, "form rendered as an error component: " + component);
     assertEquals("HostileComponent", component.getComponentClass().getName());
   }
 
@@ -242,10 +262,6 @@ public class FormComponentLoadingTest extends JavaCodeInsightFixtureTestCase {
     return myFixture.copyFileToProject(testDataPath, StringUtil.getShortName(testDataPath, '/'));
   }
 
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("ui-designer") + "/testData";
-  }
 
   private static final class MyModuleProvider implements ModuleProvider {
     private final Module myModule;

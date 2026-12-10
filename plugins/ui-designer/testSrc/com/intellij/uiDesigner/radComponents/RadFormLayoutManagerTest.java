@@ -7,25 +7,28 @@ import com.jgoodies.forms.layout.CellConstraints;
 import com.jgoodies.forms.layout.ColumnSpec;
 import com.jgoodies.forms.layout.ConstantSize;
 import com.jgoodies.forms.layout.FormLayout;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class RadFormLayoutManagerTest extends TestCase {
+public class RadFormLayoutManagerTest {
   private RadFormLayoutManager myManager;
   private RadContainer myContainer;
   private FormLayout myLayout;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     myManager = new RadFormLayoutManager();
     myContainer = new RadContainer(null, "grid");
     myContainer.setLayoutManager(myManager);
     myLayout = (FormLayout) myContainer.getLayout();
   }
 
+  @Test
   public void testAddComponent() {
     RadComponent c = newComponent(0, 0, 1, 1);
     myContainer.addComponent(c);
@@ -45,11 +48,13 @@ public class RadFormLayoutManagerTest extends TestCase {
     return c;
   }
 
+  @Test
   public void testInsertColumn() {
     myManager.insertGridCells(myContainer, 0, false, false, true);
     assertEquals(3, myManager.getGridColumnCount(myContainer));
   }
 
+  @Test
   public void testResizeColumn() {
     myManager.processCellResized(myContainer, false, 0, 210);
     final ColumnSpec spec = myLayout.getColumnSpec(1);
@@ -58,6 +63,7 @@ public class RadFormLayoutManagerTest extends TestCase {
     assertEquals(210, cSize.getPixelSize(myContainer.getDelegee()));
   }
 
+  @Test
   public void testMoveColumnRight() {
     myManager.insertGridCells(myContainer, 0, false, false, true);
     final ConstantSize colSize = new ConstantSize(17, ConstantSize.MM);
@@ -69,6 +75,7 @@ public class RadFormLayoutManagerTest extends TestCase {
     assertEquals(3, myLayout.getConstraints(c.getDelegee()).gridX);
   }
 
+  @Test
   public void testMoveColumnLeft() {
     myManager.insertGridCells(myContainer, 0, false, false, true);
     final ConstantSize colSize = new ConstantSize(17, ConstantSize.MM);
@@ -80,6 +87,7 @@ public class RadFormLayoutManagerTest extends TestCase {
     assertEquals(1, myLayout.getConstraints(c.getDelegee()).gridX);
   }
 
+  @Test
   public void testMoveMultipleColumnsRight() {
     myManager.insertGridCells(myContainer, 0, false, false, true);
     myManager.insertGridCells(myContainer, 0, false, false, true);

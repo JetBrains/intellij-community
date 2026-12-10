@@ -6,25 +6,29 @@ import com.intellij.uiDesigner.core.GridLayoutManager;
 import com.intellij.uiDesigner.designSurface.DraggedComponentList;
 import com.intellij.uiDesigner.designSurface.GridInsertLocation;
 import com.intellij.uiDesigner.designSurface.GridInsertMode;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class GridInsertLocationTest extends TestCase {
+public class GridInsertLocationTest {
   private RadGridLayoutManager myManager;
   private RadContainer myContainer;
   private RadComponent myDropComponent;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     myManager = new RadGridLayoutManager();
     myContainer = new RadContainer(null, "grid");
     myContainer.setLayoutManager(myManager);
     myDropComponent = new RadAtomicComponent(null, JLabel.class, "2");
   }
 
+  @Test
   public void testInsertColumnAfter() {
     assertEquals(1, myManager.getGridColumnCount(myContainer));
 
@@ -37,6 +41,7 @@ public class GridInsertLocationTest extends TestCase {
     assertEquals(2, myManager.getGridColumnCount(myContainer));
   }
 
+  @Test
   public void testInsertRowBefore() {
     setGridSize(2, 1);
     insertComponent(0, 0, 1, 1);
@@ -49,6 +54,7 @@ public class GridInsertLocationTest extends TestCase {
     assertEquals(2, c.getConstraints().getRow());
   }
 
+  @Test
   public void testInsertInMiddleOfComponentColumn() {
     myContainer.setLayout(new GridLayoutManager(1, 2));
     insertComponent(0, 0, 1, 2);
@@ -58,6 +64,7 @@ public class GridInsertLocationTest extends TestCase {
     assertFalse(location.canDrop(dcl));
   }
 
+  @Test
   public void testInsertInMiddleOfComponentRow() {
     setGridSize(2, 1);
     insertComponent(0, 0, 2, 1);
@@ -67,6 +74,7 @@ public class GridInsertLocationTest extends TestCase {
     assertFalse(location.canDrop(dcl));
   }
 
+  @Test
   public void testGrowComponent() {
     myContainer.setLayout(new GridLayoutManager(2, 2));
 
@@ -84,6 +92,7 @@ public class GridInsertLocationTest extends TestCase {
     assertEquals(3, c.getConstraints().getColSpan());
   }
 
+  @Test
   public void testInsertInsideBigComponent() {
     setGridSize(2, 2);
     insertComponent(0, 0, 1, 1);
@@ -94,6 +103,7 @@ public class GridInsertLocationTest extends TestCase {
     assertFalse(location.canDrop(DraggedComponentList.withComponents(myDropComponent)));
   }
 
+  @Test
   public void testInsertGrowMultiple() {
     setGridSize(4, 4);
 
@@ -119,6 +129,7 @@ public class GridInsertLocationTest extends TestCase {
     assertEquals(6, myManager.getGridRowCount(myContainer));
   }
 
+  @Test
   public void testInsertGrowMultiple1x1() {
     setGridSize(2, 2);
 
@@ -142,6 +153,7 @@ public class GridInsertLocationTest extends TestCase {
     assertEquals(3, myManager.getGridRowCount(myContainer));
   }
 
+  @Test
   public void testInsertGrowSingle1x1() {
     setGridSize(2, 2);
 
@@ -164,6 +176,7 @@ public class GridInsertLocationTest extends TestCase {
 
   }
 
+  @Test
   public void testInsertGrowSingle() {
     setGridSize(4, 4);
 
@@ -187,6 +200,7 @@ public class GridInsertLocationTest extends TestCase {
 
   }
 
+  @Test
   public void testInsertDifferentRows() {
     setGridSize(2, 1);
     insertComponent(0, 0, 1, 1);

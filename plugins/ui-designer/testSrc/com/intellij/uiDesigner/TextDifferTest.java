@@ -16,10 +16,13 @@
 package com.intellij.uiDesigner;
 
 import com.intellij.uiDesigner.designSurface.GuiEditor;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public final class TextDifferTest extends TestCase{
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+public final class TextDifferTest {
+
+  @Test
   public void test1() {
     test("","",-1,-1,null);
     test("abcd","abcd",-1,-1,null);

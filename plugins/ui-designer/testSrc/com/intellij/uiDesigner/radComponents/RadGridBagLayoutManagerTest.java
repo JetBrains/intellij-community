@@ -16,7 +16,8 @@
 
 package com.intellij.uiDesigner.radComponents;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -26,18 +27,20 @@ import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 
-public class RadGridBagLayoutManagerTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class RadGridBagLayoutManagerTest {
   private RadGridBagLayoutManager myManager;
   private RadContainer myContainer;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     myManager = new RadGridBagLayoutManager();
     myContainer = new RadContainer(null, "grid");
     myContainer.setLayoutManager(myManager);
   }
 
+  @Test
   public void testSnapshotRelative() {
     GridBagCase gbc = new GridBagCase();
     gbc.addButton("Button 1", GridBagConstraints.RELATIVE, GridBagConstraints.RELATIVE);
@@ -52,6 +55,7 @@ public class RadGridBagLayoutManagerTest extends TestCase {
     assertEquals(2, myContainer.getComponent(2).getConstraints().getColumn());
   }
 
+  @Test
   public void testSnapshotRemainder() {
     JPanel jp = new JPanel();
     jp.setLayout(new GridBagLayout());
