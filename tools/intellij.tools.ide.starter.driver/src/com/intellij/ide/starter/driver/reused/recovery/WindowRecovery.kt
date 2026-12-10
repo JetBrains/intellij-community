@@ -6,7 +6,7 @@ import com.intellij.driver.client.utility
 import com.intellij.driver.model.LockSemantics
 import com.intellij.driver.model.OnDispatcher
 import com.intellij.driver.sdk.step
-import com.intellij.driver.sdk.ui.components.common.ensureIdeFocused
+import com.intellij.driver.sdk.ui.components.common.tryEnsureIdeFocused
 import com.intellij.driver.sdk.ui.remote.Window
 import com.intellij.driver.sdk.waitFor
 import com.intellij.ide.starter.driver.engine.BackgroundRun
@@ -42,7 +42,7 @@ internal fun BackgroundRun.waitForIdeFrameIfNeeded() {
  */
 internal fun BackgroundRun.focusReopenedIdeFrameIfNeeded() {
   if (!showsIdeFrame() || CurrentTestMethod.get()?.isPerformanceTest == true) return
-  driver.ensureIdeFocused()
+  driver.tryEnsureIdeFocused()
 }
 
 internal fun Driver.checkResponsiveForRecovery() {

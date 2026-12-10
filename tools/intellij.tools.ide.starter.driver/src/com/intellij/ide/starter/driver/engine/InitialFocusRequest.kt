@@ -4,7 +4,7 @@ import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.driver.client.Driver
 import com.intellij.driver.model.OnDispatcher
 import com.intellij.driver.sdk.getOpenProjects
-import com.intellij.driver.sdk.ui.components.common.ensureIdeFocused
+import com.intellij.driver.sdk.ui.components.common.tryEnsureIdeFocused
 import com.intellij.tools.ide.util.common.logError
 
 /**
@@ -29,8 +29,8 @@ internal class InitialFocusRequest {
         if (!driver.isConnected) return
         driver.withContext(OnDispatcher.DEFAULT) {
           withProject = getOpenProjects().isNotEmpty()
-          if (withProject) done = ensureIdeFocused()
-          else if (!windowFocused) windowFocused = ensureIdeFocused()
+          if (withProject) done = tryEnsureIdeFocused()
+          else if (!windowFocused) windowFocused = tryEnsureIdeFocused()
         }
       }
       catch (e: Throwable) {

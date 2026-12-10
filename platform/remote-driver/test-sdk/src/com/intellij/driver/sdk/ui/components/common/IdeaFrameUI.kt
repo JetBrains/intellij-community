@@ -39,6 +39,7 @@ import com.intellij.driver.sdk.waitForIndicators
 import com.intellij.driver.sdk.withoutPauseOnIndicators
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.tools.ide.util.common.logOutput
+import org.jetbrains.annotations.ApiStatus
 import java.awt.Frame
 import java.awt.Point
 import javax.swing.JFrame
@@ -79,17 +80,29 @@ fun Driver.ideFrame(index: Int, action: IdeaFrameUI.() -> Unit = {}): IdeaFrameU
  * Without a project, the target is the last created focusable window without an owner or with a native title.
  * Such a window is a dialog or the Welcome screen, and never a popup.
  *
- * Returns false when the target is not shown yet or the project frame is minimized. The call does not wait for a window
- * or for the indicators, and it writes what it did to the build log.
+ * The call restores a minimized project frame. It fails when the IDE shows no window that can get the focus, or when the
+ * IDE does not get the input focus. It does not wait for a window or for the indicators, and it writes what it did to the build log.
  */
-fun Driver.ensureIdeFocused(): Boolean = withoutPauseOnIndicators {
+fun Driver.ensureIdeFocused() {
+  check(focusIde(restoreMinimized = true)) { "The IDE shows no window that can get the focus" }
+}
+
+/**
+ * Gives the focus to the IDE as [ensureIdeFocused] does, for the Driver after the IDE start.
+ * Returns false and changes nothing when the target is not shown yet or the project frame is minimized.
+ */
+@ApiStatus.Internal
+fun Driver.tryEnsureIdeFocused(): Boolean = focusIde(restoreMinimized = false)
+
+private fun Driver.focusIde(restoreMinimized: Boolean): Boolean = withoutPauseOnIndicators {
   if (getOpenProjects().isNotEmpty()) {
     val frame = activeFrame(ui.ideFrames().list()) ?: return@withoutPauseOnIndicators false
+    if (!restoreMinimized && frame.isMinimized()) return@withoutPauseOnIndicators false
     if (ideHasInputFocus(ui.robot)) {
       logOutput("A window of the IDE has the focus and the IDE has the input focus")
       return@withoutPauseOnIndicators true
     }
-    if (frame.isMinimized()) return@withoutPauseOnIndicators false
+    if (frame.isMinimized()) frame.unminimize()
     frame.ensureFocused()
     logOutput("The IDE frame of the project ${frame.project?.getName()} or its window has the focus and the IDE has the input focus")
     return@withoutPauseOnIndicators true
@@ -300,7 +313,7 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
   fun isMinimized(): Boolean = ideaFrameComponent.getState() == Frame.ICONIFIED
 
   fun unminimize() {
-    ideaFrameComponent.setState(Frame.NORMAL)
+    driver.withContext(OnDispatcher.EDT) { ideaFrameComponent.setState(Frame.NORMAL) }
   }
 }
 
