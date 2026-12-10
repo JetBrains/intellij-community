@@ -3,17 +3,16 @@
 package com.intellij.credentialStore
 
 import com.intellij.ide.passwordSafe.impl.BasePasswordSafe
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.assertions.Assertions
 import com.intellij.util.system.OS
-import org.junit.Assume.assumeTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.util.UUID
 
 internal fun assumeLocalMac() =
-  assumeTrue("Local macOS only", OS.CURRENT == OS.macOS && !UsefulTestCase.IS_UNDER_TEAMCITY)
+  assumeTrue(OS.CURRENT == OS.macOS && System.getenv("TEAMCITY_VERSION") == null, "Local macOS only")
 
 internal fun assumeLocalLinux() =
-  assumeTrue("Local Linux only", OS.CURRENT == OS.Linux && (!UsefulTestCase.IS_UNDER_TEAMCITY || System.getenv("FORCE_CREDENTIALS_TEST") != null))
+  assumeTrue(OS.CURRENT == OS.Linux && (System.getenv("TEAMCITY_VERSION") == null || System.getenv("FORCE_CREDENTIALS_TEST") != null), "Local Linux only")
 
 internal fun randomString() = UUID.randomUUID().toString()
 

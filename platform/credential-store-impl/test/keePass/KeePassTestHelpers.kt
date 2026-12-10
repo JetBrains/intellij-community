@@ -7,9 +7,8 @@ import com.intellij.credentialStore.EncryptionSpec
 import com.intellij.credentialStore.createSecureRandom
 import com.intellij.openapi.util.ThreadLocalCachedValue
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.InMemoryFsRule
-import org.junit.Rule
 import java.awt.Component
+import java.nio.file.FileSystem
 import java.nio.file.Path
 import java.security.SecureRandom
 
@@ -17,32 +16,24 @@ internal val SECURE_RANDOM_CACHE = object : ThreadLocalCachedValue<SecureRandom>
   public override fun create() = createSecureRandom()
 }
 
-internal open class BaseKeePassFileManagerTest {
-  companion object {
-    val testCredentialAttributes = CredentialAttributes("foo", "u")
-  }
+internal val testCredentialAttributes = CredentialAttributes("foo", "u")
 
-  @JvmField
-  @Rule
-  val fsRule = InMemoryFsRule()
+internal fun createTestStoreWithCustomMasterKey(fs: FileSystem, baseDir: Path = fs.getPath("/")): KeePassCredentialStore {
+  val store = createStore(baseDir)
+  store.set(testCredentialAttributes, Credentials("u", "p"))
+  store.setMasterKey("foo", SECURE_RANDOM_CACHE.value)
+  return store
+}
 
-  protected fun createTestStoreWithCustomMasterKey(baseDir: Path = fsRule.fs.getPath("/")): KeePassCredentialStore {
-    val store = createStore(baseDir)
-    store.set(testCredentialAttributes, Credentials("u", "p"))
-    store.setMasterKey("foo", SECURE_RANDOM_CACHE.value)
-    return store
-  }
+internal fun createStore(fs: FileSystem) = createStore(fs.getPath("/"))
 
-  protected fun createStore() = createStore(fsRule.fs.getPath("/"))
+internal fun checkStoreAfterSuccessfulImport(store: KeePassCredentialStore) {
+  store.reload()
 
-  protected fun checkStoreAfterSuccessfulImport(store: KeePassCredentialStore) {
-    store.reload()
+  assertThat(store.dbFile).exists()
+  assertThat(store.mainKeyFile).exists()
 
-    assertThat(store.dbFile).exists()
-    assertThat(store.mainKeyFile).exists()
-
-    assertThat(store.get(testCredentialAttributes)!!.getPasswordAsString()).isEqualTo("p")
-  }
+  assertThat(store.get(testCredentialAttributes)!!.getPasswordAsString()).isEqualTo("p")
 }
 
 internal class TestKeePassFileManager(

@@ -2,13 +2,13 @@
 package com.intellij.credentialStore.windows;
 
 import com.intellij.openapi.util.io.IoTestUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Random;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 public class WindowsCryptUtilTest {
   @Test

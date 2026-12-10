@@ -2,14 +2,20 @@
 package com.intellij.credentialStore.keePass
 
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.io.copy
 import com.intellij.util.io.delete
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
-internal class KeePassClearTest : BaseKeePassFileManagerTest() {
+internal class KeePassClearTest {
+  @JvmField
+  @RegisterExtension
+  val fsRule = InMemoryFsExtension()
+
   @Test
    fun clear() {
-     val store = createTestStoreWithCustomMasterKey()
+     val store = createTestStoreWithCustomMasterKey(fsRule.fs)
      val dbFile = store.dbFile
      TestKeePassFileManager(store).clear()
      assertThat(dbFile).exists()
@@ -19,7 +25,7 @@ internal class KeePassClearTest : BaseKeePassFileManagerTest() {
 
    @Test
    fun `clear and remove if master password file doesn't exist`() {
-     val store = createTestStoreWithCustomMasterKey()
+     val store = createTestStoreWithCustomMasterKey(fsRule.fs)
      store.mainKeyFile.delete()
      val dbFile = store.dbFile
      TestKeePassFileManager(store).clear()
@@ -29,7 +35,7 @@ internal class KeePassClearTest : BaseKeePassFileManagerTest() {
 
    @Test
    fun `clear and remove if master password file with incorrect master password`() {
-     val store = createTestStoreWithCustomMasterKey()
+     val store = createTestStoreWithCustomMasterKey(fsRule.fs)
 
      val oldMasterPasswordFile = store.mainKeyFile.parent.resolve("old.pwd")
      store.mainKeyFile.copy(oldMasterPasswordFile)

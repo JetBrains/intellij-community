@@ -111,10 +111,10 @@ jvm_library(
         "//platform/testFramework",
         "//platform/testFramework/extensions:testExtensions",
         "//libraries/assertj-core",
-        "//libraries/junit4",
         "//platform/analysis-api:analysis",
         "//platform/platform-api:ide",
         "//libraries/junit6",
+        "//platform/testFramework/junit5",
     ],
 )
 ### auto-generated section `build intellij.platform.credentialStore.impl.tests` end

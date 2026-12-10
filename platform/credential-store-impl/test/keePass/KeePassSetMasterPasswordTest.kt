@@ -4,20 +4,25 @@ package com.intellij.credentialStore.keePass
 import com.intellij.credentialStore.EncryptionSpec
 import com.intellij.credentialStore.EncryptionType
 import com.intellij.credentialStore.getDefaultEncryptionType
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.io.delete
-import org.junit.Assume
-import org.junit.Test
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.io.path.readText
 
-internal class KeePassSetMasterPasswordTest : BaseKeePassFileManagerTest() {
+internal class KeePassSetMasterPasswordTest {
+  @JvmField
+  @RegisterExtension
+  val fsRule = InMemoryFsExtension()
+
   @Test
   fun `new database`() {
-    TestKeePassFileManager(createStore(), masterPasswordRequestAnswer = "boo")
+    TestKeePassFileManager(createStore(fsRule.fs), masterPasswordRequestAnswer = "boo")
       .askAndSetMainKey(event = null)
 
-    val store = createStore()
+    val store = createStore(fsRule.fs)
     assertThat(store.dbFile).exists()
     assertThat(store.mainKeyFile.readText()).startsWith("""
        encryption: ${getDefaultEncryptionType().name}
@@ -29,12 +34,12 @@ internal class KeePassSetMasterPasswordTest : BaseKeePassFileManagerTest() {
 
   @Test
   fun `protect using PGP - new database`() {
-    Assume.assumeTrue("not for Teamcity", !UsefulTestCase.IS_UNDER_TEAMCITY)
+    Assumptions.assumeTrue(System.getenv("TEAMCITY_VERSION") == null, "not for Teamcity")
 
-    TestKeePassFileManager(createStore(), masterPasswordRequestAnswer = "boo", masterKeyEncryptionSpec = EncryptionSpec(EncryptionType.PGP_KEY, "A769DF87"))
+    TestKeePassFileManager(createStore(fsRule.fs), masterPasswordRequestAnswer = "boo", masterKeyEncryptionSpec = EncryptionSpec(EncryptionType.PGP_KEY, "A769DF87"))
       .askAndSetMainKey(event = null)
 
-    val store = createStore()
+    val store = createStore(fsRule.fs)
     assertThat(store.dbFile).exists()
     assertThat(store.mainKeyFile.readText()).startsWith("""
        encryption: PGP_KEY
@@ -43,7 +48,7 @@ internal class KeePassSetMasterPasswordTest : BaseKeePassFileManagerTest() {
      """.trimIndent())
     assertThat(MainKeyFileStorage(store.mainKeyFile).load()!!.toString(Charsets.UTF_8)).isEqualTo("boo")
 
-    TestKeePassFileManager(createStore(), masterPasswordRequestAnswer = "boo", masterKeyEncryptionSpec = EncryptionSpec(EncryptionType.BUILT_IN, pgpKeyId = null))
+    TestKeePassFileManager(createStore(fsRule.fs), masterPasswordRequestAnswer = "boo", masterKeyEncryptionSpec = EncryptionSpec(EncryptionType.BUILT_IN, pgpKeyId = null))
       .saveMainKeyToApplyNewEncryptionSpec()
 
     assertThat(store.mainKeyFile.readText()).startsWith("""
@@ -55,22 +60,22 @@ internal class KeePassSetMasterPasswordTest : BaseKeePassFileManagerTest() {
 
   @Test
   fun `existing database with the same master password but incorrect master key file`() {
-    TestKeePassFileManager(createTestStoreWithCustomMasterKey(), masterPasswordRequestAnswer = "foo")
+    TestKeePassFileManager(createTestStoreWithCustomMasterKey(fsRule.fs), masterPasswordRequestAnswer = "foo")
       .askAndSetMainKey(event = null)
 
-    val store = createStore()
+    val store = createStore(fsRule.fs)
     assertThat(store.dbFile).exists()
     assertThat(MainKeyFileStorage(store.mainKeyFile).load()!!.toString(Charsets.UTF_8)).isEqualTo("foo")
   }
 
   @Test
   fun `existing database with the different master password and incorrect master key file`() {
-    val existingStore = createTestStoreWithCustomMasterKey()
+    val existingStore = createTestStoreWithCustomMasterKey(fsRule.fs)
     fsRule.fs.getPath("/$MAIN_KEY_FILE_NAME").delete()
     TestKeePassFileManager(existingStore, oldMasterPasswordRequestAnswer = "foo", masterPasswordRequestAnswer = "new")
       .askAndSetMainKey(event = null)
 
-    val store = createStore()
+    val store = createStore(fsRule.fs)
     assertThat(store.dbFile).exists()
     assertThat(store.mainKeyFile).exists()
   }

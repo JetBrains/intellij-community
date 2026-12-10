@@ -9,21 +9,16 @@ import com.intellij.credentialStore.doErasePassword
 import com.intellij.credentialStore.doNullUsername
 import com.intellij.ide.passwordSafe.PasswordSafe
 import com.intellij.ide.passwordSafe.impl.TestPasswordSafeImpl
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.InMemoryFsRule
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.InMemoryFsExtension
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
+@TestApplication
 class PasswordSafeKeePassTest {
-  companion object {
-    @ClassRule
-    @JvmField val projectRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField val fsRule = InMemoryFsRule()
+  @RegisterExtension
+  @JvmField val fsRule = InMemoryFsExtension()
 
   @Test fun `erase password - KeePass`() {
     val settings = PasswordSafeSettings()

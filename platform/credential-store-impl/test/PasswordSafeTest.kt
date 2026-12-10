@@ -2,16 +2,11 @@
 package com.intellij.credentialStore
 
 import com.intellij.ide.passwordSafe.impl.TestPasswordSafeImpl
-import com.intellij.testFramework.ApplicationRule
-import org.junit.ClassRule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class PasswordSafeTest {
-  companion object {
-    @ClassRule
-    @JvmField val projectRule = ApplicationRule()
-  }
-
   @Test fun `erase password - macOs`() {
     assumeLocalMac()
     val settings = PasswordSafeSettings()

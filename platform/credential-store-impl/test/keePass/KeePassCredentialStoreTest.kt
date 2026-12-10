@@ -9,14 +9,12 @@ import com.intellij.credentialStore.getDefaultEncryptionType
 import com.intellij.credentialStore.kdbx.IncorrectMainPasswordException
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtil
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.delete
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import java.nio.file.Files
 import java.nio.file.Path
@@ -24,21 +22,16 @@ import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 // part of specific tests in the IcsCredentialTest
+@TestApplication
 class KeePassCredentialStoreTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule = ApplicationRule()
-  }
-
   // we don't use in memory fs to check real file io
-  @Rule
-  @JvmField
-  val tempDirManager = TemporaryDirectory()
+  private val tempDir = tempPathFixture()
+
+  private fun newPath(): Path = tempDir.get().resolve(randomString())
 
   @Test
   fun many() {
-    val baseDir = tempDirManager.newPath()
+    val baseDir = newPath()
     var provider = createStore(baseDir)
 
     assertThat(baseDir).doesNotExist()
@@ -61,7 +54,7 @@ class KeePassCredentialStoreTest {
 
   @Test
   fun `custom db password`() {
-    val baseDir = tempDirManager.newPath()
+    val baseDir = newPath()
     var provider = createStore(baseDir)
 
     assertThat(baseDir).doesNotExist()
@@ -107,7 +100,7 @@ class KeePassCredentialStoreTest {
   fun test() {
     val serviceName = randomString()
 
-    val baseDir = tempDirManager.newPath()
+    val baseDir = newPath()
     var provider = createStore(baseDir)
 
     assertThat(baseDir).doesNotExist()
@@ -161,7 +154,7 @@ class KeePassCredentialStoreTest {
 
   @Test
   fun `empty username`() {
-    val provider = createStore(tempDirManager.newPath())
+    val provider = createStore(newPath())
     val userName = ""
     val attributes = CredentialAttributes(randomString(), userName)
     provider.set(attributes, Credentials(userName, "foo"))
@@ -173,13 +166,13 @@ class KeePassCredentialStoreTest {
     val serviceName = randomString()
     val attributes = CredentialAttributes(serviceName, "user")
 
-    val baseDir1 = tempDirManager.newPath()
+    val baseDir1 = newPath()
     val store1 = createStore(baseDir1)
     store1.use {
       store1.setPassword(attributes, "first")
       store1.save(defaultEncryptionSpec)
 
-      val baseDir2 = tempDirManager.newPath()
+      val baseDir2 = newPath()
       Files.createDirectories(baseDir2)
       Files.copy(baseDir1.resolve(MAIN_KEY_FILE_NAME), baseDir2.resolve(MAIN_KEY_FILE_NAME))
 

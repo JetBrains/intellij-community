@@ -5,8 +5,8 @@ import com.intellij.credentialStore.gpg.GpgToolWrapper
 import com.intellij.credentialStore.gpg.Pgp
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.util.SystemProperties
-import org.junit.Assume.assumeTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 import java.nio.file.Paths
 import kotlin.io.path.exists
 import kotlin.io.path.readBytes
@@ -51,7 +51,7 @@ internal class PgpTest {
   @Test
   fun decrypt() {
     val encryptedFile = Paths.get(SystemProperties.getUserHome(), "test.gpg")
-    assumeTrue("$encryptedFile doesn't exist", encryptedFile.exists())
+    assumeTrue(encryptedFile.exists(), "$encryptedFile doesn't exist")
 
     assertThat(Pgp().decrypt(encryptedFile.readBytes()).toString(Charsets.UTF_8)).isEqualTo("foo bar")
   }
