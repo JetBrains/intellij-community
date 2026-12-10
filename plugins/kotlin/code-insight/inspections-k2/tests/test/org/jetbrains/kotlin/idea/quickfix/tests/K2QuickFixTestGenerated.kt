@@ -2761,6 +2761,12 @@ abstract class K2QuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("propertyInConstructorExistingOptInOnConstructor.kt")
+            fun testPropertyInConstructorExistingOptInOnConstructor() {
+                runTest("../../../idea/tests/testData/quickfix/optIn/propertyInConstructorExistingOptInOnConstructor.kt")
+            }
+
+            @Test
             @TestMetadata("typeAlias.kt")
             fun testTypeAlias() {
                 runTest("../../../idea/tests/testData/quickfix/optIn/typeAlias.kt")
