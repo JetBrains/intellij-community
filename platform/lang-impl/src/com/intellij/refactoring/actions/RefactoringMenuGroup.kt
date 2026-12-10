@@ -43,9 +43,10 @@ internal class RefactoringMenuGroup : DefaultActionGroup(), DumbAware {
 
   override fun update(e: AnActionEvent) {
     e.presentation.isVisible = e.place != ActionPlaces.MAIN_MENU || !isRefactoringMenuInCodeMenu()
-    val actions = ActionGroupUtil.getActiveActions(this, e)
-    e.presentation.isPopupGroup = e.place != ActionPlaces.PROJECT_VIEW_POPUP || !isOnlyFileActions(actions)
+    e.presentation.isPopupGroup = e.place != ActionPlaces.PROJECT_VIEW_POPUP || !isOnlyFileActions(e)
   }
+
+  private fun isOnlyFileActions(e: AnActionEvent): Boolean = isOnlyFileActions(ActionGroupUtil.getActiveActions(this, e))
 
   private fun isOnlyFileActions(actions: Iterable<AnAction>): Boolean =
     actions.all { it is MoveAction || it is CopyElementAction || it is RenameElementAction || it is RefactoringQuickListPopupAction || it is Separator }
