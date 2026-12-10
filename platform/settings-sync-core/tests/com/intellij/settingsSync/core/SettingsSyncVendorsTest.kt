@@ -9,7 +9,7 @@ import com.intellij.settingsSync.core.communicator.SettingsSyncCommunicatorBean
 import com.intellij.settingsSync.core.communicator.SettingsSyncCommunicatorProvider
 import com.intellij.settingsSync.core.communicator.getAvailableSyncProviders
 import com.intellij.settingsSync.core.communicator.getSyncProviderPoint
-import com.intellij.testFramework.UsefulTestCase.assertSize
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -62,10 +62,10 @@ internal class SettingSyncVendorsTest : SettingsSyncTestBase() {
   @Test
   fun testUnauthorizedProviderIsExcluded() {
     val extensions = getSyncProviderPoint().extensionList
-    assertSize(3, extensions) // precondition, everything registered
+    assertThat(extensions).hasSize(3) // precondition, everything registered
 
     val availableSyncProviders = getAvailableSyncProviders()
-    assertSize(2, availableSyncProviders)
+    assertThat(availableSyncProviders).hasSize(2)
 
     val codes = availableSyncProviders.map { it.providerCode }
 

@@ -4,26 +4,23 @@ import com.intellij.configurationStore.getPerOsSettingsStorageFolderName
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.settingsSync.core.SettingsSnapshot
 import com.intellij.settingsSync.core.assertSettingsSnapshot
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.io.createDirectories
 import com.intellij.util.io.write
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.div
 
+@TestApplication
 class SettingsRepositoryToSettingsSyncMigrationTest {
   @JvmField
-  @Rule
-  val memoryFs = InMemoryFsRule()
+  @RegisterExtension
+  val memoryFs = InMemoryFsExtension()
   private val fs get() = memoryFs.fs
-
-  @JvmField
-  @Rule
-  val applicationRule = ApplicationRule()
 
   private val rootConfig: Path get() = fs.getPath("/AppConfig")
 

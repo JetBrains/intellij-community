@@ -3,11 +3,8 @@ package com.intellij.settingsSync.core
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.settingsSync.core.plugins.SettingsSyncPluginsState
 import com.intellij.settingsSync.core.plugins.SettingsSyncPluginsStateMerger.mergePluginStates
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
 class MergePluginsStateTest {
 
   @Test

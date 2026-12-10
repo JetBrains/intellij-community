@@ -11,7 +11,7 @@ import com.intellij.settingsSync.core.plugins.SettingsSyncPluginInstaller
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,7 +71,7 @@ internal class TestPluginManager(val testScope: TestScope) : AbstractPluginManag
     }
 
   override fun isDescriptorEssential(pluginId: PluginId): Boolean {
-    val descriptor = ownPluginDescriptors[pluginId] ?: Assert.fail("Cannot find descriptor for pluginId $pluginId")
+    val descriptor = ownPluginDescriptors[pluginId] ?: Assertions.fail<Nothing>("Cannot find descriptor for pluginId $pluginId")
     return (descriptor as TestPluginDescriptor).essential
   }
 

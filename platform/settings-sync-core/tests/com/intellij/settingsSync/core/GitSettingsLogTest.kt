@@ -1,14 +1,15 @@
 package com.intellij.settingsSync.core
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.settingsSync.core.SettingsSnapshot.AppInfo
 import com.intellij.settingsSync.core.communicator.SettingsSyncUserData
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.createParentDirectories
 import com.intellij.util.io.write
 import org.eclipse.jgit.api.Git
@@ -21,18 +22,14 @@ import org.eclipse.jgit.storage.file.FileBasedConfig
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder
 import org.eclipse.jgit.util.FS
 import org.eclipse.jgit.util.SystemReader
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.RuleChain
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileAttribute
@@ -52,31 +49,28 @@ import kotlin.io.path.setLastModifiedTime
 import kotlin.io.path.writeText
 
 
-@RunWith(JUnit4::class)
+@TestApplication
 internal class GitSettingsLogTest {
 
-  private val tempDirManager = TemporaryDirectory()
-  private val appRule = ApplicationRule()
-  private val disposableRule = DisposableRule()
+  private val tempDirFixture = tempPathFixture()
 
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain.outerRule(tempDirManager).around(appRule).around(disposableRule)
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   private lateinit var configDir: Path
   private lateinit var settingsSyncStorage: Path
   private var userData: SettingsSyncUserData? = null
   private val defaultSystemReader: SystemReader = SystemReader.getInstance()
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    val mainDir = tempDirManager.createDir()
+    val mainDir = tempDirFixture.get()
     configDir = mainDir.resolve("rootconfig").createDirectories()
     settingsSyncStorage = configDir.resolve("settingsSync")
     userData = null
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     // SystemReader is global. A test that replaces it must not leak the replacement into the next test.
     SystemReader.setInstance(defaultSystemReader)
@@ -120,7 +114,7 @@ internal class GitSettingsLogTest {
 
     settingsLog.advanceMaster()
 
-    assertEquals("Incorrect content", "cloudEditorContent", (settingsSyncStorage / "options" / "editor.xml").readText())
+    assertEquals("cloudEditorContent", (settingsSyncStorage / "options" / "editor.xml").readText(), "Incorrect content")
     assertMasterIsMergeOfIdeAndCloud()
   }
 
@@ -143,7 +137,7 @@ internal class GitSettingsLogTest {
     )
     settingsLog.advanceMaster()
 
-    assertEquals("Incorrect content", "cloudEditorContent", (settingsSyncStorage / "options" / "editor.xml").readText())
+    assertEquals("cloudEditorContent", (settingsSyncStorage / "options" / "editor.xml").readText(), "Incorrect content")
     assertMasterIsMergeOfIdeAndCloud()
 
   }
@@ -167,7 +161,7 @@ internal class GitSettingsLogTest {
     )
     settingsLog.advanceMaster()
 
-    assertEquals("Incorrect deleted file content", DELETED_FILE_MARKER, (settingsSyncStorage / "options" / "editor.xml").readText())
+    assertEquals(DELETED_FILE_MARKER, (settingsSyncStorage / "options" / "editor.xml").readText(), "Incorrect deleted file content")
     assertMasterIsMergeOfIdeAndCloud()
   }
 
@@ -187,7 +181,7 @@ internal class GitSettingsLogTest {
     settingsLog.advanceMaster()
 
     val snapshot = settingsLog.collectCurrentSnapshot()
-    assertEquals("The date of the snapshot incorrect", instant, snapshot.metaInfo.dateCreated)
+    assertEquals(instant, snapshot.metaInfo.dateCreated, "The date of the snapshot incorrect")
   }
 
   @Test
@@ -386,7 +380,7 @@ internal class GitSettingsLogTest {
   fun `should not adopt the work tree from the environment`() {
     // git-gui and git mergetool export GIT_DIR and GIT_WORK_TREE, and the IDE inherits them.
     // The settings log must never write into the directory these variables point to.
-    val projectDir = (tempDirManager.createDir() / "project").createDirectories()
+    val projectDir = (tempDirFixture.get() / "project").createDirectories()
     val projectFile = (projectDir / "main.py").createFile()
     projectFile.writeText("print('my precious sources')")
 
@@ -421,9 +415,9 @@ internal class GitSettingsLogTest {
     )
     settingsLog.advanceMaster()
 
-    assertTrue("The settings log has deleted a file of the project", projectFile.exists())
-    assertFalse("The settings log has written the settings into the project", (projectDir / "options").exists())
-    assertFalse("The settings log has committed a file of the project", (projectDir / ".gitignore").exists())
+    assertTrue(projectFile.exists(), "The settings log has deleted a file of the project")
+    assertFalse((projectDir / "options").exists(), "The settings log has written the settings into the project")
+    assertFalse((projectDir / ".gitignore").exists(), "The settings log has committed a file of the project")
     // The settings log must still work, otherwise the assertions above pass for the wrong reason.
     settingsLog.collectCurrentSnapshot().assertSettingsSnapshot {
       fileState("options/editor.xml", "ideEditorContent")
@@ -521,10 +515,10 @@ internal class GitSettingsLogTest {
 
     settingsLog.advanceMaster()
 
-    assertEquals("Incorrect content", "Editor Cloud", (settingsSyncStorage / "options" / "editor.xml").readText())
-    assertEquals("Incorrect content", "LaF Ide", (settingsSyncStorage / "options" / "laf.xml").readText())
-    assertEquals("Incorrect content", "Diff Cloud", (settingsSyncStorage / "options" / "diff.xml").readText())
-    assertEquals("Incorrect content", "General Ide", (settingsSyncStorage / "options" / "ide.general.xml").readText())
+    assertEquals("Editor Cloud", (settingsSyncStorage / "options" / "editor.xml").readText(), "Incorrect content")
+    assertEquals("LaF Ide", (settingsSyncStorage / "options" / "laf.xml").readText(), "Incorrect content")
+    assertEquals("Diff Cloud", (settingsSyncStorage / "options" / "diff.xml").readText(), "Incorrect content")
+    assertEquals("General Ide", (settingsSyncStorage / "options" / "ide.general.xml").readText(), "Incorrect content")
     assertMasterIsMergeOfIdeAndCloud()
   }
 
@@ -567,7 +561,7 @@ internal class GitSettingsLogTest {
     }
     try {
       val newGitSettingsLog = initializeGitSettingsLog()
-      fail("Should have failed")
+      fail<Unit>("Should have failed")
     } catch (ex: Exception) {}
 
     locks.forEach {
@@ -589,14 +583,14 @@ internal class GitSettingsLogTest {
     headLock.createFile()
     try {
       val newGitSettingsLog = initializeGitSettingsLog()
-      fail("Should have failed")
+      fail<Unit>("Should have failed")
     } catch (ex: Exception) {
 
     }
     indexLock.setLastModifiedTime(FileTime.fromMillis(System.currentTimeMillis() - 7000L))
     try {
       val newGitSettingsLog = initializeGitSettingsLog()
-      fail("Should have failed")
+      fail<Unit>("Should have failed")
     } catch (ex: Exception) {
 
     }
@@ -702,7 +696,7 @@ internal class GitSettingsLogTest {
       DirCache.read(getRepository())
     }
     catch (ex: Exception) {
-      fail("Shouldn't fail: ${ex.message}")
+      fail<Unit>("Shouldn't fail: ${ex.message}")
     }
 
   }
@@ -771,7 +765,7 @@ internal class GitSettingsLogTest {
   }
 
   private fun initializeGitSettingsLog(vararg filesToCopyInitially: Path): GitSettingsLog {
-    val settingsLog = GitSettingsLog(settingsSyncStorage, configDir, disposableRule.disposable, { userData }) {
+    val settingsLog = GitSettingsLog(settingsSyncStorage, configDir, disposable, { userData }) {
       val fileStates = collectFileStatesFromFiles(filesToCopyInitially.toSet(), configDir)
       SettingsSnapshot(SettingsSnapshot.MetaInfo(Instant.now(), null), fileStates, plugins = null, emptyMap(), emptySet())
     }
@@ -806,7 +800,7 @@ internal class GitSettingsLogTest {
             assertTrue(parent2.id == ide.objectId)
           }
           else -> {
-            fail("Neither ide nor cloud are parents of master")
+            fail<Unit>("Neither ide nor cloud are parents of master")
           }
         }
         walk.dispose()

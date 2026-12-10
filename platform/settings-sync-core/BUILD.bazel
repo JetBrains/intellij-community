@@ -157,7 +157,6 @@ jvm_library(
         "//libraries/assertj-core",
         "//platform/pluginSystem/testFramework",
         "//platform/lang-api:lang",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
     ],

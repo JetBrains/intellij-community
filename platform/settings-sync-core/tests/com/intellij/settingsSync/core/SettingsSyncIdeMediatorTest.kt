@@ -6,6 +6,7 @@ import com.intellij.configurationStore.getFileRelativeToRootConfig
 import com.intellij.configurationStore.getStateSpec
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.idea.TestFor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.RoamingType
@@ -13,9 +14,10 @@ import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.impl.stores.stateStore
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.registerComponentInstance
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -25,11 +27,10 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.time.Instant
 import kotlin.io.path.createDirectories
@@ -37,17 +38,20 @@ import kotlin.io.path.createFile
 import kotlin.io.path.pathString
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(JUnit4::class)
-class SettingsSyncIdeMediatorTest : BasePlatformTestCase() {
+@TestApplication
+class SettingsSyncIdeMediatorTest {
   private lateinit var testScope: TestScope
 
-  override fun setUp() {
-    super.setUp()
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
     testScope = TestScope(StandardTestDispatcher(TestCoroutineScheduler()))
   }
 
-  @JvmField @Rule
-  val memoryFs = InMemoryFsRule()
+  @JvmField @RegisterExtension
+  val memoryFs = InMemoryFsExtension()
 
   @Test
   fun `process children with subfolders`() {
@@ -119,14 +123,14 @@ class SettingsSyncIdeMediatorTest : BasePlatformTestCase() {
       mediator.applyToIde(snapshot, syncState)
     }
     testScope.runCurrent()
-    Assert.assertTrue(SettingsSyncSettings.getInstance().syncEnabled)
-    Assert.assertFalse(SettingsSyncSettings.getInstance().migrationFromOldStorageChecked)
-    Assert.assertFalse(SettingsSyncSettings.getInstance().isCategoryEnabled(SettingsCategory.CODE))
-    Assert.assertTrue(SettingsSyncSettings.getInstance().isCategoryEnabled(SettingsCategory.UI))
-    Assert.assertTrue(SettingsSyncSettings.getInstance().isCategoryEnabled(SettingsCategory.SYSTEM))
+    Assertions.assertTrue(SettingsSyncSettings.getInstance().syncEnabled)
+    Assertions.assertFalse(SettingsSyncSettings.getInstance().migrationFromOldStorageChecked)
+    Assertions.assertFalse(SettingsSyncSettings.getInstance().isCategoryEnabled(SettingsCategory.CODE))
+    Assertions.assertTrue(SettingsSyncSettings.getInstance().isCategoryEnabled(SettingsCategory.UI))
+    Assertions.assertTrue(SettingsSyncSettings.getInstance().isCategoryEnabled(SettingsCategory.SYSTEM))
 
-    Assert.assertTrue(SettingsSyncSettings.getInstance().isSubcategoryEnabled(SettingsCategory.PLUGINS, "org.vlang"))
-    Assert.assertFalse(SettingsSyncSettings.getInstance().isSubcategoryEnabled(SettingsCategory.PLUGINS, "IdeaVIM"))
+    Assertions.assertTrue(SettingsSyncSettings.getInstance().isSubcategoryEnabled(SettingsCategory.PLUGINS, "org.vlang"))
+    Assertions.assertFalse(SettingsSyncSettings.getInstance().isSubcategoryEnabled(SettingsCategory.PLUGINS, "IdeaVIM"))
   }
 
   @TestFor(issues = ["IDEA-324914"])
@@ -144,14 +148,14 @@ class SettingsSyncIdeMediatorTest : BasePlatformTestCase() {
     }
     val callbackCalls = mutableListOf<String>()
     val firstComponent = FirstComponent({ callbackCalls.add("First") })
-    componentManager.registerComponentInstance(FirstComponent::class.java, firstComponent, getTestRootDisposable())
+    componentManager.registerComponentInstance(FirstComponent::class.java, firstComponent, disposable)
     runBlocking(Dispatchers.Default) {
       componentStore.initComponent(firstComponent, null, PluginManagerCore.CORE_ID)
     }
     componentStore.storageManager.getStateStorage(getStateSpec(FirstComponent::class.java)!!.storages[0]).createSaveSessionProducer()
 
     val secondComponent = SecondComponent({ callbackCalls.add("Second") })
-    componentManager.registerComponentInstance(SecondComponent::class.java, secondComponent, getTestRootDisposable())
+    componentManager.registerComponentInstance(SecondComponent::class.java, secondComponent, disposable)
     runBlocking(Dispatchers.Default) {
       componentStore.initComponent(secondComponent, null, PluginManagerCore.CORE_ID)
     }
@@ -180,9 +184,9 @@ class SettingsSyncIdeMediatorTest : BasePlatformTestCase() {
         mediator.applyToIde(snapshot, syncState)
       }
       testScope.runCurrent()
-      Assert.assertEquals(2, callbackCalls.size)
-      Assert.assertEquals("First", callbackCalls[0])
-      Assert.assertEquals("Second", callbackCalls[1])
+      Assertions.assertEquals(2, callbackCalls.size)
+      Assertions.assertEquals("First", callbackCalls[0])
+      Assertions.assertEquals("Second", callbackCalls[1])
       callbackCalls.clear()
       mediator.files2applyLast.add("first.xml")
       val newSnapshot = SettingsSnapshot(metaInfo, setOf(FileState.Modified("options/first.xml", """
@@ -202,9 +206,9 @@ class SettingsSyncIdeMediatorTest : BasePlatformTestCase() {
         mediator.applyToIde(newSnapshot, syncState)
       }
       testScope.runCurrent()
-      Assert.assertEquals(2, callbackCalls.size)
-      Assert.assertEquals("Second", callbackCalls[0])
-      Assert.assertEquals("First", callbackCalls[1])
+      Assertions.assertEquals(2, callbackCalls.size)
+      Assertions.assertEquals("Second", callbackCalls[0])
+      Assertions.assertEquals("First", callbackCalls[1])
     } finally {
       mediator.files2applyLast.remove("first.xml")
       mediator.removeStreamProvider()

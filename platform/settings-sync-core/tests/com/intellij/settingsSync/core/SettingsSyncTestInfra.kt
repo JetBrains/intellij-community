@@ -14,7 +14,7 @@ import com.intellij.util.toByteArray
 import com.intellij.util.xmlb.Constants
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
-import org.junit.Assert.assertEquals
+import org.junit.jupiter.api.Assertions.assertEquals
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 
@@ -32,7 +32,7 @@ internal fun assertSettingsSnapshotsEqual(expectedSnapshot: SettingsSnapshot, ac
   assertFileStates(expectedSnapshot.fileStates, actualSnapshot.fileStates)
   assertFileStates(expectedSnapshot.additionalFiles, actualSnapshot.additionalFiles)
   assertEquals(expectedSnapshot.plugins?.plugins, actualSnapshot.plugins?.plugins ?: emptyMap<PluginId, PluginData>())
-  assertEquals("Unexpected settings from providers", expectedSnapshot.settingsFromProviders, actualSnapshot.settingsFromProviders)
+  assertEquals(expectedSnapshot.settingsFromProviders, actualSnapshot.settingsFromProviders, "Unexpected settings from providers")
 }
 
 private fun assertFileStates(expectedFileStates: Collection<FileState>, actualFileStates: Collection<FileState>) {
@@ -48,7 +48,7 @@ private fun assertFileStates(expectedFileStates: Collection<FileState>, actualFi
     val message = StringBuilder()
     if (missingKeys.isNotEmpty()) message.append("Missing settings file: $missingKeys\n")
     if (extraKeys.isNotEmpty()) message.append("Extra settings file: $extraKeys\n")
-    assertEquals("Incorrect snapshot: $message", expectedMap, actualMap)
+    assertEquals(expectedMap, actualMap, "Incorrect snapshot: $message")
   }
 }
 

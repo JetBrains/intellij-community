@@ -5,10 +5,15 @@ import com.intellij.idea.TestFor
 import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.editor.colors.impl.EditorColorsManagerImpl
 import com.intellij.settingsSync.core.config.EDITOR_FONT_SUBCATEGORY_ID
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class SettingsFilteringTest : LightPlatformTestCase() {
+@TestApplication
+class SettingsFilteringTest {
 
+  @Test
   fun `test editor settings sync enabled via Code category` () {
     assertTrue(isSyncCategoryEnabled("editor.xml"))
     SettingsSyncSettings.getInstance().setCategoryEnabled(SettingsCategory.CODE, false)
@@ -20,6 +25,7 @@ class SettingsFilteringTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test color scheme sync enabled via UI category` () {
     if (!isSyncCategoryEnabled("colors/my_scheme.icls")) {
       EditorColorsManagerImpl() // ensure that color scheme manager is initialized and registered
@@ -34,6 +40,7 @@ class SettingsFilteringTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test passing the whole scheme storage directory`() {
     assertTrue(isSyncCategoryEnabled("keymaps"))
     SettingsSyncSettings.getInstance().setCategoryEnabled(SettingsCategory.KEYMAP, false)
@@ -45,6 +52,7 @@ class SettingsFilteringTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test font sync enabled via subcategory` () {
     assertTrue(isSyncCategoryEnabled("editor-font.xml"))
     SettingsSyncSettings.getInstance().setSubcategoryEnabled(SettingsCategory.UI, EDITOR_FONT_SUBCATEGORY_ID, false)
@@ -56,6 +64,7 @@ class SettingsFilteringTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test keymap settings enabled via Keymap category` () {
     val osPrefix = getPerOsSettingsStorageFolderName() + "/"
     val fileSpec = osPrefix + "keymap.xml"
@@ -69,16 +78,19 @@ class SettingsFilteringTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test settings sync settings always synchronized` () {
     assertTrue(isSyncCategoryEnabled("settingsSync.xml"))
   }
 
+  @Test
   @TestFor(issues = ["IJPL-162877"])
   fun `test dont sync non-roamable components`() {
     assertFalse(isSyncCategoryEnabled("advancedSettings.xml"))
     assertFalse(isSyncCategoryEnabled("trustedPaths.xml"))
   }
 
+  @Test
   @TestFor(issues = ["IJPL-175567"])
   fun `test sync file templates`() {
     assertTrue(isSyncCategoryEnabled("fileTemplates/my-file-template.php"))

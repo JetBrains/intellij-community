@@ -19,28 +19,24 @@ import com.intellij.settingsSync.core.SettingsSyncSettings
 import com.intellij.settingsSync.core.assertSettingsSnapshot
 import com.intellij.settingsSync.core.migration.CloudConfigToSettingsSyncMigration.Companion.LAYOUT_CONFIG_FILENAME
 import com.intellij.settingsSync.core.migration.CloudConfigToSettingsSyncMigration.Companion.LOCAL_LAYOUT_CONFIG_FILENAME
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.application
 import com.intellij.util.io.createDirectories
 import com.intellij.util.io.write
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.div
 
-@RunWith(JUnit4::class)
+@TestApplication
 class CloudConfigToSettingsSyncMigrationTest {
 
-  @JvmField @Rule val memoryFs = InMemoryFsRule()
+  @JvmField @RegisterExtension val memoryFs = InMemoryFsExtension()
   private val fs get() = memoryFs.fs
-
-  @JvmField @Rule val applicationRule = ApplicationRule()
 
   private val rootConfig: Path get() = fs.getPath("/AppConfig")
 
@@ -116,10 +112,10 @@ class CloudConfigToSettingsSyncMigrationTest {
     val expectedDisabled = setOf(SettingsCategory.UI, SettingsCategory.CODE)
     for (category in SettingsCategory.values()) {
       if (expectedDisabled.contains(category)) {
-        assertFalse("Category '$category' must be disabled", syncSettings.isCategoryEnabled(category))
+        assertFalse(syncSettings.isCategoryEnabled(category), "Category '$category' must be disabled")
       }
       else {
-        assertTrue("Category '$category' must be enabled", syncSettings.isCategoryEnabled(category))
+        assertTrue(syncSettings.isCategoryEnabled(category), "Category '$category' must be enabled")
       }
     }
   }
@@ -128,6 +124,6 @@ class CloudConfigToSettingsSyncMigrationTest {
     jbaConfig.createDirectories()
     val syncSettings = SettingsSyncSettings()
     CloudConfigToSettingsSyncMigration().migrateCategoriesSyncStatus(rootConfig, syncSettings)
-    assertFalse("Editor Font sync is enabled but should not", syncSettings.isSubcategoryEnabled(SettingsCategory.UI, "editorFont"))
+    assertFalse(syncSettings.isSubcategoryEnabled(SettingsCategory.UI, "editorFont"), "Editor Font sync is enabled but should not")
   }
 }
