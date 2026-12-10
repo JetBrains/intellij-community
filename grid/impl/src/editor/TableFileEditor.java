@@ -1,10 +1,10 @@
 package com.intellij.database.editor;
 
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.database.datagrid.DataGrid;
 import com.intellij.database.datagrid.DataGridAppearance;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataHookUp;
+import com.intellij.database.datagrid.GridErrorInfo;
 import com.intellij.database.datagrid.GridRequestSource;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.GridUtil;
@@ -77,7 +77,7 @@ public abstract class TableFileEditor extends TableEditorBase implements Documen
       }
 
       @Override
-      public void error(@NotNull GridRequestSource source, @NotNull ErrorInfo errorInfo) {
+      public void error(@NotNull GridRequestSource source, @NotNull GridErrorInfo errorInfo) {
 
       }
 

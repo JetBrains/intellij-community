@@ -1,6 +1,5 @@
 package com.intellij.database.datagrid;
 
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.database.run.ui.MutationSupport;
 import com.intellij.lang.Language;
 import com.intellij.openapi.Disposable;
@@ -61,7 +60,7 @@ public interface GridDataHookUp<Row, Column> extends MutationSupport<Row, Column
 
   interface RequestListener<Row, Column> extends EventListener {
 
-    void error(@NotNull GridRequestSource source, @NotNull ErrorInfo errorInfo);
+    void error(@NotNull GridRequestSource source, @NotNull GridErrorInfo errorInfo);
 
     void updateCountReceived(@NotNull GridRequestSource source, int updateCount);
 

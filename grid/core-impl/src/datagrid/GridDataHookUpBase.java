@@ -1,6 +1,5 @@
 package com.intellij.database.datagrid;
 
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.lang.Language;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
@@ -104,7 +103,7 @@ public abstract class GridDataHookUpBase<Row, Column> implements GridDataHookUp<
     ApplicationManager.getApplication().invokeLater(() -> myRequestEventDispatcher.getMulticaster().requestProgress(source, progress));
   }
 
-  public void notifyRequestError(final @NotNull GridRequestSource source, final @NotNull ErrorInfo errorInfo) {
+  public void notifyRequestError(final @NotNull GridRequestSource source, final @NotNull GridErrorInfo errorInfo) {
     source.setErrorOccurred(errorInfo.getMessage());
     ApplicationManager.getApplication().invokeLater(() -> myRequestEventDispatcher.getMulticaster().error(source, errorInfo));
   }

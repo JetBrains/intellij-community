@@ -4,10 +4,10 @@ import com.intellij.concurrency.AsyncFutureFactory;
 import com.intellij.concurrency.AsyncFutureResult;
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.DatabaseDataKeys;
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.database.datagrid.DataGrid;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataHookUp;
+import com.intellij.database.datagrid.GridErrorInfo;
 import com.intellij.database.datagrid.GridPagingModel;
 import com.intellij.database.datagrid.GridRequestSource;
 import com.intellij.database.datagrid.GridRow;
@@ -109,7 +109,7 @@ public class CountRowsAction extends IconWithTextAction implements CustomCompone
 
     hookUp.addRequestListener(new GridDataHookUp.RequestListener<>() {
       @Override
-      public void error(@NotNull GridRequestSource source, @NotNull ErrorInfo errorInfo) {
+      public void error(@NotNull GridRequestSource source, @NotNull GridErrorInfo errorInfo) {
       }
 
       @Override

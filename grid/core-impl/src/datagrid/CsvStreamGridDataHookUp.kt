@@ -2,7 +2,6 @@ package com.intellij.database.datagrid
 
 import com.intellij.database.DataGridBundle
 import com.intellij.database.GridScopeProvider
-import com.intellij.database.connection.throwable.info.SimpleErrorInfo
 import com.intellij.database.csv.CsvFormat
 import com.intellij.database.datagrid.DocumentDataHookUp.DataMarkup.BIG_INTEGER_MERGER
 import com.intellij.database.datagrid.DocumentDataHookUp.DataMarkup.BOOLEAN_MERGER
@@ -136,7 +135,7 @@ class CsvStreamGridDataHookUp(
           throw e
         }
         catch (e: Throwable) {
-          notifyRequestError(source, SimpleErrorInfo.create(e))
+          notifyRequestError(source, GridErrorInfo.create(e))
           notifyRequestFinished(source, false)
         }
       }
@@ -251,7 +250,7 @@ class CsvStreamGridDataHookUp(
 
     private fun failRequest(source: GridRequestSource, message: @Nls String) {
       // requestComplete(false) carries no text, so the message has to travel through the error info.
-      notifyRequestError(source, SimpleErrorInfo.create(message))
+      notifyRequestError(source, GridErrorInfo.create(message))
       notifyRequestFinished(source, false)
     }
   }

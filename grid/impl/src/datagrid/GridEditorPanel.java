@@ -1,6 +1,5 @@
 package com.intellij.database.datagrid;
 
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.util.NlsContexts;
 import org.jetbrains.annotations.NotNull;
@@ -25,7 +24,7 @@ public interface GridEditorPanel {
   @NotNull
   JComponent getGridPreferredFocusedComponent();
 
-  boolean handleError(@NotNull GridRequestSource source, @NotNull ErrorInfo info);
+  boolean handleError(@NotNull GridRequestSource source, @NotNull GridErrorInfo info);
 
   @NotNull
   String getText();

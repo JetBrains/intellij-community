@@ -1,7 +1,6 @@
 package com.intellij.database.datagrid
 
 import com.intellij.database.DataGridBundle
-import com.intellij.database.connection.throwable.info.SimpleErrorInfo
 import com.intellij.database.datagrid.DocumentDataHookUp.UpdateSession
 import com.intellij.database.run.ui.grid.LongActionRequestPlace
 import com.intellij.openapi.application.EDT
@@ -27,7 +26,7 @@ class DocumentUpdaterWithComputeOnBG {
     createSession: () -> UpdateSessionCloser,
   ) = cs.launch(Dispatchers.EDT) {
     if (!ReadonlyStatusHandler.ensureDocumentWritable(hookUp.project, document)) {
-      hookUp.notifyRequestError(source, SimpleErrorInfo.create(DataGridBundle.message("cannot.update.document")))
+      hookUp.notifyRequestError(source, GridErrorInfo.create(DataGridBundle.message("cannot.update.document")))
       hookUp.notifyRequestFinished(source, false)
       return@launch
     }
@@ -42,7 +41,7 @@ class DocumentUpdaterWithComputeOnBG {
       hookUp.notifyRequestFinished(source, success)
     }
     catch (e: Exception) {
-      hookUp.notifyRequestError(source, SimpleErrorInfo.create(e))
+      hookUp.notifyRequestError(source, GridErrorInfo.create(e))
       throw e
     }
   }

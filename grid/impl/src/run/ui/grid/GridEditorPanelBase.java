@@ -2,10 +2,10 @@ package com.intellij.database.run.ui.grid;
 
 import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.database.DataGridBundle;
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.database.datagrid.DataGrid;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridEditorPanel;
+import com.intellij.database.datagrid.GridErrorInfo;
 import com.intellij.database.datagrid.GridFilteringModel;
 import com.intellij.database.datagrid.GridHelper;
 import com.intellij.database.datagrid.GridRequestSource;
@@ -177,7 +177,7 @@ public abstract class GridEditorPanelBase extends JPanel
     return editor;
   }
 
-  public void onError(@NotNull ErrorInfo errorInfo) {
+  public void onError(@NotNull GridErrorInfo errorInfo) {
     JComponent component = myEditor.getContentComponent();
     GridUtil.showErrorBalloon(errorInfo, component, getFilterEditorCaretPoint(myEditor));
   }
@@ -209,7 +209,7 @@ public abstract class GridEditorPanelBase extends JPanel
   }
 
   @Override
-  public boolean handleError(@NotNull GridRequestSource source, @NotNull ErrorInfo errorInfo) {
+  public boolean handleError(@NotNull GridRequestSource source, @NotNull GridErrorInfo errorInfo) {
     GridEditorPanelRequestPlace place = ObjectUtils.tryCast(source.place, GridEditorPanelRequestPlace.class);
     if (place == null || place.myPanel != this) return false;
     onError(errorInfo);

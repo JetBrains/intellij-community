@@ -1,7 +1,6 @@
 package com.intellij.database.datagrid;
 
 import com.intellij.database.DataGridBundle;
-import com.intellij.database.connection.throwable.info.SimpleErrorInfo;
 import com.intellij.database.datagrid.mutating.CellMutation;
 import com.intellij.database.datagrid.mutating.RowMutation;
 import com.intellij.database.dbimport.TypeMerger;
@@ -505,7 +504,7 @@ public abstract class DocumentDataHookUp extends GridDataHookUpBase<GridRow, Gri
     private void updateDocument(final @NotNull GridRequestSource source, final @NotNull UpdateAction action) {
       ModalityUiUtil.invokeLaterIfNeeded(ModalityState.defaultModalityState(), () -> {
         if (!ReadonlyStatusHandler.ensureDocumentWritable(getProject(), myDocument)) {
-          notifyRequestError(source, SimpleErrorInfo.create(DataGridBundle.message("cannot.update.document")));
+          notifyRequestError(source, GridErrorInfo.create(DataGridBundle.message("cannot.update.document")));
           notifyRequestFinished(source, false);
           return;
         }
@@ -537,7 +536,7 @@ public abstract class DocumentDataHookUp extends GridDataHookUpBase<GridRow, Gri
             finishSession(session, success);
           }
           catch (Exception e) {
-            notifyRequestError(source, SimpleErrorInfo.create(e));
+            notifyRequestError(source, GridErrorInfo.create(e));
           }
           notifyRequestFinished(source, success);
         }, DataGridBundle.message("command.name.update.values"), null);
@@ -654,7 +653,7 @@ public abstract class DocumentDataHookUp extends GridDataHookUpBase<GridRow, Gri
         doLoadData(source);
       }
       catch (Exception e) {
-        notifyRequestError(source, SimpleErrorInfo.create(e));
+        notifyRequestError(source, GridErrorInfo.create(e));
       }
     }
 

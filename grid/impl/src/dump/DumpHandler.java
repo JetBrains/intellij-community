@@ -7,6 +7,7 @@ import com.intellij.database.datagrid.DataGridNotifications;
 import com.intellij.database.datagrid.DataProducer;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataRequest;
+import com.intellij.database.datagrid.GridUtilCore;
 import com.intellij.database.datagrid.ModelIndexSet;
 import com.intellij.database.extractors.DataExtractor;
 import com.intellij.database.extractors.DataExtractorFactory;
@@ -14,7 +15,6 @@ import com.intellij.database.extractors.ExtractionConfig;
 import com.intellij.database.extractors.ExtractorConfig;
 import com.intellij.database.extractors.ObjectFormatter;
 import com.intellij.database.run.actions.DumpSourceNameProvider;
-import com.intellij.database.util.ErrorHandler;
 import com.intellij.util.io.Out;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
@@ -35,7 +35,9 @@ import org.jetbrains.concurrency.AsyncPromise;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public abstract class DumpHandler<T> {
   private static final Logger LOG = Logger.getInstance(DumpHandler.class);
@@ -48,7 +50,7 @@ public abstract class DumpHandler<T> {
   protected final ExtractionConfig myConfig;
   protected final ExtractionHelper myManager;
 
-  private final ErrorHandler myHandler;
+  private final Set<String> myErrors = new LinkedHashSet<>();
 
   private long myLength;
   protected int myRowsCount;
@@ -68,7 +70,6 @@ public abstract class DumpHandler<T> {
     myTitle = myManager.getTitle(displayName);
     myFactory = factory;
     myConfig = config;
-    myHandler = new ErrorHandler();
   }
 
   protected abstract @NotNull ExtractorConfig createExtractorConfig(@NotNull T source, @Nullable Project project);
@@ -112,7 +113,17 @@ public abstract class DumpHandler<T> {
   }
 
   private void processError(@Nullable Throwable th) {
-    myHandler.addError(null, th);
+    if (th == null) return;
+    if (th instanceof ProcessCanceledException pce) throw pce;
+    if (myErrors.add(GridUtilCore.getLongMessage(th).trim())) LOG.warn(th);
+  }
+
+  private @NlsSafe @NotNull String getErrorSummary() {
+    StringBuilder sb = new StringBuilder();
+    for (String error : myErrors) {
+      sb.append(error).append(error.endsWith(".") ? "\n" : ".\n");
+    }
+    return sb.toString();
   }
 
   public void performDump() {
@@ -198,7 +209,7 @@ public abstract class DumpHandler<T> {
       String systemName = getDatabaseSystemName();
       DumpInfo info = new DumpInfo(
         systemName != null ? systemName : DataGridBundle.message("notification.title.data.dump"),
-        myHandler.getSummary(),
+        getErrorSummary(),
         getSourceName(myProcessedCount),
         getProducerName(),
         myRowsCount,

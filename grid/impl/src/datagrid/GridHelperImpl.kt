@@ -1,6 +1,5 @@
 package com.intellij.database.datagrid
 
-import com.intellij.database.connection.throwable.info.ErrorInfo
 import com.intellij.database.data.types.BaseDataTypeConversion
 import com.intellij.database.data.types.DataTypeConversion
 import com.intellij.database.datagrid.GridMutator.ColumnsMutator
@@ -50,9 +49,6 @@ open class GridHelperImpl(
 
   override fun getVirtualFile(grid: CoreGrid<GridRow, GridColumn>): VirtualFile? {
     return GridUtil.getVirtualFile(grid)
-  }
-
-  override fun applyFix(project: Project, fix: ErrorInfo.Fix, editor: Any?) {
   }
 
   override fun getUnambiguousColumnNames(grid: CoreGrid<GridRow, GridColumn>): List<String> {

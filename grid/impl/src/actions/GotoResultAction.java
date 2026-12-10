@@ -1,8 +1,8 @@
 package com.intellij.database.actions;
 
 import com.intellij.database.DatabaseDataKeys;
-import com.intellij.database.connection.throwable.info.SimpleErrorInfo;
 import com.intellij.database.datagrid.DataGrid;
+import com.intellij.database.datagrid.GridErrorInfo;
 import com.intellij.database.datagrid.GridUtil;
 import com.intellij.database.run.actions.GridAction;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
@@ -54,7 +54,7 @@ public abstract class GotoResultAction extends DumbAwareAction implements GridAc
     ApplicationManager.getApplication().invokeLater(
       () -> {
         if (!component.isValid()) return;
-        GridUtil.showErrorBalloon(SimpleErrorInfo.create(getErrorMessage()), component, getErrorPosition(component));
+        GridUtil.showErrorBalloon(GridErrorInfo.create(getErrorMessage()), component, getErrorPosition(component));
       }
     );
   }

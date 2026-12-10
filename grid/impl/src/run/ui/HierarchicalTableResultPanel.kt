@@ -1,13 +1,12 @@
 package com.intellij.database.run.ui
 
 import com.intellij.database.DataGridBundle
-import com.intellij.database.connection.throwable.info.ErrorInfo
-import com.intellij.database.connection.throwable.info.SimpleErrorInfo
 import com.intellij.database.datagrid.DataGrid
 import com.intellij.database.datagrid.DataGridAppearance
 import com.intellij.database.datagrid.DataGridWithNestedTables
 import com.intellij.database.datagrid.GridColumn
 import com.intellij.database.datagrid.GridDataHookUp
+import com.intellij.database.datagrid.GridErrorInfo
 import com.intellij.database.datagrid.GridModel
 import com.intellij.database.datagrid.GridModelWithNestedTables
 import com.intellij.database.datagrid.GridRequestSource
@@ -181,7 +180,7 @@ open class HierarchicalTableResultPanel(
     if (cellValue !is NestedTable) return false
 
     if (!isReady) {
-      myNestedTablesNavigationErrorPanel.show(SimpleErrorInfo.create(DataGridBundle.message("grid.load.nested.table.error.loading")))
+      myNestedTablesNavigationErrorPanel.show(GridErrorInfo.create(DataGridBundle.message("grid.load.nested.table.error.loading")))
       return false
     }
     else {
@@ -207,7 +206,7 @@ open class HierarchicalTableResultPanel(
     val nestedTablesAwareGridLoader = dataHookup.getLoader() as? NestedTablesGridLoader
     if (nestedTablesAwareGridLoader != null) {
       if (nestedTablesAwareGridLoader.isLoadAllowed()) {
-        myNestedTablesNavigationErrorPanel.show(SimpleErrorInfo.create(DataGridBundle.message("grid.load.nested.table.error")))
+        myNestedTablesNavigationErrorPanel.show(GridErrorInfo.create(DataGridBundle.message("grid.load.nested.table.error")))
         return false
       }
       else {
@@ -250,7 +249,7 @@ open class HierarchicalTableResultPanel(
     if (dataModel.isUpdatingNow()) {
       val text = clicked.text
       myNestedTablesNavigationErrorPanel.show(
-        SimpleErrorInfo.create(
+        GridErrorInfo.create(
           DataGridBundle.message("grid.load.prev.nested.table.error.loading", text.ifBlank { "top level" })))
       return
     }
@@ -350,7 +349,7 @@ open class HierarchicalTableResultPanel(
   internal inner class NestedTablesNavigationErrorPanel {
     private var hasShown = false
 
-    fun show(errorInfo: ErrorInfo) {
+    fun show(errorInfo: GridErrorInfo) {
       showError(errorInfo, null)
       hasShown = true
     }

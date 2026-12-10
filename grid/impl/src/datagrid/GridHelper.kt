@@ -1,6 +1,5 @@
 package com.intellij.database.datagrid
 
-import com.intellij.database.connection.throwable.info.ErrorInfo
 import com.intellij.database.data.types.DataTypeConversion
 import com.intellij.database.dump.DumpHandler
 import com.intellij.database.dump.ExtractionHelper
@@ -21,7 +20,6 @@ import com.intellij.util.io.Out
 import com.intellij.ide.util.treeView.smartTree.TreeElement
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
@@ -74,8 +72,6 @@ interface GridHelper : CoreGridHelper {
 
   fun updateFilterSortPSI(grid: CoreGrid<GridRow, GridColumn>) {
   }
-
-  fun applyFix(project: Project, fix: ErrorInfo.Fix, editor: Any?)
 
   fun getUnambiguousColumnNames(grid: CoreGrid<GridRow, GridColumn>): List<String>
 

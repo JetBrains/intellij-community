@@ -5,7 +5,6 @@ import com.intellij.codeInsight.completion.CompletionParameters;
 import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.DatabaseDataKeys;
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.database.csv.CsvFormat;
 import com.intellij.database.csv.CsvSettingsService;
 import com.intellij.database.data.types.BaseConversionGraph;
@@ -673,7 +672,7 @@ public class GridUtil extends GridUtilCore {
     return (ActionGroup)ActionManager.getInstance().getAction("Console.TableResult.ColumnHeaderPopup");
   }
 
-  public static void showErrorBalloon(@NotNull ErrorInfo errorInfo, final Component component, Point point)
+  public static void showErrorBalloon(@NotNull GridErrorInfo errorInfo, final Component component, Point point)
   {
     if (component == null || !component.isVisible() || !component.isShowing()) {
       return;

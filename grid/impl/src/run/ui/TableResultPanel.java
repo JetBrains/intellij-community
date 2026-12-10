@@ -2,7 +2,6 @@ package com.intellij.database.run.ui;
 
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.DatabaseDataKeys;
-import com.intellij.database.connection.throwable.info.ErrorInfo;
 import com.intellij.database.datagrid.DataGrid;
 import com.intellij.database.datagrid.DataGridAppearance;
 import com.intellij.database.datagrid.DataGridListener;
@@ -11,6 +10,7 @@ import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataHookUp;
 import com.intellij.database.datagrid.GridDataRequest.GridDataRequestOwner;
 import com.intellij.database.datagrid.GridEditorPanel;
+import com.intellij.database.datagrid.GridErrorInfo;
 import com.intellij.database.datagrid.GridFilterAndSortingComponent;
 import com.intellij.database.datagrid.GridHelper;
 import com.intellij.database.datagrid.GridLoader;
@@ -537,7 +537,7 @@ public class TableResultPanel extends UserDataHolderBase
   public void installDataHookUpListeners() {
     myDataHookUp.addRequestListener(new GridDataHookUp.RequestListener<>() {
       @Override
-      public void error(@NotNull GridRequestSource source, @NotNull ErrorInfo errorInfo) {
+      public void error(@NotNull GridRequestSource source, @NotNull GridErrorInfo errorInfo) {
         GridRequestSource.GridRequestPlace<?, ?> gridRequestPlace = ObjectUtils.tryCast(source.place, GridRequestSource.GridRequestPlace.class);
         if (gridRequestPlace == null || gridRequestPlace.getGrid() != TableResultPanel.this) return;
         myPinnedColumnNamesPendingRestore.clear();
@@ -1363,14 +1363,14 @@ public class TableResultPanel extends UserDataHolderBase
     return myResultView.getViewColumnCount();
   }
 
-  void showError(@NotNull ErrorInfo errorInfo, final @Nullable DataGridRequestPlace source) {
+  void showError(@NotNull GridErrorInfo errorInfo, final @Nullable DataGridRequestPlace source) {
     hideErrorPanel();
     ErrorNotificationPanel.Builder builder =
       ErrorNotificationPanel.create(errorInfo.getMessage(), errorInfo.getOriginalThrowable());
-    List<ErrorInfo.Fix> fixes = errorInfo.getFixes();
+    List<GridErrorInfo.Fix> fixes = errorInfo.getFixes();
     if (!fixes.isEmpty()) {
-      for (ErrorInfo.Fix fix : fixes) {
-        builder.addLink(fix.getName(), null, () -> GridHelper.get(this).applyFix(myProject, fix, null));
+      for (GridErrorInfo.Fix fix : fixes) {
+        builder.addLink(fix.getName(), null, () -> fix.apply(myProject));
       }
       builder.addSpace();
     }
@@ -1407,7 +1407,7 @@ public class TableResultPanel extends UserDataHolderBase
     myMainPanel.repaint();
   }
 
-  private void handleError(@NotNull GridRequestSource requestSource, @NotNull ErrorInfo errorInfo) {
+  private void handleError(@NotNull GridRequestSource requestSource, @NotNull GridErrorInfo errorInfo) {
     final GridRequestSource.RequestPlace source = requestSource.place;
     ApplicationManager.getApplication().invokeLater(() -> {
       if (myFilterComponent.getFilterPanel().handleError(requestSource, errorInfo)) return;
