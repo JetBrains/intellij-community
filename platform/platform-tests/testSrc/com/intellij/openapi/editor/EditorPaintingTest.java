@@ -444,6 +444,15 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
     });
   }
 
+  @Test
+  public void testIndentGuideFromBlankLine() {
+    myFixture.runTest(() -> {
+      addRedIndentGuide("  a\n\n    b\n  c\nx", 1, 3);
+      BufferedImage image = paintEditor(false, null, null);
+      assertEquals(2 * myFixture.getEditor().getLineHeight(), rowsWithColor(image, Color.red), "the guide starts at the line above");
+    });
+  }
+
   /**
    * Opens {@code text} and adds a red indent guide from the start of {@code startLine} to the start of {@code endLine}.
    */

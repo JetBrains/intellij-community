@@ -58,7 +58,7 @@ public class IndentGuideRenderer implements CustomHighlighterRenderer {
       off = CharArrayUtil.shiftForward(chars, start, end, " \t");
       startLine--;
     }
-    while (startLine > 1 && off < doc.getTextLength() && chars.charAt(off) == '\n');
+    while (startLine >= 0 && off < doc.getTextLength() && chars.charAt(off) == '\n');
 
     VisualPosition startPosition = getGuideStartPosition(editor, doc, off);
     VisualPosition endPosition = editor.offsetToVisualPosition(endOffset);
