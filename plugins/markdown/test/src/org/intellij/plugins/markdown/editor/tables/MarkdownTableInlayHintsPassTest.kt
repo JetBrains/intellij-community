@@ -17,6 +17,7 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.assertNothingLogged
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -43,6 +44,7 @@ import org.junit.jupiter.api.Test
 
 @Suppress("MarkdownIncorrectTableFormatting")
 @TestApplication
+@RegistryKey(key = "markdown.table.inlays.enabled", value = "true")
 class MarkdownTableInlayHintsPassTest {
   private val myFixture by codeInsightModuleFixture(projectFixture)
 
@@ -69,6 +71,16 @@ class MarkdownTableInlayHintsPassTest {
     withContext(Dispatchers.EDT) {
       assertEquals(expectedBarWidth(), getInlayWidth())
     }
+  }
+
+  @Test
+  @RegistryKey(key = "markdown.table.inlays.enabled", value = "false")
+  fun `test the pass adds no bar while the registry key is off`() {
+    configureTable()
+
+    myFixture.doHighlighting()
+
+    assertNull(runReadActionBlocking { getInlay() })
   }
 
   @Test

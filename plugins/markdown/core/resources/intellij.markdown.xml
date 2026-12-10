@@ -152,6 +152,9 @@
     <codeInsight.inlayProvider language="Markdown"
                                implementationClass="org.intellij.plugins.markdown.editor.tables.ui.MarkdownTableInlayProvider"
                                id="MarkdownTableInlayProvider"/>
+    <registryKey key="markdown.table.inlays.enabled"
+                 defaultValue="false"
+                 description="Shows the row and column bars around tables in the Markdown editor."/>
     <editorFactoryListener implementation="org.intellij.plugins.markdown.editor.tables.ui.MarkdownInlayUpdateOnSoftWrapListener"/>
 
     <!--suppress SplitModeXmlApiUsage -->

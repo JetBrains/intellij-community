@@ -22,7 +22,9 @@ class MarkdownInlayUpdateOnSoftWrapListener: EditorFactoryListener {
     val softWrapModel = (editor.softWrapModel as? SoftWrapModelEx) ?: return
     softWrapModel.addSoftWrapChangeListener(object : SoftWrapChangeListener {
       override fun softWrapsChanged() {
-        InlayHintsPassFactoryInternal.forceHintsUpdateOnNextPass()
+        if (MarkdownTableInlayProvider.areTableInlaysEnabled()) {
+          InlayHintsPassFactoryInternal.forceHintsUpdateOnNextPass()
+        }
       }
 
       override fun recalculationEnds() = Unit

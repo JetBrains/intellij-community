@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.impl.ImaginaryEditor
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.startOffset
@@ -39,6 +40,7 @@ class MarkdownTableInlayProvider: InlayHintsProvider<NoSettings>, DumbAware {
   override fun getCollectorFor(file: PsiFile, editor: Editor, settings: NoSettings, sink: InlayHintsSink): InlayHintsCollector? {
     return when {
       editor is ImaginaryEditor -> null
+      !areTableInlaysEnabled() -> null
       file.supportsMarkdown() -> Collector(editor)
       else -> null
     }
@@ -97,6 +99,9 @@ class MarkdownTableInlayProvider: InlayHintsProvider<NoSettings>, DumbAware {
 
   override val previewText: String? = null
 
+  override val isVisibleInSettings: Boolean
+    get() = areTableInlaysEnabled()
+
   override fun createConfigurable(settings: NoSettings): ImmediateConfigurable {
     return object: ImmediateConfigurable {
       override fun createComponent(listener: ChangeListener) = JPanel()
@@ -108,6 +113,8 @@ class MarkdownTableInlayProvider: InlayHintsProvider<NoSettings>, DumbAware {
 
     val DISABLE_TABLE_INLAYS = Key<Boolean>("MarkdownDisableTableInlaysKey")
 
+    internal fun areTableInlaysEnabled(): Boolean = RegistryManager.getInstance().`is`("markdown.table.inlays.enabled")
+
     private fun Editor.hasTablePictures(): Boolean {
       val configuration = computedLivePreviewConfiguration() ?: return false
       return MarkdownLivePreviewConfiguration.TABLES !in configuration.prohibited
@@ -117,7 +124,7 @@ class MarkdownTableInlayProvider: InlayHintsProvider<NoSettings>, DumbAware {
   /** Builds the table inlays again when a table picture appears or goes away. */
   internal class LivePreviewListener : MarkdownLivePreviewStateListener {
     override fun stateChanged(editor: Editor, previousSpecSet: MarkdownLivePreviewSpecSet?, specSet: MarkdownLivePreviewSpecSet?) {
-      if (previousSpecSet.hasTable() || specSet.hasTable()) {
+      if (areTableInlaysEnabled() && (previousSpecSet.hasTable() || specSet.hasTable())) {
         InlayHintsRefresher.refreshEditor(editor, "Markdown live preview state changed")
       }
     }

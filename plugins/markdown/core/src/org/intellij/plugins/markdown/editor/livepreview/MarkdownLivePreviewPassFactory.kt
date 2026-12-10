@@ -30,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.intellij.plugins.markdown.editor.tables.ui.MarkdownTableInlayProvider
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentSettingsListener
 import org.intellij.plugins.markdown.lang.isMarkdownLanguage
 import org.intellij.plugins.markdown.util.MarkdownPluginScope
@@ -136,7 +137,9 @@ internal class MarkdownLivePreviewTableAlignmentListener : MarkdownTableAlignmen
         for (editor in projectEditors) {
           if (editor.isDisposed) continue
           editor.publishCurrentLivePreviewSpecs(force = true)
-          withContext(Dispatchers.EDT) { InlayHintsRefresher.refreshEditor(editor, "Markdown table alignment setting changed") }
+          if (MarkdownTableInlayProvider.areTableInlaysEnabled()) {
+            withContext(Dispatchers.EDT) { InlayHintsRefresher.refreshEditor(editor, "Markdown table alignment setting changed") }
+          }
         }
       }
     }

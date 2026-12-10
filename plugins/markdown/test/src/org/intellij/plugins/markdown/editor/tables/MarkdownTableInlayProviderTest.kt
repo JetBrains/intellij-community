@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.impl.ImaginaryEditor
 import com.intellij.psi.PsiFileFactory
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.assertj.core.api.Assertions.assertThat
@@ -17,6 +18,7 @@ import org.intellij.plugins.markdown.lang.supportsMarkdown
 import org.junit.jupiter.api.Test
 
 @TestApplication
+@RegistryKey(key = "markdown.table.inlays.enabled", value = "true")
 internal class MarkdownTableInlayProviderTest {
   private val projectFixture = projectFixture()
   private val project get() = projectFixture.get()
