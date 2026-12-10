@@ -142,10 +142,16 @@ internal object PyMismatchTooltips {
    */
   @JvmStatic
   fun header(callables: List<PyCallable?>, context: TypeEvalContext): PyInspectionMessages.ProblemMessage {
+    // A single candidate is not an overload set, so it must not be described with the "no overload of X" / "no
+    // signature matches ... expected one of" phrasing, which wrongly implies there are alternatives to choose between.
+    val single = callables.size == 1
     val names = callables.map { calleeDisplayName(it) }
     val common = names.firstOrNull()
+    val named = !common.isNullOrBlank() && names.all { it == common }
     return when {
-      common.isNullOrBlank() || names.any { it != common } -> PyPsiBundle.problemMessage("INSP.type.checker.no.signature.matches.arguments")
+      named && single -> PyPsiBundle.problemMessage("INSP.type.checker.doesnt.match.arguments.named", common)
+      single -> PyPsiBundle.problemMessage("INSP.type.checker.doesnt.match.arguments")
+      !named -> PyPsiBundle.problemMessage("INSP.type.checker.no.signature.matches.arguments")
       isOverloadSet(callables, context) -> PyPsiBundle.problemMessage("INSP.type.checker.no.overload.matches.arguments", common)
       else -> PyPsiBundle.problemMessage("INSP.type.checker.no.named.signature.matches.arguments", common)
     }
@@ -155,6 +161,10 @@ internal object PyMismatchTooltips {
   private fun isOverloadSet(callables: List<PyCallable?>, context: TypeEvalContext): Boolean =
     callables.all { it is PyFunction && PyiUtil.isOverload(it, context) } &&
     callables.mapTo(HashSet()) { ScopeUtil.getScopeOwner(it) }.size == 1
+
+  /** The "Expected one of:" label for several candidate signatures, or the singular "Expected:" for exactly one. */
+  private fun expectedLabel(rowCount: Int): @Nls String =
+    PyPsiBundle.message(if (rowCount == 1) "INSP.type.checker.expected.label" else "INSP.type.checker.expected.one.of.label")
 
   private fun calleeDisplayName(callable: PyCallable?): String? {
     val name = callable?.name ?: return null
@@ -180,7 +190,7 @@ internal object PyMismatchTooltips {
     val hidden = if (hiddenCandidates > 0) ". " + hiddenCandidatesMessage(hiddenCandidates) else ""
     return header.description + ". " +
            PyPsiBundle.message("INSP.type.checker.argument.types.label") + " " + tupleText(argumentSlots) + ". " +
-           PyPsiBundle.message("INSP.type.checker.expected.one.of.label") + " " + expected + hidden
+           expectedLabel(expectedRows.size + hiddenCandidates) + " " + expected + hidden
   }
 
   /** The line that counts the candidates the report leaves out because the overload set is too large. */
@@ -224,7 +234,7 @@ internal object PyMismatchTooltips {
     val rows = buildList {
       add(PyTypeDiffGrid.Row(PyPsiBundle.message("INSP.type.checker.argument.types.label"), cellsByRow[0], PyTypeDiffGrid.Side.PROVIDED))
       expectedRows.indices.forEach { i ->
-        val label = if (i == 0) PyPsiBundle.message("INSP.type.checker.expected.one.of.label") else ""
+        val label = if (i == 0) expectedLabel(expectedRows.size + hiddenCandidates) else ""
         add(PyTypeDiffGrid.Row(label, cellsByRow[i + 1], PyTypeDiffGrid.Side.EXPECTED))
       }
     }

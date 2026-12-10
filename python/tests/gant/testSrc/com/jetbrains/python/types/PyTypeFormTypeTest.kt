@@ -170,7 +170,7 @@ class PyTypeFormTypeTest : PyCodeInsightTestCase() {
       from typing_extensions import TypeForm
 
       x = TypeForm()
-      #            └ WARNING No signature matches the arguments. Argument types: (). Expected one of: (Any)
+      #            └ WARNING These arguments don't match the signature. Argument types: (). Expected: (Any)
       """.trimIndent())
 
     @Test
