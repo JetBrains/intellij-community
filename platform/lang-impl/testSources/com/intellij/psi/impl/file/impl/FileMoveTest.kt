@@ -20,6 +20,7 @@ import com.intellij.psi.PsiInvalidElementAccessException
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.PsiManagerImpl
 import com.intellij.psi.util.PsiUtilCore.ensureValid
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.EnableTracingFor
 import com.intellij.testFramework.junit5.TestApplication
@@ -110,6 +111,7 @@ internal class FileMoveTest {
 
   @Test
   fun `file changes context after move for any-context`() = doTest {
+    IndexingTestUtil.suspendUntilIndexesAreReady(project)
     val psiFile = aTxt.findPsiFile()
 
     val rawContext = CodeInsightContextManagerImpl.getInstanceImpl(project).getCodeInsightContextRaw(psiFile.viewProvider)
