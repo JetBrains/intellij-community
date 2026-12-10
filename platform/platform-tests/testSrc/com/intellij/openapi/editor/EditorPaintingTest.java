@@ -437,6 +437,48 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testIndentGuidesOfOnePaintMatchSeparatePaints() {
+    myFixture.runTest(() -> {
+      String text = """
+          class A {
+            fun b(x) {
+              if (x) { aaaa bbbb cccc dddd eeee }
+                cccc dddd eeee ffff gggg
+            }
+          }
+        z""";
+      RangeHighlighter outer = addRedIndentGuide(text, 0, 5);
+      Editor editor = myFixture.getEditor();
+      editor.getColorsScheme().setColor(EditorColors.MATCHED_BRACES_INDENT_GUIDE_COLOR, Color.green);
+      Document document = editor.getDocument();
+      List<RangeHighlighter> guides = new ArrayList<>(List.of(outer));
+      for (int[] lines : new int[][]{{1, 4}, {2, 4}}) {
+        RangeHighlighter guide = addRangeHighlighter(document.getLineStartOffset(lines[0]), document.getLineStartOffset(lines[1]), 0, null);
+        guide.setCustomRenderer(IndentGuideHighlighterRenderer.GUIDE);
+        guides.add(guide);
+      }
+      configureSoftWraps(20, false);
+      myFixture.addBlockInlay(document.getLineStartOffset(3), true, 0);
+      myFixture.addBlockInlay(document.getLineStartOffset(1), false, 0);
+      RangeHighlighter marker = editor.getMarkupModel().addRangeHighlighter(
+        null, document.getLineStartOffset(1), document.getLineEndOffset(3), 0, HighlighterTargetArea.EXACT_RANGE);
+      marker.setLineMarkerRenderer(new DefaultLineMarkerRenderer(CodeInsightColors.MATCHED_BRACE_ATTRIBUTES, 1));
+      BufferedImage onePaint = paintEditor(false, null, null);
+      assertTrue(containsRed(onePaint));
+      for (RangeHighlighter guide : guides) {
+        guide.setCustomRenderer(new IndentGuideRenderer());
+      }
+      assertTrue(samePixels(onePaint, paintEditor(false, null, null)), "one paint of all guides paints each guide as alone");
+      for (RangeHighlighter guide : guides) {
+        guide.setCustomRenderer(IndentGuideHighlighterRenderer.GUIDE);
+      }
+      for (int visualLine = 1; visualLine < editor.offsetToVisualLine(document.getTextLength(), false); visualLine++) {
+        checkPartialRepaint(visualLine);
+      }
+    });
+  }
+
+  @Test
   public void testIndentGuidesOfMatchedBracesInOnePaint() {
     myFixture.runTest(() -> {
       assumeTrue(ExperimentalUI.isNewUI(), "Only the new UI paints the guide of a line marker in the matched brace color");

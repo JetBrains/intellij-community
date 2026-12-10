@@ -99,6 +99,31 @@ public class VisualLinesIteratorTest {
     });
   }
 
+  @Test
+  public void testYOfEachLineIsTheYOfTheView() {
+    myFixture.runTest(() -> {
+      myFixture.initText("  aaaa bbbb cccc dddd\n    eeee\n  ffff\n    gggg hhhh iiii\n  jjjj\n    kkkk\n  llll\nmm");
+      myFixture.configureSoftWraps(8);
+      myFixture.addBlockInlay(22, true, 10);
+      myFixture.addBlockInlay(27, false, 10);
+      myFixture.addBlockInlay(60, true, 10);
+      myFixture.addCollapsedFoldRegion(34, 40, "...");
+      myFixture.addCustomFoldRegion(5, 5);
+      EditorView view = ((EditorImpl)myFixture.getEditor()).getView();
+      int lineCount = view.getVisibleLineCount();
+      assertTrue(lineCount > 8, "the text must wrap");
+      for (int startLine = 0; startLine < lineCount; startLine++) {
+        VisualLinesIterator it = createIterator(startLine);
+        for (int line = startLine; line < lineCount; line++) {
+          assertFalse(it.atEnd());
+          assertEquals(view.visualLineToY(line), it.getY(), "the visual line " + line + " of the walk from the line " + startLine);
+          it.advance();
+        }
+        assertTrue(it.atEnd());
+      }
+    });
+  }
+
   private VisualLinesIterator createIterator(int startVisualLine) {
     return new VisualLinesIterator((EditorImpl)myFixture.getEditor(), startVisualLine);
   }

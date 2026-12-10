@@ -58,7 +58,7 @@ public final class IndentGuidePainter {
   private final FoldingModelInternal foldingModel;
   private final boolean joinedLines; // a collapsed fold region joins lines
   private final InlayModel inlayModel;
-  private final SoftWrapRows softWrapRows;
+  private final VisualLineRows visualLineRows;
   private final Rectangle clip;
   private final CaretGuideRule caretGuideRule;
   private final int lineHeight;
@@ -73,7 +73,7 @@ public final class IndentGuidePainter {
   private final boolean virtualFormattingEnabled;
   private final LineMarkerFinder lineMarkerFinder = new LineMarkerFinder();
   private final ClipLineMarkers clipLineMarkers = new ClipLineMarkers();
-  private boolean lineMarkersSearched; // a guide searched the line markers of its opening line
+  private int guideCount; // the guides that this painter painted, the current one too
   private int documentEndVisualLine = -1; // read at the first guide that needs it
   private int clipFirstVisualLine; // -1 until the painter reads the clip lines
   private int clipLastVisualLine;
@@ -102,7 +102,7 @@ public final class IndentGuidePainter {
     this.foldingModel = view.getFoldingModel();
     this.joinedLines = foldingModel.getTotalNumberOfFoldedLines() > 0;
     this.inlayModel = view.getInlayModel();
-    this.softWrapRows = new SoftWrapRows(document, view, view.getSoftWrapModel().getRegisteredSoftWraps());
+    this.visualLineRows = new VisualLineRows(document, view, view.getSoftWrapModel().getRegisteredSoftWraps());
     this.clip = clip;
     this.clipFirstVisualLine = clipFirstVisualLine;
     this.clipLastVisualLine = clipLastVisualLine;
@@ -149,6 +149,7 @@ public final class IndentGuidePainter {
     if (startOffset >= document.length()) {
       return;
     }
+    guideCount++;
     int openingLine = document.lineNumber(startOffset);
     int indentOffset = indentOffset(openingLine);
     while (openingLine > 0 && isBlank(indentOffset)) {
@@ -156,7 +157,7 @@ public final class IndentGuidePainter {
       indentOffset = indentOffset(openingLine);
     }
     int indentVisualLine = view.offsetToVisualLine(indentOffset, openingLine, false);
-    int minY = view.visualLineToY(indentVisualLine) + lineHeight;
+    int minY = lineY(indentVisualLine) + lineHeight;
     int clipBottom = clip.y + clip.height;
     if (minY >= clipBottom) {
       return;
@@ -178,7 +179,8 @@ public final class IndentGuidePainter {
    * The caller gives the start, so it can paint a guide in parts that skip the text.
    */
   public void paintPart(Graphics2D g, VisualPosition guideStart, int endVisualLine, int indentOffset, int endOffset) {
-    int minY = view.visualLineToY(guideStart.line) + lineHeight;
+    guideCount++;
+    int minY = lineY(guideStart.line) + lineHeight;
     int maxY = visibleEndY(endVisualLine);
     if (maxY <= minY) {
       return;
@@ -243,26 +245,42 @@ public final class IndentGuidePainter {
       return;
     }
     g.setColor(color);
-    if (caretGuide || !softWrapRows.hasSoftWraps()) {
+    if (caretGuide || !visualLineRows.hasSoftWraps()) {
       drawLine(g, x, minY, maxY - 1, zombie);
     } else {
-      drawLineAroundSoftWraps(g, x, guideColumn, minY, maxY, zombie);
+      drawLineAroundSoftWraps(g, x, guideColumn, guideStart.position().line, minY, maxY, zombie);
     }
   }
 
-  private void drawLineAroundSoftWraps(Graphics2D g, int x, int guideColumn, int minY, int maxY, boolean zombie) {
-    int segmentY = Math.max(minY, clip.y);
-    softWrapRows.read(segmentY, maxY);
-    for (int i = softWrapRows.indexOf(segmentY); i < softWrapRows.size(); i++) {
-      int rowY = softWrapRows.y(i);
+  private void drawLineAroundSoftWraps(
+    Graphics2D g,
+    int x,
+    int guideColumn,
+    int guideStartLine,
+    int minY,
+    int maxY,
+    boolean zombie
+  ) {
+    int segmentY = minY;
+    int visualLine = guideStartLine + 1;
+    if (minY < clip.y) {
+      segmentY = clip.y;
+      readClipLines();
+      visualLine = clipFirstVisualLine;
+    }
+    for (; ; visualLine++) {
+      int rowY = visualLineRows.y(visualLine);
       if (rowY >= maxY) {
         break;
       }
-      if (rowY >= segmentY && softWrapRows.indent(i) < guideColumn) {
-        if (segmentY < rowY) {
-          drawLine(g, x, segmentY, rowY - 1, zombie);
+      if (rowY >= segmentY) {
+        int softWrapIndent = visualLineRows.softWrapIndent(visualLine);
+        if (softWrapIndent >= 0 && softWrapIndent < guideColumn) {
+          if (segmentY < rowY) {
+            drawLine(g, x, segmentY, rowY - 1, zombie);
+          }
+          segmentY = rowY + lineHeight;
         }
-        segmentY = rowY + lineHeight;
       }
     }
     if (segmentY < maxY) {
@@ -285,6 +303,17 @@ public final class IndentGuidePainter {
   }
 
   /**
+   * Returns the y of a visual line. With soft wraps, a painter of several guides takes the y of a clip line from
+   * {@link #visualLineRows}, which also gives the rows of the soft wraps.
+   */
+  private int lineY(int visualLine) {
+    if (guideCount > 1 && visualLineRows.hasSoftWraps() && isClipLine(visualLine)) {
+      return visualLineRows.y(visualLine);
+    }
+    return view.visualLineToY(visualLine);
+  }
+
+  /**
    * Returns the offset of the first character of {@code line} that is not a space or a tab.
    */
   private int indentOffset(int line) {
@@ -303,7 +332,7 @@ public final class IndentGuidePainter {
    * to the document end also covers the last line. Returns {@link Integer#MIN_VALUE} when the guide ends above the clip.
    */
   private int visibleEndY(int endVisualLine) {
-    int endY = view.visualLineToY(endVisualLine);
+    int endY = lineY(endVisualLine);
     if (endVisualLine == documentEndVisualLine()) {
       endY += lineHeight;
     }
@@ -423,10 +452,9 @@ public final class IndentGuidePainter {
    * indent offset. Returns {@code null} when no such line marker has a color.
    */
   private @Nullable Color lineMarkerColor(int indentOffset, int indentVisualLine) {
-    if (lineMarkersSearched && isClipLine(indentVisualLine)) {
+    if (guideCount > 1 && isClipLine(indentVisualLine)) {
       return clipLineMarkers.colorAt(indentVisualLine);
     }
-    lineMarkersSearched = true;
     int lineStart = EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, indentOffset, false);
     int lineEnd = EditorUtil.getNotFoldedLineEndOffset(document, foldingModel, indentOffset, false);
     return lineMarkerFinder.find(lineStart, lineEnd, indentVisualLine);
