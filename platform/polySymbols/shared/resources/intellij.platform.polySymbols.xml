@@ -72,5 +72,8 @@
                     serviceImplementation="com.intellij.polySymbols.query.impl.PolySymbolQueryExecutorFactoryImpl"/>
 
     <metaLanguageProvider implementation="com.intellij.polySymbols.PolySymbolEnabledLanguage$Provider"/>
+
+    <virtualFileCustomDataProvider implementation="com.intellij.polySymbols.context.impl.PolyContextCustomDataSynchronizer"/>
+    <virtualFileCustomDataConsumer implementation="com.intellij.polySymbols.context.impl.PolyContextCustomDataSynchronizer"/>
   </extensions>
 </idea-plugin>

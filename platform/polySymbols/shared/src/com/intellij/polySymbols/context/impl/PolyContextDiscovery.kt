@@ -76,20 +76,38 @@ internal fun findPolyContext(kind: PolyContextKind, location: VirtualFile, proje
 
 @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
 internal fun buildPolyContext(location: PsiElement): PolyContext =
+  buildPolyContextMap(location)
+    ?.let { PolyContext.create(it) }
+  ?: PolyContext.empty()
+
+@RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+internal fun buildPolyContextMap(location: PsiElement): Map<PolyContextKind, PolyContextName>? =
   forPsiLocation(location) { locationInfo ->
-    allKinds(locationInfo.rulesConfigInDir, locationInfo.fileConfigInDir)
+    (allKinds(locationInfo.rulesConfigInDir, locationInfo.fileConfigInDir) + locationInfo.syncedContext?.keys.orEmpty())
       .asSequence()
       .mapNotNull { kind -> findPolyContext(kind, locationInfo)?.let { Pair(kind, it) } }
       .toMap()
-      .let { PolyContext.create(it) }
-  } ?: PolyContext.empty()
+  }
 
-private fun findPolyContext(kind: PolyContextKind, locationInfo: LocationInfo): PolyContextName? =
+/**
+ * Stores the context that the backend sent for [file]. Only the split-mode frontend gets the context from the backend.
+ * The stored context comes after the context providers and replaces the local discovery for [file].
+ */
+internal fun setSyncedPolyContext(project: Project, file: VirtualFile, context: Map<PolyContextKind, PolyContextName>) {
+  project.contextInfo.setSyncedContext(file, context)
+}
+
+private fun findPolyContext(kind: PolyContextKind, locationInfo: LocationInfo): PolyContextName? {
   locationInfo.psiFile
     ?.let { findEnabledFromProviders(kind, it) }
-  ?: locationInfo.file
+    ?.let { return it }
+  locationInfo.file
     ?.let { findEnabledFromProviders(kind, it, locationInfo.project) }
-  ?: withContextChangeCheck(kind, locationInfo)
+    ?.let { return it }
+  locationInfo.syncedContext
+    ?.let { return it[kind] }
+  return if (locationInfo.dir != null) withContextChangeCheck(kind, locationInfo) else null
+}
 
 private fun <T> forPsiLocation(location: PsiElement, action: (LocationInfo) -> T): T? {
   ThreadingAssertions.assertReadAccess()
@@ -116,27 +134,31 @@ private fun <T> forVfsLocation(
 ): T? {
   ProgressManager.checkCanceled()
   if (project.isDisposed) return null
-  val virtualFile = findOriginalFile(location)?.takeIf { it.isInLocalFileSystem || it.fileSystem.getNioPath(it) != null }
+  val originalFile = findOriginalFile(location)
+  val syncedContext = originalFile?.let { project.contextInfo.getSyncedContext(it) }
+  val virtualFile = originalFile?.takeIf { it.isInLocalFileSystem || it.fileSystem.getNioPath(it) != null }
 
   val dir =
     when {
       virtualFile == null -> @Suppress("DEPRECATION") project.baseDir
       virtualFile.isDirectory -> virtualFile
       else -> virtualFile.parent?.takeIf { it.isValid }
-    } ?: return null
+    }
+  if (dir == null && syncedContext == null) return null
 
-  return action(LocationInfo(project, dir, psiFile, virtualFile?.takeIf { !it.isDirectory }))
+  return action(LocationInfo(project, dir, psiFile, virtualFile?.takeIf { !it.isDirectory }, syncedContext))
 }
 
 private class LocationInfo(
   val project: Project,
-  val dir: VirtualFile,
+  val dir: VirtualFile?,
   val psiFile: PsiFile?,
   val file: VirtualFile?,
+  val syncedContext: Map<PolyContextKind, PolyContextName>?,
 ) {
   val contextInfo: PolyContextDiscoveryInfo = project.contextInfo
-  val rulesConfigInDir: ContextRulesConfigInDir by lazyUnsafe { contextInfo.getContextRulesConfigInDir(dir) }
-  val fileConfigInDir: ContextFileConfigInDir by lazyUnsafe { contextInfo.getContextFileConfigInDir(dir) }
+  val rulesConfigInDir: ContextRulesConfigInDir? by lazyUnsafe { dir?.let { contextInfo.getContextRulesConfigInDir(it) } }
+  val fileConfigInDir: ContextFileConfigInDir? by lazyUnsafe { dir?.let { contextInfo.getContextFileConfigInDir(it) } }
 }
 
 private fun allKinds(rulesConfigInDir: ContextRulesConfigInDir?, fileConfigInDir: ContextFileConfigInDir?): Set<String> =
@@ -145,10 +167,10 @@ private fun allKinds(rulesConfigInDir: ContextRulesConfigInDir?, fileConfigInDir
 private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: LocationInfo): PolyContextName? {
   val project = locationInfo.project
   val contextInfo = locationInfo.contextInfo
-  val dir = locationInfo.dir
+  val dir = locationInfo.dir ?: return null
   val file = locationInfo.file
-  val rulesConfigInDir = locationInfo.rulesConfigInDir
-  val fileConfigInDir = locationInfo.fileConfigInDir
+  val rulesConfigInDir = locationInfo.rulesConfigInDir ?: return null
+  val fileConfigInDir = locationInfo.fileConfigInDir ?: return null
 
   assert(file == null || !file.isDirectory) { "\'${file?.path}\' is not a file." }
   // File config overrides any automatic detection
@@ -380,7 +402,7 @@ private fun withContextChangeCheck(kind: PolyContextKind, locationInfo: Location
   val currentState = findContextInDirOrFileCached(kind, locationInfo)
     ?.takeIf { it != PolyContext.VALUE_NONE }
 
-  val contextFile = locationInfo.file ?: locationInfo.dir
+  val contextFile = locationInfo.file ?: locationInfo.dir ?: return currentState
   val prevState = locationInfo.contextInfo.updateContext(contextFile, kind, currentState ?: EMPTY_CONTEXT)
   if (prevState != null && prevState != (currentState ?: EMPTY_CONTEXT)) {
     reloadProject(kind, prevState.takeIf { it != EMPTY_CONTEXT } ?: "none",
@@ -434,6 +456,7 @@ private val Project.contextInfo
 private class PolyContextDiscoveryInfo(private val project: Project, private val cs: CoroutineScope) : Disposable {
 
   private val previousContext = ConcurrentHashMap<PolyContextKind, MutableMap<VirtualFile, String>>()
+  private val syncedContext: ConcurrentMap<VirtualFile, Map<PolyContextKind, PolyContextName>> = Java11Shim.INSTANCE.createConcurrentWeakMap()
   private val cachedData: ConcurrentMap<VirtualFile, CachedData> = Java11Shim.INSTANCE.createConcurrentWeakMap()
 
   init {
@@ -474,6 +497,13 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
         }
       }
       .value
+
+  fun getSyncedContext(file: VirtualFile): Map<PolyContextKind, PolyContextName>? =
+    syncedContext[file]
+
+  fun setSyncedContext(file: VirtualFile, context: Map<PolyContextKind, PolyContextName>) {
+    syncedContext[file] = context
+  }
 
   fun updateContext(contextFile: VirtualFile, kind: PolyContextKind, name: PolyContextName): String? =
     previousContext.computeIfAbsent(kind) { Java11Shim.INSTANCE.createConcurrentWeakMap() }
