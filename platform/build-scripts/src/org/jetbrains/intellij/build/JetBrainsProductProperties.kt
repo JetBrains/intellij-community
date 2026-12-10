@@ -131,7 +131,6 @@ private fun isIntentionallyIgnored(problem: PluginProblem, pluginId: String?): B
       pluginId == "com.jetbrains.personalization"
     is InvalidPluginIDProblem ->
       // those plugins are already published, the value cannot be changed now
-      pluginId == "CFML Support" ||
       pluginId == "Error-prone plugin" ||
       pluginId == "Lombook Plugin"
     is InvalidPluginName ->
