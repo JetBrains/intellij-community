@@ -442,6 +442,7 @@ public class Py3TypeTest extends PyTestCase {
 
   @TestFor(issues = "PY-89956")
   public void testLongDefUseChainStackOverflow() {
+    setRegistryPropertyForTest("python.use.better.control.flow.type.inference", "true");
     String code = """
                   x = 0
                   """ + "x = x\n".repeat(3000) + """

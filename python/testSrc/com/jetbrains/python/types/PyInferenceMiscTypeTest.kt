@@ -2,6 +2,7 @@
 package com.jetbrains.python.types
 
 import com.intellij.idea.TestFor
+import com.intellij.testFramework.junit5.RegistryKey
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -273,6 +274,7 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
   inner class RecursionAndFixedPointLoops {
     @Test
     @TestFor(issues = ["PY-76659"])
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `recursive resolve in while loop`() = test("""
       x = 42
       while x:
@@ -283,6 +285,7 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-76659"])
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `recursive resolve in while with branch`() = test("""
       x = 42
       b: bool = ...
@@ -298,6 +301,7 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-76659"])
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `class chain fixed point in while loop`() = test("""
       class A:
           def bar(self) -> "B":
@@ -324,6 +328,7 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
     @Test
     @TestFor(issues = ["PY-76659"])
     @TestCaseOptions(assertRecursionPrevention = false)
+    @RegistryKey("python.use.better.control.flow.type.inference", "true")
     fun `types in loop compute fast`() = test("""
       def is_empty(x: int, y: int) -> bool:
           ...

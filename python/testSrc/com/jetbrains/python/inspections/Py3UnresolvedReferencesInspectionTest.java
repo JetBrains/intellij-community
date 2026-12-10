@@ -625,6 +625,7 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
 
   // PY-89245
   public void testFlakyLoop() {
+    setRegistryPropertyForTest("python.use.better.control.flow.type.inference", "true");
     doTestByText("""
                    class ListNode:
                        def __init__(self, val=0, next=None):

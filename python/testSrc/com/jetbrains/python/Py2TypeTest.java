@@ -53,6 +53,7 @@ public class Py2TypeTest extends PyTestCase {
 
   // PY-91387
   public void testMutuallyRecursiveFunctionsWithUnannotatedParameters() {
+    setRegistryPropertyForTest("python.use.better.control.flow.type.inference", "true");
     RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
     final String text = """
       def _comma_texts_first_val(self, kind, source_name):
@@ -84,6 +85,7 @@ public class Py2TypeTest extends PyTestCase {
 
   // PY-91387
   public void testSelfRecursiveFunctionWithUnannotatedParameter() {
+    setRegistryPropertyForTest("python.use.better.control.flow.type.inference", "true");
     RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
     final String text = """
       def f(x):
