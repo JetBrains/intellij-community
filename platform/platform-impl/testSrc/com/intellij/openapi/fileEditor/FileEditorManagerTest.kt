@@ -95,6 +95,7 @@ import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.assertErrorLogged
 import com.intellij.testFramework.awaitPendingEditorOpen
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
@@ -1205,6 +1206,42 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
 
     assertThat(checkedTabs).containsExactly(primaryTab)
     assertThat(manager.getAllComposites(file)).containsExactly(primaryTab)
+  }
+
+  @Test
+  fun testFailedTabPreCloseCheckLetsTabClose(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    var checkedAfterFailure = false
+    registerTabPreCloseCheck(object : EditorTabPreCloseCheck {
+      override fun filterTabsToClose(composites: List<EditorComposite>): List<EditorComposite> = throw IllegalStateException("check")
+    })
+    registerTabPreCloseCheck(object : EditorTabPreCloseCheck {
+      override fun filterTabsToClose(composites: List<EditorComposite>): List<EditorComposite> {
+        checkedAfterFailure = true
+        return composites
+      }
+    })
+
+    assertErrorLogged<IllegalStateException> {
+      assertThat(manager.closeFileWithChecks(file, currentWindow())).isTrue()
+    }
+
+    assertThat(checkedAfterFailure).isTrue()
+    assertOpenFiles()
+  }
+
+  @Test
+  fun testFailedLegacyPreCloseCheckLetsTabClose(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    registerPreCloseCheck(object : VirtualFilePreCloseCheck {
+      override fun canCloseFile(file: VirtualFile): Boolean = throw IllegalStateException("check")
+    })
+
+    assertErrorLogged<IllegalStateException> {
+      assertThat(manager.closeFileWithChecks(file, currentWindow())).isTrue()
+    }
+
+    assertOpenFiles()
   }
 
   @Test

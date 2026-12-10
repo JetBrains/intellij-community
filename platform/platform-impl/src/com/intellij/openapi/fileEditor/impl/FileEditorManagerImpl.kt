@@ -980,7 +980,7 @@ open class FileEditorManagerImpl(
    */
   @RequiresEdt
   internal fun closeFile(window: EditorWindow, composite: EditorComposite, runChecks: Boolean): Boolean {
-    if (runChecks && filterClosableTabs(listOf(composite)).isEmpty()) {
+    if (runChecks && EditorTabPreCloseCheck.filterClosableTabs(listOf(composite)).isEmpty()) {
       return false
     }
 
@@ -989,22 +989,6 @@ open class FileEditorManagerImpl(
       window.closeFile(file = composite.file, composite = composite)
     }
     return true
-  }
-
-  /**
-   * Runs the pre-close checks on the editor tabs of a request, in their order.
-   * @return the tabs of [composites] that each check lets close
-   */
-  private fun filterClosableTabs(composites: List<EditorComposite>): List<EditorComposite> {
-    var tabsToClose = composites
-    for (check in EditorTabPreCloseCheck.EP_NAME.extensionsIfPointIsRegistered) {
-      val closableTabs = check.filterTabsToClose(tabsToClose).toHashSet()
-      tabsToClose = tabsToClose.filter { it in closableTabs }
-      if (tabsToClose.isEmpty()) {
-        break
-      }
-    }
-    return tabsToClose
   }
 
   @RequiresEdt
@@ -1025,7 +1009,7 @@ open class FileEditorManagerImpl(
     if (tabsToClose.isEmpty()) {
       return true
     }
-    val closableTabs = filterClosableTabs(tabsToClose.map { it.first }).toHashSet()
+    val closableTabs = EditorTabPreCloseCheck.filterClosableTabs(tabsToClose.map { it.first }).toHashSet()
     if (closableTabs.isEmpty()) {
       return false
     }
