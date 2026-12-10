@@ -1884,5 +1884,17 @@ abstract class HighLevelQuickFixMultiModuleTestGenerated {
         fun testActualTypealiasToOpenClass() {
             runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/actualTypealiasToOpenClass/")
         }
+
+        @Test
+        @TestMetadata("convertActualTypealias")
+        fun testConvertActualTypealias() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/convertActualTypealias/")
+        }
+
+        @Test
+        @TestMetadata("convertActualTypealiasToLibraryClass")
+        fun testConvertActualTypealiasToLibraryClass() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/convertActualTypealiasToLibraryClass/")
+        }
     }
 }

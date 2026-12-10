@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.classId
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
 import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
@@ -26,6 +27,7 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassLiteralExpression
+import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.resolve.checkers.OptInNames
@@ -61,6 +63,16 @@ class WillBecomeValueConversion(
             val queue = ArrayDeque(classes)
             while (queue.isNotEmpty()) {
                 val current = queue.removeFirst()
+                for (counterpart in current.collectAllExpectAndActualDeclaration(withSelf = false)) {
+                    val counterpartClasses = when (counterpart) {
+                        is KtClass -> listOf(counterpart)
+                        is KtTypeAlias -> collectAliasedClasses(counterpart, convertIdentitySuperclasses) ?: return null
+                        else -> emptyList()
+                    }
+                    for (counterpartClass in counterpartClasses) {
+                        if (classes.add(counterpartClass)) queue += counterpartClass
+                    }
+                }
                 if (!current.hasModifier(KtTokens.ABSTRACT_KEYWORD) && !current.isSealed()) continue
                 for (inheritor in DirectKotlinClassInheritorsSearch.search(current).findAll()) {
                     ProgressManager.checkCanceled()
@@ -70,9 +82,7 @@ class WillBecomeValueConversion(
                     if (classes.add(subclass)) queue += subclass
                 }
             }
-            val allClasses = classes
-                .flatMap { declaration -> declaration.collectAllExpectAndActualDeclaration(withSelf = true).filterIsInstance<KtClass>() }
-                .distinct()
+            val allClasses = classes.toList()
             if (allClasses.any { !it.canConvert() && !(convertIdentitySuperclasses && it.canConvertIdentitySuperclass()) }) return null
             return WillBecomeValueConversion(allClasses, allClasses.mapNotNull { findRedundantOptInArgument(it) })
         }
@@ -137,6 +147,19 @@ class WillBecomeValueConversion(
             }
             return superclasses
         }
+
+        /**
+         * Gives the class behind an `actual typealias` with its superclasses, because the platform compilation checks them.
+         * Gives an empty list when that class is already a value class.
+         * Gives `null` when it is not a class in the project sources.
+         */
+        private fun collectAliasedClasses(typeAlias: KtTypeAlias, convertIdentitySuperclasses: Boolean): List<KtClass>? =
+            analyze(typeAlias) {
+                val aliasedClass = typeAlias.symbol.expandedType.expandedSymbol as? KaNamedClassSymbol ?: return@analyze null
+                if (aliasedClass.isValue && !aliasedClass.isInline) return@analyze emptyList()
+                val declaration = aliasedClass.psi as? KtClass ?: return@analyze null
+                listOf(declaration) + (collectSuperclasses(declaration, convertIdentitySuperclasses) ?: return@analyze null)
+            }
 
         private fun KaNamedClassSymbol.superclass(): KaNamedClassSymbol? =
             superTypes.firstNotNullOfOrNull { superType ->
