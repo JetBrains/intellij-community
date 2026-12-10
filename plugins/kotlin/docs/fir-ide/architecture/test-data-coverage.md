@@ -191,6 +191,37 @@ val a: UInt = 2u + 2u
 
 More issues: KTIJ-40479, KTIJ-39738, KTIJ-41461, KTIJ-41090, KTIJ-41194, KTIJ-41141.
 
+### Compiler rules that the action repeats
+
+An action can decide its availability with a copy of a compiler rule, for example the rule for `==` on two types.
+A partial copy of the rule makes the action available for red code, or hides it for green code.
+Read the rule in the compiler, and port all of its parts.
+Then use the same operand pairs as the compiler test data of that rule. Vary these:
+- a type parameter with no bound, with one bound, and with two bounds;
+- the same generic class with other type arguments;
+- two unrelated final classes, and a final class with an interface;
+- a nullable operand.
+
+Each case needs a test in both directions: the action is available, and the action is not available.
+A fix of one case does not prove the other cases.
+KTIJ-41471 added the check for two unrelated value classes, but no case with a type parameter or type arguments.
+
+KTIJ-41532 and KTIJ-41533, quick fix "Replace '===' with '=='".
+The fix compared the types with their type arguments, and it accepted each type that is not a class.
+The compiler (RULES1 in `FirEqualityCompatibilityChecker`) uses the upper bounds and replaces the type arguments with `*`.
+
+```kotlin
+@JvmInline value class Box<T>(val t: T)
+fun b1(a: Box<Int>, b: Box<String>) = a === b
+// Expected: "Replace '===' with '=='"
+// Actual:   the fix is not available
+
+@JvmInline value class Holder(val value: String)
+fun <T : CharSequence> b2(t: T, h: Holder) = t === h
+// Expected: the fix is not available
+// Actual:   t == h   // EQUALITY_NOT_APPLICABLE
+```
+
 ### Java
 
 Vary these:
