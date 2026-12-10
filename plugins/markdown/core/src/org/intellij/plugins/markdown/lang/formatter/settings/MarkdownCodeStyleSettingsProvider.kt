@@ -98,42 +98,42 @@ internal class MarkdownCodeStyleSettingsProvider : LanguageCodeStyleSettingsProv
       SettingsType.BLANK_LINES_SETTINGS -> {
         consumer.showCustomOption(
           MarkdownCustomCodeStyleSettings::class.java,
-          MarkdownCustomCodeStyleSettings::MAX_LINES_AROUND_HEADER.name,
+          MarkdownCustomCodeStyleSettings::MIN_BLANK_LINES_AROUND_HEADER.name,
           MarkdownBundle.message("markdown.style.settings.blank.lines.around.header"),
           CodeStyleSettingsCustomizableOptions.getInstance().BLANK_LINES
         )
 
         consumer.showCustomOption(
           MarkdownCustomCodeStyleSettings::class.java,
-          MarkdownCustomCodeStyleSettings::MAX_LINES_AROUND_BLOCK_ELEMENTS.name,
+          MarkdownCustomCodeStyleSettings::MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS.name,
           MarkdownBundle.message("markdown.style.settings.blank.lines.around.block.elements"),
           CodeStyleSettingsCustomizableOptions.getInstance().BLANK_LINES
         )
 
         consumer.showCustomOption(
           MarkdownCustomCodeStyleSettings::class.java,
-          MarkdownCustomCodeStyleSettings::MAX_LINES_BETWEEN_PARAGRAPHS.name,
+          MarkdownCustomCodeStyleSettings::MIN_BLANK_LINES_BETWEEN_PARAGRAPHS.name,
           MarkdownBundle.message("markdown.style.settings.blank.lines.between.paragraphs"),
           CodeStyleSettingsCustomizableOptions.getInstance().BLANK_LINES
         )
 
         consumer.showCustomOption(
           MarkdownCustomCodeStyleSettings::class.java,
-          MarkdownCustomCodeStyleSettings::MIN_LINES_AROUND_HEADER.name,
+          MarkdownCustomCodeStyleSettings::MAX_BLANK_LINES_AROUND_HEADER.name,
           MarkdownBundle.message("markdown.style.settings.blank.lines.around.header"),
           CodeStyleSettingsCustomizableOptions.getInstance().BLANK_LINES_KEEP
         )
 
         consumer.showCustomOption(
           MarkdownCustomCodeStyleSettings::class.java,
-          MarkdownCustomCodeStyleSettings::MIN_LINES_AROUND_BLOCK_ELEMENTS.name,
+          MarkdownCustomCodeStyleSettings::MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS.name,
           MarkdownBundle.message("markdown.style.settings.blank.lines.around.block.elements"),
           CodeStyleSettingsCustomizableOptions.getInstance().BLANK_LINES_KEEP
         )
 
         consumer.showCustomOption(
           MarkdownCustomCodeStyleSettings::class.java,
-          MarkdownCustomCodeStyleSettings::MIN_LINES_BETWEEN_PARAGRAPHS.name,
+          MarkdownCustomCodeStyleSettings::MAX_BLANK_LINES_BETWEEN_PARAGRAPHS.name,
           MarkdownBundle.message("markdown.style.settings.blank.lines.between.paragraphs"),
           CodeStyleSettingsCustomizableOptions.getInstance().BLANK_LINES_KEEP
         )

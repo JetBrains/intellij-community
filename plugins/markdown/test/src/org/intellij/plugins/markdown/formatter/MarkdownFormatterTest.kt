@@ -49,12 +49,12 @@ class MarkdownFormatterTest {
   fun `test blank line settings use correct external names`() {
     val settings = CodeStyle.createTestSettings(CodeStyleSettings.getDefaults())
     settings.getCustomSettings(MarkdownCustomCodeStyleSettings::class.java).apply {
-      MAX_LINES_AROUND_HEADER = 2
-      MIN_LINES_AROUND_HEADER = 3
-      MAX_LINES_AROUND_BLOCK_ELEMENTS = 4
-      MIN_LINES_AROUND_BLOCK_ELEMENTS = 5
-      MAX_LINES_BETWEEN_PARAGRAPHS = 6
-      MIN_LINES_BETWEEN_PARAGRAPHS = 7
+      MIN_BLANK_LINES_AROUND_HEADER = 2
+      MAX_BLANK_LINES_AROUND_HEADER = 3
+      MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS = 4
+      MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS = 5
+      MIN_BLANK_LINES_BETWEEN_PARAGRAPHS = 6
+      MAX_BLANK_LINES_BETWEEN_PARAGRAPHS = 7
     }
     val mapper = LanguageCodeStylePropertyMapper(settings, MarkdownLanguage.INSTANCE, null)
     mapOf(
@@ -139,8 +139,8 @@ class MarkdownFormatterTest {
     withContext(Dispatchers.EDT) {
       runWithTemporaryStyleSettings(myFixture.project) { settings ->
         settings.getCustomSettings(MarkdownCustomCodeStyleSettings::class.java).apply {
-          MAX_LINES_AROUND_HEADER = minAroundHeader
-          MAX_LINES_AROUND_BLOCK_ELEMENTS = minAroundBlock
+          MIN_BLANK_LINES_AROUND_HEADER = minAroundHeader
+          MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS = minAroundBlock
           FORMAT_TABLES = false
         }
         myFixture.configureByText("table.md", "$firstHeading\n\n$table\n\n$lastHeading")

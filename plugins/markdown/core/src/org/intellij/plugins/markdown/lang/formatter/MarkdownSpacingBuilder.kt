@@ -32,22 +32,22 @@ internal object MarkdownSpacingBuilder {
   fun get(settings: CodeStyleSettings): SpacingBuilder {
     val markdown = settings.getCustomSettings(MarkdownCustomCodeStyleSettings::class.java)
     val table = TokenSet.create(MarkdownElementTypes.TABLE)
-    val minLinesBetweenTableAndHeader = maxOf(markdown.MAX_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_LINES_AROUND_HEADER)
+    val minLinesBetweenTableAndHeader = maxOf(markdown.MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS, markdown.MIN_BLANK_LINES_AROUND_HEADER)
 
     return SpacingBuilder(settings, MarkdownLanguage.INSTANCE)
       //CODE
       .aroundInside(MarkdownElementTypes.CODE_FENCE, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_LINES_AROUND_BLOCK_ELEMENTS)
+      .blankLinesRange(markdown.MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
       .aroundInside(MarkdownElementTypes.CODE_BLOCK, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_LINES_AROUND_BLOCK_ELEMENTS)
+      .blankLinesRange(markdown.MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
 
       //TABLE
       .betweenInside(table, MarkdownTokenTypeSets.ATX_HEADERS, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_AROUND_BLOCK_ELEMENTS, minLinesBetweenTableAndHeader)
+      .blankLinesRange(minLinesBetweenTableAndHeader, markdown.MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
       .betweenInside(MarkdownTokenTypeSets.ATX_HEADERS, table, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_AROUND_BLOCK_ELEMENTS, minLinesBetweenTableAndHeader)
+      .blankLinesRange(minLinesBetweenTableAndHeader, markdown.MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
       .aroundInside(MarkdownElementTypes.TABLE, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_LINES_AROUND_BLOCK_ELEMENTS)
+      .blankLinesRange(markdown.MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
 
       //LISTS
       //we can't enforce one line between lists since from commonmark perspective
@@ -55,17 +55,17 @@ internal object MarkdownSpacingBuilder {
       //a forced marker merges adjacent lists of one kind, so a new blank line would make the merged list loose
       .applyIf(markdown.unorderedListMarker.bullet != null) {
         between(MarkdownElementTypes.UNORDERED_LIST, MarkdownElementTypes.UNORDERED_LIST)
-          .spacing(0, 0, 1, true, markdown.MAX_LINES_AROUND_BLOCK_ELEMENTS)
+          .spacing(0, 0, 1, true, markdown.MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
       }
       .applyIf(markdown.orderedListMarker.delimiter != null) {
         between(MarkdownElementTypes.ORDERED_LIST, MarkdownElementTypes.ORDERED_LIST)
-          .spacing(0, 0, 1, true, markdown.MAX_LINES_AROUND_BLOCK_ELEMENTS)
+          .spacing(0, 0, 1, true, markdown.MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
       }
-      .between(MarkdownTokenTypeSets.LISTS, MarkdownTokenTypeSets.LISTS).blankLines(markdown.MIN_LINES_AROUND_BLOCK_ELEMENTS)
+      .between(MarkdownTokenTypeSets.LISTS, MarkdownTokenTypeSets.LISTS).blankLines(markdown.MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
       .aroundInside(MarkdownTokenTypeSets.LISTS, MarkdownElementTypes.LIST_ITEM).blankLines(0)
       //but we can enforce one line around LISTS
       .aroundInside(MarkdownTokenTypeSets.LISTS, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_LINES_AROUND_BLOCK_ELEMENTS)
+      .blankLinesRange(markdown.MIN_BLANK_LINES_AROUND_BLOCK_ELEMENTS, markdown.MAX_BLANK_LINES_AROUND_BLOCK_ELEMENTS)
 
       .applyIf(markdown.FORCE_ONE_SPACE_AFTER_LIST_BULLET) {
         between(MarkdownTokenTypeSets.LIST_MARKERS, MarkdownElementTypes.PARAGRAPH).spaces(1)
@@ -74,7 +74,7 @@ internal object MarkdownSpacingBuilder {
 
       //HEADINGS
       .aroundInside(MarkdownTokenTypeSets.ATX_HEADERS, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_AROUND_HEADER, markdown.MAX_LINES_AROUND_HEADER)
+      .blankLinesRange(markdown.MIN_BLANK_LINES_AROUND_HEADER, markdown.MAX_BLANK_LINES_AROUND_HEADER)
 
       .applyIf(markdown.FORCE_ONE_SPACE_AFTER_HEADER_SYMBOL) {
         between(MarkdownTokenTypes.ATX_HEADER, MarkdownTokenTypes.ATX_CONTENT).spaces(1)
@@ -95,7 +95,7 @@ internal object MarkdownSpacingBuilder {
 
       //PARAGRAPHS
       .betweenInside(MarkdownElementTypes.PARAGRAPH, MarkdownElementTypes.PARAGRAPH, MarkdownElementTypes.MARKDOWN_FILE_ELEMENT_TYPE)
-      .blankLinesRange(markdown.MIN_LINES_BETWEEN_PARAGRAPHS, markdown.MAX_LINES_BETWEEN_PARAGRAPHS)
+      .blankLinesRange(markdown.MIN_BLANK_LINES_BETWEEN_PARAGRAPHS, markdown.MAX_BLANK_LINES_BETWEEN_PARAGRAPHS)
       .apply {
         val spaces = if (markdown.FORCE_ONE_SPACE_BETWEEN_WORDS) 1 else Integer.MAX_VALUE
         between(MarkdownTokenTypes.TEXT, MarkdownTokenTypes.TEXT)
@@ -111,7 +111,7 @@ internal object MarkdownSpacingBuilder {
       }
   }
 
-  private fun SpacingBuilder.RuleBuilder.blankLinesRange(from: Int, to: Int): SpacingBuilder {
-    return spacing(0, 0, to + 1, false, from)
+  private fun SpacingBuilder.RuleBuilder.blankLinesRange(minBlankLines: Int, maxBlankLines: Int): SpacingBuilder {
+    return spacing(0, 0, minBlankLines + 1, false, maxBlankLines)
   }
 }
