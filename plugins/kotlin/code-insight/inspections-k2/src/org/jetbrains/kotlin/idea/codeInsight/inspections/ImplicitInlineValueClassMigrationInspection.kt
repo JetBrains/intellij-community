@@ -1,6 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.codeInsight.inspections
 
+import com.intellij.codeInspection.CleanupLocalInspectionTool
+import com.intellij.codeInspection.InspectionManager
+import com.intellij.codeInspection.ProblemDescriptor
+import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.codeInspection.options.OptPane
 import com.intellij.codeInspection.options.OptPane.checkbox
@@ -10,6 +14,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.type
@@ -35,13 +40,14 @@ import org.jetbrains.kotlin.psi.classVisitor
 
 /**
  * Reports a single-field `value class` that is inline only because full value classes are off, and adds the `inline` modifier.
- * The Kotlin migration after an update to Kotlin 2.5 runs it on a module or on the project.
+ * The Kotlin migration after an update to Kotlin 2.5 runs it on a module or on the project, and Code Cleanup runs it too.
  *
  * The fix also changes the linked `expect` and `actual` classes that are inline in the same way.
  * With [replaceJvmInline], the inspection also reports a `@JvmInline value class`, and the fix replaces `@JvmInline` with `inline`.
  */
-internal class ImplicitInlineValueClassMigrationInspection :
-    KotlinApplicableInspectionBase.Simple<KtClass, Unit>(), MigrationFix {
+@ApiStatus.Internal
+class ImplicitInlineValueClassMigrationInspection :
+    KotlinApplicableInspectionBase<KtClass, Unit>(), MigrationFix, CleanupLocalInspectionTool {
 
     @JvmField
     var replaceJvmInline: Boolean = false
@@ -79,10 +85,25 @@ internal class ImplicitInlineValueClassMigrationInspection :
         return Unit.takeIf { annotation.typeReference?.type?.classId == StandardClassIds.Annotations.JvmInline }
     }
 
-    override fun getProblemDescription(element: KtClass, context: Unit): String =
-        KotlinBundle.message("inspection.implicit.inline.value.class.migration.problem.description")
+    /**
+     * The editor shows no highlight, because the compiler already reports the class there.
+     * In a batch run, such as the Kotlin migration or Code Cleanup, the problem has the level of the profile.
+     */
+    override fun InspectionManager.createProblemDescriptor(
+        element: KtClass,
+        context: Unit,
+        rangeInElement: TextRange?,
+        onTheFly: Boolean,
+    ): ProblemDescriptor = createProblemDescriptor(
+        element,
+        rangeInElement,
+        KotlinBundle.message("inspection.implicit.inline.value.class.migration.problem.description"),
+        if (onTheFly) ProblemHighlightType.INFORMATION else ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
+        onTheFly,
+        createQuickFix(),
+    )
 
-    override fun createQuickFix(element: KtClass, context: Unit): KotlinModCommandQuickFix<KtClass> {
+    private fun createQuickFix(): KotlinModCommandQuickFix<KtClass> {
         val replaceJvmInline = replaceJvmInline
         return object : KotlinModCommandQuickFix<KtClass>() {
             override fun getFamilyName(): String = KotlinBundle.message("inspection.implicit.inline.value.class.migration.fix.text")

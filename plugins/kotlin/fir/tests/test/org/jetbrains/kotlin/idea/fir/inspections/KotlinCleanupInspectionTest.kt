@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.config.LanguageVersion
 import org.jetbrains.kotlin.idea.base.test.TestRoot
+import org.jetbrains.kotlin.idea.codeInsight.inspections.ImplicitInlineValueClassMigrationInspection
 import org.jetbrains.kotlin.idea.codeInsight.inspections.KotlinCleanupInspection
 import org.jetbrains.kotlin.idea.codeInsight.inspections.SortModifiersInspection
 import org.jetbrains.kotlin.idea.codeInsight.inspections.diagnosticBased.RedundantModalityModifierInspection
@@ -84,6 +85,15 @@ class KotlinCleanupInspectionTest {
         withCustomLanguageAndApiVersion(myFixture.project, myFixture.module, LanguageVersion.KOTLIN_2_4, apiVersion = null) {
             timeoutRunBlocking(timeout = 1.minutes) {
                 doTest("valueClassWithoutJvmInline", "valueClassWithoutJvmInline.kt.after", "valueClassWithoutJvmInline.kt")
+            }
+        }
+
+    @Test
+    fun testImplicitInlineValueClass(): Unit =
+        withCustomLanguageAndApiVersion(myFixture.project, myFixture.module, LanguageVersion.KOTLIN_2_5, apiVersion = null) {
+            myFixture.enableInspections(ImplicitInlineValueClassMigrationInspection::class.java)
+            timeoutRunBlocking(timeout = 1.minutes) {
+                doTest("implicitInlineValueClass", "implicitInlineValueClass.kt.after", "implicitInlineValueClass.kt")
             }
         }
 

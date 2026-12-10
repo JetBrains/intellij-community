@@ -15,7 +15,8 @@ inline value class Color(val rgb: Int)
 </code></pre>
 <!-- tooltip end -->
 <p>The inspection is available since Kotlin 2.5, while full value classes are disabled.
-The Kotlin migration after an update to Kotlin 2.5 runs it on a module or on the project.</p>
+The Kotlin migration after an update to Kotlin 2.5 runs it on a module or on the project, and Code Cleanup runs it too.
+The editor does not highlight the class, because the compiler already reports it.</p>
 <p>Use the <b>Also replace '@JvmInline' with 'inline'</b> option to also change a <code>@JvmInline value class</code> to an <code>inline value class</code>.</p>
 </body>
 </html>
