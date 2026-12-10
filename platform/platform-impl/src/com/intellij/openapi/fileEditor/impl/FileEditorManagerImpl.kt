@@ -695,7 +695,7 @@ open class FileEditorManagerImpl(
     }
 
     if (compositesToClose.isNotEmpty()) {
-      withContext(Dispatchers.EDT) {
+      withContext(Dispatchers.EDT + NonCancellable) {
         for ((composite, expectedEditorTypeIds) in compositesToClose) {
           if (composite.isDisposed()) continue
 
@@ -720,7 +720,7 @@ open class FileEditorManagerImpl(
 
   /** Applies [item] to the editors that the composite has now: a close or an earlier update may have changed them since the computation. */
   private suspend fun updateFileEditorProviders(item: ProviderChange) {
-    withContext(Dispatchers.EDT) {
+    withContext(Dispatchers.EDT + NonCancellable) {
       val composite = item.composite
       if (composite.isDisposed()) {
         return@withContext
