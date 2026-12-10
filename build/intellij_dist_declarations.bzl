@@ -11,7 +11,7 @@ tables name the community products and the community tables in `community`, see 
 
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "dist_platform_jar")
 load("//platform/build-scripts/bazel-rules:dist_archive_tree.bzl", "dist_archive_tree")
-load("//platform/build-scripts/bazel-rules:dist_content.bzl", "dist_platform_payload")
+load("//platform/build-scripts/bazel-rules:dist_content.bzl", "dist_platform_content", "dist_platform_payload", "dist_plugin_content", "dist_runtime_content")
 load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_product_files", "home_file_output", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_layout_parts", "dist_runtime_module_repository")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_components_dist", "intellij_packed_jars_component")
@@ -531,6 +531,17 @@ def _platform_components(tables, product, runtime_module_repository = False, pla
         component_names = component_names,
     )
 
+def _residual_jars(tables, product):
+    """The residual `lib/` jars of the platform of `product`, by destination."""
+    return getattr(tables.component_inputs[product][tables.platform_lib_component], "residual_jars", {})
+
+def _residual_jar_target_name(platform_set, destination):
+    """The name of the `dist_platform_jar` target of the residual jar at `destination` in the platform set `platform_set`.
+
+    A destination can name a subdirectory of `lib/`, and a target name cannot hold a `/`.
+    """
+    return platform_set + "_platform_jar_" + destination.replace("/", "_")
+
 def _platform_set(tables, product, name, target_platform, visibility, installer = False, builtin_modules = None):
     """The platform set of one split product. The factory result documents it as `platform_set`."""
     if _community_product(tables, product) != None:
@@ -642,11 +653,10 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         # component composes their jars in, and the reference target packs the same jars and nothing else.
         residual_jars = []
         residual_jar_targets = {}
-        for destination, jar in getattr(tables.component_inputs[product][tables.platform_lib_component], "residual_jars", {}).items():
-            # A destination can name a subdirectory of `lib/`, and a target name cannot hold a `/`. Two destinations
-            # that differ only in a separator would collapse to one target, which Bazel reports as a duplicate rule in
-            # a generated file - so name the pair here, where the destinations are still readable.
-            target_name = name + "_platform_jar_" + destination.replace("/", "_")
+        for destination, jar in _residual_jars(tables, product).items():
+            # Two destinations that differ only in a separator would collapse to one target, which Bazel reports as a
+            # duplicate rule in a generated file - so name the pair here, where the destinations are still readable.
+            target_name = _residual_jar_target_name(name, destination)
             if target_name in residual_jar_targets:
                 fail("%s and %s both need the target '%s'" % (residual_jar_targets[target_name], destination, target_name))
             residual_jar_targets[target_name] = destination
@@ -1052,6 +1062,57 @@ def _declare_components_dist(
             home_prefix = prefix,
             **({} if local_launch else export_attrs)
         )
+
+def _declare_product_content(tables, name, product, additional_modules, test_deps, visibility):
+    """Declares `name`, the raw jars of `product` and of `additional_modules`, as `dist_plugin_content`.
+
+    A dev-build test assembles the product in its own JVM from raw jars, so it names this target in `data` instead of
+    every target of the repository. The content is the platform of the product, the components that a distribution of
+    the product with `additional_modules` composes, and the runtime jars of `test_deps`. A module of `additional_modules`
+    without a component, such as the test plugin, takes its jars from `test_deps`. A community product fails: the
+    community half declares its platform set.
+    """
+    if _community_product(tables, product) != None:
+        fail("%s: product '%s' is a community product, and the product content of a dev-build test supports only the products of this half" % (name, product))
+    catalogue = _plugin_component_catalogue(tables, product)
+    bundled = _plugin_components("", catalogue.bundled)
+    additional = _plugin_components(
+        "",
+        catalogue.additional,
+        selected_modules = [module for module in additional_modules if catalogue.tiers.get(module) == "additional"],
+    )
+
+    # The packed targets of the platform payload, as `packed_jars_component` of `_platform_set` names them: the
+    # `content_module_jar` targets and one `dist_platform_jar` target per residual jar.
+    platform_set = tables.product(product).platform_set
+    packed = tables.platform_lib_payload(product).packed + [
+        "%s:%s" % (tables.build_package, _residual_jar_target_name(platform_set, destination))
+        for destination in _residual_jars(tables, product)
+    ]
+    dist_platform_content(
+        name = name + "_platform",
+        packed = packed,
+        tags = ["manual"],
+    )
+    deps = [":" + name + "_platform"]
+    if test_deps:
+        dist_runtime_content(
+            name = name + "_test",
+            testonly = True,
+            deps = test_deps,
+            tags = ["manual"],
+        )
+        deps.append(":" + name + "_test")
+    dist_plugin_content(
+        name = name,
+        visibility = visibility,
+        testonly = bool(test_deps),
+        plugins = bundled.labels + additional.labels,
+        ij_plugins = bundled.ij_plugins + additional.ij_plugins,
+        deps = deps,
+        stamp_class = _product_mode(tables, product),
+        tags = ["manual"],
+    )
 
 def _class_file_check_attrs(tables, product):
     """The attributes of the class file check of each export of `product`, or none.
@@ -1501,4 +1562,12 @@ def intellij_dist_declarations(tables):
         ),
         distribution_groups = _distribution_groups,
         plugin_component_catalogue = lambda product: _plugin_component_catalogue(tables, product),
+        product_content = lambda name, product, additional_modules, test_deps = [], visibility = None: _declare_product_content(
+            tables,
+            name = name,
+            product = product,
+            additional_modules = additional_modules,
+            test_deps = test_deps,
+            visibility = visibility,
+        ),
     )

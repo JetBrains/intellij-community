@@ -5,6 +5,7 @@ it, and `dist_plugin_content` unions it for the bundled plugins of one product. 
 payload of the packed `lib/` jars of one product.
 """
 
+load("@rules_java//java:defs.bzl", "JavaInfo")
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "DistPlatformJarInfo")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "dist_stamp_class_consumer_transition")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
@@ -200,6 +201,47 @@ dist_plugin_content = rule(
             providers = [DistContentInfo],
         ),
     } | DIST_STAMP_CLASS_CONSUMER_ATTRS,
+)
+
+def _dist_platform_content_impl(ctx):
+    module_jars = []
+    library_jars = []
+    for target in ctx.attr.packed:
+        info = target[ContentModuleJarInfo] if ContentModuleJarInfo in target else target[DistPlatformJarInfo]
+        module_jars.extend(info.member_jars)
+        library_jars.extend(info.library_jars)
+    return [DistContentInfo(module_jars = depset(module_jars), library_jars = depset(library_jars))]
+
+dist_platform_content = rule(
+    doc = """The raw module and library jars of the platform of one product, as one `DistContentInfo`.
+
+    `packed` is the list of the `dist_platform_payload` of the product. The content holds what each packed jar merges,
+    not the packed jar. `dist_plugin_content` takes it in `deps`.
+    """,
+    implementation = _dist_platform_content_impl,
+    attrs = {
+        "packed": attr.label_list(
+            doc = "The `content_module_jar` and `dist_platform_jar` targets of the platform, one per `lib/` jar.",
+            providers = [[ContentModuleJarInfo], [DistPlatformJarInfo]],
+            mandatory = True,
+        ),
+    },
+)
+
+def _dist_runtime_content_impl(ctx):
+    module_jars = [target[JavaInfo].transitive_runtime_jars for target in ctx.attr.deps]
+    return [DistContentInfo(module_jars = depset(transitive = module_jars), library_jars = depset())]
+
+dist_runtime_content = rule(
+    doc = """The runtime jars of `deps`, as the module jars of one `DistContentInfo`.
+
+    A dev-build test lays out its test plugin from the test library and its runtime closure, which no plugin component
+    of the product holds. `dist_plugin_content` takes this content in `deps`.
+    """,
+    implementation = _dist_runtime_content_impl,
+    attrs = {
+        "deps": attr.label_list(doc = "The libraries whose runtime jars the content holds.", providers = [JavaInfo]),
+    },
 )
 
 def _dist_plugin_components_impl(ctx):
