@@ -125,7 +125,6 @@ jvm_library(
         "//libraries/mockito",
         "//platform/core-impl",
         "//platform/project-frame",
-        "//libraries/junit4",
         "//libraries/junit6",
     ],
 )
