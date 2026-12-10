@@ -1,7 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.editorActions.warmup
 
+import com.intellij.codeInsight.AutoPopupController
 import com.intellij.codeInsight.completion.CompletionContributor
+import com.intellij.codeInsight.completion.impl.CompletionServiceImpl
 import com.intellij.codeInsight.editorActions.BackspaceHandlerDelegate
 import com.intellij.codeInsight.editorActions.CopyPastePostProcessor
 import com.intellij.codeInsight.editorActions.CopyPastePreProcessor
@@ -20,6 +22,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.extensions.ExtensionPointListener
@@ -46,7 +49,7 @@ private val tracer by lazy { TelemetryManager.getSimpleTracer(Scope("startup")) 
 /**
  * Creates on BG the typing extensions that the EDT otherwise creates on the first user action in an editor.
  * Warm-up creates the delegates of the typed, Enter/Backspace handlers,
- * completion contributors, etc.
+ * completion contributors, the completion auto-popup services, etc.
  */
 @Service(Service.Level.APP)
 internal class TypingWarmUp(private val coroutineScope: CoroutineScope) {
@@ -65,6 +68,7 @@ internal class TypingWarmUp(private val coroutineScope: CoroutineScope) {
         warmUpHandlerDelegates()
       }
       warmUpCompletionContributors(project, file)
+      warmUpCompletionAutoPopup(project)
 
       // awaitLoaded switches to the EDT twice, so the warm-up skips it when the rest is done already
       val writingAccess = project.serviceAsync<WritingAccessWarmUp>()
@@ -95,6 +99,22 @@ internal class TypingWarmUp(private val coroutineScope: CoroutineScope) {
     span("typing warm-up: completion contributors") {
       warmUp("completion contributors of ${language.id}") {
         CompletionContributor.forLanguage(language, null)
+      }
+    }
+  }
+
+  /**
+   * Creates the completion services that the first typed character.
+   */
+  private suspend fun warmUpCompletionAutoPopup(project: Project) {
+    if (project.serviceIfCreated<AutoPopupController>() != null) {
+      return
+    }
+    span("typing warm-up: completion auto-popup") {
+      // initializes the completion phase service
+      warmUp("completion phase") { CompletionServiceImpl.completionPhase }
+      warmUp("completion auto-popup controller") {
+        project.serviceAsync<AutoPopupController>()
       }
     }
   }
