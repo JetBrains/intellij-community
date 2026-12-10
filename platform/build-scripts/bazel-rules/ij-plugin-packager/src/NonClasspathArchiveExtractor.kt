@@ -33,6 +33,9 @@ internal data class NonClasspathArchiveArgument(
  * and skips an entry with fewer components, as `bsdtar --strip-components` does.
  * It refuses an entry with a `..` component, an absolute symbolic link, a symbolic link to a path outside the relative path of the archive,
  * a hard link, an entry of another type, and an entry whose output file exists already.
+ *
+ * It creates the symbolic links of an archive after the other entries of that archive, because a link can come before its target.
+ * Windows sets the type of a symbolic link at its creation, and a link to a directory that does not exist yet becomes a file link there.
  */
 internal fun extractNonClasspathArchives(archives: List<NonClasspathArchiveArgument>, outputDirectory: Path): Map<String, Int> {
   val normalizedOutputDirectory = outputDirectory.normalize()
@@ -45,12 +48,17 @@ internal fun extractNonClasspathArchives(archives: List<NonClasspathArchiveArgum
       )
     }
     Files.createDirectories(destination)
+    val symbolicLinks = ArrayList<ArchiveSymbolicLink>()
     openTarArchive(archive.archive).use { input ->
       while (true) {
         val entry = input.nextEntry ?: break
-        val outputFile = extractEntry(input, entry, archive, destination) ?: continue
+        val outputFile = extractEntry(input, entry, archive, destination, symbolicLinks) ?: continue
         fileModes[normalizedOutputDirectory.relativize(outputFile).invariantSeparatorsPathString] = entry.mode and MAX_FILE_MODE
       }
+    }
+    for (link in symbolicLinks) {
+      createParentAndCheckAbsence(link.outputPath, archive, link.entry)
+      Files.createSymbolicLink(link.outputPath, link.target)
     }
   }
   return fileModes
@@ -81,12 +89,19 @@ private fun decompress(input: BufferedInputStream): InputStream {
   }
 }
 
-/** Writes [entry] below [destination], and returns the output file of a regular entry, or `null` for any other entry. */
+/** A symbolic link entry of an archive that passed the checks. [target] is the link target as the entry states it. */
+private class ArchiveSymbolicLink(@JvmField val outputPath: Path, @JvmField val target: Path, @JvmField val entry: TarArchiveEntry)
+
+/**
+ * Writes [entry] below [destination], and returns the output file of a regular entry, or `null` for any other entry.
+ * It does not create a symbolic link: it adds the link to [symbolicLinks].
+ */
 private fun extractEntry(
   input: TarArchiveInputStream,
   entry: TarArchiveEntry,
   archive: NonClasspathArchiveArgument,
   destination: Path,
+  symbolicLinks: MutableList<ArchiveSymbolicLink>,
 ): Path? {
   val components = entry.name.split('/').filter { it.isNotEmpty() && it != "." }
   if (components.contains("..")) {
@@ -107,8 +122,7 @@ private fun extractEntry(
       if (linkTarget.isAbsolute || !resolvedTarget.startsWith(destination)) {
         throw archiveEntryProblem(archive, entry, "is a symbolic link to '${entry.linkName}', which is outside `destination`")
       }
-      createParentAndCheckAbsence(outputPath, archive, entry)
-      Files.createSymbolicLink(outputPath, linkTarget)
+      symbolicLinks.add(ArchiveSymbolicLink(outputPath, linkTarget, entry))
       return null
     }
     entry.isLink -> {
