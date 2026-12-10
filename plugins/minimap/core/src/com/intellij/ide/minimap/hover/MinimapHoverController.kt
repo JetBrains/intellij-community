@@ -116,6 +116,16 @@ class MinimapHoverController(
     hoverStateMachine.cancelPendingActivation()
   }
 
+  /**
+   * Hides the hover at once.
+   * After the drag, the next hover waits the full initial delay.
+   */
+  @RequiresEdt
+  fun onDragScroll() {
+    cancelHoverComputation()
+    hoverStateMachine.reset()
+  }
+
   @RequiresEdt
   fun stopDragging(point: Point?) {
     dragging = false

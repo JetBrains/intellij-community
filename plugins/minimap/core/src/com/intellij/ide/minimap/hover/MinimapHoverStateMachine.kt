@@ -91,6 +91,17 @@ internal class MinimapHoverStateMachine(
     }
   }
 
+  /**
+   * Deactivates the active target at once and cancels the pending changes.
+   * The next target waits the full [INITIAL_HOVER_DELAY].
+   */
+  fun reset() {
+    cancelPendingActivation()
+    cancelPendingDeactivation()
+    deactivateNow()
+    lastDeactivation = null
+  }
+
   fun cancelPendingActivation() {
     pendingActivationJob?.cancel()
     pendingActivationJob = null

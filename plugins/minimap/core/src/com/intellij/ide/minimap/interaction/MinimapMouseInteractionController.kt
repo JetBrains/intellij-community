@@ -179,6 +179,7 @@ class MinimapMouseInteractionController(
     // The pointer is still inside the dead zone. Treat the gesture as a click in progress and do not scroll yet.
     if (dragDistancePx < clickTolerancePx()) return
 
+    hoverController.onDragScroll()
     if (panel.isIndependentScrollEnabled()) {
       val deltaPx = e.y - independentDragLastY
       independentDragLastY = e.y
