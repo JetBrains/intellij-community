@@ -977,9 +977,9 @@ private class SingleComponentQueue<T>(
     try {
       awaitCancellation()
     } finally {
+      // processingChannel stays open: channelProcessingJob may still be sending into it.
       channelProcessingJob.cancel()
       actionProcessingJob.cancel()
-      processingChannel.close()
     }
   }
 
@@ -996,7 +996,7 @@ private class SingleComponentQueue<T>(
 
   /**
    * Process items from the main channel and forward to the processing channel.
-   * Runs in global scope, never canceled.
+   * Runs in global scope and is canceled when [job] completes.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun processLatestAndForward(
