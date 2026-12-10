@@ -63,7 +63,7 @@ internal class IdeFrameGuestsHiddenGuestTest {
     joinFrame(hidden)
     joinFrame(guest)
 
-    assertThat(IdeFrameGuests.listedGuestsOf(owner)).containsExactly(guest)
+    assertThat(IdeFrameGuests.frameGuestsOf(owner)).containsExactly(guest)
     assertThat(IdeFrameGuests.orderedProjectsOf(owner)).containsExactly(owner, guest)
     assertThat(SettingsFrameProjects.listProjects(owner)).containsExactly(owner, guest)
   }
@@ -73,7 +73,7 @@ internal class IdeFrameGuestsHiddenGuestTest {
     joinFrame(hidden)
     joinFrame(guest)
 
-    assertThat(IdeFrameGuests.frameGuestsOf(owner)).containsExactly(hidden, guest)
+    assertThat(IdeFrameGuests.frameGuestsOf(owner, includeHidden = true)).containsExactly(hidden, guest)
     assertThat(IdeFrameGuests.frameProjectsOf(owner)).containsExactly(owner, hidden, guest)
     assertThat(IdeFrameGuests.frameOwnerOf(hidden)).isSameAs(owner)
   }

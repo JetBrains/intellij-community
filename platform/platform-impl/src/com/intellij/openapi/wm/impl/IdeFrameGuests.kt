@@ -44,9 +44,16 @@ object IdeFrameGuests {
   @JvmStatic
   fun isFrameGuest(project: Project): Boolean = windowManager()?.isFrameGuest(project) == true
 
-  /** The frame guests of [frameOwner], in the order they joined. A hidden guest is one of them, see [isHiddenGuest]. */
+  /**
+   * The frame guests of [frameOwner], in the order they joined. A hidden guest is one of them only with [includeHidden],
+   * see [isHiddenGuest]: the frame UI lists it as no project.
+   */
   @JvmStatic
-  fun frameGuestsOf(frameOwner: Project): List<Project> = windowManager()?.getFrameGuests(frameOwner) ?: emptyList()
+  @JvmOverloads
+  fun frameGuestsOf(frameOwner: Project, includeHidden: Boolean = false): List<Project> {
+    val guests = windowManager()?.getFrameGuests(frameOwner) ?: return emptyList()
+    return if (includeHidden) guests else guests.filterNot(::isHiddenGuest)
+  }
 
   /**
    * Tells whether [project] is a frame guest that the frame UI lists as no project, see
@@ -58,10 +65,6 @@ object IdeFrameGuests {
     return service<ProjectFrameCapabilitiesService>().has(project, ProjectFrameCapability.HIDDEN_FRAME_GUEST)
   }
 
-  /** The frame guests of [frameOwner] that the frame UI lists as projects: [frameGuestsOf] without each hidden guest. */
-  @JvmStatic
-  fun listedGuestsOf(frameOwner: Project): List<Project> = frameGuestsOf(frameOwner).filterNot(::isHiddenGuest)
-
   /**
    * The live projects that the frame of [project] shows: [project] first, then the owner of the frame and its other frame
    * guests. A project with a frame of its own and no frame guest is the only project of its frame.
@@ -72,7 +75,7 @@ object IdeFrameGuests {
   @JvmStatic
   fun frameProjectsOf(project: Project): List<Project> {
     val frameOwner = frameOwnerOf(project)
-    return (listOf(project, frameOwner) + frameGuestsOf(frameOwner)).distinct().filter { other ->
+    return (listOf(project, frameOwner) + frameGuestsOf(frameOwner, includeHidden = true)).distinct().filter { other ->
       !other.isDisposed && (other === project || other.isInitialized)
     }
   }
@@ -84,7 +87,7 @@ object IdeFrameGuests {
    */
   @JvmStatic
   fun orderedProjectsOf(frameOwner: Project): List<Project> {
-    val projects = listOf(frameOwner) + listedGuestsOf(frameOwner)
+    val projects = listOf(frameOwner) + frameGuestsOf(frameOwner)
     val order = ProjectFrameProjectOrderProvider.EP_NAME.extensionsIfPointIsRegistered.firstNotNullOfOrNull { it.getProjectOrder(frameOwner) }
                 ?: return projects
     // a stable sort: the projects that the order lacks keep their order after the listed ones

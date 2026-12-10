@@ -92,7 +92,7 @@ public final class LocalOptionsConfigurer {
   private static @NotNull Project getContextProject(@NotNull Project project, @NotNull Path workingDir) {
     Project contextProject = project;
     int contextDepth = -1;
-    for (Project guest : IdeFrameGuests.listedGuestsOf(project)) {
+    for (Project guest : IdeFrameGuests.frameGuestsOf(project)) {
       if (guest.isDisposed() || !guest.isInitialized()) continue;
       Path folder = RemoteProjectPathProviderKt.getRemoteProjectBaseNioPath(guest);
       if (folder != null && folder.getNameCount() > contextDepth && workingDir.startsWith(folder)) {

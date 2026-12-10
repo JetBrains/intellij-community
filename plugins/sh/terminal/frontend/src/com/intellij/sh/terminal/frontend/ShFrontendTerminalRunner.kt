@@ -322,7 +322,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   private fun isProjectTerminal(project: Project, toolWindow: ToolWindow, content: Content): Boolean {
     val origin = content.getUserData(TERMINAL_ORIGIN)
     if ((origin?.project ?: toolWindow.project) !== project) return false
-    if (toolWindow.project === project && IdeFrameGuests.listedGuestsOf(project).isEmpty()) return true
+    if (toolWindow.project === project && IdeFrameGuests.frameGuestsOf(project).isEmpty()) return true
     val descriptor = content.getTerminalTab()?.view?.sessionDeferred?.getNow()?.eelDescriptor ?: origin?.eelDescriptor ?: return false
     return descriptor == project.getEelDescriptor()
   }

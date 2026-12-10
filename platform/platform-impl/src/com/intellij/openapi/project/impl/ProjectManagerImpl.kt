@@ -545,7 +545,7 @@ open class ProjectManagerImpl : ProjectManagerEx(), Disposable {
    */
   private fun frameGuestsToCloseWith(project: Project): List<Project> {
     if (ApplicationManagerEx.getApplicationEx().isExitInProgress) return emptyList()
-    return IdeFrameGuests.frameGuestsOf(project).filter { !it.isDisposed && it.frameGuestOpening == null }
+    return IdeFrameGuests.frameGuestsOf(project, includeHidden = true).filter { !it.isDisposed && it.frameGuestOpening == null }
   }
 
   /**
@@ -566,7 +566,7 @@ open class ProjectManagerImpl : ProjectManagerEx(), Disposable {
    */
   private fun closeFrameGuests(owner: Project, askedGuests: List<Project>, saveProject: Boolean, checkCanClose: Boolean): Boolean {
     if (ApplicationManagerEx.getApplicationEx().isExitInProgress) return true
-    for (guest in IdeFrameGuests.frameGuestsOf(owner)) {
+    for (guest in IdeFrameGuests.frameGuestsOf(owner, includeHidden = true)) {
       if (guest.isDisposed || guest.frameGuestOpening?.endForOwnerClose() == true) continue
       val asked = guest in askedGuests
       if (asked) guest.putUserData(FRAME_GUEST_CLOSE_ASKED_KEY, true)
