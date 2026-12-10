@@ -63,7 +63,6 @@ import com.intellij.util.Restarter;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
-import com.intellij.util.io.Decompressor;
 import com.intellij.util.system.OS;
 import com.intellij.util.text.VersionComparatorUtil;
 import com.intellij.util.ui.IoErrorText;
@@ -908,10 +907,6 @@ public final class ConfigImportHelper {
     @NotNull ConfigImportOptions options
   ) throws IOException {
     var log = options.log;
-    if (Files.isRegularFile(oldConfigDir)) {
-      new Decompressor.Zip(oldConfigDir).extract(newConfigDir);
-      return;
-    }
 
     // Copy everything except plugins.
     // The filter prevents web token reuse and accidental overwrite of files already created by this instance (port/lock/tokens etc.).
