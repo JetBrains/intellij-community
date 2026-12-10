@@ -18,6 +18,8 @@ import kotlin.reflect.KClass
  * so use the same ReusedProject if possible.
  *
  * Project configuration is resolved from a companion val annotated with [ReusedProject].
+ *
+ * The reused IDE runs only on the local target. A test template of the class with another target fails.
  */
 @Inherited
 @Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
