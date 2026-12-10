@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.ijent.tcp
 
+import org.jetbrains.annotations.ApiStatus
 import java.net.InetAddress
 
 /**
@@ -20,7 +21,14 @@ data class TcpIjentDeploymentAndConnectionSpec(
 
 sealed interface TcpDeployInfo {
   val host: String
+
+  /**
+   * Not deprecated yet, but with the new multiple connections mode
+   * a random port will be assignable only through another channel like stdio.
+   */
+  @ApiStatus.Obsolete
   data class RandomPort(override val host: String) : TcpDeployInfo
+
   data class FixedPort(override val host: String, val port: Int) : TcpDeployInfo
   companion object {
     private val loopbackAddress = InetAddress.getLoopbackAddress().hostAddress
