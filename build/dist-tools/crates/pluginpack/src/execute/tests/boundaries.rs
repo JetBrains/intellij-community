@@ -237,9 +237,13 @@ fn output_boundaries_and_existing_outputs() {
             _ => fs::create_dir(&output).unwrap(),
         }
         let result = plan(&recipe, &catalogue).unwrap().write(&output, &inventory);
-        assert_eq!(result.is_ok(), scenario == "empty output", "{scenario}: {result:?}");
+        assert_eq!(
+            result.is_ok(),
+            matches!(scenario, "empty output" | "nonempty output"),
+            "{scenario}: {result:?}"
+        );
         if scenario == "nonempty output" {
-            assert_eq!(read_bytes(output.join("keep")), b"keep", "changed an existing output");
+            require_absent(output.join("keep"));
         }
     }
 }

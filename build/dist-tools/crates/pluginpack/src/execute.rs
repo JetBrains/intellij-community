@@ -43,8 +43,9 @@ impl Resolved {
 impl Execution {
     /// Creates one plugin directory and a separate inventory. It reads no independent asset.
     ///
-    /// The directory must be absent or hold only directories, and the inventory must not exist. Each output gets its
-    /// bytes in place, so the write creates no other file and renames nothing. The check of the names comes before the
+    /// The directory must be absent or a real directory, and the inventory must not exist. The write first removes
+    /// each file and each link in the directory, and it keeps the directories. Each output gets its bytes in place, so
+    /// the write creates no other file and renames nothing. The check of the names comes before the
     /// first write, and it compares the case identities of the names. A failed write can leave a partial output, and
     /// Bazel discards the outputs of a failed action.
     pub fn write(&self, output_directory: &Path, inventory_file: &Path) -> Result<()> {
@@ -214,7 +215,7 @@ impl Execution {
         if output_directory.as_os_str().is_empty() || inventory_file.as_os_str().is_empty() {
             bail!("output directory and inventory file are required");
         }
-        let existing = check_empty_directory(output_directory)?;
+        let existing = clear_stale_entries(output_directory)?;
         match fs::symlink_metadata(inventory_file) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             _ => bail!("inventory must not exist: {}", inventory_file.display()),
@@ -630,10 +631,14 @@ fn existing_path(file: &Path) -> Result<(PathBuf, PathBuf, FileId)> {
     }
 }
 
-/// Accepts an absent path, or a real directory that holds only real directories. It returns the slash path of each
-/// directory below it, as the directory spells its entries. Bazel creates the parent of each declared output and each
-/// declared tree before the action runs. A link to a directory is not a real directory.
-fn check_empty_directory(directory: &Path) -> Result<Vec<String>> {
+/// Accepts an absent path or a real directory, and removes each file and each link below the directory. It returns the
+/// slash path of each directory below it, as the directory spells its entries.
+///
+/// Bazel creates the parent of each declared output and each declared tree before the action runs, and it deletes each
+/// declared output. Without a sandbox, the files of a former declaration stay in the directory, so the function removes
+/// them. It keeps every directory. A link to a directory is not a real directory, so the function removes the link and
+/// not its target.
+fn clear_stale_entries(directory: &Path) -> Result<Vec<String>> {
     let directory = paths::clean_host(directory);
     let metadata = match fs::symlink_metadata(&directory) {
         Ok(metadata) => metadata,
@@ -644,25 +649,49 @@ fn check_empty_directory(directory: &Path) -> Result<Vec<String>> {
         bail!("output is not a real directory: {}", directory.display());
     }
     let mut directories = Vec::new();
-    check_only_directories(&directory, "", &mut directories)?;
+    clear_stale_files(&directory, "", &mut directories)?;
     Ok(directories)
 }
 
-fn check_only_directories(directory: &Path, relative: &str, directories: &mut Vec<String>) -> Result<()> {
+fn clear_stale_files(directory: &Path, relative: &str, directories: &mut Vec<String>) -> Result<()> {
     for entry in fs::read_dir(directory).with_context(|| directory.display().to_string())? {
         let entry = entry.with_context(|| directory.display().to_string())?;
         let path = entry.path();
-        if !entry.file_type().with_context(|| path.display().to_string())?.is_dir() {
-            bail!("output directory is not empty: {}", path.display());
+        let file_type = entry.file_type().with_context(|| path.display().to_string())?;
+        if !file_type.is_dir() {
+            remove_stale_entry(&path, file_type).with_context(|| format!("cannot remove a stale output: {}", path.display()))?;
+            continue;
         }
         let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
             bail!("unsupported output directory name: {}", path.display());
         };
         let name = distpath::join(relative, &name);
-        check_only_directories(&path, &name, directories)?;
+        clear_stale_files(&path, &name, directories)?;
         directories.push(name);
     }
     Ok(())
+}
+
+/// Removes a file or a link. Bazel sets the read-only attribute of an output on Windows, and a removal of such a file
+/// fails there. So the function clears the attribute of a file first. A link to a directory is a directory entry on
+/// Windows.
+#[cfg(windows)]
+fn remove_stale_entry(path: &Path, file_type: fs::FileType) -> io::Result<()> {
+    use std::os::windows::fs::FileTypeExt as _;
+
+    if file_type.is_symlink_dir() {
+        return fs::remove_dir(path);
+    }
+    if !file_type.is_symlink() {
+        fscopy::set_mode(path, fscopy::conventional_mode(false))?;
+    }
+    fs::remove_file(path)
+}
+
+/// Removes a file or a link. The removal needs no write permission of the file itself.
+#[cfg(not(windows))]
+fn remove_stale_entry(path: &Path, _file_type: fs::FileType) -> io::Result<()> {
+    fs::remove_file(path)
 }
 
 #[cfg(test)]

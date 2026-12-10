@@ -435,7 +435,7 @@ fn default_field_recipe_plans_and_writes() {
 /// into these empty directories, removes none of them, and gives the inventory of a write without them. It refuses a
 /// file that a former run left there.
 #[test]
-fn write_accepts_the_directories_that_bazel_created_and_refuses_a_stale_file() {
+fn write_accepts_the_directories_that_bazel_created_and_removes_a_stale_file() {
     let root = temp();
     let source = root.path().join("source");
     write_file(source.join("bin/tool"), b"executable");
@@ -461,10 +461,26 @@ fn write_accepts_the_directories_that_bazel_created_and_refuses_a_stale_file() {
     );
     assert_mode(&output.join("kotlinc/bin"), 0o755);
 
+    // Without a sandbox, Bazel leaves the outputs of a former declaration. Bazel makes an output read-only.
     let stale = root.path().join("stale");
     write_file(stale.join("lib/modules/old.jar"), b"stale");
-    let error = execution.write(&stale, &root.path().join("stale-metadata.json")).unwrap_err();
-    assert!(format!("{error:#}").contains("output directory is not empty"), "{error:#}");
+    chmod(&stale.join("lib/modules/old.jar"), 0o444);
+    write_file(stale.join("kotlinc/bin/tool"), b"stale tool");
+    let target = root.path().join("link-target");
+    write_file(target.join("kept.txt"), b"kept");
+    symlink(&target, &stale.join("lib/linked"));
+    let stale_inventory = root.path().join("stale-metadata.json");
+    execution.write(&stale, &stale_inventory).unwrap();
+    require_absent(stale.join("lib/modules/old.jar"));
+    require_absent(stale.join("lib/linked"));
+    assert!(exists(&stale.join("lib/modules")), "the write removed a directory");
+    assert_eq!(read_bytes(target.join("kept.txt")), b"kept", "the write followed a link");
+    assert_eq!(read_bytes(stale.join("kotlinc/bin/tool")), b"executable");
+    assert_eq!(
+        read_bytes(&stale_inventory),
+        read_bytes(&fresh.1),
+        "the stale files changed the inventory"
+    );
 }
 
 /// A directory that Bazel created has one spelling, and an entry with another spelling of its name fails before the
