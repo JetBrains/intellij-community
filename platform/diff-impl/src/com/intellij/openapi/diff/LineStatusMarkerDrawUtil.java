@@ -82,8 +82,8 @@ public final class LineStatusMarkerDrawUtil {
   }
 
   public static Rectangle calcBounds(@NotNull List<? extends Range> ranges, @NotNull Editor editor, int lineNum) {
-    int yStart = editor.visualLineToY(lineNum);
-    Rectangle clip = new Rectangle(0, yStart, 0, editor.getLineHeight());
+    int[] lineRange = editor.visualLineToYRange(lineNum);
+    Rectangle clip = new Rectangle(0, lineRange[0], 0, lineRange[1] - lineRange[0]);
 
     List<ChangesBlock<Unit>> blocks = VisibleRangeMerger.merge(editor, ranges, clip);
     if (blocks.isEmpty()) return null;

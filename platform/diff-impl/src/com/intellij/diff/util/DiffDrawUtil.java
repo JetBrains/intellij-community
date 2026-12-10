@@ -250,7 +250,7 @@ public final class DiffDrawUtil {
     if (lineStart) {
       int visualLine = editor.offsetToVisualPosition(document.getLineStartOffset(line), false, false).line;
       int inlay = includeInlays ? EditorUtil.getInlaysHeight(editor, visualLine, true) : 0;
-      return editor.visualLineToY(visualLine) - inlay;
+      return editor.visualLineToYRange(visualLine)[0] - inlay;
     }
     else {
       int visualLine = editor.offsetToVisualPosition(document.getLineEndOffset(line), true, true).line;
