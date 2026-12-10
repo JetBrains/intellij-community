@@ -38,6 +38,7 @@ internal class XRayStageControl(
     commentLabel.componentStyle = UIUtil.ComponentStyle.SMALL
     commentLabel.foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND
     commentLabel.text = stageVisibilitySettingsSummary(initial)
+    commentLabel.isAllowAutoWrapping = true
 
     slider = JBSlider(0, maxValue)
     slider.snapToTicks = true
@@ -54,7 +55,9 @@ internal class XRayStageControl(
     slider.labelTable = labelTable as Hashtable<*, *>
     slider.updateUI()
     // Reserve vertical room for the tick labels by sizing the slider after the label table has been applied.
-    slider.preferredSize = Dimension(JBUI.scale(300), slider.preferredSize.height)
+    val labelsWidth = labelTable.values.sumOf { it.preferredSize.width } + JBUI.scale(20) * (labelTable.size - 1)
+    slider.preferredSize = Dimension(maxOf(JBUI.scale(300), labelsWidth), slider.preferredSize.height)
+    slider.minimumSize = Dimension(labelsWidth, slider.preferredSize.height)
     slider.value = initial.visibilityRank
 
     slider.addChangeListener {
@@ -79,6 +82,7 @@ internal class XRayStageControl(
 
     c.gridy = 2
     c.insets = JBUI.insets(10, 5, 0, 0)
+    c.fill = GridBagConstraints.HORIZONTAL
     add(commentLabel, c)
   }
 
