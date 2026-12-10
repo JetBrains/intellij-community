@@ -5,6 +5,7 @@ package org.jetbrains.kotlin.idea.refactoring.inline
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.refactoring.HelpID
+import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.refactoring.isAbstract
 import org.jetbrains.kotlin.psi.KtElement
@@ -25,17 +26,7 @@ abstract class AbstractKotlinInlineFunctionHandler<T : KtFunction> : KotlinInlin
         if (!checkSources(project, editor, function)) return
 
         if (!function.hasBody()) {
-            val message = when {
-                function.isAbstract() -> KotlinBundle.message("refactoring.cannot.be.applied.to.abstract.declaration", refactoringName)
-                function.isExpectDeclaration() -> KotlinBundle.message(
-                    "refactoring.cannot.be.applied.to.expect.declaration",
-                    refactoringName
-                )
-
-                else -> KotlinBundle.message("refactoring.cannot.be.applied.no.sources.attached", refactoringName)
-            }
-
-            return showErrorHint(project, editor, message)
+            return showErrorHint(project, editor, noBodyToInlineFunctionConflictMessage(function))
         }
 
         inlineKotlinFunction(project, editor, function)
@@ -44,4 +35,15 @@ abstract class AbstractKotlinInlineFunctionHandler<T : KtFunction> : KotlinInlin
     abstract fun canInlineKotlinFunction(function: KtFunction): Boolean
 
     abstract fun inlineKotlinFunction(project: Project, editor: Editor?, function: T)
+
+    companion object {
+        fun noBodyToInlineFunctionConflictMessage(function: KtFunction): @Nls String {
+            val refactoringName = KotlinBundle.message("title.inline.function")
+            return when {
+                function.isAbstract() -> KotlinBundle.message("refactoring.cannot.be.applied.to.abstract.declaration", refactoringName)
+                function.isExpectDeclaration() -> KotlinBundle.message("refactoring.cannot.be.applied.to.expect.declaration", refactoringName)
+                else -> KotlinBundle.message("refactoring.cannot.be.applied.no.sources.attached", refactoringName)
+            }
+        }
+    }
 }

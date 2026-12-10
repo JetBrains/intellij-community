@@ -58,7 +58,7 @@ abstract class AbstractKotlinInlineNamedDeclarationProcessor<TDeclaration : KtNa
     open fun postAction() = Unit
     open fun postDeleteAction() = Unit
 
-    protected final override fun findUsages(): Array<UsageInfo> {
+    public final override fun findUsages(): Array<UsageInfo> {
         if (inlineThisOnly && reference != null) return arrayOf(UsageInfo(reference))
         val usages = hashSetOf<UsageInfo>()
         for (usage in ReferencesSearchScopeHelper.search(declaration, myRefactoringScope).asIterable()) {
@@ -93,33 +93,40 @@ abstract class AbstractKotlinInlineNamedDeclarationProcessor<TDeclaration : KtNa
         val conflicts =
             ActionUtil.underModalProgress(declaration.project, RefactoringBundle.message("detecting.possible.conflicts")) {
                 val conflicts = MultiMap<PsiElement, String>()
-                additionalPreprocessUsages(usagesInfo, conflicts)
-                for (usage in usagesInfo) {
-                    val element = usage.element ?: continue
-                    val callableConflict = findCallableConflictForUsage(element) ?: continue
-                    conflicts.putValue(element, callableConflict)
-                }
-
-                if (shouldDeleteAfter) {
-                    for (superDeclaration in KotlinSearchUsagesSupport.SearchUtils.findSuperMethodsNoWrapping(declaration)) {
-                        val fqName = superDeclaration.kotlinFqName?.asString() ?: KotlinBundle.message("fix.change.signature.error")
-                        val message = KotlinBundle.message("text.inlined.0.overrides.0.1", kind, fqName)
-                        conflicts.putValue(superDeclaration, message)
-                    }
-                }
-
-                inliners = GenericInlineHandler.initInliners(
-                    declaration,
-                    usagesInfo,
-                    InlineHandler.Settings { inlineThisOnly },
-                    conflicts,
-                    KotlinLanguage.INSTANCE
-                )
-
+                collectConflicts(usagesInfo, conflicts)
                 conflicts
             }
 
         return showConflicts(conflicts, usagesInfo)
+    }
+
+    /** Collects conflicts and prepares the inliners for [performRefactoring]. */
+    fun collectConflicts(usages: Array<out UsageInfo>, conflicts: MultiMap<PsiElement, String>) {
+        if (!shouldDeleteAfter && usages.isEmpty()) {
+            conflicts.putValue(declaration, KotlinBundle.message("0.1.is.never.used", kind.capitalize(), declaration.name.toString()))
+        }
+        additionalPreprocessUsages(usages, conflicts)
+        for (usage in usages) {
+            val element = usage.element ?: continue
+            val callableConflict = findCallableConflictForUsage(element) ?: continue
+            conflicts.putValue(element, callableConflict)
+        }
+
+        if (shouldDeleteAfter) {
+            for (superDeclaration in KotlinSearchUsagesSupport.SearchUtils.findSuperMethodsNoWrapping(declaration)) {
+                val fqName = superDeclaration.kotlinFqName?.asString() ?: KotlinBundle.message("fix.change.signature.error")
+                val message = KotlinBundle.message("text.inlined.0.overrides.0.1", kind, fqName)
+                conflicts.putValue(superDeclaration, message)
+            }
+        }
+
+        inliners = GenericInlineHandler.initInliners(
+            declaration,
+            usages,
+            InlineHandler.Settings { inlineThisOnly },
+            conflicts,
+            KotlinLanguage.INSTANCE
+        )
     }
 
     private val shouldDeleteAfter: Boolean get() = deleteAfter && isWritable
@@ -133,12 +140,9 @@ abstract class AbstractKotlinInlineNamedDeclarationProcessor<TDeclaration : KtNa
         postAction()
     }
 
-    override fun performRefactoring(usages: Array<out UsageInfo>) {
+    public override fun performRefactoring(usages: Array<out UsageInfo>) {
         if (usages.isEmpty()) {
-            if (!shouldDeleteAfter) {
-                val message = KotlinBundle.message("0.1.is.never.used", kind.capitalize(), declaration.name.toString())
-                CommonRefactoringUtil.showErrorHint(myProject, editor, message, commandName, null)
-            } else {
+            if (shouldDeleteAfter) {
                 postActions()
             }
 
@@ -183,7 +187,7 @@ abstract class AbstractKotlinInlineNamedDeclarationProcessor<TDeclaration : KtNa
     }
 }
 
-private class OverrideUsageInfo(element: PsiElement) : UsageInfo(element)
+class OverrideUsageInfo(element: PsiElement) : UsageInfo(element)
 
 @OptIn(KaAllowAnalysisOnEdt::class)
 fun findCallableConflictForUsage(usage: PsiElement): @NlsContexts.DialogMessage String? {
