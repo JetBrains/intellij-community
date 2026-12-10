@@ -44,6 +44,7 @@ import java.awt.Color
 import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.Rectangle
+import java.beans.PropertyChangeListener
 import java.util.TreeMap
 import javax.swing.JComponent
 import kotlin.math.max
@@ -169,6 +170,14 @@ abstract class AlignedDiffModelBase(
     val softWrapListener = MySoftWrapModelListener()
     editor1.softWrapModel.addSoftWrapChangeListener(softWrapListener)
     editor2.softWrapModel.addSoftWrapChangeListener(softWrapListener)
+
+    val fontSizeListener = PropertyChangeListener { event ->
+      if (event.propertyName == EditorEx.PROP_FONT_SIZE_2D) {
+        scheduleRealignChanges()
+      }
+    }
+    editor1.addPropertyChangeListener(fontSizeListener, this)
+    editor2.addPropertyChangeListener(fontSizeListener, this)
   }
 
   fun scheduleRealignChanges() {

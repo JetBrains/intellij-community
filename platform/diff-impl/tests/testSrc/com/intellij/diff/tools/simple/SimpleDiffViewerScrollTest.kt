@@ -167,6 +167,36 @@ class SimpleDiffViewerScrollTest {
     UIUtil.dispatchAllInvocationEvents()
   }
 
+  /**
+   * An alignment inlay is as high as the lines that the other editor shows. A zoom changes the line
+   * height, so the model has to rebuild the inlays. The test needs the showing flag for the same reason
+   * as `test queued realign keeps the scroll position`.
+   */
+  @Test
+  fun `test zoom realigns the inlays`() {
+    withForcedRespectIsShowingClientProperty {
+      withViewer("a\nb\n", "a\nx\ny\nz\nb\n", expandByDefault = true) { viewer ->
+        markAsShowing(viewer.component)
+
+        val left = viewer.getEditor(Side.LEFT)
+        val right = viewer.getEditor(Side.RIGHT)
+        val insertedLines = 3
+        val lineHeightBefore = right.lineHeight
+        assertTotalInlayHeight(viewer, insertedLines * lineHeightBefore, 0)
+
+        right.setFontSize(right.colorsScheme.editorFontSize2D + 10)
+        assertTrue(right.lineHeight > lineHeightBefore, "the zoom must change the line height")
+
+        PlatformTestUtil.waitWithEventsDispatching(
+          "The zoom did not realign the inlays",
+          { blockInlays(left).sumOf { it.heightInPixels } == insertedLines * right.lineHeight },
+          10
+        )
+        assertTotalInlayHeight(viewer, insertedLines * right.lineHeight, 0)
+      }
+    }
+  }
+
   @Test
   fun `test same inlay on both sides gets no extra space`() {
     val inlayText = "a\nb\nc\nd\n"
