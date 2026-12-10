@@ -194,12 +194,14 @@ class MinimapHoverController(
     }
     computeHoverTargetAsync(snapshot, point) { target ->
       val active = hoverStateMachine.activeTarget() ?: return@computeHoverTargetAsync
-      if (target == null || !target.entry.isSameEntry(active.entry)) {
+      val pending = hoverStateMachine.pendingTarget()
+      val isShownOrPending = target != null &&
+                             (target.entry.isSameEntry(active.entry) || target.entry.isSameEntry(pending?.entry))
+      if (isShownOrPending) {
+        hoverStateMachine.updateTarget(target)
+      } else {
         hoverStateMachine.updateTarget(null)
-        return@computeHoverTargetAsync
       }
-
-      hoverStateMachine.updateTarget(target)
     }
   }
 

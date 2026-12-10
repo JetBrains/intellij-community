@@ -42,7 +42,7 @@ internal class MinimapHoverStateMachine(
   /**
    * Activates [target] [INITIAL_HOVER_DELAY] after the first call with its entry.
    * A later call with the same entry replaces the pending target and keeps the delay.
-   * When a target is active, activates [target] at once.
+   * When a target is active, activates [target] at once, or after [LEAVE_DELAY] when [target] encloses the active target.
    * Less than [RESHOW_WINDOW] after the last deactivation, activates [target] at once.
    * A null [target] deactivates the active target at once.
    */
@@ -68,6 +68,8 @@ internal class MinimapHoverStateMachine(
     val active = activeTarget
     if (active == null && !isInReshowWindow()) {
       scheduleActivation(target, INITIAL_HOVER_DELAY)
+    } else if (active != null && encloses(target, active)) {
+      scheduleActivation(target, LEAVE_DELAY)
     } else {
       activate(target)
     }
@@ -119,6 +121,14 @@ internal class MinimapHoverStateMachine(
         activate(latest)
       }
     }
+  }
+
+  private fun encloses(outer: MinimapHoverTarget, inner: MinimapHoverTarget): Boolean {
+    val outerRect = outer.rect
+    val innerRect = inner.rect
+    return outerRect.height > innerRect.height &&
+           outerRect.y <= innerRect.y &&
+           outerRect.y + outerRect.height >= innerRect.y + innerRect.height
   }
 
   private fun activate(target: MinimapHoverTarget) {
