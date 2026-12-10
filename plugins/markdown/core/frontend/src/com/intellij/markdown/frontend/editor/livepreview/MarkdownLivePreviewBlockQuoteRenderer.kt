@@ -112,10 +112,10 @@ class MarkdownBlockQuotePainter internal constructor(
     // A table picture hides the marker line, and the rule would go to the line above the picture.
     if (editor.foldingModel.getCollapsedRegionAtOffset(markerOffset)?.getUserData(TABLE_PICTURE_FOLD) == true) return
 
-    val lineTop = editor.visualLineToY(editor.offsetToVisualPosition(markerOffset).line)
+    val lineTop = editor.visualLineToYRange(editor.offsetToVisualPosition(markerOffset).line)[0]
     val start = if (alertType == null) lineTop else getAlertPaddingTop(editor, markerOffset, markerOffset) ?: lineTop
     val end = if (DocumentUtil.isAtLineStart(endOffset, editor.document)) {
-      editor.visualLineToY(editor.offsetToVisualPosition(endOffset).line)
+      editor.visualLineToYRange(editor.offsetToVisualPosition(endOffset).line)[0]
     }
     else {
       val lineBottom = editor.visualLineToYRange(editor.offsetToVisualPosition(endOffset - 1).line)[1]
