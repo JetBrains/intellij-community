@@ -32,6 +32,7 @@ import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.PathUtilRt
 import com.intellij.util.io.Compressor
 import com.intellij.util.io.Decompressor
+import com.intellij.util.ui.IoErrorText
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 import java.nio.file.Files
@@ -81,7 +82,7 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
     }
     catch (ex: IOException) {
       Messages.showErrorDialog(
-        ConfigurationStoreBundle.message("error.reading.settings.file.2", saveFile, ex.message),
+        ConfigurationStoreBundle.message("error.reading.settings.file.2", saveFile, IoErrorText.message(ex)),
         IdeBundle.message("title.error.reading.file")
       )
     }
@@ -132,7 +133,6 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
       val filenameFilter = ImportSettingsFilenameFilter(getRelativeNamesToExtract(getMarkedComponents(dialog.exportableComponents)))
       val tempDir = Files.createTempDirectory(PathManager.getStartupScriptDir(), saveFile.fileName.toString())
       Decompressor.Zip(saveFile)
-        .withZipExtensions()
         .filter(filenameFilter)
         .extract(tempDir)
       Compressor.Zip(tempFile).use { zip ->
