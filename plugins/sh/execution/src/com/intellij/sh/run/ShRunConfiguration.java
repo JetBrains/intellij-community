@@ -28,10 +28,10 @@ import com.intellij.platform.eel.path.EelPathException;
 import com.intellij.platform.eel.provider.EelNioBridgeServiceKt;
 import com.intellij.platform.eel.provider.LocalEelDescriptor;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.refactoring.listeners.RefactoringElementAdapter;
 import com.intellij.refactoring.listeners.RefactoringElementListener;
-import com.intellij.sh.psi.ShFile;
 import com.intellij.util.PathUtil;
 import org.jdom.Element;
 import org.jetbrains.annotations.NonNls;
@@ -276,17 +276,26 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     myEnvData = EnvironmentVariablesData.readExternal(element);
   }
 
+  /**
+   * Follows a rename or a move of the script file. The script file can be any file, such as a Python file with a shebang.
+   * A working directory that is the directory of the script file follows the move too. Another working directory stays.
+   */
   @Override
   public @Nullable RefactoringElementListener getRefactoringElementListener(PsiElement element) {
     if (!myExecuteScriptFile) return null;
-    if (StringUtil.isEmpty(myScriptPath) || !(element instanceof ShFile) || !myScriptPath.equals(getPathByElement(element))) return null;
+    if (StringUtil.isEmpty(myScriptPath) || !(element instanceof PsiFile) || !myScriptPath.equals(getPathByElement(element))) return null;
 
     return new RefactoringElementAdapter() {
       @Override
       protected void elementRenamedOrMoved(@NotNull PsiElement newElement) {
-        if (newElement instanceof ShFile) {
-          setScriptPath(((ShFile)newElement).getVirtualFile().getPath());
+        VirtualFile newFile = newElement instanceof PsiFile ? PsiUtilCore.getVirtualFile(newElement) : null;
+        if (newFile == null) return;
+        VirtualFile newDirectory = newFile.getParent();
+        String oldDirectory = PathUtil.getParentPath(FileUtil.toSystemIndependentName(myScriptPath));
+        if (newDirectory != null && FileUtil.pathsEqual(myScriptWorkingDirectory, oldDirectory)) {
+          setScriptWorkingDirectory(newDirectory.getPath());
         }
+        setScriptPath(newFile.getPath());
       }
 
       @Override
