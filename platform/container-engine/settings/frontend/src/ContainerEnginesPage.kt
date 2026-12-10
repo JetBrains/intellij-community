@@ -25,6 +25,7 @@ import com.intellij.ui.CollectionListModel
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
@@ -261,7 +262,11 @@ internal class ContainerEnginesPage(
     shown.render()
   }
 
-  /** Shows the details of [problem] in a popup under [owner]. The text area is read-only, selectable, monospaced, and wraps long lines. */
+  /**
+   * Shows the details of [problem] in a popup under [owner], see [detailsPopupLocation].
+   * The right edge of the popup is on the right edge of [owner].
+   * The text area is read-only, selectable, monospaced, and wraps long lines.
+   */
   private fun showProblem(problem: EngineProblemDto, owner: JComponent) {
     val area = JBTextArea(problemDetails(problem).joinToString("\n")).apply {
       isEditable = false
@@ -274,12 +279,12 @@ internal class ContainerEnginesPage(
     val scroll = ScrollPaneFactory.createScrollPane(area).apply {
       preferredSize = Dimension(JBUI.scale(DETAILS_POPUP_WIDTH), JBUI.scale(DETAILS_POPUP_HEIGHT))
     }
-    JBPopupFactory.getInstance().createComponentPopupBuilder(scroll, area)
+    val popup = JBPopupFactory.getInstance().createComponentPopupBuilder(scroll, area)
       .setRequestFocus(true)
       .setResizable(true)
       .setMovable(true)
       .createPopup()
-      .showUnderneathOf(owner)
+    popup.show(RelativePoint(owner, detailsPopupLocation(owner.size, popup.content.preferredSize)))
   }
 
   /** The engine panel of one engine: the check box and the CLI path field, the contexts, and the status line. */
