@@ -71,6 +71,18 @@
   {kind: "moduleId", id: "intellij.clion.radler.performance", moduleKind: "backend", apiUsagePolicy: "backendWithNonUiApiPermit"},
   {kind: "moduleId", id: "intellij.clion.radler.testing", moduleKind: "backend", apiUsagePolicy: "backendWithNonUiApiPermit"},
   {kind: "moduleId", id: "intellij.xml.psi.impl.regexp", moduleKind: "backend", apiUsagePolicy: "backendWithNonUiApiPermit"},
+  // The backend modules of Code Findings that also load in JetBrains Light. `intellij.platform.backend.baseline` gates them, and it has no predefined kind
+  {kind: "moduleId", id: "intellij.code.findings.cli.backend", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.collaborationTools.backend", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.core", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.github.backend", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.inspections.backend", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.mcp", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.rpc", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.setup.backend", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.space.backend", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.ui.backend", moduleKind: "backend"},
+  {kind: "moduleId", id: "intellij.code.findings.vcs.backend", moduleKind: "backend"},
 
   {kind: "moduleId", id: "intellij.rd.client.baseline", moduleKind: "shared"},
   {kind: "moduleId", id: "intellij.rd.client", moduleKind: "shared"},
