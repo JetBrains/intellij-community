@@ -5068,8 +5068,9 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     private boolean isPointAfterSelectionEnd(@NotNull Point p) {
       VisualPosition selectionEndPosition = myCaretModel.getCurrentCaret().getSelectionEndPosition();
       Point selectionEnd = visualPositionToXY(selectionEndPosition);
-      return p.y >= selectionEnd.y + getLineHeight() ||
-             p.y >= selectionEnd.y && p.x > selectionEnd.x && xyToVisualPosition(p).column > selectionEndPosition.column;
+      int[] endLineRange = visualLineToYRange(selectionEndPosition.line);
+      return p.y >= endLineRange[1] ||
+             p.y >= endLineRange[0] && p.x > selectionEnd.x && xyToVisualPosition(p).column > selectionEndPosition.column;
     }
 
     private Caret getSelectionCaret(@NotNull LogicalPosition logicalPosition) {

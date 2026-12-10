@@ -2356,7 +2356,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   private @NotNull Rectangle rectangleByFoldOffset(int foldStart, int anchorWidth, int anchorX) {
     if (myNewUI) {
       //in the new ui folding anchor click area has full line height, see IDEA-296393
-      return new Rectangle(anchorX, myEditor.visualLineToY(foldStart), anchorWidth, myEditor.getLineHeight());
+      int[] lineRange = myEditor.visualLineToYRange(foldStart);
+      return new Rectangle(anchorX, lineRange[0], anchorWidth, lineRange[1] - lineRange[0]);
     }
     return new Rectangle(anchorX, (int)getFoldAnchorY(foldStart, anchorWidth), anchorWidth, anchorWidth);
   }

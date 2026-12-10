@@ -126,10 +126,8 @@ class VisualStickyLines(
       return 0
     }
     for (line: VisualStickyLine in visualLines) {
-      val startY1: Int = editor.visualLineToY(line.primaryLine())
-      val startY2: Int = startY1 + lineHeight
-      val endY1:   Int = editor.visualLineToY(line.scopeLine())
-      val endY2:   Int = endY1 + lineHeight
+      val [startY1, startY2] = editor.visualLineToYRange(line.primaryLine())
+      val [endY1, endY2] = editor.visualLineToYRange(line.scopeLine())
       val stickyY: Int = editorY + totalPanelHeight + lineHeight
       if (startY2 < stickyY && stickyY <= endY2) {
         val yOverlap: Int = if (stickyY <= endY1) 0 else stickyY - endY1

@@ -187,7 +187,7 @@ final class EditorFragmentRenderer {
       width -= JBUIScale.scale(EDITOR_FRAGMENT_POPUP_BORDER) * 2 + myContentInsets;
       return new Dimension(width - BalloonImpl.POINTER_LENGTH.get(),
                            Math.min(2 * PREVIEW_LINES * myEditor.getLineHeight(),
-                                    myEditor.visualLineToY(myEndVisualLine) - myEditor.visualLineToY(myStartVisualLine)));
+                                    myEditor.visualLineToYRange(myEndVisualLine)[0] - myEditor.visualLineToYRange(myStartVisualLine)[0]));
     }
 
     @DirtyUI
@@ -202,12 +202,12 @@ final class EditorFragmentRenderer {
 
       int gutterWidth = gutter.getWidth();
       int lineHeight = myEditor.getLineHeight();
-      if (myCacheLevel2 != null && (myEditor.visualLineToY(myStartVisualLine) < myCacheFromY ||
+      if (myCacheLevel2 != null && (myEditor.visualLineToYRange(myStartVisualLine)[0] < myCacheFromY ||
                                     myEditor.visualLineToY(myEndVisualLine) + lineHeight > myCacheToY)) {
         myCacheLevel2 = null;
       }
       if (myCacheLevel2 == null) {
-        myCacheFromY = Math.max(0, myEditor.visualLineToY(myVisualLine) - CACHE_PREVIEW_LINES * lineHeight);
+        myCacheFromY = Math.max(0, myEditor.visualLineToYRange(myVisualLine)[0] - CACHE_PREVIEW_LINES * lineHeight);
         myCacheToY = Math.min(myEditor.visualLineToY(myEditor.getVisibleLineCount()),
                               myCacheFromY + (2 * CACHE_PREVIEW_LINES + 1) * lineHeight);
         myCacheLevel2 = ImageUtil.createImage(g, size.width, myCacheToY - myCacheFromY, BufferedImage.TYPE_INT_RGB);
@@ -249,8 +249,8 @@ final class EditorFragmentRenderer {
           GraphicsUtil.setupAAPainting(g2d);
           g2d.setColor(myEditor.getBackgroundColor());
           g2d.fillRect(0, 0, getWidth(), getHeight());
-          int topDisplayedY = Math.max(myEditor.visualLineToY(myStartVisualLine),
-                                       myEditor.visualLineToY(myVisualLine) - PREVIEW_LINES * lineHeight);
+          int topDisplayedY = Math.max(myEditor.visualLineToYRange(myStartVisualLine)[0],
+                                       myEditor.visualLineToYRange(myVisualLine)[0] - PREVIEW_LINES * lineHeight);
           AffineTransform translateInstance = AffineTransform.getTranslateInstance(gutterWidth, myCacheFromY - topDisplayedY);
           translateInstance.preConcatenate(transform);
           g2d.setTransform(translateInstance);

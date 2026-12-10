@@ -820,8 +820,9 @@ public final class EditorActionUtil {
     int lineHeight = editor.getLineHeight();
     Rectangle visibleArea = getVisibleArea(editor);
     int allowedBottom = ((EditorEx)editor).getContentSize().height - visibleArea.height;
-    editor.getScrollingModel().scrollVertically(
-      Math.min(allowedBottom, adjustYToVisualLineBase(editor, visibleArea.y + visibleArea.height / lineHeight * lineHeight)));
+    int targetY = visibleArea.y + visibleArea.height / lineHeight * lineHeight;
+    int lineTopY = adjustYToVisualLineBase(editor, targetY);
+    editor.getScrollingModel().scrollVertically(Math.min(allowedBottom, lineTopY > visibleArea.y ? lineTopY : targetY));
     int lineShift = calcVisualLineIncrement(editor, editor.getCaretModel().getVisualPosition().line, visibleArea.height);
     editor.getCaretModel().moveCaretRelatively(0, lineShift, isWithSelection, editor.isColumnMode(), true);
   }
@@ -870,19 +871,20 @@ public final class EditorActionUtil {
 
 
   private static int adjustYToVisualLineBase(@NotNull Editor editor, int y) {
-    int visualLineBaseY = editor.visualLineToY(editor.yToVisualLine(y));
-    return y > visualLineBaseY && y < visualLineBaseY + editor.getLineHeight() ? visualLineBaseY : y;
+    int[] lineBox = editor.visualLineToYRange(editor.yToVisualLine(y));
+    return y > lineBox[0] && y < lineBox[1] ? lineBox[0] : y;
   }
 
   private static int calcVisualLineIncrement(@NotNull Editor editor, int visualLine, int yIncrement) {
-    int startY = editor.visualLineToY(visualLine) + (yIncrement > 0 ? editor.getLineHeight() - 1 : 0);
+    int[] lineBox = editor.visualLineToYRange(visualLine);
+    int startY = yIncrement > 0 ? lineBox[1] - 1 : lineBox[0];
     int targetY = startY + yIncrement;
     int targetVisualLine = editor.yToVisualLine(targetY);
-    int targetVisualLineBase = editor.visualLineToY(targetVisualLine);
-    if (targetY < targetVisualLineBase) {
+    int[] targetLineBox = editor.visualLineToYRange(targetVisualLine);
+    if (targetY < targetLineBox[0]) {
       if (yIncrement < 0) targetVisualLine--;
     }
-    else if (targetY >= targetVisualLineBase + editor.getLineHeight()) {
+    else if (targetY >= targetLineBox[1]) {
       if (yIncrement > 0) targetVisualLine++;
     }
     return targetVisualLine - visualLine;

@@ -51,11 +51,10 @@ final class EditorFragmentHint extends LightweightHint {
       return null;
     }
     JLayeredPane layeredPane = rootPane.getLayeredPane();
-    int lineHeight = editor.getLineHeight();
-    int overhang = editor.getScrollingModel().getVisibleArea().y -
-                   editor.logicalPositionToXY(editor.offsetToLogicalPosition(range.getEndOffset())).y;
-    int yRelative = (0 < overhang && overhang < lineHeight)
-                    ? lineHeight - overhang + JBUIScale.scale(LINE_BORDER_THICKNESS + EMPTY_BORDER_THICKNESS)
+    int visibleTop = editor.getScrollingModel().getVisibleArea().y;
+    int[] endLineRange = editor.visualLineToYRange(editor.offsetToVisualLine(range.getEndOffset(), false));
+    int yRelative = (endLineRange[0] < visibleTop && visibleTop < endLineRange[1])
+                    ? endLineRange[1] - visibleTop + JBUIScale.scale(LINE_BORDER_THICKNESS + EMPTY_BORDER_THICKNESS)
                     : 0;
     JViewport viewport = editorEx.getScrollPane().getViewport();
     Point point = SwingUtilities.convertPoint(viewport, -2, yRelative, layeredPane);
