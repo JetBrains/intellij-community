@@ -46,6 +46,7 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.updateSettings.impl.PluginUpdateCandidateDecision.AcceptUpdateToHigherVersion
 import com.intellij.openapi.updateSettings.impl.PluginUpdateCandidateDecision.KeepExistingPlugin
 import com.intellij.openapi.updateSettings.impl.productMigration.MigrationOfferResult
+import com.intellij.openapi.updateSettings.impl.productMigration.MigrationUsageCollector
 import com.intellij.openapi.updateSettings.impl.productMigration.decidePlatformUpdate
 import com.intellij.openapi.updateSettings.impl.productMigration.isMigrationInstallRunning
 import com.intellij.openapi.updateSettings.impl.productMigration.loadMigrationOffer
@@ -779,6 +780,9 @@ private suspend fun doUpdateAndShowResult(
 
   val announcedUpdate = decision.announced
   val migrationOffer = decision.migration?.takeIf { showResults }?.let { loadMigrationOffer(it, indicator) }
+  if (migrationOffer is MigrationOfferResult.Failed) {
+    MigrationUsageCollector.offerLoadFailed(project, migrationOffer.error)
+  }
   val apiVersion = announcedUpdate?.newBuild?.apiVersion
   val updatesModel = PluginUpdateHandler.getInstance().loadAndStorePluginUpdates(apiVersion?.asString(), indicator = indicator)
   publishPluginUpdates(apiVersion?.asString(), updatesModel)
@@ -829,6 +833,9 @@ private suspend fun doUpdateAndShowResult(
     }
   }
 
+  if (decision.migrationAnnounced != null) {
+    MigrationUsageCollector.offerAnnounced(project)
+  }
   if (!showResults) {
     val platformUpdate = announcedUpdate ?: decision.migrationAnnounced
     if (platformUpdate != null) {

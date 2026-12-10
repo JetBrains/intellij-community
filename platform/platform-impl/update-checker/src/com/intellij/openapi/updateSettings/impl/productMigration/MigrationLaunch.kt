@@ -50,6 +50,7 @@ internal fun restartToMigration() {
     LOG.info("no installed migration distribution to start: ${state?.status}")
     return
   }
+  MigrationUsageCollector.restartRequested()
   if (!state.app.isDirectory() || isMigrationLauncherMissing(readInstalledProductInfo(state.app))) {
     LOG.info("the Unified IDE does not exist or has no launcher: ${state.app}")
     store.clear()
@@ -69,7 +70,7 @@ internal fun restartToMigration() {
       override fun appWillBeClosed(isRestart: Boolean) {
         connection.disconnect()
         if (!isRestart) {
-          startMigrationApp(state)
+          MigrationUsageCollector.launchFinished(startMigrationApp(state))
         }
       }
     })
@@ -85,8 +86,11 @@ internal fun restartToMigration() {
   }
 }
 
-/** Runs after the settings and the documents are saved, and after the last check that can cancel the exit. */
-private fun startMigrationApp(state: MigrationState) {
+/**
+ * Runs after the settings and the documents are saved, and after the last check that can cancel the exit.
+ * Returns `true` when the process of `open` or of the launcher starts.
+ */
+private fun startMigrationApp(state: MigrationState): Boolean {
   try {
     val recentProjects = RecentProjectsManager.getInstance()
     val projects = ProjectManager.getInstance().openProjects.mapNotNull { recentProjects.getProjectPath(it) }.distinct()
@@ -99,18 +103,32 @@ private fun startMigrationApp(state: MigrationState) {
 
     val sourceProduct = ApplicationInfo.getInstance().build.productCode
     val arguments = migrationLaunchArguments(MigrationLaunchReason.MIGRATE, sourceProduct, projects.map { it.toString() })
-    when (OS.CURRENT) {
-      OS.macOS -> startMigrationProcess(macOpenCommand(state.app, arguments))?.let { waitForMigrationOpen(it, OPEN_TIMEOUT_SECONDS) }
+    return when (OS.CURRENT) {
+      OS.macOS -> {
+        val open = startMigrationProcess(macOpenCommand(state.app, arguments))
+        open?.let { waitForMigrationOpen(it, OPEN_TIMEOUT_SECONDS) }
+        open != null
+      }
       OS.Windows, OS.Linux -> {
         // no wait: a launcher that cannot start the IDE shows its own message and does not exit
         val launcher = readInstalledProductInfo(state.app)?.launcher
-        if (launcher == null) LOG.warn("no launcher in ${state.app}") else startMigrationLauncher(migrationLauncherCommand(launcher, arguments))
+        if (launcher == null) {
+          LOG.warn("no launcher in ${state.app}")
+          false
+        }
+        else {
+          startMigrationLauncher(migrationLauncherCommand(launcher, arguments)) != null
+        }
       }
-      OS.FreeBSD, OS.OHOS, OS.Other -> LOG.warn("no start of the Unified IDE for ${OS.CURRENT}")
+      OS.FreeBSD, OS.OHOS, OS.Other -> {
+        LOG.warn("no start of the Unified IDE for ${OS.CURRENT}")
+        false
+      }
     }
   }
   catch (e: Exception) {
     rethrowControlFlowException(e)
     LOG.warn("cannot start ${state.app}", e)
+    return false
   }
 }

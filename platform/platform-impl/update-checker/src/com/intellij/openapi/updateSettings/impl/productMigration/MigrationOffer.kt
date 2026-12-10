@@ -16,6 +16,7 @@ import com.intellij.openapi.application.productMigration.MigrationState
 import com.intellij.openapi.application.productMigration.MigrationStatus
 import com.intellij.openapi.application.productMigration.migrationRedirectContentFile
 import com.intellij.openapi.application.productMigration.writeMigrationRedirectContent
+import com.intellij.openapi.diagnostic.isControlFlowException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
@@ -204,7 +205,15 @@ internal fun startMigrationUpdate(project: Project?, content: MigrationOfferCont
   @Suppress("UsagesOfObsoleteApi")
   object : Task.Backgroundable(project, IdeBundle.message("updates.migration.progress.title"), true) {
     override fun run(indicator: ProgressIndicator) {
-      val app = installMigrationDistribution(distribution, indicator)
+      val activity = MigrationInstallActivity(project)
+      val app = try {
+        installMigrationDistribution(distribution, indicator)
+      }
+      catch (e: Throwable) {
+        if (e.isControlFlowException) activity.cancelled() else activity.failed(e)
+        throw e
+      }
+      activity.succeeded()
       LOG.info("the migration distribution is installed: ${app}")
       try {
         migrationStateStore().set(MigrationState(MigrationStatus.INSTALLED, app, distribution.product))
@@ -327,7 +336,9 @@ internal fun showMigrationOffer(project: Project?, content: MigrationOfferConten
   }
   isMigrationOfferShown = true
   try {
-    MigrationOfferDialog(project, content).show()
+    val dialog = MigrationOfferDialog(project, content)
+    MigrationUsageCollector.offerShown(project)
+    dialog.show()
   }
   catch (e: Exception) {
     rethrowControlFlowException(e)

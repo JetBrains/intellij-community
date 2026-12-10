@@ -126,6 +126,7 @@ internal class MigrationOfferDialog(
 ) : DialogWrapper(project) {
   private val offer = content.offer
   private val primaryButton = plainTextButton(offer.primaryButton) {
+    MigrationUsageCollector.offerAccepted(project)
     close(OK_EXIT_CODE)
     startMigrationUpdate(project, content)
   }
@@ -184,7 +185,12 @@ internal class MigrationOfferDialog(
         }
       }
       offer.learnMore?.let { link ->
-        row { cell(plainTextLink(link.text) { BrowserUtil.browse(link.url, project) }) }
+        row {
+          cell(plainTextLink(link.text) {
+            MigrationUsageCollector.offerLinkClicked(project)
+            BrowserUtil.browse(link.url, project)
+          })
+        }
           .customize(UnscaledGapsY(top = LINK_TOP_GAP, bottom = LINK_BOTTOM_GAP))
       }
     }
@@ -234,6 +240,7 @@ internal class MigrationOfferDialog(
 
   /** "Remind Me Later", Esc and the close button. */
   override fun doCancelAction() {
+    MigrationUsageCollector.offerPostponed(project)
     IdeUpdateWidgetState.getInstance().remindMeLater()
     super.doCancelAction()
   }
