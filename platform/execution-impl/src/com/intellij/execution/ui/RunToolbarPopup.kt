@@ -82,6 +82,7 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.findPsiFile
 import com.intellij.openapi.wm.ToolWindowId
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.GroupedElementsRenderer
@@ -904,18 +905,20 @@ fun createStopPopup(context: DataContext, project: Project): JBPopup = createSto
 /**
  * The stop popup of the new UI run toolbar: a row for each stoppable descriptor of [projects], in the order of the projects,
  * and the row "Stop All" that stops the stoppable descriptors that [projects] have at the click.
- * A popup for several projects shows the name of the project on each row.
+ * A popup for several projects shows the name of the project on each row. A hidden guest is no project for the user, see
+ * [IdeFrameGuests.isHiddenGuest]: it does not count as one of several projects, and its rows show no project name.
  */
 internal fun createStopPopup(context: DataContext, projects: List<Project>): JBPopup {
   val group = DefaultActionGroup()
   var count = 0
+  val namedProjects = projects.filterNot(IdeFrameGuests::isHiddenGuest)
   for (project in projects) {
     for ((descr, settings) in getStoppableDescriptors(project)) {
       val name = settings?.shortenName() ?: descr.displayName
       group.add(DumbAwareAction.create(ExecutionBundle.message("stop.item.new.ui.popup", name)) {
         ExecutionManagerImpl.stopProcess(descr)
       }.also {
-        if (projects.size > 1) {
+        if (namedProjects.size > 1 && project in namedProjects) {
           it.templatePresentation.putClientProperty(ActionUtil.SECONDARY_TEXT, project.name)
         }
       })

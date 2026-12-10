@@ -32,7 +32,7 @@ import org.jetbrains.annotations.ApiStatus
  * A frame with one run project has the selected configuration of that project, so nothing changes for it.
  *
  * Stop does not use the current run configuration. In a global place, such as the Run widget, the main menu or a shortcut,
- * it covers the processes of all run projects of the frame.
+ * it covers the processes of all run projects of the frame and of its hidden guests, see [stopProjectsOf].
  */
 @ApiStatus.Internal
 object FrameRunConfigurations {
@@ -47,6 +47,23 @@ object FrameRunConfigurations {
     return IdeFrameGuests.orderedProjectsOf(frameOwner).filter {
       if (it === frameOwner) !suppressesOwner else !it.isDisposed && it.isInitialized
     }
+  }
+
+  /**
+   * The projects whose processes Stop covers in a global place of the frame that shows [project]: the run projects of the
+   * frame, then its hidden guests, see [IdeFrameGuests.isHiddenGuest]. A frame without a run project gives [project] in
+   * their place.
+   *
+   * A hidden guest is no run project, so the Run widget lists no configuration of it. "Current File" still starts a
+   * process in it while the frame shows its editors, see [currentFileProjectOf], and Stop must reach that process.
+   */
+  @JvmStatic
+  fun stopProjectsOf(project: Project): List<Project> {
+    val frameOwner = IdeFrameGuests.frameOwnerOf(project)
+    val hiddenGuests = IdeFrameGuests.frameGuestsOf(frameOwner, includeHidden = true).filter {
+      !it.isDisposed && it.isInitialized && IdeFrameGuests.isHiddenGuest(it)
+    }
+    return (runProjectsOf(project).ifEmpty { listOf(project) } + hiddenGuests).distinct()
   }
 
   /**

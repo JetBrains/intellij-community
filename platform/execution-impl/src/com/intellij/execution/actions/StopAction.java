@@ -32,6 +32,7 @@ import com.intellij.openapi.ui.popup.LightweightWindowEvent;
 import com.intellij.openapi.ui.popup.ListItemDescriptorAdapter;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.reference.SoftReference;
 import com.intellij.ui.popup.list.GroupedItemsListRenderer;
 import com.intellij.util.IconUtil;
@@ -257,13 +258,15 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
     List<HandlerItem> items = new ArrayList<>(descriptors.size());
     HandlerItem selected = null;
     // rows of several projects can have the same name, so each row then names its project
-    boolean severalProjects = ContainerUtil.map2Set(descriptors, StoppableDescriptor::project).size() > 1;
+    // a hidden guest is no project for the user, so it does not count, and its rows name no project
+    boolean severalProjects = ContainerUtil.count(ContainerUtil.map2Set(descriptors, StoppableDescriptor::project),
+                                                  project -> !IdeFrameGuests.isHiddenGuest(project)) > 1;
     for (StoppableDescriptor stoppable : descriptors) {
       final RunContentDescriptor descriptor = stoppable.descriptor();
       final ProcessHandler handler = descriptor.getProcessHandler();
       if (handler != null) {
         String name = getDisplayName(stoppable.project(), descriptor);
-        @Nls String displayName = severalProjects
+        @Nls String displayName = severalProjects && !IdeFrameGuests.isHiddenGuest(stoppable.project())
                              ? ExecutionBundle.message("stop.item.of.project", name, stoppable.project().getName())
                              : name;
         HandlerItem item = new HandlerItem(displayName, descriptor.getIcon(), false) {
@@ -305,8 +308,8 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
 
   /**
    * The projects whose processes the action stops in a global place, for example the main menu or a shortcut.
-   * They are the run projects of the frame, see {@link FrameRunConfigurations#runProjectsOf}.
-   * A frame without a run project gives the project of the event.
+   * They are the run projects of the frame and its hidden guests, see {@link FrameRunConfigurations#stopProjectsOf}.
+   * A frame without a run project gives the project of the event in the place of the run projects.
    * A context with a run content descriptor gives only the project of the event, because the user works in a run tool window of that project.
    * An event without a project gives an empty list.
    */
@@ -319,8 +322,7 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
     if (project.isDisposed() || e.getData(ExecutionDataKeys.RUN_CONTENT_DESCRIPTOR) != null) {
       return List.of(project);
     }
-    var runProjects = FrameRunConfigurations.runProjectsOf(project);
-    return runProjects.isEmpty() ? List.of(project) : runProjects;
+    return FrameRunConfigurations.stopProjectsOf(project);
   }
 
   /** The descriptors of {@code projects} that the action can stop, in the order of the projects. */
