@@ -2,7 +2,7 @@ package com.intellij.util.io
 
 import io.netty.buffer.Unpooled
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 internal class ChannelBufferToStringTest {
   @Test

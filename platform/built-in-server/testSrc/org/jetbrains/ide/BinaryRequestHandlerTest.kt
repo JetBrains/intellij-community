@@ -1,7 +1,7 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.ide
 
-import com.intellij.testFramework.ApplicationRule
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.Semaphore
 import com.intellij.util.io.handler
 import com.intellij.util.net.loopbackSocketAddress
@@ -9,25 +9,20 @@ import io.netty.buffer.ByteBuf
 import io.netty.buffer.Unpooled
 import io.netty.channel.ChannelHandler
 import io.netty.channel.ChannelHandlerContext
-import junit.framework.TestCase
 import org.jetbrains.concurrency.AsyncPromise
 import org.jetbrains.concurrency.Promise
 import org.jetbrains.io.ChannelExceptionHandler
 import org.jetbrains.io.Decoder
 import org.jetbrains.io.MessageDecoder
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.Test
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 // we don't handle String in efficient way - because we want to test readContent/readChars also
+@TestApplication
 internal class BinaryRequestHandlerTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
   @Test
   fun test() {
     val text = "Hello!"
@@ -60,19 +55,19 @@ internal class BinaryRequestHandlerTest {
     channel.writeAndFlush(message).await(5, TimeUnit.SECONDS)
 
     try {
-      result.onError { error -> TestCase.fail(error.message) }
+      result.onError { error -> fail<Unit>(error.message) }
 
       if (result.state == Promise.State.PENDING) {
         val semaphore = Semaphore()
         semaphore.down()
         result.onProcessed { semaphore.up() }
         if (!semaphore.waitForUnsafe(5000)) {
-          TestCase.fail("Time limit exceeded")
+          fail<Unit>("Time limit exceeded")
           return
         }
       }
 
-      TestCase.assertEquals("got-$text", result.get())
+      assertEquals("got-$text", result.get())
     }
     finally {
       channel.close()

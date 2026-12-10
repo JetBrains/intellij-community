@@ -2,19 +2,18 @@
 package org.jetbrains.ide
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
 import kotlin.io.path.writeText
 
 class OpenProjectByGitUrlJbProtocolCommandTest {
 
-  @JvmField
-  @Rule
-  val temp: TemporaryFolder = TemporaryFolder()
+  @TempDir
+  lateinit var temp: Path
 
   // --- parseRemoteUrlsFromConfig ---
 
@@ -200,7 +199,7 @@ class OpenProjectByGitUrlJbProtocolCommandTest {
 
   @Test
   fun `layout - dot-git directory - config is read directly`() {
-    val project = temp.newFolder("repo").toPath()
+    val project = temp.resolve("repo").createDirectories()
     val gitDir = (project / ".git").also { it.createDirectories() }
     (gitDir / "config").writeText("""
       [remote "origin"]
@@ -213,7 +212,7 @@ class OpenProjectByGitUrlJbProtocolCommandTest {
 
   @Test
   fun `layout - submodule - dot-git is a file pointing at a sibling gitdir`() {
-    val parent = temp.newFolder("parent").toPath()
+    val parent = temp.resolve("parent").createDirectories()
     val submoduleDir = parent / "submodule"
     submoduleDir.createDirectories()
     val gitDir = (parent / ".git" / "modules" / "submodule").also { it.createDirectories() }
@@ -229,8 +228,8 @@ class OpenProjectByGitUrlJbProtocolCommandTest {
 
   @Test
   fun `layout - submodule with absolute gitdir pointer`() {
-    val project = temp.newFolder("repo").toPath()
-    val gitDir = (temp.newFolder("separateGitDir").toPath()).also { it.createDirectories() }
+    val project = temp.resolve("repo").createDirectories()
+    val gitDir = temp.resolve("separateGitDir").createDirectories()
     (gitDir / "config").writeText("""
       [remote "origin"]
         url = https://github.com/Foo/Bar.git
@@ -243,7 +242,7 @@ class OpenProjectByGitUrlJbProtocolCommandTest {
 
   @Test
   fun `layout - worktree - commondir redirects config lookup to the main repository`() {
-    val main = temp.newFolder("main").toPath()
+    val main = temp.resolve("main").createDirectories()
     val mainGitDir = (main / ".git").also { it.createDirectories() }
     (mainGitDir / "config").writeText("""
       [remote "origin"]
@@ -257,7 +256,7 @@ class OpenProjectByGitUrlJbProtocolCommandTest {
     (worktreeGitDir / "commondir").writeText("../..\n")
     (worktreeGitDir / "config").writeText("[core]\n  bare = false\n")
 
-    val worktree = temp.newFolder("wt1").toPath()
+    val worktree = temp.resolve("wt1").createDirectories()
     (worktree / ".git").writeText("gitdir: ${worktreeGitDir.toAbsolutePath()}\n")
 
     assertThat(readGitRemoteUrls(worktree)).containsExactly(
@@ -268,13 +267,13 @@ class OpenProjectByGitUrlJbProtocolCommandTest {
 
   @Test
   fun `layout - dot-git missing entirely returns empty list`() {
-    val project = temp.newFolder("notARepo").toPath()
+    val project = temp.resolve("notARepo").createDirectories()
     assertThat(readGitRemoteUrls(project)).isEmpty()
   }
 
   @Test
   fun `layout - walks up from subdirectory to find dot-git in ancestor`() {
-    val project = temp.newFolder("repo").toPath()
+    val project = temp.resolve("repo").createDirectories()
     val gitDir = (project / ".git").also { it.createDirectories() }
     (gitDir / "config").writeText("""
       [remote "origin"]
@@ -288,14 +287,14 @@ class OpenProjectByGitUrlJbProtocolCommandTest {
 
   @Test
   fun `layout - dot-git file with broken gitdir pointer returns empty list`() {
-    val project = temp.newFolder("repo").toPath()
+    val project = temp.resolve("repo").createDirectories()
     (project / ".git").writeText("gitdir: ./does/not/exist\n")
 
     assertThat(readGitRemoteUrls(project)).isEmpty()
   }
 
   private fun writeConfig(content: String): Path {
-    val file = temp.newFile("config").toPath()
+    val file = temp.resolve("config").createFile()
     Files.writeString(file, content)
     return file
   }

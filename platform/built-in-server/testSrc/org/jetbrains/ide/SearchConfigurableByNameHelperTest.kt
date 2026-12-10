@@ -4,7 +4,7 @@ package org.jetbrains.ide
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurableGroup
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class SearchConfigurableByNameHelperTest {
   @Test

@@ -5,8 +5,8 @@ import io.netty.buffer.ByteBuf
 import io.netty.buffer.UnpooledByteBufAllocator
 import io.netty.channel.ChannelInboundHandlerAdapter
 import io.netty.channel.embedded.EmbeddedChannel
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 
 internal class FastCgiRequestTest {
   @Test
@@ -15,8 +15,7 @@ internal class FastCgiRequestTest {
 
     request.writeFileHeaders("/var/www", "/var/www/index.php", "/index.php")
 
-    assertEquals(mapOf("DOCUMENT_ROOT" to "/var/www", "SCRIPT_FILENAME" to "/var/www/index.php", "SCRIPT_NAME" to "/index.php"),
-                 params(request))
+    assertThat(params(request)).isEqualTo(mapOf("DOCUMENT_ROOT" to "/var/www", "SCRIPT_FILENAME" to "/var/www/index.php", "SCRIPT_NAME" to "/index.php"))
   }
 
   private fun params(request: FastCgiRequest): Map<String, String> {

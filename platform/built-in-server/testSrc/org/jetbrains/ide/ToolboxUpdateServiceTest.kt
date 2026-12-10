@@ -12,16 +12,16 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ui.UIUtil
 import io.netty.handler.codec.http.HttpResponseStatus
 import org.assertj.core.api.Assertions
-import org.junit.Assert
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.event.KeyEvent
 import java.io.InputStream
 import java.net.URI
@@ -40,6 +40,7 @@ private abstract class ToolboxServiceHandlerX : ToolboxServiceHandler<JsonElemen
   override fun parseRequest(request: JsonElement): JsonElement = request
 }
 
+@TestApplication
 internal class ToolboxUpdateServiceTest {
   private val notifyUpdatePayload = "{'build': '123', 'version': '2021.1 RC'}"
   private val notifyUpdateAction = "update-notification"
@@ -47,11 +48,7 @@ internal class ToolboxUpdateServiceTest {
   private val notifyRestartPayload = "{'build': '123', 'version': '2021.1 RC'}"
   private val notifyRestartAction = "restart-notification"
 
-  @Rule
-  @JvmField
-  val appRule = ApplicationRule()
-
-  @Before
+  @BeforeEach
   fun runServer() {
     BuiltInServerManager.getInstance().waitForStart()
   }
@@ -73,7 +70,7 @@ internal class ToolboxUpdateServiceTest {
 
   @Test
   fun testRestartAction() = doActionTest(notifyRestartAction, notifyRestartPayload) {
-    Assert.assertEquals("$actions", 1, actions.size)
+    assertEquals(1, actions.size, "$actions")
     val theAction = actions.single()
 
     runAction(theAction)
@@ -82,21 +79,21 @@ internal class ToolboxUpdateServiceTest {
     println("payload: $payload")
 
     val json = JsonParser.parseString(payload)
-    Assert.assertTrue(json.isJsonObject)
-    Assert.assertEquals("accepted", json.asJsonObject["status"]?.asString)
-    Assert.assertEquals(ProcessHandle.current().pid(), json.asJsonObject["pid"]?.asLong)
+    assertTrue(json.isJsonObject)
+    assertEquals("accepted", json.asJsonObject["status"]?.asString)
+    assertEquals(ProcessHandle.current().pid(), json.asJsonObject["pid"]?.asLong)
 
     doEventsWhile(iterations = 10) { actions.isNotEmpty() }
-    Assert.assertEquals("$actions", 0, actions.size)
+    assertEquals(0, actions.size, "$actions")
 
     val cond = { System.getProperty("toolbox-service-test-restart") == "1" }
     doEventsWhile(iterations = 10) { !cond() }
-    Assert.assertTrue("Application must be disposed", cond())
+    assertTrue(cond(), "Application must be disposed")
   }
 
   @Test
   fun testUpdateAction() = doActionTest(notifyUpdateAction, notifyRestartPayload) {
-    Assert.assertEquals("$actions", 1, actions.size)
+    assertEquals(1, actions.size, "$actions")
     val theAction = actions.single()
 
     runAction(theAction)
@@ -104,11 +101,11 @@ internal class ToolboxUpdateServiceTest {
     println("payload: $payload")
 
     val json = JsonParser.parseString(payload)
-    Assert.assertTrue(json.isJsonObject)
-    Assert.assertEquals("accepted", json.asJsonObject["status"]?.asString)
+    assertTrue(json.isJsonObject)
+    assertEquals("accepted", json.asJsonObject["status"]?.asString)
 
     doEventsWhile(10) { actions.isNotEmpty() }
-    Assert.assertEquals("$actions", 0, actions.size)
+    assertEquals(0, actions.size, "$actions")
   }
 
   private class ToolboxActionFixture {
@@ -177,7 +174,7 @@ internal class ToolboxUpdateServiceTest {
         while (true) {
           val r = body.read()
           if (r < 0) continue
-          Assert.assertTrue("It must not return anything else but a whitespace:  " + r.toChar(), r.toChar().isWhitespace())
+          assertTrue(r.toChar().isWhitespace(), "It must not return anything else but a whitespace:  " + r.toChar())
 
           condition.countDown()
           if (condition.await(1, TimeUnit.NANOSECONDS)) break
@@ -185,8 +182,8 @@ internal class ToolboxUpdateServiceTest {
 
         val message = body.readAllBytes().toString(StandardCharsets.UTF_8)
         val json = JsonParser.parseString(message)
-        Assert.assertTrue(json.isJsonObject)
-        Assert.assertEquals("abc", json.asJsonObject["status"]?.asString)
+        assertTrue(json.isJsonObject)
+        assertEquals("abc", json.asJsonObject["status"]?.asString)
       }
     }
   }
@@ -210,7 +207,7 @@ internal class ToolboxUpdateServiceTest {
         while (counter --> 0) {
           val r = body.read()
           if (r < 0) continue
-          Assert.assertTrue("It must not return anything else but a whitespace:  " + r.toChar(), r.toChar().isWhitespace())
+          assertTrue(r.toChar().isWhitespace(), "It must not return anything else but a whitespace:  " + r.toChar())
         }
         body.close()
       }
