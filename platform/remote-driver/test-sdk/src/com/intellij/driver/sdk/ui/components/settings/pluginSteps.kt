@@ -2,15 +2,35 @@ package com.intellij.driver.sdk.ui.components.settings
 
 import com.intellij.driver.client.Driver
 import com.intellij.driver.sdk.step
+import com.intellij.driver.sdk.ui.Finder
 import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
 import com.intellij.driver.sdk.ui.components.common.dialogs.newProjectDialog
 import com.intellij.driver.sdk.ui.components.common.dialogs.restartToUpdateConfirmationDialogUi
 import com.intellij.driver.sdk.ui.components.common.welcomeScreen
 import com.intellij.driver.sdk.ui.notPresent
 import com.intellij.driver.sdk.ui.shouldBe
+import com.intellij.driver.sdk.ui.ui
+import javax.swing.JDialog
+import javax.swing.JFrame
 import kotlin.time.Duration.Companion.seconds
 
 val Driver.pluginSteps get() = PluginSteps(this)
+
+/**
+ * Finds the Plugins dialog that opens from the Welcome Screen, when no project is open.
+ * Use it instead of [onPluginsPage] in this case.
+ * [onPluginsPage] finds the dialog and also the panel inside the dialog, so the search stops with a timeout.
+ */
+private fun Finder.pluginsDialogPage(action: PluginsSettingsPageUiComponent.() -> Unit): PluginsSettingsPageUiComponent =
+  driver.ui.x(PluginsSettingsPageUiComponent::class.java) {
+    componentWithChild(
+      and(
+        or(byType(JDialog::class.java), byType(JFrame::class.java)),
+        or(byAccessibleName("Settings"), byAccessibleName("Plugins")),
+      ),
+      byAccessibleName("Search plugins"),
+    )
+  }.apply(action)
 
 class PluginSteps(private val driver: Driver) {
 
@@ -19,16 +39,15 @@ class PluginSteps(private val driver: Driver) {
       welcomeScreen {
         step("Disable ${pluginToDisableName} plugin") {
           openPluginsSettings()
-          pluginsDialog {
-            pluginsSettingsPage {
-              openInstalledTab()
-              waitLoaded()
-              getPluginFromList(pluginToDisableName).enabledControl.run {
-                waitSelected(true)
-                uncheck()
-              }
-              okButton.click()
+          pluginsDialogPage {
+            openInstalledTab()
+            waitLoaded()
+            searchForPlugin(pluginToDisableName)
+            waitForPluginInList(pluginToDisableName).enabledControl.run {
+              waitSelected(true)
+              uncheck()
             }
+            okButton.click()
           }
         }
       }
@@ -41,16 +60,15 @@ class PluginSteps(private val driver: Driver) {
       welcomeScreen {
         step("Enable ${pluginToEnableName} plugin") {
           openPluginsSettings()
-          pluginsDialog {
-            pluginsSettingsPage {
-              openInstalledTab()
-              waitLoaded()
-              getPluginFromList(pluginToEnableName).enabledControl.run {
-                waitSelected(false)
-                check()
-              }
-              okButton.click()
+          pluginsDialogPage {
+            openInstalledTab()
+            waitLoaded()
+            searchForPlugin(pluginToEnableName)
+            waitForPluginInList(pluginToEnableName).enabledControl.run {
+              waitSelected(false)
+              check()
             }
+            okButton.click()
           }
         }
       }
@@ -63,15 +81,14 @@ class PluginSteps(private val driver: Driver) {
       welcomeScreen {
         step("Verify plugins ${plugins.joinToString(", ")} state after disabling/enabling the dependent plugin") {
           openPluginsSettings()
-          pluginsDialog {
-            pluginsSettingsPage {
-              openInstalledTab()
-              waitLoaded()
-              plugins.forEach { plugin ->
-                getPluginFromList(plugin).enabledControl.waitSelected(expectedStateIsEnabled, timeout = 10.seconds)
-              }
-              okButton.click()
+          pluginsDialogPage {
+            openInstalledTab()
+            waitLoaded()
+            plugins.forEach { plugin ->
+              searchForPlugin(plugin)
+              waitForPluginInList(plugin).enabledControl.waitSelected(expectedStateIsEnabled, timeout = 10.seconds)
             }
+            okButton.click()
           }
         }
       }
@@ -104,21 +121,20 @@ class PluginSteps(private val driver: Driver) {
       welcomeScreen {
         step("Verify ${pluginToCheckName} plugin requires other plugin to be installed") {
           openPluginsSettings()
-          pluginsDialog {
-            pluginsSettingsPage {
-              openInstalledTab()
-              waitLoaded()
-              getPluginFromList(pluginToCheckName).waitFound().click()
-              getPluginFromList(pluginToCheckName).shouldBe {
-                errorNotice.hasSubtext("Requires") || errorNotice.hasSubtext("Not loaded")
-              }
-              getPluginFromList(pluginToCheckName).run {
-                if (pluginThatRequiredName.isNotEmpty()) errorNotice.waitContainsText(text = pluginThatRequiredName,
-                                                                                         message = "Looking for plugin name substring in error message",
-                                                                                         ignoreCase = true)
-              }
-              okButton.click()
+          pluginsDialogPage {
+            openInstalledTab()
+            waitLoaded()
+            searchForPlugin(pluginToCheckName)
+            waitForPluginInList(pluginToCheckName).click()
+            getPluginFromList(pluginToCheckName).shouldBe {
+              errorNotice.hasSubtext("Requires") || errorNotice.hasSubtext("Not loaded")
             }
+            getPluginFromList(pluginToCheckName).run {
+              if (pluginThatRequiredName.isNotEmpty()) errorNotice.waitContainsText(text = pluginThatRequiredName,
+                                                                                       message = "Looking for plugin name substring in error message",
+                                                                                       ignoreCase = true)
+            }
+            okButton.click()
           }
         }
       }
