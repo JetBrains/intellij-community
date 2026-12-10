@@ -22947,6 +22947,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("convertDataClass.kt")
+            fun testConvertDataClass() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/convertDataClass.kt")
+            }
+
+            @Test
             @TestMetadata("convertFeatureOff.kt")
             fun testConvertFeatureOff() {
                 runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/convertFeatureOff.kt")

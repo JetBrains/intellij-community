@@ -143,8 +143,11 @@ class WillBecomeValueConversion(
                 ((superType as? KaClassType)?.symbol as? KaNamedClassSymbol)?.takeIf { it.classKind == KaClassKind.CLASS }
             }
 
+        /**
+         * A `data` class cannot become a value class, because the `value` and `data` modifiers are incompatible.
+         */
         private fun KtClass.canConvert(): Boolean =
-            findWillBecomeValueAnnotation() != null && !isValue() && !isInline() && canRefactorElement()
+            findWillBecomeValueAnnotation() != null && !isValue() && !isInline() && !isData() && canRefactorElement()
 
         private fun KtClass.canConvertIdentitySuperclass(): Boolean =
             (hasModifier(KtTokens.ABSTRACT_KEYWORD) || isSealed()) && !isInterface() && !isValue() && !isInline() && canRefactorElement()

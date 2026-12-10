@@ -1509,6 +1509,18 @@ abstract class SharedK2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("notApplicable_dataClass.kt")
+        fun testNotApplicable_dataClass() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/notApplicable_dataClass.kt")
+        }
+
+        @Test
+        @TestMetadata("notApplicable_dataSubclass.kt")
+        fun testNotApplicable_dataSubclass() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/notApplicable_dataSubclass.kt")
+        }
+
+        @Test
         @TestMetadata("notApplicable_featureOff.kt")
         fun testNotApplicable_featureOff() {
             runTest("testData/intentions/convertWillBecomeValueToValueClass/notApplicable_featureOff.kt")
