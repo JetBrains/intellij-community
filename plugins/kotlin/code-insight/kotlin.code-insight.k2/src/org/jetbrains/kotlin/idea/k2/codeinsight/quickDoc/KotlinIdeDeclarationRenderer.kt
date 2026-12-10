@@ -54,7 +54,6 @@ import org.jetbrains.kotlin.idea.util.withShortNames
 import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.SpecialNames
-import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClass
@@ -96,11 +95,6 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     pushEmpty(KaPiece.PropertyAccessors)
     pushEmpty(KaPiece.SamConstructor)
     push(KaPiece.Supertype) { [type, _] -> render(type, KaPiece.Type) }
-    push(KaPiece.DefinitelyNotNullType) { type ->
-        render(type.original, KaPiece.Type)
-        output.space().punctuation("&").space()
-        render(StandardClassIds.Any, KaPiece.ClassName)
-    }
     push(KaPiece.PrimaryConstructor) { constructor ->
         if ((constructor.containingDeclaration as? KaNamedClassSymbol)?.isData == true) {
             render(constructor, KaPiece.ValueParameterList)
