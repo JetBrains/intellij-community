@@ -758,6 +758,7 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
         registerFactory(OptInFixFactories.optInToInheritanceErrorFactory)
         registerFactory(OptInFixFactories.optInOverrideFactory)
         registerFactory(OptInFixFactories.optInOverrideErrorFactory)
+        registerFactory(MergeRepeatedAnnotationFixFactory.repeatedAnnotation)
     }
 
     private val multiplatform = KtQuickFixesListBuilder.registerPsiQuickFix {

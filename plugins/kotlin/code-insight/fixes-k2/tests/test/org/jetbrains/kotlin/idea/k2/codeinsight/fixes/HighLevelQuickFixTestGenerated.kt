@@ -13003,6 +13003,71 @@ abstract class HighLevelQuickFixTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation")
+    class MergeRepeatedAnnotation : AbstractHighLevelQuickFixTest() {
+        @Test
+        @TestMetadata("annotationGroup.kt")
+        fun testAnnotationGroup() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/annotationGroup.kt")
+        }
+
+        @Test
+        @TestMetadata("duplicateArgument.kt")
+        fun testDuplicateArgument() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/duplicateArgument.kt")
+        }
+
+        @Test
+        @TestMetadata("fileAnnotation.kt")
+        fun testFileAnnotation() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/fileAnnotation.kt")
+        }
+
+        @Test
+        @TestMetadata("firstWithoutArguments.kt")
+        fun testFirstWithoutArguments() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/firstWithoutArguments.kt")
+        }
+
+        @Test
+        @TestMetadata("namedArgument.kt")
+        fun testNamedArgument() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/namedArgument.kt")
+        }
+
+        @Test
+        @TestMetadata("notVararg.kt")
+        fun testNotVararg() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/notVararg.kt")
+        }
+
+        @Test
+        @TestMetadata("optIn.kt")
+        fun testOptIn() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/optIn.kt")
+        }
+
+        @Test
+        @TestMetadata("suppress.kt")
+        fun testSuppress() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/suppress.kt")
+        }
+
+        @Test
+        @TestMetadata("thirdEntry.kt")
+        fun testThirdEntry() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/thirdEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("useSiteTarget.kt")
+        fun testUseSiteTarget() {
+            runTest("../../../idea/tests/testData/quickfix/mergeRepeatedAnnotation/useSiteTarget.kt")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/migration/commasInWhenWithoutArgument")
     class CommasInWhenWithoutArgument : AbstractHighLevelQuickFixTest() {
         @Test
