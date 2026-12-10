@@ -42,7 +42,7 @@ internal class UnifiedPluginSearchStatisticsTest {
       val field = group.events.last { it.eventId == "unified.search" }.getFields()
         .filterIsInstance<StringListEventField>().single { it.name == "filter_kinds" }
 
-      assertEquals(if (recorder == "FUS") 15 else 19, group.version)
+      assertEquals(if (recorder == "FUS") 15 else 20, group.version)
       assertEquals(
         listOf("{enum:VENDOR|CATEGORY|TAG|REPOSITORY|UPDATE_SOURCE|OUTDATED|ENABLED|DISABLED|INVALID|UPDATED_BUNDLED|" +
                "BUNDLED|USER_INSTALLED|DOWNLOADED|BUILT_IN}"),
