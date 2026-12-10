@@ -1506,10 +1506,12 @@
     <notificationGroup id="IDE and Plugin Updates" displayType="STICKY_BALLOON"
                        bundle="messages.IdeBundle" key="notification.group.ide.and.plugin.updates"
                        notificationIds="ide.update.channel.switched;ide.update.available;
-                       plugins.update.available;external.components.available;no.updates.available;dart.sdk.update.available"/>
+                       plugins.update.available;external.components.available;no.updates.available;dart.sdk.update.available;
+                       ide.migration.available"/>
     <notificationGroup id="IDE Update Results" displayType="STICKY_BALLOON" bundle="messages.IdeBundle"
                        key="notification.group.ide.update.results"
-                       notificationIds="ide.update.installed;ide.updated.by.snap;ide.patch.download.failed;ide.update.suggest.restart;ide.whats.new"/>
+                       notificationIds="ide.update.installed;ide.updated.by.snap;ide.patch.download.failed;ide.update.suggest.restart;ide.whats.new;
+                       ide.migration.install.failed;ide.migration.suggest.restart;ide.migration.app.missing"/>
     <notificationGroup id="Plugin Update Results" displayType="BALLOON"
                        bundle="messages.IdeBundle" key="notification.group.plugin.updates"
                        notificationIds="plugins.updated.without.restart;plugins.updated.after.restart;plugin.auto.switch;plugins.updated.restart.required;
