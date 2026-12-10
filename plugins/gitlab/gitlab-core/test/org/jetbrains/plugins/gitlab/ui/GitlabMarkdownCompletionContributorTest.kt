@@ -11,17 +11,14 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.fileTypes.UnknownFileType
-import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertSameElements
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.fixture.moduleFixture
-import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.api.dto.GitLabGroupRestDTO
@@ -37,11 +34,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 @TestApplication
 class GitlabMarkdownCompletionContributorTest {
 
-  private val tempPath = tempPathFixture()
-  private val project = projectFixture(openAfterCreation = true)
-  @Suppress("unused") // need to register the module for code insight tests
-  private val moduleForCodeInsight = project.moduleFixture(tempPath)
-  private val codeInsightFixture by codeInsightFixture(project, tempPath)
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val codeInsightFixture by sharedCodeInsightFixture(projectFixture)
 
   @Test
   fun `test mention completion filters participants project users and groups by prefix matching username name or path`() {
@@ -66,10 +63,8 @@ class GitlabMarkdownCompletionContributorTest {
 
     val completeBasic = codeInsightFixture.completeBasic()
     assertNotNull(completeBasic)
-    assertSameElements(
-      completeBasic.map { it.lookupString },
-      listOf("@participant1", "@participant2", "@user3", "@par-group2")
-    )
+    assertThat(completeBasic.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@participant1", "@participant2", "@user3", "@par-group2"))
   }
 
   @Test
@@ -94,10 +89,8 @@ class GitlabMarkdownCompletionContributorTest {
     configure("Test comment\n\n@par<caret>", vm)
     val completeBasic = codeInsightFixture.completeBasic()
     assertNotNull(completeBasic)
-    assertSameElements(
-      completeBasic.map { it.lookupString },
-      listOf("@participant1", "@participant2", "@user3", "@par-group2")
-    )
+    assertThat(completeBasic.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@participant1", "@participant2", "@user3", "@par-group2"))
   }
 
   @Test
@@ -111,7 +104,7 @@ class GitlabMarkdownCompletionContributorTest {
 
     configure("Comment test<caret>", vm)
     val result = codeInsightFixture.completeBasic()
-    assertEmpty(result)
+    assertThat(result).isEmpty()
   }
 
   @Test
@@ -125,7 +118,7 @@ class GitlabMarkdownCompletionContributorTest {
 
     configure("Comment <caret>", vm)
     val result = codeInsightFixture.completeBasic()
-    assertEmpty(result)
+    assertThat(result).isEmpty()
   }
 
   @Test
@@ -146,10 +139,8 @@ class GitlabMarkdownCompletionContributorTest {
     val lookupElements = codeInsightFixture.completeBasic()
 
     assertNotNull(lookupElements)
-    assertSameElements(
-      lookupElements.map { it.lookupString },
-      listOf("@mentionable1", "@mentionable2", "@mentionable3")
-    )
+    assertThat(lookupElements.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@mentionable1", "@mentionable2", "@mentionable3"))
   }
 
   @Test
@@ -170,7 +161,8 @@ class GitlabMarkdownCompletionContributorTest {
     val lookupElements = codeInsightFixture.completeBasic()
 
     assertNotNull(lookupElements)
-    assertSameElements(lookupElements.map { it.lookupString }, listOf("@group1", "@group2", "@group3"))
+    assertThat(lookupElements.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@group1", "@group2", "@group3"))
   }
 
   @Test
@@ -187,10 +179,8 @@ class GitlabMarkdownCompletionContributorTest {
     val lookupElements = codeInsightFixture.completeBasic()
 
     assertNotNull(lookupElements)
-    assertSameElements(
-      lookupElements.map { it.lookupString },
-      listOf("@author", "@participant", "@mentionable", "@group")
-    )
+    assertThat(lookupElements.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@author", "@participant", "@mentionable", "@group"))
   }
 
   @Test
@@ -209,7 +199,8 @@ class GitlabMarkdownCompletionContributorTest {
     val lookupElements = codeInsightFixture.completeBasic()
 
     assertNotNull(lookupElements)
-    assertSameElements(lookupElements.map { it.lookupString }, listOf("@participant1", "@participant2"))
+    assertThat(lookupElements.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@participant1", "@participant2"))
   }
 
   @Test
@@ -225,7 +216,8 @@ class GitlabMarkdownCompletionContributorTest {
       val lookupElements = codeInsightFixture.completeBasic()
 
       assertNotNull(lookupElements)
-      assertSameElements(lookupElements.map { it.lookupString }, listOf("@author", "@user", "@group"))
+      assertThat(lookupElements.map { it.lookupString })
+        .containsExactlyInAnyOrderElementsOf(listOf("@author", "@user", "@group"))
     }
   }
 
@@ -246,7 +238,8 @@ class GitlabMarkdownCompletionContributorTest {
       val lookupElements = codeInsightFixture.completeBasic()
 
       assertNotNull(lookupElements)
-      assertSameElements(lookupElements.map { it.lookupString }, listOf("@author", "@participant", "@group"))
+      assertThat(lookupElements.map { it.lookupString })
+        .containsExactlyInAnyOrderElementsOf(listOf("@author", "@participant", "@group"))
     }
   }
 
@@ -266,7 +259,8 @@ class GitlabMarkdownCompletionContributorTest {
       val lookupElements = codeInsightFixture.completeBasic()
 
       assertNotNull(lookupElements)
-      assertSameElements(lookupElements.map { it.lookupString }, listOf("@author", "@participant", "@user"))
+      assertThat(lookupElements.map { it.lookupString })
+        .containsExactlyInAnyOrderElementsOf(listOf("@author", "@participant", "@user"))
     }
   }
 
@@ -345,8 +339,8 @@ class GitlabMarkdownCompletionContributorTest {
     val lookupElements = codeInsightFixture.completeBasic()
 
     assertNotNull(lookupElements)
-    assertSameElements(lookupElements.map { it.lookupString },
-                       listOf("@author", "@participant1", "@myProjectUser1", "@myProjectUser2", "@myProjectUser3"))
+    assertThat(lookupElements.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@author", "@participant1", "@myProjectUser1", "@myProjectUser2", "@myProjectUser3"))
   }
 
   @Test
@@ -368,8 +362,8 @@ class GitlabMarkdownCompletionContributorTest {
     val lookupElements = codeInsightFixture.completeBasic()
 
     assertNotNull(lookupElements)
-    assertSameElements(lookupElements.map { it.lookupString },
-                       listOf("@author", "@participant1", "@group1", "@group2", "@group3"))
+    assertThat(lookupElements.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("@author", "@participant1", "@group1", "@group2", "@group3"))
   }
 
   @Test
@@ -383,7 +377,7 @@ class GitlabMarkdownCompletionContributorTest {
       groupsResult = ComputedResult.failure(rateLimitError),
     )
     val notifications = CopyOnWriteArrayList<Notification>()
-    val connection = project.get().messageBus.connect()
+    val connection = projectFixture.get().messageBus.connect()
     connection.subscribe(Notifications.TOPIC, object : Notifications {
       override fun notify(notification: Notification) {
         if (notification.displayId == GitLabNotificationIds.GL_NOTIFICATION_COMPLETION_RATE_LIMIT) notifications.add(notification)
@@ -394,7 +388,8 @@ class GitlabMarkdownCompletionContributorTest {
       val lookupElements = codeInsightFixture.completeBasic()
 
       assertNotNull(lookupElements)
-      assertSameElements(lookupElements.map { it.lookupString }, listOf("@participant1", "@participant2"))
+      assertThat(lookupElements.map { it.lookupString })
+        .containsExactlyInAnyOrderElementsOf(listOf("@participant1", "@participant2"))
       assertEquals(1, notifications.size)
     }
     finally {
@@ -444,7 +439,7 @@ class GitlabMarkdownCompletionContributorTest {
 
     return object : GitLabViewModelWithTextCompletion {
       override fun shouldWarnAboutRateLimit(error: GitLabRateLimitExceededException): Boolean =
-        project.get().service<GitLabCompletionRateLimitWarnings>().shouldWarn(account, error)
+        projectFixture.get().service<GitLabCompletionRateLimitWarnings>().shouldWarn(account, error)
 
       override fun withMentionCompletionModel(consumer: (GitLabTextCompletionViewModel) -> Unit) {
         consumer(mentionCompletion)
