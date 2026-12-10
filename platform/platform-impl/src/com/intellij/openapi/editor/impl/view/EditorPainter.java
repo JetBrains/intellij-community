@@ -385,6 +385,7 @@ public final class EditorPainter implements TextDrawingCallback {
      * It is null until the first call.
      */
     private @Nullable IterationState myFullLineState;
+    private @Nullable IndentGuidePainter myIndentGuidePainter; // made at the first indent guide of the paint
     private boolean myBrokenFragmentRangeReported;
 
     Session(
@@ -1339,8 +1340,13 @@ public final class EditorPainter implements TextDrawingCallback {
     /**
      * Paints the custom renderer of a highlighter on the graphics that the Y shift moves.
      * It logs an exception of the renderer as an error of the plugin of the renderer.
+     * The indent guide painter of this paint paints the guides of the platform.
      */
     private void paintCustomRenderer(RangeHighlighter highlighter, CustomHighlighterRenderer customRenderer) {
+      if (customRenderer instanceof IndentGuideHighlighterRenderer guideRenderer) {
+        paintIndentGuide(highlighter, guideRenderer.isZombie());
+        return;
+      }
       try (AccessToken ignore = SlowOperations.reportOnceIfViolatedFor(customRenderer)) {
         PluginDescriptor descriptor = PluginManager.getPluginByClass(customRenderer.getClass());
         try {
@@ -1352,6 +1358,19 @@ public final class EditorPainter implements TextDrawingCallback {
           rethrowControlFlowException(e);
           LOG.error(new PluginException("Failed to perform custom painting", e, descriptor != null ? descriptor.getPluginId() : null));
         }
+      }
+    }
+
+    private void paintIndentGuide(RangeHighlighter highlighter, boolean zombie) {
+      try {
+        if (myIndentGuidePainter == null) {
+          IndentGuidePainter.CaretGuideRule caretGuideRule = IndentGuidePainter.caretGuideRule(myEditor);
+          myIndentGuidePainter = new IndentGuidePainter(myView, myViewSnapshot, myDocument, myColorsScheme, myClip, caretGuideRule);
+        }
+        myIndentGuidePainter.paint(myGraphics, highlighter.getStartOffset(), highlighter.getEndOffset(), zombie);
+      } catch (Exception e) {
+        rethrowControlFlowException(e);
+        LOG.error("Failed to paint an indent guide", e);
       }
     }
 
