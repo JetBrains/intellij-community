@@ -23,7 +23,6 @@ import com.intellij.openapi.editor.event.SelectionEvent
 import com.intellij.openapi.editor.event.SelectionListener
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.util.EditorUIUtil
-import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.markup.ActiveGutterRenderer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
@@ -97,8 +96,8 @@ private constructor(
     val icon = EditorUIUtil.scaleIcon(CollaborationToolsIcons.Comment, editor)
     state.linesWithComments.forEach { lineIdx ->
       if (lineIdx in 0 until editor.document.lineCount && lineIdx != hoveredLine) {
-        val yRange = EditorUtil.logicalLineToYRange(editor, lineIdx).first
-        val lineCenter = yRange.intervalStart() + editor.lineHeight / 2
+        val visualLine = editor.offsetToVisualLine(editor.document.getLineStartOffset(lineIdx), false)
+        val lineCenter = editor.visualLineToY(visualLine) + editor.lineHeight / 2
         val y = lineCenter - icon.iconWidth / 2
         icon.paintIcon(null, g, r.x, y)
       }
