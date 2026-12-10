@@ -95,7 +95,7 @@ class FileWatcherTest {
   @BeforeEach fun setUp(testInfo: TestInfo) {
     val testName = testInfo.testMethod.get().name.removePrefix("test")
     TestLoggerFactory.enableTraceLogging(testRootDisposable, NativeFileWatcherImpl::class.java, FileWatcherTest::class.java)
-    LOG.debug("================== setting up " + testName + " ==================")
+    LOG.debug("================== setting up ${testName} ==================")
 
     fs = LocalFileSystem.getInstance()
     vfsTempDir = refresh(tempDir.rootPath)
@@ -113,12 +113,12 @@ class FileWatcherTest {
       }
     }
 
-    LOG.debug("================== setting up " + testName + " ==================")
+    LOG.debug("================== setting up ${testName} ==================")
   }
 
   @AfterEach fun tearDown(testInfo: TestInfo) {
     val testName = testInfo.testMethod.get().name.removePrefix("test")
-    LOG.debug("================== tearing down " + testName + " ==================")
+    LOG.debug("================== tearing down ${testName} ==================")
 
     RunAll(
       { scheduledJob.getAndSet(null)?.cancel(false) },
@@ -131,7 +131,7 @@ class FileWatcherTest {
       },
     ).run()
 
-    LOG.debug("================== tearing down " + testName + " ==================")
+    LOG.debug("================== tearing down ${testName} ==================")
   }
   //</editor-fold>
 
