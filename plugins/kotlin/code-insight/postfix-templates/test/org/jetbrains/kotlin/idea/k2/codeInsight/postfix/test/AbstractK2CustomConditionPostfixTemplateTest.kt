@@ -3,7 +3,9 @@ package org.jetbrains.kotlin.idea.k2.codeInsight.postfix.test
 
 import com.intellij.codeInsight.template.postfix.settings.PostfixTemplateStorage
 import com.intellij.openapi.util.Disposer
-import org.jetbrains.kotlin.idea.codeInsight.postfix.AbstractKotlinPostfixTemplateTestBase
+import com.intellij.testFramework.TestIndexingModeSupporter.IndexingMode
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import org.jetbrains.kotlin.idea.artifacts.KotlinJvmLightProjectDescriptor
 import org.jetbrains.kotlin.idea.codeInsight.postfix.editable.KotlinEditablePostfixTemplate
 import org.jetbrains.kotlin.idea.codeInsight.postfix.editable.KotlinPostfixTemplateExpressionCondition
 import org.jetbrains.kotlin.idea.codeInsight.postfix.editable.KotlinPostfixTemplateExpressionCondition.KotlinPostfixTemplateBooleanExpressionCondition
@@ -13,6 +15,7 @@ import org.jetbrains.kotlin.idea.codeInsight.postfix.editable.KotlinPostfixTempl
 import org.jetbrains.kotlin.idea.codeInsight.postfix.editable.KotlinPostfixTemplateExpressionCondition.KotlinPostfixTemplateNullableExpressionCondition
 import org.jetbrains.kotlin.idea.codeInsight.postfix.editable.KotlinPostfixTemplateExpressionCondition.KotlinPostfixTemplateNumberExpressionCondition
 import org.jetbrains.kotlin.idea.codeInsight.postfix.editable.KotlinPostfixTemplateExpressionCondition.KotlinPostfixTemplateUnitExpressionCondition
+import org.jetbrains.kotlin.idea.test.KotlinIndexingModeTemplate
 import org.jetbrains.kotlin.test.InTextDirectivesUtils
 import java.nio.file.Paths
 
@@ -22,14 +25,21 @@ import java.nio.file.Paths
  *
  * Each test registers a [KotlinEditablePostfixTemplate] (keyed by the test-data directory name, which
  * [performTest] types as `.<key>`) built from directives in the test file, then runs the normal
- * expansion/assert flow. Directives:
+ * expansion/assert flow. Each class runs in the smart mode and in the dumb mode with an empty index. Directives:
  * - `// TEMPLATE_TEXT: if($EXPR$)` — the editable template body (required).
  * - `// CONDITION: kotlin.boolean` — repeatable; the applicable-expression-type condition(s).
  *    Use `kotlin.fqn:<fqn>` for the FQN condition. No condition means "always applicable".
  * - `// USE_TOPMOST: true` — optional; defaults to `false`.
  */
-abstract class AbstractK2CustomConditionPostfixTemplateTest : AbstractKotlinPostfixTemplateTestBase() {
-    override fun registerAdditionalTemplates(fileText: String) {
+@KotlinIndexingModeTemplate(IndexingMode.SMART, IndexingMode.DUMB_EMPTY_INDEX)
+abstract class AbstractK2CustomConditionPostfixTemplateTest {
+    private val postfixTemplate by kotlinPostfixTemplateFixture(projectFixture) { fileText -> registerCustomTemplate(fileText) }
+
+    protected fun performTest() {
+        postfixTemplate.performTest()
+    }
+
+    private fun KotlinPostfixTemplateTestFixture.registerCustomTemplate(fileText: String) {
         val templateText = InTextDirectivesUtils.findStringWithPrefixes(fileText, TEMPLATE_TEXT_DIRECTIVE)
             ?: error("Custom postfix template test must declare `// $TEMPLATE_TEXT_DIRECTIVE <body>`")
         val useTopmost = InTextDirectivesUtils.findStringWithPrefixes(fileText, USE_TOPMOST_DIRECTIVE)?.toBoolean() ?: false
@@ -37,7 +47,7 @@ abstract class AbstractK2CustomConditionPostfixTemplateTest : AbstractKotlinPost
             .map { parseCondition(it) }
             .toSet()
 
-        val key = Paths.get(testDataPath).fileName.toString()
+        val key = Paths.get(testData.testDataPath).fileName.toString()
         val provider = kotlinPostfixTemplateProvider
         val template = KotlinEditablePostfixTemplate(
             /* templateId = */ key,
@@ -52,7 +62,7 @@ abstract class AbstractK2CustomConditionPostfixTemplateTest : AbstractKotlinPost
         val storage = PostfixTemplateStorage.getInstance()
         val original = storage.getTemplates(provider)
         storage.setTemplates(provider, original + template)
-        Disposer.register(testRootDisposable) { storage.setTemplates(provider, original) }
+        Disposer.register(testData.fixture.testRootDisposable) { storage.setTemplates(provider, original) }
     }
 
     private fun parseCondition(id: String): KotlinPostfixTemplateExpressionCondition = when {
@@ -71,5 +81,7 @@ abstract class AbstractK2CustomConditionPostfixTemplateTest : AbstractKotlinPost
         const val CONDITION_DIRECTIVE: String = "CONDITION:"
         const val USE_TOPMOST_DIRECTIVE: String = "USE_TOPMOST:"
         const val FQN_CONDITION_PREFIX: String = "kotlin.fqn:"
+
+        val projectFixture = lightJavaProjectFixture(KotlinJvmLightProjectDescriptor.DEFAULT)
     }
 }

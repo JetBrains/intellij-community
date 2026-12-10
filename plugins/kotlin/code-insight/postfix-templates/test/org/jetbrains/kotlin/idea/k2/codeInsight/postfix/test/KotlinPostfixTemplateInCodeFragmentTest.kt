@@ -2,52 +2,73 @@
 package org.jetbrains.kotlin.idea.k2.codeInsight.postfix.test
 
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.artifacts.KotlinJvmLightProjectDescriptor
 import org.jetbrains.kotlin.idea.util.application.executeCommand
 import org.jetbrains.kotlin.psi.KtBlockCodeFragment
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class KotlinPostfixTemplateInCodeFragmentTest : LightJavaCodeInsightFixtureTestCase() {
-    override fun setUp() {
-        super.setUp()
-        TemplateManagerImpl.setTemplateTesting(testRootDisposable)
+@TestApplication
+class KotlinPostfixTemplateInCodeFragmentTest {
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(KotlinJvmLightProjectDescriptor.DEFAULT)
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = KotlinJvmLightProjectDescriptor.DEFAULT
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
-    private fun getContextElement(): KtNamedFunction {
+    @BeforeEach
+    fun setUpTemplateTesting() {
+        TemplateManagerImpl.setTemplateTesting(myFixture.testRootDisposable)
+    }
+
+    private suspend fun getContextElement(): KtNamedFunction {
         myFixture.configureByText("Context.kt", "fun context() { val x = 0 }")
-        val ktFile = file as KtFile
-        return ktFile.declarations.single() as KtNamedFunction
+        return readAction {
+            val ktFile = myFixture.file as KtFile
+            ktFile.declarations.single() as KtNamedFunction
+        }
     }
 
-    private fun expandInCodeFragment(fragmentText: String): String {
+    private fun expandInCodeFragment(fragmentText: String): String = timeoutRunBlocking(1.minutes) {
         val context = getContextElement()
-        val fragment = KtBlockCodeFragment(project, "fragment.kt", fragmentText, "", context)
+        val fragment = readAction { KtBlockCodeFragment(myFixture.project, "fragment.kt", fragmentText, "", context) }
         myFixture.configureFromExistingVirtualFile(fragment.virtualFile)
-        try {
-            myFixture.type("\t")
-            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-            return editor.document.text
-        } finally {
-            val templateState = TemplateManagerImpl.getTemplateState(editor)
-            if (templateState?.isFinished == false) {
-                project.executeCommand("") { templateState.gotoEnd(false) }
+        withContext(Dispatchers.EDT) {
+            try {
+                myFixture.type("\t")
+                NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+                myFixture.editor.document.text
+            } finally {
+                val templateState = TemplateManagerImpl.getTemplateState(myFixture.editor)
+                if (templateState?.isFinished == false) {
+                    myFixture.project.executeCommand("") { templateState.gotoEnd(false) }
+                }
             }
         }
     }
 
+    @Test
     fun testIfPostfixExpandsInCodeFragment() {
         val text = expandInCodeFragment("true.if<caret>")
-        assertTrue("Expected 'if (true)' in result, got: $text", text.contains("if (true)"))
+        assertTrue(text.contains("if (true)"), "Expected 'if (true)' in result, got: $text")
     }
 
+    @Test
     fun testSoutPostfixExpandsInCodeFragment() {
         val text = expandInCodeFragment("\"hello\".sout<caret>")
-        assertTrue("Expected 'println' in result, got: $text", text.contains("println"))
+        assertTrue(text.contains("println"), "Expected 'println' in result, got: $text")
     }
 }
