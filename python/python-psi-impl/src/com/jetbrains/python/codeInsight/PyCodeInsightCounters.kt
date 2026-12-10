@@ -45,6 +45,7 @@ object PyCodeInsightCounters {
     COMPLETION_LOOKUP_ITEMS("completion.lookupItems"),
     PATH_CACHE_CLEARS("resolve.pathCache.clears"),
     NAMESPACE_PACKAGE_SCANS("resolve.namespacePackage.scans"),
+    STAR_IMPORT_RESOLVES("resolve.starImport.resolves"),
     TYPE_PARAMETER_QUERIES("typing.typeParameterQueries"),
     TYPE_PARAMETER_EVALUATIONS("typing.typeParameterEvaluations"),
     TYPE_PARAMETER_BYPASSES("typing.typeParameterBypasses"),

@@ -12,8 +12,10 @@ import com.intellij.navigation.ItemPresentation;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.Key;
+import com.intellij.openapi.util.RecursionGuard;
 import com.intellij.openapi.util.RecursionManager;
 import com.intellij.openapi.util.Version;
+import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -226,11 +228,15 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
         return resultList;
       }
-
-      synchronized (myNameDefinerNegativeCache) {
-        myNameDefinerNegativeCache.add(name);
-      }
       return Collections.emptyList();
+    }
+
+    private void rememberAbsentName(@NotNull String name, long modCount) {
+      synchronized (myNameDefinerNegativeCache) {
+        if (modCount == myNameDefinerOOCBModCount) {
+          myNameDefinerNegativeCache.add(name);
+        }
+      }
     }
 
     public long getModificationStamp() {
@@ -462,10 +468,20 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
   @Override
   public @NotNull List<RatedResolveResult> multiResolveName(@NotNull String name, boolean exported) {
-    final List<RatedResolveResult> results = RecursionManager.doPreventingRecursion(this, false,
-                                                                                    () -> getExportedNameCache().multiResolve(name));
+    final long modCount = myModificationTracker.getModificationCount();
+    final RecursionGuard.StackStamp stamp = RecursionManager.markStack();
+    final Ref<ExportedNameCache> usedCache = new Ref<>();
+    final List<RatedResolveResult> results = RecursionManager.doPreventingRecursion(this, false, () -> {
+      final ExportedNameCache cache = getExportedNameCache();
+      usedCache.set(cache);
+      return cache.multiResolve(name);
+    });
     if (results != null && !results.isEmpty()) {
       return results;
+    }
+    // Keep an empty result in the negative cache only when no recursion guard cut the resolve.
+    if (results != null && stamp.mayCacheNow()) {
+      usedCache.get().rememberAbsentName(name, modCount);
     }
     final List<String> allNames = getDunderAll();
     if (allNames != null && !name.contains(".") && allNames.contains(name)) {

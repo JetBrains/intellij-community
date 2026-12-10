@@ -14,6 +14,8 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.FileIndexFacade
+import com.intellij.openapi.util.RecursionGuard
+import com.intellij.openapi.util.RecursionManager
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
@@ -67,6 +69,7 @@ fun resolveQualifiedName(name: QualifiedName, context: PyQualifiedNameResolveCon
     return emptyList()
   }
 
+  val stamp = RecursionManager.markStack()
   val relativeDirectory = context.containingDirectory
   val relativeResults = resolveWithRelativeLevel(name, context)
   val foundRelativeImport = relativeDirectory != null &&
@@ -75,9 +78,9 @@ fun resolveQualifiedName(name: QualifiedName, context: PyQualifiedNameResolveCon
   val cache = if (foundRelativeImport) null else findCache(context)
   val key = cachePrefix(context).append(name)
 
-  val foreignResults = cache.getOrPut(QualifiedName.fromComponents(FOREIGN_RESULTS_KEY).append(key)) { foreignResults(name, context) }
+  val foreignResults = cache.getOrPut(QualifiedName.fromComponents(FOREIGN_RESULTS_KEY).append(key), stamp) { foreignResults(name, context) }
   val pythonResults = listOf(relativeResults,
-                             cache.getOrPut(key) { resolveModuleFromRoots(name, context) },
+                             cache.getOrPut(key, stamp) { resolveModuleFromRoots(name, context) },
                              relativeResultsFromSkeletons(name, context)).flatten().distinct()
   val (sameDirectoryPython3Results, notSameDirectoryPython3Results) = pythonResults.partition {
     if (relativeDirectory == null || LanguageLevel.forElement(relativeDirectory).isPython2) {
@@ -108,10 +111,11 @@ private const val FOREIGN_RESULTS_KEY = "foreign-results"
 /**
  * Returns the cached results for [key], or computes them with [compute] and caches them.
  * The cache keeps only the results that do not depend on the foothold.
+ * It keeps no result that a recursion guard cut short after [stamp].
  */
-private fun PythonPathCache?.getOrPut(key: QualifiedName, compute: () -> List<PsiElement>): List<PsiElement> {
+private fun PythonPathCache?.getOrPut(key: QualifiedName, stamp: RecursionGuard.StackStamp, compute: () -> List<PsiElement>): List<PsiElement> {
   if (this == null) return compute()
-  return get(key) ?: compute().also { put(key, it) }
+  return get(key) ?: compute().also { if (stamp.mayCacheNow()) put(key, it) }
 }
 
 /**
