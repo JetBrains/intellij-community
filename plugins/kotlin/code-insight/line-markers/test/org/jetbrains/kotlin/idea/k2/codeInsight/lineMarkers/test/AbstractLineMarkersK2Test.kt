@@ -1,62 +1,76 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.codeInsight.lineMarkers.test
 
 import com.intellij.codeInsight.daemon.LineMarkerInfo
 import com.intellij.codeInsight.daemon.impl.InheritorsLineMarkerNavigator
 import com.intellij.codeInsight.navigation.GotoImplementationHandler
-import com.intellij.testFramework.UsefulTestCase
-import org.jetbrains.kotlin.idea.base.test.IgnoreTests
-import org.jetbrains.kotlin.idea.codeInsight.AbstractLineMarkersTest
+import org.jetbrains.kotlin.idea.codeInsight.KotlinLineMarkersTester
 import org.jetbrains.kotlin.idea.codeInsight.lineMarkers.SuperDeclarationPopupHandler
 import org.jetbrains.kotlin.idea.k2.codeinsight.KotlinGoToSuperDeclarationsHandler
 import org.jetbrains.kotlin.idea.navigation.NavigationTestUtils
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.test.util.invalidateCaches
 import org.jetbrains.kotlin.test.util.renderAsGotoImplementation
-import org.junit.Assert
-import kotlin.io.path.Path
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.fail
 
-abstract class AbstractLineMarkersK2Test : AbstractLineMarkersTest() {
+/**
+ * The base of the generated K2 line marker tests. The generated `@Test` methods call [runTest].
+ * The navigation check supports the inheritor markers and the super declaration markers of K2.
+ */
+abstract class AbstractLineMarkersK2Test {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    override fun getActualNavigationDataAndCompare(lineMarker: LineMarkerInfo<*>, navigationComment: String) {
-        when (val handler = lineMarker.navigationHandler) {
-            is InheritorsLineMarkerNavigator -> {
-                val gotoData =
-                    GotoImplementationHandler().createDataForSourceForTests(editor, lineMarker.element!!.parent!!)
-                val targets = gotoData.targets.toMutableList().sortedBy {
-                    it.renderAsGotoImplementation()
-                }
-                val actualNavigationData = NavigationTestUtils.getNavigateElementsText(project, targets)
+    /**
+     * Runs the line marker test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ KotlinLineMarkersTester(fixture, ::checkK2Navigation).doTest(it) }, javaClass, testDataFilePath)
+    }
 
-                UsefulTestCase.assertSameLines(getExpectedNavigationText(navigationComment), actualNavigationData)
+    @AfterEach
+    fun invalidateProjectCaches() {
+        fixture.project.invalidateCaches()
+    }
 
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
+}
+
+private fun checkK2Navigation(tester: KotlinLineMarkersTester, lineMarker: LineMarkerInfo<*>, expectedNavigationText: String) {
+    val fixture = tester.fixture
+    when (val handler = lineMarker.navigationHandler) {
+        is InheritorsLineMarkerNavigator -> {
+            val gotoData =
+                GotoImplementationHandler().createDataForSourceForTests(fixture.editor, lineMarker.element!!.parent!!)
+            val targets = gotoData.targets.toMutableList().sortedBy {
+                it.renderAsGotoImplementation()
             }
+            val actualNavigationData = NavigationTestUtils.getNavigateElementsText(fixture.project, targets)
 
-            is SuperDeclarationPopupHandler -> {
-                val ktDeclaration = lineMarker.element!!.getParentOfType<KtDeclaration>(false)!!
+            KotlinTestUtils.assertSameLines(expectedNavigationText, actualNavigationData)
+        }
 
-                val superDeclarations =
-                    KotlinGoToSuperDeclarationsHandler.findSuperDeclarations(ktDeclaration)!!.items.map { it.declaration.element }
+        is SuperDeclarationPopupHandler -> {
+            val ktDeclaration = lineMarker.element!!.getParentOfType<KtDeclaration>(false)!!
 
-                val actualNavigationData = NavigationTestUtils.getNavigateElementsText(project, superDeclarations)
+            val superDeclarations =
+                KotlinGoToSuperDeclarationsHandler.findSuperDeclarations(ktDeclaration)!!.items.map { it.declaration.element }
 
-                UsefulTestCase.assertSameLines(getExpectedNavigationText(navigationComment), actualNavigationData)
+            val actualNavigationData = NavigationTestUtils.getNavigateElementsText(fixture.project, superDeclarations)
 
-            }
+            KotlinTestUtils.assertSameLines(expectedNavigationText, actualNavigationData)
+        }
 
-            else -> {
-                Assert.fail("${handler} is not supported for navigate check")
-            }
+        else -> {
+            fail("$handler is not supported for navigate check")
         }
     }
-
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
-    }
-
 }
