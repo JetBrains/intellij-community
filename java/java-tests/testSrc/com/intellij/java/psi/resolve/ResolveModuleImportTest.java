@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.resolve;
 
 
@@ -27,6 +27,7 @@ import com.intellij.psi.ResolveResult;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
 import com.intellij.psi.impl.source.PostprocessReformattingAspect;
+import com.intellij.psi.search.searches.JavaModuleSearch;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.testFramework.IdeaTestUtil;
@@ -35,14 +36,16 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
-import java.io.File;
-import java.util.List;
-import java.util.Set;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.io.File;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.intellij.java.testFramework.fixtures.LightJava9ModulesFixtureKt.lightJava9ModulesFixture;
 import static com.intellij.java.testFramework.fixtures.LightJava9ModulesFixtureKt.lightJava9ModulesProjectFixture;
@@ -51,6 +54,7 @@ import static com.intellij.java.testFramework.fixtures.MultiModuleJava9ProjectDe
 import static com.intellij.java.testFramework.fixtures.MultiModuleJava9ProjectDescriptor.ModuleDescriptor.M4;
 import static com.intellij.java.testFramework.fixtures.MultiModuleJava9ProjectDescriptor.ModuleDescriptor.MAIN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -350,6 +354,44 @@ public class ResolveModuleImportTest {
     PsiClass psiClass = getPsiClass();
     assertNotNull(psiClass);
     assertEquals("my.source.moduleC.SourceTestC", psiClass.getQualifiedName());
+  }
+
+  @Test
+  public void testResolveDoesNotSearchAllModules() {
+    LightJavaCodeInsightTestFixture myFixture = java9.get().getFixture();
+    Module m2 = ModuleManager.getInstance(myFixture.getProject()).findModuleByName(M2.moduleName);
+    Module m3 = ModuleManager.getInstance(myFixture.getProject()).findModuleByName(M3.moduleName);
+    ModuleRootModificationUtil.addDependency(m2, m3, DependencyScope.COMPILE, true);
+    addCode("module-info.java", """
+      module my.source.moduleB {
+        requires transitive my.source.moduleC;
+      }
+      """, M2);
+    addCode("module-info.java", """
+      module my.source.moduleC {
+        exports my.source.moduleC;
+      }
+      """, M3);
+    addCode("my/source/moduleC/SourceTestC.java", """
+      package my.source.moduleC;
+      class SourceTestC {}
+      """, M3);
+    addCode("Test.java", """
+      import module my.source.moduleB;
+      class Test {
+        SourceTestC <caret>module;
+      }
+      """);
+    AtomicBoolean searchedAllModules = new AtomicBoolean();
+    JavaModuleSearch.EP_NAME.getPoint().registerExtension((parameters, _) -> {
+      if (parameters.getName() == null) searchedAllModules.set(true);
+      return true;
+    }, myFixture.getTestRootDisposable());
+
+    PsiClass psiClass = getPsiClass();
+    assertNotNull(psiClass);
+    assertEquals("my.source.moduleC.SourceTestC", psiClass.getQualifiedName());
+    assertFalse(searchedAllModules.get());
   }
 
   @Test

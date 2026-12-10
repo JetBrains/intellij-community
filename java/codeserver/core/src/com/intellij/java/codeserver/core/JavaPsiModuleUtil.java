@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.codeserver.core;
 
 import com.intellij.ide.highlighter.ArchiveFileType;
@@ -271,7 +271,7 @@ public final class JavaPsiModuleUtil {
    * @return set of all direct (non-transitive) dependencies of the source module
    */
   public static @NotNull Set<PsiJavaModule> getAllDependencies(@NotNull PsiJavaModule source) {
-    return getRequiresGraph(source).getAllDependencies(source, false);
+    return getRequiresGraph(source).getAllDependencies(source);
   }
 
   /**
@@ -279,7 +279,30 @@ public final class JavaPsiModuleUtil {
    * @return set of all direct and indirect (transitive) dependencies of the source module
    */
   public static @NotNull Set<PsiJavaModule> getAllTransitiveDependencies(@NotNull PsiJavaModule source) {
-    return getRequiresGraph(source).getAllDependencies(source, true);
+    if (DumbService.getInstance(source.getProject()).isAlternativeResolveEnabled()) {
+      return DumbModeAccessType.RELIABLE_DATA_ONLY.ignoreDumbMode(() -> collectTransitiveDependencies(source));
+    }
+    return collectTransitiveDependencies(source);
+  }
+
+  // The requires graph reads all modules of the project. This search reads only the modules that the source requires.
+  private static @NotNull Set<PsiJavaModule> collectTransitiveDependencies(@NotNull PsiJavaModule source) {
+    Project project = source.getProject();
+    GlobalSearchScope scope = GlobalSearchScope.allScope(project);
+    Set<PsiJavaModule> dependencies = new HashSet<>();
+    Queue<PsiJavaModule> queue = new ArrayDeque<>();
+    queue.add(RequiresGraph.getPhysicalModule(source));
+    while (!queue.isEmpty()) {
+      for (PsiRequiresStatement statement : queue.remove().getRequires()) {
+        if (!statement.hasModifierProperty(PsiModifier.TRANSITIVE)) continue;
+        PsiJavaModuleReference ref = statement.getModuleReference();
+        if (ref == null) continue;
+        for (PsiJavaModule dependency : JavaModuleSearch.search(ref.getCanonicalText(), project, scope).findAll()) {
+          if (dependencies.add(dependency)) queue.add(dependency);
+        }
+      }
+    }
+    return dependencies;
   }
 
   /**
@@ -671,19 +694,19 @@ public final class JavaPsiModuleUtil {
       return module.getName() + '/' + exporter.getName();
     }
 
-    public @NotNull Set<PsiJavaModule> getAllDependencies(@NotNull PsiJavaModule module, boolean transitive) {
+    public @NotNull Set<PsiJavaModule> getAllDependencies(@NotNull PsiJavaModule module) {
       Set<PsiJavaModule> requires = new HashSet<>();
-      collectDependencies(getPhysicalModule(module), requires, transitive);
+      collectDependencies(getPhysicalModule(module), requires);
       return requires;
     }
 
-    private void collectDependencies(@NotNull PsiJavaModule module, @NotNull Set<PsiJavaModule> dependencies, boolean transitive) {
+    private void collectDependencies(@NotNull PsiJavaModule module, @NotNull Set<PsiJavaModule> dependencies) {
       module = getPhysicalModule(module);
       for (Iterator<PsiJavaModule> iterator = myGraph.getIn(module); iterator.hasNext();) {
         PsiJavaModule dependency = iterator.next();
-        if (!dependencies.contains(dependency) && (!transitive || myTransitiveEdges.contains(key(dependency, module)))) {
+        if (!dependencies.contains(dependency)) {
           dependencies.add(dependency);
-          collectDependencies(dependency, dependencies, transitive);
+          collectDependencies(dependency, dependencies);
         }
       }
     }
