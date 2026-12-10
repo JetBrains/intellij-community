@@ -127,7 +127,6 @@ jvm_library(
         "//platform/project-frame",
         "//libraries/junit4",
         "//libraries/junit6",
-        "//platform/vcs-impl/shared/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.impl.shared.tests` end

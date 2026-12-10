@@ -4,25 +4,40 @@ package com.intellij.platform.vcs.impl.frontend.changes
 import com.intellij.openapi.vcs.changes.LocalChangeListImpl
 import com.intellij.openapi.vcs.changes.LocalChangesListView
 import com.intellij.openapi.vcs.changes.ui.ChangesTree
-import com.intellij.platform.vcs.impl.changes.ChangesViewTestBase
+import com.intellij.platform.vcs.impl.changes.changesViewFixture
 import com.intellij.platform.vcs.impl.shared.changes.ChangesTreePath
 import com.intellij.platform.vcs.impl.shared.rpc.ChangeId
 import com.intellij.platform.vcs.impl.shared.rpc.FilePathDto
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
 import javax.swing.tree.DefaultTreeModel
 
-internal class FrontendCommitChangesViewWithToolbarTest : ChangesViewTestBase() {
+@TestApplication
+internal class FrontendCommitChangesViewWithToolbarTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val changesView by changesViewFixture(projectFixture)
+  private val project get() = changesView.project
+  private val view get() = changesView.view
+
+  @Test
   fun `test edited commit change gets selected when regular change with same path exists`() {
-    val file = path("same.txt")
+    val file = changesView.path("same.txt")
     val list = defaultChangeList(project, file)
 
     val changeInAmend = change(file, revision = "amend-revision")
 
-    val model = buildModel(view, listOf(list), emptyList(), createEditedCommit(listOf(changeInAmend)))
+    val model = changesView.buildModel(view, listOf(list), emptyList(), createEditedCommit(listOf(changeInAmend)))
     updateModel(view, model)
 
     testPanel { panel ->
@@ -31,13 +46,14 @@ internal class FrontendCommitChangesViewWithToolbarTest : ChangesViewTestBase() 
     }
   }
 
+  @Test
   fun `test switch from change to unversioned`() {
-    val changePath = path("c1.txt")
-    val unversioned = path("u1.txt")
+    val changePath = changesView.path("c1.txt")
+    val unversioned = changesView.path("u1.txt")
 
     val list = defaultChangeList(project, changePath)
 
-    val model = buildModel(view, listOf(list), listOf(unversioned))
+    val model = changesView.buildModel(view, listOf(list), listOf(unversioned))
     updateModel(view, model)
 
     val change = list.changes.single()
@@ -53,14 +69,15 @@ internal class FrontendCommitChangesViewWithToolbarTest : ChangesViewTestBase() 
     }
   }
 
+  @Test
   fun `test selecting a removed change is ignored`() {
-    val removed = change(path("removed.txt"))
-    val remaining = change(path("remaining.txt"))
+    val removed = change(changesView.path("removed.txt"))
+    val remaining = change(changesView.path("remaining.txt"))
     val list = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(remaining))
       .build()
 
-    val model = buildModel(view, listOf(list), emptyList())
+    val model = changesView.buildModel(view, listOf(list), emptyList())
     updateModel(view, model)
 
     testPanel { panel ->
@@ -71,16 +88,17 @@ internal class FrontendCommitChangesViewWithToolbarTest : ChangesViewTestBase() 
     }
   }
 
+  @Test
   fun `test navigating inside a multiple selection keeps it`() {
-    val c1 = change(path("c1.txt"))
-    val c2 = change(path("c2.txt"))
-    val c3 = change(path("c3.txt"))
+    val c1 = change(changesView.path("c1.txt"))
+    val c2 = change(changesView.path("c2.txt"))
+    val c3 = change(changesView.path("c3.txt"))
 
     val list = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(c1, c2, c3))
       .build()
 
-    val model = buildModel(view, listOf(list), emptyList())
+    val model = changesView.buildModel(view, listOf(list), emptyList())
     updateModel(view, model)
 
     testPanel { panel ->
@@ -94,16 +112,17 @@ internal class FrontendCommitChangesViewWithToolbarTest : ChangesViewTestBase() 
     }
   }
 
+  @Test
   fun `test navigating outside a multiple selection moves the tree selection`() {
-    val c1 = change(path("c1.txt"))
-    val c2 = change(path("c2.txt"))
-    val c3 = change(path("c3.txt"))
+    val c1 = change(changesView.path("c1.txt"))
+    val c2 = change(changesView.path("c2.txt"))
+    val c3 = change(changesView.path("c3.txt"))
 
     val list = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(c1, c2, c3))
       .build()
 
-    val model = buildModel(view, listOf(list), emptyList())
+    val model = changesView.buildModel(view, listOf(list), emptyList())
     updateModel(view, model)
 
     testPanel { panel ->

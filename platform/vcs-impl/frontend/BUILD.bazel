@@ -122,7 +122,6 @@ jvm_library(
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//platform/vcs-impl/shared:vcs-impl-shared-tests_test_lib",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/vcs-impl/shared/testFramework",
     ],

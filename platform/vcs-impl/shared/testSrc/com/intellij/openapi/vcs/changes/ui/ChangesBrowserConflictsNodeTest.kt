@@ -3,6 +3,7 @@
 
 package com.intellij.openapi.vcs.changes.ui
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -13,14 +14,36 @@ import com.intellij.openapi.vcs.changes.ContentRevision
 import com.intellij.openapi.vcs.merge.MergeResolveActionContext
 import com.intellij.openapi.vcs.merge.MergeResolveActionProvider
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.vcs.impl.changes.ChangesViewTestBase
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.moduleFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.SimpleTextAttributes
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
 import javax.swing.JTree
 import javax.swing.tree.TreePath
 
-internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
+@TestApplication
+internal class ChangesBrowserConflictsNodeTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+    private val moduleFixture = projectFixture.moduleFixture()
+    private val sourceRootFixture = moduleFixture.sourceRootFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
   fun `test renders contributed actions using update presentation order`() {
     val fixture = createConflictsNode("sample.txt")
     maskProviders(
@@ -44,6 +67,7 @@ internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
     assertEquals(listOf("First", "Second"), rendered.fragments.filter { it.text == "First" || it.text == "Second" }.map(RenderedFragment::text))
   }
 
+  @Test
   fun `test renders disabled contributed action as grayed with tooltip`() {
     val fixture = createConflictsNode("sample.txt")
     maskProviders(
@@ -63,6 +87,7 @@ internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
     assertEquals("Configure an agent provider", rendered.tooltip)
   }
 
+  @Test
   fun `test click path goes through ActionUtil performAction`() {
     val fixture = createConflictsNode("sample.txt")
     val action = TestAction(templateText = "Resolve with Agent") { e ->
@@ -80,6 +105,7 @@ internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
     assertEquals(0, action.performedCount)
   }
 
+  @Test
   fun `test selected conflict file contributes only selected files as launch hint`() {
     val fixture = createConflictsNode("first.txt", "second.txt")
     val action = TestAction(templateText = "Resolve with Agent") { e ->
@@ -92,6 +118,7 @@ internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
     assertEquals(listOf(fixture.files[1]), action.lastContext?.selectionHintFiles)
   }
 
+  @Test
   fun `test selecting conflicts root contributes every conflict file as launch hint`() {
     val fixture = createConflictsNode("first.txt", "second.txt")
     val action = TestAction(templateText = "Resolve with Agent") { e ->
@@ -104,6 +131,7 @@ internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
     assertEquals(fixture.files, action.lastContext?.selectionHintFiles)
   }
 
+  @Test
   fun `test selecting conflicts root beside one file still contributes every conflict file`() {
     val fixture = createConflictsNode("first.txt", "second.txt")
     val action = TestAction(templateText = "Resolve with Agent") { e ->
@@ -126,7 +154,7 @@ internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
     val changeNodes = mutableListOf<ChangesBrowserNode<*>>()
     val fileNodes = mutableListOf<ChangesBrowserNode<*>>()
     for (fileName in fileNames) {
-      val file = VfsTestUtil.createFile(getSourceRoot(), "$basePath/$fileName", "text")
+      val file = VfsTestUtil.createFile(sourceRootFixture.get().virtualFile, "$basePath/$fileName", "text")
       val change = Change(null, TestContentRevision(com.intellij.openapi.vcs.actions.VcsContextFactory.getInstance().createFilePathOn(file)))
       val changeNode = ChangesBrowserNode.createChange(project, change)
       val fileNode = ChangesBrowserNode.createFile(project, file)
@@ -147,7 +175,8 @@ internal class ChangesBrowserConflictsNodeTest : ChangesViewTestBase() {
   private fun render(fixture: ConflictsNodeFixture, vararg selectedNodes: ChangesBrowserNode<*>): RenderedNode {
     val tree = JTree(fixture.root)
     if (selectedNodes.isNotEmpty()) {
-      tree.selectionPaths = selectedNodes.map { node -> pathToNode(fixture, node) }.toTypedArray()
+      val paths = selectedNodes.map { node -> pathToNode(fixture, node) }.toTypedArray()
+      runInEdtAndWait { tree.selectionPaths = paths }
     }
     val renderer = ChangesBrowserNodeRenderer(project, { false }, true)
     renderer.getTreeCellRendererComponent(tree, fixture.node, false, true, false, 0, false)

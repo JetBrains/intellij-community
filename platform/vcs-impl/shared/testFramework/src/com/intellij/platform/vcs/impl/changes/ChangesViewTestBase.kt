@@ -13,6 +13,7 @@ import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.runInEdtAndWait
 import javax.swing.tree.DefaultTreeModel
 
+@Deprecated("Use changesViewFixture(projectFixture) with JUnit 6")
 abstract class ChangesViewTestBase : LightPlatformTestCase() {
   protected lateinit var view: LocalChangesListView
 

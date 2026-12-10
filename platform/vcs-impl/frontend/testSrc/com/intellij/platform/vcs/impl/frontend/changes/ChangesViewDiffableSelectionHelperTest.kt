@@ -1,30 +1,48 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.vcs.impl.frontend.changes
 
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.ChangesViewTreeStateStrategy
 import com.intellij.openapi.vcs.changes.LocalChangeListImpl
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
 import com.intellij.platform.vcs.changes.ChangesUtil
-import com.intellij.platform.vcs.impl.changes.ChangesViewTestBase
+import com.intellij.platform.vcs.impl.changes.changesViewFixture
 import com.intellij.platform.vcs.impl.shared.changes.ChangesTreePath
 import com.intellij.platform.vcs.impl.shared.rpc.ChangeId
 import com.intellij.platform.vcs.impl.shared.rpc.ChangesViewDiffableSelection
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ui.tree.TreeUtil
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
+@TestApplication
+internal class ChangesViewDiffableSelectionHelperTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val changesView by changesViewFixture(projectFixture)
+  private val project get() = changesView.project
+  private val view get() = changesView.view
+
+  @Test
   fun `test current change then next unversioned and no previous`() {
-    val changePath = path("a.txt")
-    val unversioned = path("u1.txt")
+    val changePath = changesView.path("a.txt")
+    val unversioned = changesView.path("u1.txt")
 
     val defaultList = defaultChangeList(project, changePath)
 
-    val model = buildModel(view, listOf(defaultList), listOf(unversioned))
-    updateModelAndSelect(view, model, changePath)
+    val model = changesView.buildModel(view, listOf(defaultList), listOf(unversioned))
+    changesView.updateModelAndSelect(view, model, changePath)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -36,16 +54,16 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = 1)
   }
 
+  @Test
+  @RegistryKey(key = "vcs.diff.preview.scope.navigation.to.group", value = "false")
   fun `test counter counts all changes when scoping to group is disabled`() {
-    Registry.get("vcs.diff.preview.scope.navigation.to.group").setValue(false, testRootDisposable)
-
-    val changePath = path("a.txt")
-    val unversioned = path("u1.txt")
+    val changePath = changesView.path("a.txt")
+    val unversioned = changesView.path("u1.txt")
 
     val defaultList = defaultChangeList(project, changePath)
 
-    val model = buildModel(view, listOf(defaultList), listOf(unversioned))
-    updateModelAndSelect(view, model, changePath)
+    val model = changesView.buildModel(view, listOf(defaultList), listOf(unversioned))
+    changesView.updateModelAndSelect(view, model, changePath)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -54,17 +72,18 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = 2)
   }
 
+  @Test
   fun `test current change with previous and next changes`() {
-    val p1 = path("c1.txt")
-    val p2 = path("c2.txt")
-    val p3 = path("c3.txt")
+    val p1 = changesView.path("c1.txt")
+    val p2 = changesView.path("c2.txt")
+    val p3 = changesView.path("c3.txt")
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(change(p1), change(p2), change(p3)))
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, p2)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, p2)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -74,12 +93,13 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 1, changesCount = 3)
   }
 
+  @Test
   fun `test counter is scoped to the changelist of the selected change`() {
-    val a1 = path("a1.txt")
-    val a2 = path("a2.txt")
-    val b1 = path("b1.txt")
-    val b2 = path("b2.txt")
-    val b3 = path("b3.txt")
+    val a1 = changesView.path("a1.txt")
+    val a2 = changesView.path("a2.txt")
+    val b1 = changesView.path("b1.txt")
+    val b2 = changesView.path("b2.txt")
+    val b3 = changesView.path("b3.txt")
 
     val listA = LocalChangeListImpl.Builder(project, "A").setDefault(true)
       .setChanges(listOf(change(a1), change(a2)))
@@ -88,8 +108,8 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
       .setChanges(listOf(change(b1), change(b2), change(b3)))
       .build()
 
-    val model = buildModel(view, listOf(listA, listB), emptyList())
-    updateModelAndSelect(view, model, b2)
+    val model = changesView.buildModel(view, listOf(listA, listB), emptyList())
+    changesView.updateModelAndSelect(view, model, b2)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -98,18 +118,19 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 1, changesCount = 3)
   }
 
+  @Test
   fun `test counter falls back to the selection when there is no changelist node`() {
-    val p1 = path("c1.txt")
-    val p2 = path("c2.txt")
-    val p3 = path("c3.txt")
+    val p1 = changesView.path("c1.txt")
+    val p2 = changesView.path("c2.txt")
+    val p3 = changesView.path("c3.txt")
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(change(p1), change(p2), change(p3)))
       .build()
 
     // This is what the Changes View does when changelist support is disabled.
-    val model = buildModel(view, listOf(defaultList), emptyList(), skipSingleDefaultChangeList = true)
-    updateModelAndSelect(view, model, p2)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList(), skipSingleDefaultChangeList = true)
+    changesView.updateModelAndSelect(view, model, p2)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -121,16 +142,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertTreePath(selection.nextChange!!, p3, expectChangeId = true)
   }
 
+  @Test
   fun `test counter is scoped to the explicit multiple selection`() {
-    val paths = (1..5).map { path("c$it.txt") }
+    val paths = (1..5).map { changesView.path("c$it.txt") }
     val changes = paths.map { change(it) }
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(changes)
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, paths[1])
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, paths[1])
     findNodesAndSelect(changes[1], changes[3])
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
@@ -141,16 +163,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = 2)
   }
 
+  @Test
   fun `test navigation is scoped to the explicit multiple selection`() {
-    val paths = (1..5).map { path("c$it.txt") }
+    val paths = (1..5).map { changesView.path("c$it.txt") }
     val changes = paths.map { change(it) }
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(changes)
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, paths[1])
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, paths[1])
     findNodesAndSelect(changes[1], changes[3])
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
@@ -161,16 +184,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertTreePath(selection.nextChange!!, changes[3])
   }
 
+  @Test
   fun `test moving inside the explicit multiple selection keeps it and reports the new position`() {
-    val paths = (1..5).map { path("c$it.txt") }
+    val paths = (1..5).map { changesView.path("c$it.txt") }
     val changes = paths.map { change(it) }
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(changes)
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, paths[1])
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, paths[1])
     findNodesAndSelect(changes[1], changes[3])
 
     val helper = ChangesViewDiffableSelectionHelper(view)
@@ -180,7 +204,7 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
 
     // "Compare Next File" inside the selection
     val moved = helper.moveWithinSelection(before.nextChange!!)
-    assertTrue("The move must be handled without touching the tree selection", moved)
+    assertTrue(moved, "The move must be handled without touching the tree selection")
 
     val after = helper.diffableSelection.value
     checkNotNull(after)
@@ -191,16 +215,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertNull(after.nextChange)
   }
 
+  @Test
   fun `test moving outside the explicit multiple selection is left to the tree`() {
-    val paths = (1..3).map { path("c$it.txt") }
+    val paths = (1..3).map { changesView.path("c$it.txt") }
     val changes = paths.map { change(it) }
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(changes)
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, paths[0])
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, paths[0])
     findNodesAndSelect(changes[0], changes[1])
 
     val helper = ChangesViewDiffableSelectionHelper(view)
@@ -210,16 +235,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertFalse(helper.moveWithinSelection(path))
   }
 
+  @Test
   fun `test moving with a single selection is left to the tree`() {
-    val p1 = path("c1.txt")
-    val p2 = path("c2.txt")
+    val p1 = changesView.path("c1.txt")
+    val p2 = changesView.path("c2.txt")
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(change(p1), change(p2)))
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, p1)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, p1)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val selection = checkNotNull(helper.updateSelectionOnEdt())
@@ -227,11 +253,12 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertFalse(helper.moveWithinSelection(selection.nextChange!!))
   }
 
+  @Test
   fun `test counter for a selection spanning several changelists is scoped to the selection`() {
-    val b1 = path("b1.txt")
-    val changeA1 = change(path("a1.txt"))
+    val b1 = changesView.path("b1.txt")
+    val changeA1 = change(changesView.path("a1.txt"))
     val changeB1 = change(b1)
-    val changeB2 = change(path("b2.txt"))
+    val changeB2 = change(changesView.path("b2.txt"))
 
     val listA = LocalChangeListImpl.Builder(project, "A").setDefault(true)
       .setChanges(listOf(changeA1))
@@ -240,8 +267,8 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
       .setChanges(listOf(changeB1, changeB2))
       .build()
 
-    val model = buildModel(view, listOf(listA, listB), emptyList())
-    updateModelAndSelect(view, model, b1)
+    val model = changesView.buildModel(view, listOf(listA, listB), emptyList())
+    changesView.updateModelAndSelect(view, model, b1)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val single = helper.updateSelectionOnEdt()
@@ -259,16 +286,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(extended, selectedIndex = 1, changesCount = 2)
   }
 
+  @Test
   fun `test counter is reported for a huge selection`() {
     val changesNumberExceedingLimit = ChangesUtil.MANY_CHANGES_THRESHOLD + 2
-    val paths = (0..<changesNumberExceedingLimit).map { path("c$it.txt") }
+    val paths = (0..<changesNumberExceedingLimit).map { changesView.path("c$it.txt") }
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(paths.map { change(it) })
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, paths.first())
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, paths.first())
     findNodesAndSelect(defaultList)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
@@ -276,10 +304,11 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = changesNumberExceedingLimit)
   }
 
+  @Test
   fun `test counter is updated after model change with the same selected change`() {
-    val p1 = path("c1.txt")
-    val p2 = path("c2.txt")
-    val p3 = path("c3.txt")
+    val p1 = changesView.path("c1.txt")
+    val p2 = changesView.path("c2.txt")
+    val p3 = changesView.path("c3.txt")
     val c1 = change(p1)
     val c2 = change(p2)
     val c3 = change(p3)
@@ -287,7 +316,7 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(c1, c2))
       .build()
-    updateModelAndSelect(view, buildModel(view, listOf(defaultList), emptyList()), p1)
+    changesView.updateModelAndSelect(view, changesView.buildModel(view, listOf(defaultList), emptyList()), p1)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val before = helper.updateSelectionOnEdt()
@@ -298,7 +327,7 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
       .setChanges(listOf(c1, c2, c3))
       .build()
     runInEdtAndWait {
-      view.updateTreeModel(buildModel(view, listOf(updatedList), emptyList()), ChangesViewTreeStateStrategy())
+      view.updateTreeModel(changesView.buildModel(view, listOf(updatedList), emptyList()), ChangesViewTreeStateStrategy())
       helper.updateSelectionAfterModelChange()
     }
 
@@ -308,14 +337,14 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(after, selectedIndex = 0, changesCount = 3)
   }
 
+  @Test
+  @RegistryKey(key = "vcs.diff.preview.scope.navigation.to.group", value = "false")
   fun `test ignored files are neither counted nor navigable`() {
-    Registry.get("vcs.diff.preview.scope.navigation.to.group").setValue(false, testRootDisposable)
-
-    val changePath = path("a.txt")
+    val changePath = changesView.path("a.txt")
     val defaultList = defaultChangeList(project, changePath)
 
-    val model = buildModel(view, listOf(defaultList), emptyList(), ignored = listOf(path("i1.txt"), path("i2.txt")))
-    updateModelAndSelect(view, model, changePath)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList(), ignored = listOf(changesView.path("i1.txt"), changesView.path("i2.txt")))
+    changesView.updateModelAndSelect(view, model, changePath)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -324,15 +353,16 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertNull(selection.nextChange)
   }
 
+  @Test
   fun `test current unversioned then next unversioned and previous change`() {
-    val c1 = path("c1.txt")
-    val u1 = path("u1.txt")
-    val u2 = path("u2.txt")
+    val c1 = changesView.path("c1.txt")
+    val u1 = changesView.path("u1.txt")
+    val u2 = changesView.path("u2.txt")
 
     val defaultList = defaultChangeList(project, c1)
 
-    val model = buildModel(view, listOf(defaultList), listOf(u1, u2))
-    updateModelAndSelect(view, model, u1)
+    val model = changesView.buildModel(view, listOf(defaultList), listOf(u1, u2))
+    changesView.updateModelAndSelect(view, model, u1)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -343,13 +373,14 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = 2)
   }
 
+  @Test
   fun `test only unversioned files present`() {
-    val u1 = path("u1.txt")
-    val u2 = path("u2.txt")
-    val u3 = path("u3.txt")
+    val u1 = changesView.path("u1.txt")
+    val u2 = changesView.path("u2.txt")
+    val u3 = changesView.path("u3.txt")
 
-    val model = buildModel(view, emptyList(), listOf(u1, u2, u3))
-    updateModelAndSelect(view, model, u1)
+    val model = changesView.buildModel(view, emptyList(), listOf(u1, u2, u3))
+    changesView.updateModelAndSelect(view, model, u1)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -359,12 +390,13 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = 3)
   }
 
+  @Test
   fun `test only current change`() {
-    val c1 = path("c1.txt")
+    val c1 = changesView.path("c1.txt")
     val defaultList = defaultChangeList(project, c1)
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, c1)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, c1)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -374,10 +406,11 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = 1)
   }
 
+  @Test
   fun `test only current unversioned`() {
-    val u1 = path("u1.txt")
-    val model = buildModel(view, emptyList(), listOf(u1))
-    updateModelAndSelect(view, model, u1)
+    val u1 = changesView.path("u1.txt")
+    val model = changesView.buildModel(view, emptyList(), listOf(u1))
+    changesView.updateModelAndSelect(view, model, u1)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -386,16 +419,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertNull(selection.nextChange)
   }
 
+  @Test
   fun `test change selected then selection removed`() {
-    val c1 = path("c1.txt")
-    val c2 = path("c2.txt")
+    val c1 = changesView.path("c1.txt")
+    val c2 = changesView.path("c2.txt")
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(change(c1), change(c2)))
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, c1)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, c1)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     runInEdtAndWait { helper.updateSelection() }
@@ -409,16 +443,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
   }
 
 
+  @Test
   fun `test extending the selection doesn't switch the previewed change`() {
-    val paths = (1..3).map { path("c$it.txt") }
+    val paths = (1..3).map { changesView.path("c$it.txt") }
     val changes = paths.map { change(it) }
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(changes)
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, paths[0])
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, paths[0])
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val before = helper.updateSelectionOnEdt()
@@ -434,16 +469,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertTreePath(after.selectedChange, changes[0])
   }
 
+  @Test
   fun `test shrinking the selection doesn't switch the previewed change`() {
-    val paths = (1..3).map { path("c$it.txt") }
+    val paths = (1..3).map { changesView.path("c$it.txt") }
     val changes = paths.map { change(it) }
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(changes)
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, paths[0])
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, paths[0])
     findNodesAndSelect(changes[0], changes[1])
 
     val helper = ChangesViewDiffableSelectionHelper(view)
@@ -457,16 +493,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertTreePath(after.selectedChange, changes[0])
   }
 
+  @Test
   fun `test change selected then select changelist node doesn't switch the selected change`() {
-    val c1 = path("c1.txt")
-    val c2 = path("c2.txt")
+    val c1 = changesView.path("c1.txt")
+    val c2 = changesView.path("c2.txt")
 
     val defaultList = LocalChangeListImpl.Builder(project, "Default").setDefault(true)
       .setChanges(listOf(change(c1), change(c2)))
       .build()
 
-    val model = buildModel(view, listOf(defaultList), emptyList())
-    updateModelAndSelect(view, model, c1)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList())
+    changesView.updateModelAndSelect(view, model, c1)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     helper.updateSelectionOnEdt()
@@ -484,12 +521,13 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertEquals(previous.nextChange, updated.nextChange)
   }
 
+  @Test
   fun `test unversioned selected then select unversioned root doesn't switch the selected change`() {
-    val u1 = path("u1.txt")
-    val u2 = path("u2.txt")
+    val u1 = changesView.path("u1.txt")
+    val u2 = changesView.path("u2.txt")
 
-    val model = buildModel(view, emptyList(), listOf(u1, u2))
-    updateModelAndSelect(view, model, u1)
+    val model = changesView.buildModel(view, emptyList(), listOf(u1, u2))
+    changesView.updateModelAndSelect(view, model, u1)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val previous = helper.updateSelectionOnEdt()
@@ -505,13 +543,14 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertEquals(previous.nextChange, updated.nextChange)
   }
 
+  @Test
   fun `test switch from change to unversioned`() {
-    val c1 = path("c1.txt")
-    val u1 = path("u1.txt")
+    val c1 = changesView.path("c1.txt")
+    val u1 = changesView.path("u1.txt")
 
     val defaultList = defaultChangeList(project, c1)
-    val model = buildModel(view, listOf(defaultList), listOf(u1))
-    updateModelAndSelect(view, model, c1)
+    val model = changesView.buildModel(view, listOf(defaultList), listOf(u1))
+    changesView.updateModelAndSelect(view, model, c1)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val previous = helper.updateSelectionOnEdt()
@@ -526,16 +565,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertNull(selection.nextChange)
   }
 
+  @Test
   fun `test change node and amend node affecting same file both selectable`() {
-    val filePath = path("a.txt")
+    val filePath = changesView.path("a.txt")
 
     val defaultList = defaultChangeList(project, filePath)
 
     val changeInAmend = change(filePath, "amend-revision")
     val editedCommit = createEditedCommit(listOf(changeInAmend))
 
-    val model = buildModel(view, listOf(defaultList), emptyList(), editedCommit)
-    updateModelAndSelect(view, model, filePath)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList(), editedCommit)
+    changesView.updateModelAndSelect(view, model, filePath)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -545,16 +585,17 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertNull(selection.previousChange)
   }
 
+  @Test
   fun `test multiple changes under amend node all navigable`() {
-    val pathInTheMiddle = path("c2.txt")
+    val pathInTheMiddle = changesView.path("c2.txt")
 
-    val c1 = change(path("c1.txt"))
-    val c2 = change(path("c2.txt"))
-    val c3 = change(path("c3.txt"))
+    val c1 = change(changesView.path("c1.txt"))
+    val c2 = change(changesView.path("c2.txt"))
+    val c3 = change(changesView.path("c3.txt"))
     val editedCommit = createEditedCommit(listOf(c1, c2, c3))
 
-    val model = buildModel(view, emptyList(), emptyList(), editedCommit)
-    updateModelAndSelect(view, model, pathInTheMiddle)
+    val model = changesView.buildModel(view, emptyList(), emptyList(), editedCommit)
+    changesView.updateModelAndSelect(view, model, pathInTheMiddle)
 
     val selection = ChangesViewDiffableSelectionHelper(view).updateSelectionOnEdt()
     checkNotNull(selection)
@@ -567,14 +608,15 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(selection, selectedIndex = 0, changesCount = 1)
   }
 
+  @Test
   fun `test counter counts all selected changes under amend node`() {
-    val c1 = change(path("c1.txt"))
-    val c2 = change(path("c2.txt"))
-    val c3 = change(path("c3.txt"))
+    val c1 = change(changesView.path("c1.txt"))
+    val c2 = change(changesView.path("c2.txt"))
+    val c3 = change(changesView.path("c3.txt"))
     val editedCommit = createEditedCommit(listOf(c1, c2, c3))
 
-    val model = buildModel(view, emptyList(), emptyList(), editedCommit)
-    updateModelAndSelect(view, model, path("c2.txt"))
+    val model = changesView.buildModel(view, emptyList(), emptyList(), editedCommit)
+    changesView.updateModelAndSelect(view, model, changesView.path("c2.txt"))
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val single = helper.updateSelectionOnEdt()
@@ -600,14 +642,15 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
     assertCounter(extendedFurther, selectedIndex = 1, changesCount = 3)
   }
 
+  @Test
   fun `test switch from change node to amend node affecting same file`() {
-    val filePath = path("a.txt")
+    val filePath = changesView.path("a.txt")
 
     val defaultList = defaultChangeList(project, filePath)
 
     val changeInAmend = change(filePath, "amend-revision")
-    val model = buildModel(view, listOf(defaultList), emptyList(), createEditedCommit(listOf(changeInAmend)))
-    updateModelAndSelect(view, model, filePath)
+    val model = changesView.buildModel(view, listOf(defaultList), emptyList(), createEditedCommit(listOf(changeInAmend)))
+    changesView.updateModelAndSelect(view, model, filePath)
 
     val helper = ChangesViewDiffableSelectionHelper(view)
     val previous = helper.updateSelectionOnEdt()
@@ -652,8 +695,8 @@ internal class ChangesViewDiffableSelectionHelperTest : ChangesViewTestBase() {
   }
 
   private fun assertCounter(selection: ChangesViewDiffableSelection, selectedIndex: Int, changesCount: Int) {
-    assertEquals("selectedIndex", selectedIndex, selection.selectedIndex)
-    assertEquals("changesCount", changesCount, selection.changesCount)
+    assertEquals(selectedIndex, selection.selectedIndex, "selectedIndex")
+    assertEquals(changesCount, selection.changesCount, "changesCount")
   }
 
   private fun assertTreePath(path: ChangesTreePath, expected: FilePath, expectChangeId: Boolean) {

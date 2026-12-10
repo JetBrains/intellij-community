@@ -6,8 +6,15 @@ import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.CurrentContentRevision
 import com.intellij.openapi.vcs.changes.LocalChangeListImpl
 import com.intellij.platform.vcs.changes.ChangesUtil
-import com.intellij.platform.vcs.impl.changes.ChangesViewTestBase
+import com.intellij.platform.vcs.impl.changes.changesViewFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ui.tree.TreeUtil
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.awt.Point
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
@@ -20,10 +27,22 @@ import javax.swing.tree.TreePath
  * A changes view refresh makes new nodes for the same items. A click that crosses the refresh reaches
  * the click listeners only if [ChangesTree.isSamePathUnderMouse] tells that the paths are the same.
  */
-internal class ChangesTreeSamePathUnderMouseTest : ChangesViewTestBase() {
+@TestApplication
+internal class ChangesTreeSamePathUnderMouseTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val changesView by changesViewFixture(projectFixture)
+  private val project get() = changesView.project
+  private val view get() = changesView.view
+
+  @Test
   fun `test a checkbox click is not lost when a refresh rebuilds the model between the press and the release`() {
-    view.setShowCheckboxes(true)
-    view.setSize(400, 400)
+    runInEdtAndWait {
+      view.setShowCheckboxes(true)
+      view.setSize(400, 400)
+    }
     showModel(buildModel("Default" to listOf("Main.java")))
     val point = checkBoxPoint(pathTo(view.model as DefaultTreeModel, "Main.java"))
 
@@ -31,9 +50,11 @@ internal class ChangesTreeSamePathUnderMouseTest : ChangesViewTestBase() {
     showModel(buildModel("Default" to listOf("Main.java")))
     release(point)
 
-    assertTrue(view.isIncluded(Change(null, CurrentContentRevision.create(path("Main.java")))))
+    assertTrue(view.isIncluded(Change(null, CurrentContentRevision.create(changesView.path("Main.java")))))
+    awaitAutoScrollUnblockTimer()
   }
 
+  @Test
   fun `test a path in a rebuilt model with the same content is the same`() {
     val pressed = pathTo(buildModel("Default" to listOf("Main.java")), "Main.java")
     val released = pathTo(buildModel("Default" to listOf("Main.java")), "Main.java")
@@ -41,12 +62,14 @@ internal class ChangesTreeSamePathUnderMouseTest : ChangesViewTestBase() {
     assertTrue(view.isSamePathUnderMouse(pressed, released))
   }
 
+  @Test
   fun `test a path to another file is not the same`() {
     val model = buildModel("Default" to listOf("Main.java", "Other.java"))
 
     assertFalse(view.isSamePathUnderMouse(pathTo(model, "Main.java"), pathTo(model, "Other.java")))
   }
 
+  @Test
   fun `test a file that moved to another changelist is not the same`() {
     // the checkbox of a file that moved during the click must not change
     val pressed = pathTo(buildModel("Default" to listOf("Main.java"), "Work" to emptyList()), "Main.java")
@@ -55,6 +78,7 @@ internal class ChangesTreeSamePathUnderMouseTest : ChangesViewTestBase() {
     assertFalse(view.isSamePathUnderMouse(pressed, released))
   }
 
+  @Test
   fun `test new nodes without user objects are not the same`() {
     val pressed = TreePath(arrayOf(DefaultMutableTreeNode(), DefaultMutableTreeNode()))
     val released = TreePath(arrayOf(DefaultMutableTreeNode(), DefaultMutableTreeNode()))
@@ -62,6 +86,7 @@ internal class ChangesTreeSamePathUnderMouseTest : ChangesViewTestBase() {
     assertFalse(view.isSamePathUnderMouse(pressed, released))
   }
 
+  @Test
   fun `test a missing path is the same only as another missing path`() {
     val path = pathTo(buildModel("Default" to listOf("Main.java")), "Main.java")
 
@@ -77,31 +102,39 @@ internal class ChangesTreeSamePathUnderMouseTest : ChangesViewTestBase() {
     val lists = changeLists.mapIndexed { index, (name, fileNames) ->
       LocalChangeListImpl.Builder(project, name)
         .setDefault(index == 0)
-        .setChanges(fileNames.map { Change(null, CurrentContentRevision.create(path(it))) })
+        .setChanges(fileNames.map { Change(null, CurrentContentRevision.create(changesView.path(it))) })
         .build()
     }
-    return buildModel(view, lists, emptyList())
+    return changesView.buildModel(view, lists, emptyList())
   }
 
-  private fun showModel(model: DefaultTreeModel) {
+  private fun showModel(model: DefaultTreeModel) = runInEdtAndWait {
     view.updateTreeModel(model, ChangesTree.ALWAYS_RESET)
     TreeUtil.expandAll(view)
     view.doLayout()
   }
 
+  /**
+   * Waits until the one-shot `TreeAutoscrollUnblock` timer that a press on a [com.intellij.ui.treeStructure.Tree] starts fires.
+   * The test framework fails a test that leaves a Swing timer pending.
+   */
+  private fun awaitAutoScrollUnblockTimer() {
+    Thread.sleep(700)
+  }
+
   private fun checkBoxPoint(path: TreePath): Point {
-    val bounds = checkNotNull(view.getPathBounds(path))
+    val bounds = checkNotNull(runInEdtAndGet { view.getPathBounds(path) })
     return Point(bounds.x + 2, bounds.y + bounds.height / 2)
   }
 
   private fun press(point: Point) {
     val event = mouseEvent(MouseEvent.MOUSE_PRESSED, point, InputEvent.BUTTON1_DOWN_MASK)
-    clickMouseListeners().forEach { it.mousePressed(event) }
+    runInEdtAndWait { clickMouseListeners().forEach { it.mousePressed(event) } }
   }
 
   private fun release(point: Point) {
     val event = mouseEvent(MouseEvent.MOUSE_RELEASED, point, 0)
-    clickMouseListeners().forEach { it.mouseReleased(event) }
+    runInEdtAndWait { clickMouseListeners().forEach { it.mouseReleased(event) } }
   }
 
   /**
@@ -118,7 +151,7 @@ internal class ChangesTreeSamePathUnderMouseTest : ChangesViewTestBase() {
     MouseEvent(view, id, System.currentTimeMillis(), modifiers, point.x, point.y, 1, false, MouseEvent.BUTTON1)
 
   private fun pathTo(model: DefaultTreeModel, fileName: String): TreePath {
-    val filePath: FilePath = path(fileName)
+    val filePath: FilePath = changesView.path(fileName)
     val node = TreeUtil.findNode(model.root as DefaultMutableTreeNode) { node ->
       (node.userObject as? Change)?.let(ChangesUtil::getAfterPath) == filePath
     }
