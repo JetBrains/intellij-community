@@ -426,9 +426,17 @@ c:com.intellij.ui.SimpleColoredComponent
 - *p:getIconToolTipText():java.lang.String
 f:com.intellij.ui.components.BulkListModelKt
 - *sf:refilterListModelInBulk(javax.swing.JList):V
+*:com.intellij.ui.components.JBHtmlPaneMouseWheelExtension
+- com.intellij.util.ui.ExtendableHTMLViewFactory$Extension
+- a:handleMouseWheel(javax.swing.JEditorPane,java.awt.event.MouseWheelEvent):Z
 c:com.intellij.ui.components.JBScrollPane
 - javax.swing.JScrollPane
 - *sf:FORCE_HORIZONTAL_SCROLL:com.intellij.openapi.util.Key
+*f:com.intellij.ui.components.ScrollableTablesExtension
+- com.intellij.ui.components.JBHtmlPaneMouseWheelExtension
+- <init>():V
+- handleMouseWheel(javax.swing.JEditorPane,java.awt.event.MouseWheelEvent):Z
+- invoke(javax.swing.text.Element,javax.swing.text.View):javax.swing.text.View
 c:com.intellij.ui.components.fields.ExtendableTextField
 - com.intellij.ui.components.JBTextField
 - com.intellij.ui.components.fields.ExtendableTextComponent

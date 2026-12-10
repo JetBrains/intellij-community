@@ -7690,6 +7690,7 @@ c:com.intellij.ui.components.JBHtmlPane
 - p:initializeStyleConfiguration(com.intellij.ui.components.JBHtmlPaneStyleConfiguration$Builder):V
 - p:paintComponent(java.awt.Graphics):V
 - p:processKeyEvent(java.awt.event.KeyEvent):V
+- p:processMouseWheelEvent(java.awt.event.MouseWheelEvent):V
 - f:reloadCssStylesheets():V
 - setDocument(javax.swing.text.Document):V
 - setEditorKit(javax.swing.text.EditorKit):V

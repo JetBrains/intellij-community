@@ -16,6 +16,7 @@ import com.intellij.util.ui.ExtendableHTMLViewFactory.Extensions.icons
 import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.HTMLEditorKitBuilder
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.MouseEventAdapter
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.accessibility.ScreenReader
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import java.awt.Graphics
 import java.awt.Image
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
+import java.awt.event.MouseWheelEvent
 import java.beans.PropertyChangeEvent
 import java.net.URL
 import java.util.Dictionary
@@ -135,6 +137,7 @@ open class JBHtmlPane : JEditorPane, Disposable, ExtendableHTMLViewFactory.Scale
   private val mutableBackgroundFlow: MutableStateFlow<Color> = MutableStateFlow(background)
   private val myStyleConfiguration: JBHtmlPaneStyleConfiguration
   private val myPaneConfiguration: JBHtmlPaneConfiguration
+  private var mouseWheelExtensions: List<JBHtmlPaneMouseWheelExtension> = emptyList()
 
   /**
    * Use this constructor to provide configuration for [com.intellij.ui.components.JBHtmlPane] upfront,
@@ -224,6 +227,10 @@ open class JBHtmlPane : JEditorPane, Disposable, ExtendableHTMLViewFactory.Scale
 
     super.setEditorKit(editorKit)
     border = JBUI.Borders.empty()
+    mouseWheelExtensions = myPaneConfiguration.extensions.filterIsInstance<JBHtmlPaneMouseWheelExtension>()
+    if (mouseWheelExtensions.isNotEmpty()) {
+      enableEvents(AWTEvent.MOUSE_WHEEL_EVENT_MASK)
+    }
   }
 
   override fun dispose() {
@@ -315,6 +322,17 @@ open class JBHtmlPane : JEditorPane, Disposable, ExtendableHTMLViewFactory.Scale
       return
     }
     super.processKeyEvent(e)
+  }
+
+  /**
+   * Gives a wheel event to the [JBHtmlPaneMouseWheelExtension]s of the pane.
+   *
+   * A pane with such an extension receives wheel events for them, so AWT does not pass them to an ancestor. A pane
+   * without a wheel listener passes each event that no extension took to its parent, as AWT does.
+   */
+  override fun processMouseWheelEvent(event: MouseWheelEvent) {
+    if (mouseWheelExtensions.any { it.handleMouseWheel(this, event) }) return
+    if (mouseWheelListeners.isEmpty()) MouseEventAdapter.redispatch(event, parent) else super.processMouseWheelEvent(event)
   }
 
   override fun paintComponent(g: Graphics) {

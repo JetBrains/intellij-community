@@ -10,6 +10,7 @@ import com.intellij.ui.HyperlinkAdapter
 import com.intellij.ui.components.JBHtmlPane
 import com.intellij.ui.components.JBHtmlPaneConfiguration
 import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
+import com.intellij.ui.components.ScrollableTablesExtension
 import com.intellij.util.ui.ExtendableHTMLViewFactory
 import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBInsets
@@ -83,7 +84,8 @@ private fun createHtmlPane(
       .extensions(ExtendableHTMLViewFactory.Extensions.WORD_WRAP,
                   HtmlEditorPaneUtil.CONTENT_TOOLTIP,
                   HtmlEditorPaneUtil.inlineIconExtension(aClass),
-                  HtmlEditorPaneUtil.IMAGES_EXTENSION)
+                  HtmlEditorPaneUtil.IMAGES_EXTENSION,
+                  ScrollableTablesExtension())
       .build()
   ).apply {
     isEditable = false
