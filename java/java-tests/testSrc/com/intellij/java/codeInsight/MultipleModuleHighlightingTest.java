@@ -71,7 +71,7 @@ public class MultipleModuleHighlightingTest {
                                                                       }
                                                                     }
                                                                     """).getContainingFile().getVirtualFile());
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -112,7 +112,7 @@ public class MultipleModuleHighlightingTest {
           }
       }""");
     myFixture.configureFromExistingVirtualFile(PsiUtilCore.getVirtualFile(file));
-    EdtTestUtil.runInEdtAndWait(() -> IdeaTestUtil.withLevel(mod3, LanguageLevel.JDK_1_8, myFixture::checkHighlighting));
+    IdeaTestUtil.withLevel(mod3, LanguageLevel.JDK_1_8, () -> myFixture.checkHighlighting());
   }
 
   @Test
@@ -163,7 +163,7 @@ public class MultipleModuleHighlightingTest {
       """);
 
     myFixture.configureFromExistingVirtualFile(PsiUtilCore.getVirtualFile(file));
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -192,7 +192,7 @@ public class MultipleModuleHighlightingTest {
       """);
 
     myFixture.configureFromTempProjectFile("mod2/Usage.java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -221,7 +221,7 @@ public class MultipleModuleHighlightingTest {
       """);
 
     myFixture.configureFromTempProjectFile("mod2/Usage.java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -253,7 +253,7 @@ public class MultipleModuleHighlightingTest {
       """);
 
     myFixture.configureFromTempProjectFile("mod2/Usage.java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -285,7 +285,7 @@ public class MultipleModuleHighlightingTest {
                                                                       }
                                                                     }
                                                                     """).getContainingFile().getVirtualFile());
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   private void addTwoModules() throws IOException {
@@ -324,11 +324,10 @@ public class MultipleModuleHighlightingTest {
       package p;
       <error descr="Cannot access p.A">class C <caret>extends B</error> {}
       """);
-    IntentionPreviewInfo preview = EdtTestUtil.runInEdtAndGet(() -> {
-      myFixture.checkHighlighting();
-      IntentionAction intention = myFixture.findSingleIntention("Add dependency on module 'mod2'");
-      return intention.generatePreview(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile());
-    });
+    myFixture.checkHighlighting();
+    IntentionAction intention = myFixture.findSingleIntention("Add dependency on module 'mod2'");
+    IntentionPreviewInfo preview = EdtTestUtil.runInEdtAndGet(
+      () -> intention.generatePreview(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile()));
     IntentionPreviewInfo.Html html = assertInstanceOf(IntentionPreviewInfo.Html.class, preview);
     // The current module name is a sequence of digits
     String text = html.content().toString().replaceFirst("&#39;\\d+&#39;", "&#39;module_name&#39;");
@@ -378,6 +377,6 @@ public class MultipleModuleHighlightingTest {
         }
       }
       """).getVirtualFile());
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 }

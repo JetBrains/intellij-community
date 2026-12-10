@@ -88,9 +88,7 @@ public class ClsGenerics18HighlightingTest {
       return containingFile.getNavigationElement();
     });
     assertInstanceOf(PsiFileImpl.class, navigationElement);
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.openFileInEditor(((PsiFile)navigationElement).getVirtualFile());
-      myFixture.checkHighlighting();
-    });
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.openFileInEditor(((PsiFile)navigationElement).getVirtualFile()));
+    myFixture.checkHighlighting();
   }
 }

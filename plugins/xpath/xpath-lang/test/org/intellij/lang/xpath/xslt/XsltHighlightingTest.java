@@ -3,10 +3,10 @@ package org.intellij.lang.xpath.xslt;
 
 import com.intellij.codeInsight.daemon.impl.analysis.XmlUnusedNamespaceInspection;
 import com.intellij.javaee.ExternalResourceManagerEx;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDocumentManager;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
@@ -173,11 +173,9 @@ public class XsltHighlightingTest {
 
   private long runHighlighting() {
     CodeInsightTestFixture myFixture = codeInsightFixture.get();
-    final Project project = myFixture.getProject();
-    PsiDocumentManager.getInstance(project).commitAllDocuments();
-
-    return TimeoutUtil.measureExecutionTime(() -> ReadAction.run(
-      () -> CodeInsightTestFixtureImpl.instantiateAndRun(myFixture.getFile(), myFixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, false)));
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments());
+    return TimeoutUtil.measureExecutionTime(
+      () -> CodeInsightTestFixtureImpl.instantiateAndRun(myFixture.getFile(), myFixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, false));
   }
 
   private void doXsltHighlighting() {

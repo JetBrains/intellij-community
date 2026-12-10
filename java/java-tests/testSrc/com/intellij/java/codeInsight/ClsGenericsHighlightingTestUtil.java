@@ -12,7 +12,6 @@ import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.java.LanguageLevel;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
@@ -48,7 +47,7 @@ final class ClsGenericsHighlightingTestUtil {
   static void doTest(@NotNull JavaCodeInsightTestFixture fixture, @NotNull String name) {
     addLibrary(fixture, name + ".jar");
     fixture.configureByFile(name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> fixture.checkHighlighting());
+    fixture.checkHighlighting();
   }
 
   /**

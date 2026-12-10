@@ -2,11 +2,11 @@ package com.intellij.java.injection;
 
 import com.intellij.codeInsight.daemon.LightDaemonAnalyzerFixture;
 import com.intellij.codeInsight.daemon.LineMarkerInfo;
+import com.intellij.codeInsight.daemon.ProductionDaemonTestUtil;
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType;
 import com.intellij.codeInsight.daemon.impl.LineMarkersPass;
-import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl;
 import com.intellij.codeInsight.daemon.impl.actions.ShowErrorDescriptionAction;
 import com.intellij.codeInsight.daemon.impl.analysis.XmlUnresolvedReferenceInspection;
 import com.intellij.codeInspection.deadCode.UnusedDeclarationInspection;
@@ -314,7 +314,7 @@ public class JavaInjectedLanguageHighlightingTest {
   }
 
   @Test
-  public void testInjectedFragmentsHighlightedIncrementallyAsSoonAsTheyAvailable/*Stress*/() {
+  public void testInjectedFragmentsHighlightedIncrementallyAsSoonAsTheyAvailable/*Stress*/() throws Throwable {
     if (Runtime.getRuntime().availableProcessors() <= 4) {
       // background range marker update requires additional threads, so it may be slow when not enough cores
       return;
@@ -333,31 +333,34 @@ public class JavaInjectedLanguageHighlightingTest {
     LightJavaCodeInsightTestFixture myFixture = daemon.getFixture();
     EdtTestUtil.runInEdtAndWait(() -> ((EditorImpl)myFixture.getEditor()).getScrollPane().getViewport().setSize(1000, 1000));
 
-    daemon.type("*");
-    daemon.backspace();
-    CodeInsightTestFixtureImpl.ensureIndexesUpToDate(myFixture.getProject());
-    EdtTestUtil.runInEdtAndWait(() -> {
-      PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
-      AtomicLong prevErrorStamp = new AtomicLong(System.currentTimeMillis());
-      List<HighlightInfo> allErrors = Collections.synchronizedList(new ArrayList<>());
-      new TestDaemonCodeAnalyzerImpl(myFixture.getProject()).waitForDaemonToFinish(myFixture.getFile(), () -> {
-        List<HighlightInfo> errors = DaemonCodeAnalyzerImpl.getHighlights(myFixture.getEditor().getDocument(), HighlightSeverity.ERROR, myFixture.getProject());
-        if (!errors.equals(allErrors)) {
-          allErrors.clear();
-          allErrors.addAll(errors);
-          int expectedDelay = errors.stream()
-            .mapToInt(e -> Integer.parseInt(e.getText())) // text='1' -> 1
-            .max().getAsInt() * 1000;
-          long now = System.currentTimeMillis();
-          long actualDelay = Math.abs(now - prevErrorStamp.get());
-          if (actualDelay > expectedDelay * 2L) {
-            fail("Incremental highlighting doesn't work. Expected injected error to be (incrementally) generated in "+expectedDelay+"ms, but arrived after "+actualDelay+"ms delay instead: "+errors);
+    ProductionDaemonTestUtil.runTestInProduction(daemon.isStressTest(), daemon.getDaemonCodeAnalyzer(), () -> {
+      daemon.type("*");
+      daemon.backspace();
+      CodeInsightTestFixtureImpl.ensureIndexesUpToDate(myFixture.getProject());
+      EdtTestUtil.runInEdtAndWait(() -> {
+        PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
+        AtomicLong prevErrorStamp = new AtomicLong(System.currentTimeMillis());
+        List<HighlightInfo> allErrors = Collections.synchronizedList(new ArrayList<>());
+        daemon.getTestDaemonCodeAnalyzer().waitForDaemonToFinish(myFixture.getFile(), () -> {
+          List<HighlightInfo> errors = ReadAction.computeBlocking(() ->
+            DaemonCodeAnalyzerImpl.getHighlights(myFixture.getEditor().getDocument(), HighlightSeverity.ERROR, myFixture.getProject()));
+          if (!errors.equals(allErrors)) {
+            allErrors.clear();
+            allErrors.addAll(errors);
+            int expectedDelay = errors.stream()
+              .mapToInt(e -> Integer.parseInt(e.getText())) // text='1' -> 1
+              .max().getAsInt() * 1000;
+            long now = System.currentTimeMillis();
+            long actualDelay = Math.abs(now - prevErrorStamp.get());
+            if (actualDelay > expectedDelay * 2L) {
+              fail("Expected the next injected error within " + expectedDelay * 2L + "ms, but it took " + actualDelay + "ms: " + errors);
+            }
+            prevErrorStamp.set(now);
           }
-          prevErrorStamp.set(now);
-        }
-      });
-      allErrors.sort(Comparator.comparingInt(HighlightInfo::getActualStartOffset));
-      assertEquals(N, allErrors.size());
+        });
+        allErrors.sort(Comparator.comparingInt(info -> info.getActualStartOffset()));
+        assertEquals(N, allErrors.size());
+      }, false);
     });
   }
 

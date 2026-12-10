@@ -128,7 +128,7 @@ public class MultipleJdksHighlightingTest {
       ModuleRootModificationUtil.updateModel(module, model -> ClsGenericsHighlightingTestUtil.commitLibraryModel(model, myFixture.getTestDataPath(), name + ".jar"));
     }
     myFixture.configureByFile("java8/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -141,7 +141,7 @@ public class MultipleJdksHighlightingTest {
     }
 
     myFixture.configureByFile("java8/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -209,7 +209,7 @@ public class MultipleJdksHighlightingTest {
   public void testBoxedTypesWhenPreGenericJDKPresentInProject() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("java8/p/" + myTestName + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -219,7 +219,7 @@ public class MultipleJdksHighlightingTest {
     final String name = myTestName;
     myFixture.copyFileToProject("java3/p/" + name + ".java");
     myFixture.configureByFiles("java7/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -230,7 +230,7 @@ public class MultipleJdksHighlightingTest {
     final String name = myTestName;
     myFixture.copyFileToProject("java3/p/" + name + ".java");
     myFixture.configureByFiles("java7/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -241,7 +241,7 @@ public class MultipleJdksHighlightingTest {
     final String name = myTestName;
     myFixture.copyFileToProject("java7/p/" + name + ".java");
     myFixture.configureByFiles("java3/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -252,7 +252,7 @@ public class MultipleJdksHighlightingTest {
     final String name = myTestName;
     myFixture.copyFileToProject("java7/p/" + name + ".java");
     myFixture.configureByFiles("java3/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -261,7 +261,7 @@ public class MultipleJdksHighlightingTest {
     addDependencies_37_78();
     final String name = myTestName;
     myFixture.configureByFiles("java3/p/" + name + ".java", "java7/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -273,7 +273,7 @@ public class MultipleJdksHighlightingTest {
 
     final String testName = myTestName;
     myFixture.configureByFiles("java8/p/" + testName + ".java", "java7/p/" + testName + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -285,7 +285,7 @@ public class MultipleJdksHighlightingTest {
     myFixture.copyFileToProject("java8/p/" + testName + ".java");
 
     myFixture.configureByFiles("java8/p/" + testName + ".java", "java3/p/" + testName + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -339,7 +339,7 @@ public class MultipleJdksHighlightingTest {
     final String name = myTestName;
     myFixture.copyFileToProject("java3/p/" + name + ".java");
     myFixture.configureByFiles("java8/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -388,9 +388,8 @@ public class MultipleJdksHighlightingTest {
                                               "  getClassLoadingLock(\"\"); " +
                                               "}}");
     myFixture.configureFromExistingVirtualFile(file.getVirtualFile());
+    myFixture.checkHighlighting();
     RangeHighlighter[] highlighters = EdtTestUtil.runInEdtAndGet(() -> {
-      myFixture.checkHighlighting();
-
       HighlightUsagesHandler.invoke(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile());
       return myFixture.getEditor().getMarkupModel().getAllHighlighters();
     });
@@ -401,14 +400,14 @@ public class MultipleJdksHighlightingTest {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String name = myTestName;
     myFixture.configureByFiles("java7/p/" + name + ".java", "java8/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
   private void doTest3Modules() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String name = myTestName;
     myFixture.configureByFiles("java3/p/" + name + ".java", "java7/p/" + name + ".java", "java8/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 
 
@@ -420,6 +419,6 @@ public class MultipleJdksHighlightingTest {
     }
 
     myFixture.configureByFiles("java7/p/" + name + ".java", "java8/p/" + name + ".java");
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkHighlighting());
+    myFixture.checkHighlighting();
   }
 }

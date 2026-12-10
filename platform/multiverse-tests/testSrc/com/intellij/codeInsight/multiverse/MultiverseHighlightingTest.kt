@@ -27,7 +27,10 @@ import com.intellij.multiverse.ModuleContextImpl
 import com.intellij.multiverse.SdkContextImpl
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
@@ -255,19 +258,24 @@ class MultiverseHighlightingTest {
     val (first, second) = contexts
     val fileStatusMap = myDaemonCodeAnalyzer.fileStatusMap
 
-    withContext(Dispatchers.EDT) {
+    withContext(Dispatchers.UiWithModelAccess) {
       ProductionDaemonTestUtil.runTestInProduction(false, myDaemonCodeAnalyzer) {
-        EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor))
-        context = first
+        WriteIntentReadAction.run {
+          EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor))
+          context = first
+        }
         myTestDaemonCodeAnalyzer.waitForDaemonToFinish(myFile)
-        assertTrue(myDaemonCodeAnalyzer.isAllAnalysisFinished(myFile), "precondition: analysis under the first context finishes")
+        assertTrue(runReadActionBlocking { myDaemonCodeAnalyzer.isAllAnalysisFinished(myFile) },
+                   "precondition: analysis under the first context finishes")
 
-        context = second
-        myDaemonCodeAnalyzer.restart(myFile, "test")
+        WriteIntentReadAction.run {
+          context = second
+          myDaemonCodeAnalyzer.restart(myFile, "test")
+        }
         assertFalse(fileStatusMap.allDirtyScopesAreNullFor(editor.document, first), "the restart dirties the context the editor left")
         myTestDaemonCodeAnalyzer.waitForDaemonToFinish(myFile)
         assertFalse(fileStatusMap.allDirtyScopesAreNullFor(editor.document, first), "nothing re-analyzes the context the editor left")
-        assertTrue(myDaemonCodeAnalyzer.isAllAnalysisFinished(myFile), "analysis under the second context finishes")
+        assertTrue(runReadActionBlocking { myDaemonCodeAnalyzer.isAllAnalysisFinished(myFile) }, "analysis under the second context finishes")
         val textEditor = TextEditorProvider.getInstance().getTextEditor(editor)
         assertTrue(DaemonCodeAnalyzerEx.isHighlightingCompleted(textEditor, project), "the editor reports its highlighting as completed")
       }
@@ -282,14 +290,17 @@ class MultiverseHighlightingTest {
     val document = editor.document
     val fileStatusMap = myDaemonCodeAnalyzer.fileStatusMap
 
-    withContext(Dispatchers.EDT) {
+    val editor2 = withContext(Dispatchers.EDT) {
       val editor2 = EditorFactory.getInstance().createEditor(document, project)
       Disposer.register(testRootDisposable) { EditorFactory.getInstance().releaseEditor(editor2) }
       context = first
       EditorContextManager.getInstance(project).setEditorContext(editor2, SingleEditorContext(second))
+      editor2
+    }
 
+    withContext(Dispatchers.UiWithModelAccess) {
       ProductionDaemonTestUtil.runTestInProduction(false, myDaemonCodeAnalyzer) {
-        EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor, editor2))
+        WriteIntentReadAction.run { EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor, editor2)) }
         repeat(10) { i ->
           WriteCommandAction.runWriteCommandAction(project) {
             document.insertString(document.text.indexOf("comment") + "comment".length, "x")
@@ -299,7 +310,7 @@ class MultiverseHighlightingTest {
 
           assertTrue(fileStatusMap.allDirtyScopesAreNullFor(document, first), "edit $i: the daemon analyzes the context of the first editor")
           assertTrue(fileStatusMap.allDirtyScopesAreNullFor(document, second), "edit $i: the daemon analyzes the context of the second editor")
-          assertThat(getAllDocumentHighlights().map { it.description })
+          assertThat(runReadActionBlocking { getAllDocumentHighlights().map { it.description } })
             .describedAs("edit $i: both contexts have a warning")
             .containsExactly("Comment warning module-context module2",
                              "Comment warning module-context $name")
@@ -316,7 +327,7 @@ class MultiverseHighlightingTest {
     // Other subsystems resolve the context of a new editor in the background, so drop the contexts right before the daemon reads them.
     // The daemon reads the embedded editors right before it computes their dedup keys.
     var dropContexts = true
-    withContext(Dispatchers.EDT) {
+    val (embeddedEditors, startedEditors) = withContext(Dispatchers.EDT) {
       val embeddedEditors = List(2) { createEditor(document) }
       openInEditorWithTextEditors(embeddedEditors) {
         if (dropContexts) {
@@ -329,9 +340,12 @@ class MultiverseHighlightingTest {
           dropContexts = false
         }
       })
+      embeddedEditors to startedEditors
+    }
 
+    withContext(Dispatchers.UiWithModelAccess) {
       ProductionDaemonTestUtil.runTestInProduction(false, myDaemonCodeAnalyzer) {
-        EditorTracker.getInstance(project).setActiveEditorsInTests(emptyList())
+        WriteIntentReadAction.run { EditorTracker.getInstance(project).setActiveEditorsInTests(emptyList()) }
         myTestDaemonCodeAnalyzer.waitForDaemonToFinish(myFile)
         assertThat(startedEditors.distinct()).describedAs("the daemon highlights each editor").containsExactlyInAnyOrderElementsOf(embeddedEditors)
       }
@@ -344,7 +358,7 @@ class MultiverseHighlightingTest {
     fixture.configureByText(JavaFileType.INSTANCE, "class C {}")
     val document = editor.document
     val context = getPreferredContext()
-    withContext(Dispatchers.EDT) {
+    val (validEditor, startedEditors) = withContext(Dispatchers.EDT) {
       val invalidEditor = EditorFactory.getInstance().createEditor(document, project)
       val validEditor = createEditor(document)
       for (embeddedEditor in listOf(invalidEditor, validEditor)) {
@@ -352,10 +366,12 @@ class MultiverseHighlightingTest {
       }
       EditorFactory.getInstance().releaseEditor(invalidEditor)
       openInEditorWithTextEditors(listOf(invalidEditor, validEditor))
-      val startedEditors = collectStartedEditors()
+      validEditor to collectStartedEditors()
+    }
 
+    withContext(Dispatchers.UiWithModelAccess) {
       ProductionDaemonTestUtil.runTestInProduction(false, myDaemonCodeAnalyzer) {
-        EditorTracker.getInstance(project).setActiveEditorsInTests(emptyList())
+        WriteIntentReadAction.run { EditorTracker.getInstance(project).setActiveEditorsInTests(emptyList()) }
         myTestDaemonCodeAnalyzer.waitForDaemonToFinish(myFile)
         assertThat(startedEditors.distinct()).describedAs("the daemon highlights the valid editor only").containsExactly(validEditor)
       }
@@ -370,11 +386,10 @@ class MultiverseHighlightingTest {
     val document = editor.document
     val fileStatusMap = myDaemonCodeAnalyzer.fileStatusMap
 
-    withContext(Dispatchers.EDT) {
-      context = first
-
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteIntentReadAction.run { context = first }
       ProductionDaemonTestUtil.runTestInProduction(false, myDaemonCodeAnalyzer) {
-        EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor))
+        WriteIntentReadAction.run { EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor)) }
         myTestDaemonCodeAnalyzer.waitForDaemonToFinish(myFile)
         assertTrue(fileStatusMap.allDirtyScopesAreNullFor(document, first), "precondition: the daemon analyzes the first context")
         assertFalse(fileStatusMap.allDirtyScopesAreNullFor(document, second), "precondition: the second context is not analyzed")
