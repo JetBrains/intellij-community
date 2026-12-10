@@ -33,6 +33,7 @@ import com.intellij.util.ui.html.LineViewEx
 import com.intellij.util.ui.html.ParagraphViewEx
 import com.intellij.util.ui.html.SummaryView
 import com.intellij.util.ui.html.WbrView
+import com.intellij.util.ui.html.WordWrapParagraphView
 import com.intellij.util.ui.html.getIntAttr
 import com.jetbrains.JBR
 import org.jetbrains.annotations.ApiStatus
@@ -48,7 +49,6 @@ import java.util.Base64
 import java.util.BitSet
 import javax.imageio.ImageIO
 import javax.swing.Icon
-import javax.swing.SizeRequirements
 import javax.swing.text.AbstractDocument
 import javax.swing.text.BadLocationException
 import javax.swing.text.Element
@@ -69,7 +69,6 @@ import javax.swing.text.html.ParagraphView
 import javax.swing.text.html.parser.ContentModel
 import javax.swing.text.html.parser.DTD
 import javax.swing.text.html.parser.ParserDelegator
-import kotlin.math.max
 
 /**
  * Pluggable [HTMLFactory] which allows overriding and adding functionality to [HTMLFactory] without using inheritance
@@ -471,15 +470,7 @@ private class WordWrapExtension : Extension {
   override fun invoke(elem: Element, defaultView: View): View? {
     if (defaultView !is ParagraphView) return null
 
-    return object : ParagraphView(elem) {
-      override fun calculateMinorAxisRequirements(axis: Int, requirements: SizeRequirements?): SizeRequirements =
-        (requirements ?: SizeRequirements()).apply {
-          minimum = layoutPool.getMinimumSpan(axis).toInt()
-          preferred = max(minimum, layoutPool.getPreferredSpan(axis).toInt())
-          maximum = Int.MAX_VALUE
-          alignment = 0.5f
-        }
-    }
+    return WordWrapParagraphView(elem)
   }
 }
 
