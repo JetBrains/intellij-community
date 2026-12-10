@@ -3,6 +3,7 @@
 package com.intellij.testFramework
 
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.platform.testFramework.teamCity.LoggedTestErrorFiles
 import com.intellij.tests.testJvmClassPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -32,6 +33,7 @@ class SyntheticTestLocationTest {
     processBuilder.environment().apply {
       remove("TEAMCITY_VERSION")
       remove("TEST_UNDECLARED_OUTPUTS_DIR")
+      remove(LoggedTestErrorFiles.REPORTS_DIR_ENV)
       if (isTeamCity) put("TEAMCITY_VERSION", "test")
       if (isBazel) put("TEST_UNDECLARED_OUTPUTS_DIR", directory.resolve("outputs").toString())
     }
