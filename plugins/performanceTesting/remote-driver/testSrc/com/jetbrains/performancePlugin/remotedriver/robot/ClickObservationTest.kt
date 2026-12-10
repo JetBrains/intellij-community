@@ -209,6 +209,21 @@ internal class ClickObservationTest {
   }
 
   @Test
+  fun `a late copy of the first release on the target keeps the second press`() {
+    val header = JPanel().apply {
+      addMouseListener(object : MouseAdapter() {})
+      add(target)
+    }
+    val click = observe(header, count = 2)
+    click.send(MOUSE_PRESSED, count = 1)
+    click.send(MOUSE_RELEASED, count = 1)
+    click.send(MOUSE_PRESSED, count = 2)
+    click.send(MOUSE_RELEASED, header, count = 1)
+    click.send(MOUSE_RELEASED, count = 2)
+    assertTrue(click.delivered)
+  }
+
+  @Test
   fun `a release on the target completes an ordinary click`() {
     val click = observe()
     click.send(MOUSE_PRESSED)

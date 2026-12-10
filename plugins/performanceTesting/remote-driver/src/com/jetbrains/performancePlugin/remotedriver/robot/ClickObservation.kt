@@ -79,7 +79,7 @@ internal class ClickObservation(
     val source = event.component ?: return
     lastEvents[event.id] = record(event)
     if (!isCounted(event)) {
-      if (event.id == MouseEvent.MOUSE_RELEASED) pressed = null
+      if (event.id == MouseEvent.MOUSE_RELEASED && source === pressed) pressed = null
       return
     }
 
