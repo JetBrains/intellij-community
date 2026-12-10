@@ -15,3 +15,10 @@ import org.jetbrains.annotations.ApiStatus
  */
 val Project.workspace: Workspace
   get() = ApplicationManager.getApplication().service<WorkspaceManager>().getWorkspace(this)
+
+/**
+ * The workspace of this project, or `null` in codeServer and in the analyzer, where the workspace manager is unavailable.
+ * In each other product it is never `null`, and [workspace] is the shorter form.
+ */
+val Project.workspaceOrNull: Workspace?
+  get() = ApplicationManager.getApplication().getService(WorkspaceManager::class.java)?.getWorkspace(this)

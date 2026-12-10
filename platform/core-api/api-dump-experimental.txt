@@ -429,6 +429,7 @@ f:com.intellij.openapi.vfs.VirtualFileUtil
 - <init>(com.intellij.openapi.vfs.VirtualFileListener,com.intellij.openapi.vfs.VirtualFileSystem):V
 *f:com.intellij.openapi.workspace.ProjectWorkspacesKt
 - sf:getWorkspace(com.intellij.openapi.project.Project):com.intellij.openapi.workspace.Workspace
+- sf:getWorkspaceOrNull(com.intellij.openapi.project.Project):com.intellij.openapi.workspace.Workspace
 *:com.intellij.openapi.workspace.Workspace
 - com.intellij.openapi.components.ComponentManager
 - a:getProjects():java.util.List

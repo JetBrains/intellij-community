@@ -34,7 +34,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerManager
-import com.intellij.openapi.workspace.workspace
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.util.PlatformUtils
 import com.intellij.util.SlowOperations
@@ -113,12 +113,8 @@ class EditorHistoryManager internal constructor(
 
   /** Registers in the workspace order, and unregisters when the scope of this manager ends. */
   private suspend fun registerInWorkspace() {
-    val workspace = try {
-      project.workspace
-    }
-    catch (_: IllegalStateException) {
-      return // no workspace in this environment, the manager keeps its own order
-    }
+    // with no workspace in this environment, the manager keeps its own order
+    val workspace = project.workspaceOrNull ?: return
     var order: WorkspaceEditorHistory? = null
     try {
       order = workspace.serviceAsync<WorkspaceEditorHistory>()

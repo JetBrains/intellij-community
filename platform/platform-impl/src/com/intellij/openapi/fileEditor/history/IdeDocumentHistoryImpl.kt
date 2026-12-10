@@ -29,8 +29,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.workspace.workspace
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.util.messages.Topic
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.annotations.ApiStatus
@@ -363,11 +363,6 @@ internal class LegacyRecentPlacesListenerBridge(private val project: Project) : 
 
 /** The history of the workspace of [project]. With no workspace, a history of [project] alone that ends with [coroutineScope]. */
 private fun workspaceHistoryOf(project: Project, coroutineScope: CoroutineScope): WorkspaceDocumentHistory {
-  val workspace = try {
-    project.workspace
-  }
-  catch (_: IllegalStateException) {
-    return WorkspaceDocumentHistory(coroutineScope, project) { project }
-  }
+  val workspace = project.workspaceOrNull ?: return WorkspaceDocumentHistory(coroutineScope, project) { project }
   return workspace.service<WorkspaceDocumentHistory>()
 }
