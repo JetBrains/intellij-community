@@ -220,8 +220,10 @@ internal fun createRunConfigurationsActionGroup(project: Project, selectedFile: 
   actions.add(createRunConfigurationActionGroup(configurationMap, alreadyShownIds, withShowAllToggle) {
     createRunConfigurationWithInlines(project, it, runExecutor, debugExecutor, false)
   })
-  if (RunConfigurationsComboBoxAction.hasRunCurrentFileItem(project)) {
-    actions.add(createCurrentFileWithInlineActions(project, selectedFile, runExecutor, debugExecutor))
+  // the current file of a frame can belong to another project than its only run project
+  val currentFileProject = FrameRunConfigurations.currentFileProjectOf(project)
+  if (RunConfigurationsComboBoxAction.hasRunCurrentFileItem(currentFileProject)) {
+    actions.add(createCurrentFileWithInlineActions(currentFileProject, selectedFile, runExecutor, debugExecutor))
   }
   actions.add(Separator.create())
   actions.add(ActionManager.getInstance().getAction("editRunConfigurations"))

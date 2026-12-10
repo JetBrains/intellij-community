@@ -109,6 +109,7 @@ enum class ProjectFrameCapability {
    *
    * The frame UI lists it as no project: the project selector of the Settings window, the Run widget and the selector of a
    * tool window skip it, and the frame title never names it. It still has an editor card, and it closes with its frame owner.
+   * While it is the active project of the frame, "Current File" of the Run widget is the file of its selected editor.
    * See `IdeFrameGuests.isHiddenGuest`.
    */
   HIDDEN_FRAME_GUEST,

@@ -87,14 +87,20 @@ object FrameRunConfigurations {
    *
    * A frame shows the editors of its active project, so this is the active project of the frame when it is a run project.
    * Else it is the first run project.
+   *
+   * An active hidden guest is also the answer, see [IdeFrameGuests.isHiddenGuest]. It is no run project, and the frame
+   * shows its editors, so the selected editor of a run project is not the editor that the user sees.
    */
   @JvmStatic
   fun currentFileProjectOf(project: Project): Project {
+    val active = IdeFrameGuests.activeProjectOf(project)
+    if (IdeFrameGuests.isHiddenGuest(active)) {
+      return active
+    }
     val runProjects = runProjectsOf(project)
     if (runProjects.size <= 1) {
       return runProjects.singleOrNull() ?: project
     }
-    val active = IdeFrameGuests.activeProjectOf(project)
     return if (active in runProjects) active else runProjects.first()
   }
 
