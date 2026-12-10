@@ -32,6 +32,10 @@ private const val POINT_TOLERANCE = 2
  *
  * If a popup trigger opens a menu on press, the release can complete the click in that menu or its window.
  *
+ * An AWT listener before this one can run a nested event loop for the press, for example to fill a component popup menu.
+ * The loop delivers the release and the clicked event before the press reaches the component.
+ * The press then confirms the click if it reaches the recipient of these events before its queue dispatch ends.
+ *
  * @param deepestComponentAt finds the deepest component under the point of a queue event.
  * @param isOverDnDSelection tells if the point of a queue event is over the selection of a `DnDAware` component.
  */
@@ -62,6 +66,12 @@ internal class ClickObservation(
   private var dndPress: MouseEvent? = null
   /** The AWT listeners received [dndPress] itself, so `IdeGlassPaneImpl` handled the press and the release. */
   private var glassPanePressed = false
+  /** The counted press while the IDE event queue dispatches it. */
+  private var pressInDispatch: MouseEvent? = null
+  /** The recipient of the counted release that a nested event loop delivered before [pressInDispatch] reached a component. */
+  private var nestedRelease: Component? = null
+  /** A nested event loop delivered the counted clicked event to the target before [pressInDispatch] reached a component. */
+  private var nestedClickOnTarget = false
   private var pressed: Component? = null
   private var menuPathBeforePress: Array<MenuElement>? = null
   private var pressedOnTarget = false
@@ -86,6 +96,10 @@ internal class ClickObservation(
     received.add(event.id)
     val onTarget = isRecipient(source)
     if (onTarget) sawTargetEvent = true
+    if (event.id != MouseEvent.MOUSE_PRESSED && pressInDispatch != null && MouseEvent.MOUSE_PRESSED !in received) {
+      if (event.id == MouseEvent.MOUSE_RELEASED) nestedRelease = source else nestedClickOnTarget = onTarget
+      return
+    }
     when (event.id) {
       MouseEvent.MOUSE_PRESSED -> {
         pressed = source
@@ -95,6 +109,8 @@ internal class ClickObservation(
           MenuSelectionManager.defaultManager().selectedPath
         }
         else null
+        val nestedClick = if (strict) nestedClickOnTarget && !isConsumed(MouseEvent.MOUSE_RELEASED) else nestedRelease === source
+        if (onTarget && nestedClick) completed.countDown()
       }
       MouseEvent.MOUSE_RELEASED -> {
         if (source === pressed) {
@@ -133,7 +149,19 @@ internal class ClickObservation(
     lastQueueEvents[event.id] = record(event)
     if (event.id == MouseEvent.MOUSE_CLICKED || !isCounted(event)) return
     queued[event.id] = mouseRecipientAt(event)
-    if (event.id == MouseEvent.MOUSE_PRESSED) dndPress = event.takeIf(isOverDnDSelection)
+    if (event.id == MouseEvent.MOUSE_PRESSED) {
+      dndPress = event.takeIf(isOverDnDSelection)
+      pressInDispatch = event
+    }
+  }
+
+  /** Call it on the EDT after the IDE event queue dispatches the event. */
+  @Synchronized
+  fun queueDispatchFinished(event: AWTEvent) {
+    if (event !== pressInDispatch) return
+    pressInDispatch = null
+    nestedRelease = null
+    nestedClickOnTarget = false
   }
 
   /**

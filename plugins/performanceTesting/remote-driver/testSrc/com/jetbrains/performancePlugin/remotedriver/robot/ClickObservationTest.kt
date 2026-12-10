@@ -40,8 +40,10 @@ internal class ClickObservationTest {
 
   /** Dispatches the event through the queue. A null [recipient] means that the IDE consumes the event. */
   private fun ClickObservation.dispatch(id: Int, recipient: Component? = target) {
-    queueDispatchStarted(queueEvent(id))
+    val event = queueEvent(id)
+    queueDispatchStarted(event)
     if (recipient != null) send(id, recipient)
+    queueDispatchFinished(event)
   }
 
   private fun queueEvent(id: Int) = MouseEvent(window, id, 1, 0, 105, 105, point.x, point.y, 1, false, BUTTON1)
@@ -271,6 +273,40 @@ internal class ClickObservationTest {
         selection.clearSelectedPath()
       }
     }
+  }
+
+  /** An earlier AWT listener runs a nested event loop in the dispatch of the press, so the release and the clicked event come first. */
+  private fun ClickObservation.pressWithNestedLoop(pressRecipient: Component = target, pressAfterDispatch: Boolean = false) {
+    val press = queueEvent(MOUSE_PRESSED)
+    queueDispatchStarted(press)
+    dispatch(MOUSE_RELEASED)
+    send(MOUSE_CLICKED)
+    if (pressAfterDispatch) queueDispatchFinished(press)
+    send(MOUSE_PRESSED, pressRecipient)
+    queueDispatchFinished(press)
+  }
+
+  @Test
+  fun `a press after its nested release and clicked event confirms the click`() {
+    for (strict in listOf(false, true)) {
+      val click = observe(strict = strict)
+      click.pressWithNestedLoop()
+      assertTrue(click.delivered, "strict=$strict")
+    }
+  }
+
+  @Test
+  fun `a press after the end of its queue dispatch cannot confirm an earlier release`() {
+    val click = observe()
+    click.pressWithNestedLoop(pressAfterDispatch = true)
+    assertFalse(click.delivered)
+  }
+
+  @Test
+  fun `a press on another component cannot confirm the nested release on the target`() {
+    val click = observe()
+    click.pressWithNestedLoop(pressRecipient = JButton("OK"))
+    assertFalse(click.delivered)
   }
 
   @Test

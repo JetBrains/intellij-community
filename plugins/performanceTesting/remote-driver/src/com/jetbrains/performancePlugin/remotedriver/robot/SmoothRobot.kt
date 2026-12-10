@@ -179,6 +179,9 @@ internal class SmoothRobot(
       @Suppress("DEPRECATION")
       IdeEventQueue.getInstance()
         .addPreprocessor(IdeEventQueue.EventDispatcher { observation.queueDispatchStarted(it); false }, queueObservation)
+      @Suppress("DEPRECATION")
+      IdeEventQueue.getInstance()
+        .addPostprocessor(IdeEventQueue.EventDispatcher { observation.queueDispatchFinished(it); false }, queueObservation)
       basicRobot.click(observation.screenPoint, button, count)
       observation.awaitDelivery(CLICK_DELIVERY_TIMEOUT)
       if (!observation.delivered) performOnEdt { observation.confirmIfTargetGone() }
