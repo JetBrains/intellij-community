@@ -3,6 +3,7 @@ package com.intellij.openapi.updateSettings.impl
 
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.util.JDOMUtil
+import com.intellij.platform.testFramework.plugins.PluginUpdateSourceTestUtil
 import com.intellij.testFramework.TestModeFlags
 import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
@@ -31,12 +32,12 @@ internal class PluginUpdateSourceImportTest {
     val keptSource = service.createCustomRepositoryPluginUpdateSourceId("https://kept.example")
     val localSource = service.createCustomRepositoryPluginUpdateSourceId("https://local.example")
 
-    writeSources(source, mapOf(
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(source, mapOf(
       replace to replacementSource,
       add to addedSource,
       PluginId.getId("skip") to service.createCustomRepositoryPluginUpdateSourceId("https://skipped.example"),
     ))
-    writeSources(destination, mapOf(
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(destination, mapOf(
       replace to service.createCustomRepositoryPluginUpdateSourceId("https://old.example"),
       keep to keptSource,
       noSource to localSource,
@@ -45,7 +46,7 @@ internal class PluginUpdateSourceImportTest {
     PluginUpdateSourceConfigMerger.mergeImportedSourcesIntoConfigFile(source, destination, setOf(replace, add, noSource))
 
     TestModeFlags.runWithFlag(FORCE_INTERNAL_USER_FOR_TESTS_IN_PLUGIN_UPDATE_SOURCES, true) {
-      assertThat(PluginUpdateSourceServiceImpl.readEarly(destination)).containsExactlyInAnyOrderEntriesOf(mapOf(
+      assertThat(PluginUpdateSourceTestUtil.readPluginUpdateSources(destination)).containsExactlyInAnyOrderEntriesOf(mapOf(
         replace to replacementSource,
         add to addedSource,
         keep to keptSource,
@@ -61,15 +62,14 @@ internal class PluginUpdateSourceImportTest {
     val destination = tempDir.resolve("destination")
     val imported = PluginId.getId("imported")
     val importedSource = PluginUpdateSourceService.getInstance().createMarketplacePluginUpdateSourceId()
-    val destinationFile = PluginUpdateSourceConfigMerger.getConfigFile(destination)
-    assertNotNull(destinationFile)
+    val destinationFile = PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(destination)
 
-    writeSources(source, mapOf(imported to importedSource))
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(source, mapOf(imported to importedSource))
     JDOMUtil.write(configWithUnrelatedComponent(), destinationFile)
 
     PluginUpdateSourceConfigMerger.mergeImportedSourcesIntoConfigFile(source, destination, setOf(imported))
 
-    assertThat(PluginUpdateSourceServiceImpl.readEarly(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
+    assertThat(PluginUpdateSourceTestUtil.readPluginUpdateSources(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
     assertUnrelatedComponentPreserved(destination)
   }
 
@@ -79,17 +79,17 @@ internal class PluginUpdateSourceImportTest {
     val destination = tempDir.resolve("destination")
     val imported = PluginId.getId("imported")
     val importedSource = PluginUpdateSourceService.getInstance().createMarketplacePluginUpdateSourceId()
-    val destinationFile = PluginUpdateSourceConfigMerger.getConfigFile(destination)
+    val destinationFile = PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(destination)
 
     PluginUpdateSourceConfigMerger.mergeImportedSourcesIntoConfigFile(source, destination, setOf(imported))
     assertThat(destinationFile).doesNotExist()
 
-    writeSources(source, mapOf(imported to importedSource))
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(source, mapOf(imported to importedSource))
     PluginUpdateSourceConfigMerger.mergeImportedSourcesIntoConfigFile(source, destination, setOf(PluginId.getId("skipped")))
     assertThat(destinationFile).doesNotExist()
 
     PluginUpdateSourceConfigMerger.mergeImportedSourcesIntoConfigFile(source, destination, setOf(imported))
-    assertThat(PluginUpdateSourceServiceImpl.readEarly(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
+    assertThat(PluginUpdateSourceTestUtil.readPluginUpdateSources(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
   }
 
   @Test
@@ -98,17 +98,17 @@ internal class PluginUpdateSourceImportTest {
     val destination = tempDir.resolve("destination")
     val imported = PluginId.getId("imported")
     val importedSource = PluginUpdateSourceService.getInstance().createMarketplacePluginUpdateSourceId()
-    val destinationFile = PluginUpdateSourceConfigMerger.getConfigFile(destination)
-    assertNotNull(destinationFile)
+    val destinationFile = PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(destination)
 
-    writeSources(source, mapOf(imported to importedSource), fullFileElement = configWithUnrelatedComponent())
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(source, mapOf(imported to importedSource),
+                                                       fullFileElement = configWithUnrelatedComponent())
     assertThat(destinationFile).doesNotExist()
 
     PluginUpdateSourceConfigMerger.mergeImportedSourcesIntoConfigFile(source, destination, setOf(imported))
 
     val componentNames = JDOMUtil.load(destinationFile).getChildren("component").map { it.getAttributeValue("name") }
     assertThat(componentNames).containsExactly(PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_COMPONENT)
-    assertThat(PluginUpdateSourceServiceImpl.readEarly(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
+    assertThat(PluginUpdateSourceTestUtil.readPluginUpdateSources(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
   }
 
   private fun configWithUnrelatedComponent(): Element {
@@ -119,18 +119,10 @@ internal class PluginUpdateSourceImportTest {
   }
 
   private fun assertUnrelatedComponentPreserved(configDir: Path) {
-    val configFile = PluginUpdateSourceConfigMerger.getConfigFile(configDir)
-    assertNotNull(configFile)
+    val configFile = PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(configDir)
     val component = JDOMUtil.load(configFile).getChildren("component").singleOrNull { it.getAttributeValue("name") == "OtherSettings" }
     assertNotNull(component)
     assertThat(component.getAttributeValue("enabled")).isEqualTo("true")
     assertThat(component.getChildText("value")).isEqualTo("keep")
-  }
-
-  private fun writeSources(configDir: Path, sources: Map<PluginId, PluginUpdateSource>, fullFileElement: Element = Element("application")) {
-    val configFile = PluginUpdateSourceConfigMerger.getConfigFile(configDir)
-    assertNotNull(configFile)
-    PluginUpdateSourceConfigMerger.writeState(PluginUpdateSourceServiceImpl.State.fromSources(sources),
-                                              configFile, fullFileElement)
   }
 }

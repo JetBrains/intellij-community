@@ -12,12 +12,13 @@ import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.updateSettings.impl.PluginAutoUpdateService
-import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSource
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger.importPluginUpdateSourcesIntoService
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceService
 import com.intellij.openapi.updateSettings.impl.UpdateOptions
 import com.intellij.openapi.updateSettings.impl.UpdateSettings
 import com.intellij.openapi.util.JDOMUtil
+import com.intellij.platform.testFramework.plugins.PluginUpdateSourceTestUtil
 import com.intellij.platform.testFramework.plugins.buildMainJar
 import com.intellij.platform.testFramework.plugins.depends
 import com.intellij.platform.testFramework.plugins.dependsIntellijModulesLang
@@ -144,7 +145,8 @@ internal class JbPluginUpdateSettingsImportTest {
 
     assertTrue(destinationPlugins.resolve("selected.jar").exists())
     assertFalse(destinationPlugins.resolve("dependency.jar").exists())
-    assertSavedSourceHosts(mapOf("selected" to "https://selected.example"))
+    val selectedSource = PluginUpdateSourceService.getInstance().createCustomRepositoryPluginUpdateSourceId(SELECTED_SOURCE_HOST)
+    assertSavedSources(mapOf(pluginId to selectedSource))
   }
 
   @Test
@@ -155,12 +157,13 @@ internal class JbPluginUpdateSettingsImportTest {
 
     importPluginUpdateSourcesIntoService(source, setOf(pluginId), downloadedPluginModels = mapOf(pluginId to model))
 
-    assertSavedSourceHosts(mapOf("selected" to repository))
+    val downloadedSource = PluginUpdateSourceService.getInstance().createCustomRepositoryPluginUpdateSourceId(repository)
+    assertSavedSources(mapOf(pluginId to downloadedSource))
   }
 
   @Test
   fun `an unreadable source file still allows recording downloads`() = withLiveUpdateSources { pluginId ->
-    updateSourcesFile(source).createDirectories()
+    PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(source).createDirectories()
     importPluginUpdateSourcesIntoService(source, setOf(pluginId), downloadedFromMarketplacePluginIds = setOf(pluginId))
 
     val service = PluginUpdateSourceService.getInstance()
@@ -204,34 +207,24 @@ internal class JbPluginUpdateSettingsImportTest {
     }
   }
 
-  private fun updateSourcesFile(configDir: Path): Path = requireNotNull(PluginUpdateSourceConfigMerger.getConfigFile(configDir))
-
-  private suspend fun assertSavedSourceHosts(expected: Map<String, String>) {
+  private suspend fun assertSavedSources(expected: Map<PluginId, PluginUpdateSource>) {
     saveSettings(ApplicationManager.getApplication(), forceSavingAllSettings = true)
-    val component = JDOMUtil.load(updateSourcesFile(PathManager.getConfigDir())).getChild("component")
-    val hosts = component.getChild("sources").getChildren("entry").associate {
-      it.getAttributeValue("pluginId") to it.getChild("updateSource").getAttributeValue("host")
-    }
-    assertEquals(expected, hosts)
+    assertEquals(expected, PluginUpdateSourceTestUtil.readPluginUpdateSources(PathManager.getConfigDir()))
   }
 
   private fun writeUpdateSources() {
-    updateSourcesFile(source).createParentDirectories().writeText("""
-      <application>
-        <component name="PluginUpdateSources">
-          <sources>
-            <entry pluginId="selected"><updateSource host="https://selected.example" isMarketplace="false" /></entry>
-            <entry pluginId="dependency"><updateSource host="https://dependency.example" isMarketplace="false" /></entry>
-          </sources>
-        </component>
-      </application>
-      """.trimIndent())
+    val service = PluginUpdateSourceService.getInstance()
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(source, mapOf(
+      PluginId.getId("selected") to service.createCustomRepositoryPluginUpdateSourceId(SELECTED_SOURCE_HOST),
+      PluginId.getId("dependency") to service.createCustomRepositoryPluginUpdateSourceId("https://dependency.example"),
+    ))
   }
 
   private companion object {
     const val UPDATES_PATH = "options/updates.xml"
     const val DESTINATION_HOST = "https://destination.example.com/plugins.xml"
     const val DESTINATION_LAST_CHECK = 42L
+    const val SELECTED_SOURCE_HOST = "https://selected.example"
     val sourceHosts = listOf("https://first.example.com/plugins.xml", "https://second.example.com/plugins.xml")
     val sourceSettings = """
       <application>

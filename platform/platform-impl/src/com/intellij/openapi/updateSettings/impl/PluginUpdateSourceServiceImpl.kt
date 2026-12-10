@@ -66,10 +66,7 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
     @Throws(IOException::class)
     fun readEarly(): Map<PluginId, PluginUpdateSource> = readSources(PathManager.getConfigDir())
 
-    @TestOnly
-    internal fun readEarly(configDir: Path): Map<PluginId, PluginUpdateSource> = readSources(configDir)
-
-    private fun readSources(configDir: Path): Map<PluginId, PluginUpdateSource> {
+    internal fun readSources(configDir: Path): Map<PluginId, PluginUpdateSource> {
       val state = ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java, configDir)
                   ?: return emptyMap()
       return state.sources.entries.associate { entry ->

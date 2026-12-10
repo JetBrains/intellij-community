@@ -18,7 +18,7 @@ import com.intellij.util.system.OS
 import org.jdom.Element
 import org.jdom.JDOMException
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.annotations.VisibleForTesting
+import org.jetbrains.annotations.TestOnly
 import org.jetbrains.jps.model.serialization.JDomSerializationUtil
 import java.io.IOException
 import java.nio.file.Files
@@ -143,8 +143,16 @@ object PluginUpdateSourceConfigMerger {
     return sourcesToImport
   }
 
-  @VisibleForTesting
-  internal fun writeState(state: PluginUpdateSourceServiceImpl.State, destinationFile: Path, fullFileElement: Element) {
+  @TestOnly
+  fun readSourcesForTest(configDir: Path): Map<PluginId, PluginUpdateSource> =
+    PluginUpdateSourceServiceImpl.readSources(configDir)
+
+  @TestOnly
+  fun writeSourcesForTest(destinationFile: Path, sources: Map<PluginId, PluginUpdateSource>, fullFileElement: Element) {
+    writeState(PluginUpdateSourceServiceImpl.State.fromSources(sources), destinationFile, fullFileElement)
+  }
+
+  private fun writeState(state: PluginUpdateSourceServiceImpl.State, destinationFile: Path, fullFileElement: Element) {
     val mergedElement = JDomSerializationUtil.createComponentElement(PLUGIN_UPDATE_SOURCES_COMPONENT)
     serializeObjectInto(state, mergedElement)
     JDomSerializationUtil.addComponent(fullFileElement, mergedElement)
