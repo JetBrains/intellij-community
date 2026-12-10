@@ -2,14 +2,17 @@
 package com.intellij.openapi.vcs;
 
 import com.intellij.openapi.vcs.changes.committed.CommittedChangeListRenderer;
-import com.intellij.testFramework.fixtures.LightPlatformCodeInsightFixture4TestCase;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
 import java.awt.Font;
 import java.awt.FontMetrics;
 
-public class TruncaterTest extends LightPlatformCodeInsightFixture4TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class TruncaterTest {
   @Test
   public void testTruncationByWords() {
     FontMetrics metrics = new JLabel().getFontMetrics(new Font(Font.DIALOG, Font.PLAIN, 10));

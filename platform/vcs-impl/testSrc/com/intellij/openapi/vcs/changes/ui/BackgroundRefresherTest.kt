@@ -2,29 +2,26 @@
 package com.intellij.openapi.vcs.changes.ui
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.RuleChain
-import org.junit.Assert
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 @TestFor(classes = [BackgroundRefresher::class])
+@TestApplication
 class BackgroundRefresherTest {
-  val disposableRule = DisposableRule()
-
-  @JvmField
-  @Rule
-  val chain = RuleChain(ApplicationRule(), disposableRule)
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   @Test
   fun requestCancelsPreviousRequests() {
-    val refresher = BackgroundRefresher<Int>("T", disposableRule.disposable)
+    val refresher = BackgroundRefresher<Int>("T", testDisposable)
 
     val refresh1Started = CompletableFuture<Unit>()
     val result1 = refresher.requestRefresh(0) {
@@ -46,8 +43,8 @@ class BackgroundRefresherTest {
       2
     }
 
-    Assert.assertEquals(2, result2.blockingGet(5000))
-    Assert.assertEquals(2, result1.blockingGet(5000))
+    Assertions.assertEquals(2, result2.blockingGet(5000))
+    Assertions.assertEquals(2, result1.blockingGet(5000))
   }
 
   @Test
@@ -97,8 +94,8 @@ class BackgroundRefresherTest {
     }
     refreshStarted.get()
     Disposer.dispose(disposable)
-    Assert.assertNull(result.blockingGet(10000))
-    Assert.assertFalse(refreshEnded.isDone)
+    Assertions.assertNull(result.blockingGet(10000))
+    Assertions.assertFalse(refreshEnded.isDone)
   }
 
   @Test
@@ -110,12 +107,12 @@ class BackgroundRefresherTest {
     val refreshWhenDisposed = refresher.requestRefresh(0) {
       1
     }
-    Assert.assertNull(refreshWhenDisposed.blockingGet(10000))
+    Assertions.assertNull(refreshWhenDisposed.blockingGet(10000))
   }
 
   @Test
   fun refreshReturnsException() {
-    val refresher = BackgroundRefresher<Any>("T", disposableRule.disposable)
+    val refresher = BackgroundRefresher<Any>("T", testDisposable)
 
     val result = refresher.requestRefresh(0) {
       throw IllegalStateException("some text")
@@ -123,21 +120,21 @@ class BackgroundRefresherTest {
 
     try {
       result.blockingGet(10000)
-      Assert.fail()
+      Assertions.fail<Unit>("An exception was expected")
     } catch (e: IllegalStateException) {
-      Assert.assertEquals("some text", e.message)
+      Assertions.assertEquals("some text", e.message)
     }
   }
 
   @Test
   fun refreshReturnsCanceledException() {
-    val refresher = BackgroundRefresher<Any>("T", disposableRule.disposable)
+    val refresher = BackgroundRefresher<Any>("T", testDisposable)
     val result = refresher.requestRefresh(0) {
       throw ProcessCanceledException()
     }
     try {
       result.blockingGet(10000)
-      Assert.fail()
+      Assertions.fail<Unit>("An exception was expected")
     } catch (_: ProcessCanceledException) {
     }
   }

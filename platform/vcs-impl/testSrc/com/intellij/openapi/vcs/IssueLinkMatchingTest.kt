@@ -1,15 +1,15 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs
 
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class IssueLinkMatchingTest {
   private var _issueNavigationConfiguration: IssueNavigationConfiguration? = null
   private val issueNavigationConfiguration get() = _issueNavigationConfiguration!!
 
-  @Before
+  @BeforeEach
   fun before() {
     _issueNavigationConfiguration = IssueNavigationConfiguration()
   }

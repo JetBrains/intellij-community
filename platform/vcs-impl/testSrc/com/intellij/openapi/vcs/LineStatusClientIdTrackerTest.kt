@@ -3,8 +3,8 @@ package com.intellij.openapi.vcs
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.openapi.vcs.ex.mergeSortedClientIds
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class LineStatusClientIdTrackerTest {
   @Test
@@ -47,12 +47,12 @@ class LineStatusClientIdTrackerTest {
   }
 
   private fun checkMergeSortedClientIds(clientIds1: List<ClientId>, clientIds2: List<ClientId>) {
-    assertEquals("Invalid test input", clientIds1.sortedBy { it.value }, clientIds1)
-    assertEquals("Invalid test input", clientIds2.sortedBy { it.value }, clientIds2)
+    assertEquals(clientIds1.sortedBy { it.value }, clientIds1, "Invalid test input")
+    assertEquals(clientIds2.sortedBy { it.value }, clientIds2, "Invalid test input")
 
     val expected = naiveMergeSortedClientIds(clientIds1, clientIds2)
     val actual = mergeSortedClientIds(clientIds1, clientIds2)
-    assertEquals("Input: {$clientIds1}, {$clientIds2}", expected, actual)
+    assertEquals(expected, actual, "Input: {$clientIds1}, {$clientIds2}")
   }
 
   private fun naiveMergeSortedClientIds(clientIds1: List<ClientId>, clientIds2: List<ClientId>): List<ClientId> {

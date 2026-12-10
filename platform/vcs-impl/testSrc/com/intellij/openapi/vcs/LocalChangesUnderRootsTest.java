@@ -1,6 +1,8 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ContentRevision;
@@ -11,12 +13,15 @@ import com.intellij.openapi.vcs.impl.LocalChangesUnderRoots;
 import com.intellij.openapi.vcs.impl.projectlevelman.AllVcses;
 import com.intellij.openapi.vcs.impl.projectlevelman.AllVcsesI;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.vcs.MockChangeListManager;
 import com.intellij.testFramework.vcs.MockContentRevision;
 import com.intellij.vcsUtil.VcsUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,20 +31,30 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class LocalChangesUnderRootsTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class LocalChangesUnderRootsTest {
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
   private static final String MOCK = "Mock";
 
   private MockChangeListManager myChangeListManager;
   private VirtualFile myBaseDir;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  private Project myProject;
 
+  @BeforeEach
+  void setUp() {
+    myProject = projectFixture.get();
     myChangeListManager = new MockChangeListManager();
     myBaseDir = PlatformTestUtil.getOrCreateProjectBaseDir(myProject);
   }
 
+  @Test
   public void testChangesInTwoGitRoots() {
     AllVcsesI myVcses = AllVcses.getInstance(myProject);
     myVcses.registerManually(new MockAbstractVcs(myProject, MOCK));
@@ -63,7 +78,7 @@ public class LocalChangesUnderRootsTest extends HeavyPlatformTestCase {
   }
 
   private static void assertEqualMaps(Map<VirtualFile, Collection<Change>> expected, Map<VirtualFile, Collection<Change>> actual) {
-    assertEquals("Maps size is different. " + expectedActualMessage(expected, actual), expected.size(), actual.size());
+    assertEquals(expected.size(), actual.size(), "Maps size is different. " + expectedActualMessage(expected, actual));
     for (Map.Entry<VirtualFile, Collection<Change>> expectedEntry : expected.entrySet()) {
       VirtualFile root = expectedEntry.getKey();
       if (!actual.containsKey(root)) {
@@ -73,7 +88,7 @@ public class LocalChangesUnderRootsTest extends HeavyPlatformTestCase {
       List<Change> actualChanges = new ArrayList<>(actual.get(root));
       Collections.sort(expectedChanges, ChangesComparator.getInstance(false));
       Collections.sort(actualChanges, ChangesComparator.getInstance(false));
-      assertEquals("Changes not equal for root [" + root + "]. " + expectedActualMessage(expected, actual), expectedChanges, actualChanges);
+      assertEquals(expectedChanges, actualChanges, "Changes not equal for root [" + root + "]. " + expectedActualMessage(expected, actual));
     }
   }
 

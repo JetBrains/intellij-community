@@ -8,8 +8,8 @@ import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.containers.ContainerUtil;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,40 +18,49 @@ import java.util.List;
 import java.util.Random;
 import java.util.TreeSet;
 
-public class HierarchicalFilePathComparatorTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class HierarchicalFilePathComparatorTest {
+  @Test
   public void testInOneDirectory() {
     assertEquals(-1, compare("~/project/A.java", "~/project/B.java"));
     assertEquals(1, compare("~/project/Z.java", "~/project/B.java"));
   }
 
+  @Test
   public void testInDifferentDirs() {
     assertEquals(-1, compare("~/project/aaa/A.java", "~/project/bbb/B.java"));
     assertEquals(-1, compare("~/project/aaa/B.java", "~/project/zzz/A.java"));
     assertEquals(1, compare("~/project/zzz/A.java", "~/project/aaa/B.java"));
   }
 
+  @Test
   public void testInSubDir() {
     // all folders precede plain files
-    assertEquals("Folders should precede plain files", -1, compare("~/project/dir/subdir/A.java", "~/project/dir/B.java"));
-    assertEquals("Folders should precede plain files", -1, compare("~/project/dir/A.java", "~/project/B.java"));
-    assertEquals("Folders should precede plain files", 1, compare("~/project/B.java", "~/project/dir/subdir/A.java"));
+    assertEquals(-1, compare("~/project/dir/subdir/A.java", "~/project/dir/B.java"), "Folders should precede plain files");
+    assertEquals(-1, compare("~/project/dir/A.java", "~/project/B.java"), "Folders should precede plain files");
+    assertEquals(1, compare("~/project/B.java", "~/project/dir/subdir/A.java"), "Folders should precede plain files");
   }
 
+  @Test
   public void testEqualPaths() {
-    assertEquals("Equal paths should compare to 0", 0, compare("~/project/A.java", "~/project/A.java"));
-    assertEquals("Equal paths should compare to 0", 0, compare("~/project/aaa/A.java", "~/project/aaa/A.java"));
+    assertEquals(0, compare("~/project/A.java", "~/project/A.java"), "Equal paths should compare to 0");
+    assertEquals(0, compare("~/project/aaa/A.java", "~/project/aaa/A.java"), "Equal paths should compare to 0");
   }
 
+  @Test
   public void testRootPaths() {
     assertEquals(0, compare("/", "/"));
   }
 
+  @Test
   public void testSamePrefixFolder() {
     assertEquals(-1, compare("~/project/aaa/", "~/project/aaa-qwe/"));
     assertEquals(-1, compare("~/project/aaa/A.java", "~/project/aaa-qwe/A.java"));
     assertEquals(1, compare("~/project/zzz-qwe.java", "~/project/zzz/"));
   }
 
+  @Test
   public void testRootDirectory() {
     assertEquals(0, compare("A.java", "A.java"));
     assertEquals(0, compare("/aaa/", "/aaa/"));
@@ -59,11 +68,13 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     assertEquals(-1, compare("/aaa/", "/ZZ.java"));
   }
 
+  @Test
   public void testCaseIgnored() {
     assertEquals(-1, compare("a.java", "B.java"));
     assertEquals(-1, compare("A.java", "b.java"));
   }
 
+  @Test
   public void testAssociativeBug() {
     assertEquals(1, compare("/folder/aaa-qwerty/", "/folder/aaa/"));
     assertEquals(1, compare("/folder/aaa/.gitignore", "/folder/aaa/"));
@@ -71,12 +82,14 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     assertEquals(1, compare("/folder/aaa-qwerty/qwerty", "/folder/aaa/qwerty/"));
   }
 
+  @Test
   public void testTransitiveBug() {
     assertEquals(1, compare("/folder/abd", "/folder/abd/"));
     assertEquals(1, compare("/folder/abx/", "/folder/abd/"));
     assertEquals(-1, compare("/folder/abx/", "/folder/abd"));
   }
 
+  @Test
   public void testCaseSensitiveOrder() {
     assertStrictOrderedPaths(
       HierarchicalFilePathComparator.CASE_SENSITIVE,
@@ -123,6 +136,7 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     );
   }
 
+  @Test
   public void testCaseInsensitiveOrder() {
     assertStrictOrderedPaths(
       HierarchicalFilePathComparator.CASE_INSENSITIVE,
@@ -189,6 +203,7 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     );
   }
 
+  @Test
   public void testNaturalOrder() {
     assertStrictOrderedPaths(
       HierarchicalFilePathComparator.NATURAL,
@@ -254,6 +269,7 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     );
   }
 
+  @Test
   public void testTransitive() {
     List<String> paths = Arrays
       .asList("/", "~", "/~", "/~/", "~/project/A.java", "~/project/B.java", "~/project/Z.java", "~/project/a.java", "~/project/b.java",
@@ -280,6 +296,7 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     assertComparisonContractNotViolated(filePaths, HierarchicalFilePathComparator.CASE_INSENSITIVE);
   }
 
+  @Test
   @PerformanceUnitTest
   public void testNaturalPerformance() {
     List<FilePath> filePaths = generatePerformanceTestFilePaths();
@@ -288,6 +305,7 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     }).start();
   }
 
+  @Test
   @PerformanceUnitTest
   public void testCaseInsensitivePerformance() {
     List<FilePath> filePaths = generatePerformanceTestFilePaths();
@@ -296,6 +314,7 @@ public class HierarchicalFilePathComparatorTest extends TestCase {
     }).start();
   }
 
+  @Test
   @PerformanceUnitTest
   public void testCaseSensitivePerformance() {
     List<FilePath> filePaths = generatePerformanceTestFilePaths();

@@ -2,74 +2,81 @@
 package com.intellij.openapi.vcs
 
 import com.intellij.codeInsight.actions.ChangedRangesShifter
-import com.intellij.diff.DiffTestCase
 import com.intellij.diff.comparison.ByCharRt
 import com.intellij.diff.comparison.CancellationChecker
 import com.intellij.diff.util.Range
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class ChangedRangesShifterTest : TestCase() {
+class ChangedRangesShifterTest {
 
+  @Test
   fun testEmptyNoChanges() {
     val a = "abcdef"
     val b = "abcdef"
     val c = "abcdef"
     val actual = shift(a, b, c)
-    DiffTestCase.assertEquals(emptyList<Range>(), actual)
+    assertEquals(emptyList<Range>(), actual)
   }
 
+  @Test
   fun testInsertionPropagates() {
     val a = "abcde"
     val b = "abXcde"
     val c = "abXcYde"
     val actual = shift(a, b, c)
     val expected = listOf(Range(2, 2, 2, 3))
-    DiffTestCase.assertEquals(expected, actual)
+    assertEquals(expected, actual)
   }
 
+  @Test
   fun testDeletionThenOffsetShift() {
     val a = "abcdEFgh"
     val b = "abcdgh"
     val c = "aXYbcdgh"
     val actual = shift(a, b, c)
     val expected = listOf(Range(4, 6, 6, 6))
-    DiffTestCase.assertEquals(expected, actual)
+    assertEquals(expected, actual)
   }
 
+  @Test
   fun testAdjacentChangesExtendTarget() {
     val a = "abcd"
     val b = "aXcd"
     val c = "aYZd"
     val actual = shift(a, b, c)
     val expected = listOf(Range(1, 3, 1, 3))
-    DiffTestCase.assertEquals(expected, actual)
+    assertEquals(expected, actual)
   }
 
+  @Test
   fun testChangeFromLatestIgnored() {
     val a = "abcde"
     val b = "aXcde"
     val c = "aXcYe"
     val actual = shift(a, b, c)
     val expected = listOf(Range(1, 2, 1, 2))
-    DiffTestCase.assertEquals(expected, actual)
+    assertEquals(expected, actual)
   }
 
+  @Test
   fun testInsertionErasure() {
     val a = "abcde"
     val b = "aXbcde"
     val c = "abcYe"
     val actual = shift(a, b, c)
     val expected = listOf<Range>()
-    DiffTestCase.assertEquals(expected, actual)
+    assertEquals(expected, actual)
   }
 
+  @Test
   fun testModificationErasure() {
     val a = "abcde"
     val b = "aXcde"
     val c = "abcYe"
     val actual = shift(a, b, c)
     val expected = listOf(Range(1, 2, 1, 2))
-    DiffTestCase.assertEquals(expected, actual)
+    assertEquals(expected, actual)
   }
 
   private fun shift(text1: String, text2: String, text3: String): List<Range> {

@@ -20,10 +20,12 @@ import com.intellij.openapi.vcs.LocalFilePath
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.ContentRevision
 import com.intellij.openapi.vcs.history.VcsRevisionNumber
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
-class ZipChangesTest : TestCase() {
+class ZipChangesTest {
+  @Test
   fun testTrivial() {
     test({
       !"A" - 0 - 1
@@ -58,6 +60,7 @@ class ZipChangesTest : TestCase() {
     })
   }
 
+  @Test
   fun testSimple() {
     test({
       !"A" - 0 - 1
@@ -122,6 +125,7 @@ class ZipChangesTest : TestCase() {
     })
   }
 
+  @Test
   fun testMovement() {
     test({
       !"A" - 0 - 1
@@ -173,6 +177,7 @@ class ZipChangesTest : TestCase() {
     })
   }
 
+  @Test
   fun testTricky() {
     /*
      * These might be non-optimal atm. Feel free to change the logic.
@@ -278,8 +283,8 @@ class ZipChangesTest : TestCase() {
     val after = CommittedChangesTreeBrowser.zipChanges(beforeChanges)
     val afterChanges = after.map { MyChange(it) }
 
-    UsefulTestCase.assertSameElements(afterChanges, expectedChanges)
-    if (ordered) UsefulTestCase.assertOrderedEquals(afterChanges, expectedChanges)
+    assertThat<Change>(afterChanges).hasSameSizeAs(expectedChanges).hasSameElementsAs(expectedChanges)
+    if (ordered) assertThat<Change>(afterChanges).containsExactlyElementsOf(expectedChanges)
   }
 
   private inner class ChangelistBuilder() {
