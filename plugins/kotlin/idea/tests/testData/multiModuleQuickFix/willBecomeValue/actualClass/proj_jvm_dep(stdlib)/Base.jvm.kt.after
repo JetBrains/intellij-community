@@ -1,0 +1,4 @@
+// COMPILER_ARGUMENTS: -Xexpect-actual-classes
+@OptIn(ExperimentalValueClassesApi::class)
+@WillBecomeValue
+actual abstract class Base actual constructor()

@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.fakeOverrideOriginal
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.shortenReferences
@@ -52,6 +53,7 @@ import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
+import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
@@ -105,14 +107,35 @@ internal object WillBecomeValueFixFactories {
         } else {
             KotlinBundle.message("fix.add.annotation.text.declaration.and.superclasses", annotationName, className)
         }
-        val targets = classesToMark
-            .flatMap { declaration -> declaration.collectAllExpectAndActualDeclaration(withSelf = true).filterIsInstance<KtClass>() }
-            .distinct()
-            .map { declaration ->
+        val targets = collectExpectAndActualClasses(classesToMark)
+            ?.map { declaration ->
                 val addOptIn = analyze(declaration) { !declaration.isOptInAllowed(experimentalValueClassesApiClassId) }
                 MarkSuperclassesFix.Target(declaration.createSmartPointer(), addOptIn)
-            }
+            } ?: return null
         return MarkSuperclassesFix(entry, MarkSuperclassesFix.Context(targets, text))
+    }
+
+    /**
+     * Gives [classes] with their `expect` and `actual` classes.
+     * An `actual typealias` adds the class behind it and the superclasses of that class, because the platform compilation checks them.
+     * Gives `null` when a class behind an `actual typealias` cannot get `@WillBecomeValue`.
+     */
+    private fun collectExpectAndActualClasses(classes: List<KtClass>): List<KtClass>? {
+        val result = LinkedHashSet<KtClass>()
+        for (declaration in classes) {
+            for (counterpart in declaration.collectAllExpectAndActualDeclaration(withSelf = true)) {
+                when (counterpart) {
+                    is KtClass -> result += counterpart
+                    is KtTypeAlias -> result += collectAliasedClassesToMark(counterpart) ?: return null
+                }
+            }
+        }
+        return result.toList()
+    }
+
+    private fun collectAliasedClassesToMark(typeAlias: KtTypeAlias): List<KtClass>? = analyze(typeAlias) {
+        val aliasedClass = typeAlias.symbol.expandedType.expandedSymbol as? KaNamedClassSymbol ?: return@analyze null
+        collectClassesToMark(aliasedClass)
     }
 
     /**

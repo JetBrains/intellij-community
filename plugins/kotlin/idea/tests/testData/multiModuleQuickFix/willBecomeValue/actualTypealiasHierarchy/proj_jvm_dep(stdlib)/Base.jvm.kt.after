@@ -1,0 +1,10 @@
+// COMPILER_ARGUMENTS: -Xexpect-actual-classes
+@OptIn(ExperimentalValueClassesApi::class)
+@WillBecomeValue
+abstract class JvmRoot
+
+@OptIn(ExperimentalValueClassesApi::class)
+@WillBecomeValue
+abstract class JvmBase : JvmRoot()
+
+actual typealias Base = JvmBase

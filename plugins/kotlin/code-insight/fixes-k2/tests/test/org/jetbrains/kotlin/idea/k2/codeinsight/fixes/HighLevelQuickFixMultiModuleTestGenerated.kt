@@ -1850,4 +1850,39 @@ abstract class HighLevelQuickFixMultiModuleTestGenerated {
             runTest("../../../idea/tests/testData/multiModuleQuickFix/redundantNullableReturnType/expectTopLevelProperty/")
         }
     }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue")
+    class WillBecomeValue : AbstractHighLevelQuickFixMultiModuleTest() {
+        @Test
+        @TestMetadata("actualClass")
+        fun testActualClass() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/actualClass/")
+        }
+
+        @Test
+        @TestMetadata("actualTypealias")
+        fun testActualTypealias() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/actualTypealias/")
+        }
+
+        @Test
+        @TestMetadata("actualTypealiasHierarchy")
+        fun testActualTypealiasHierarchy() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/actualTypealiasHierarchy/")
+        }
+
+        @Test
+        @TestMetadata("actualTypealiasToLibraryClass")
+        fun testActualTypealiasToLibraryClass() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/actualTypealiasToLibraryClass/")
+        }
+
+        @Test
+        @TestMetadata("actualTypealiasToOpenClass")
+        fun testActualTypealiasToOpenClass() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/willBecomeValue/actualTypealiasToOpenClass/")
+        }
+    }
 }
