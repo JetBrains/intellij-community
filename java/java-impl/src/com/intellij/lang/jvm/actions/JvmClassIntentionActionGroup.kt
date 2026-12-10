@@ -19,12 +19,8 @@ import com.intellij.openapi.ui.popup.util.BaseListPopupStep
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.PsiElementProcessor
-import java.awt.Component
-import javax.swing.JLabel
-import javax.swing.JList
-import javax.swing.ListCellRenderer
+import com.intellij.ui.dsl.listCellRenderer.listCellRenderer
 import javax.swing.ListSelectionModel
-import javax.swing.SwingConstants
 
 public open class JvmClassIntentionActionGroup(
   actions: List<JvmGroupIntentionAction>,
@@ -114,10 +110,10 @@ public open class JvmClassIntentionActionGroup(
     }
 
     return JBPopupFactory.getInstance().createListPopup(project, step) {
-      ListCellRenderer<JvmGroupIntentionAction>(fun(_: JList<out JvmGroupIntentionAction>, value: JvmGroupIntentionAction, _: Int, _: Boolean, _: Boolean): Component {
-        val icon = value.asModCommandAction()?.getPresentation(ActionContext.from(editor, psiFile))?.icon ?: AllIcons.Actions.QuickfixBulb
-        return JLabel(value.text, icon, SwingConstants.LEFT)
-      })
+      listCellRenderer<JvmGroupIntentionAction> {
+        icon(value.asModCommandAction()?.getPresentation(ActionContext.from(editor, psiFile))?.icon ?: AllIcons.Actions.QuickfixBulb)
+        text(value.text)
+      }
     }
   }
 }
