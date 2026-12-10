@@ -6,7 +6,6 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.rendering.KaPiece
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
-import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingOption
 import org.jetbrains.kotlin.analysis.api.rendering.pushEmpty
 import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.scopes.memberScope
@@ -21,7 +20,7 @@ import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFi
 import org.jetbrains.kotlin.idea.quickfix.replaceWith.ReplaceProtectedToPublishedApiCallFix
 import org.jetbrains.kotlin.idea.util.withShortNames
 import org.jetbrains.kotlin.idea.util.withoutAnnotations
-import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.idea.util.withoutModifiers
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtReferenceExpression
@@ -38,9 +37,7 @@ internal object ReplaceProtectedToPublishedApiCallFixFactory {
         withoutAnnotations()
         pushEmpty(KaPiece.ValueParameterDefaultValue)
         pushEmpty(KaPiece.PropertyAccessors)
-        set(KaRenderingOption.Modifiers) { _, modifiers ->
-            modifiers.filter { it in KtTokens.MODALITY_MODIFIERS }
-        }
+        withoutModifiers()
     }
 
     context(session: KaSession)
