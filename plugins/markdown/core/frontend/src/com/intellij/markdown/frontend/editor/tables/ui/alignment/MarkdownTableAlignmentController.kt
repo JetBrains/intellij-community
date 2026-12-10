@@ -30,9 +30,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.intellij.plugins.markdown.editor.livepreview.isLivePreviewEnabled
+import org.intellij.plugins.markdown.editor.livepreview.livePreviewConfigurationFlow
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentModel
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentSettingsListener
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.TablePadRenderer
@@ -46,10 +51,8 @@ import kotlin.time.Duration.Companion.milliseconds
 /** Coalesces editor changes and refreshes table alignment on the EDT. */
 @ApiStatus.Internal
 class MarkdownTableAlignmentController(private val editor: Editor) : Disposable {
-  private val model = MarkdownTableAlignmentModel(
-    editor,
-    rowsCanWrap = FileDocumentManager.getInstance().getFile(editor.document)?.isAirPrompt() == true,
-  )
+  private val isAirPrompt = FileDocumentManager.getInstance().getFile(editor.document)?.isAirPrompt() == true
+  private val model = MarkdownTableAlignmentModel(editor) { isAirPrompt || editor.isLivePreviewEnabled() }
   private val coroutineScope = MarkdownApplicationScope.createChildScope()
   private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
 
@@ -76,6 +79,18 @@ class MarkdownTableAlignmentController(private val editor: Editor) : Disposable 
 
   @OptIn(FlowPreview::class)
   private fun startRefreshLoop() {
+    coroutineScope.launch {
+      editor.livePreviewConfigurationFlow()
+        .map { it != null }
+        .distinctUntilChanged()
+        .drop(1)
+        .collect {
+          withContext(Dispatchers.EDT) {
+            if (!disposed && !editor.isDisposed) recalculateSoftWraps("Markdown live preview turned on or off")
+          }
+          refreshRequests.trySend(Unit)
+        }
+    }
     coroutineScope.launch {
       MarkdownSettings.getInstanceAsync()
       refreshRequests.receiveAsFlow()
@@ -135,14 +150,14 @@ class MarkdownTableAlignmentController(private val editor: Editor) : Disposable 
       scheduleRefresh()
     })
     connection.subscribe(MarkdownTableAlignmentSettingsListener.TOPIC, MarkdownTableAlignmentSettingsListener {
-      recalculateSoftWraps()
+      recalculateSoftWraps("Markdown table alignment setting changed")
       scheduleRefresh()
     })
   }
 
-  private fun recalculateSoftWraps() {
+  private fun recalculateSoftWraps(reason: String) {
     val softWrapModel = editor.softWrapModel as? SoftWrapModelImpl ?: return
-    softWrapModel.applianceManager.recalculateAll("Markdown table alignment setting changed")
+    softWrapModel.applianceManager.recalculateAll(reason)
     editor.contentComponent.revalidate()
     editor.contentComponent.repaint()
   }

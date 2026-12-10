@@ -39,7 +39,7 @@ class TablePadRenderer(var padWidth: Int) : EditorCustomElementRenderer {
 
 /** Owns the visual table-alignment padding in one editor. */
 @ApiStatus.Internal
-class MarkdownTableAlignmentModel(private val editor: Editor, private val rowsCanWrap: Boolean = false) : Disposable {
+class MarkdownTableAlignmentModel(private val editor: Editor, private val rowsCanWrap: () -> Boolean = { false }) : Disposable {
   // Ordered by marker offset for updateEditedCell's binary search.
   private val entries = ArrayList<TableEntry>()
 
@@ -166,6 +166,7 @@ class MarkdownTableAlignmentModel(private val editor: Editor, private val rowsCa
       }
       borderOffsetsByRow.add(borders)
     }
+    val rowsCanWrap = this.rowsCanWrap()
     var measured = measureRows(borderOffsetsByRow)
     if (rowsCanWrap && measured == null && entry.pads.isNotEmpty()) {
       entry.disposePads()
@@ -178,7 +179,7 @@ class MarkdownTableAlignmentModel(private val editor: Editor, private val rowsCa
     val alignments = alignmentsOf(table)
     val layout = TableAlignmentLayout.compute(measured, alignments)
     val fit = TableFit(measured.maxOf { it.originX } + layout.columnWidths.sum(), editor.scrollingModel.visibleArea.width)
-    if (entry.wrappedAt?.covers(fit) == true) {
+    if (rowsCanWrap && entry.wrappedAt?.covers(fit) == true) {
       entry.disposePads()
       return entry
     }

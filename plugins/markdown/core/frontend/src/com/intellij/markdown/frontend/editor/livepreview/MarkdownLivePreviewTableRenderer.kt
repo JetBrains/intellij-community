@@ -13,7 +13,6 @@ import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.InlayProperties
-import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler
 import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.CaretListener
@@ -31,7 +30,6 @@ import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
-import org.intellij.plugins.markdown.editor.LIVE_PREVIEW_TABLE_LINE
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec.TableRowKind
 import org.intellij.plugins.markdown.editor.livepreview.toTextRange
@@ -64,16 +62,8 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   private var heldReveals = emptySet<TextRange>()
   private var heldRevealsStamp = -1L
 
-  /** The lines of the tables of the last reconcile, sorted. The markers follow the edits until the next reconcile. */
-  private var tableLineMarkers = emptyList<RangeMarker>()
-
   init {
     editor.putUserData(TABLE_RENDERER, this)
-    editor.putUserData(LIVE_PREVIEW_TABLE_LINE) { offset ->
-      val markers = tableLineMarkers
-      val index = markers.binarySearch { if (it.endOffset < offset) -1 else if (it.startOffset > offset) 1 else 0 }
-      index >= 0 && markers[index].isValid
-    }
     editor.addEditorMouseListener(object : EditorMouseListener {
       override fun mousePressed(event: EditorMouseEvent) = moveCaretToClickedCell(event)
     }, this)
@@ -277,7 +267,6 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
         .sortedBy { it.startOffset }
     }
     val held = if (heldRevealsStamp == document.modificationStamp) heldReveals else emptySet()
-    updateTableLineMarkers(tableLines.values.sortedBy { it.startOffset })
     val wantedPictures = LinkedHashMap<TextRange, MarkdownLivePreviewTablePicture>()
     val revealedPictures = HashMap<TextRange, MarkdownLivePreviewTablePicture>()
     if (availableWidth > 0) {
@@ -316,13 +305,6 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     }
     reconcileSpacers(revealedSpacers(revealedTables))
     grayMarks = reconcileGrayMarks(wantedGrayMarks)
-  }
-
-  private fun updateTableLineMarkers(lines: List<TextRange>) {
-    val old = tableLineMarkers
-    if (old.size == lines.size && old.indices.all { old[it].isValid && old[it].textRange == lines[it] }) return
-    old.forEach(RangeMarker::dispose)
-    tableLineMarkers = lines.map { editor.document.createRangeMarker(it) }
   }
 
   /** The [conceals] inside [lines]. The [conceals] are sorted by their starts. */
@@ -472,10 +454,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   override fun dispose() {
     if (editor.getUserData(TABLE_RENDERER) === this) {
       editor.putUserData(TABLE_RENDERER, null)
-      editor.putUserData(LIVE_PREVIEW_TABLE_LINE, null)
     }
-    tableLineMarkers.forEach(RangeMarker::dispose)
-    tableLineMarkers = emptyList()
     grayMarks.forEach(RangeHighlighter::dispose)
     grayMarks = emptyList()
     spacers.keys.forEach(Disposer::dispose)

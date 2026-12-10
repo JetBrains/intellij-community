@@ -12,12 +12,14 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.MockFontLayoutService
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import org.intellij.plugins.markdown.editor.livepreview.setLivePreviewEnabledness
 import org.intellij.plugins.markdown.editor.tables.ui.MarkdownTableInlayProvider
 import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.junit.jupiter.api.AfterEach
@@ -188,6 +190,21 @@ class MarkdownTableAlignmentModelTest {
   }
 
   @Test
+  fun `test turning live preview on and off recalculates table soft wraps in an air prompt`(): Unit = timeoutRunBlocking {
+    configureRaggedTable("AirPrompt-1.md")
+    withContext(Dispatchers.EDT) {
+      EditorTestUtil.configureSoftWraps(myFixture.editor, 6)
+      assertThat(softWraps()).isEmpty()
+
+      myFixture.editor.setLivePreviewEnabledness(true)
+      PlatformTestUtil.waitWithEventsDispatching("the table rows do not wrap in live preview", { softWraps().isNotEmpty() }, TIMEOUT_SECONDS)
+
+      myFixture.editor.setLivePreviewEnabledness(false)
+      PlatformTestUtil.waitWithEventsDispatching("the table rows wrap after live preview", { softWraps().isEmpty() }, TIMEOUT_SECONDS)
+    }
+  }
+
+  @Test
   fun `test no padding is added while table inlays are disabled for the editor`(): Unit = timeoutRunBlocking {
     configureRaggedTable()
     withContext(Dispatchers.EDT) {
@@ -227,6 +244,21 @@ class MarkdownTableAlignmentModelTest {
 
       assertBordersAligned()
       assertThat(softWraps()).isEmpty()
+    }
+  }
+
+  @Test
+  fun `test a wrapped table is aligned again when its rows can no longer wrap`(): Unit = timeoutRunBlocking {
+    configureRaggedTable()
+    withContext(Dispatchers.EDT) {
+      configureProseSoftWraps(10)
+      proseModel.refresh(TextRange(0, myFixture.editor.document.textLength))
+      assertNoPads()
+
+      proseRowsCanWrap = false
+      proseModel.refresh(TextRange(0, myFixture.editor.document.textLength))
+
+      assertThat(allPads()).isNotEmpty()
     }
   }
 
@@ -320,10 +352,10 @@ class MarkdownTableAlignmentModelTest {
     }
   }
 
-  private fun configureRaggedTable() {
+  private fun configureRaggedTable(fileName: String = "some.md") {
     // language=Markdown
     myFixture.configureByText(
-      "some.md",
+      fileName,
       """
       | a | bb |
       |---|----|
@@ -350,8 +382,10 @@ class MarkdownTableAlignmentModelTest {
   }
 
   private val proseModel: MarkdownTableAlignmentModel by lazy {
-    MarkdownTableAlignmentModel(myFixture.editor, rowsCanWrap = true).also { Disposer.register(myFixture.testRootDisposable, it) }
+    MarkdownTableAlignmentModel(myFixture.editor, rowsCanWrap = { proseRowsCanWrap }).also { Disposer.register(myFixture.testRootDisposable, it) }
   }
+
+  private var proseRowsCanWrap = true
 
   private fun withSettingDisabled(action: () -> Unit) {
     val settings = MarkdownSettings.getInstance()
@@ -424,5 +458,6 @@ class MarkdownTableAlignmentModelTest {
     const val LINE_HEIGHT = 10
     const val DESCENT = 2
     const val WIDE_CHAR = '中'
+    const val TIMEOUT_SECONDS = 10
   }
 }

@@ -36,8 +36,6 @@ import com.intellij.openapi.editor.event.EditorFactoryEvent
 import com.intellij.openapi.editor.event.EditorFactoryListener
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.editor.ex.EditorEx
-import com.intellij.openapi.editor.HighlighterColors
-import com.intellij.openapi.editor.ex.util.EmptyEditorHighlighter
 import com.intellij.openapi.editor.ex.FoldingListener
 import com.intellij.openapi.editor.ex.MarkupModelEx
 import com.intellij.openapi.editor.ex.util.EditorUtil
@@ -81,6 +79,7 @@ import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.MarkdownTestingUtil
 import org.intellij.plugins.markdown.editor.tables.setupTableCellsAlignedVisually
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAlignmentSettingsListener
+import org.intellij.plugins.markdown.editor.tables.ui.alignment.TablePadRenderer
 import org.intellij.plugins.markdown.editor.fence.MarkdownAlertPaddingRenderer
 import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.publishSpecsAndWait
@@ -1595,14 +1594,12 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
-  fun testRevealedTableDoesNotSoftWrapWithoutMarkdownTokensInTheHighlighter(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testRevealedTableSoftWrapsWithoutAlignmentPads(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val table = "| key | a long value with many words in it |\n|---|---|\n| k | another long value with many words |"
     val paragraph = "a paragraph with many words that wraps over several visual lines"
     val content = "$paragraph\n\n$table\n\nafter"
     configure("$content<caret>")
     val editor = myFixture.editor as EditorEx
-    // A frontend editor in split mode can have a highlighter without Markdown tokens.
-    editor.highlighter = EmptyEditorHighlighter(editor.colorsScheme.getAttributes(HighlighterColors.TEXT))
     val softWrapModel = editor.softWrapModel as SoftWrapModelImpl
     softWrapModel.applianceManager.setWidthProvider { 200 }
     EditorTestUtil.setEditorVisibleSizeInPixels(editor, 200, 1000)
@@ -1611,18 +1608,9 @@ class MarkdownLivePreviewFoldingTest {
     MarkdownLivePreviewReconciler.getExisting(editor)!!.reconcileNow()
     softWrapModel.applianceManager.recalculateIfNecessary("test")
     assertEquals(emptyList<Inlay<*>>(), tablePictures())
-    assertTrue(softWrapModel.getSoftWrapsForRange(0, paragraph.length).isNotEmpty())
     val tableStart = content.indexOf(table)
-    assertEquals(emptyList<Any>(), softWrapModel.getSoftWrapsForRange(tableStart, tableStart + table.length).toList())
-
-    // Before the next specs, the lines of the table follow the typed text.
-    val typed = "more words that make the row longer "
-    myFixture.type(typed)
-    moveCaretTo(0)
-    myFixture.type(typed)
-    softWrapModel.applianceManager.recalculateIfNecessary("test")
-    val newStart = tableStart + typed.length
-    assertEquals(emptyList<Any>(), softWrapModel.getSoftWrapsForRange(newStart, newStart + table.length + typed.length).toList())
+    assertTrue(softWrapModel.getSoftWrapsForRange(tableStart, tableStart + table.length).isNotEmpty())
+    assertEquals(emptyList<Inlay<*>>(), editor.inlayModel.getInlineElementsInRange(tableStart, tableStart + table.length, TablePadRenderer::class.java))
   }
 
   @Test
@@ -1701,7 +1689,7 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
-  fun testClickOnATallTablePictureScrollsItsSourceToTheTopEdge(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testClickOnATallTablePictureScrollsTheCaretLineOfItsTallSourceToTheBottomEdge(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val words = "many words in a long cell"
     val table = "| key | value |\n|---|---|\n" + (1..4).joinToString("\n") { "| k$it | $words $words $words |" }
     val content = "before\n\n$table\n\nafter"
@@ -1716,8 +1704,9 @@ class MarkdownLivePreviewFoldingTest {
     EditorMouseFixture(editor).clickAtXY(bounds.x + bounds.width - 4, clickY)
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     assertEquals(emptyList<Inlay<*>>(), tablePictures())
-    assertEquals(editor.offsetToXY(content.indexOf("| key")).y, editor.scrollingModel.verticalScrollOffset)
     val visible = editor.scrollingModel.visibleArea
+    val caretBottom = editor.offsetToXY(editor.caretModel.offset).y + editor.lineHeight
+    assertEquals(caretBottom - visible.height, editor.scrollingModel.verticalScrollOffset)
     val caret = editor.visualPositionToXY(editor.caretModel.visualPosition)
     assertTrue(visible.contains(caret), "$caret $visible")
   }
