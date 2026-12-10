@@ -163,7 +163,8 @@ class ExtendableHTMLViewFactory internal constructor(
     /**
      * Wrap words that are too long, for example, A_TEST_TABLE_SINGLE_ROW_UPDATE_AUTOCOMMIT_A_FIK
      *
-     * A paragraph supports the CSS `line-height` and the `title` tooltip, as with [PARAGRAPH_VIEW_EX].
+     * A paragraph supports the CSS `line-height` and the `title` tooltip, as with [PARAGRAPH_VIEW_EX]. A paragraph
+     * with a CSS `width` or `height` keeps that size. A narrower pane makes the paragraph narrower.
      */
     @JvmField
     val WORD_WRAP: Extension = WordWrapExtension()

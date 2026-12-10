@@ -44,6 +44,13 @@ internal class HtmlWordWrapTest {
       assertThat(cellText).isGreaterThan(titleStart + (titleEnd - titleStart) / 3)
     }
 
+  @Test
+  fun `a paragraph keeps its CSS width`(): Unit = timeoutRunBlocking(context = Dispatchers.UI) {
+    val pane = layOut("<p style=\"width: 100px\">$SHORT_TEXT</p>")
+
+    assertThat(pane.paragraph(SHORT_TEXT).viewCount).describedAs("the rows of the paragraph").isGreaterThan(1)
+  }
+
   private fun layOut(body: String): JBHtmlPane =
     JBHtmlPane(
       JBHtmlPaneStyleConfiguration.builder().build(),
@@ -71,5 +78,8 @@ internal class HtmlWordWrapTest {
   private companion object {
     /** The width of the pane, 42 em of a 13 px font. */
     const val PANE_WIDTH = 546
+
+    /** A text that fits in one row of the pane. */
+    const val SHORT_TEXT = "The migration moves the settings of each project"
   }
 }
