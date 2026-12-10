@@ -2,19 +2,18 @@
 package com.intellij.ui.jcef;
 
 import com.intellij.credentialStore.Credentials;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
-import com.intellij.testFramework.DisposableRule;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.scale.TestScaleHelper;
 import com.intellij.util.net.ProxyConfiguration;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.handler.CefLoadHandlerAdapter;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import java.io.IOException;
@@ -22,30 +21,29 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.ui.jcef.JBCefTestHelper.await;
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLoad;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+@TestApplication
 public class JBCefProxyTest {
   private static final String TEST_HOST = "captive.apple.com";
 
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
+  private final TestFixture<Disposable> myDisposable = disposableFixture();
 
-  @Rule
-  public DisposableRule myDisposableRule = new DisposableRule();
-
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
 
     var proxySettings = System.getProperty("idea.test.proxy.settings");
-    assumeTrue("'idea.test.proxy.settings' not set", proxySettings != null);
+    assumeTrue(proxySettings != null, "'idea.test.proxy.settings' not set");
 
     var matcher = Pattern.compile("(\\w+):([^@]+)@([^:]+):(\\d+)").matcher(proxySettings);  // 'user:pass@host:port'
-    assertTrue("cannot parse proxy settings: '" + proxySettings + "'", matcher.matches() && matcher.groupCount() == 4);
+    assertTrue(matcher.matches() && matcher.groupCount() == 4, "cannot parse proxy settings: '" + proxySettings + "'");
 
     var proxyPort = Integer.parseInt(matcher.group(4));
 
@@ -55,7 +53,7 @@ public class JBCefProxyTest {
     );
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreSystemProperties();
   }
@@ -85,7 +83,7 @@ public class JBCefProxyTest {
 
     invokeAndWaitForLoad(browser, () -> {
       var frame = new JFrame(JBCefLoadHtmlTest.class.getName());
-      Disposer.register(myDisposableRule.getDisposable(), () -> frame.removeNotify());
+      Disposer.register(myDisposable.get(), () -> frame.removeNotify());
       frame.setSize(640, 480);
       frame.setLocationRelativeTo(null);
       frame.add(browser.getComponent());

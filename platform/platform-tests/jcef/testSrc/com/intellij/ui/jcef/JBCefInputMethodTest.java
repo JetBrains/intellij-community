@@ -1,20 +1,19 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.jcef;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
-import com.intellij.testFramework.DisposableRule;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.scale.TestScaleHelper;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.handler.CefLoadHandlerAdapter;
 import org.intellij.lang.annotations.Language;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -29,9 +28,11 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestApplication
 public class JBCefInputMethodTest {
   private static final boolean IS_ENABLED = Boolean.getBoolean("jcef.tests.input_method_test.enabled");
 
@@ -61,21 +62,18 @@ public class JBCefInputMethodTest {
   static final int STARTUP_TIMEOUT_SEC = 5;
   static final int CALLBACK_TIMEOUT_MS = 3000;
 
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-
   JBCefBrowser browser;
 
-  @Rule
-  public DisposableRule myDisposableRule = new DisposableRule();
+  private final TestFixture<Disposable> myDisposable = disposableFixture();
 
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
     TestScaleHelper.setRegistryProperty("ide.browser.jcef.osr.enabled", "true");
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreProperties();
   }
@@ -112,7 +110,7 @@ public class JBCefInputMethodTest {
         return null;
       });
       JFrame frame = new JFrame(JBCefLoadHtmlTest.class.getName());
-      Disposer.register(myDisposableRule.getDisposable(), () -> frame.removeNotify());
+      Disposer.register(myDisposable.get(), () -> frame.removeNotify());
       frame.setSize(640, 480);
       frame.setLocationRelativeTo(null);
       frame.add(browser.getComponent());

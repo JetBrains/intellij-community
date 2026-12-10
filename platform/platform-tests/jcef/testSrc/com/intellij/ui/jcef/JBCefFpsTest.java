@@ -20,7 +20,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLatch;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class JBCefFpsTest {
   static {

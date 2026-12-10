@@ -3,21 +3,20 @@ package com.intellij.ui.jcef;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
-import com.intellij.testFramework.DisposableRule;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.jcef.JBCefClient.Properties;
 import com.intellij.ui.scale.TestScaleHelper;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import java.awt.BorderLayout;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Function;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLatch;
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLoad;
 
@@ -26,13 +25,11 @@ import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLoad;
  *
  * @author tav
  */
+@TestApplication
 public class JBCefJSQueryPoolSizePropTest {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
+  private final TestFixture<Disposable> myDisposable = disposableFixture();
 
-  @Rule
-  public DisposableRule myDisposableRule = new DisposableRule();
-
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
@@ -43,7 +40,7 @@ public class JBCefJSQueryPoolSizePropTest {
     test(client -> {
       client.setProperty(Properties.JS_QUERY_POOL_SIZE, 1);
       return null;
-    }, myDisposableRule.getDisposable());
+    }, myDisposable.get());
   }
 
   @Test
@@ -51,7 +48,7 @@ public class JBCefJSQueryPoolSizePropTest {
     JBCefJSQueryPoolSizePropTest.test(client -> {
       client.setProperty(Properties.JS_QUERY_POOL_SIZE, Integer.MAX_VALUE); // stress test
       return null;
-    }, myDisposableRule.getDisposable());
+    }, myDisposable.get());
   }
 
   public static void test(@NotNull Function<? super JBCefClient, Void> setProperty, Disposable disposable) {

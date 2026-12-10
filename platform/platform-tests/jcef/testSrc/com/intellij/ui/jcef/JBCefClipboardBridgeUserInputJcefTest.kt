@@ -3,19 +3,17 @@ package com.intellij.ui.jcef
 
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.ui.scale.TestScaleHelper
 import com.intellij.util.ui.UIUtil
 import org.intellij.lang.annotations.Language
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.BorderLayout
 import java.awt.datatransfer.DataFlavor
 import java.awt.event.InputEvent
@@ -43,23 +41,16 @@ private val REFUSED = "fail ${JBCefJSQuery.ERR_CODE_FRAME_REFUSED}"
  *
  * The test runs only with `-Dintellij.test.standalone=true`, `-Djava.awt.headless=false` and native JCEF.
  */
+@TestApplication
 class JBCefClipboardBridgeUserInputJcefTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule: ApplicationRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val disposableRule: DisposableRule = DisposableRule()
+  private val disposable by disposableFixture()
 
   private lateinit var server: TestPageServer
   private lateinit var browser: JBCefBrowser
   private lateinit var fn: String
   private val copies = ConcurrentLinkedQueue<String>()
 
-  @Before
+  @BeforeEach
   fun before() {
     TestScaleHelper.assumeStandalone()
     TestScaleHelper.assumeHeadful()
@@ -68,11 +59,11 @@ class JBCefClipboardBridgeUserInputJcefTest {
       if (newTransferable != null && newTransferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
         copies.add(newTransferable.getTransferData(DataFlavor.stringFlavor) as String)
       }
-    }, disposableRule.disposable)
+    }, disposable)
     openPage()
   }
 
-  @After
+  @AfterEach
   fun after() {
     if (::server.isInitialized) server.close()
   }
@@ -122,7 +113,7 @@ class JBCefClipboardBridgeUserInputJcefTest {
     click("denied")
     // Chromium refuses the write for the permission of the iframe, not for the focus of its document.
     val result = navigatorWrite("denied", "denied-write")
-    assertTrue(result, result.startsWith("rejected NotAllowedError") && !result.contains("not focused"))
+    assertTrue(result.startsWith("rejected NotAllowedError") && !result.contains("not focused"), result)
     // The click can still give one write, because the rejected write sent no request.
     assertEquals("ok", copyRequest("denied", "after-rejected-write"))
     waitForCopy("after-rejected-write")
@@ -159,14 +150,14 @@ class JBCefClipboardBridgeUserInputJcefTest {
     server.serveSubframe("input", "report(NAME, 'loaded', 'ok');")
 
     browser = JBCefBrowser.createBuilder().setOffScreenRendering(true).setUseClipboardBridge(true).build()
-    Disposer.register(disposableRule.disposable, browser)
+    Disposer.register(disposable, browser)
     fn = browser.clipboardBridge!!.queryFuncName
     SwingUtilities.invokeAndWait {
       val frame = JFrame(JBCefClipboardBridgeUserInputJcefTest::class.java.simpleName)
       frame.setSize(820, 640)
       frame.add(browser.component, BorderLayout.CENTER)
       frame.isVisible = true
-      Disposer.register(disposableRule.disposable) { frame.dispose() }
+      Disposer.register(disposable) { frame.dispose() }
       browser.loadURL("${server.mainOrigin}/input")
     }
     server.awaitResults(setOf("main", "same", "cross", "denied").map { "input-$it" to "loaded" }.toSet())

@@ -1,19 +1,18 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.jcef;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
-import com.intellij.testFramework.DisposableRule;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.scale.TestScaleHelper;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.handler.CefLoadHandler;
 import org.cef.network.CefRequest;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -22,9 +21,10 @@ import java.awt.event.WindowEvent;
 import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.CountDownLatch;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLatch;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests that {@link JBCefBrowser#loadHTML(String, String)} can load html that references JS via "file://"
@@ -32,9 +32,8 @@ import static org.junit.Assert.assertTrue;
  *
  * @author tav
  */
+@TestApplication
 public class JBCefLoadHtmlTest {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-
   static final String HTML_URL = "file://page.html";
   static final String JS_URL = "file://script.js";
   static final String HTML = """
@@ -52,16 +51,15 @@ public class JBCefLoadHtmlTest {
 
   JBCefBrowser browser;
 
-  @Rule
-  public DisposableRule myDisposableRule = new DisposableRule();
+  private final TestFixture<Disposable> myDisposable = disposableFixture();
 
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreProperties();
   }
@@ -108,7 +106,7 @@ public class JBCefLoadHtmlTest {
 
     invokeAndWaitForLatch(LATCH, "loadHTML -> wait js callback", () -> {
       JFrame frame = new JFrame(JBCefLoadHtmlTest.class.getName());
-      Disposer.register(myDisposableRule.getDisposable(), () -> frame.removeNotify());
+      Disposer.register(myDisposable.get(), () -> frame.removeNotify());
       frame.setSize(640, 480);
       frame.setLocationRelativeTo(null);
       frame.add(browser.getComponent());

@@ -2,42 +2,33 @@
 package com.intellij.ui.jcef
 
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.ui.scale.TestScaleHelper
 import kotlinx.coroutines.runBlocking
 import org.intellij.lang.annotations.Language
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 
 /**
  * Tests the [AsyncJBCefBrowserJsCall] class and [executeJavaScriptAsync] method.
  */
+@TestApplication
 abstract class JBCefBrowserJsCallTest {
-  companion object {
-    @ClassRule
-    @JvmStatic
-    fun getAppRule() = ApplicationRule()
-  }
+  private val disposable by disposableFixture()
 
-  @Rule
-  @JvmField
-  var myDisposableRule: DisposableRule = DisposableRule()
-
-  @Before
+  @BeforeEach
   fun before() {
     TestScaleHelper.assumeStandalone()
     TestScaleHelper.setSystemProperty("java.awt.headless", "false")
   }
 
-  @After
+  @AfterEach
   fun after() {
     TestScaleHelper.restoreProperties()
   }
@@ -119,7 +110,7 @@ abstract class JBCefBrowserJsCallTest {
         .build()
     }
 
-    JBCefTestHelper.showAndWaitForLoad(browser, "DISPATCH",myDisposableRule.disposable)
+    JBCefTestHelper.showAndWaitForLoad(browser, "DISPATCH",disposable)
 
     assertNotNull(browser.component)
     assertTrue(browser.isCefBrowserCreated)

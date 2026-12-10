@@ -3,13 +3,12 @@ package com.intellij.ui.jcef;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.scale.TestScaleHelper;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import java.awt.BorderLayout;
@@ -21,17 +20,16 @@ import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLoad;
  *
  * @author tav
  */
+@TestApplication
 public class JBCefMultiRenderingModeTest {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
     TestScaleHelper.setRegistryProperty("ide.browser.jcef.osr.enabled", "true");
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreProperties();
   }

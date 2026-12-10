@@ -3,19 +3,17 @@ package com.intellij.ui.jcef
 
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.ui.scale.TestScaleHelper
 import com.intellij.util.ui.UIUtil
 import org.cef.browser.CefBrowser
 import org.cef.handler.CefRenderHandlerAdapter
 import org.intellij.lang.annotations.Language
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.Rectangle
 import java.awt.datatransfer.DataFlavor
 import java.awt.event.InputEvent
@@ -34,16 +32,9 @@ private val REFUSED = "fail ${JBCefJSQuery.ERR_CODE_FRAME_REFUSED}"
  *
  * The test runs only with `-Dintellij.test.standalone=true`, `-Djava.awt.headless=false` and native JCEF.
  */
+@TestApplication
 class JBCefOsrHandlerBrowserClipboardJcefTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule: ApplicationRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val disposableRule: DisposableRule = DisposableRule()
+  private val disposable by disposableFixture()
 
   private lateinit var server: TestPageServer
   private lateinit var browser: JBCefOsrHandlerBrowser
@@ -55,7 +46,7 @@ class JBCefOsrHandlerBrowserClipboardJcefTest {
   @Volatile
   private var now = System.nanoTime()
 
-  @Before
+  @BeforeEach
   fun before() {
     TestScaleHelper.assumeStandalone()
     TestScaleHelper.assumeHeadful()
@@ -64,7 +55,7 @@ class JBCefOsrHandlerBrowserClipboardJcefTest {
       if (newTransferable != null && newTransferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
         copies.add(newTransferable.getTransferData(DataFlavor.stringFlavor) as String)
       }
-    }, disposableRule.disposable)
+    }, disposable)
 
     @Language("HTML")
     val page = """
@@ -91,7 +82,7 @@ class JBCefOsrHandlerBrowserClipboardJcefTest {
       override fun getViewRect(browser: CefBrowser): Rectangle = Rectangle(0, 0, 400, 300)
     }
     browser = JBCefOsrHandlerBrowser.createWithClipboardBridgeInTests("${server.mainOrigin}/osr", renderHandler)
-    Disposer.register(disposableRule.disposable, browser)
+    Disposer.register(disposable, browser)
     if (userInputForwarded) browser.setUserInputForwarded()
     fn = browser.clipboardBridge!!.queryFuncName
     browser.clipboardBridge!!.setClockInTests { now }
@@ -99,7 +90,7 @@ class JBCefOsrHandlerBrowserClipboardJcefTest {
     server.awaitResults(setOf("osr-main" to "loaded"))
   }
 
-  @After
+  @AfterEach
   fun after() {
     if (::server.isInitialized) server.close()
   }

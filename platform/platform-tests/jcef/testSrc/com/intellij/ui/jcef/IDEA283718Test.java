@@ -2,17 +2,16 @@
 package com.intellij.ui.jcef;
 
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.scale.TestScaleHelper;
 import org.jetbrains.annotations.Nullable;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Tests IDEA-283718
@@ -21,15 +20,15 @@ import static org.junit.Assert.fail;
  *
  * @author tav
  */
+@TestApplication
 public class IDEA283718Test {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.setSystemProperty("java.awt.headless", "false");
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreProperties();
   }

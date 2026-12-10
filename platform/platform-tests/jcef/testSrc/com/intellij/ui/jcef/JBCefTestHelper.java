@@ -10,7 +10,7 @@ import org.cef.browser.CefFrame;
 import org.cef.handler.CefLoadHandlerAdapter;
 import org.cef.misc.Utils;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import javax.swing.JFrame;
 import java.awt.BorderLayout;
@@ -95,7 +95,7 @@ public final class JBCefTestHelper {
   public static void await(@NotNull CountDownLatch latch, @NotNull String description) {
     try {
       if (!latch.await(WAIT_BROWSER_SECONDS, TimeUnit.SECONDS)) {
-        Assert.fail(description + " failed by timeout:\n" + ThreadDumper.dumpThreadsToString());
+        Assertions.fail(description + " failed by timeout:\n" + ThreadDumper.dumpThreadsToString());
       }
     }
     catch (InterruptedException e) {

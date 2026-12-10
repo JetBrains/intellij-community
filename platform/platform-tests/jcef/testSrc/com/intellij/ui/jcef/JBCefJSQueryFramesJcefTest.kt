@@ -4,8 +4,8 @@ package com.intellij.ui.jcef
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.ui.jcef.JBCefJSQuery.FramePolicy
 import com.intellij.ui.jcef.menu.CefContextMenuCommands
 import com.intellij.ui.scale.TestScaleHelper
@@ -19,14 +19,12 @@ import org.cef.callback.CefQueryCallback
 import org.cef.callback.CefRunContextMenuCallback
 import org.cef.handler.CefMessageRouterHandlerAdapter
 import org.intellij.lang.annotations.Language
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.awt.BorderLayout
 import java.awt.datatransfer.DataFlavor
 import java.awt.event.InputEvent
@@ -53,27 +51,20 @@ private const val COPY_READY = "copy-ready:"
  * and sends the result to the server. The test runs only with `-Dintellij.test.standalone=true`,
  * `-Djava.awt.headless=false` and native JCEF, for example `-Djcef.native.bundle.path=<bundle>`.
  */
+@TestApplication
 class JBCefJSQueryFramesJcefTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule: ApplicationRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val disposableRule: DisposableRule = DisposableRule()
+  private val disposable by disposableFixture()
 
   private lateinit var server: TestPageServer
 
-  @Before
+  @BeforeEach
   fun before() {
     TestScaleHelper.assumeStandalone()
     TestScaleHelper.assumeHeadful()
     server = TestPageServer()
   }
 
-  @After
+  @AfterEach
   fun after() {
     if (::server.isInitialized) server.close()
     TestScaleHelper.restoreProperties()
@@ -122,7 +113,7 @@ class JBCefJSQueryFramesJcefTest {
   @Test
   fun `a second browser of the client is refused`() {
     val client = JBCefApp.getInstance().createClient()
-    Disposer.register(disposableRule.disposable, client)
+    Disposer.register(disposable, client)
     val own = createBrowser(client)
     val other = createBrowser(client)
     val query = JBCefJSQuery.create(own, FramePolicy.anyFrame())
@@ -178,7 +169,7 @@ class JBCefJSQueryFramesJcefTest {
 
   @Test
   fun `the registry key lets every frame call every query`() {
-    Registry.get(JBCefJSQuery.ANY_FRAME_REGISTRY_KEY).setValue(true, disposableRule.disposable)
+    Registry.get(JBCefJSQuery.ANY_FRAME_REGISTRY_KEY).setValue(true, disposable)
     val browser = createBrowser()
     val query = JBCefJSQuery.create(browser)
     val calls = recordCalls(query)
@@ -256,7 +247,7 @@ class JBCefJSQueryFramesJcefTest {
       frame.executeJavaScript("selectText($i);", frame.url, 0)
       server.awaitResults(setOf("repeat-sandboxed" to "select-$i"))
       SwingUtilities.invokeAndWait { bridge.copy(browser.cefBrowser.getFrameByIdentifier(frameId)) }
-      assertEquals("copy $i", "token", server.awaitResults(setOf("repeat-sandboxed" to "event-$i")).values.single())
+      assertEquals("token", server.awaitResults(setOf("repeat-sandboxed" to "event-$i")).values.single(), "copy $i")
       waitFor("copy $i in the IDE clipboard") {
         flushEdt()
         copies.contains("repeated-copy-$i")
@@ -379,7 +370,7 @@ class JBCefJSQueryFramesJcefTest {
       if (newTransferable != null && newTransferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
         copies.add(newTransferable.getTransferData(DataFlavor.stringFlavor) as String)
       }
-    }, disposableRule.disposable)
+    }, disposable)
     return copies
   }
 
@@ -388,7 +379,7 @@ class JBCefJSQueryFramesJcefTest {
     if (client != null) builder.setClient(client)
     configure(builder)
     val browser = builder.build()
-    Disposer.register(disposableRule.disposable, browser)
+    Disposer.register(disposable, browser)
     return browser
   }
 
@@ -398,7 +389,7 @@ class JBCefJSQueryFramesJcefTest {
       window.setSize(640, 480)
       window.add(browser.component, BorderLayout.CENTER)
       window.isVisible = true
-      Disposer.register(disposableRule.disposable) { window.dispose() }
+      Disposer.register(disposable) { window.dispose() }
     }
   }
 

@@ -6,17 +6,17 @@ import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
 import com.intellij.openapi.fileEditor.impl.HTMLVirtualFile
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.scale.TestScaleHelper
 import org.intellij.lang.annotations.Language
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.BorderLayout
+import java.awt.KeyboardFocusManager
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.swing.JFrame
 import javax.swing.SwingUtilities
@@ -25,27 +25,24 @@ import javax.swing.SwingUtilities
  * Tests that the `jbCefQuery` function of an HTML editor tab answers only the main frame of its page, in real JCEF.
  * The test runs only with `-Dintellij.test.standalone=true`, `-Djava.awt.headless=false` and native JCEF.
  */
+@TestApplication
 class HTMLFileEditorFramesJcefTest {
   companion object {
-    @ClassRule
-    @JvmField
-    val projectRule: ProjectRule = ProjectRule()
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  @Rule
-  @JvmField
-  val disposableRule: DisposableRule = DisposableRule()
+  private val disposable by disposableFixture()
 
   private lateinit var server: TestPageServer
 
-  @Before
+  @BeforeEach
   fun before() {
     TestScaleHelper.assumeStandalone()
     TestScaleHelper.assumeHeadful()
     server = TestPageServer()
   }
 
-  @After
+  @AfterEach
   fun after() {
     if (::server.isInitialized) server.close()
   }
@@ -149,17 +146,23 @@ class HTMLFileEditorFramesJcefTest {
   }
 
   private fun openEditor(request: HTMLEditorProvider.Request) {
-    val project = projectRule.project
+    val project = projectFixture.get()
     val file = HTMLVirtualFile.createFile(project, "frames", request, WebPreviewFileType.INSTANCE, ignoreJcef = false)
     val provider = FileEditorProviderManager.getInstance().getProviderList(project, file).single { it.editorTypeId == "html-editor" }
     SwingUtilities.invokeAndWait {
       val editor = provider.createEditor(project, file)
-      Disposer.register(disposableRule.disposable, editor)
+      Disposer.register(disposable, editor)
       val frame = JFrame(HTMLFileEditorFramesJcefTest::class.java.simpleName)
       frame.setSize(640, 480)
       frame.add(editor.component, BorderLayout.CENTER)
       frame.isVisible = true
-      Disposer.register(disposableRule.disposable) { frame.dispose() }
+      Disposer.register(disposable) {
+        frame.contentPane.removeAll()
+        frame.dispose()
+        val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        focusManager.clearGlobalFocusOwner()
+        focusManager.setGlobalCurrentFocusCycleRoot(null)
+      }
     }
   }
 }

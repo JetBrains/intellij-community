@@ -2,13 +2,13 @@
 package com.intellij.ui.jcef;
 
 import com.intellij.openapi.ui.popup.JBPopupFactory;
-import com.intellij.testFramework.ApplicationRule;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.awt.RelativePoint;
 import com.intellij.ui.scale.TestScaleHelper;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import java.awt.Dimension;
@@ -19,23 +19,22 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForCondition;
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLoad;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests IDEA-244182 JCEF heavyweight popup closes too early or always stays on top [Linux]
  *
  * @author tav
  */
+@TestApplication
 public class JBCefHwPopupTest {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreSystemProperties();
   }
@@ -71,6 +70,8 @@ public class JBCefHwPopupTest {
     });
 
     assertTrue(popupIsShowing.get());
+    EventQueue.invokeAndWait(popup::cancel);
+    Disposer.dispose(browser);
     frame.removeNotify();
   }
 }

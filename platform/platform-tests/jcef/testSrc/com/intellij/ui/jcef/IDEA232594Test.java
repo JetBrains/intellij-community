@@ -1,24 +1,22 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.jcef;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
-import com.intellij.testFramework.DisposableRule;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.scale.TestScaleHelper;
-import kotlin.jvm.JvmField;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TestName;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import java.awt.BorderLayout;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLoad;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Tests IDEA-232594
@@ -26,25 +24,19 @@ import static org.junit.Assert.assertEquals;
  *
  * @author tav
  */
+@TestApplication
 public class IDEA232594Test {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-
   static final AtomicInteger CALLBACL_COUNT = new AtomicInteger(0);
 
-  @Rule
-  public DisposableRule myDisposableRule = new DisposableRule();
+  private final TestFixture<Disposable> myDisposable = disposableFixture();
 
-  @Rule
-  @JvmField
-  public TestName name = new TestName();
-
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreProperties();
   }
@@ -64,7 +56,7 @@ public class IDEA232594Test {
 
     invokeAndWaitForLoad(browser, () -> {
       JFrame frame = new JFrame(JBCefLoadHtmlTest.class.getName());
-      Disposer.register(myDisposableRule.getDisposable(), () -> frame.removeNotify());
+      Disposer.register(myDisposable.get(), () -> frame.removeNotify());
       frame.setSize(640, 480);
       frame.setLocationRelativeTo(null);
       frame.add(browser.getComponent(), BorderLayout.CENTER);
@@ -74,6 +66,6 @@ public class IDEA232594Test {
     invokeAndWaitForLoad(browser,
       () -> browser.getCefBrowser().executeJavaScript(jsQuery.inject("'hello'"), "about:blank", 0));
 
-    assertEquals("JS callback has been erroneously called on page reload", 1, CALLBACL_COUNT.get());
+    assertEquals(1, CALLBACL_COUNT.get(), "JS callback has been erroneously called on page reload");
   }
 }

@@ -1,43 +1,41 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.jcef;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.ApplicationRule;
-import com.intellij.testFramework.DisposableRule;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.scale.TestScaleHelper;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CountDownLatch;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.ui.jcef.JBCefTestHelper.invokeAndWaitForLatch;
 import static com.intellij.ui.jcef.JBCefTestHelper.showAndWaitForLoad;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * IDEA-286693 a pool slot is not freed after JBCefJSQuery gets disposed
  *
  * @author tav
  */
+@TestApplication
 public class JBCefJSQueryPoolSlotReuseTest {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-
-  @Rule
-  public DisposableRule myDisposableRule = new DisposableRule();
+  private final TestFixture<Disposable> myDisposable = disposableFixture();
 
 
-  @Before
+  @BeforeEach
   public void before() {
     TestScaleHelper.assumeStandalone();
     TestScaleHelper.assumeHeadful();
   }
 
-  @After
+  @AfterEach
   public void after() {
     TestScaleHelper.restoreProperties();
   }
@@ -48,7 +46,7 @@ public class JBCefJSQueryPoolSlotReuseTest {
     client.setProperty(JBCefClient.Properties.JS_QUERY_POOL_SIZE, 1);
 
     var browser = new JBCefBrowserBuilder().setUrl("about:blank").setClient(client).build();
-    showAndWaitForLoad(browser, JBCefJSQueryPoolSlotReuseTest.class.getSimpleName(), myDisposableRule.getDisposable());
+    showAndWaitForLoad(browser, JBCefJSQueryPoolSlotReuseTest.class.getSimpleName(), myDisposable.get());
 
     /*
      * Create and use a JS query.
