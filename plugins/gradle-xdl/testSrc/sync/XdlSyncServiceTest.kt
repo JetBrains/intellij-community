@@ -4,28 +4,46 @@ package com.intellij.gradle.xdl.sync
 import com.intellij.gradle.xdl.settings.XdlSettings
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TrustedProjectsTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Integration coverage for the sync service against a real project, with the `xdl-gradle-sync` process itself
  * replaced by a seam. Verifies the state machine the editor notification depends on: a build is stale until a
  * sync succeeds, and becomes stale again when a snapshotted input changes.
  */
-class XdlSyncServiceTest : BasePlatformTestCase() {
+@TestApplication
+class XdlSyncServiceTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project get() = projectFixture.get()
 
   private lateinit var buildRoot: Path
   private lateinit var toolkitHome: Path
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     // The light project — and therefore the sync service and its settings — is shared across test classes.
     XdlSettings.getInstance(project).resetForTests()
     XdlSyncService.getInstance(project).resetForTests()
@@ -57,24 +75,27 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     return result!!.getOrThrow()
   }
 
+  @Test
   fun `test a never-synced build is stale`() {
     assertFalse(XdlBuildLayout.hasManifest(buildRoot))
     assertTrue(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test a successful sync clears staleness and records the fingerprint`() {
     val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
     service().setProcessRunnerForTests(runner)
 
     val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
 
-    assertTrue("expected success but got $result", result is XdlSyncResult.Success)
+    assertTrue(result is XdlSyncResult.Success, "expected success but got $result")
     assertEquals(1, runner.invocations.size)
     assertEquals(buildRoot, runner.invocations.single().buildRoot)
     assertEquals(XdlManifestFingerprint.of(buildRoot), service().recordedFingerprint(buildRoot))
     assertFalse(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test the build root passed to the CLI is the settings script directory`() {
     // The documented failure mode is a mis-inferred root; the service must always pass the real build root.
     val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
@@ -87,6 +108,7 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     assertEquals(buildRoot.resolve("settings.gradle.xdl"), passed.resolve("settings.gradle.xdl"))
   }
 
+  @Test
   fun `test editing the settings script makes a synced build stale again`() {
     service().setProcessRunnerForTests(RecordingRunner { _, root -> writeManifest(root, generation = 1) })
     offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
@@ -97,6 +119,7 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     assertTrue(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test editing a schema source leaves a synced build fresh`() {
     service().setProcessRunnerForTests(RecordingRunner { _, root -> writeManifest(root, generation = 1) })
     offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
@@ -105,9 +128,10 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     schema.parent.createDirectories()
     schema.writeText("root Demo { demo { x: Int } }")
 
-    assertFalse("A schema edit is picked up by live selectors and needs no re-sync", service().isStale(buildRoot))
+    assertFalse(service().isStale(buildRoot), "A schema edit is picked up by live selectors and needs no re-sync")
   }
 
+  @Test
   fun `test a failed sync does not record a fingerprint and stays stale`() {
     service().setProcessRunnerForTests(
       RecordingRunner { _, _ -> throw AssertionError("unused") }.failing(listOf("boom"))
@@ -120,6 +144,7 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     assertTrue(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test a non-XDL build is skipped without invoking the CLI`() {
     val plainBuild = Files.createTempDirectory("plain-build")
     plainBuild.resolve("settings.gradle").writeText("rootProject.name = 'plain'")
@@ -129,9 +154,10 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     val result = offEdt { service().syncAndWait(plainBuild, XdlSyncReason.GRADLE_IMPORT) }
 
     assertEquals(XdlSyncResult.NotAnXdlBuild, result)
-    assertTrue("The CLI must not run for a Groovy build", runner.invocations.isEmpty())
+    assertTrue(runner.invocations.isEmpty(), "The CLI must not run for a Groovy build")
   }
 
+  @Test
   fun `test an untrusted project does not run the CLI`() {
     val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
     service().setProcessRunnerForTests(runner)
@@ -143,7 +169,7 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
         val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
 
         assertEquals(XdlSyncResult.ProjectNotTrusted, result)
-        assertTrue("The CLI must not run for an untrusted project", runner.invocations.isEmpty())
+        assertTrue(runner.invocations.isEmpty(), "The CLI must not run for an untrusted project")
         assertTrue(service().isStale(buildRoot))
       }
       finally {
@@ -153,6 +179,7 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test a missing toolkit is reported rather than failing`() {
     XdlSettings.getInstance(project).toolkitHome = Files.createTempDirectory("empty-toolkit").toString()
 
@@ -161,6 +188,7 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     assertEquals(XdlSyncResult.ToolkitMissing, result)
   }
 
+  @Test
   fun `test an input change runs an automatic sync after the quiet period`() {
     val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
     service().setProcessRunnerForTests(runner)
@@ -169,15 +197,20 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     service().inputsChanged(buildRoot)
 
     assertTrue(service().isAutoSyncScheduled(buildRoot))
-    PlatformTestUtil.waitWithEventsDispatching(
-      "The automatic sync did not finish",
-      { !service().isAutoSyncScheduled(buildRoot) },
-      15,
-    )
+    timeoutRunBlocking(30.seconds) {
+      withContext(Dispatchers.EDT) {
+        PlatformTestUtil.waitWithEventsDispatching(
+          "The automatic sync did not finish",
+          { !service().isAutoSyncScheduled(buildRoot) },
+          15,
+        )
+      }
+    }
     assertEquals(1, runner.invocations.size)
     assertFalse(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test a burst of input changes runs one sync`() {
     val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
     service().setProcessRunnerForTests(runner)
@@ -185,14 +218,19 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
 
     repeat(5) { service().inputsChanged(buildRoot) }
 
-    PlatformTestUtil.waitWithEventsDispatching(
-      "The automatic sync did not finish",
-      { !service().isAutoSyncScheduled(buildRoot) },
-      15,
-    )
-    assertEquals("A burst inside the quiet period must coalesce into one sync", 1, runner.invocations.size)
+    timeoutRunBlocking(30.seconds) {
+      withContext(Dispatchers.EDT) {
+        PlatformTestUtil.waitWithEventsDispatching(
+          "The automatic sync did not finish",
+          { !service().isAutoSyncScheduled(buildRoot) },
+          15,
+        )
+      }
+    }
+    assertEquals(1, runner.invocations.size, "A burst inside the quiet period must coalesce into one sync")
   }
 
+  @Test
   fun `test no automatic sync when the setting is off`() {
     XdlSettings.getInstance(project).autoSyncOnStale = false
     val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
@@ -205,12 +243,15 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     // Give a wrongly scheduled sync enough time to fire before checking that nothing ran.
     repeat(6) {
       Thread.sleep(50)
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      timeoutRunBlocking(context = Dispatchers.EDT) {
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      }
     }
-    assertTrue("The CLI must not run when auto-sync is off", runner.invocations.isEmpty())
+    assertTrue(runner.invocations.isEmpty(), "The CLI must not run when auto-sync is off")
     assertTrue(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test markStale forces a re-sync offer`() {
     service().setProcessRunnerForTests(RecordingRunner { _, root -> writeManifest(root, generation = 1) })
     offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }

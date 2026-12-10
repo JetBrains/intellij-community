@@ -2,8 +2,8 @@
 package com.intellij.gradle.xdl.settings
 
 import com.intellij.util.xmlb.XmlSerializer
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * The store persists [XdlSettingsState] through the XML serializer, which binds only mutable properties.

@@ -4,7 +4,13 @@ package com.intellij.gradle.xdl.sync
 import com.intellij.gradle.xdl.settings.XdlSettings
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
@@ -22,15 +28,21 @@ import kotlin.io.path.writeText
  * valid root` on a script that is actually correct, so the assertion on the recorded argv is the point of
  * the test, not incidental to it.
  */
-class XdlSyncProcessIntegrationTest : BasePlatformTestCase() {
+@TestApplication
+class XdlSyncProcessIntegrationTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project get() = projectFixture.get()
 
   private lateinit var tmp: Path
   private lateinit var buildRoot: Path
   private lateinit var toolkitBin: Path
   private lateinit var argvLog: Path
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     // The light project — and therefore the sync service and its settings — is shared across test classes.
     XdlSettings.getInstance(project).resetForTests()
     XdlSyncService.getInstance(project).resetForTests()
@@ -95,20 +107,21 @@ class XdlSyncProcessIntegrationTest : BasePlatformTestCase() {
 
   private fun Path.toUnix(): String = toString().replace('\\', '/')
 
+  @Test
   fun `test the CLI is invoked as sync with the build root and writes a manifest`() {
     installFakeCli(succeed = true)
 
     val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.GRADLE_IMPORT) }
 
-    assertTrue("expected success but got $result", result is XdlSyncResult.Success)
+    assertTrue(result is XdlSyncResult.Success, "expected success but got $result")
 
-    assertTrue("the stand-in CLI was never executed", argvLog.exists())
+    assertTrue(argvLog.exists(), "the stand-in CLI was never executed")
     val argv = argvLog.readText().lines().map { it.trim() }.filter { it.isNotEmpty() }
-    assertEquals("first argument must be the 'sync' verb", "sync", argv[0])
+    assertEquals("sync", argv[0], "first argument must be the 'sync' verb")
     assertEquals(
-      "second argument must be the build root, never a subproject",
       buildRoot.toString().trimEnd('\\', '/'),
       argv[1].trim('"').trimEnd('\\', '/'),
+      "second argument must be the build root, never a subproject",
     )
 
     // The manifest the CLI wrote must now be visible to the layout reader.
@@ -117,16 +130,18 @@ class XdlSyncProcessIntegrationTest : BasePlatformTestCase() {
     assertFalse(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test the success summary from stdout is carried through`() {
     installFakeCli(succeed = true)
 
     val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
 
     val success = result as XdlSyncResult.Success
-    assertTrue("summary should carry the CLI's own line: ${success.summary}",
-               success.summary.contains("multiverse-v1.manifest"))
+    assertTrue(success.summary.contains("multiverse-v1.manifest"),
+               "summary should carry the CLI's own line: ${success.summary}")
   }
 
+  @Test
   fun `test a failing CLI surfaces every cause line`() {
     installFakeCli(succeed = false)
 
@@ -144,6 +159,7 @@ class XdlSyncProcessIntegrationTest : BasePlatformTestCase() {
     assertTrue(service().isStale(buildRoot))
   }
 
+  @Test
   fun `test a second sync picks up the newer generation`() {
     installFakeCli(succeed = true)
     offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
