@@ -4,12 +4,15 @@ package com.intellij.refactoring.suggested
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.lang.Language
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.executeCommand
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.LanguageFileType
+import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiDocumentManager
@@ -31,7 +34,10 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -136,6 +142,114 @@ class SuggestedRefactoringFixture internal constructor(
 
   fun suggestedRefactoringIntention(): IntentionAction? {
     return fixture.availableIntentions.firstOrNull { it.familyName == "Suggested Refactoring" }
+  }
+
+  /**
+   * The availability of the suggested refactoring that [doTestAvailability] expects.
+   */
+  sealed class Availability {
+    object NotAvailable : Availability()
+    object Disabled : Availability()
+    class Available(val tooltip: String) : Availability()
+  }
+
+  /**
+   * Returns the tooltip of the gutter icon of an available change signature refactoring of [name].
+   */
+  fun changeSignatureAvailableTooltip(name: String, usages: String): String {
+    return RefactoringBundle.message(
+      "suggested.refactoring.change.signature.gutter.icon.tooltip",
+      usages,
+      name,
+      intentionActionShortcutHint()
+    )
+  }
+
+  /**
+   * Returns the tooltip of the gutter icon of an available rename refactoring from [oldName] to [newName].
+   */
+  fun renameAvailableTooltip(oldName: String, newName: String): String {
+    return RefactoringBundle.message(
+      "suggested.refactoring.rename.gutter.icon.tooltip",
+      oldName,
+      newName,
+      intentionActionShortcutHint()
+    )
+  }
+
+  private fun intentionActionShortcutHint(): String {
+    return "(${KeymapUtil.getShortcutText(ActionManager.getInstance().getKeyboardShortcut("ShowIntentionActions")!!)})"
+  }
+
+  /**
+   * Configures [initialText], runs [editingActions], and checks the gutter icon and the intention of the suggested refactoring.
+   * It checks [expectedAvailability] before the resolve, [expectedAvailabilityAfterResolve] after it,
+   * and [expectedAvailabilityAfterBackgroundAmend] after the background amend of the state.
+   * When [ignoreErrorsBefore] is `true`, it does not check the highlighting of the initial text.
+   * It is `doTest` of [BaseSuggestedRefactoringAvailabilityTest]. It runs on the EDT.
+   */
+  fun doTestAvailability(
+    initialText: String,
+    expectedAvailability: Availability,
+    expectedAvailabilityAfterResolve: Availability = expectedAvailability,
+    expectedAvailabilityAfterBackgroundAmend: Availability = expectedAvailabilityAfterResolve,
+    editingActions: SuggestedRefactoringFixture.() -> Unit,
+  ): Unit = onEdt {
+    fixture.configureByText(fileType, initialText)
+
+    if (!ignoreErrorsBefore) {
+      fixture.testHighlighting(false, false, false, fixture.file.virtualFile)
+    }
+
+    val provider = SuggestedRefactoringProviderImpl.getInstance(project)
+    val amendStateInBackgroundSaved = provider._amendStateInBackgroundEnabled
+    try {
+      provider._amendStateInBackgroundEnabled = false
+
+      executeEditingActions(editingActions)
+
+      checkAvailability(expectedAvailability, afterResolve = false)
+      checkAvailability(expectedAvailabilityAfterResolve, afterResolve = true)
+
+      provider._amendStateInBackgroundEnabled = true
+
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+
+      checkAvailability(expectedAvailabilityAfterBackgroundAmend, afterResolve = true)
+    }
+    finally {
+      provider._amendStateInBackgroundEnabled = amendStateInBackgroundSaved
+    }
+  }
+
+  private fun checkAvailability(expectedAvailability: Availability, afterResolve: Boolean) {
+    if (afterResolve) {
+      val intention = suggestedRefactoringIntention()
+      assertEquals(expectedAvailability is Availability.Available, intention != null)
+    }
+
+    val availabilityIndicator = SuggestedRefactoringProviderImpl.getInstance(project).availabilityIndicator
+    val iconRenderer = editor.markupModel.allHighlighters
+      .map { it.gutterIconRenderer }
+      .singleOrNull { it is RefactoringAvailableGutterIconRenderer || it is RefactoringDisabledGutterIconRenderer }
+    when (expectedAvailability) {
+      is Availability.NotAvailable -> {
+        assertFalse(availabilityIndicator.hasData)
+        assertNull(iconRenderer)
+      }
+
+      is Availability.Disabled -> {
+        assertTrue(availabilityIndicator.hasData)
+        assertTrue(iconRenderer is RefactoringDisabledGutterIconRenderer)
+        assertEquals(SuggestedRefactoringAvailabilityIndicator.disabledRefactoringTooltip, iconRenderer?.tooltipText)
+      }
+
+      is Availability.Available -> {
+        assertTrue(availabilityIndicator.hasData)
+        assertTrue(iconRenderer is RefactoringAvailableGutterIconRenderer)
+        assertEquals(expectedAvailability.tooltip, iconRenderer?.tooltipText)
+      }
+    }
   }
 
   /**
@@ -249,7 +363,7 @@ class SuggestedRefactoringFixture internal constructor(
 
 /**
  * Creates a [SuggestedRefactoringFixture] for one test. Declare it as an instance field.
- * It is the JUnit 5 form of [BaseSuggestedRefactoringTest] and [LightJavaCodeInsightFixtureTestCaseWithUtils].
+ * It is the JUnit 5 form of [BaseSuggestedRefactoringTest], [BaseSuggestedRefactoringAvailabilityTest] and [LightJavaCodeInsightFixtureTestCaseWithUtils].
  */
 @TestOnly
 @JvmOverloads

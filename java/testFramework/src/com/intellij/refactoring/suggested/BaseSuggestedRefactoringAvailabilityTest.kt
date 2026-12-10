@@ -7,7 +7,11 @@ import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.refactoring.RefactoringBundle
 
+/**
+ * Use [suggestedRefactoringFixture] in a JUnit 5 test. [SuggestedRefactoringFixture.doTestAvailability] replaces [doTest].
+ */
 @Suppress("DEPRECATION")
+@Deprecated("Use suggestedRefactoringFixture and its doTestAvailability in a JUnit 5 test")
 abstract class BaseSuggestedRefactoringAvailabilityTest : LightJavaCodeInsightFixtureTestCaseWithUtils() {
   protected abstract val fileType: LanguageFileType
 

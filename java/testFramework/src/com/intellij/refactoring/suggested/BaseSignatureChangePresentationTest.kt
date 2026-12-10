@@ -8,6 +8,10 @@ import junit.framework.TestCase
 import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.Assertions
 
+/**
+ * Use [checkSignatureChangePresentation] in a JUnit 5 test.
+ */
+@Deprecated("Use checkSignatureChangePresentation in a JUnit 5 test")
 abstract class BaseSignatureChangePresentationTest : TestCase() {
   protected abstract val refactoringSupport: SuggestedRefactoringSupport
 
