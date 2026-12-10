@@ -196,6 +196,7 @@ private val openClosedRangeEnd = Regex(".*" + openClosedRangeStart.pattern)
 private val quotedLiteralPattern = Regex("['\"]\\S+['\"]")
 private val suggestionQuotePattern = Regex("(?<![\"'])</?suggestion>(?![\"'])")
 private val nextWordPattern = Regex("\\s+(\\w+)")
+private val allTimeHyphenExceptionSuffix = Regex("""\s+(?:points|intervals)\b""", RegexOption.IGNORE_CASE)
 private val an_vs_a_exclusions = mapOf(
   "an" to listOf(
     Regex("xlsx", RegexOption.IGNORE_CASE),
@@ -272,6 +273,11 @@ private fun isKnownLTBug(match: RuleMatch, text: TextContent): Boolean {
 
   if (match.rule.fullId == "UP_TO_DATE_HYPHEN[1]") {
     return true // https://github.com/languagetool-org/languagetool/issues/8285
+  }
+
+  // https://github.com/languagetool-org/languagetool/issues/12355
+  if (match.rule.id == "ALL_TIME_HYPHEN" && allTimeHyphenExceptionSuffix.matchesAt(text, match.toPos)) {
+    return true
   }
 
   // https://github.com/languagetool-org/languagetool/issues/11598

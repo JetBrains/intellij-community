@@ -120,6 +120,13 @@ class GrammarCheckerTest {
     assertIsEmpty(check(token))
   }
 
+  @Test
+  fun `test all time before points and intervals`() {
+    val problems = check(plain("Although all time points are foo, all time intervals are bar.",
+                               "The graph shows all time points."))
+    assertIsEmpty(problems.filterIsInstance<LanguageToolChecker.Problem>().filter { it.match.rule.id == "ALL_TIME_HYPHEN" })
+  }
+
   private fun plain(vararg texts: String) = plain(texts.toList())
 
   private fun plain(texts: List<String>): Collection<PsiElement> {
