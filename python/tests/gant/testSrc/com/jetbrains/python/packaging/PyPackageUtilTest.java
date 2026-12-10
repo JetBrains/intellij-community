@@ -31,11 +31,10 @@ import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.fixtures.PyProjectStructureTestUtilKt;
 import com.jetbrains.python.fixtures.PyTestFixture;
+import com.jetbrains.python.packaging.requirementsTxt.RequirementsTxtManipulationHelper;
+import com.jetbrains.python.packaging.setupPy.SetupPyHelpers;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
-import com.jetbrains.python.psi.LanguageLevel;
-import com.jetbrains.python.psi.PyCallExpression;
-import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.PyFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -115,49 +114,15 @@ public class PyPackageUtilTest {
   }
 
   @Test
-  public void testAbsentSetupPyUpdating() {
-    doTestUselessRequirementsTxtOrSetupPyUpdating(false);
-  }
-
-  @Test
-  public void testAbsentSetupCallUpdating() {
-    doTestUselessRequirementsTxtOrSetupPyUpdating(false);
-  }
-
-  @Test
-  public void testDistutilsSetupPyRequiresIntroduction() {
-    doTestSetupPyRequiresIntroduction("requires");
-  }
-
-  @Test
-  public void testSetuptoolsSetupPyRequiresIntroduction() {
-    doTestSetupPyRequiresIntroduction("install_requires");
-  }
-
-  @Test
-  public void testSetuptoolsSetupPyTupleRequiresAppending() {
-    doTestSetupPyRequiresAppending("('NewDjango==1.3.1',)", "('NewDjango==1.3.1', 'Markdown')");
-  }
-
-  @Test
-  public void testSetuptoolsSetupPyStringRequiresAppending() {
-    doTestSetupPyRequiresAppending("'NewDjango==1.3.1'", "['NewDjango==1.3.1', 'Markdown']");
-  }
-
-  @Test
-  public void testAbsentRequirementsTxtUpdating() {
-    doTestUselessRequirementsTxtOrSetupPyUpdating(true);
-  }
-
-  @Test
   public void testRequirementsTxtUpdating() {
     CodeInsightTestFixture myFixture = py.get().getFixture();
     final PyProject pyProject = getPyProject();
 
     checkRequirements(PyPackageUtil.getRequirementsFromTxt(pyProject), 1);
 
-    WriteCommandAction.runWriteCommandAction(myFixture.getProject(),
-                                             () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34));
+    final Runnable addRequirement = () -> RequirementsTxtManipulationHelper.addToRequirementsTxt(
+      myFixture.getProject(), PyPackageUtil.findRequirementsTxt(pyProject), "Markdown");
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), addRequirement);
 
     checkRequirements(PyPackageUtil.getRequirementsFromTxt(pyProject));
   }
@@ -177,22 +142,23 @@ public class PyPackageUtilTest {
         if (requires) {
           if (extrasRequire) {
             ReadAction.runBlocking(() -> {
-              checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 0,
+              checkRequirements(SetupPyHelpers.parseSetupPy(setupPy), 0,
                                 PyRequirementParser.fromText("Markdown\nNewDjango==1.3.1\nnumpy\nmynose\nr1\nr2\nr3\nr4"));
             });
           }
           else {
-            ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject)));
+            final List<PyRequirement> actual = ReadAction.computeBlocking(() -> SetupPyHelpers.parseSetupPy(setupPy));
+            assertEquals(PyRequirementParser.fromText("Markdown\nNewDjango==1.3.1\nnumpy\nmynose"), actual);
           }
         }
         else {
-          final List<PyRequirement> requirements = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(pyProject));
+          final List<PyRequirement> requirements = ReadAction.computeBlocking(() -> SetupPyHelpers.parseSetupPy(setupPy));
           assertNotNull(requirements);
           assertThat(requirements).isEmpty();
         }
 
         if (extrasRequire) {
-          final Map<String, List<PyRequirement>> extrasRequirements = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyExtrasRequire(pyProject));
+          final Map<String, List<PyRequirement>> extrasRequirements = ReadAction.computeBlocking(() -> SetupPyHelpers.findSetupPyExtrasRequire(setupPy));
 
           final ImmutableMap<String, List<PyRequirement>> expected = ImmutableMap.of(
             "e1", Collections.singletonList(PyRequirementsKt.pyRequirement("r1", null)),
@@ -203,12 +169,12 @@ public class PyPackageUtilTest {
           assertEquals(expected, extrasRequirements);
         }
         else {
-          ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupPyExtrasRequire(pyProject)));
+          ReadAction.runBlocking(() -> assertNull(SetupPyHelpers.findSetupPyExtrasRequire(setupPy)));
         }
       }
       else {
         ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupCall(pyProject)));
-        ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupPyRequires(pyProject)));
+        ReadAction.runBlocking(() -> assertNull(SetupPyHelpers.parseSetupPy(setupPy)));
       }
     }
     else {
@@ -216,7 +182,6 @@ public class PyPackageUtilTest {
         assertFalse(PyPackageUtil.hasSetupPy(pyProject));
         assertNull(PyPackageUtil.findSetupPy(pyProject));
         assertNull(PyPackageUtil.findSetupCall(pyProject));
-        assertNull(PyPackageUtil.findSetupPyRequires(pyProject));
       });
     }
   }
@@ -244,18 +209,6 @@ public class PyPackageUtilTest {
     }
   }
 
-  private void doTestUselessRequirementsTxtOrSetupPyUpdating(boolean isRequirementsTxt) {
-    CodeInsightTestFixture myFixture = py.get().getFixture();
-    final PyProject pyProject = getPyProject();
-
-    ReadAction.runBlocking(() -> assertNull(isRequirementsTxt ? PyPackageUtil.getRequirementsFromTxt(pyProject) : PyPackageUtil.findSetupPyRequires(pyProject)));
-
-    WriteCommandAction.runWriteCommandAction(myFixture.getProject(),
-                                             () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34));
-
-    ReadAction.runBlocking(() -> assertNull(isRequirementsTxt ? PyPackageUtil.getRequirementsFromTxt(pyProject) : PyPackageUtil.findSetupPyRequires(pyProject)));
-  }
-
   private static void checkRequirements(@Nullable List<PyRequirement> actual) {
     checkRequirements(actual, 0);
   }
@@ -269,65 +222,10 @@ public class PyPackageUtilTest {
     assertThat(expected.subList(fromIndex, expected.size())).containsExactlyInAnyOrderElementsOf(actual);
   }
 
-  private void doTestSetupPyRequiresIntroduction(@NotNull String keyword) {
-    CodeInsightTestFixture myFixture = py.get().getFixture();
-    final PyProject pyProject = getPyProject();
-
-    checkSetupArgumentText(pyProject, keyword, null);
-    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 2));
-
-    final Runnable introduceRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "NewDjango==1.3.1", LanguageLevel.PYTHON34);
-    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), introduceRequires);
-
-    checkSetupArgumentText(pyProject, keyword, "['NewDjango==1.3.1']");
-    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 1));
-
-    final Runnable updateRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34);
-    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), updateRequires);
-
-    checkSetupArgumentText(pyProject, keyword, "['NewDjango==1.3.1', 'Markdown']");
-
-    final List<PyRequirement> actual = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(pyProject));
-    final List<PyRequirement> expected = PyRequirementParser.fromText("NewDjango==1.3.1\nMarkdown\nnumpy\nmynose");
-    assertEquals(expected, actual);
-  }
-
-  private void doTestSetupPyRequiresAppending(@NotNull String argumentBefore, @NotNull String argumentAfter) {
-    CodeInsightTestFixture myFixture = py.get().getFixture();
-    final PyProject pyProject = getPyProject();
-
-    checkSetupArgumentText(pyProject, "install_requires", argumentBefore);
-    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 1));
-
-    final Runnable appendToRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34);
-    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), appendToRequires);
-
-    checkSetupArgumentText(pyProject, "install_requires", argumentAfter);
-
-    final List<PyRequirement> actual = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(pyProject));
-    final List<PyRequirement> expected = PyRequirementParser.fromText("NewDjango==1.3.1\nMarkdown\nnumpy\nmynose");
-    assertThat(expected).containsExactlyInAnyOrderElementsOf(actual);
-  }
-
   private static @NotNull PyProject getPyProject() {
     final PyProject pyProject = PyProjectRootsKt.getPyProject(moduleFixture.get());
     assertNotNull(pyProject, "The module of the fixture is no Python project");
     return pyProject;
-  }
-
-  private static void checkSetupArgumentText(@NotNull PyProject pyProject, @NotNull String keyword, @Nullable String text) {
-    final PyCallExpression setupCall = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupCall(pyProject));
-    assertNotNull(setupCall);
-
-    final PyExpression argument = ReadAction.computeBlocking(() -> setupCall.getKeywordArgument(keyword));
-
-    if (text == null) {
-      assertNull(argument);
-    }
-    else {
-      assertNotNull(argument);
-      ReadAction.runBlocking(() -> assertEquals(text, argument.getText()));
-    }
   }
 
   // PY-17241
