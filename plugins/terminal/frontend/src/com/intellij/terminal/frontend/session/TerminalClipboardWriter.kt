@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.session
 
+// @spec community/plugins/terminal/openspec/specs/clipboard-protocols/spec.md
+
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.asContextElement
@@ -25,7 +27,7 @@ import java.awt.datatransfer.StringSelection
 
 /**
  * Writes the clipboard for the programs of the terminals: OSC 52, OSC 1337 `Copy`, and
- * a Kitty clipboard write (OSC 5522). See `docs/design/clipboard.md`.
+ * a Kitty clipboard write (OSC 5522).
  *
  * A terminal session calls [check] when the program asks, and [write] for each accepted
  * request. Thread-safe.
@@ -40,7 +42,7 @@ internal interface TerminalClipboardWriter {
   /**
    * Takes a write that [check] accepted. The function returns at once, and the write
    * reaches the clipboard later. A newer write to the same clipboard of the OS replaces
-   * a write that did not reach the clipboard yet.
+   * a write that did not reach the clipboard yet. The function does not read the setting again.
    */
   fun write(write: TerminalClipboardWrite)
 

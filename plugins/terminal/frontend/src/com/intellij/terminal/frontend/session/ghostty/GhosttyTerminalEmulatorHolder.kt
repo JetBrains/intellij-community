@@ -2,6 +2,7 @@
 package com.intellij.terminal.frontend.session.ghostty
 
 // @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+// @spec community/plugins/terminal/openspec/specs/clipboard-protocols/spec.md
 
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.platform.eel.path.EelPath
@@ -113,8 +114,8 @@ internal class GhosttyTerminalEmulatorHolder(
 
       // Fires synchronously inside emulator.write. The result is the status that the program gets, so it must be final here.
       // The write goes to [clipboardWriter] here and not into [pendingEvents]: a one-shot output event waits for
-      // a projection and for a collector. See clipboard.md, CW-D1. No queue as for [pendingResponses]:
-      // [TerminalClipboardWriter.write] does not block, so the lock of the session is no problem.
+      // a projection and for a collector. See decision 2026-12-07-ijpl-255616-the-frontend-writes-the-clipboard-for-a-program, D1.
+      // No queue as for [pendingResponses]: [TerminalClipboardWriter.write] does not block, so the lock of the session is no problem.
       override fun onClipboardWrite(write: TerminalClipboardWrite): TerminalClipboardWriteResult {
         val result = clipboardWriter.check(write.location)
         when (result) {

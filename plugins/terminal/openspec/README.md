@@ -76,6 +76,7 @@ A markdown link stays relative to the spec file. A delta writes it from the fold
 
 | Spec | Contract |
 |---|---|
+| [`clipboard-protocols`](specs/clipboard-protocols/spec.md) | A program in a Reworked terminal tab writes the clipboard of the user with OSC 52, OSC 1337 `Copy` or OSC 5522. |
 | [`persistent-sessions`](specs/persistent-sessions/spec.md) | The backend keeps the shell process of a Reworked terminal tab in Remote Development, and a client attaches to it. |
 
 The other areas of the Terminal have no spec yet. Some of them keep a design doc in [`docs/design/`](../docs/design/),
