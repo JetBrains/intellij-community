@@ -22977,6 +22977,30 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("existingOptIn.kt")
+            fun testExistingOptIn() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingOptIn.kt")
+            }
+
+            @Test
+            @TestMetadata("existingOptInHierarchy.kt")
+            fun testExistingOptInHierarchy() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingOptInHierarchy.kt")
+            }
+
+            @Test
+            @TestMetadata("existingOptInWithMarker.kt")
+            fun testExistingOptInWithMarker() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingOptInWithMarker.kt")
+            }
+
+            @Test
+            @TestMetadata("existingQualifiedOptIn.kt")
+            fun testExistingQualifiedOptIn() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingQualifiedOptIn.kt")
+            }
+
+            @Test
             @TestMetadata("fixAll.kt")
             fun testFixAll() {
                 runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/fixAll.kt")

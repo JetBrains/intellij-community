@@ -37,9 +37,11 @@ import org.jetbrains.kotlin.idea.k2.codeinsight.generate.GenerateEqualsAndHashCo
 import org.jetbrains.kotlin.idea.k2.codeinsight.generate.KotlinToStringTemplatesManager
 import org.jetbrains.kotlin.idea.k2.codeinsight.valueClasses.WillBecomeValueConversion
 import org.jetbrains.kotlin.idea.quickfix.AddModifierFix
+import org.jetbrains.kotlin.idea.quickfix.addOptInMarker
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
 import org.jetbrains.kotlin.idea.search.ExpectActualUtils.collectAllExpectAndActualDeclaration
 import org.jetbrains.kotlin.idea.util.addAnnotation
+import org.jetbrains.kotlin.idea.util.findAnnotation
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -79,6 +81,8 @@ internal object WillBecomeValueFixFactories {
 
     private val experimentalValueClassesApiClassId: ClassId =
         ClassId(StandardClassIds.BASE_KOTLIN_PACKAGE, Name.identifier("ExperimentalValueClassesApi"))
+
+    private val optInClassId: ClassId = ClassId.topLevel(OptInNames.OPT_IN_FQ_NAME)
 
     private val jdkValueBasedClassId: ClassId = ClassId.fromString("jdk/internal/ValueBased")
 
@@ -309,11 +313,16 @@ internal object WillBecomeValueFixFactories {
             for ((declaration, addOptIn) in declarations) {
                 declaration.addAnnotation(StandardClassIds.Annotations.WillBecomeValue.asSingleFqName(), searchForExistingEntry = false)
                 if (addOptIn) {
-                    declaration.addAnnotation(
-                        OptInNames.OPT_IN_FQ_NAME,
-                        "${experimentalValueClassesApiClassId.asFqNameString()}::class",
-                        searchForExistingEntry = false,
-                    )
+                    val existingOptIn = declaration.findAnnotation(optInClassId)
+                    if (existingOptIn != null) {
+                        existingOptIn.addOptInMarker(experimentalValueClassesApiClassId.asSingleFqName())
+                    } else {
+                        declaration.addAnnotation(
+                            OptInNames.OPT_IN_FQ_NAME,
+                            "${experimentalValueClassesApiClassId.asFqNameString()}::class",
+                            searchForExistingEntry = false,
+                        )
+                    }
                 }
             }
         }

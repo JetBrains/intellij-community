@@ -69,11 +69,7 @@ class OptInFixes {
         override fun getFamilyName(): String = KotlinBundle.message("fix.opt_in.annotation.family")
 
         override fun invoke(context: ActionContext, element: KtAnnotationEntry, updater: ModPsiUpdater) {
-            val annotationInnerText = argumentClassFqName.asClassLiteral()
-            val psiFactory = KtPsiFactory(element.project)
-            element.valueArgumentList?.appendValueArgument(psiFactory.createArgument(annotationInnerText))
-                ?: element.addAfter(psiFactory.createCallArguments("($annotationInnerText)"), element.lastChild)
-            ShortenReferencesFacility.getInstance().shorten(element)
+            element.addOptInMarker(argumentClassFqName)
         }
     }
 
@@ -126,6 +122,17 @@ class OptInFixes {
             super.invoke(context, element.annotationTarget(kind), updater)
         }
     }
+}
+
+/**
+ * Adds the class literal of [markerFqName] as the last argument of this `@OptIn` entry, and shortens the references of the added argument.
+ */
+fun KtAnnotationEntry.addOptInMarker(markerFqName: FqName) {
+    val annotationInnerText = markerFqName.asClassLiteral()
+    val psiFactory = KtPsiFactory(project)
+    val added = valueArgumentList?.appendValueArgument(psiFactory.createArgument(annotationInnerText))
+        ?: addAfter(psiFactory.createCallArguments("($annotationInnerText)"), lastChild) as KtElement
+    ShortenReferencesFacility.getInstance().shorten(added)
 }
 
 private fun FqName.asClassLiteral(): String = "${render()}::class"
