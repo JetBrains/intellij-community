@@ -3,6 +3,13 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
+jps_test(
+    name = "gradle-xdl-tests_test",
+    tags = ["gradle-integration-tests"],
+    runtime_deps = [":gradle-xdl-tests_test_lib"],
+)
+### skip generation section `test intellij.gradle.xdl.tests` end
+
 ### auto-generated section `dev intellij.gradle.xdl` start
 dist_plugin(
     descriptor = "resources/META-INF/plugin.xml",
@@ -127,10 +134,3 @@ jps_module(
     target = "gradle-xdl-tests_test_lib",
 )
 ### auto-generated section `iml intellij.gradle.xdl.tests` end
-
-### auto-generated section `test intellij.gradle.xdl.tests` start
-jps_test(
-    name = "gradle-xdl-tests_test",
-    runtime_deps = [":gradle-xdl-tests_test_lib"],
-)
-### auto-generated section `test intellij.gradle.xdl.tests` end
