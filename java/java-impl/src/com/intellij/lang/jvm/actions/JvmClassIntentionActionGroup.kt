@@ -1,12 +1,13 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.lang.jvm.actions
 
 import com.intellij.codeInsight.daemon.QuickFixBundle.message
 import com.intellij.codeInsight.intention.impl.IntentionActionGroup
+import com.intellij.codeInsight.navigation.PsiTargetNavigator
 import com.intellij.icons.AllIcons
-import com.intellij.ide.util.PsiClassListCellRenderer
+import com.intellij.ide.util.PsiClassRenderingInfo
+import com.intellij.ide.util.PsiElementRenderingInfo
 import com.intellij.lang.Language
-import com.intellij.lang.jvm.JvmClass
 import com.intellij.modcommand.ActionContext
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.editor.Editor
@@ -15,11 +16,14 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.ui.popup.PopupStep
 import com.intellij.openapi.ui.popup.util.BaseListPopupStep
+import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiFile
+import com.intellij.psi.search.PsiElementProcessor
 import java.awt.Component
 import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.ListCellRenderer
+import javax.swing.ListSelectionModel
 import javax.swing.SwingConstants
 
 public open class JvmClassIntentionActionGroup(
@@ -56,30 +60,52 @@ public open class JvmClassIntentionActionGroup(
                             file: PsiFile,
                             actions: List<JvmGroupIntentionAction>,
                             invokeAction: (JvmGroupIntentionAction) -> Unit) {
-    createPopup(project, editor, file, actions, invokeAction).showInBestPositionFor(editor)
+    val actionsByTarget = actionsByTargetClass(actions)
+    if (actionsByTarget != null) {
+      chooseTargetClass(editor, actionsByTarget, invokeAction)
+    }
+    else {
+      createActionPopup(project, editor, file, actions, invokeAction).showInBestPositionFor(editor)
+    }
   }
 
-  private fun createPopup(project: Project, editor: Editor, psiFile: PsiFile, actions: List<JvmGroupIntentionAction>, invokeAction: (JvmGroupIntentionAction) -> Unit): ListPopup {
-    if (actions.map { it.target }.toSet().size == actions.size) {
-      // show popup grouped by targets, because there's one action for each target
-      val targetActions = actions.groupByTo(LinkedHashMap()) { it.target }.mapValues { (_, actions) -> actions.single() }
-
-      val step = object : BaseListPopupStep<JvmClass>(message("target.class.chooser.title"), targetActions.keys.toList()) {
-        override fun onChosen(selectedValue: JvmClass, finalChoice: Boolean): PopupStep<*>? {
-          WriteIntentReadAction.run {
-            invokeAction(targetActions[selectedValue]!!)
-          }
-          return null
-        }
-      }
-
-      return JBPopupFactory.getInstance().createListPopup(project, step) {
-        // TODO JvmClass renderer
-        PsiClassListCellRenderer()
-      }
+  /**
+   * Returns the action of each target class.
+   * Returns `null` when two actions have the same target, or when a target is not a [PsiClass].
+   */
+  private fun actionsByTargetClass(actions: List<JvmGroupIntentionAction>): Map<PsiClass, JvmGroupIntentionAction>? {
+    val result = LinkedHashMap<PsiClass, JvmGroupIntentionAction>()
+    for (action in actions) {
+      val targetClass = action.target as? PsiClass ?: return null
+      if (result.put(targetClass, action) != null) return null
     }
+    return result
+  }
 
-    // show popup with all actions because some of them are for the same target
+  /**
+   * Shows a popup with the target classes, and invokes the action of the chosen class.
+   */
+  private fun chooseTargetClass(editor: Editor,
+                                actionsByTarget: Map<PsiClass, JvmGroupIntentionAction>,
+                                invokeAction: (JvmGroupIntentionAction) -> Unit) {
+    PsiTargetNavigator(actionsByTarget.keys.toList())
+      .presentationProvider { PsiElementRenderingInfo.targetPresentation(it, PsiClassRenderingInfo.INSTANCE) }
+      .builderConsumer { it.setSelectionMode(ListSelectionModel.SINGLE_SELECTION) }
+      .navigate(editor, message("target.class.chooser.title"), PsiElementProcessor { targetClass ->
+        actionsByTarget[targetClass]?.let { action ->
+          WriteIntentReadAction.run {
+            invokeAction(action)
+          }
+        }
+        false
+      })
+  }
+
+  private fun createActionPopup(project: Project,
+                                editor: Editor,
+                                psiFile: PsiFile,
+                                actions: List<JvmGroupIntentionAction>,
+                                invokeAction: (JvmGroupIntentionAction) -> Unit): ListPopup {
     val step = object : BaseListPopupStep<JvmGroupIntentionAction>(message("target.class.chooser.title"), actions) {
       override fun onChosen(selectedValue: JvmGroupIntentionAction, finalChoice: Boolean): PopupStep<*>? {
         invokeAction(selectedValue)
