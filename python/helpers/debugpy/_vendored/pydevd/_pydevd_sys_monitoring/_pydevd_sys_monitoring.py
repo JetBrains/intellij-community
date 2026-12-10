@@ -34,6 +34,7 @@ from _pydevd_bundle.pydevd_constants import EXCEPTION_TYPE_HANDLED
 from _pydevd_bundle.pydevd_trace_dispatch import is_unhandled_exception
 from _pydevd_bundle.pydevd_breakpoints import stop_on_unhandled_exception
 from _pydevd_bundle.pydevd_utils import get_clsname_for_code
+from _pydevd_bundle.pydevd_data_breakpoints import check_data_breakpoints, handle_line_breakpoint_in_data_stop
 
 # fmt: off
 # IFDEF CYTHON
@@ -855,6 +856,12 @@ def _enable_code_tracing(py_db, additional_info, func_code_info: FuncCodeInfo, c
         _enable_line_tracing(code)
         code_tracing_added = True
 
+    if py_db.has_data_breakpoints:
+        # a data breakpoint checks its value at each line and return of each frame
+        _enable_line_tracing(code)
+        _enable_return_tracing(code)
+        code_tracing_added = True
+
     if is_stepping:
         _enable_step_tracing(py_db, code, step_cmd, additional_info, frame)
         code_tracing_added = True
@@ -919,6 +926,7 @@ class _TryExceptContainerObj:
 # cdef _unwind_event(code, instruction, exc):
 #     cdef ThreadInfo thread_info
 #     cdef FuncCodeInfo func_code_info
+#     cdef PyDBAdditionalThreadInfo info
 # ELSE
 def _unwind_event(code, instruction, exc):
 # ENDIF
@@ -946,6 +954,13 @@ def _unwind_event(code, instruction, exc):
     # print('_unwind_event', code, exc)
     frame = _getframe(1)
     arg = (type(exc), exc, exc.__traceback__)
+
+    info = thread_info.additional_info
+    if py_db.has_data_breakpoints and info.pydev_state != STATE_SUSPEND:
+        # the frame ends, as at a return: the settrace tracer gets a 'return' event here
+        check_data_breakpoints(py_db, frame, thread_info.thread, True)
+        if info.pydev_state == STATE_SUSPEND:
+            _do_wait_suspend(py_db, thread_info, frame, "return", None)
 
     has_caught_exception_breakpoint_in_pydb = (
         py_db.break_on_caught_exceptions
@@ -1164,12 +1179,23 @@ def _return_event(code, instruction, retval):
     # We know the frame depth.
     frame = _getframe(1)
 
+    if py_db.has_data_breakpoints and info.pydev_state != STATE_SUSPEND:
+        check_data_breakpoints(py_db, frame, thread_info.thread, True)
+        if info.pydev_state == STATE_SUSPEND:
+            _do_wait_suspend(py_db, thread_info, frame, "return", None)
+            return
+
     step_cmd = info.pydev_step_cmd
     if step_cmd == -1:
         # JetBrains extension (PY-87501): without a step, the return of a call made from a frame with a breakpoint
         # still goes to the Return Values group of that frame.
         if py_db.show_return_values and _caller_can_stop_on_breakpoint(frame):
             _show_return_values(frame, retval)
+            # the caller records each return of this call, so the return event stays enabled
+            return
+        if not py_db.has_data_breakpoints and not any_thread_stepping():
+            # the return events of a removed data breakpoint stop here; a new step or breakpoint restarts the events
+            return monitor.DISABLE
         return
 
     if info.suspend_type != PYTHON_SUSPEND:
@@ -1578,6 +1604,7 @@ def _line_event(code, line):
 #     cdef bint stop_on_plugin_breakpoint
 #     cdef int stop_reason
 #     cdef bint force_check_project_scope
+#     cdef bint data_stop
 # ELSE
 def _internal_line_event(func_code_info, frame, line):
 # ENDIF
@@ -1592,10 +1619,22 @@ def _internal_line_event(func_code_info, frame, line):
     # print('line event', info.pydev_state, line, threading.current_thread(), code)
     # If we reached here, it was not filtered out.
 
+    data_stop = False
+    if py_db.has_data_breakpoints and info.pydev_state != STATE_SUSPEND:
+        # the check runs before a line breakpoint, so that the snapshot stays current when the line breakpoint stops
+        check_data_breakpoints(py_db, frame, thread_info.thread, False)
+        data_stop = info.pydev_state == STATE_SUSPEND
+
     # Skipped while the thread is already suspended, as pydevd_frame does: otherwise a
     # thread suspended by another thread's stop reports its own breakpoint on waking,
     # producing a second stopped event for what is a single all-threads stop.
-    if func_code_info.breakpoint_found and info.pydev_state != STATE_SUSPEND:
+    if func_code_info.breakpoint_found and data_stop:
+        # the line breakpoint joins the data breakpoint stop, as in pydevd_frame
+        bp = func_code_info.bp_line_to_breakpoint.get(line)
+        if bp is not None:
+            handle_line_breakpoint_in_data_stop(py_db, thread_info.thread, info, bp, frame)
+
+    elif func_code_info.breakpoint_found and info.pydev_state != STATE_SUSPEND:
         bp = None
         stop = False
         stop_on_plugin_breakpoint = False
@@ -1613,7 +1652,7 @@ def _internal_line_event(func_code_info, frame, line):
             if _stop_on_breakpoint(py_db, thread_info, stop_reason, bp, frame, new_frame, stop, stop_on_plugin_breakpoint, "python-line"):
                 return
 
-    if func_code_info.plugin_line_breakpoint_found:
+    if func_code_info.plugin_line_breakpoint_found and not data_stop:
         result = py_db.plugin.get_breakpoint(py_db, frame, "line", info)
         if result:
             stop_reason = CMD_SET_BREAK
@@ -1632,7 +1671,12 @@ def _internal_line_event(func_code_info, frame, line):
     # Ok, did not suspend due to a breakpoint, let's see if we're stepping.
     stop_frame = info.pydev_step_stop
     if step_cmd == -1:
-        if func_code_info.breakpoint_found or func_code_info.plugin_line_breakpoint_found or any_thread_stepping():
+        if (
+            func_code_info.breakpoint_found
+            or func_code_info.plugin_line_breakpoint_found
+            or py_db.has_data_breakpoints
+            or any_thread_stepping()
+        ):
             return None
 
         return monitor.DISABLE
@@ -2021,14 +2065,14 @@ def update_monitor_events(suspend_requested: Optional[bool]=None) -> None:
         monitor.register_callback(DEBUGGER_ID, monitor.events.RAISE, _raise_event)
         monitor.register_callback(DEBUGGER_ID, monitor.events.PY_UNWIND, _unwind_event)
     else:
-        if break_on_uncaught_exceptions:
+        if break_on_uncaught_exceptions or py_db.has_data_breakpoints:
             required_events |= monitor.events.PY_UNWIND
             monitor.register_callback(DEBUGGER_ID, monitor.events.PY_UNWIND, _unwind_event)
         else:
             monitor.register_callback(DEBUGGER_ID, monitor.events.RAISE, None)
             monitor.register_callback(DEBUGGER_ID, monitor.events.PY_UNWIND, None)
 
-    has_breaks = py_db.has_plugin_line_breaks
+    has_breaks = py_db.has_plugin_line_breaks or py_db.has_data_breakpoints
     if not has_breaks:
         if py_db.function_breakpoint_name_to_breakpoint:
             has_breaks = True

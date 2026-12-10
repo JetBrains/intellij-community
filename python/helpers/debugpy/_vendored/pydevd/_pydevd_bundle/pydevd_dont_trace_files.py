@@ -113,6 +113,7 @@ DONT_TRACE = {
     'pydevd_custom_frames.py': PYDEV_FILE,
     'pydevd_cython_wrapper.py': PYDEV_FILE,
     'pydevd_daemon_thread.py': PYDEV_FILE,
+    'pydevd_data_breakpoints.py': PYDEV_FILE,
     'pydevd_defaults.py': PYDEV_FILE,
     'pydevd_dont_trace.py': PYDEV_FILE,
     'pydevd_dont_trace_files.py': PYDEV_FILE,

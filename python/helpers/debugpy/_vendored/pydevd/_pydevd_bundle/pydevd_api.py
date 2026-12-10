@@ -20,6 +20,7 @@ from _pydevd_bundle.pydevd_comm import (
     internal_get_variable_json,
     internal_change_variable,
     internal_change_variable_json,
+    internal_data_breakpoint_info_json,
     internal_evaluate_expression_json,
     internal_set_expression_json,
     internal_get_exception_details_json,
@@ -45,6 +46,7 @@ from _pydevd_bundle.pydevd_constants import (
     PYDEVD_USE_SYS_MONITORING,
 )
 from _pydevd_bundle.pydevd_net_command_factory_json import NetCommandFactoryJson
+from _pydevd_bundle.pydevd_data_breakpoints import keep_user_changes
 from _pydevd_bundle.pydevd_net_command_factory_xml import NetCommandFactory
 import pydevd_file_utils
 from _pydev_bundle import pydev_log
@@ -810,10 +812,12 @@ class PyDevdAPI(object):
         )
 
     def request_exec_or_evaluate_json(self, py_db, request, thread_id):
-        py_db.post_method_as_internal_command(thread_id, internal_evaluate_expression_json, request, thread_id)
+        # with thread_id "*" the evaluation runs while the program runs, so a change in it can come from the program too
+        method = internal_evaluate_expression_json if thread_id == "*" else keep_user_changes(internal_evaluate_expression_json)
+        py_db.post_method_as_internal_command(thread_id, method, request, thread_id)
 
     def request_set_expression_json(self, py_db, request, thread_id):
-        py_db.post_method_as_internal_command(thread_id, internal_set_expression_json, request, thread_id)
+        py_db.post_method_as_internal_command(thread_id, keep_user_changes(internal_set_expression_json), request, thread_id)
 
     def request_console_exec(self, py_db, seq, thread_id, frame_id, expression):
         int_cmd = InternalConsoleExec(seq, thread_id, frame_id, expression)
@@ -983,7 +987,13 @@ class PyDevdAPI(object):
         """
         :param SetVariableRequest request:
         """
-        py_db.post_method_as_internal_command(thread_id, internal_change_variable_json, request)
+        py_db.post_method_as_internal_command(thread_id, keep_user_changes(internal_change_variable_json), request)
+
+    def request_data_breakpoint_info_json(self, py_db, request, thread_id, reference, scope, is_expression):
+        """
+        :param DataBreakpointInfoRequest request:
+        """
+        py_db.post_method_as_internal_command(thread_id, internal_data_breakpoint_info_json, request, reference, scope, is_expression)
 
     def set_dont_trace_start_end_patterns(self, py_db, start_patterns, end_patterns):
         # Note: start/end patterns normalized internally.

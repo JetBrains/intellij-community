@@ -92,6 +92,7 @@ from _pydev_bundle._pydev_completer import extract_token_and_qualifier
 from _pydevd_bundle._debug_adapter.pydevd_schema import (
     VariablesResponseBody,
     SetVariableResponseBody,
+    DataBreakpointInfoResponseBody,
     StepInTarget,
     StepInTargetsResponseBody,
 )
@@ -972,6 +973,42 @@ def internal_change_variable_json(py_db, request):
     )
     variables_response = pydevd_base_schema.build_response(request, kwargs={"body": body})
     py_db.writer.add_command(NetCommand(CMD_RETURN, 0, variables_response, is_json=True))
+
+
+def internal_data_breakpoint_info_json(py_db, request, reference, scope, is_expression):
+    """
+    Runs in the suspended thread, because the lookup of a child can run a property of the user.
+    With `is_expression` the name is an expression path in the frame of `reference`.
+    Otherwise it is a child of the container `reference` in `scope`.
+
+    :param DataBreakpointInfoRequest request:
+    """
+    from _pydevd_bundle.pydevd_data_breakpoints import (
+        data_breakpoint_info,
+        data_breakpoint_info_for_expression,
+    )
+
+    name = request.arguments.name
+    try:
+        variable = py_db.suspended_frames_manager.get_variable(reference)
+    except KeyError:
+        variable = None
+
+    if variable is None:
+        data_id, description = None, "Unable to find the variable container: %s." % (reference,)
+    elif is_expression:
+        data_id, description = data_breakpoint_info_for_expression(py_db, variable.frame, name)
+    else:
+        data_id, description = data_breakpoint_info(py_db, variable, name, scope)
+
+    if data_id is None:
+        body = DataBreakpointInfoResponseBody(dataId=None, description=description)
+    else:
+        body = DataBreakpointInfoResponseBody(
+            dataId=data_id, description=description, accessTypes=["write"], canPersist=False
+        )
+    response = pydevd_base_schema.build_response(request, kwargs={"body": body})
+    py_db.writer.add_command(NetCommand(CMD_RETURN, 0, response, is_json=True))
 
 
 def _write_variable_response(py_db, request, value, success, message):

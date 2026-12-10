@@ -646,6 +646,10 @@ class PyDB(object):
         self.breakpoints = {}
         self.function_breakpoint_name_to_breakpoint = {}
 
+        # The data breakpoints, see pydevd_data_breakpoints. The tracers read the flag on each event.
+        self.has_data_breakpoints = False
+        self.data_breakpoints = None
+
         # Set communication protocol
         PyDevdAPI().set_protocol(self, 0, PydevdCustomization.DEFAULT_PROTOCOL)
 

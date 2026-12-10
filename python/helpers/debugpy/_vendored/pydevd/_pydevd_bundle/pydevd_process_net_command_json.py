@@ -32,6 +32,8 @@ from _pydevd_bundle._debug_adapter.pydevd_schema import (
     Request,
     StepInTargetsResponseBody,
     SetFunctionBreakpointsResponseBody,
+    SetDataBreakpointsResponseBody,
+    DataBreakpointInfoResponseBody,
     BreakpointEvent,
     BreakpointEventBody,
     InitializedEvent,
@@ -66,17 +68,17 @@ from _pydevd_bundle.pydevd_thread_lifecycle import pydevd_find_thread_by_id
 from _pydevd_bundle._debug_adapter.pydevd_base_schema import BaseSchema, register, register_request, register_response
 
 
-# The 'pydevdInterruptConsole' request is a JetBrains extension (not part of the DAP spec and not
-# in the generated pydevd_schema), so it must be registered here for pydevd_base_schema.from_json
-# to accept the incoming request instead of rejecting it with "Unable to create message from dict".
-@register_request("pydevdInterruptConsole")
-@register
-class PydevdInterruptConsoleRequest(BaseSchema):
-    """Interrupts the debug console evaluation currently running, keeping the session alive."""
+class _JetBrainsRequest(BaseSchema):
+    """
+    A request of a JetBrains extension. It is not part of the DAP spec and not in the generated pydevd_schema.
+    A subclass sets `command` and is registered here, so that pydevd_base_schema.from_json accepts the request.
+    """
+
+    command = None
 
     def __init__(self, seq=-1, arguments=None, update_ids_from_dap=False, **kwargs):
         self.type = "request"
-        self.command = "pydevdInterruptConsole"
+        self.command = type(self).command
         self.seq = seq
         self.arguments = arguments
         self.kwargs = kwargs
@@ -89,16 +91,16 @@ class PydevdInterruptConsoleRequest(BaseSchema):
         return dct
 
 
-@register_response("pydevdInterruptConsole")
-@register
-class PydevdInterruptConsoleResponse(BaseSchema):
-    """Response to the 'pydevdInterruptConsole' request."""
+class _JetBrainsResponse(BaseSchema):
+    """The response to a _JetBrainsRequest. A subclass sets `command`."""
 
-    def __init__(self, request_seq=-1, success=True, command="pydevdInterruptConsole", message=None, body=None, seq=-1, update_ids_from_dap=False, **kwargs):
+    command = None
+
+    def __init__(self, request_seq=-1, success=True, command=None, message=None, body=None, seq=-1, update_ids_from_dap=False, **kwargs):
         self.type = "response"
         self.request_seq = request_seq
         self.success = success
-        self.command = command
+        self.command = command if command is not None else type(self).command
         self.message = message
         self.body = body
         self.seq = seq
@@ -118,6 +120,39 @@ class PydevdInterruptConsoleResponse(BaseSchema):
             dct["body"] = self.body
         dct.update(self.kwargs)
         return dct
+
+
+@register_request("pydevdInterruptConsole")
+@register
+class PydevdInterruptConsoleRequest(_JetBrainsRequest):
+    """Interrupts the debug console evaluation currently running, keeping the session alive."""
+
+    command = "pydevdInterruptConsole"
+
+
+@register_response("pydevdInterruptConsole")
+@register
+class PydevdInterruptConsoleResponse(_JetBrainsResponse):
+    """Response to the 'pydevdInterruptConsole' request."""
+
+    command = "pydevdInterruptConsole"
+
+
+# Its arguments are {"breakpointIds": [int]}, and its body is {"hits": [dict]}, see get_data_breakpoint_hits.
+@register_request("pydevdDataBreakpointHits")
+@register
+class PydevdDataBreakpointHitsRequest(_JetBrainsRequest):
+    """Returns the old and the new value of the last change of each data breakpoint."""
+
+    command = "pydevdDataBreakpointHits"
+
+
+@register_response("pydevdDataBreakpointHits")
+@register
+class PydevdDataBreakpointHitsResponse(_JetBrainsResponse):
+    """Response to the 'pydevdDataBreakpointHits' request."""
+
+    command = "pydevdDataBreakpointHits"
 
 
 def _convert_rules_to_exclude_filters(rules, on_error):
@@ -397,7 +432,7 @@ class PyDevJsonCommandProcessor(object):
             supportsRestartRequest=False,
             supportsLoadedSourcesRequest=False,
             supportsTerminateThreadsRequest=False,
-            supportsDataBreakpoints=False,
+            supportsDataBreakpoints=True,
             supportsReadMemoryRequest=False,
             supportsDisassembleRequest=False,
             additionalModuleColumns=[],
@@ -905,6 +940,8 @@ class PyDevJsonCommandProcessor(object):
             # (otherwise the filters wouldn't be set for the breakpoint validation).
             if request.command == "setFunctionBreakpoints":
                 body = SetFunctionBreakpointsResponseBody([])
+            elif request.command == "setDataBreakpoints":
+                body = SetDataBreakpointsResponseBody([])
             else:
                 body = SetBreakpointsResponseBody([])
             response = pydevd_base_schema.build_response(
@@ -948,6 +985,62 @@ class PyDevJsonCommandProcessor(object):
         body = {"breakpoints": breakpoints_set}
         set_breakpoints_response = pydevd_base_schema.build_response(request, kwargs={"body": body})
         return NetCommand(CMD_RETURN, 0, set_breakpoints_response, is_json=True)
+
+    def on_databreakpointinfo_request(self, py_db, request):
+        """
+        :param DataBreakpointInfoRequest request:
+        """
+        arguments = request.arguments  # : :type arguments: DataBreakpointInfoArguments
+        variables_reference = arguments.variablesReference
+        scope = None
+        if isinstance(variables_reference, ScopeRequest):
+            scope = variables_reference
+            variables_reference = variables_reference.variable_reference
+
+        # without a container the name is an expression path in the frame of frameId
+        is_expression = variables_reference is None
+        reference = arguments.frameId if is_expression else variables_reference
+        thread_id = None
+        if reference is not None:
+            thread_id = py_db.suspended_frames_manager.get_thread_id_for_variable_reference(reference)
+
+        if thread_id is not None:
+            self.api.request_data_breakpoint_info_json(py_db, request, thread_id, reference, scope, is_expression)
+        else:
+            body = DataBreakpointInfoResponseBody(dataId=None, description="Only a variable of a suspended frame can be watched.")
+            response = pydevd_base_schema.build_response(request, kwargs={"body": body})
+            return NetCommand(CMD_RETURN, 0, response, is_json=True)
+
+    def on_setdatabreakpoints_request(self, py_db, request):
+        """
+        :param SetDataBreakpointsRequest request:
+        """
+        from _pydevd_bundle.pydevd_data_breakpoints import set_data_breakpoints
+
+        response = self._verify_launch_or_attach_done(request)
+        if response is not None:
+            return response
+
+        arguments = request.arguments  # : :type arguments: SetDataBreakpointsArguments
+        results = set_data_breakpoints(py_db, arguments.breakpoints or [], self._next_breakpoint_id)
+        breakpoints_set = [
+            pydevd_schema.Breakpoint(verified=verified, id=breakpoint_id, message=message).to_dict()
+            for breakpoint_id, verified, message in results
+        ]
+        body = {"breakpoints": breakpoints_set}
+        set_breakpoints_response = pydevd_base_schema.build_response(request, kwargs={"body": body})
+        return NetCommand(CMD_RETURN, 0, set_breakpoints_response, is_json=True)
+
+    def on_pydevddatabreakpointhits_request(self, py_db, request):
+        """
+        :param PydevdDataBreakpointHitsRequest request:
+        """
+        from _pydevd_bundle.pydevd_data_breakpoints import get_data_breakpoint_hits
+
+        arguments = request.arguments or {}
+        hits = get_data_breakpoint_hits(py_db, arguments.get("breakpointIds") or [])
+        response = pydevd_base_schema.build_response(request, kwargs={"body": {"hits": hits}})
+        return NetCommand(CMD_RETURN, 0, response, is_json=True)
 
     def on_setbreakpoints_request(self, py_db, request):
         """

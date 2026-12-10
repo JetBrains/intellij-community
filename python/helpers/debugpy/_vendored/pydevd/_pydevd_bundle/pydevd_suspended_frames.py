@@ -12,6 +12,7 @@ from _pydevd_bundle import pydevd_vars
 from _pydev_bundle.pydev_imports import Exec
 from _pydevd_bundle.pydevd_frame_utils import FramesList
 from _pydevd_bundle.pydevd_utils import ScopeRequest, DAPGrouper, Timer, is_string
+from _pydevd_bundle.pydevd_data_breakpoints import global_evaluate_name, has_data_breakpoint
 from typing import Optional
 
 
@@ -118,6 +119,9 @@ class _AbstractVariable(object):
 
         elif name in (TOO_LARGE_ATTR, GENERATED_LEN_ATTR_NAME):
             attributes.append("readOnly")
+
+        if has_data_breakpoint(self.py_db, getattr(self, "frame", None), self.evaluate_name):
+            attributes.append("hasDataBreakpoint")
 
         try:
             if self.value.__class__ == DAPGrouper:
@@ -313,10 +317,13 @@ class _FrameVariable(_AbstractVariable):
             assert isinstance(scope, ScopeRequest)
             scope = scope.scope
 
+        hiding_locals = None
         if scope in ("locals", None):
             dct = self.frame.f_locals
         elif scope == "globals":
             dct = self.frame.f_globals
+            if self.frame.f_locals is not dct:
+                hiding_locals = self.frame.f_locals
         else:
             raise AssertionError("Unexpected scope: %s" % (scope,))
 
@@ -346,7 +353,9 @@ class _FrameVariable(_AbstractVariable):
                     )
                     children_variables.append(variable)
             else:
-                variable = _ObjectVariable(self.py_db, key, val, self._register_variable, is_return_value, key, frame=self.frame)
+                # a local variable hides the global of the same name, so the plain name would evaluate the local
+                evaluate_name = global_evaluate_name(key) if hiding_locals is not None and key in hiding_locals else key
+                variable = _ObjectVariable(self.py_db, key, val, self._register_variable, is_return_value, evaluate_name, frame=self.frame)
                 children_variables.append(variable)
 
         # Frame variables keep the order of the frame, which is the order the names were bound in.

@@ -42,8 +42,10 @@ from _pydevd_bundle.pydevd_comm_constants import (
     CMD_STEP_RETURN_MY_CODE,
     CMD_SMART_STEP_INTO,
     CMD_SET_FUNCTION_BREAK,
+    CMD_SET_DATA_BREAK,
     CMD_THREAD_RUN,
 )
+from _pydevd_bundle.pydevd_data_breakpoints import pop_data_breakpoint_hit
 from _pydevd_bundle.pydevd_constants import get_thread_id, ForkSafeLock, DebugInfoHolder
 from _pydevd_bundle.pydevd_net_command import NetCommand, NULL_NET_COMMAND
 from _pydevd_bundle.pydevd_net_command_factory_xml import NetCommandFactory
@@ -425,6 +427,8 @@ class NetCommandFactoryJson(NetCommandFactory):
             stop_reason = "breakpoint"
         elif stop_reason == CMD_SET_FUNCTION_BREAK:
             stop_reason = "function breakpoint"
+        elif stop_reason == CMD_SET_DATA_BREAK:
+            stop_reason = "data breakpoint"
         elif stop_reason == CMD_SET_NEXT_STATEMENT:
             stop_reason = "goto"
         else:
@@ -440,14 +444,15 @@ class NetCommandFactoryJson(NetCommandFactory):
             exc_name = exception_info_response.body.exceptionId
             exc_desc = exception_info_response.body.description
 
+        hit_breakpoint_ids, data_text = pop_data_breakpoint_hit(py_db, thread_id, stop_reason)
         body = pydevd_schema.StoppedEventBody(
             reason=stop_reason,
             description=exc_desc,
             threadId=thread_id,
-            text=exc_name,
+            text=exc_name or data_text,
             allThreadsStopped=True,
             preserveFocusHint=preserve_focus_hint,
-            hitBreakpointIds=self._get_hit_breakpoint_ids(py_db, info, stop_reason),
+            hitBreakpointIds=hit_breakpoint_ids or self._get_hit_breakpoint_ids(py_db, info, stop_reason),
         )
         event = pydevd_schema.StoppedEvent(body)
         return NetCommand(CMD_THREAD_SUSPEND_SINGLE_NOTIFICATION, 0, event, is_json=True)
@@ -518,6 +523,8 @@ class NetCommandFactoryJson(NetCommandFactory):
             stop_reason = "breakpoint"
         elif stop_reason == CMD_SET_FUNCTION_BREAK:
             stop_reason = "function breakpoint"
+        elif stop_reason == CMD_SET_DATA_BREAK:
+            stop_reason = "data breakpoint"
         elif stop_reason == CMD_SET_NEXT_STATEMENT:
             stop_reason = "goto"
         else:
@@ -533,14 +540,15 @@ class NetCommandFactoryJson(NetCommandFactory):
             exc_name = exception_info_response.body.exceptionId
             exc_desc = exception_info_response.body.description
 
+        hit_breakpoint_ids, data_text = pop_data_breakpoint_hit(py_db, thread_id, stop_reason)
         body = pydevd_schema.StoppedEventBody(
             reason=stop_reason,
             description=exc_desc,
             threadId=thread_id,
-            text=exc_name,
+            text=exc_name or data_text,
             allThreadsStopped=False,
             preserveFocusHint=preserve_focus_hint,
-            hitBreakpointIds=self._get_hit_breakpoint_ids(py_db, info, stop_reason),
+            hitBreakpointIds=hit_breakpoint_ids or self._get_hit_breakpoint_ids(py_db, info, stop_reason),
         )
         event = pydevd_schema.StoppedEvent(body)
         return NetCommand(CMD_THREAD_SUSPEND, 0, event, is_json=True)

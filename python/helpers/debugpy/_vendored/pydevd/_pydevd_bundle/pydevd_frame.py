@@ -20,6 +20,7 @@ from _pydevd_bundle.pydevd_utils import (
 )
 from pydevd_file_utils import get_abs_path_real_path_and_base_from_frame
 from _pydevd_bundle.pydevd_comm_constants import constant_to_str, CMD_SET_FUNCTION_BREAK
+from _pydevd_bundle.pydevd_data_breakpoints import add_breakpoint_to_data_stop, check_data_breakpoints
 import sys
 
 try:
@@ -590,6 +591,10 @@ class PyDBFrame:
                         if plugin_manager is not None and (py_db.has_plugin_line_breaks or py_db.has_plugin_exception_breaks):
                             can_skip = plugin_manager.can_skip(py_db, frame)
 
+                        if can_skip and py_db.has_data_breakpoints:
+                            # a data breakpoint checks its value at each line of each frame
+                            can_skip = False
+
                         if (
                             can_skip
                             and py_db.show_return_values
@@ -761,6 +766,16 @@ class PyDBFrame:
                         self._remove_return_values(py_db, frame)
                     finally:
                         py_db.remove_return_values_flag = False
+
+                if py_db.has_data_breakpoints and (is_line or is_return) and info.pydev_state != STATE_SUSPEND:
+                    # the check runs also on a line breakpoint, so that the snapshot stays current
+                    check_data_breakpoints(py_db, frame, thread, is_return)
+                    if info.pydev_state == STATE_SUSPEND:
+                        # the data breakpoint suspended the thread, so the line breakpoint joins its stop, as in sys.monitoring
+                        if stop:
+                            add_breakpoint_to_data_stop(py_db, thread, breakpoint.breakpoint_id)
+                        stop = False
+                        stop_on_plugin_breakpoint = False
 
                 if stop:
                     self.set_suspend(

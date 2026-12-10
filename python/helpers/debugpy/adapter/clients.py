@@ -194,6 +194,7 @@ class Client(components.Component):
             "supportsExceptionInfoRequest": True,
             "supportsExceptionOptions": True,
             "supportsFunctionBreakpoints": True,
+            "supportsDataBreakpoints": True,
             "supportsHitConditionalBreakpoints": True,
             "supportsLogPoints": True,
             "supportsModulesRequest": True,
