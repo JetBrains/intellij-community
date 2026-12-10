@@ -10,8 +10,8 @@ enum class Enum {
     },
     Y
 /*<# block [[val   descriptor :   SerialDescriptor ]
-[ override   fun   serialize ( encoder :   Encoder ,   value :   MyClass ) ]
-[ override   fun   deserialize ( decoder :   Decoder ) :   MyClass] <settings-icon>] #>*/
+[ final   override   fun   serialize ( encoder :   Encoder ,   value :   MyClass ) ]
+[ final   override   fun   deserialize ( decoder :   Decoder ) :   MyClass] <settings-icon>] #>*/
 }
 
 @Serializer(MyClass::class)
