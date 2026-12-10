@@ -13,7 +13,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiWhiteSpace
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.expressions.returnType
@@ -36,9 +35,7 @@ import org.jetbrains.kotlin.idea.base.codeInsight.KotlinDeclarationNameValidator
 import org.jetbrains.kotlin.idea.base.codeInsight.KotlinNameSuggester
 import org.jetbrains.kotlin.idea.base.codeInsight.KotlinNameSuggestionProvider
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
-import org.jetbrains.kotlin.idea.base.psi.copied
 import org.jetbrains.kotlin.idea.base.psi.dropCurlyBracketsIfPossible
-import org.jetbrains.kotlin.idea.base.psi.setModifierList
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinApplicableInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
@@ -59,8 +56,6 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtLambdaExpression
-import org.jetbrains.kotlin.psi.KtModifierList
-import org.jetbrains.kotlin.psi.KtModifierListOwner
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
@@ -235,30 +230,20 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
 
             is KtVariableDeclaration -> {
                 val rangeAfterEq = PsiChildRange(element.initializer, element.lastChild)
-                val modifierList = element.modifierList
-                if (context.useFullFormNameBasedDestructuring) {
-                    val modifierListCopy = modifierList?.copied<KtModifierList>()
-                    val whiteSpaceAfterModifierList = (modifierList?.nextSibling as? PsiWhiteSpace)?.text ?: " "
-                    runWriteActionIfPhysical(element) {
-                        val result = element.replace(
-                            psiFactory.createDestructuringDeclarationByPattern("($joinedNames) = $0", rangeAfterEq)
+                val keyword = if (context.useFullFormNameBasedDestructuring) "" else "val "
+                // the annotations, the modifiers and the comments before `val`
+                val prefixLength = element.valOrVarKeyword?.startOffsetInParent?.takeIf { element.modifierList != null }
+                runWriteActionIfPhysical(element) {
+                    val declaration = if (prefixLength != null) {
+                        val initializerOffset = element.initializer?.startOffsetInParent ?: element.textLength
+                        val text = element.text
+                        psiFactory.createDestructuringDeclaration(
+                            text.substring(0, prefixLength) + "$keyword($joinedNames) = " + text.substring(initializerOffset)
                         )
-                        if (modifierListCopy != null) {
-                            val addedModifierList = result.addBefore(modifierListCopy, result.firstChild)
-                            result.addAfter(psiFactory.createWhiteSpace(whiteSpaceAfterModifierList), addedModifierList)
-                        }
+                    } else {
+                        psiFactory.createDestructuringDeclarationByPattern("$keyword($joinedNames) = $0", rangeAfterEq)
                     }
-                } else {
-                    val modifierListCopy = modifierList?.copied<KtModifierList>()
-                    runWriteActionIfPhysical(element) {
-                        val result = element.replace(
-                            psiFactory.createDestructuringDeclarationByPattern("val ($joinedNames) = $0", rangeAfterEq)
-                        ) as KtModifierListOwner
-
-                        if (modifierListCopy != null) {
-                            result.setModifierList(modifierListCopy)
-                        }
-                    }
+                    element.replace(declaration)
                 }
             }
         }

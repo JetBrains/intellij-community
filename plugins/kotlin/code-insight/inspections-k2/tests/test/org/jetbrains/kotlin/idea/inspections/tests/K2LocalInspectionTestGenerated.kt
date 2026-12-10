@@ -1699,6 +1699,18 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("nameBasedAnnotationComment.kt")
+        fun testNameBasedAnnotationComment() {
+            runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedAnnotationComment.kt")
+        }
+
+        @Test
+        @TestMetadata("nameBasedAnnotationCommentOwnLine.kt")
+        fun testNameBasedAnnotationCommentOwnLine() {
+            runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedAnnotationCommentOwnLine.kt")
+        }
+
+        @Test
         @TestMetadata("nameBasedAnnotationSameLine.kt")
         fun testNameBasedAnnotationSameLine() {
             runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedAnnotationSameLine.kt")
@@ -1738,6 +1750,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("noInitializer.kt")
         fun testNoInitializer() {
             runTest("../../../idea/tests/testData/intentions/destructuringVariables/noInitializer.kt")
+        }
+
+        @Test
+        @TestMetadata("positionalAnnotationComment.kt")
+        fun testPositionalAnnotationComment() {
+            runTest("../../../idea/tests/testData/intentions/destructuringVariables/positionalAnnotationComment.kt")
         }
 
         @Test
