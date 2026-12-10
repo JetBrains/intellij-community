@@ -75,17 +75,23 @@ public final class IndentGuidePainter {
   private final ClipLineMarkers clipLineMarkers = new ClipLineMarkers();
   private boolean lineMarkersSearched; // a guide searched the line markers of its opening line
   private int documentEndVisualLine = -1; // read at the first guide that needs it
-  private int clipFirstVisualLine = -1; // the clip lines, read at the first guide that needs them
+  private int clipFirstVisualLine; // -1 until the painter reads the clip lines
   private int clipLastVisualLine;
-  private int clipEndOffset; // the start of the visual line below the clip, or Integer.MAX_VALUE
+  private int clipEndOffset = -1; // the start of the visual line below the clip or Integer.MAX_VALUE, -1 until read
   private @Nullable ScaleContext scaleContext; // made at the first line
 
+  /**
+   * Makes a painter for one paint. {@code clipFirstVisualLine} and {@code clipLastVisualLine} are the first and the last
+   * visual line of the clip, or -1 when the caller has not read them.
+   */
   IndentGuidePainter(
     EditorView view,
     EditorViewSnapshot viewSnapshot,
     DocumentText document,
     EditorColorsScheme scheme,
     Rectangle clip,
+    int clipFirstVisualLine,
+    int clipLastVisualLine,
     CaretGuideRule caretGuideRule
   ) {
     this.editor = view.getEditor();
@@ -98,6 +104,8 @@ public final class IndentGuidePainter {
     this.inlayModel = view.getInlayModel();
     this.softWrapRows = new SoftWrapRows(document, view, view.getSoftWrapModel().getRegisteredSoftWraps());
     this.clip = clip;
+    this.clipFirstVisualLine = clipFirstVisualLine;
+    this.clipLastVisualLine = clipLastVisualLine;
     this.caretGuideRule = caretGuideRule;
     this.lineHeight = viewSnapshot.lineHeight();
     this.shift = EditorPainter.getIndentGuideShift(viewSnapshot.metrics().editorFontSize());
@@ -121,7 +129,8 @@ public final class IndentGuidePainter {
       clip = new Rectangle(0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
     DocumentText document = view.getDocument().getDocumentText();
-    return new IndentGuidePainter(view, view.getSnapshot(), document, editor.getColorsScheme(), clip, caretGuideRule);
+    EditorColorsScheme scheme = editor.getColorsScheme();
+    return new IndentGuidePainter(view, view.getSnapshot(), document, scheme, clip, -1, -1, caretGuideRule);
   }
 
   /**
@@ -316,7 +325,14 @@ public final class IndentGuidePainter {
    * A guide that ends at or after this offset goes on below the clip.
    */
   private int clipEndOffset() {
-    readClipLines();
+    if (clipEndOffset < 0) {
+      readClipLines();
+      if (clipLastVisualLine + 1 < view.getVisibleLineCount()) {
+        clipEndOffset = view.visualLineToOffset(clipLastVisualLine + 1);
+      } else {
+        clipEndOffset = Integer.MAX_VALUE;
+      }
+    }
     return clipEndOffset;
   }
 
@@ -329,15 +345,9 @@ public final class IndentGuidePainter {
   }
 
   private void readClipLines() {
-    if (clipFirstVisualLine >= 0) {
-      return;
-    }
-    clipFirstVisualLine = view.yToVisualLine(clip.y);
-    clipLastVisualLine = view.yToVisualLine(clip.y + clip.height - 1);
-    if (clipLastVisualLine + 1 < view.getVisibleLineCount()) {
-      clipEndOffset = view.visualLineToOffset(clipLastVisualLine + 1);
-    } else {
-      clipEndOffset = Integer.MAX_VALUE;
+    if (clipFirstVisualLine < 0) {
+      clipFirstVisualLine = view.yToVisualLine(clip.y);
+      clipLastVisualLine = view.yToVisualLine(clip.y + clip.height - 1);
     }
   }
 

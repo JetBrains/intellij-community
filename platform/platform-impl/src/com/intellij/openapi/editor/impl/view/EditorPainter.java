@@ -1365,7 +1365,16 @@ public final class EditorPainter implements TextDrawingCallback {
       try {
         if (myIndentGuidePainter == null) {
           IndentGuidePainter.CaretGuideRule caretGuideRule = IndentGuidePainter.caretGuideRule(myEditor);
-          myIndentGuidePainter = new IndentGuidePainter(myView, myViewSnapshot, myDocument, myColorsScheme, myClip, caretGuideRule);
+          myIndentGuidePainter = new IndentGuidePainter(
+            myView,
+            myViewSnapshot,
+            myDocument,
+            myColorsScheme,
+            myClip,
+            myStartVisualLine,
+            myEndVisualLine,
+            caretGuideRule
+          );
         }
         myIndentGuidePainter.paint(myGraphics, highlighter.getStartOffset(), highlighter.getEndOffset(), zombie);
       } catch (Exception e) {
