@@ -113,7 +113,6 @@ jvm_library(
         "//platform/util/jdom",
         "//java/java-indexing-api:indexing",
         "//platform/code-style-api:codeStyle",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//plugins/editorconfig/backend",
         "//platform/scratch/plugin",

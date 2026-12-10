@@ -78,7 +78,6 @@ jvm_library(
         "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
         "//libraries/kotlinc/kotlin-analysis-api-implementation-cli-options:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options",
         "@lib//:kotlinc-kotlin-compiler-tests",
-        "//libraries/junit4",
         "//platform/analysis-api:analysis",
         "//platform/code-style-api:codeStyle",
         "//platform/core-api:core",

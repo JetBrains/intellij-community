@@ -49,8 +49,9 @@ jvm_library(
         "//platform/core-ui",
         "//java/java-runtime:rt",
         "//plugins/kotlin/jps/util/runtime",
-        "//libraries/junit4",
         "//libraries/junit6-params",
+        "//plugins/groovy/groovy-psi:psi",
+        "//java/java-syntax:syntax",
     ],
 )
 ### auto-generated section `build intellij.kotlin.maven.tests.shared` end

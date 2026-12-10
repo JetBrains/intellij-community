@@ -680,8 +680,8 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("maven/tests") {
-        testClass<AbstractMavenConfigureProjectByChangingFileTest> {
-            model("configurator/jvm", pattern = DIRECTORY, isRecursive = false, testMethodName = "doTestWithMaven")
+        testClass<AbstractMavenConfigureProjectByChangingFileTest>(junit5 = Junit5Suite()) {
+            model("configurator/jvm", pattern = DIRECTORY, isRecursive = false)
         }
 
         testClass<AbstractKotlinMavenInspectionTest>(

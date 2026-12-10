@@ -5,8 +5,11 @@ package org.jetbrains.kotlin.idea.k2.refactoring.suggested
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.executeCommand
-import com.intellij.openapi.fileTypes.FileType
-import com.intellij.refactoring.suggested.BaseSuggestedRefactoringChangeListenerTest
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.refactoring.suggested.SuggestedRefactoringChangeListenerFixture
+import com.intellij.refactoring.suggested.suggestedRefactoringChangeListenerFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.base.psi.appendParameter
 import org.jetbrains.kotlin.psi.KtFile
@@ -18,105 +21,120 @@ import org.jetbrains.kotlin.psi.psiUtil.endOffset
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.resolve.ImportPath
+import org.junit.jupiter.api.Test
 
-class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringChangeListenerTest() {
-    override val fileType: FileType
-        get() = KotlinFileType.INSTANCE
+@TestApplication
+class KotlinSuggestedRefactoringChangeListenerTest {
+    companion object {
+        private val projectFixture = lightJavaProjectFixture()
+    }
 
+    private val listener by suggestedRefactoringChangeListenerFixture(projectFixture, KotlinFileType.INSTANCE)
+
+    @Test
     fun test1() {
-        setup("fun foo(<caret>) {}")
+        listener.setup("fun foo(<caret>) {}")
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p)'") { myFixture.type("p") }
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p)'") { fixture.type("p") }
 
-        perform { myFixture.type(":") }
-        perform("nextSignature: 'foo(p: S)'") { myFixture.type(" S") }
-        perform("nextSignature: 'foo(p: Str)'") { myFixture.type("tr") }
-        perform("nextSignature: 'foo(p: String)'") { myFixture.type("ing") }
-        perform("nextSignature: 'foo(p: String, )'") { myFixture.type(", ") }
+        listener.perform { fixture.type(":") }
+        listener.perform("nextSignature: 'foo(p: S)'") { fixture.type(" S") }
+        listener.perform("nextSignature: 'foo(p: Str)'") { fixture.type("tr") }
+        listener.perform("nextSignature: 'foo(p: String)'") { fixture.type("ing") }
+        listener.perform("nextSignature: 'foo(p: String, )'") { fixture.type(", ") }
     }
 
+    @Test
     fun testCompletion() {
-        setup("fun foo(<caret>) {}")
+        listener.setup("fun foo(<caret>) {}")
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: DoubleArra)'") { myFixture.type("p: DoubleArra") }
-        perform("nextSignature: 'foo(p: DoubleArray)'") { myFixture.completeBasic() }
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: DoubleArra)'") { fixture.type("p: DoubleArra") }
+        listener.perform("nextSignature: 'foo(p: DoubleArray)'") { fixture.completeBasic() }
     }
 
+    @Test
     fun testChangeOutsideSignature() {
-        setup("fun foo(<caret>) {}")
+        listener.setup("fun foo(<caret>) {}")
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: A)'") { myFixture.type("p: A") }
-        perform("reset") {
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: A)'") { fixture.type("p: A") }
+        listener.perform("reset") {
             insertString(editor.document.textLength, "\nval")
         }
     }
 
+    @Test
     fun testEditOtherSignature() {
-        setup("fun foo(<caret>) {}\nfun bar() = 0")
+        listener.setup("fun foo(<caret>) {}\nfun bar() = 0")
 
-        val otherFunction = (file as KtFile).declarations[1] as KtNamedFunction
-        val offset = otherFunction.valueParameterList!!.startOffset + 1
-        val marker = editor.document.createRangeMarker(offset, offset)
+        val marker = runReadActionBlocking {
+            val otherFunction = (listener.file as KtFile).declarations[1] as KtNamedFunction
+            val offset = otherFunction.valueParameterList!!.startOffset + 1
+            listener.editor.document.createRangeMarker(offset, offset)
+        }
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: A)'") { myFixture.type("p: A") }
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: A)'") { fixture.type("p: A") }
 
-        perform("reset", "editingStarted: 'bar()'", "nextSignature: 'bar(p1: String)'") {
+        listener.perform("reset", "editingStarted: 'bar()'", "nextSignature: 'bar(p1: String)'") {
             assert(marker.isValid)
             insertString(marker.startOffset, "p1: String")
         }
     }
 
+    @Test
     fun testChangeInAnotherFile() {
-        setup("fun foo(<caret>) {}")
+        listener.setup("fun foo(<caret>) {}")
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: A)'") { myFixture.type("p: A") }
-        perform("reset") {
-            setup("")
-            myFixture.type(" ")
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: A)'") { fixture.type("p: A") }
+        listener.perform("reset") {
+            listener.setup("")
+            fixture.type(" ")
         }
     }
 
+    @Test
     fun testAddImport() {
-        setup("fun foo(<caret>) {}")
+        listener.setup("fun foo(<caret>) {}")
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: Any)'") {
-            myFixture.type("p: Any")
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: Any)'") {
+            fixture.type("p: Any")
         }
-        perform("nextSignature: 'foo(p: Any)'") {
+        listener.perform("nextSignature: 'foo(p: Any)'") {
             addImport("java.util.ArrayList")
         }
-        perform("nextSignature: 'foo(p: Any, p2: String)'") {
-            myFixture.type(", p2: String")
+        listener.perform("nextSignature: 'foo(p: Any, p2: String)'") {
+            fixture.type(", p2: String")
         }
-        perform("nextSignature: 'foo(p: Any, p2: String)'") {
+        listener.perform("nextSignature: 'foo(p: Any, p2: String)'") {
             addImport("java.util.Date")
         }
     }
 
+    @Test
     fun testAddImportWithBlankLineInsertion() {
-        setup(
+        listener.setup(
             """
                 import foo.bar
                 fun foo(<caret>) {}
             """.trimIndent()
         )
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: ArrayList)'") {
-            myFixture.type("p: ArrayList")
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: ArrayList)'") {
+            fixture.type("p: ArrayList")
         }
-        perform("nextSignature: 'foo(p: ArrayList)'") {
+        listener.perform("nextSignature: 'foo(p: ArrayList)'") {
             addImport("java.util.ArrayList")
         }
-        perform("nextSignature: 'foo(p: ArrayList<String>)'") {
-            myFixture.type("<String>")
+        listener.perform("nextSignature: 'foo(p: ArrayList<String>)'") {
+            fixture.type("<String>")
         }
-        perform("nextSignature: 'foo(p: ArrayList<String>, p2: Any)'") {
-            myFixture.type(", p2: Any")
+        listener.perform("nextSignature: 'foo(p: ArrayList<String>, p2: Any)'") {
+            fixture.type(", p2: Any")
         }
     }
 
+    @Test
     fun testAddImportWithBlankLinesRemoval() {
-        setup(
+        listener.setup(
             """
                 import foo.bar
                 
@@ -126,39 +144,41 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: ArrayList)'") {
-            myFixture.type("p: ArrayList")
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p: ArrayList)'") {
+            fixture.type("p: ArrayList")
         }
-        perform("nextSignature: 'foo(p: ArrayList)'") {
+        listener.perform("nextSignature: 'foo(p: ArrayList)'") {
             addImport("java.util.ArrayList")
         }
-        perform("nextSignature: 'foo(p: ArrayList<String>)'") {
-            myFixture.type("<String>")
+        listener.perform("nextSignature: 'foo(p: ArrayList<String>)'") {
+            fixture.type("<String>")
         }
-        perform("nextSignature: 'foo(p: ArrayList<String>, p2: Any)'") {
-            myFixture.type(", p2: Any")
+        listener.perform("nextSignature: 'foo(p: ArrayList<String>, p2: Any)'") {
+            fixture.type(", p2: Any")
         }
     }
 
+    @Test
     fun testReorderParameters() {
-        setup("fun foo(p1: String, p2: Any, p3<caret>: Int) {}")
+        listener.setup("fun foo(p1: String, p2: Any, p3<caret>: Int) {}")
 
-        perform("editingStarted: 'foo(p1: String, p2: Any, p3: Int)'", "nextSignature: 'foo(p1: String, p3: Int, p2: Any)'") {
-            myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
+        listener.perform("editingStarted: 'foo(p1: String, p2: Any, p3: Int)'", "nextSignature: 'foo(p1: String, p3: Int, p2: Any)'") {
+            fixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
         }
-        perform("nextSignature: 'foo(p3: Int, p1: String, p2: Any)'") {
-            myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
+        listener.perform("nextSignature: 'foo(p3: Int, p1: String, p2: Any)'") {
+            fixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
         }
-        perform("nextSignature: 'foo(p1: String, p3: Int, p2: Any)'") {
-            myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)
+        listener.perform("nextSignature: 'foo(p1: String, p3: Int, p2: Any)'") {
+            fixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)
         }
     }
 
+    @Test
     fun testAddParameterViaPsi() {
-        setup("fun foo(p1: Int) {}")
+        listener.setup("fun foo(p1: Int) {}")
 
-        val function = (file as KtFile).declarations.single() as KtFunction
-        perform(
+        val function = runReadActionBlocking { (listener.file as KtFile).declarations.single() as KtFunction }
+        listener.perform(
             "editingStarted: 'foo(p1: Int)'",
             "nextSignature: 'foo(p1: Int, p2: Int)'"
         ) {
@@ -170,40 +190,42 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
         }
     }
 
+    @Test
     fun testCommentTyping() {
-        setup("fun foo(<caret>) {}")
+        listener.setup("fun foo(<caret>) {}")
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(p1: Any)'") {
-            myFixture.type("p1: Any")
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(p1: Any)'") {
+            fixture.type("p1: Any")
         }
 
-        perform("inconsistentState") {
-            myFixture.type("/*")
+        listener.perform("inconsistentState") {
+            fixture.type("/*")
         }
 
-        perform("inconsistentState") {
-            myFixture.type(" this is comment for parameter")
+        listener.perform("inconsistentState") {
+            fixture.type(" this is comment for parameter")
         }
 
-        perform("nextSignature: 'foo(p1: Any/* this is comment for parameter*/)'") {
-            myFixture.type("*/")
+        listener.perform("nextSignature: 'foo(p1: Any/* this is comment for parameter*/)'") {
+            fixture.type("*/")
         }
 
-        perform("inconsistentState") {
-            myFixture.type(", p2: Int /*")
+        listener.perform("inconsistentState") {
+            fixture.type(", p2: Int /*")
         }
 
-        perform("inconsistentState") {
-            myFixture.type("this is comment for another parameter")
+        listener.perform("inconsistentState") {
+            fixture.type("this is comment for another parameter")
         }
 
-        perform("nextSignature: 'foo(p1: Any/* this is comment for parameter*/, p2: Int /*this is comment for another parameter*/)'") {
-            myFixture.type("*/")
+        listener.perform("nextSignature: 'foo(p1: Any/* this is comment for parameter*/, p2: Int /*this is comment for another parameter*/)'") {
+            fixture.type("*/")
         }
     }
 
+    @Test
     fun testAddReturnType() {
-        setup(
+        listener.setup(
             """
                 interface I {
                     fun foo()<caret>
@@ -211,11 +233,12 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform("editingStarted: 'foo()'", "nextSignature: 'foo(): String'") { myFixture.type(": String") }
+        listener.perform("editingStarted: 'foo()'", "nextSignature: 'foo(): String'") { fixture.type(": String") }
     }
 
+    @Test
     fun testNewLocal() {
-        setup(
+        listener.setup(
             """
                 fun foo() {
                     <caret>
@@ -224,14 +247,15 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform {
-            myFixture.type("val a")
-            myFixture.type("bcd")
+        listener.perform {
+            fixture.type("val a")
+            fixture.type("bcd")
         }
     }
 
+    @Test
     fun testNewFunction() {
-        setup(
+        listener.setup(
             """
                 interface I {
                     <caret>
@@ -239,13 +263,14 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform {
-            myFixture.type("fun foo_bar123(_p1: Int)")
+        listener.perform {
+            fixture.type("fun foo_bar123(_p1: Int)")
         }
     }
 
+    @Test
     fun testNewProperty() {
-        setup(
+        listener.setup(
             """
                 interface I {
                     <caret>
@@ -253,14 +278,15 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform {
-            myFixture.type("val prop: I")
-            myFixture.type("nt")
+        listener.perform {
+            fixture.type("val prop: I")
+            fixture.type("nt")
         }
     }
 
+    @Test
     fun testNewLocalWithNewUsage() {
-        setup(
+        listener.setup(
             """
                 fun foo() {
                     <caret>
@@ -268,21 +294,22 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform {
-            myFixture.type("val a = 10")
-            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-            myFixture.type("print(a)")
+        listener.perform {
+            fixture.type("val a = 10")
+            fixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+            fixture.type("print(a)")
         }
 
-        perform("editingStarted: 'a'", "nextSignature: 'abcd'") {
+        listener.perform("editingStarted: 'a'", "nextSignature: 'abcd'") {
             val variable = file.findDescendantOfType<KtProperty>()!!
-            myFixture.editor.caretModel.moveToOffset(variable.nameIdentifier!!.endOffset)
-            myFixture.type("bcd")
+            fixture.editor.caretModel.moveToOffset(variable.nameIdentifier!!.endOffset)
+            fixture.type("bcd")
         }
     }
 
+    @Test
     fun testNewLocalBeforeExpression() {
-        setup(
+        listener.setup(
             """
                 fun foo(p: Int) {
                     <caret>p * p
@@ -290,27 +317,29 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform {
-            myFixture.type("val a")
+        listener.perform {
+            fixture.type("val a")
         }
-        perform {
-            myFixture.type("bcd = ")
+        listener.perform {
+            fixture.type("bcd = ")
         }
     }
 
+    @Test
     fun testNewClassWithConstructor() {
-        setup("")
+        listener.setup("")
 
-        perform {
-            myFixture.type("class C")
+        listener.perform {
+            fixture.type("class C")
         }
-        perform {
-            myFixture.type("(p: Int)")
+        listener.perform {
+            fixture.type("(p: Int)")
         }
     }
 
+    @Test
     fun testNewSecondaryConstructor() {
-        setup(
+        listener.setup(
             """
                 class C {
                     <caret>
@@ -318,16 +347,17 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform {
-            myFixture.type("constructor(p1: Int)")
+        listener.perform {
+            fixture.type("constructor(p1: Int)")
         }
-        perform {
-            myFixture.type("(, p2: String)")
+        listener.perform {
+            fixture.type("(, p2: String)")
         }
     }
 
+    @Test
     fun testRenameComponentVar() {
-        setup(
+        listener.setup(
             """
                 fun f() {
                     val (<caret>a, b) = f()
@@ -335,12 +365,12 @@ class KotlinSuggestedRefactoringChangeListenerTest : BaseSuggestedRefactoringCha
             """.trimIndent()
         )
 
-        perform("editingStarted: 'a'", "nextSignature: 'newa'") {
-            myFixture.type("new")
+        listener.perform("editingStarted: 'a'", "nextSignature: 'newa'") {
+            fixture.type("new")
         }
     }
 
-    private fun addImport(fqName: String) {
+    private fun SuggestedRefactoringChangeListenerFixture.addImport(fqName: String) {
         executeCommand {
             runWriteAction {
                 (file as KtFile).importList!!.add(KtPsiFactory(project).createImportDirective(ImportPath.fromString(fqName)))

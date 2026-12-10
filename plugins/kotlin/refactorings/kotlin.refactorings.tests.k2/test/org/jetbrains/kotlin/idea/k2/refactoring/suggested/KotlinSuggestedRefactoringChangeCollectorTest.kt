@@ -2,16 +2,16 @@
 
 package org.jetbrains.kotlin.idea.k2.refactoring.suggested
 
-import com.intellij.lang.Language
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.executeCommand
-import com.intellij.openapi.fileTypes.FileType
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
-import com.intellij.refactoring.suggested.BaseSuggestedRefactoringChangeCollectorTest
 import com.intellij.refactoring.suggested.SuggestedRefactoringSupport.Parameter
 import com.intellij.refactoring.suggested.SuggestedRefactoringSupport.Signature
+import com.intellij.refactoring.suggested.suggestedRefactoringChangeCollectorFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.base.psi.appendParameter
@@ -24,20 +24,24 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtTypeReference
+import org.junit.jupiter.api.Test
 
-class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringChangeCollectorTest<KtNamedFunction>() {
-    override val fileType: FileType
-        get() = KotlinFileType.INSTANCE
+@TestApplication
+class KotlinSuggestedRefactoringChangeCollectorTest {
+    companion object {
+        private val projectFixture = lightJavaProjectFixture()
+    }
 
-    override val language: Language
-        get() = KotlinLanguage.INSTANCE
+    private val collector by suggestedRefactoringChangeCollectorFixture(
+        projectFixture, KotlinLanguage.INSTANCE, KotlinFileType.INSTANCE, ::addDeclaration
+    ) { signature, labelForParameterId -> signature.presentation(labelForParameterId) }
 
-    override fun addDeclaration(file: PsiFile, text: String): KtNamedFunction {
-        val psiFactory = KtPsiFactory(project)
+    private fun addDeclaration(file: PsiFile, text: String): KtNamedFunction {
+        val psiFactory = KtPsiFactory(file.project)
         return (file as KtFile).add(psiFactory.createDeclaration(text)) as KtNamedFunction
     }
 
-    override fun Signature.presentation(labelForParameterId: (Any) -> String?): String {
+    private fun Signature.presentation(labelForParameterId: (Any) -> String?): String {
         return buildString {
             append("fun ")
             val receiverType = (additionalData as KotlinSignatureAdditionalData?)?.receiverType
@@ -74,15 +78,16 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
     }
 
     private fun createType(text: String): KtTypeReference {
-        return KtPsiFactory(project).createType(text)
+        return KtPsiFactory(collector.project).createType(text)
     } 
     
     private fun createParameter(text: String): KtParameter {
-        return KtPsiFactory(project).createParameter(text)
+        return KtPsiFactory(collector.project).createParameter(text)
     }
     
+    @Test
     fun testAddParameter() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int) {}",
             { it.valueParameterList!!.appendParameter(createParameter("p2: Int")) },
             expectedOldSignature = "fun foo(p1: Int)",
@@ -90,8 +95,9 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
         )
     }
 
+    @Test
     fun testRemoveParameter() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int, p2: Int) {}",
             { it.valueParameterList!!.deleteParameter(0) },
             expectedOldSignature = "fun foo(p1: Int, p2: Int)",
@@ -99,8 +105,9 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
         )
     }
 
+    @Test
     fun testChangeParameterType() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int, p2: Int) {}",
             { it.valueParameters[1].setParameterTypeReference(createType("Any?")) },
             expectedOldSignature = "fun foo(p1: Int, p2: Int)",
@@ -108,8 +115,9 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
         )
     }
 
+    @Test
     fun testChangeParameterNames() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int, p2: Int) {}",
             { it.valueParameters[0].setName("newP1") },
             { it.valueParameters[1].setName("newP2") },
@@ -118,8 +126,9 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
         )
     }
 
+    @Test
     fun testReplaceParameter() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int, p2: Int) {}",
             { it.valueParameters[0].replace(createParameter("newP1: Long")) },
             expectedOldSignature = "fun foo(p1: Int, p2: Int)",
@@ -127,13 +136,14 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
         )
     }
 
+    @Test
     fun testReorderParametersChangeTypesAndNames() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int, p2: Int, p3: Int) {}",
             {
                 editor.caretModel.moveToOffset(it.valueParameters[2].textOffset)
-                myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
-                myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
+                fixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
+                fixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
             },
             {
                 executeCommand {
@@ -157,19 +167,20 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
         )
     }
 
+    @Test
     fun testReorderParametersByCutPaste() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int, p2: String, p3: Char)",
             {
                 val offset = it.valueParameters[1].textRange.endOffset
                 editor.caretModel.moveToOffset(offset)
                 editor.selectionModel.setSelection(offset, offset + ", p3: Char".length)
-                myFixture.performEditorAction(IdeActions.ACTION_EDITOR_CUT)
+                fixture.performEditorAction(IdeActions.ACTION_EDITOR_CUT)
             },
             {
                 val offset = it.valueParameters[0].textRange.endOffset
                 editor.caretModel.moveToOffset(offset)
-                myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
+                fixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
             },
             wrapIntoCommandAndWriteAction = false,
             expectedOldSignature = "fun foo(p1: Int, p2: String, p3: Char)",
@@ -177,8 +188,9 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
         )
     }
 
+    @Test
     fun testReorderParametersByCutPasteAfterChangingName() {
-        doTest(
+        collector.doTest(
             "fun foo(p1: Int, p2: String, p3: Char)",
             {
                 executeCommand {
@@ -192,12 +204,12 @@ class KotlinSuggestedRefactoringChangeCollectorTest : BaseSuggestedRefactoringCh
                 val offset = it.valueParameters[1].textRange.endOffset
                 editor.caretModel.moveToOffset(offset)
                 editor.selectionModel.setSelection(offset, offset + ", p3New: Char".length)
-                myFixture.performEditorAction(IdeActions.ACTION_EDITOR_CUT)
+                fixture.performEditorAction(IdeActions.ACTION_EDITOR_CUT)
             },
             {
                 val offset = it.valueParameters[0].textRange.endOffset
                 editor.caretModel.moveToOffset(offset)
-                myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
+                fixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
             },
             wrapIntoCommandAndWriteAction = false,
             expectedOldSignature = "fun foo(p1: Int, p2: String, p3: Char)",

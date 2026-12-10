@@ -3,53 +3,63 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.suggested
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.fileTypes.LanguageFileType
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiDocumentManager
-import com.intellij.refactoring.suggested.BaseSuggestedRefactoringTest
 import com.intellij.refactoring.suggested.SuggestedRefactoringExecution
+import com.intellij.refactoring.suggested.SuggestedRefactoringFixture
 import com.intellij.refactoring.suggested.SuggestedRefactoringProviderImpl
 import com.intellij.refactoring.suggested._suggestedChangeSignatureNewParameterValuesForTests
+import com.intellij.refactoring.suggested.suggestedRefactoringFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.resolve.ImportPath
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
-    override val fileType: LanguageFileType
-        get() = KotlinFileType.INSTANCE
+@TestApplication
+class KotlinSuggestedRefactoringTest {
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+    }
 
-    override fun setUp() {
-        super.setUp()
+    private val suggested by suggestedRefactoringFixture(projectFixture, KotlinFileType.INSTANCE)
+
+    @BeforeEach
+    fun setUpNewParameterValues() {
         _suggestedChangeSignatureNewParameterValuesForTests = {
-            SuggestedRefactoringExecution.NewParameterValue.Expression(KtPsiFactory(project).createExpression("default$it"))
+            SuggestedRefactoringExecution.NewParameterValue.Expression(KtPsiFactory(suggested.project).createExpression("default$it"))
         }
     }
 
-    override fun tearDown() {
+    @AfterEach
+    fun resetNewParameterValues() {
         _suggestedChangeSignatureNewParameterValuesForTests = { SuggestedRefactoringExecution.NewParameterValue.None }
-        super.tearDown()
     }
-
-    override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
 
     private fun doTestContextParameters(
         initialText: String,
         expectedTextAfter: String,
         usagesName: String,
         expectedPresentation: String? = null,
-        editingActions: () -> Unit,
+        editingActions: SuggestedRefactoringFixture.() -> Unit,
     ) {
-        withCustomCompilerOptions("// COMPILER_ARGUMENTS: -Xcontext-parameters", project, module) {
-            doTestChangeSignature(initialText, expectedTextAfter, usagesName, expectedPresentation, editingActions)
+        withCustomCompilerOptions("// COMPILER_ARGUMENTS: -Xcontext-parameters", suggested.project, suggested.fixture.module) {
+            suggested.doTestChangeSignature(initialText, expectedTextAfter, usagesName, expectedPresentation, editingActions)
         }
     }
 
+    @Test
     fun testAddParameter() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 fun foo(p1: Int<caret>) {
                     foo(1)
@@ -74,8 +84,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddParameterWithContexts() {
-        ignoreErrorsAfter = true
+        suggested.ignoreErrorsAfter = true
         doTestContextParameters(
             """
                 context(a: String, b: Int, c: Double)
@@ -103,8 +114,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddContextParameter() {
-        ignoreErrorsAfter = true
+        suggested.ignoreErrorsAfter = true
         doTestContextParameters(
             """
                 context(p1: Int<caret>)
@@ -140,8 +152,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRemoveContextParameter() {
-        ignoreErrorsAfter = true
+        suggested.ignoreErrorsAfter = true
         doTestContextParameters(
             """
                 context(p1: Int, p2: Any<caret>)
@@ -181,9 +194,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameContextParameter() {
-        withCustomCompilerOptions("// COMPILER_ARGUMENTS: -Xcontext-parameters", this.project, this.module) {
-            doTestRename(
+        withCustomCompilerOptions("// COMPILER_ARGUMENTS: -Xcontext-parameters", suggested.project, suggested.fixture.module) {
+            suggested.doTestRename(
                 initialText = """
                                 abstract class Foo {
                                     context(b<caret>: String)
@@ -212,8 +226,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRemoveParameter() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 fun foo(p1: Any?, p2: Int<caret>) {
                     foo(null, 1)
@@ -238,6 +253,7 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRemoveParameterWithContext() {
         doTestContextParameters(
             """
@@ -266,8 +282,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testReorderParameters1() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 fun foo(p1: Any?, p2: Int, p3: Boolean<caret>) {
                     foo(null, 1, true)
@@ -293,8 +310,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testReorderParameters2() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 fun foo(p1: Any?, <caret>p2: Int, p3: Boolean) {
                     foo(null, 1, true)
@@ -327,8 +345,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangeParameterType() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(p: <caret>String)
@@ -355,10 +374,11 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangeParameterTypeExpectFunction() {
-        ignoreErrorsBefore = true
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsBefore = true
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             "expect fun foo(p: <caret>String)",
             "expect fun foo(p: <caret>Any)",
             "actual declarations",
@@ -368,9 +388,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testUnresolvedParameterType() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(p: <caret>String)
@@ -397,8 +418,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangeParameterTypeWithImportInsertion() {
-        myFixture.addFileToProject(
+        suggested.fixture.addFileToProject(
             "X.kt",
             """
                 package xxx
@@ -406,7 +428,7 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
             """.trimIndent()
         )
 
-        val otherFile = myFixture.addFileToProject(
+        val otherFile = suggested.fixture.addFileToProject(
             "Other.kt",
             """
                 class D : I {
@@ -416,7 +438,7 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
             """.trimIndent()
         )
 
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(p: <caret>String)
@@ -454,12 +476,13 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
                 }
             }
             """.trimIndent(),
-            otherFile.text
+            runReadActionBlocking { otherFile.text }
         )
     }
 
+    @Test
     fun testChangeReturnType() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(): <caret>String
@@ -484,9 +507,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddReturnType() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo()<caret>
@@ -511,9 +535,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRemoveReturnType() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo()<caret>: String
@@ -538,9 +563,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameAndAddReturnType() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo<caret>()
@@ -572,8 +598,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangeParameterTypeWithImportReplaced() {
-        myFixture.addFileToProject(
+        suggested.fixture.addFileToProject(
             "XY.kt",
             """
                 package xxx
@@ -582,7 +609,7 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
             """.trimIndent()
         )
 
-        val otherFile = myFixture.addFileToProject(
+        val otherFile = suggested.fixture.addFileToProject(
             "Other.kt",
             """
                 import xxx.X
@@ -594,7 +621,7 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
             """.trimIndent()
         )
 
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 import xxx.X
 
@@ -628,12 +655,13 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
                 }
             }
             """.trimIndent(),
-            otherFile.text
+            runReadActionBlocking { otherFile.text }
         )
     }
 
+    @Test
     fun testPreserveCommentsAndFormatting() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 class A : I {
                     override fun foo() {
@@ -665,24 +693,26 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testParameterCompletion() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             "package ppp\nclass Abcdef\nfun foo(<caret>p: Int) { }\nfun bar() { foo(1) }",
             "package ppp\nclass Abcdef\nfun foo(abcdef: Abcdef, <caret>p: Int) { }\nfun bar() { foo(default0, 1) }",
             "usages",
         ) {
             type("abcde")
             PsiDocumentManager.getInstance(project).commitAllDocuments()
-            myFixture.completeBasic()
-            myFixture.finishLookup('\n')
+            suggested.fixture.completeBasic()
+            suggested.fixture.finishLookup('\n')
             type(", ")
             PsiDocumentManager.getInstance(project).commitAllDocuments()
         }
     }
 
+    @Test
     fun testRenameTwoParameters() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 fun foo(<caret>p1: Int, p2: String) {
                     p1.hashCode()
@@ -705,8 +735,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangePropertyType() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     var v: <caret>String
@@ -743,8 +774,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameClass() {
-        doTestRename(
+        suggested.doTestRename(
             """
                 var v: C? = null
 
@@ -762,8 +794,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameLocalVar() {
-        doTestRename(
+        suggested.doTestRename(
             """
                 fun foo() {
                     var v<caret> = 0
@@ -783,8 +816,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameComponentVar() {
-        doTestRename(
+        suggested.doTestRename(
             """
                 data class Pair<T1, T2>(val t1: T1, val t2: T2)
                 
@@ -812,8 +846,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameLoopVar() {
-        doTestRename(
+        suggested.doTestRename(
             """
                 fun f(list: List<String>) {
                     for (s<caret> in list) {
@@ -835,8 +870,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameParameter() {
-        doTestRename(
+        suggested.doTestRename(
             """
                 fun foo(p<caret>: String) {
                     p.hashCode()
@@ -854,8 +890,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRenameParametersInOverrides() {
-        doTestRename(
+        suggested.doTestRename(
             """
                 interface I {
                     fun foo(p<caret>: String)
@@ -885,9 +922,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddPrimaryConstructorParameter() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 class C(private val x: String, y: Int<caret>)
 
@@ -948,9 +986,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddSecondaryConstructorParameter() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 class C {
                     constructor(x: String<caret>)
@@ -1003,8 +1042,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddReceiver() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun <caret>foo()
@@ -1047,9 +1087,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddReceiverAndParameter() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 fun <caret>foo() {
                 }
@@ -1076,8 +1117,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testRemoveReceiver() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 fun <caret>Int.foo() {
                 }
@@ -1102,8 +1144,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangeReceiverType() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun <caret>Int.foo()
@@ -1159,8 +1202,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangeReceiverTypeAndRemoveParameter() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 fun <caret>Int.foo(p: Any) {}
                 
@@ -1188,8 +1232,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddVarargParameter() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(p: Int<caret>)
@@ -1251,7 +1296,7 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
     //TODO
     /*
         fun testAddVarargModifier() {
-            doTestChangeSignature(
+            suggested.doTestChangeSignature(
                 """
                     interface I {
                         fun foo(<caret>p: Int)
@@ -1303,7 +1348,7 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
 
         fun testRemoveVarargModifier() {
-            doTestChangeSignature(
+            suggested.doTestChangeSignature(
                 """
                     interface I {
                         fun foo(<caret>vararg p: Int)
@@ -1357,8 +1402,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     */
 
+    @Test
     fun testSwapConstructorParameters() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 class C(
                     p1: Int,
@@ -1385,8 +1431,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testChangeParameterTypeOfVirtualExtensionMethod() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 abstract class Base {
                     protected abstract fun Int.foo(p: <caret>String)
@@ -1421,9 +1468,10 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddParameterToVirtualExtensionMethod() {
-        ignoreErrorsAfter = true
-        doTestChangeSignature(
+        suggested.ignoreErrorsAfter = true
+        suggested.doTestChangeSignature(
             """
                 abstract class Base {
                     protected abstract fun Int.foo(p: String<caret>)
@@ -1458,8 +1506,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddParameterWithFullyQualifiedType() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(<caret>) 
@@ -1488,8 +1537,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testAddOptionalParameter() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(p1: Int<caret>)
@@ -1556,8 +1606,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testReorderOptionalParameter() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 interface I {
                     fun foo(<caret>p1: Int, p2: Int = 10)
@@ -1632,8 +1683,9 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testReplaceTypeWithItsAlias() {
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 typealias StringToUnit = (String) -> Unit
                 
@@ -1684,13 +1736,14 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
+    @Test
     fun testNewParameterValueReferencesAnotherParameter() {
         _suggestedChangeSignatureNewParameterValuesForTests = {
-            val declaration = SuggestedRefactoringProviderImpl.getInstance(project).state!!.declaration
-            val codeFragment = KtPsiFactory(project).createExpressionCodeFragment("p1 * p1", declaration)
+            val declaration = SuggestedRefactoringProviderImpl.getInstance(suggested.project).state!!.declaration
+            val codeFragment = KtPsiFactory(suggested.project).createExpressionCodeFragment("p1 * p1", declaration)
             SuggestedRefactoringExecution.NewParameterValue.Expression(codeFragment.getContentElement()!!)
         }
-        doTestChangeSignature(
+        suggested.doTestChangeSignature(
             """
                 fun foo(p1: Int<caret>) {
                 }
@@ -1716,11 +1769,11 @@ class KotlinSuggestedRefactoringTest : BaseSuggestedRefactoringTest() {
         }
     }
 
-    private fun addImport(fqName: String) = editAction {
+    private fun SuggestedRefactoringFixture.addImport(fqName: String) = editAction {
         (file as KtFile).importList!!.add(KtPsiFactory(project).createImportDirective(ImportPath.fromString(fqName)))
     }
 
-    private fun removeImport(fqName: String) = editAction {
+    private fun SuggestedRefactoringFixture.removeImport(fqName: String) = editAction {
         (file as KtFile).importList!!.imports.first { it.importedFqName?.asString() == fqName }.delete()
     }
 }

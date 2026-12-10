@@ -22,7 +22,6 @@ import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.RunAll
 import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.utils.io.deleteRecursively
@@ -114,7 +113,7 @@ abstract class AbstractMavenImportingTest(
     )
   }
 
-  private fun getTestName(): String = UsefulTestCase.getTestName(testMethodName, true)
+  private fun getTestName(): String = PlatformTestUtil.getTestName(testMethodName, true)
 
   /**
    * The test data directory, absolute or relative to the Kotlin plugin directory.

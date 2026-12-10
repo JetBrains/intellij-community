@@ -18,7 +18,6 @@ import com.intellij.openapi.roots.ExternalLibraryDescriptor
 import com.intellij.openapi.vfs.findPsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.xml.XmlFile
-import com.intellij.testFramework.UsefulTestCase.assertSize
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -66,7 +65,7 @@ class MavenKotlinBuildSystemDependencyManagerTest(mavenVersion: String, modelVer
         val module = project.modules.first()
         val extensions = project.extensionArea.getExtensionPoint(KotlinBuildSystemDependencyManager.EP_NAME).extensionList
         val applicableConfigurators = extensions.filter { it.isApplicable(module) }
-        assertSize(1, applicableConfigurators.filterIsInstance<MavenKotlinBuildSystemDependencyManager>())
+        assertEquals(1, applicableConfigurators.filterIsInstance<MavenKotlinBuildSystemDependencyManager>().size)
     }
 
     @Test

@@ -120,7 +120,6 @@ jvm_library(
         "//plugins/kotlin/onboarding:onboarding-tests_test_lib",
         "//plugins/kotlin/uast/uast-kotlin-base/tests:tests_test_lib",
         "//plugins/kotlin/mcp:mcp-tests_test_lib",
-        "//plugins/kotlin/uast/uast-kotlin-idea-base/tests:tests_test_lib",
         "//plugins/kotlin/completion/tests-shared:kotlin-completion-tests-shared_test_lib",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:tests.shared_test_lib",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:kotlin-gradle-gradle-java-tests-shared-tests_test_lib",

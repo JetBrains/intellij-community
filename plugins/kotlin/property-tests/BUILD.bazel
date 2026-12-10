@@ -51,6 +51,7 @@ jvm_library(
         # do not sort,
         "//plugins/kotlin:kotlin-plugin-community-main",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
     ],
     deps = [
         # do not sort,
@@ -63,7 +64,12 @@ jvm_library(
         "//platform/testFramework/core",
         "//platform/analysis-api:analysis",
         "//platform/core-api:core",
-        "//libraries/junit4",
+        "//platform/projectModel-api:projectModel",
+        "//libraries/jetcheck",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
+        "//plugins/kotlin/frontend-independent",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
     ],
 )
 ### auto-generated section `build intellij.kotlin.propertyBased.tests` end

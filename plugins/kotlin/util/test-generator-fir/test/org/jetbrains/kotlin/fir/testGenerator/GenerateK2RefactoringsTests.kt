@@ -179,7 +179,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("inline/withFullJdk", pattern = KT_WITHOUT_DOTS)
         }
 
-        testClass<AbstractKotlinFirMultiplatformTest> {
+        testClass<AbstractKotlinFirMultiplatformTest>(junit5 = Junit5Suite()) {
             model("inlineMultiModule", pattern = Patterns.KT_WITHOUT_DOTS)
         }
     }

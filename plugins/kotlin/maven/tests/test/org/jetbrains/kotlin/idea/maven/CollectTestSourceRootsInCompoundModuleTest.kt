@@ -7,10 +7,10 @@ import com.intellij.maven.testFramework.fixtures.createProjectSubDirs
 import com.intellij.maven.testFramework.fixtures.getModule
 import com.intellij.maven.testFramework.fixtures.importProjectAsync
 import com.intellij.openapi.roots.ModuleRootManager
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.jps.model.java.JavaSourceRootType
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.provider.ArgumentsSource
@@ -93,11 +93,11 @@ class CollectTestSourceRootsInCompoundModuleTest(mavenVersion: String, modelVers
         val mainModuleTestSources = ModuleRootManager.getInstance(maven.getModule(mainModule)).contentEntries
             .flatMap { it.getSourceFolders(JavaSourceRootType.TEST_SOURCE) }
             .map { it.url }
-        assertEmpty(mainModuleTestSources)
+        assertEquals(emptyList<String>(), mainModuleTestSources)
 
         val testModuleSources = ModuleRootManager.getInstance(maven.getModule(testModule)).contentEntries
             .flatMap { it.getSourceFolders(JavaSourceRootType.SOURCE) }
             .map { it.url }
-        assertEmpty(testModuleSources)
+        assertEquals(emptyList<String>(), testModuleSources)
     }
 }

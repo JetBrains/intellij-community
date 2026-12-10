@@ -2,15 +2,16 @@
 
 package org.jetbrains.kotlin.idea.k2.refactoring.suggested
 
-import com.intellij.refactoring.suggested.BaseSignatureChangePresentationTest
 import com.intellij.refactoring.suggested.SuggestedRefactoringSupport.Parameter
 import com.intellij.refactoring.suggested.SuggestedRefactoringSupport.Signature
+import com.intellij.refactoring.suggested.checkSignatureChangePresentation
 import org.jetbrains.kotlin.idea.refactoring.suggested.DeclarationType
 import org.jetbrains.kotlin.idea.refactoring.suggested.KotlinParameterAdditionalData
 import org.jetbrains.kotlin.idea.refactoring.suggested.KotlinSignatureAdditionalData
+import org.junit.jupiter.api.Test
 
-class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTest(){
-    override val refactoringSupport = KotlinSuggestedRefactoringSupport()
+class KotlinSignatureChangePresentationTest {
+    private val refactoringSupport = KotlinSuggestedRefactoringSupport()
 
     private fun signature(
         name: String,
@@ -26,6 +27,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testAddParameters() {
         val oldSignature = signature(
             "foo",
@@ -43,7 +45,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
             ),
             "Any"
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -89,6 +91,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testSwapParameters() {
         val oldSignature = signature(
             "foo",
@@ -106,7 +109,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(0, "p1", "Int")
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -148,6 +151,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testMoveParameter() {
         val oldSignature = signature(
             "foo",
@@ -167,7 +171,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(0, "p1", "Int")
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -221,6 +225,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testReorderParameters() {
         val oldSignature = signature(
             "foo",
@@ -242,7 +247,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(0, "p1", "Int")
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -308,10 +313,11 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testChangeFunctionName() {
         val oldSignature = signature("foo", null, emptyList())!!
         val newSignature = signature("bar", null, emptyList())!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -331,10 +337,11 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testChangeReturnType() {
         val oldSignature = signature("foo", "Any", emptyList())!!
         val newSignature = signature("foo", "String", emptyList())!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -358,10 +365,11 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testAddReturnType() {
         val oldSignature = signature("foo", null, emptyList())!!
         val newSignature = signature("foo", "String", emptyList())!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -382,10 +390,11 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testRemoveReturnType() {
         val oldSignature = signature("foo", "Any", emptyList())!!
         val newSignature = signature("foo", null, emptyList())!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -406,6 +415,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testChangeParameterName() {
         val oldSignature = signature(
             "foo",
@@ -423,7 +433,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(1, "p2", "Long")
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -465,6 +475,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testChangeTwoParameterNames() {
         val oldSignature = signature(
             "foo",
@@ -482,7 +493,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(1, "p2New", "Long")
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -524,6 +535,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testMoveAndRenameParameter() {
         val oldSignature = signature(
             "foo",
@@ -543,7 +555,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(0, "p1New", "Int")
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -597,6 +609,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testMoveParameterAndChangeFunctionName() {
         val oldSignature = signature(
             "foo",
@@ -616,7 +629,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(0, "p1", "Int")
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -670,6 +683,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testAddReceiver() {
         val oldSignature = signature(
             "foo",
@@ -682,7 +696,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
             emptyList(),
             "Any"
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -703,6 +717,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testRemoveReceiver() {
         val oldSignature = signature(
             "foo",
@@ -715,7 +730,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
             null,
             emptyList()
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -736,6 +751,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testChangeReceiverType() {
         val oldSignature = signature(
             "foo",
@@ -749,7 +765,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
             emptyList(),
             "String"
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """
@@ -773,6 +789,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
         )
     }
 
+    @Test
     fun testChangeDefaultValues() {
         val oldSignature = signature(
             "foo",
@@ -794,7 +811,7 @@ class KotlinSignatureChangePresentationTest : BaseSignatureChangePresentationTes
                 Parameter(3, "p4", "Int", KotlinParameterAdditionalData("4", ""))
             )
         )!!
-        doTest(
+        refactoringSupport.checkSignatureChangePresentation(
             oldSignature,
             newSignature,
             """

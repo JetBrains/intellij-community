@@ -2,48 +2,65 @@
 
 package org.jetbrains.kotlin.idea.maven
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.psi.PsiElement
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.idea.maven.project.MavenProjectsManager
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.projectStructure.kaModule
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.test.KotlinJdkAndSeparatedMultiplatformJvmStdlibDescriptor
 import org.jetbrains.kotlin.idea.test.invalidateLibraryCache
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class NavigateToMultipartJvmStdlibSourcesTest : LightJavaCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor {
-        return KotlinJdkAndSeparatedMultiplatformJvmStdlibDescriptor.TWO_PART_STDLIB_WITH_SOURCES
-    }
+@TestApplication
+class NavigateToMultipartJvmStdlibSourcesTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
-    override fun setUp() {
-        super.setUp()
-        invalidateLibraryCache(project)
+    @BeforeEach
+    fun setUp() {
+        invalidateLibraryCache(myFixture.project)
     }
 
     // See KTIJ-23874
     @OptIn(KaExperimentalApi::class)
-    fun testNavigateToCorrectStdlibSourcesInMavenProject() {
+    @Test
+    fun testNavigateToCorrectStdlibSourcesInMavenProject(): Unit = timeoutRunBlocking {
         MavenProjectsManager.getInstance(myFixture.project).initForTests()
         val stdlibCommonElement = configureAndResolve("""
             fun foo() {
                 mapOf("" to "").<caret>mapNotNull {  }
             }
         """.trimIndent())!!
-        assertEquals("Library sources of kotlin-stdlib", stdlibCommonElement.kaModule(null).moduleDescription)
+        assertEquals("Library sources of kotlin-stdlib", readAction { stdlibCommonElement.kaModule(null).moduleDescription })
 
         val stdlibJvmElement = configureAndResolve("""
             fun bar() {
                 <caret>sortedMapOf(1 to 2)
             }
         """.trimIndent())!!
-        assertEquals("Library sources of kotlin-stdlib", stdlibJvmElement.kaModule(null).moduleDescription)
+        assertEquals("Library sources of kotlin-stdlib", readAction { stdlibJvmElement.kaModule(null).moduleDescription })
     }
 
-    private fun configureAndResolve(text: String): PsiElement? {
-        myFixture.configureByText(KotlinFileType.INSTANCE, text)
-        val ref = myFixture.file.findReferenceAt(myFixture.caretOffset)
-        return ref?.resolve()?.navigationElement
+    private suspend fun configureAndResolve(text: String): PsiElement? {
+        withContext(Dispatchers.EDT) {
+            myFixture.configureByText(KotlinFileType.INSTANCE, text)
+        }
+        return readAction {
+            val ref = myFixture.file.findReferenceAt(myFixture.caretOffset)
+            ref?.resolve()?.navigationElement
+        }
+    }
+
+    private companion object {
+        private val projectFixture = lightJavaProjectFixture(KotlinJdkAndSeparatedMultiplatformJvmStdlibDescriptor.TWO_PART_STDLIB_WITH_SOURCES)
     }
 }

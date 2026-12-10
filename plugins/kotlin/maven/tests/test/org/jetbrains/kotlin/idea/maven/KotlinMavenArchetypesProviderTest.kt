@@ -5,9 +5,9 @@ package org.jetbrains.kotlin.idea.maven
 import com.google.gson.JsonParser
 import org.jetbrains.idea.maven.model.MavenArchetype
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 
 class KotlinMavenArchetypesProviderTest {
@@ -18,7 +18,7 @@ class KotlinMavenArchetypesProviderTest {
     @Test
     fun extractVersions() {
         val file = File(BASE_PATH, "extractVersions/maven-central-response.json")
-        assertTrue("Test data is missing", file.exists())
+        assertTrue(file.exists(), "Test data is missing")
 
         val json = file.bufferedReader().use {
             JsonParser.parseReader(it)
@@ -38,7 +38,7 @@ class KotlinMavenArchetypesProviderTest {
     @Test
     fun extractVersionsNewPlugin() {
         val file = File(BASE_PATH, "extractVersions/maven-central-response.json")
-        assertTrue("Test data is missing", file.exists())
+        assertTrue(file.exists(), "Test data is missing")
 
         val json = file.bufferedReader().use {
             JsonParser.parseReader(it)
@@ -57,7 +57,7 @@ class KotlinMavenArchetypesProviderTest {
     @Test
     fun extractVersionsInternalMode() {
         val file = File(BASE_PATH, "extractVersions/maven-central-response.json")
-        assertTrue("Test data is missing", file.exists())
+        assertTrue(file.exists(), "Test data is missing")
 
         val json = file.bufferedReader().use {
             JsonParser.parseReader(it)
@@ -78,7 +78,7 @@ class KotlinMavenArchetypesProviderTest {
     @Test
     fun extractVersionsTooDifferentPluginVersion() {
         val file = File(BASE_PATH, "extractVersions/maven-central-response.json")
-        assertTrue("Test data is missing", file.exists())
+        assertTrue(file.exists(), "Test data is missing")
 
         val json = file.bufferedReader().use {
             JsonParser.parseReader(it)
@@ -99,7 +99,7 @@ class KotlinMavenArchetypesProviderTest {
     @Test
     fun extractVersionsSnapshotPlugin() {
         val file = File(BASE_PATH, "extractVersions/maven-central-response.json")
-        assertTrue("Test data is missing", file.exists())
+        assertTrue(file.exists(), "Test data is missing")
 
         val json = file.bufferedReader().use {
             JsonParser.parseReader(it)

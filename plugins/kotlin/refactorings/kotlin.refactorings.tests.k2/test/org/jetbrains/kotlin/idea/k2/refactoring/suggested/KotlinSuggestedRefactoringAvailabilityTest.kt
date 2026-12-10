@@ -2,24 +2,37 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.suggested
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.fileTypes.LanguageFileType
-import com.intellij.refactoring.suggested.BaseSuggestedRefactoringAvailabilityTest
+import com.intellij.openapi.application.EDT
+import com.intellij.refactoring.suggested.SuggestedRefactoringFixture
+import com.intellij.refactoring.suggested.SuggestedRefactoringFixture.Availability
 import com.intellij.refactoring.suggested.SuggestedRefactoringProviderImpl
+import com.intellij.refactoring.suggested.suggestedRefactoringFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.resolve.ImportPath
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
-class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvailabilityTest() {
-    override val fileType: LanguageFileType
-        get() = KotlinFileType.INSTANCE
+@TestApplication
+class KotlinSuggestedRefactoringAvailabilityTest {
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+    }
 
-    override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+    private val suggested by suggestedRefactoringFixture(projectFixture, KotlinFileType.INSTANCE)
 
+    @Test
     fun testNotAvailableWithSyntaxError() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo(p1: Int<caret>) {
                     foo(1)
@@ -36,8 +49,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testInsertTrailingComma() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo(p1: Int<caret>) {
                     foo(1)
@@ -53,8 +67,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testChangeNonVirtualPropertyType() {
-        doTest(
+        suggested.doTestAvailability(
             "val v: <caret>String = \"\"",
             expectedAvailability = Availability.Disabled
         ) {
@@ -62,8 +77,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testChangeParameterTypeNonVirtual() {
-        doTest(
+        suggested.doTestAvailability(
             "fun foo(p: <caret>String) {}",
             expectedAvailability = Availability.Disabled
         ) {
@@ -71,8 +87,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testChangeReturnTypeNonVirtual() {
-        doTest(
+        suggested.doTestAvailability(
             "fun foo(): <caret>String = \"\"",
             expectedAvailability = Availability.Disabled
         ) {
@@ -80,8 +97,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testChangeLocalVariableType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo() {
                     val local: <caret>Int
@@ -94,8 +112,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testAddLocalVariableType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo() {
                     var local<caret> = 10
@@ -107,8 +126,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testTypeLocalVariableBeforeExpression() {
-        doTest(
+        suggested.doTestAvailability(
             """
             """.trimIndent(),
             expectedAvailability = Availability.NotAvailable
@@ -119,14 +139,15 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testChangeParameterTypeAndName() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 interface I {
                     fun foo(p: <caret>Int)
                 } 
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages"))
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages"))
         ) {
             replaceTextAtCaret("Int", "String")
             editor.caretModel.moveToOffset(editor.caretModel.offset - "p: ".length)
@@ -134,14 +155,15 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testRenameTwoParameters() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 interface I {
                     fun foo(<caret>p1: Int, p2: Int)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages"))
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages"))
         ) {
             replaceTextAtCaret("p1", "p1New")
             editor.caretModel.moveToOffset(editor.caretModel.offset + "p1New: Int, ".length)
@@ -149,129 +171,139 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testChangeParameterType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 class C {
                     open fun foo(p1: <caret>Int, p2: Int) {
                     }
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "overrides"))
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "overrides"))
         ) {
             replaceTextAtCaret("Int", "Any")
         }
     }
 
+    @Test
     fun testChangeParameterTypeForAbstract() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 abstract class C {
                     abstract fun foo(p1: <caret>Int, p2: Int)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "implementations"))
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "implementations"))
         ) {
             replaceTextAtCaret("Int", "Any")
         }
     }
 
+    @Test
     fun testChangeParameterTypeInInterface() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 interface I {
                     fun foo(p1: <caret>Int, p2: Int)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "implementations"))
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "implementations"))
         ) {
             replaceTextAtCaret("Int", "Any")
         }
     }
 
+    @Test
     fun testChangeParameterTypeInInterfaceWithBody() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 interface I {
                     fun foo(p1: <caret>Int, p2: Int) {}
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "overrides"))
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "overrides"))
         ) {
             replaceTextAtCaret("Int", "Any")
         }
     }
     
+    @Test
     fun testChangeTypeOfPropertyWithImplementationInInterface() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 interface I {
                     val p: <caret>Int
                         get() = 0
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("p", "overrides"))
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("p", "overrides"))
         ) {
             replaceTextAtCaret("Int", "Any")
         }
     }
 
+    @Test
     fun testSpecifyExplicitType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 open class C {
                     open fun foo()<caret> = 1
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "overrides")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "overrides")),
             expectedAvailabilityAfterResolve = Availability.NotAvailable
         ) {
             type(": Int")
         }
     }
 
+    @Test
     fun testSpecifyExplicitTypeWithSignatureChange() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 open class C {
                     open fun foo()<caret> = 1
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "overrides")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "overrides")),
         ) {
             type(": Long")
         }
     }
 
+    @Test
     fun testRemoveExplicitType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 open class C {
                     open fun foo(): Int<caret> = 1
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "overrides")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "overrides")),
             expectedAvailabilityAfterResolve = Availability.NotAvailable
         ) {
             deleteTextBeforeCaret(": Int")
         }
     }
 
+    @Test
     fun testRemoveExplicitTypeWithSignatureChange() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 open class C {
                     open fun foo(): Long<caret> = 1
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "overrides")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "overrides")),
         ) {
             deleteTextBeforeCaret(": Long")
         }
     }
 
+    @Test
     fun testImportNestedClass() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 package ppp
                 
@@ -283,7 +315,7 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     fun foo(): <caret>C.Nested
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "implementations")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "implementations")),
             expectedAvailabilityAfterResolve = Availability.NotAvailable
         ) {
             addImport("ppp.C.Nested")
@@ -291,8 +323,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testImportNestedClassForReceiverType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 package ppp
                 
@@ -304,7 +337,7 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     fun <caret>C.Nested.foo()
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "implementations")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "implementations")),
             expectedAvailabilityAfterResolve = Availability.NotAvailable
         ) {
             addImport("ppp.C.Nested")
@@ -312,8 +345,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testImportNestedClassForParameterType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 package ppp
                 
@@ -325,7 +359,7 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     fun foo(p: <caret>C.Nested)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "implementations")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "implementations")),
             expectedAvailabilityAfterResolve = Availability.NotAvailable
         ) {
             addImport("ppp.C.Nested")
@@ -333,8 +367,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testImportAnotherType() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 import java.util.ArrayList
                 
@@ -343,7 +378,7 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                 }
             """.trimIndent(),
             expectedAvailability = Availability.NotAvailable,
-            expectedAvailabilityAfterResolve = Availability.Available((changeSignatureAvailableTooltip("foo", "implementations")))
+            expectedAvailabilityAfterResolve = Availability.Available((suggested.changeSignatureAvailableTooltip("foo", "implementations")))
         ) {
             replaceTextAtCaret("ArrayList<Int>", "kotlin.collections.ArrayList<Int>")
             removeImport("java.util.ArrayList")
@@ -352,8 +387,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testDuplicateProperty() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 const val <caret>CONST1 = 1
             """.trimIndent(),
@@ -364,8 +400,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testDuplicateMethod() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 class Test {
                     fun <caret>foo(p: Int) {}
@@ -378,50 +415,54 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testNotDuplicateMethod() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 class Test {
                     fun <caret>foo(p: Int) {}
                     fun foo(p: String) {}
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(renameAvailableTooltip("foo", "bar"))
+            expectedAvailability = Availability.Available(suggested.renameAvailableTooltip("foo", "bar"))
         ) {
             replaceTextAtCaret("foo", "bar")
         }
     }
 
 
+    @Test
     fun testUnusedLocal() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo() {
                     val local<caret> = 0
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(renameAvailableTooltip("local", "local123")),
+            expectedAvailability = Availability.Available(suggested.renameAvailableTooltip("local", "local123")),
             expectedAvailabilityAfterBackgroundAmend = Availability.Disabled
         ) {
             type("123")
         }
     }
 
+    @Test
     fun testPrivateMethod() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 private fun foo(<caret>) {
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages")),
             expectedAvailabilityAfterBackgroundAmend = Availability.Disabled
         ) {
             type("p: Int")
         }
     }
 
+    @Test
     fun testAddOptionalParameter() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo(p1: Int<caret>) {
                 }
@@ -436,9 +477,10 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testAddOptionalParameterWithContextParameters() {
-        withCustomCompilerOptions("// COMPILER_ARGUMENTS: -Xcontext-parameters", project, module) {
-            doTest(
+        withCustomCompilerOptions("// COMPILER_ARGUMENTS: -Xcontext-parameters", suggested.project, suggested.fixture.module) {
+            suggested.doTestAvailability(
                 """
                     context(c1: String, c2: Long)
                     fun foo(p1: Int<caret>) {
@@ -451,8 +493,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testAddOptionalParameterWithOverrides() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 interface I {
                     fun foo(p1: Int<caret>)
@@ -463,14 +506,15 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     }
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "implementations")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "implementations")),
         ) {
             type(", p2: Int = 2")
         }
     }
 
+    @Test
     fun testAddOptionalParameterNotLast() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo(<caret>p1: Int) {
                 }
@@ -479,14 +523,15 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     foo(1)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages")),
         ) {
             type("p0: Int = 0, ")
         }
     }
 
+    @Test
     fun testAddOptionalParameterAndRenameParameter() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo(<caret>p1: Int) {
                 }
@@ -495,7 +540,7 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     foo(1)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages")),
         ) {
             replaceTextAtCaret("p1", "p1New")
             editor.caretModel.moveToOffset(editor.caretModel.offset + "p1New: Int".length)
@@ -503,8 +548,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testAddTwoParameters() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun foo(p1: Int<caret>) {
                 }
@@ -513,14 +559,15 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     foo(1)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages")),
         ) {
             type(", p2: Int, p3: Int = 3")
         }
     }
 
+    @Test
     fun testAddExtensionReceiver() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun <caret>foo(p1: Int) {
                 }
@@ -529,14 +576,15 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     foo(1)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages")),
         ) {
             type("String.")
         }
     }
 
+    @Test
     fun testRemoveExtensionReceiver() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun String.<caret>foo(p1: Int) {
                 }
@@ -545,14 +593,15 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     "".foo(1)
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "usages")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "usages")),
         ) {
             deleteTextBeforeCaret("String.")
         }
     }
 
+    @Test
     fun testAddNameForFunctionalTypeParameter() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun sayHello(name: String) {}
                 
@@ -566,8 +615,9 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testRemoveNameForFunctionalTypeParameter() {
-        doTest(
+        suggested.doTestAvailability(
             """
                 fun sayHello(name: String) {}
                 
@@ -581,35 +631,38 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
         }
     }
 
+    @Test
     fun testExpectedFunction() {
-        ignoreErrors = true
-        doTest(
+        suggested.ignoreErrorsBefore = true
+        suggested.doTestAvailability(
             """
                 expect fun foo()<caret>
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "actual declarations")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "actual declarations")),
         ) {
             type(": Int")
         }
     }
 
+    @Test
     fun testMemberInsideExpectedClass() {
-        ignoreErrors = true
-        doTest(
+        suggested.ignoreErrorsBefore = true
+        suggested.doTestAvailability(
             """
                 expect class C {
                     fun foo()<caret>
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "actual declarations")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "actual declarations")),
         ) {
             type(": Int")
         }
     }
 
+    @Test
     fun testMemberDeepInsideExpectedClass() {
-        ignoreErrors = true
-        doTest(
+        suggested.ignoreErrorsBefore = true
+        suggested.doTestAvailability(
             """
                 expect class C {
                     class Nested {
@@ -617,15 +670,16 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
                     }   
                 }
             """.trimIndent(),
-            expectedAvailability = Availability.Available(changeSignatureAvailableTooltip("foo", "actual declarations")),
+            expectedAvailability = Availability.Available(suggested.changeSignatureAvailableTooltip("foo", "actual declarations")),
         ) {
             type(": Int")
         }
     }
 
-    fun testRefineSignaturesOfStaleState() {
-        myFixture.configureByText(
-            fileType,
+    @Test
+    fun testRefineSignaturesOfStaleState(): Unit = timeoutRunBlocking {
+        suggested.fixture.configureByText(
+            KotlinFileType.INSTANCE,
             """
                 interface I {
                     fun foo(p1: Int<caret>)
@@ -633,31 +687,36 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
             """.trimIndent()
         )
 
-        val provider = SuggestedRefactoringProviderImpl.getInstance(project)
-        val amendStateInBackgroundSaved = provider._amendStateInBackgroundEnabled
-        try {
-            provider._amendStateInBackgroundEnabled = false
+        withContext(Dispatchers.EDT) {
+            with(suggested) {
+                val provider = SuggestedRefactoringProviderImpl.getInstance(project)
+                val amendStateInBackgroundSaved = provider._amendStateInBackgroundEnabled
+                try {
+                    provider._amendStateInBackgroundEnabled = false
 
-            executeEditingActions { type(", p2: Int") }
+                    executeEditingActions { type(", p2: Int") }
 
-            val state = provider.state!!
+                    val state = provider.state!!
 
-            // the signature is edited further while the state still holds the previously recorded signatures
-            deleteTextBeforeCaret("p1: Int, p2: Int")
+                    // the signature is edited further while the state still holds the previously recorded signatures
+                    deleteTextBeforeCaret("p1: Int, p2: Int")
 
-            val refined = state.refactoringSupport.availability.refineSignaturesWithResolve(state)
+                    val refined = state.refactoringSupport.availability.refineSignaturesWithResolve(state)
 
-            assertEquals(state.oldSignature.parameters.map { it.name }, refined.oldSignature.parameters.map { it.name })
-            assertEquals(state.newSignature.parameters.map { it.name }, refined.newSignature.parameters.map { it.name })
-        }
-        finally {
-            provider._amendStateInBackgroundEnabled = amendStateInBackgroundSaved
+                    assertEquals(state.oldSignature.parameters.map { it.name }, refined.oldSignature.parameters.map { it.name })
+                    assertEquals(state.newSignature.parameters.map { it.name }, refined.newSignature.parameters.map { it.name })
+                }
+                finally {
+                    provider._amendStateInBackgroundEnabled = amendStateInBackgroundSaved
+                }
+            }
         }
     }
 
-    fun testDetectAvailableRefactoringOfStaleState() {
-        myFixture.configureByText(
-            fileType,
+    @Test
+    fun testDetectAvailableRefactoringOfStaleState(): Unit = timeoutRunBlocking {
+        suggested.fixture.configureByText(
+            KotlinFileType.INSTANCE,
             """
                 interface I {
                     fun foo(p1<caret>: Int)
@@ -665,29 +724,33 @@ class KotlinSuggestedRefactoringAvailabilityTest : BaseSuggestedRefactoringAvail
             """.trimIndent()
         )
 
-        val provider = SuggestedRefactoringProviderImpl.getInstance(project)
-        val amendStateInBackgroundSaved = provider._amendStateInBackgroundEnabled
-        try {
-            provider._amendStateInBackgroundEnabled = false
+        withContext(Dispatchers.EDT) {
+            with(suggested) {
+                val provider = SuggestedRefactoringProviderImpl.getInstance(project)
+                val amendStateInBackgroundSaved = provider._amendStateInBackgroundEnabled
+                try {
+                    provider._amendStateInBackgroundEnabled = false
 
-            executeEditingActions { type("New") }
+                    executeEditingActions { type("New") }
 
-            val state = provider.state!!
+                    val state = provider.state!!
 
-            editor.caretModel.moveToOffset(editor.caretModel.offset + ": Int".length)
-            type(", p2: Int")
+                    editor.caretModel.moveToOffset(editor.caretModel.offset + ": Int".length)
+                    type(", p2: Int")
 
-            assertNull(state.refactoringSupport.availability.detectAvailableRefactoring(state))
-        } finally {
-            provider._amendStateInBackgroundEnabled = amendStateInBackgroundSaved
+                    assertNull(state.refactoringSupport.availability.detectAvailableRefactoring(state))
+                } finally {
+                    provider._amendStateInBackgroundEnabled = amendStateInBackgroundSaved
+                }
+            }
         }
     }
 
-    private fun addImport(fqName: String) = editAction {
+    private fun SuggestedRefactoringFixture.addImport(fqName: String) = editAction {
         (file as KtFile).importList!!.add(KtPsiFactory(project).createImportDirective(ImportPath.fromString(fqName)))
     }
 
-    private fun removeImport(fqName: String) = editAction {
+    private fun SuggestedRefactoringFixture.removeImport(fqName: String) = editAction {
         (file as KtFile).importList!!.imports.first { it.importedFqName?.asString() == fqName }.delete()
     }
 }

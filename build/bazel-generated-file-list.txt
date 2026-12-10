@@ -1828,7 +1828,6 @@ plugins/kotlin/uast/uast-kotlin-base/tests intellij.kotlin.uast.base.tests
 plugins/kotlin/uast/uast-kotlin-fir intellij.kotlin.uast
 plugins/kotlin/uast/uast-kotlin-fir/tests intellij.kotlin.uast.tests
 plugins/kotlin/uast/uast-kotlin-idea-base intellij.kotlin.uast.idea.base
-plugins/kotlin/uast/uast-kotlin-idea-base/tests intellij.kotlin.uast.idea.base.tests
 plugins/kotlin/uast/uast-kotlin-idea-fir intellij.kotlin.uast.idea
 plugins/kotlin/uast/uast-kotlin-idea-fir/tests intellij.kotlin.uast.idea.tests
 plugins/kotlin/util/compiler-dependencies kotlin.util.compiler-dependencies
