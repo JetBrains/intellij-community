@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 internal class MinimapHoverStateMachine(
   parentScope: CoroutineScope,
@@ -25,6 +26,7 @@ internal class MinimapHoverStateMachine(
   private var activeTarget: MinimapHoverTarget? = null
   private var pendingTarget: MinimapHoverTarget? = null
   private var pendingActivationJob: Job? = null
+  private var lastDeactivation: TimeSource.Monotonic.ValueTimeMark? = null
 
   override fun dispose() {
     cancelPendingActivation()
@@ -33,7 +35,16 @@ internal class MinimapHoverStateMachine(
 
   fun activeTarget(): MinimapHoverTarget? = activeTarget
 
-  fun updateTarget(target: MinimapHoverTarget?, delay: Duration = INITIAL_HOVER_DELAY) {
+  fun pendingTarget(): MinimapHoverTarget? = pendingTarget
+
+  /**
+   * Activates [target] [INITIAL_HOVER_DELAY] after the first call with its entry.
+   * A later call with the same entry replaces the pending target and keeps the delay.
+   * When a target is active, activates [target] at once.
+   * Less than [RESHOW_WINDOW] after the last deactivation, activates [target] at once.
+   * A null [target] deactivates the active target at once.
+   */
+  fun updateTarget(target: MinimapHoverTarget?) {
     if (target == null) {
       cancelPendingActivation()
       deactivateNow()
@@ -44,38 +55,51 @@ internal class MinimapHoverStateMachine(
       cancelPendingActivation()
       return
     }
-    if (target.sameAs(pendingTarget)) return
-
-    pendingTarget = target
-    pendingActivationJob?.cancel()
-    pendingActivationJob = if (delay > Duration.ZERO) {
-      scope.launch(Dispatchers.EDT + ModalityState.nonModal().asContextElement()) {
-        delay(delay)
-        if (target.sameAs(pendingTarget)) {
-          activate(target)
-        }
-      }
+    val pending = pendingTarget
+    if (pending != null && pending.entry.isSameEntry(target.entry)) {
+      pendingTarget = target
+      return
     }
-    else {
+
+    cancelPendingActivation()
+    val active = activeTarget
+    if (active == null && !isInReshowWindow()) {
+      scheduleActivation(target, INITIAL_HOVER_DELAY)
+    } else {
       activate(target)
-      null
     }
   }
 
+  fun cancelPendingActivation() {
+    pendingActivationJob?.cancel()
+    pendingActivationJob = null
+    pendingTarget = null
+  }
+
+  /**
+   * Replaces the active target with [target] at once.
+   * Cancels a pending activation.
+   */
   fun syncActiveTarget(target: MinimapHoverTarget?) {
+    cancelPendingActivation()
     val current = activeTarget
-    if (target == null) {
-      cancelPendingActivation()
-    }
     if (current == null && target == null) return
-    if (current != null && target != null && current.sameAs(target)) {
-      cancelPendingActivation()
-      return
-    }
+    if (current != null && target != null && current.sameAs(target)) return
 
     activeTarget = target
     onStateChanged(target)
     panel.repaint()
+  }
+
+  private fun scheduleActivation(target: MinimapHoverTarget, activationDelay: Duration) {
+    pendingTarget = target
+    pendingActivationJob = scope.launch(Dispatchers.EDT + ModalityState.nonModal().asContextElement()) {
+      delay(activationDelay)
+      val latest = pendingTarget
+      if (latest != null) {
+        activate(latest)
+      }
+    }
   }
 
   private fun activate(target: MinimapHoverTarget) {
@@ -97,17 +121,18 @@ internal class MinimapHoverStateMachine(
     pendingTarget = null
     if (activeTarget == null) return
     activeTarget = null
+    lastDeactivation = TimeSource.Monotonic.markNow()
     onStateChanged(null)
     panel.repaint()
   }
 
-  private fun cancelPendingActivation() {
-    pendingActivationJob?.cancel()
-    pendingActivationJob = null
-    pendingTarget = null
+  private fun isInReshowWindow(): Boolean {
+    val deactivation = lastDeactivation ?: return false
+    return deactivation.elapsedNow() < RESHOW_WINDOW
   }
 
   companion object {
-    private val INITIAL_HOVER_DELAY: Duration = 60.milliseconds
+    private val INITIAL_HOVER_DELAY: Duration = 300.milliseconds
+    private val RESHOW_WINDOW: Duration = 500.milliseconds
   }
 }

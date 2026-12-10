@@ -196,7 +196,6 @@ class MinimapMouseInteractionController(
 
   override fun mouseEntered(e: MouseEvent) {
     panel.isMouseOver = true
-    hoverController.onMouseEntered()
     panel.repaint()
   }
 
