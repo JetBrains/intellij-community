@@ -60,9 +60,22 @@ public class IndentGuideRenderer implements CustomHighlighterRenderer {
     }
     while (startLine > 1 && off < doc.getTextLength() && chars.charAt(off) == '\n');
 
-    VisualPosition startPosition = editor.offsetToVisualPosition(off);
+    VisualPosition startPosition = getGuideStartPosition(editor, doc, off);
     VisualPosition endPosition = editor.offsetToVisualPosition(endOffset);
     paint(editor, startPosition, endPosition, off, endOffset, doc, g);
+  }
+
+  /**
+   * Returns the visual position of a guide on its opening line. {@code off} is the first non-whitespace character of that
+   * line. When a collapsed fold region joins the line to an earlier visual line, the column is the indent of the line.
+   */
+  private static VisualPosition getGuideStartPosition(Editor editor, Document doc, int off) {
+    VisualPosition position = editor.offsetToVisualPosition(off);
+    int lineStart = doc.getLineStartOffset(doc.getLineNumber(off));
+    if (EditorUtil.getNotFoldedLineStartOffset(doc, editor.getFoldingModel(), lineStart, false) == lineStart) {
+      return position;
+    }
+    return new VisualPosition(position.line, editor.offsetToLogicalPosition(off).column);
   }
 
   /**

@@ -345,6 +345,33 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testIndentGuideAfterFoldThatEndsAtOpeningLine() {
+    myFixture.runTest(() -> checkIndentGuideAfterFold("  f(\n    a\n  ) {\n    b\n  }\nx", "\n    a\n  "));
+  }
+
+  @Test
+  public void testIndentGuideAfterFoldThatHidesStartOfOpeningLine() {
+    myFixture.runTest(() -> checkIndentGuideAfterFold("  if {\n    a\n  } else {\n    b\n  }\nx", "{\n    a\n  }"));
+  }
+
+  /**
+   * Adds a red indent guide from the line 2 to the line 4 of {@code text}. Checks that a collapsed fold region of
+   * {@code foldedText} keeps the guide at the indent of the line 2.
+   */
+  private void checkIndentGuideAfterFold(String text, String foldedText) throws IOException {
+    myFixture.initText(text);
+    myFixture.getEditor().getColorsScheme().setColor(EditorColors.INDENT_GUIDE_COLOR, Color.red);
+    Document document = myFixture.getEditor().getDocument();
+    RangeHighlighter guide = addRangeHighlighter(document.getLineStartOffset(2), document.getLineStartOffset(4), 0, null);
+    guide.setCustomRenderer(new IndentGuideRenderer());
+    int expandedX = firstColumnWithColor(paintEditor(false, null, null), Color.red);
+    assertNotEquals(-1, expandedX);
+    int foldStart = text.indexOf(foldedText);
+    myFixture.addCollapsedFoldRegion(foldStart, foldStart + foldedText.length(), "...");
+    assertEquals(expandedX, firstColumnWithColor(paintEditor(false, null, null), Color.red));
+  }
+
+  @Test
   public void testIndentGuideInNarrowClip() {
     myFixture.runTest(() -> {
       myFixture.initText("  parent\n    child\n    child\n  next");
