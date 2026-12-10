@@ -29,7 +29,7 @@ class SeRecentFilesProviderFactory : SeWrappedLegacyContributorItemsProviderFact
 
     return SeRecentFilesProvider.create(project,
                                         dataContext,
-                                        shouldIncludeOpened = WelcomeScreenProjectProvider.isWelcomeScreenProject(project))
+                                        shouldIncludeOpened = WelcomeScreenProjectProvider.showsWelcomeScreen(project))
   }
 
   /** The fallback for a caller that has no [DataContext]. It always builds the legacy provider. */

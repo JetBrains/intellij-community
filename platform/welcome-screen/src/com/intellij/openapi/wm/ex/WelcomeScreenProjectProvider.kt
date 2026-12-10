@@ -73,6 +73,17 @@ abstract class WelcomeScreenProjectProvider {
       return extension.doIsWelcomeScreenProject(project)
     }
 
+    /**
+     * Tells whether [project] shows the welcome screen now. The welcome project always shows it, see
+     * [isWelcomeScreenProject]. Another project shows it while it takes the place of the welcome project, see
+     * [doShowsWelcomeScreen]. The answer can change while [project] is open, so do not keep it.
+     */
+    @JvmStatic
+    fun showsWelcomeScreen(project: Project): Boolean {
+      val extension = getWelcomeScreenProjectProvider() ?: return false
+      return extension.doIsWelcomeScreenProject(project) || extension.doShowsWelcomeScreen(project)
+    }
+
     @Suppress("unused")
     fun isEditableWelcomeProject(project: Project): Boolean {
       val extension = getWelcomeScreenProjectProvider() ?: return false
@@ -204,6 +215,13 @@ abstract class WelcomeScreenProjectProvider {
     val name = project.name
     return name == getWelcomeScreenProjectName() || name == getWelcomeScreenProjectDirName()
   }
+
+  /**
+   * Return true if [project] takes the place of the welcome project now. [project] is not the welcome project. For
+   * example, a welcome workspace of JetBrains Light takes that place while it holds no project. The answer can change
+   * while [project] is open.
+   */
+  protected open fun doShowsWelcomeScreen(project: Project): Boolean = false
 
   /**
    * Return true if the welcome project opens as a welcome-experience frame.

@@ -19,9 +19,12 @@ import org.jetbrains.annotations.ApiStatus
  */
 @ApiStatus.Internal
 object WelcomeScreenFindScope {
-  /** Tells if [project] takes the fixed welcome-screen scope instead of a scope the user chooses. */
+  /**
+   * Tells if [project] takes the fixed welcome-screen scope instead of a scope the user chooses. The answer follows
+   * [WelcomeScreenProjectProvider.showsWelcomeScreen], so it can change while [project] is open.
+   */
   @JvmStatic
-  fun isApplicable(project: Project): Boolean = WelcomeScreenProjectProvider.isWelcomeScreenProject(project)
+  fun isApplicable(project: Project): Boolean = WelcomeScreenProjectProvider.showsWelcomeScreen(project)
 
   /** Writes the fixed scope into [model]. Call it only when [isApplicable] holds for [project]. */
   @JvmStatic
@@ -42,5 +45,28 @@ object WelcomeScreenFindScope {
     model.isCustomScope = true
     model.customScope = scope
     model.customScopeName = scope.displayName
+  }
+
+  /**
+   * Copies [search] into [shared]. While [isApplicable] holds for [project], [shared] keeps its own scope, so a later
+   * popup does not start with the fixed scope.
+   */
+  @JvmStatic
+  fun copyWithoutFixedScopeOrStandardCopy(project: Project, search: FindModel, shared: FindModel) {
+    if (!isApplicable(project)) {
+      shared.copyFrom(search)
+      return
+    }
+
+    val scope = shared.clone()
+    shared.copyFrom(search)
+    shared.isProjectScope = scope.isProjectScope
+    shared.directoryName = scope.directoryName
+    shared.isWithSubdirectories = scope.isWithSubdirectories
+    shared.moduleName = scope.moduleName
+    shared.isCustomScope = scope.isCustomScope
+    shared.customScope = scope.customScope
+    shared.customScopeName = scope.customScopeName
+    shared.customScopeId = scope.customScopeId
   }
 }

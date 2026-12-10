@@ -7,6 +7,7 @@ import com.intellij.find.FindUsagesCollector;
 import com.intellij.find.impl.FindAndReplaceService;
 import com.intellij.find.impl.FindInProjectUtil;
 import com.intellij.find.impl.FindManagerImpl;
+import com.intellij.find.impl.WelcomeScreenFindScope;
 import com.intellij.find.replaceInProject.ReplaceInProjectManager;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
@@ -87,7 +88,7 @@ public class FindInProjectManager {
 
     if (manager == null) return;
     FindManager findManager = FindManager.getInstance(myProject);
-    findManager.getFindInProjectModel().copyFrom(findModel);
+    WelcomeScreenFindScope.copyWithoutFixedScopeOrStandardCopy(myProject, findModel, findManager.getFindInProjectModel());
     FindModel findModelCopy = findModel.clone();
     UsageViewPresentation presentation = FindInProjectUtil.setupViewPresentation(findModelCopy);
     FindUsagesProcessPresentation processPresentation = FindInProjectUtil.setupProcessPresentation(presentation);

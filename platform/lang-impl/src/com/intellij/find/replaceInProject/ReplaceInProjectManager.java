@@ -12,6 +12,7 @@ import com.intellij.find.findInProject.FindInProjectManager;
 import com.intellij.find.impl.FindAndReplaceService;
 import com.intellij.find.impl.FindInProjectUtil;
 import com.intellij.find.impl.FindManagerImpl;
+import com.intellij.find.impl.WelcomeScreenFindScope;
 import com.intellij.history.LocalHistory;
 import com.intellij.history.LocalHistoryAction;
 import com.intellij.ide.DataManager;
@@ -181,7 +182,7 @@ public class ReplaceInProjectManager {
     UsageViewManager manager = UsageViewManager.getInstance(myProject);
 
     if (manager == null) return;
-    findManager.getFindInProjectModel().copyFrom(findModel);
+    WelcomeScreenFindScope.copyWithoutFixedScopeOrStandardCopy(myProject, findModel, findManager.getFindInProjectModel());
     final FindModel findModelCopy = findModel.clone();
 
     final UsageViewPresentation presentation = FindInProjectUtil.setupViewPresentation(findModelCopy);

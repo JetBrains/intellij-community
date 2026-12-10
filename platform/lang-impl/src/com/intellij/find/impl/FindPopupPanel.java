@@ -566,13 +566,22 @@ public final class FindPopupPanel extends JBPanel<FindPopupPanel> implements Fin
     DimensionService.getInstance().setSize(SERVICE_KEY, myDialog.getSize(), myHelper.getProject() );
     DimensionService.getInstance().setLocation(SERVICE_KEY, window.getLocationOnScreen(), myHelper.getProject() );
     FindSettings findSettings = FindSettings.getInstance();
-    if (!WelcomeScreenFindScope.isApplicable(myProject)) {
+    // The fixed scope of the welcome screen is not a choice of the user. So the shared model and the saved scope keep their scope.
+    boolean savesScope = !WelcomeScreenFindScope.isApplicable(myProject);
+    if (savesScope) {
       myScopeUI.applyTo(findSettings, mySelectedScope);
     }
     myHelper.updateFindSettings();
     FindModel model = FindManager.getInstance(myProject).getFindInProjectModel();
-    applyTo(model);
-    FindInProjectScopeService.getInstance(myProject).save(model);
+    if (savesScope) {
+      applyTo(model);
+      FindInProjectScopeService.getInstance(myProject).save(model);
+    }
+    else {
+      FindModel search = model.clone();
+      applyTo(search);
+      WelcomeScreenFindScope.copyWithoutFixedScopeOrStandardCopy(myProject, search, model);
+    }
   }
 
   @Override

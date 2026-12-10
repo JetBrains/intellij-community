@@ -26,7 +26,7 @@ class SeFilesTabFactory : SeEssentialTabFactory {
     val delegate = SeTabDelegate.create(project,
                                         session,
                                         "Files",
-                                        if (WelcomeScreenProjectProvider.isWelcomeScreenProject(project)) {
+                                        if (WelcomeScreenProjectProvider.showsWelcomeScreen(project)) {
                                           listOf(SeProviderId(SeProviderIdUtils.RECENT_FILES_ID))
                                         }
                                         else {

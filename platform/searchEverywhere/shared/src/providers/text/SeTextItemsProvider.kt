@@ -136,10 +136,11 @@ class SeTextItemsProvider(
     val searchProjectsScope = SeSearchProjectsProvider.find(project)?.scopeOf(filter, everywhereScope)
 
     var isScopeSelectedByUser = false
+    val showsWelcomeScreen = WelcomeScreenProjectProvider.showsWelcomeScreen(project)
     val scope: ScopeDescriptor? = when {
       // The welcome-screen project has no source. A project-wide text search finds nothing and costs a full scan.
       // The recent-files scope holds the editor history plus the open files, which is the only useful set there.
-      WelcomeScreenProjectProvider.isWelcomeScreenProject(project) ->
+      showsWelcomeScreen ->
         scopes.byName(PredefinedSearchScopeProviderImpl.getRecentlyViewedFilesScopeName())
       // One run of this project reaches the files of every search project of the popup. The product gives the scope of
       // the picked ones, with the places outside them for every place.
@@ -169,7 +170,8 @@ class SeTextItemsProvider(
       FindSettings.getInstance().fileMask = textFilter.selectedType
     }
 
-    if (scope != null) {
+    // Find in Files starts from the shared model, also after the welcome screen goes. So the fixed scope goes only into the copy.
+    if (scope != null && !showsWelcomeScreen) {
       if (isScopeSelectedByUser) {
         val isToggleScope = scope === scopes.byId[true] || scope === scopes.byId[false]
         project.putUserData(SELECTED_SCOPE_NAME, if (isToggleScope) null else scope.displayName)
@@ -179,7 +181,9 @@ class SeTextItemsProvider(
     }
 
     FindModel.initStringToFind(findModel, query)
-    return findModel.clone()
+    return findModel.clone().apply {
+      if (showsWelcomeScreen) scope?.let { applyScope(this, it) }
+    }
   }
 
   /**

@@ -5,8 +5,12 @@ import com.intellij.find.FindManager
 import com.intellij.find.FindSettings
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.wm.ex.WelcomeScreenProjectProvider
 import com.intellij.platform.searchEverywhere.SeFilterState
 import com.intellij.platform.searchEverywhere.SeParams
 import com.intellij.platform.searchEverywhere.SeProviderId
@@ -32,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -40,6 +45,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.awt.Font
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -212,6 +218,35 @@ class SeTextItemsProviderTest {
   }
 
   @Test
+  fun theWelcomeScreenSearchesTheRecentlyViewedFiles() = timeoutRunBlocking {
+    val haystack = fileFixture.get()
+    uuidFileFixture.get()
+    IndexingTestUtil.suspendUntilIndexesAreReady(project)
+    ExtensionTestUtil.maskExtensions(WELCOME_SCREEN_PROJECT_PROVIDER_EP, listOf(WelcomeScreenStateProvider()), disposable)
+    // A closed file stays in the editor history, so it stays in the scope of the welcome screen.
+    val editors = FileEditorManager.getInstance(project)
+    withContext(Dispatchers.EDT) {
+      editors.openFile(haystack, false)
+      editors.closeFile(haystack)
+    }
+    val sharedModel = FindManager.getInstance(project).findInProjectModel
+    sharedModel.isCustomScope = false
+    sharedModel.isProjectScope = true
+
+    withProvider { provider ->
+      val textFilter =
+        SeTextFilter(null, selectedType = null, isCaseSensitive = false, isWholeWordsOnly = false, isRegex = false).toState()
+      val everywhereFilter = SeEverywhereFilterImpl(isAllTab = true, isEverywhere = true, disabledProviderIds = emptyList()).toState()
+
+      assertEquals(2, provider.search("needle", textFilter).size, "the Text tab finds the lines of the recently viewed file")
+      assertEquals(emptyList<String>(), provider.search("eedafea0f30d", textFilter), "the Text tab skips a file that was never open")
+      assertEquals(emptyList<String>(), provider.search("eedafea0f30d", everywhereFilter), "the All tab skips it for every place too")
+    }
+    assertFalse(sharedModel.isCustomScope, "Find in Files must not start from the fixed scope after the welcome screen goes")
+    assertTrue(sharedModel.isProjectScope)
+  }
+
+  @Test
   fun aFoundLineShowsTheQueryInBold() = timeoutRunBlocking {
     uuidFileFixture.get()
     IndexingTestUtil.suspendUntilIndexesAreReady(project)
@@ -264,4 +299,18 @@ class SeTextItemsProviderTest {
     }
     return items
   }
+
+  /** A product whose every project takes the place of the welcome project, see [WelcomeScreenProjectProvider.showsWelcomeScreen]. */
+  private class WelcomeScreenStateProvider : WelcomeScreenProjectProvider() {
+    override fun doIsForceDisabledFileColors(): Boolean = false
+
+    override fun doGetCreateNewFileProjectPrefix(): String = ""
+
+    override fun canOpenFilesFromSystemFileManager(filePath: Path): Boolean = false
+
+    override fun doShowsWelcomeScreen(project: Project): Boolean = true
+  }
 }
+
+private val WELCOME_SCREEN_PROJECT_PROVIDER_EP: ExtensionPointName<WelcomeScreenProjectProvider> =
+  ExtensionPointName("com.intellij.welcomeScreenProjectProvider")
