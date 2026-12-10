@@ -173,6 +173,7 @@ internal fun MutableTWorkspace.generateK2FixTests() {
             model("$idea/quickfix/removeNoConstructor", pattern = pattern)
             model("$idea/quickfix/removeRedundantAssignment", pattern = pattern)
             model("$idea/quickfix/removeRedundantInitializer", pattern = pattern)
+            model("$idea/quickfix/removeRedundantJvmInline", pattern = pattern)
             model("$idea/quickfix/removeRedundantLabel", pattern = pattern)
             model("$idea/quickfix/removeRedundantSpreadOperator", pattern = pattern)
             model("$idea/quickfix/removeSingleLambdaParameter", pattern = pattern)

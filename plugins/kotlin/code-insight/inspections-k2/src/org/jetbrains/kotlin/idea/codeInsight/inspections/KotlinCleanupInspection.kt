@@ -167,6 +167,7 @@ private fun KaDiagnosticWithPsi<*>.isCleanup(): Boolean = when (this) {
     is KaFirDiagnostic.NonConstValUsedInConstantExpression -> true
     is KaFirDiagnostic.OperatorModifierRequired -> true
     is KaFirDiagnostic.PositionedValueArgumentForJavaAnnotation -> true
+    is KaFirDiagnostic.RedundantJvmInline -> true
     is KaFirDiagnostic.UnnecessaryNotNullAssertion -> true
     is KaFirDiagnostic.UnnecessarySafeCall -> true
     is KaFirDiagnostic.UselessCast -> true

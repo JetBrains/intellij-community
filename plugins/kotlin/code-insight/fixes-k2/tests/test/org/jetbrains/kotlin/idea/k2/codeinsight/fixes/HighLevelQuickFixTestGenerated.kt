@@ -16171,6 +16171,77 @@ abstract class HighLevelQuickFixTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/quickfix/removeRedundantJvmInline")
+    class RemoveRedundantJvmInline : AbstractHighLevelQuickFixTest() {
+        @Test
+        @TestMetadata("fixAll.kt")
+        fun testFixAll() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/fixAll.kt")
+        }
+
+        @Test
+        @TestMetadata("jvmInlineValueClass.kt")
+        fun testJvmInlineValueClass() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/jvmInlineValueClass.kt")
+        }
+
+        @Test
+        @TestMetadata("keptAnnotations.kt")
+        fun testKeptAnnotations() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/keptAnnotations.kt")
+        }
+
+        @Test
+        @TestMetadata("keptJvmExposeBoxed.kt")
+        fun testKeptJvmExposeBoxed() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/keptJvmExposeBoxed.kt")
+        }
+
+        @Test
+        @TestMetadata("notAvailableBefore25.kt")
+        fun testNotAvailableBefore25() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/notAvailableBefore25.kt")
+        }
+
+        @Test
+        @TestMetadata("qualified.kt")
+        fun testQualified() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/qualified.kt")
+        }
+
+        @Test
+        @TestMetadata("simple.kt")
+        fun testSimple() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/simple.kt")
+        }
+
+        @Test
+        @TestMetadata("unusedImport.kt")
+        fun testUnusedImport() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/unusedImport.kt")
+        }
+
+        @Test
+        @TestMetadata("unusedImportAlias.kt")
+        fun testUnusedImportAlias() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/unusedImportAlias.kt")
+        }
+
+        @Test
+        @TestMetadata("usedImport.kt")
+        fun testUsedImport() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/usedImport.kt")
+        }
+
+        @Test
+        @TestMetadata("valueInline.kt")
+        fun testValueInline() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/valueInline.kt")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/removeRedundantLabel")
     class RemoveRedundantLabel : AbstractHighLevelQuickFixTest() {
         @Test
