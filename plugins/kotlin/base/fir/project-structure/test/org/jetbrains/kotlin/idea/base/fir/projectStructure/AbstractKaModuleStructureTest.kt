@@ -2,36 +2,50 @@
 package org.jetbrains.kotlin.idea.base.fir.projectStructure
 
 import com.google.gson.JsonObject
+import com.intellij.openapi.application.runReadActionBlocking
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.idea.base.projectStructure.openapiModule
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
-import org.jetbrains.kotlin.idea.test.projectStructureTest.AbstractProjectStructureTest
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectLibrary
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectModule
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectStructure
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectStructureParser
-import java.io.File
+import org.jetbrains.kotlin.idea.test.projectStructureTest.projectStructureTestFixture
 import java.nio.file.Paths
 import kotlin.io.path.div
 
-abstract class AbstractKaModuleStructureTest : AbstractProjectStructureTest<ProjectStructureTestStructure>(
-    ProjectStructureTestStructure.Parser
-) {
-    override fun getTestDataDirectory(): File =
-        (KotlinRoot.DIR.toPath() / "base" / "fir" / "project-structure" / "testData" / "kaModuleStructure").toFile()
+abstract class AbstractKaModuleStructureTest {
+    private val fixture by projectStructureTestFixture(
+        projectFixture,
+        (KotlinRoot.DIR.toPath() / "base" / "fir" / "project-structure" / "testData" / "kaModuleStructure").toFile(),
+        ProjectStructureTestStructure.Parser,
+    )
 
-    override fun doTestWithProjectStructure(testDirectory: String) {
-        val allModules = project.getAllKaModules().filterNot { module ->
-            // Ignore the default module of `HeavyPlatformTestCase`.
-            module is KaSourceModule && module.openapiModule == myModule
+    /**
+     * Runs the test of the test data directory [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ fixture.doTest(it, ::doTestWithProjectStructure) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTestWithProjectStructure(testDirectory: String) {
+        val (txt, mermaid) = runReadActionBlocking {
+            val allModules = fixture.project.getAllKaModules().filterNot { module ->
+                // Ignore the main module of the multi-module fixture.
+                module is KaSourceModule && module.openapiModule == fixture.module
+            }
+            KaModuleStructureTxtRenderer.render(allModules) to KaModuleStructureMermaidRenderer.render(allModules)
         }
 
-        val txt = KaModuleStructureTxtRenderer.render(allModules)
         KotlinTestUtils.assertEqualsToFile(Paths.get(testDirectory, "kaModules.txt"), txt)
-
-        val mermaid = KaModuleStructureMermaidRenderer.render(allModules)
         KotlinTestUtils.assertEqualsToFile(Paths.get(testDirectory, "kaModules.mmd"), mermaid)
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }
 

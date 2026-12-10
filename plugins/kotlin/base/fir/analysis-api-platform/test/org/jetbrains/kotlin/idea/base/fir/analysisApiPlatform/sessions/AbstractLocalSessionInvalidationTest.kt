@@ -2,29 +2,50 @@
 
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.sessions
 
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runReadActionBlocking
 import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.analysis.low.level.api.fir.sessions.LLFirModuleSession
 import org.jetbrains.kotlin.analysis.low.level.api.fir.sessions.LLFirSession
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.jetbrains.kotlin.idea.test.projectStructureTest.projectStructureTestFixture
 import org.jetbrains.kotlin.idea.util.publishModuleOutOfBlockModificationEvent
+import org.junit.jupiter.api.Assertions.assertEquals
 
 /**
  * Checks that the correct sessions are invalidated after publishing modification events for select modules, determined by the test project
  * structure.
  */
 @OptIn(KaImplementationDetail::class)
-abstract class AbstractLocalSessionInvalidationTest : AbstractSessionInvalidationTest() {
-    override fun publishModificationEvents() {
-        val modulesToMakeOOBM = testProjectStructure.modulesToMakeOOBM.map(modulesByName::getValue)
-        runWriteAction {
-            modulesToMakeOOBM.forEach { module ->
-                module.publishModuleOutOfBlockModificationEvent()
+abstract class AbstractLocalSessionInvalidationTest {
+    private val fixture by projectStructureTestFixture(
+        projectFixture,
+        sessionInvalidationTestDataDirectory,
+        SessionInvalidationTestProjectStructureParser,
+    )
+
+    /**
+     * Runs the test of the test data directory [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ path ->
+            fixture.doTest(path) {
+                val modulesToMakeOOBM = fixture.testProjectStructure.modulesToMakeOOBM.map(fixture.modulesByName::getValue)
+                fixture.checkSessionInvalidation(
+                    publishModificationEvents = {
+                        modulesToMakeOOBM.forEach { module ->
+                            module.publishModuleOutOfBlockModificationEvent()
+                        }
+                    },
+                    checkSessions = ::checkSessions,
+                )
             }
-        }
+        }, javaClass, testDataFilePath)
     }
 
-    override fun checkSessions(
+    private fun checkSessions(
         sessionsBeforeModification: List<LLFirSession>,
         sessionsAfterModification: List<LLFirSession>,
     ) {
@@ -42,15 +63,20 @@ abstract class AbstractLocalSessionInvalidationTest : AbstractSessionInvalidatio
             removeAll(sessionsBeforeModification.intersect(sessionsAfterModification.toSet()))
         }
 
-        val changedSessionsModuleNames = changedSessions
-            .map { session ->
+        val changedSessionsModuleNames = runReadActionBlocking {
+            changedSessions.map { session ->
                 val moduleSession = session as LLFirModuleSession
                 val module = moduleSession.ktModule as KaSourceModule
                 module.name
             }
+        }
             .distinct()
             .sorted()
 
-        assertEquals(testProjectStructure.expectedInvalidatedModules, changedSessionsModuleNames)
+        assertEquals(fixture.testProjectStructure.expectedInvalidatedModules, changedSessionsModuleNames)
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }

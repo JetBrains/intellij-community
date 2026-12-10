@@ -1,14 +1,26 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.names
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
 import org.jetbrains.kotlin.idea.base.analysisApiPlatform.KotlinModulePackageNamesProvider
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForProduction
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
+import org.jetbrains.kotlin.idea.test.addModuleLibrary
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.name
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Most of the crucial functionality of [IdeKotlinModulePackageNamesProvider][org.jetbrains.kotlin.idea.base.analysisApiPlatform.IdeKotlinModulePackageNamesProvider]
@@ -20,8 +32,17 @@ import kotlin.io.path.name
  *
  * @see org.jetbrains.kotlin.idea.base.indices.names.KotlinBinaryRootToPackageIndexTest
  */
-class IdeKotlinModulePackageNamesProviderTest : AbstractMultiModuleTest() {
-    override fun getTestDataDirectory(): File =
+@TestApplication
+class IdeKotlinModulePackageNamesProviderTest {
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
+
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, "")
+
+    private val project get() = fixture.project
+
+    private fun getTestDataDirectory(): File =
         KotlinRoot.DIR.resolve("base/fir/analysis-api-platform/testData/kotlinModulePackageNames")
 
     private val fooBarClassFilesPath = Path.of("classFiles", "fooBar")
@@ -64,42 +85,48 @@ class IdeKotlinModulePackageNamesProviderTest : AbstractMultiModuleTest() {
       onlyJavaClassFilesPath,
     )
 
-    fun testFooBarClassFiles() {
+    @Test
+    fun testFooBarClassFiles(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         checkPackageNamesInDirectory(
             listOf(fooBarClassFilesPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testFooBarFlatClassFiles() {
+    @Test
+    fun testFooBarFlatClassFiles(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         checkPackageNamesInDirectory(
             listOf(fooBarMismatchedClassFilesPath),
             fooBarExpectedPackages,
         )
     }
 
-    fun testMonthsClassFiles() {
+    @Test
+    fun testMonthsClassFiles(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         checkPackageNamesInDirectory(
             listOf(monthsClassFilesPath),
             monthsExpectedPackages,
         )
     }
 
-    fun testMonths2ClassFiles() {
+    @Test
+    fun testMonths2ClassFiles(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         checkPackageNamesInDirectory(
             listOf(months2ClassFilesPath),
             months2ExpectedPackages,
         )
     }
 
-    fun testOnlyJavaClassFiles() {
+    @Test
+    fun testOnlyJavaClassFiles(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         checkPackageNamesInDirectory(
             listOf(onlyJavaClassFilesPath),
             onlyJavaExpectedPackages,
         )
     }
 
-    fun testAllClassFiles() {
+    @Test
+    fun testAllClassFiles(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         checkPackageNamesInDirectory(
             allClassFilesPaths,
             buildSet {
@@ -111,41 +138,47 @@ class IdeKotlinModulePackageNamesProviderTest : AbstractMultiModuleTest() {
         )
     }
 
-    private fun checkPackageNamesInDirectory(
+    private suspend fun checkPackageNamesInDirectory(
       targetDirectories: List<Path>,
       expectedValues: Set<String>,
     ) {
         val libraryModules = setupLibraryModules(targetDirectories)
 
         val packageNamesProvider = KotlinModulePackageNamesProvider.getInstance(project)
-        val values = buildSet {
-            libraryModules.forEach { libraryModule ->
-                val packageSet = packageNamesProvider.computePackageNames(libraryModule)
-                assertNotNull("The package set must be computable.", packageSet)
-                addAll(packageSet!!)
+        val values = readAction {
+            buildSet {
+                libraryModules.forEach { libraryModule ->
+                    val packageSet = packageNamesProvider.computePackageNames(libraryModule)
+                    assertNotNull(packageSet, "The package set must be computable.")
+                    addAll(packageSet!!)
+                }
             }
         }
 
         assertEquals(expectedValues, values)
     }
 
-    private fun setupLibraryModules(targetDirectories: List<Path>): List<KaLibraryModule> {
-        val openapiModule = createMainModule()
+    private suspend fun setupLibraryModules(targetDirectories: List<Path>): List<KaLibraryModule> {
+        val openapiModule = fixture.module
 
         val targetBinaryRoots = targetDirectories.map { resolveBinaryRoot(it) }
-        targetBinaryRoots.forEach { openapiModule.addLibrary(it, name = it.nameWithoutExtension) }
+        withContext(Dispatchers.EDT) {
+            targetBinaryRoots.forEach { openapiModule.addModuleLibrary(it, name = it.nameWithoutExtension) }
+        }
 
         val targetLibraryNames = targetBinaryRoots.mapTo(mutableSetOf()) { it.nameWithoutExtension }
 
-        val sourceModule = openapiModule.toKaSourceModuleForProduction()
-            ?: error("Cannot find source module for openapi module.")
+        val libraryModules = readAction {
+            val sourceModule = openapiModule.toKaSourceModuleForProduction()
+                ?: error("Cannot find source module for openapi module.")
 
-        val libraryModules = sourceModule
-            .directRegularDependencies
-            .filterIsInstance<KaLibraryModule>()
-            .filter { it.libraryName in targetLibraryNames }
+            sourceModule
+                .directRegularDependencies
+                .filterIsInstance<KaLibraryModule>()
+                .filter { it.libraryName in targetLibraryNames }
+        }
 
-        assertEquals("There is a mismatch between binary roots and library modules.", targetBinaryRoots.size, libraryModules.size)
+        assertEquals(targetBinaryRoots.size, libraryModules.size, "There is a mismatch between binary roots and library modules.")
         return libraryModules
     }
 

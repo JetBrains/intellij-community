@@ -1,10 +1,16 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.modificationEvents
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runUndoTransparentWriteAction
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.vfs.writeText
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.expressions.returnType
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
@@ -17,19 +23,43 @@ import org.jetbrains.kotlin.analysis.api.types.builtinTypes
 import org.jetbrains.kotlin.idea.base.projectStructure.KaSourceModuleKind
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModules
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModule
+import org.jetbrains.kotlin.idea.test.KotlinMultiModuleTestFixture.FileWithText
 import org.jetbrains.kotlin.idea.test.addDependency
 import org.jetbrains.kotlin.idea.test.addEmptyClassesRoot
+import org.jetbrains.kotlin.idea.test.addModuleDependency
+import org.jetbrains.kotlin.idea.test.findSourceKtFile
+import org.jetbrains.kotlin.idea.test.findSourceVirtualFile
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.io.path.div
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * [FirIdeModuleStateModificationService][org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.FirIdeModuleStateModificationService] has
  * limits for the number of modification events it publishes (per write action). This test verifies these limitations.
  */
-class KotlinEventLimitGlobalModuleStateModificationTest : AbstractKotlinModificationEventTest() {
-    fun `test event limits when changing multiple files with no document`() {
-        val moduleA = createModuleInTmpDir("a") {
+@TestApplication
+class KotlinEventLimitGlobalModuleStateModificationTest {
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
+
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, "")
+
+    private val tester: KotlinModificationEventTester
+        get() = KotlinModificationEventTester(fixture)
+
+    private val project get() = fixture.project
+
+    @Test
+    fun `test event limits when changing multiple files with no document`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val moduleA = fixture.createModuleInTmpDir("a") {
             listOf(
                 FileWithText("a.kt", "fun foo() = 1"),
                 FileWithText("b.kt", "fun bar() = 2"),
@@ -49,140 +79,159 @@ class KotlinEventLimitGlobalModuleStateModificationTest : AbstractKotlinModifica
         )
 
         // We have to run in a single write action because otherwise event limits will be reset.
-        runUndoTransparentWriteAction {
-            fileA.writeText("fun foo() = 10")
-            globalTracker.assertModifiedOnce()
+        withContext(Dispatchers.EDT) {
+            runUndoTransparentWriteAction {
+                fileA.writeText("fun foo() = 10")
+                globalTracker.assertModifiedOnce()
 
-            fileB.writeText("fun bar() = 20")
-            globalTracker.assertModifiedOnce()
+                fileB.writeText("fun bar() = 20")
+                globalTracker.assertModifiedOnce()
 
-            fileC.writeText("fun baz() = 30")
-            globalTracker.assertModifiedOnce()
+                fileC.writeText("fun baz() = 30")
+                globalTracker.assertModifiedOnce()
+            }
         }
 
         // Ensure that event limits are reset in a new write action.
-        runUndoTransparentWriteAction {
-            fileD.writeText("fun qux() = 40")
-            globalTracker.assertModifiedExactly(times = 2)
+        withContext(Dispatchers.EDT) {
+            runUndoTransparentWriteAction {
+                fileD.writeText("fun qux() = 40")
+                globalTracker.assertModifiedExactly(times = 2)
+            }
         }
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
-    fun `test write-action analysis resets event limits when changing multiple files with no document`() {
-        val moduleA = createModuleInTmpDir("a") {
-            listOf(
-                FileWithText("a.kt", "fun foo() = 1"),
-                FileWithText("b.kt", "fun bar() = 2"),
-                FileWithText("c.kt", "fun baz() = 3"),
-                FileWithText("d.kt", "fun qux() = 4"),
+    @Test
+    fun `test write-action analysis resets event limits when changing multiple files with no document`(): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val moduleA = fixture.createModuleInTmpDir("a") {
+                listOf(
+                    FileWithText("a.kt", "fun foo() = 1"),
+                    FileWithText("b.kt", "fun bar() = 2"),
+                    FileWithText("c.kt", "fun baz() = 3"),
+                    FileWithText("d.kt", "fun qux() = 4"),
+                )
+            }
+
+            val fileA = moduleA.findSourceVirtualFile("a.kt")
+            val fileB = moduleA.findSourceVirtualFile("b.kt")
+            val fileC = moduleA.findSourceVirtualFile("c.kt")
+            val fileD = moduleA.findSourceVirtualFile("d.kt")
+
+            val globalTracker = createGlobalModuleStateTracker(
+                // `FirIdeModuleStateModificationService` might publish a global event due to the changed file content.
+                additionalAllowedEventKinds = setOf(KotlinModificationEventKind.GLOBAL_SOURCE_OUT_OF_BLOCK_MODIFICATION),
             )
-        }
 
-        val fileA = moduleA.findSourceVirtualFile("a.kt")
-        val fileB = moduleA.findSourceVirtualFile("b.kt")
-        val fileC = moduleA.findSourceVirtualFile("c.kt")
-        val fileD = moduleA.findSourceVirtualFile("d.kt")
+            withContext(Dispatchers.EDT) {
+                runUndoTransparentWriteAction {
+                    fileA.writeText("fun foo() = 10")
+                    globalTracker.assertModifiedOnce()
 
-        val globalTracker = createGlobalModuleStateTracker(
-            // `FirIdeModuleStateModificationService` might publish a global event due to the changed file content.
-            additionalAllowedEventKinds = setOf(KotlinModificationEventKind.GLOBAL_SOURCE_OUT_OF_BLOCK_MODIFICATION),
-        )
+                    fileB.writeText("fun bar() = 20")
+                    globalTracker.assertModifiedOnce()
 
-        runUndoTransparentWriteAction {
-            fileA.writeText("fun foo() = 10")
-            globalTracker.assertModifiedOnce()
+                    fileC.writeText("fun baz() = 30")
+                    globalTracker.assertModifiedOnce()
 
-            fileB.writeText("fun bar() = 20")
-            globalTracker.assertModifiedOnce()
-
-            fileC.writeText("fun baz() = 30")
-            globalTracker.assertModifiedOnce()
-
-            // `analyze` should reset the event publishing limits as it might populate caches.
-            allowAnalysisOnEdt {
-                allowAnalysisFromWriteAction {
-                    val ktFileA = moduleA.findSourceKtFile("a.kt")
-                    analyze(ktFileA) {
-                        Assert.assertEquals(builtinTypes.int, ktFileA.firstTopLevelFunction.returnType)
+                    // `analyze` should reset the event publishing limits as it might populate caches.
+                    allowAnalysisOnEdt {
+                        allowAnalysisFromWriteAction {
+                            val ktFileA = moduleA.findSourceKtFile("a.kt")
+                            analyze(ktFileA) {
+                                assertEquals(builtinTypes.int, ktFileA.firstTopLevelFunction.returnType)
+                            }
+                        }
                     }
+
+                    // After the reset, a new event should be published.
+                    fileD.writeText("fun qux() = 40")
+                    globalTracker.assertModifiedExactly(times = 2)
                 }
             }
-
-            // After the reset, a new event should be published.
-            fileD.writeText("fun qux() = 40")
-            globalTracker.assertModifiedExactly(times = 2)
         }
-    }
 
-    fun `test event limits when adding several source module dependencies`() {
-        val moduleA = createModuleInTmpDir("a")
-        val moduleB = createModuleInTmpDir("b")
-        val moduleC = createModuleInTmpDir("c")
-        val moduleD = createModuleInTmpDir("d")
-        val moduleE = createModuleInTmpDir("e")
+    @Test
+    fun `test event limits when adding several source module dependencies`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val moduleA = fixture.createModuleInTmpDir("a")
+        val moduleB = fixture.createModuleInTmpDir("b")
+        val moduleC = fixture.createModuleInTmpDir("c")
+        val moduleD = fixture.createModuleInTmpDir("d")
+        val moduleE = fixture.createModuleInTmpDir("e")
 
         val globalTracker = createGlobalSourceModuleStateTracker()
 
         // There are currently no event limits for module changes through the workspace model, so we expect multiple modification events.
-        runUndoTransparentWriteAction {
-            moduleA.addDependency(moduleB)
-            globalTracker.assertModifiedOnce()
+        withContext(Dispatchers.EDT) {
+            runUndoTransparentWriteAction {
+                moduleA.addModuleDependency(moduleB)
+                globalTracker.assertModifiedOnce()
 
-            moduleA.addDependency(moduleC)
-            globalTracker.assertModifiedExactly(times = 2)
+                moduleA.addModuleDependency(moduleC)
+                globalTracker.assertModifiedExactly(times = 2)
 
-            moduleA.addDependency(moduleD)
-            globalTracker.assertModifiedExactly(times = 3)
+                moduleA.addModuleDependency(moduleD)
+                globalTracker.assertModifiedExactly(times = 3)
+            }
         }
 
         // Ensure that event limits are reset in a new write action.
-        runUndoTransparentWriteAction {
-            moduleA.addDependency(moduleE)
-            globalTracker.assertModifiedExactly(times = 4)
+        withContext(Dispatchers.EDT) {
+            runUndoTransparentWriteAction {
+                moduleA.addModuleDependency(moduleE)
+                globalTracker.assertModifiedExactly(times = 4)
+            }
         }
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
-    fun `test write-action analysis resets event limits when adding several source module dependencies`() {
-        val moduleA = createModuleInTmpDir("a") {
-            listOf(FileWithText("a.kt", "fun foo() = 10"))
-        }
-        val moduleB = createModuleInTmpDir("b")
-        val moduleC = createModuleInTmpDir("c")
-        val moduleD = createModuleInTmpDir("d")
+    @Test
+    fun `test write-action analysis resets event limits when adding several source module dependencies`(): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val moduleA = fixture.createModuleInTmpDir("a") {
+                listOf(FileWithText("a.kt", "fun foo() = 10"))
+            }
+            val moduleB = fixture.createModuleInTmpDir("b")
+            val moduleC = fixture.createModuleInTmpDir("c")
+            val moduleD = fixture.createModuleInTmpDir("d")
 
-        val fileA = moduleA.findSourceKtFile("a.kt")
-        val globalTracker = createGlobalSourceModuleStateTracker()
+            val fileA = moduleA.findSourceKtFile("a.kt")
+            val globalTracker = createGlobalSourceModuleStateTracker()
 
-        // There are currently no event limits for module changes through the workspace model, so we expect multiple modification events.
-        runUndoTransparentWriteAction {
-            moduleA.addDependency(moduleB)
-            globalTracker.assertModifiedOnce()
+            // There are currently no event limits for module changes through the workspace model, so we expect multiple modification
+            // events.
+            withContext(Dispatchers.EDT) {
+                runUndoTransparentWriteAction {
+                    moduleA.addModuleDependency(moduleB)
+                    globalTracker.assertModifiedOnce()
 
-            moduleA.addDependency(moduleC)
-            globalTracker.assertModifiedExactly(times = 2)
+                    moduleA.addModuleDependency(moduleC)
+                    globalTracker.assertModifiedExactly(times = 2)
 
-            // `analyze` should reset the event publishing limits as it might populate caches.
-            allowAnalysisOnEdt {
-                allowAnalysisFromWriteAction {
-                    analyze(fileA) {
-                        Assert.assertEquals(builtinTypes.int, fileA.firstTopLevelFunction.returnType)
+                    // `analyze` should reset the event publishing limits as it might populate caches.
+                    allowAnalysisOnEdt {
+                        allowAnalysisFromWriteAction {
+                            analyze(fileA) {
+                                assertEquals(builtinTypes.int, fileA.firstTopLevelFunction.returnType)
+                            }
+                        }
                     }
+
+                    moduleA.addModuleDependency(moduleD)
+                    globalTracker.assertModifiedExactly(times = 3)
                 }
             }
-
-            moduleA.addDependency(moduleD)
-            globalTracker.assertModifiedExactly(times = 3)
         }
-    }
 
-    fun `test event limits when replacing the roots of several libraries`() {
-        val libraryA = createProjectLibrary("a")
-        val libraryB = createProjectLibrary("b")
-        val libraryC = createProjectLibrary("c")
-        val libraryD = createProjectLibrary("d")
-        val moduleE = createModuleInTmpDir("e")
-        createModuleInTmpDir("f")
+    @Test
+    fun `test event limits when replacing the roots of several libraries`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val libraryA = tester.createProjectLibrary("a")
+        val libraryB = tester.createProjectLibrary("b")
+        val libraryC = tester.createProjectLibrary("c")
+        val libraryD = tester.createProjectLibrary("d")
+        val moduleE = fixture.createModuleInTmpDir("e")
+        fixture.createModuleInTmpDir("f")
 
         moduleE.addDependency(libraryA)
         moduleE.addDependency(libraryB)
@@ -191,62 +240,71 @@ class KotlinEventLimitGlobalModuleStateModificationTest : AbstractKotlinModifica
         val globalTracker = createGlobalModuleStateTracker()
 
         // There are currently no event limits for module changes through the workspace model, so we expect multiple modification events.
-        runUndoTransparentWriteAction {
-            libraryA.swapRoot()
-            globalTracker.assertModifiedOnce()
+        withContext(Dispatchers.EDT) {
+            runUndoTransparentWriteAction {
+                libraryA.swapRoot()
+                globalTracker.assertModifiedOnce()
 
-            libraryB.swapRoot()
-            globalTracker.assertModifiedExactly(times = 2)
+                libraryB.swapRoot()
+                globalTracker.assertModifiedExactly(times = 2)
 
-            libraryC.swapRoot()
-            globalTracker.assertModifiedExactly(times = 3)
+                libraryC.swapRoot()
+                globalTracker.assertModifiedExactly(times = 3)
+            }
         }
 
         // Ensure that event limits are reset in a new write action.
-        runUndoTransparentWriteAction {
-            libraryD.swapRoot()
-            globalTracker.assertModifiedExactly(times = 4)
+        withContext(Dispatchers.EDT) {
+            runUndoTransparentWriteAction {
+                libraryD.swapRoot()
+                globalTracker.assertModifiedExactly(times = 4)
+            }
         }
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
-    fun `test write-action analysis resets event limits when replacing the roots of several libraries`() {
-        val libraryA = createProjectLibrary("a")
-        val libraryB = createProjectLibrary("b")
-        val libraryC = createProjectLibrary("c")
-        val moduleD = createModuleInTmpDir("d") {
-            listOf(FileWithText("d.kt", "fun foo() = 10"))
-        }
-        createModuleInTmpDir("e")
+    @Test
+    fun `test write-action analysis resets event limits when replacing the roots of several libraries`(): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val libraryA = tester.createProjectLibrary("a")
+            val libraryB = tester.createProjectLibrary("b")
+            val libraryC = tester.createProjectLibrary("c")
+            val moduleD = fixture.createModuleInTmpDir("d") {
+                listOf(FileWithText("d.kt", "fun foo() = 10"))
+            }
+            fixture.createModuleInTmpDir("e")
 
-        moduleD.addDependency(libraryA)
-        moduleD.addDependency(libraryB)
-        moduleD.addDependency(libraryC)
+            moduleD.addDependency(libraryA)
+            moduleD.addDependency(libraryB)
+            moduleD.addDependency(libraryC)
 
-        val fileD = moduleD.findSourceKtFile("d.kt")
-        val globalTracker = createGlobalModuleStateTracker()
+            val fileD = moduleD.findSourceKtFile("d.kt")
+            val globalTracker = createGlobalModuleStateTracker()
 
-        // There are currently no event limits for module changes through the workspace model, so we expect multiple modification events.
-        runUndoTransparentWriteAction {
-            libraryA.swapRoot()
-            globalTracker.assertModifiedOnce()
+            // There are currently no event limits for module changes through the workspace model, so we expect multiple modification
+            // events.
+            withContext(Dispatchers.EDT) {
+                runUndoTransparentWriteAction {
+                    libraryA.swapRoot()
+                    globalTracker.assertModifiedOnce()
 
-            libraryB.swapRoot()
-            globalTracker.assertModifiedExactly(times = 2)
+                    libraryB.swapRoot()
+                    globalTracker.assertModifiedExactly(times = 2)
 
-            // `analyze` should reset the event publishing limits as it might populate caches.
-            allowAnalysisOnEdt {
-                allowAnalysisFromWriteAction {
-                    analyze(fileD) {
-                        Assert.assertEquals(builtinTypes.int, fileD.firstTopLevelFunction.returnType)
+                    // `analyze` should reset the event publishing limits as it might populate caches.
+                    allowAnalysisOnEdt {
+                        allowAnalysisFromWriteAction {
+                            analyze(fileD) {
+                                assertEquals(builtinTypes.int, fileD.firstTopLevelFunction.returnType)
+                            }
+                        }
                     }
+
+                    libraryC.swapRoot()
+                    globalTracker.assertModifiedExactly(times = 3)
                 }
             }
-
-            libraryC.swapRoot()
-            globalTracker.assertModifiedExactly(times = 3)
         }
-    }
 
     /**
      * One of the most critical consumers of module state modification events is the
@@ -271,70 +329,78 @@ class KotlinEventLimitGlobalModuleStateModificationTest : AbstractKotlinModifica
      * workspace model events currently cannot cause problems, and the test is trivial. However, this test is important as a smoke test for
      * future changing to the module state modification service.
      */
-    fun `test event limits do not cause the project structure provider to return stale source 'KaModule's`() {
-        val moduleA = createModule("a")
-        val moduleB = createModule("b")
-        val dependencyModule = createModule("dependency")
+    @Test
+    fun `test event limits do not cause the project structure provider to return stale source 'KaModule's`(): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val moduleA = createModule("a")
+            val moduleB = createModule("b")
+            val dependencyModule = createModule("dependency")
 
-        runUndoTransparentWriteAction {
-            // Trigger event limit.
-            moduleB.addDependency(dependencyModule)
+            withContext(Dispatchers.EDT) {
+                runUndoTransparentWriteAction {
+                    // Trigger event limit.
+                    moduleB.addModuleDependency(dependencyModule)
 
-            val kaModuleBeforeModification =
-                moduleA.toKaSourceModule(KaSourceModuleKind.PRODUCTION)
-                    ?: error("Cannot find `KaSourceModule` for module A")
-            val dependenciesBefore = kaModuleBeforeModification.directRegularDependencies
+                    val kaModuleBeforeModification =
+                        moduleA.toKaSourceModule(KaSourceModuleKind.PRODUCTION)
+                            ?: error("Cannot find `KaSourceModule` for module A")
+                    val dependenciesBefore = kaModuleBeforeModification.directRegularDependencies
 
-            moduleA.addDependency(dependencyModule)
+                    moduleA.addModuleDependency(dependencyModule)
 
-            val kaModuleAfterModification =
-                moduleA.toKaSourceModule(KaSourceModuleKind.PRODUCTION)
-                    ?: error("Cannot find `KaSourceModule` for module A after modification")
-            val dependenciesAfter = kaModuleAfterModification.directRegularDependencies
+                    val kaModuleAfterModification =
+                        moduleA.toKaSourceModule(KaSourceModuleKind.PRODUCTION)
+                            ?: error("Cannot find `KaSourceModule` for module A after modification")
+                    val dependenciesAfter = kaModuleAfterModification.directRegularDependencies
 
-            Assert.assertNotEquals(
-                "The dependencies of module A should be different after adding a dependency. The `KaModule` cache is likely stale",
-                dependenciesBefore,
-                dependenciesAfter,
-            )
+                    assertNotEquals(
+                        dependenciesBefore,
+                        dependenciesAfter,
+                        "The dependencies of module A should be different after adding a dependency. The `KaModule` cache is likely stale",
+                    )
+                }
+            }
         }
-    }
 
     /**
      * See the following test above for details: `test event limits do not cause the project structure provider to return stale source
      * 'KaModule's`.
      */
     @OptIn(KaExperimentalApi::class)
-    fun `test event limits do not cause the project structure provider to return stale library 'KaModule's`() {
-        val libraryA = createProjectLibrary("a")
-        val libraryB = createProjectLibrary("b")
+    @Test
+    fun `test event limits do not cause the project structure provider to return stale library 'KaModule's`(): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val libraryA = tester.createProjectLibrary("a")
+            val libraryB = tester.createProjectLibrary("b")
 
-        runUndoTransparentWriteAction {
-            // Trigger event limit.
-            libraryB.swapRoot()
+            withContext(Dispatchers.EDT) {
+                runUndoTransparentWriteAction {
+                    // Trigger event limit.
+                    libraryB.swapRoot()
 
-            val kaModuleBeforeModification = libraryA.toKaLibraryModules(project).single()
-            val rootsBefore = kaModuleBeforeModification.binaryVirtualFiles
-            assertNotEmpty(rootsBefore)
+                    val kaModuleBeforeModification = libraryA.toKaLibraryModules(project).single()
+                    val rootsBefore = kaModuleBeforeModification.binaryVirtualFiles
+                    assertTrue(rootsBefore.isNotEmpty())
 
-            libraryA.swapRoot()
+                    libraryA.swapRoot()
 
-            val kaModuleAfterModification = libraryA.toKaLibraryModules(project).single()
-            val rootsAfter = kaModuleAfterModification.binaryVirtualFiles
-            assertNotEmpty(rootsAfter)
+                    val kaModuleAfterModification = libraryA.toKaLibraryModules(project).single()
+                    val rootsAfter = kaModuleAfterModification.binaryVirtualFiles
+                    assertTrue(rootsAfter.isNotEmpty())
 
-            Assert.assertNotEquals(
-                "The roots of library A should be different after swapping roots. The `KaModule` cache is likely stale",
-                rootsBefore,
-                rootsAfter,
-            )
+                    assertNotEquals(
+                        rootsBefore,
+                        rootsAfter,
+                        "The roots of library A should be different after swapping roots. The `KaModule` cache is likely stale",
+                    )
+                }
+            }
         }
-    }
 
     private fun createGlobalSourceModuleStateTracker(
         additionalAllowedEventKinds: Set<KotlinModificationEventKind> = emptySet(),
     ): ModificationEventTracker =
-        createGlobalTracker(
+        tester.createGlobalTracker(
             "global source module state tracker",
             expectedEventKind = KotlinModificationEventKind.GLOBAL_SOURCE_MODULE_STATE_MODIFICATION,
             additionalAllowedEventKinds = additionalAllowedEventKinds,
@@ -343,7 +409,7 @@ class KotlinEventLimitGlobalModuleStateModificationTest : AbstractKotlinModifica
     private fun createGlobalModuleStateTracker(
         additionalAllowedEventKinds: Set<KotlinModificationEventKind> = emptySet(),
     ): ModificationEventTracker =
-        createGlobalTracker(
+        tester.createGlobalTracker(
             "global module state tracker",
             expectedEventKind = KotlinModificationEventKind.GLOBAL_MODULE_STATE_MODIFICATION,
             additionalAllowedEventKinds = additionalAllowedEventKinds,
@@ -358,6 +424,11 @@ class KotlinEventLimitGlobalModuleStateModificationTest : AbstractKotlinModifica
             commit()
         }
     }
+
+    /**
+     * Creates the module [name] without roots in a new temporary directory. The fixture disposes the module after the test.
+     */
+    private fun createModule(name: String): Module = fixture.createModule(fixture.createTempVirtualDir().toNioPath() / name)
 
     private val KtFile.firstTopLevelFunction: KtNamedFunction
         get() = declarations.first() as KtNamedFunction

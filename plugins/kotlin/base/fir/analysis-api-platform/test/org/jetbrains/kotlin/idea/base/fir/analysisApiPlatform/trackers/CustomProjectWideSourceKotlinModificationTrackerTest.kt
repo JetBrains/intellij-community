@@ -1,11 +1,17 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.trackers
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runUndoTransparentWriteAction
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.platform.modification.createProjectWideSourceModificationTracker
-import org.jetbrains.kotlin.idea.base.test.JUnit4Assertions.assertNotEquals
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
@@ -16,49 +22,73 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.isContractDescriptionCallPsiCheck
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class CustomProjectWideSourceKotlinModificationTrackerTest {
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
 
-    fun `test remove block from getter`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int get(){}") as KtFile
-        val getter = (file.declarations.first() as KtProperty).getter!!
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture)
+
+    private val project get() = fixture.project
+
+    @Test
+    fun `test remove block from getter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int get(){}")
+        val getter = readAction { (file.declarations.first() as KtProperty).getter!! }
         doBodyRemoveTest(getter)
     }
 
-    fun `test remove expression body from getter`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int get()=4") as KtFile
-        val getter = (file.declarations.first() as KtProperty).getter!!
+    @Test
+    fun `test remove expression body from getter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int get()=4")
+        val getter = readAction { (file.declarations.first() as KtProperty).getter!! }
         doBodyRemoveTest(getter)
     }
 
-    fun `test remove block from setter`() {
-        val file = myFixture.configureByText("usage.kt", "var i: Int set(value){}") as KtFile
-        val setter = (file.declarations.first() as KtProperty).setter!!
+    @Test
+    fun `test remove block from setter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "var i: Int set(value){}")
+        val setter = readAction { (file.declarations.first() as KtProperty).setter!! }
         doBodyRemoveTest(setter)
     }
 
-    fun `test remove expression body from setter`() {
-        val file = myFixture.configureByText("usage.kt", "var i: Int set(value)=Unit") as KtFile
-        val setter = (file.declarations.first() as KtProperty).setter!!
+    @Test
+    fun `test remove expression body from setter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "var i: Int set(value)=Unit")
+        val setter = readAction { (file.declarations.first() as KtProperty).setter!! }
         doBodyRemoveTest(setter)
     }
 
-    fun `test remove block from function`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo(): Int {}") as KtFile
-        val function = file.declarations.first() as KtNamedFunction
+    @Test
+    fun `test remove block from function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo(): Int {}")
+        val function = readAction { file.declarations.first() as KtNamedFunction }
         doBodyRemoveTest(function)
     }
 
-    fun `test remove expression body from function`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo():Int =4") as KtFile
-        val function = file.declarations.first() as KtNamedFunction
+    @Test
+    fun `test remove expression body from function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo():Int =4")
+        val function = readAction { file.declarations.first() as KtNamedFunction }
         doBodyRemoveTest(function)
     }
 
-    fun `test remove block from local function`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo() { fun ba<caret>r(){} }") as KtFile
-        val function = (file.declarations.first() as KtNamedFunction).bodyBlockExpression!!.statements.first() as KtNamedFunction
-        assertEquals("bar", function.name)
+    @Test
+    fun `test remove block from local function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo() { fun ba<caret>r(){} }")
+        val function = readAction {
+            (file.declarations.first() as KtNamedFunction).bodyBlockExpression!!.statements.first() as KtNamedFunction
+        }
+        assertEquals("bar", readAction { function.name })
 
         doBodyRemoveTest(
             declaration = function,
@@ -68,15 +98,17 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test add block to function`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo():Int") as KtFile
-        val function = file.declarations.first() as KtNamedFunction
+    @Test
+    fun `test add block to function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo():Int")
+        val function = readAction { file.declarations.first() as KtNamedFunction }
         doBlockAddTest(function)
     }
 
-    fun `test expression body to function`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo():Int=") as KtFile
-        val function = file.declarations.first() as KtNamedFunction
+    @Test
+    fun `test expression body to function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo():Int=")
+        val function = readAction { file.declarations.first() as KtNamedFunction }
         doBodyExpressionAddTest(function)
     }
 
@@ -85,17 +117,18 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
     // `AbstractProjectWideSourceKotlinModificationTrackerTest` types and deletes lines, this test edits the PSI directly, covering both
     // areas.
 
-    fun `test add contract to function`() {
-        val file = myFixture.configureByText(
+    @Test
+    fun `test add contract to function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText(
             "usage.kt",
             """
                 inline fun foo(block: () -> Unit) {
                     block()
                 }
             """.trimIndent(),
-        ) as KtFile
+        )
 
-        val function = file.declarations.first() as KtNamedFunction
+        val function = readAction { file.declarations.first() as KtNamedFunction }
 
         doPrependExpressionToBodyTest(
             function,
@@ -106,8 +139,9 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         }
     }
 
-    fun `test remove contract from function`() {
-        val file = myFixture.configureByText(
+    @Test
+    fun `test remove contract from function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText(
             "usage.kt",
             """
                 inline fun foo(block: () -> Unit) {
@@ -115,61 +149,70 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
                     block()
                 }
             """.trimIndent(),
-        ) as KtFile
+        )
 
-        val function = file.declarations.first() as KtNamedFunction
+        val function = readAction { file.declarations.first() as KtNamedFunction }
 
         doRemoveExpressionFromBodyTest(function, expressionIndex = 0) { blockExpression, before, after ->
             assertNotEquals(before, after)
         }
     }
 
-    fun `test add non-contract statement to function body`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo() { }") as KtFile
-        val function = file.declarations.first() as KtNamedFunction
+    @Test
+    fun `test add non-contract statement to function body`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo() { }")
+        val function = readAction { file.declarations.first() as KtNamedFunction }
 
         doPrependExpressionToBodyTest(function, "println()") { blockExpression, before, after ->
             assertEquals(before, after)
         }
     }
 
-    fun `test remove non-contract statement from function body`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo() { println() }") as KtFile
-        val function = file.declarations.first() as KtNamedFunction
+    @Test
+    fun `test remove non-contract statement from function body`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo() { println() }")
+        val function = readAction { file.declarations.first() as KtNamedFunction }
 
         doRemoveExpressionFromBodyTest(function, expressionIndex = 0) { blockExpression, before, after ->
             assertEquals(before, after)
         }
     }
 
-    fun `test add block to getter`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int get()") as KtFile
-        val getter = (file.declarations.first() as KtProperty).getter!!
+    @Test
+    fun `test add block to getter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int get()")
+        val getter = readAction { (file.declarations.first() as KtProperty).getter!! }
         doBlockAddTest(getter)
     }
 
-    fun `test expression body to getter`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int get()=") as KtFile
-        val getter = (file.declarations.first() as KtProperty).getter!!
+    @Test
+    fun `test expression body to getter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int get()=")
+        val getter = readAction { (file.declarations.first() as KtProperty).getter!! }
         doBodyExpressionAddTest(getter)
     }
 
-    fun `test add block to setter`() {
-        val file = myFixture.configureByText("usage.kt", "var i: Int set(value)") as KtFile
-        val setter = (file.declarations.first() as KtProperty).setter!!
+    @Test
+    fun `test add block to setter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "var i: Int set(value)")
+        val setter = readAction { (file.declarations.first() as KtProperty).setter!! }
         doBlockAddTest(setter)
     }
 
-    fun `test expression body to setter`() {
-        val file = myFixture.configureByText("usage.kt", "var i: Int set(value)=") as KtFile
-        val setter = (file.declarations.first() as KtProperty).setter!!
+    @Test
+    fun `test expression body to setter`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "var i: Int set(value)=")
+        val setter = readAction { (file.declarations.first() as KtProperty).setter!! }
         doBodyExpressionAddTest(setter)
     }
 
-    fun `test add block to local function`() {
-        val file = myFixture.configureByText("usage.kt", "fun foo():Int { fun ba<caret>r() }") as KtFile
-        val function = (file.declarations.first() as KtNamedFunction).bodyBlockExpression!!.statements.first() as KtNamedFunction
-        assertEquals("bar", function.name)
+    @Test
+    fun `test add block to local function`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "fun foo():Int { fun ba<caret>r() }")
+        val function = readAction {
+            (file.declarations.first() as KtNamedFunction).bodyBlockExpression!!.statements.first() as KtNamedFunction
+        }
+        assertEquals("bar", readAction { function.name })
 
         doBlockAddTest(
             declaration = function,
@@ -179,9 +222,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test add initializer to property`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int =") as KtFile
-        val property = file.declarations.first() as KtProperty
+    @Test
+    fun `test add initializer to property`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int =")
+        val property = readAction { file.declarations.first() as KtProperty }
         doTest(
             actionUnderWriteAction = { property.add(buildPsi { createExpression("4") }) },
             assertion = { before, after ->
@@ -191,9 +235,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test remove initializer from property`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int = 4") as KtFile
-        val property = file.declarations.first() as KtProperty
+    @Test
+    fun `test remove initializer from property`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int = 4")
+        val property = readAction { file.declarations.first() as KtProperty }
         doTest(
             actionUnderWriteAction = { property.initializer!!.delete() },
             assertion = { before, after ->
@@ -203,9 +248,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test add delegate to property`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int ") as KtFile
-        val property = file.declarations.first() as KtProperty
+    @Test
+    fun `test add delegate to property`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int ")
+        val property = readAction { file.declarations.first() as KtProperty }
         doTest(
             actionUnderWriteAction = { property.add(buildPsi { createPropertyDelegate(buildPsi { createExpression("l") }) }) },
             assertion = { before, after ->
@@ -215,9 +261,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test remove delegate from property`() {
-        val file = myFixture.configureByText("usage.kt", "val i: Int by l") as KtFile
-        val property = file.declarations.first() as KtProperty
+    @Test
+    fun `test remove delegate from property`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText("usage.kt", "val i: Int by l")
+        val property = readAction { file.declarations.first() as KtProperty }
         doTest(
             actionUnderWriteAction = { property.delegate!!.delete() },
             assertion = { before, after ->
@@ -227,8 +274,9 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test remove big block without backing field`() {
-        val file = myFixture.configureByText(
+    @Test
+    fun `test remove big block without backing field`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText(
             "usage.kt",
             """
             val prop: Int
@@ -238,9 +286,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
                     return 0
                 }
         """.trimIndent()
-        ) as KtFile
+        )
 
-        val callExpression = file.findElementAt(myFixture.caretOffset)?.getNonStrictParentOfType<KtCallExpression>()!!
+        val caretOffset = withContext(Dispatchers.EDT) { fixture.caretOffset }
+        val callExpression = readAction { file.findElementAt(caretOffset)?.getNonStrictParentOfType<KtCallExpression>()!! }
         doTest(
             actionUnderWriteAction = { callExpression.delete() },
             assertion = { before, after ->
@@ -250,8 +299,9 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test remove big block with backing field`() {
-        val file = myFixture.configureByText(
+    @Test
+    fun `test remove big block with backing field`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText(
             "usage.kt",
             """
             val prop: Int
@@ -260,9 +310,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
                     return 0
                 }
         """.trimIndent()
-        ) as KtFile
+        )
 
-        val callExpression = file.findElementAt(myFixture.caretOffset)?.getNonStrictParentOfType<KtCallExpression>()!!
+        val caretOffset = withContext(Dispatchers.EDT) { fixture.caretOffset }
+        val callExpression = readAction { file.findElementAt(caretOffset)?.getNonStrictParentOfType<KtCallExpression>()!! }
         doTest(
             actionUnderWriteAction = { callExpression.delete() },
             assertion = { before, after ->
@@ -271,8 +322,9 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test remove big nested block with backing field`() {
-        val file = myFixture.configureByText(
+    @Test
+    fun `test remove big nested block with backing field`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText(
             "usage.kt",
             """
             val prop: Int
@@ -284,9 +336,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
                     return 0
                 }
         """.trimIndent()
-        ) as KtFile
+        )
 
-        val classOrObject = file.findElementAt(myFixture.caretOffset)?.getNonStrictParentOfType<KtClassOrObject>()!!
+        val caretOffset = withContext(Dispatchers.EDT) { fixture.caretOffset }
+        val classOrObject = readAction { file.findElementAt(caretOffset)?.getNonStrictParentOfType<KtClassOrObject>()!! }
         doTest(
             actionUnderWriteAction = { classOrObject.delete() },
             assertion = { before, after ->
@@ -295,8 +348,9 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test remove big nested block without backing field`() {
-        val file = myFixture.configureByText(
+    @Test
+    fun `test remove big nested block without backing field`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText(
             "usage.kt",
             """
             val prop: Int
@@ -308,9 +362,10 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
                     return 0
                 }
         """.trimIndent()
-        ) as KtFile
+        )
 
-        val classOrObject = file.findElementAt(myFixture.caretOffset)?.getNonStrictParentOfType<KtClassOrObject>()!!
+        val caretOffset = withContext(Dispatchers.EDT) { fixture.caretOffset }
+        val classOrObject = readAction { file.findElementAt(caretOffset)?.getNonStrictParentOfType<KtClassOrObject>()!! }
         doTest(
             actionUnderWriteAction = { classOrObject.delete() },
             assertion = { before, after ->
@@ -319,8 +374,9 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    fun `test reorder accessors`() {
-        val file = myFixture.configureByText(
+    @Test
+    fun `test reorder accessors`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = configureByText(
             /* fileName = */ "usage.kt",
             /* text = */ """
             var x: String
@@ -331,13 +387,14 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
                     // test
                 }
         """
-        ) as KtFile
+        )
 
-        val property = file.declarations.first() as KtProperty
-        val getter = property.getter!!
         val docManager = PsiDocumentManager.getInstance(project)
-        val document = docManager.getDocument(file)!!
-        val text = getter.text
+        val (getter, document, text) = readAction {
+            val property = file.declarations.first() as KtProperty
+            val getter = property.getter!!
+            Triple(getter, docManager.getDocument(file)!!, getter.text)
+        }
 
         doTest(
             actionUnderWriteAction = {
@@ -353,7 +410,7 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
 
     private inline fun <T> buildPsi(action: KtPsiFactory.() -> T): T = KtPsiFactory(project).action()
 
-    private fun doBodyRemoveTest(
+    private suspend fun doBodyRemoveTest(
         declaration: KtDeclarationWithBody,
         assertionAfterTransformation: (before: Long, after: Long) -> Unit = { before, after -> assertNotEquals(before, after) },
     ) {
@@ -363,7 +420,7 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    private fun doBlockAddTest(
+    private suspend fun doBlockAddTest(
         declaration: KtDeclarationWithBody,
         assertionAfterTransformation: (before: Long, after: Long) -> Unit = { before, after -> assertNotEquals(before, after) },
     ) {
@@ -376,7 +433,7 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    private fun doBodyExpressionAddTest(
+    private suspend fun doBodyExpressionAddTest(
         declaration: KtDeclarationWithBody,
         assertionAfterTransformation: (before: Long, after: Long) -> Unit = { before, after -> assertNotEquals(before, after) },
     ) {
@@ -389,13 +446,15 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    private fun doPrependExpressionToBodyTest(
+    private suspend fun doPrependExpressionToBodyTest(
         declaration: KtDeclarationWithBody,
         expressionText: String,
         assertionAfterTransformation: (blockExpression: KtBlockExpression, before: Long, after: Long) -> Unit,
     ) {
-        val blockExpression = declaration.bodyBlockExpression!!
-        val statementCountBeforeTransformation = blockExpression.statements.size
+        val (blockExpression, statementCountBeforeTransformation) = readAction {
+            val blockExpression = declaration.bodyBlockExpression!!
+            blockExpression to blockExpression.statements.size
+        }
 
         doTest(
             actionUnderWriteAction = {
@@ -411,13 +470,15 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    private fun doRemoveExpressionFromBodyTest(
+    private suspend fun doRemoveExpressionFromBodyTest(
         declaration: KtDeclarationWithBody,
         expressionIndex: Int,
         assertionAfterTransformation: (blockExpression: KtBlockExpression, before: Long, after: Long) -> Unit,
     ) {
-        val blockExpression = declaration.bodyBlockExpression!!
-        val statementCountBeforeTransformation = blockExpression.statements.size
+        val (blockExpression, statementCountBeforeTransformation) = readAction {
+            val blockExpression = declaration.bodyBlockExpression!!
+            blockExpression to blockExpression.statements.size
+        }
 
         doTest(
             actionUnderWriteAction = {
@@ -430,14 +491,20 @@ class CustomProjectWideSourceKotlinModificationTrackerTest : KotlinLightCodeInsi
         )
     }
 
-    private fun doTest(actionUnderWriteAction: () -> Unit, assertion: (before: Long, after: Long) -> Unit) {
+    private suspend fun doTest(actionUnderWriteAction: () -> Unit, assertion: (before: Long, after: Long) -> Unit) {
         val tracker = project.createProjectWideSourceModificationTracker()
         val before = tracker.modificationCount
-        runUndoTransparentWriteAction {
-            actionUnderWriteAction()
+        withContext(Dispatchers.EDT) {
+            runUndoTransparentWriteAction {
+                actionUnderWriteAction()
+            }
         }
 
         val after = tracker.modificationCount
-        assertion(before, after)
+        readAction { assertion(before, after) }
+    }
+
+    private suspend fun configureByText(fileName: String, text: String): KtFile = withContext(Dispatchers.EDT) {
+        fixture.configureByText(fileName, text) as KtFile
     }
 }

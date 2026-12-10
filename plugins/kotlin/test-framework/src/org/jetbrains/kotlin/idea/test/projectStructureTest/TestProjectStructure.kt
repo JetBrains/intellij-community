@@ -27,7 +27,7 @@ interface TestProjectStructure {
 
 object TestProjectStructureFields {
     /**
-     * Used by [AbstractProjectStructureTest] to check if the test is disabled. Not present in the resulting [TestProjectStructure].
+     * Used by [ProjectStructureTestFixture] and [AbstractProjectStructureTest] to check if the test is disabled. Not present in the resulting [TestProjectStructure].
      */
     const val IS_DISABLED_FIELD = "is_disabled"
 

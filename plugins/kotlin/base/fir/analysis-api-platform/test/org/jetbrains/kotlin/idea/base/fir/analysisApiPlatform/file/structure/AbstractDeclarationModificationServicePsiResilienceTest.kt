@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.file.structure
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
@@ -9,7 +10,9 @@ import org.jetbrains.kotlin.analysis.api.platform.modification.KaElementModifica
 import org.jetbrains.kotlin.analysis.low.level.api.fir.LLFirInternals
 import org.jetbrains.kotlin.analysis.low.level.api.fir.file.structure.LLFirDeclarationModificationService
 import org.jetbrains.kotlin.analysis.low.level.api.fir.file.structure.handleElementModification
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtElement
@@ -30,17 +33,27 @@ import kotlin.contracts.contract
  * However, PSI modifications are not supported there anymore as modification services were moved out of the compiler in KT-85052,
  * see [org.jetbrains.kotlin.psi.KtPsiMutationService].
  */
-abstract class AbstractDeclarationModificationServicePsiResilienceTest : KotlinLightCodeInsightFixtureTestCase() {
+abstract class AbstractDeclarationModificationServicePsiResilienceTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
+
     protected abstract fun modifySelectedElement(element: PsiElement)
 
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
+
     @OptIn(KaImplementationDetail::class, LLFirInternals::class)
-    fun doTest(path: String) {
+    private fun doTest(path: String) {
         val testDataFile = File(path)
         val fileText = testDataFile.readText()
         myFixture.configureByText(testDataFile.name, fileText)
 
-        val ktFile = myFixture.file as KtFile
-        val selectedElement = getSelectedElement(ktFile)
+        val project = myFixture.project
+        val selectedElement = runReadActionBlocking { getSelectedElement(myFixture.file as KtFile) }
 
         /**
         * The test passes when [LLFirDeclarationModificationService] throws no exceptions. Both the PSI modification and the handling must
@@ -64,6 +77,10 @@ abstract class AbstractDeclarationModificationServicePsiResilienceTest : KotlinL
 
         return PsiTreeUtil.findElementOfClassAtRange(ktFile, start, end, KtElement::class.java)
             ?: error("Expected a single `KtElement` in the selection range [$start, $end).")
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }
 

@@ -1,7 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.test
 
+import com.intellij.codeInsight.multiverse.CodeInsightContext
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleType
 import com.intellij.openapi.project.Project
@@ -13,10 +15,14 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.psi.PsiManager
 import com.intellij.testFramework.PsiTestUtil
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.config.CompilerSettings
 import org.jetbrains.kotlin.config.KotlinFacetSettingsProvider
+import org.jetbrains.kotlin.idea.util.sourceRoots
+import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 
 /**
@@ -152,4 +158,28 @@ fun Module.enableCoroutinesInTest() {
         ?: error("Facet settings are not found")
 
     facetSettings.useProjectSettings = false
+}
+
+/** Returns the file [fileName] in the first source root of this module. It is `findSourceVirtualFile` of [AbstractMultiModuleTest]. */
+@TestOnly
+fun Module.findSourceVirtualFile(fileName: String): VirtualFile {
+    val file = "${sourceRoots.first().url}/$fileName"
+    return VirtualFileManager.getInstance().findFileByUrl(file)!!
+}
+
+/**
+ * Returns the Kotlin file [fileName] in the first source root of this module, in a read action.
+ * It is `findSourceKtFile` of [AbstractMultiModuleTest].
+ */
+@TestOnly
+fun Module.findSourceKtFile(fileName: String): KtFile {
+    val virtualFile = findSourceVirtualFile(fileName)
+    return ReadAction.computeBlocking<KtFile, RuntimeException> { PsiManager.getInstance(project).findFile(virtualFile) as KtFile }
+}
+
+/** Returns the Kotlin file [fileName] of [context] in the first source root of this module, in a read action. */
+@TestOnly
+fun Module.findSourceKtFile(fileName: String, context: CodeInsightContext): KtFile {
+    val virtualFile = findSourceVirtualFile(fileName)
+    return ReadAction.computeBlocking<KtFile, RuntimeException> { PsiManager.getInstance(project).findFile(virtualFile, context) as KtFile }
 }

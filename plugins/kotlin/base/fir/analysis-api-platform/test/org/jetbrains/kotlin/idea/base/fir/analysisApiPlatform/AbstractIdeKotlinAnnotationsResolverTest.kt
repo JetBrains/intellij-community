@@ -4,43 +4,61 @@
  */
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.service
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.parentOfType
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinAnnotationsResolver
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinAnnotationsResolverFactory
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.psiUtil.getElementTextWithContext
+import org.junit.jupiter.api.Assertions.assertEquals
 import java.io.File
 
-abstract class AbstractIdeKotlinAnnotationsResolverTest : KotlinLightCodeInsightFixtureTestCase() {
+abstract class AbstractIdeKotlinAnnotationsResolverTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
     private val expectedAnnotationsDirective: String = "// ANNOTATION:"
 
     private val annotationsResolver: KotlinAnnotationsResolver
-        get() = project.service<KotlinAnnotationsResolverFactory>().createAnnotationResolver(GlobalSearchScope.projectScope(project))
+        get() = myFixture.project.service<KotlinAnnotationsResolverFactory>()
+            .createAnnotationResolver(GlobalSearchScope.projectScope(myFixture.project))
 
-    fun doTest(path: String) {
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTest(path: String) {
         val mainTestFile = File(path)
         val allTestFiles = listOf(mainTestFile) + resolveDependencyFiles(mainTestFile)
 
-        myFixture.configureByFiles(*allTestFiles.toTypedArray())
+        val testDataDirectory = File(myFixture.testDataPath)
+        myFixture.configureByFiles(*allTestFiles.map { it.toRelativeString(testDataDirectory) }.toTypedArray())
 
-        val annotatedElement = myFixture.elementAtCaret.parentOfType<KtAnnotated>(withSelf = true)
-            ?: error("Expected KtAnnotation element at the caret: ${myFixture.elementAtCaret.getElementTextWithContext()}")
+        val (expectedAnnotations, actualAnnotations) = runReadActionBlocking {
+            val annotatedElement = myFixture.elementAtCaret.parentOfType<KtAnnotated>(withSelf = true)
+                ?: error("Expected KtAnnotation element at the caret: ${myFixture.elementAtCaret.getElementTextWithContext()}")
 
-        val actualAnnotations = annotationsResolver.annotationsOnDeclaration(annotatedElement).sortedBy { it.toString() }
-        val expectedAnnotations = InTextDirectivesUtils.findListWithPrefixes(
-            myFixture.editor.document.text,
-            expectedAnnotationsDirective
-        ).filter { it.isNotEmpty() }
+            val actualAnnotations = annotationsResolver.annotationsOnDeclaration(annotatedElement).sortedBy { it.toString() }
+            val expectedAnnotations = InTextDirectivesUtils.findListWithPrefixes(
+                myFixture.editor.document.text,
+                expectedAnnotationsDirective
+            ).filter { it.isNotEmpty() }
+            expectedAnnotations to actualAnnotations.map { it.toString() }
+        }
 
         assertEquals(
-            "Expected annotations not found on the element under the caret:",
             expectedAnnotations,
-            actualAnnotations.map { it.toString() }
+            actualAnnotations,
+            "Expected annotations not found on the element under the caret:",
         )
     }
 
@@ -54,5 +72,8 @@ abstract class AbstractIdeKotlinAnnotationsResolverTest : KotlinLightCodeInsight
 
     private fun File.resolveSiblingWithDifferentExtension(newExtension: String): File =
         resolveSibling("$nameWithoutExtension$newExtension")
-}
 
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
+}

@@ -18,7 +18,9 @@ import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModuleState
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModuleStateModificationKind
 import org.jetbrains.kotlin.analysis.api.platform.modification.isModuleLevel
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.fail
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Tracks modification events published during its lifetime. [assertNotModified], [assertModified], and [assertModifiedOnce] refer to the
@@ -43,7 +45,7 @@ open class ModificationEventTracker(
     ) {
         private val stackTrace: String = Thread.currentThread().stackTrace
             .drop(1) // Drop `getStackTrace` itself.
-            .takeWhile { !it.className.startsWith("junit.framework.") } // Stop at JUnit frames.
+            .takeWhile { !it.className.startsWith("org.junit.") } // Stop at JUnit frames.
             .joinToString("\n") { "  at $it" }
 
         override fun toString(): String = buildString {
@@ -65,9 +67,10 @@ open class ModificationEventTracker(
         }
     }
 
-    private val expectedEvents = mutableListOf<ReceivedEvent>()
+    // The listener runs on the EDT, and the assertions run on the test thread.
+    private val expectedEvents = CopyOnWriteArrayList<ReceivedEvent>()
 
-    private val forbiddenEvents = mutableListOf<ReceivedEvent>()
+    private val forbiddenEvents = CopyOnWriteArrayList<ReceivedEvent>()
 
     init {
         Disposer.register(testRootDisposable, this)
@@ -128,7 +131,7 @@ open class ModificationEventTracker(
     fun assertNotModified() {
         if (expectedEvents.isNotEmpty()) {
             val eventsWithStackTraces = expectedEvents.joinToString("\n\n") { it.toStringWithStackTrace() }
-            Assert.fail(
+            fail(
                 "`$expectedEventName` events for $label should not have been published, but ${expectedEvents.size} events were received:\n\n$eventsWithStackTraces"
             )
         }
@@ -136,9 +139,9 @@ open class ModificationEventTracker(
     }
 
     fun assertModified(shouldBeRemoval: Boolean = false) {
-        Assert.assertTrue(
-            "At least one `$expectedEventName` event for $label should have been published, but no events were received.",
+        assertTrue(
             expectedEvents.isNotEmpty(),
+            "At least one `$expectedEventName` event for $label should have been published, but no events were received.",
         )
         checkShouldBeRemoval(shouldBeRemoval)
         checkForbiddenEvents()
@@ -153,7 +156,7 @@ open class ModificationEventTracker(
             val numberText = if (times == 1) "A single" else "Exactly $times"
             val eventsText = if (times == 1) "event" else "events"
 
-            Assert.fail(
+            fail(
                 "$numberText `$expectedEventName` $eventsText for $label should have been published," +
                         " but ${expectedEvents.size} events were received.",
             )
@@ -167,7 +170,7 @@ open class ModificationEventTracker(
         val shouldOrShouldNot = if (shouldBeRemoval) "should" else "should not"
         expectedEvents.forEachIndexed { index, receivedEvent ->
             if (receivedEvent.isRemoval != shouldBeRemoval) {
-                Assert.fail(
+                fail(
                     "The `$expectedEventName` event #$index for $label $shouldOrShouldNot be a removal event:\n\n${receivedEvent.toStringWithStackTrace()}"
                 )
             }
@@ -178,7 +181,7 @@ open class ModificationEventTracker(
         if (forbiddenEvents.isEmpty()) return
 
         val eventsWithStackTraces = forbiddenEvents.joinToString("\n\n") { it.toStringWithStackTrace() }
-        Assert.fail(
+        fail(
             "The following forbidden events for '$label' should not have been published:\n\n$eventsWithStackTraces"
         )
     }

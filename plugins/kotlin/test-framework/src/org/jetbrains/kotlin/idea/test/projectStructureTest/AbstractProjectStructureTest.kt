@@ -42,6 +42,7 @@ typealias ModuleContentRoots = Map<Module, List<VirtualFile>>
  * Each source module file may contain an optional `<caret>`. Its position will be memorized by the test (see [getCaretPosition]), and it
  * will be removed from the file for test execution.
  */
+@Deprecated("For a JUnit 6 test, use projectStructureTestFixture with kotlinMultiModuleTestProjectFixture")
 abstract class AbstractProjectStructureTest<S : TestProjectStructure>(
     private val testProjectStructureParser: TestProjectStructureParser<S>,
 ) : AbstractMultiModuleTest() {

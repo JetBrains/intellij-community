@@ -185,6 +185,7 @@ jvm_library(
         "//plugins/kotlin/base/facet",
         "//platform/workspace/jps",
         "//platform/platform-api:ide",
+        "//platform/ide-core",
         "//platform/analysis-impl",
         "//plugins/kotlin/base/psi",
         "//java/java-psi-impl:psi-impl",
@@ -194,8 +195,9 @@ jvm_library(
         "//plugins/kotlin/base/fir/analysis-api-platform:kotlin-analysis-platform",
         "//plugins/kotlin/base/fir/project-structure:kotlin-projectStructure-tests_test_lib",
         "//plugins/kotlin/base/pluginTestFramework:kotlin-base-plugin-testFramework",
-        "//libraries/junit4",
         "//libraries/junit6",
+        "//platform/testFramework/junit5",
+        "//libraries/kotlinx/coroutines/core",
         "//platform/scratch/plugin",
     ],
 )

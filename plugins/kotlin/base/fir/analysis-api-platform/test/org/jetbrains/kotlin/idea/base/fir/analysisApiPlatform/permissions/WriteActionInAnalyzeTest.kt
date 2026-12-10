@@ -1,17 +1,26 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.permissions
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runWriteAction
-import org.jetbrains.kotlin.analysis.api.session.analyze
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
+import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForProduction
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * This test ensures that the Analysis API behaves correctly when write actions are started inside [analyze] call.
@@ -20,12 +29,18 @@ import java.io.File
  * to test write action permissions against the real framework.
  */
 @OptIn(KaAllowAnalysisOnEdt::class)
-class WriteActionInAnalyzeTest : AbstractMultiModuleTest() {
-    override fun getTestDataDirectory(): File = error("Should not be called")
+@TestApplication
+class WriteActionInAnalyzeTest {
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
+
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, "")
 
     // NOTE: Suspend calls are currently not supported in the Analysis API, so we're not testing the suspend endpoints for write actions.
 
-    fun `test that write action inside 'analyze' is not allowed`() {
+    @Test
+    fun `test that write action inside 'analyze' is not allowed`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val module = setupModule()
 
         assertWriteActionDenied {
@@ -36,7 +51,8 @@ class WriteActionInAnalyzeTest : AbstractMultiModuleTest() {
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class)
-    fun `test that write action inside 'analyze' is not allowed despite 'allowAnalysisFromWriteAction'`() {
+    @Test
+    fun `test that write action inside 'analyze' is not allowed despite 'allowAnalysisFromWriteAction'`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val module = setupModule()
 
         assertWriteActionDenied {
@@ -49,7 +65,8 @@ class WriteActionInAnalyzeTest : AbstractMultiModuleTest() {
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class)
-    fun `test that write action inside 'analyze' is allowed with outer write action`() {
+    @Test
+    fun `test that write action inside 'analyze' is allowed with outer write action`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val module = setupModule()
 
         assertWriteActionAllowed {
@@ -63,7 +80,8 @@ class WriteActionInAnalyzeTest : AbstractMultiModuleTest() {
         }
     }
 
-    fun `test that write action inside nested 'analyze' is not allowed`() {
+    @Test
+    fun `test that write action inside nested 'analyze' is not allowed`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val module1 = setupModule("module1")
         val module2 = setupModule("module2")
 
@@ -77,7 +95,8 @@ class WriteActionInAnalyzeTest : AbstractMultiModuleTest() {
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class)
-    fun `test that write action inside nested 'analyze' is not allowed despite 'allowAnalysisFromWriteAction'`() {
+    @Test
+    fun `test that write action inside nested 'analyze' is not allowed despite 'allowAnalysisFromWriteAction'`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val module1 = setupModule("module1")
         val module2 = setupModule("module2")
 
@@ -93,7 +112,8 @@ class WriteActionInAnalyzeTest : AbstractMultiModuleTest() {
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class)
-    fun `test that write action inside nested 'analyze' is allowed with outer write action`() {
+    @Test
+    fun `test that write action inside nested 'analyze' is allowed with outer write action`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val module1 = setupModule("module1")
         val module2 = setupModule("module2")
 
@@ -110,27 +130,31 @@ class WriteActionInAnalyzeTest : AbstractMultiModuleTest() {
         }
     }
 
-    private inline fun assertWriteActionDenied(crossinline action: () -> Unit) {
-        allowAnalysisOnEdt {
-            val exception = assertThrows<IllegalStateException> {
+    private suspend inline fun assertWriteActionDenied(crossinline action: () -> Unit) {
+        withContext(Dispatchers.EDT) {
+            allowAnalysisOnEdt {
+                val exception = assertThrows<IllegalStateException> {
+                    action()
+                }
+                assertEquals(
+                    "A write action should never be executed inside an analysis context (i.e. an `analyze` call).",
+                    exception.message,
+                    "Unexpected exception '${exception::class.simpleName}'.",
+                )
+            }
+        }
+    }
+
+    private suspend inline fun assertWriteActionAllowed(crossinline action: () -> Unit) {
+        withContext(Dispatchers.EDT) {
+            allowAnalysisOnEdt {
                 action()
             }
-            assertEquals(
-                "Unexpected exception '${exception::class.simpleName}'.",
-                "A write action should never be executed inside an analysis context (i.e. an `analyze` call).",
-                exception.message,
-            )
         }
     }
 
-    private inline fun assertWriteActionAllowed(crossinline action: () -> Unit) {
-        allowAnalysisOnEdt {
-            action()
-        }
-    }
-
-    private fun setupModule(name: String = "module"): KaModule {
-        val module = createModuleInTmpDir(name)
-        return module.toKaSourceModuleForProduction()!!
+    private suspend fun setupModule(name: String = "module"): KaModule {
+        val module = fixture.createModuleInTmpDir(name)
+        return readAction { module.toKaSourceModuleForProduction()!! }
     }
 }

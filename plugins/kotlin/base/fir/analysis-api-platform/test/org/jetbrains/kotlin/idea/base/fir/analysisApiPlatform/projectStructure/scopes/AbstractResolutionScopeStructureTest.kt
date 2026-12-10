@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.projectStructure.scopes
 
 import com.google.gson.JsonObject
+import com.intellij.openapi.application.runReadActionBlocking
 import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KaResolutionScopeProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
@@ -9,12 +10,12 @@ import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModules
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForProduction
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
-import org.jetbrains.kotlin.idea.test.projectStructureTest.AbstractProjectStructureTest
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectLibrary
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectModule
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectStructure
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectStructureParser
-import java.io.File
+import org.jetbrains.kotlin.idea.test.projectStructureTest.projectStructureTestFixture
 import kotlin.io.path.Path
 
 /**
@@ -23,24 +24,35 @@ import kotlin.io.path.Path
  * This is mostly a duplicate of Analysis API `AbstractContentAndResolutionScopesProvidersTest` test from the compiler.
  * However, the compiler test isn't able to cover various IDE-specific merging strategies, e.g., `IdeKotlinCombinableSourceAndClassRootsScopeMergeStrategy`.
  */
-abstract class AbstractResolutionScopeStructureTest : AbstractProjectStructureTest<ResolutionScopeTestProjectStructure>(
-    ResolutionScopeTestProjectStructureParser,
-) {
-    override fun getTestDataDirectory(): File =
-        KotlinRoot.DIR.resolve("base").resolve("fir").resolve("analysis-api-platform").resolve("testData").resolve("resolutionScopes")
+abstract class AbstractResolutionScopeStructureTest {
+    private val fixture by projectStructureTestFixture(
+        projectFixture,
+        KotlinRoot.DIR.resolve("base").resolve("fir").resolve("analysis-api-platform").resolve("testData").resolve("resolutionScopes"),
+        ResolutionScopeTestProjectStructureParser,
+    )
 
-    override fun doTestWithProjectStructure(testDirectory: String) {
-        testProjectStructure.libraries.forEach { library ->
-            val intellijLibrary = projectLibrariesByName[library.name] ?: error("Library '${library.name}' not found.")
-            val kaModule = intellijLibrary.toKaLibraryModules(project).singleOrNull()
+    /**
+     * Runs the test of the test data directory [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ fixture.doTest(it, ::doTestWithProjectStructure) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTestWithProjectStructure(testDirectory: String) {
+        val project = fixture.project
+        fixture.testProjectStructure.libraries.forEach { library ->
+            val intellijLibrary = fixture.projectLibrariesByName[library.name] ?: error("Library '${library.name}' not found.")
+            val kaModule = runReadActionBlocking { intellijLibrary.toKaLibraryModules(project).singleOrNull() }
                 ?: error("Expected a single `KaLibraryModule` for '${library.name}'.")
 
             checkResolutionScope(kaModule, testDirectory, library.name)
         }
 
-        testProjectStructure.modules.forEach { module ->
-            val intellijModule = modulesByName[module.name] ?: error("Module '${module.name}' not found.")
-            val kaModule = intellijModule.toKaSourceModuleForProduction() ?: error("Could not get `KaModule` for '${module.name}'.")
+        fixture.testProjectStructure.modules.forEach { module ->
+            val intellijModule = fixture.modulesByName[module.name] ?: error("Module '${module.name}' not found.")
+            val kaModule = runReadActionBlocking { intellijModule.toKaSourceModuleForProduction() }
+                ?: error("Could not get `KaModule` for '${module.name}'.")
 
             checkResolutionScope(kaModule, testDirectory, module.name)
         }
@@ -52,11 +64,17 @@ abstract class AbstractResolutionScopeStructureTest : AbstractProjectStructureTe
         testDirectory: String,
         testModuleName: String,
     ) {
-        val resolutionScope = KaResolutionScopeProvider.getInstance(project).getResolutionScope(kaModule)
-        val scopeOutput = resolutionScope.underlyingSearchScope.renderAsTestOutput()
+        val scopeOutput = runReadActionBlocking {
+            val resolutionScope = KaResolutionScopeProvider.getInstance(fixture.project).getResolutionScope(kaModule)
+            resolutionScope.underlyingSearchScope.renderAsTestOutput()
+        }
 
         val expectedFile = Path(testDirectory, testModuleName, "resolutionScope.txt")
         KotlinTestUtils.assertEqualsToFile(expectedFile, scopeOutput)
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }
 

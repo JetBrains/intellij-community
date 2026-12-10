@@ -11,10 +11,16 @@ import com.intellij.platform.workspace.jps.entities.ModuleDependency
 import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class KotlinExportedDependenciesCollectorTest : HeavyPlatformTestCase() {
+@TestApplication
+class KotlinExportedDependenciesCollectorTest {
+    private val project get() = projectFixture.get()
+
     /**
      * The aggregator depends on all other modules, and each of these modules depends back on the aggregator. All dependencies are exported,
      * so the exported closure of each module is the whole project.
@@ -22,6 +28,7 @@ class KotlinExportedDependenciesCollectorTest : HeavyPlatformTestCase() {
      * The main focus of the test is correctness, so it has no time limit. But the project is large, so the test is also very slow if the
      * computation of the exported dependencies is cubic in the number of modules (KT-88724).
      */
+    @Test
     fun testAggregatorCycle() {
         val moduleIds = (0 until MODULE_COUNT).map { ModuleId("module$it") }
         val aggregatorId = ModuleId("aggregator")
@@ -61,7 +68,7 @@ class KotlinExportedDependenciesCollectorTest : HeavyPlatformTestCase() {
             val exportedDependencies = collector.getExportedDependencies(dependency as ModuleDependency)
             val keys = exportedDependencies.map { it.key }
 
-            assertEquals("Exported dependencies of '${dependency.module.name}' contain duplicates.", keys.size, keys.toSet().size)
+            assertEquals(keys.size, keys.toSet().size, "Exported dependencies of '${dependency.module.name}' contain duplicates.")
             assertEquals(expectedKeys, keys.toSet())
 
             val aggregatorDependency = exportedDependencies.first { it.key == aggregatorId } as ModuleDependency
@@ -79,5 +86,7 @@ class KotlinExportedDependenciesCollectorTest : HeavyPlatformTestCase() {
 
     private companion object {
         const val MODULE_COUNT = 2000
+
+        private val projectFixture = projectFixture(openAfterCreation = true)
     }
 }

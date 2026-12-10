@@ -1,72 +1,93 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.dependents
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KotlinModuleDependentsProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModules
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForProduction
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
 import org.jetbrains.kotlin.idea.test.addDependency
-import org.junit.Assert
-import java.io.File
+import org.jetbrains.kotlin.idea.test.addModuleDependency
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * This test ensures that cached transitive dependents of the IDE's [KotlinModuleDependentsProvider] are properly invalidated.
  */
-class TransitiveModuleDependentsCacheInvalidationTest : AbstractMultiModuleTest() {
-    override fun getTestDataDirectory(): File = error("Should not be called")
+@TestApplication
+class TransitiveModuleDependentsCacheInvalidationTest {
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
+
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, "")
+
+    private val project get() = fixture.project
 
     private val moduleDependentsProvider get() = KotlinModuleDependentsProvider.getInstance(project)
 
-    fun `test that cached transitive dependents of a module are invalidated after adding a new dependent`() {
-        val moduleA = createModuleInTmpDir("a")
-        val moduleB = createModuleInTmpDir("b")
-        val moduleC = createModuleInTmpDir("c")
-        val moduleD = createModuleInTmpDir("d")
+    @Test
+    fun `test that cached transitive dependents of a module are invalidated after adding a new dependent`(): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val moduleA = fixture.createModuleInTmpDir("a")
+            val moduleB = fixture.createModuleInTmpDir("b")
+            val moduleC = fixture.createModuleInTmpDir("c")
+            val moduleD = fixture.createModuleInTmpDir("d")
 
-        moduleB.addDependency(moduleA)
-        moduleC.addDependency(moduleB)
+            moduleB.addModuleDependency(moduleA)
+            moduleC.addModuleDependency(moduleB)
 
-        val ktModuleA = moduleA.toKaSourceModuleForProduction()!!
+            val ktModuleA = readAction { moduleA.toKaSourceModuleForProduction()!! }
 
-        Assert.assertEquals(
-            setOf("a (test)", "b (production)", "b (test)", "c (production)", "c (test)"),
-            ktModuleA.getTransitiveDependentNames(),
-        )
+            assertEquals(
+                setOf("a (test)", "b (production)", "b (test)", "c (production)", "c (test)"),
+                ktModuleA.getTransitiveDependentNames(),
+            )
 
-        moduleD.addDependency(moduleA)
+            moduleD.addModuleDependency(moduleA)
 
-        Assert.assertEquals(
-            setOf("a (test)", "b (production)", "b (test)", "c (production)", "c (test)", "d (production)", "d (test)"),
-            ktModuleA.getTransitiveDependentNames(),
-        )
-    }
+            assertEquals(
+                setOf("a (test)", "b (production)", "b (test)", "c (production)", "c (test)", "d (production)", "d (test)"),
+                ktModuleA.getTransitiveDependentNames(),
+            )
+        }
 
-    fun `test that cached transitive dependents of a library are invalidated after adding a new dependent`() {
-        val libraryA = ConfigLibraryUtil.addProjectLibraryWithClassesRoot(project, "a")
-        val moduleB = createModuleInTmpDir("b")
-        val moduleC = createModuleInTmpDir("c")
-        val moduleD = createModuleInTmpDir("d")
+    @Test
+    fun `test that cached transitive dependents of a library are invalidated after adding a new dependent`(): Unit =
+        timeoutRunBlocking(timeout = 1.minutes) {
+            val libraryA = withContext(Dispatchers.EDT) { ConfigLibraryUtil.addProjectLibraryWithClassesRoot(project, "a") }
+            val moduleB = fixture.createModuleInTmpDir("b")
+            val moduleC = fixture.createModuleInTmpDir("c")
+            val moduleD = fixture.createModuleInTmpDir("d")
 
-        moduleB.addDependency(libraryA)
-        moduleC.addDependency(moduleB)
+            moduleB.addDependency(libraryA)
+            moduleC.addModuleDependency(moduleB)
 
-        val ktModuleA = libraryA.toKaLibraryModules(project).first()
+            val ktModuleA = readAction { libraryA.toKaLibraryModules(project).first() }
 
-        Assert.assertEquals(
-            setOf("b (production)", "b (test)", "c (production)", "c (test)"),
-            ktModuleA.getTransitiveDependentNames(),
-        )
+            assertEquals(
+                setOf("b (production)", "b (test)", "c (production)", "c (test)"),
+                ktModuleA.getTransitiveDependentNames(),
+            )
 
-        moduleD.addDependency(libraryA)
+            moduleD.addDependency(libraryA)
 
-        Assert.assertEquals(
-            setOf("b (production)", "b (test)", "c (production)", "c (test)", "d (production)", "d (test)"),
-            ktModuleA.getTransitiveDependentNames(),
-        )
-    }
+            assertEquals(
+                setOf("b (production)", "b (test)", "c (production)", "c (test)", "d (production)", "d (test)"),
+                ktModuleA.getTransitiveDependentNames(),
+            )
+        }
 
-    private fun KaModule.getTransitiveDependentNames(): Set<String> =
+    private suspend fun KaModule.getTransitiveDependentNames(): Set<String> = readAction {
         moduleDependentsProvider.getTransitiveDependents(this).mapTo(mutableSetOf()) { renderModuleName(it) }
+    }
 }

@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.dependents
 
 import com.google.gson.JsonObject
+import com.intellij.openapi.application.runReadActionBlocking
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KotlinModuleDependentsProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModules
@@ -9,7 +10,7 @@ import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForProduc
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.base.util.getAsJsonObjectList
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
-import org.jetbrains.kotlin.idea.test.projectStructureTest.AbstractProjectStructureTest
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectEntityReference
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectEntityReferenceParser
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectLibrary
@@ -18,42 +19,48 @@ import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectModule
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectModuleReference
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectStructure
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectStructureParser
-import java.io.File
+import org.jetbrains.kotlin.idea.test.projectStructureTest.projectStructureTestFixture
+import org.junit.jupiter.api.Assertions.assertTrue
 import kotlin.io.path.Path
 
-abstract class AbstractModuleDependentsTest : AbstractProjectStructureTest<ModuleDependentsTestProjectStructure>(
-    ModuleDependentsTestProjectStructureParser,
-) {
-    override fun getTestDataDirectory(): File =
-        KotlinRoot.DIR.resolve("base").resolve("fir").resolve("analysis-api-platform").resolve("testData").resolve("moduleDependents")
+abstract class AbstractModuleDependentsTest {
+    private val fixture by projectStructureTestFixture(
+        projectFixture,
+        KotlinRoot.DIR.resolve("base").resolve("fir").resolve("analysis-api-platform").resolve("testData").resolve("moduleDependents"),
+        ModuleDependentsTestProjectStructureParser,
+    )
+
+    private val project get() = fixture.project
 
     private val moduleDependentsProvider get() = KotlinModuleDependentsProvider.getInstance(project)
 
-    override fun doTestWithProjectStructure(testDirectory: String) {
-        assertNotEmpty(testProjectStructure.targets)
-        testProjectStructure.targets.forEach { checkTarget(it, testDirectory) }
+    /**
+     * Runs the test of the test data directory [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ fixture.doTest(it, ::doTestWithProjectStructure) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTestWithProjectStructure(testDirectory: String) {
+        val targets = fixture.testProjectStructure.targets
+        assertTrue(targets.isNotEmpty(), "Expected at least one target")
+        targets.forEach { checkTarget(it, testDirectory) }
     }
 
     private fun checkTarget(target: TestProjectEntityReference, testDirectory: String) {
-        val targetModule = when (target) {
-            is TestProjectLibraryReference ->
-                projectLibrariesByName.getValue(target.name).toKaLibraryModules(project).first()
+        val (directDependents, transitiveDependents) = runReadActionBlocking {
+            val targetModule = when (target) {
+                is TestProjectLibraryReference ->
+                    fixture.projectLibrariesByName.getValue(target.name).toKaLibraryModules(project).first()
 
-            is TestProjectModuleReference ->
-                modulesByName.getValue(target.name).toKaSourceModuleForProduction()!!
+                is TestProjectModuleReference ->
+                    fixture.modulesByName.getValue(target.name).toKaSourceModuleForProduction()!!
+            }
+            moduleDependentsProvider.getDirectDependents(targetModule) to moduleDependentsProvider.getTransitiveDependents(targetModule)
         }
 
-        checkDirectDependents(target, targetModule, testDirectory)
-        checkTransitiveDependents(target, targetModule, testDirectory)
-    }
-
-    private fun checkDirectDependents(target: TestProjectEntityReference, targetModule: KaModule, testDirectory: String) {
-        val directDependents = moduleDependentsProvider.getDirectDependents(targetModule)
         checkDependentsAgainstFile(directDependents, testDirectory, target.name, "direct.txt")
-    }
-
-    private fun checkTransitiveDependents(target: TestProjectEntityReference, targetModule: KaModule, testDirectory: String) {
-        val transitiveDependents = moduleDependentsProvider.getTransitiveDependents(targetModule)
         checkDependentsAgainstFile(transitiveDependents, testDirectory, target.name, "transitive.txt")
     }
 
@@ -65,11 +72,15 @@ abstract class AbstractModuleDependentsTest : AbstractProjectStructureTest<Modul
     ) {
         val expectedFile = Path(testDirectory, targetName, fileSuffix)
         val renderedDependents = if (dependents.isNotEmpty()) {
-            dependents.map { renderModuleName(it) }.sorted().joinToString("\n")
+            runReadActionBlocking { dependents.map { renderModuleName(it) } }.sorted().joinToString("\n")
         } else {
             "<EMPTY>"
         }
         KotlinTestUtils.assertEqualsToFile(expectedFile, renderedDependents)
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }
 

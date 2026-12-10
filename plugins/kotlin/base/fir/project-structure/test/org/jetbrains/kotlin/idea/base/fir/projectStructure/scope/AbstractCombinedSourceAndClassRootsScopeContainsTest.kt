@@ -8,12 +8,38 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileVisitor
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.base.projectStructure.scope.CombinedSourceAndClassRootsScope
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestContentRootKind
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectLibrary
 import org.jetbrains.kotlin.idea.test.projectStructureTest.TestProjectModule
+import org.jetbrains.kotlin.idea.test.projectStructureTest.projectStructureTestFixture
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 
-abstract class AbstractCombinedSourceAndClassRootsScopeContainsTest : AbstractCombinedSourceAndClassRootsScopeTest() {
-    override fun doTestWithScopes(
+abstract class AbstractCombinedSourceAndClassRootsScopeContainsTest {
+    private val fixture by projectStructureTestFixture(
+        projectFixture,
+        combinedSourceAndClassRootsScopeTestDataDirectory,
+        ScopesTestProjectStructureParser,
+    )
+
+    /**
+     * Runs the test of the test data directory [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ path ->
+            fixture.doTest(path) {
+                val tester = CombinedSourceAndClassRootsScopeTester(fixture)
+                tester.doTest { production, test, library, librarySources, combined ->
+                    tester.doTestWithScopes(production, test, library, librarySources, combined)
+                }
+            }
+        }, javaClass, testDataFilePath)
+    }
+
+    private fun CombinedSourceAndClassRootsScopeTester.doTestWithScopes(
         combinedProductionScope: CombinedSourceAndClassRootsScope?,
         combinedTestScope: CombinedSourceAndClassRootsScope?,
         combinedLibraryScope: CombinedSourceAndClassRootsScope?,
@@ -74,32 +100,32 @@ abstract class AbstractCombinedSourceAndClassRootsScopeContainsTest : AbstractCo
     ) {
         containedFiles.forEach { file ->
             assertTrue(
-                "The $scopeName should contain the file `$file`.",
                 contains(file),
+                "The $scopeName should contain the file `$file`.",
             )
         }
 
         nonContainedFiles.forEach { file ->
             assertFalse(
-                "The $scopeName should not contain the file `$file`.",
                 contains(file),
+                "The $scopeName should not contain the file `$file`.",
             )
         }
     }
 
-    private fun getAllSourceFiles(testModules: List<TestProjectModule>, vararg contentRootKinds: TestContentRootKind): List<VirtualFile> =
+    private fun CombinedSourceAndClassRootsScopeTester.getAllSourceFiles(testModules: List<TestProjectModule>, vararg contentRootKinds: TestContentRootKind): List<VirtualFile> =
         testModules
-            .flatMap { it.contentRootVirtualFilesByKind(*contentRootKinds) }
+            .flatMap { with(fixture) { it.contentRootVirtualFilesByKind(*contentRootKinds) } }
             .flatMap { findAllChildren(it, KotlinFileType.INSTANCE) }
 
-    private fun getAllLibraryClassFiles(testLibraries: List<TestProjectLibrary>): List<VirtualFile> =
+    private fun CombinedSourceAndClassRootsScopeTester.getAllLibraryClassFiles(testLibraries: List<TestProjectLibrary>): List<VirtualFile> =
         testLibraries
-            .flatMap { it.toLibrary().classRoots }
+            .flatMap { with(fixture) { it.toLibrary() }.classRoots }
             .flatMap { findAllChildren(it, JavaClassFileType.INSTANCE) }
 
-    private fun getAllLibrarySourceFiles(testLibraries: List<TestProjectLibrary>): List<VirtualFile> =
+    private fun CombinedSourceAndClassRootsScopeTester.getAllLibrarySourceFiles(testLibraries: List<TestProjectLibrary>): List<VirtualFile> =
         testLibraries
-            .flatMap { it.toLibrary().sourceRoots }
+            .flatMap { with(fixture) { it.toLibrary() }.sourceRoots }
             .flatMap { findAllChildren(it, KotlinFileType.INSTANCE) }
 
     private fun findAllChildren(root: VirtualFile, fileType: FileType): List<VirtualFile> {
@@ -116,5 +142,9 @@ abstract class AbstractCombinedSourceAndClassRootsScopeContainsTest : AbstractCo
                 }
             )
         }
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
     }
 }

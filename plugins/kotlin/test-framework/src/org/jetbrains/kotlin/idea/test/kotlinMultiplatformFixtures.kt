@@ -15,6 +15,7 @@ import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.idea.framework.KotlinSdkType
 import org.jetbrains.kotlin.idea.test.util.slashedPath
 import java.io.File
+import java.lang.reflect.Method
 
 /**
  * Creates a [JavaCodeInsightTestFixture] for one test on the light multiplatform project of [descriptor],
@@ -32,9 +33,20 @@ import java.io.File
 @TestOnly
 fun kotlinLightMultiplatformCodeInsightFixture(
     descriptor: KotlinMultiPlatformProjectDescriptor = KotlinMultiPlatformProjectDescriptor.ALL_PLATFORMS,
+): TestFixture<JavaCodeInsightTestFixture> = kotlinLightMultiplatformCodeInsightFixture { _, _ -> descriptor }
+
+/**
+ * Creates a [JavaCodeInsightTestFixture] for one test, as the overload with a fixed descriptor does.
+ * [descriptorForTest] gives the descriptor for the test class and the test method of each test.
+ * So each test can get the light project of its own descriptor, as with `getProjectDescriptor` of a JUnit 3 light test.
+ */
+@TestOnly
+fun kotlinLightMultiplatformCodeInsightFixture(
+    descriptorForTest: (testClass: Class<*>, testMethod: Method) -> KotlinMultiPlatformProjectDescriptor,
 ): TestFixture<JavaCodeInsightTestFixture> = testFixture("kotlinLightMultiplatformCodeInsightFixture") { context ->
     val testClass = context.extensionContext.requiredTestClass
     val testMethod = context.extensionContext.requiredTestMethod
+    val descriptor = descriptorForTest(testClass, testMethod)
     // The descriptor registers the Kotlin SDK with no disposable, so that the light project keeps it.
     // The test registers it first with its own disposable, so that the SDK does not stay after the test.
     val sdkDisposable = Disposer.newDisposable("kotlinLightMultiplatformCodeInsightFixture Kotlin SDK")

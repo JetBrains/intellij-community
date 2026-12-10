@@ -1,6 +1,8 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.projectStructure
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.components.service
@@ -8,7 +10,6 @@ import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.impl.scopes.LibraryScope
 import com.intellij.openapi.projectRoots.ProjectJdkTable
-import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -26,15 +27,15 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.assertInstanceOf
-import com.intellij.testFramework.requireIs
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.CommonProcessors
 import com.intellij.util.io.DirectoryContentSpec
 import com.intellij.util.io.directoryContent
 import com.intellij.util.io.generateInVirtualTempDir
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
-import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinGlobalModuleStateModificationEvent
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinGlobalScriptModuleStateModificationEvent
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinGlobalSourceModuleStateModificationEvent
@@ -66,8 +67,10 @@ import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModules
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModule
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForProduction
 import org.jetbrains.kotlin.idea.core.util.toPsiFile
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
 import org.jetbrains.kotlin.idea.test.addDependency
+import org.jetbrains.kotlin.idea.test.addModuleDependency
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
 import org.jetbrains.kotlin.idea.test.util.compileScriptsIntoDirectory
 import org.jetbrains.kotlin.platform.CommonPlatforms
 import org.jetbrains.kotlin.platform.jvm.JvmPlatform
@@ -80,18 +83,30 @@ import org.jetbrains.kotlin.test.util.jarRoot
 import org.jetbrains.kotlin.test.util.moduleLibrary
 import org.jetbrains.kotlin.test.util.multiRootProjectLibrary
 import org.jetbrains.kotlin.test.util.projectLibrary
-import org.junit.Assert
-import java.io.File
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertInstanceOf
 import java.nio.file.Files
 import kotlin.io.path.readBytes
+import kotlin.time.Duration.Companion.minutes
 
-class KotlinProjectStructureTest : AbstractMultiModuleTest() {
+@TestApplication
+class KotlinProjectStructureTest {
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
 
-    override fun getTestProjectJdk(): Sdk = IdeaTestUtil.getMockJdk11()
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, "", testProjectJdk = { IdeaTestUtil.getMockJdk11() })
 
-    override fun getTestDataDirectory(): File = throw UnsupportedOperationException()
+    private val project get() = fixture.project
 
-    fun `test unrelated library`() {
+    @Test
+    fun `test unrelated library`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val moduleWithLibrary = createModule(
             moduleName = "a",
             srcContentSpec = directoryContent {
@@ -102,12 +117,14 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
 
         val libraryName = "lib"
-        moduleLibrary(
-          moduleWithLibrary,
-          libraryName = libraryName,
-          classesRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot,
-          sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
-        )
+        withContext(Dispatchers.EDT) {
+            moduleLibrary(
+              moduleWithLibrary,
+              libraryName = libraryName,
+              classesRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot,
+              sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
+            )
+        }
 
         createModule(
             moduleName = "b",
@@ -136,7 +153,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertEquals(librarySourceModuleWithoutContext, librarySourceModuleWithUnrelatedContext)
     }
 
-    fun `test module library`() {
+    @Test
+    fun `test module library`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val moduleA = createModule(
             moduleName = "a",
             srcContentSpec = directoryContent {
@@ -149,20 +167,24 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
 
         val libraryName = "module_library"
-        val library = moduleLibrary(
-          moduleA,
-          libraryName = libraryName,
-          classesRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot,
-          sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
-        )
+        val library = withContext(Dispatchers.EDT) {
+            moduleLibrary(
+              moduleA,
+              libraryName = libraryName,
+              classesRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot,
+              sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
+            )
+        }
 
         val kotlinReflectLibraryName = "kotlin reflect"
-        val kotlinReflectLibrary = moduleLibrary(
-          moduleA,
-          libraryName = kotlinReflectLibraryName,
-          classesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
-          sourcesRoot = TestKotlinArtifacts.kotlinReflectSources.jarRoot,
-        )
+        val kotlinReflectLibrary = withContext(Dispatchers.EDT) {
+            moduleLibrary(
+              moduleA,
+              libraryName = kotlinReflectLibraryName,
+              classesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
+              sourcesRoot = TestKotlinArtifacts.kotlinReflectSources.jarRoot,
+            )
+        }
 
         val sourceFile = getFile("Main.kt")
 
@@ -176,7 +198,10 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         val libraryModuleWithContext = kaModuleWithAssertion<KaLibraryModule>(libraryFile, contextualModule = sourceModule)
 
         assertEquals(libraryModuleWithoutContext, libraryModuleWithContext)
-        assertTrue("The library module must be in dependencies", libraryModuleWithContext in sourceModule.directRegularDependencies)
+        assertTrue(
+            readAction { libraryModuleWithContext in sourceModule.directRegularDependencies },
+            "The library module must be in dependencies",
+        )
 
         val libSourceFile = getFile("Comparator.kt")
         val libSourceModule = kaModuleWithAssertion<KaLibrarySourceModule>(libSourceFile)
@@ -193,7 +218,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertEquals(libraryName, libraryModule.libraryName)
     }
 
-    fun `test module library with jar directory`() {
+    @Test
+    fun `test module library with jar directory`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val jarDirectory = directoryContent {
             file("kotlin-reflect.jar", TestKotlinArtifacts.kotlinReflect.readBytes())
         }.generateInVirtualTempDir()
@@ -201,7 +227,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         doTestModuleLibraryWithJarDirectory(jarDirectory, recursive = false)
     }
 
-    fun `test module library with recursive jar directory`() {
+    @Test
+    fun `test module library with recursive jar directory`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val jarDirectory = directoryContent {
             dir("nested") {
                 dir("deeper") {
@@ -213,15 +240,18 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         doTestModuleLibraryWithJarDirectory(jarDirectory, recursive = true)
     }
 
-    private fun doTestModuleLibraryWithJarDirectory(jarDirectory: VirtualFile, recursive: Boolean) {
+    private suspend fun doTestModuleLibraryWithJarDirectory(jarDirectory: VirtualFile, recursive: Boolean) {
         val module = createModule("a")
         val libraryName = "jar_directory_library"
-        val library = moduleLibrary(module, libraryName = libraryName)
-        runWriteAction {
-            with(library.modifiableModel) {
-                addJarDirectory(jarDirectory, recursive, OrderRootType.CLASSES)
-                commit()
+        val library = withContext(Dispatchers.EDT) {
+            val library = moduleLibrary(module, libraryName = libraryName)
+            runWriteAction {
+                with(library.modifiableModel) {
+                    addJarDirectory(jarDirectory, recursive, OrderRootType.CLASSES)
+                    commit()
+                }
             }
+            library
         }
         IndexingTestUtil.waitUntilIndexesAreReady(project)
 
@@ -231,8 +261,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
 
         val libraryModule = library.toKaModule()
         assertTrue(
+            readAction { classFile.virtualFile in libraryModule.contentScope },
             "The content scope of the library module must contain the class files of the jars in the jar directory",
-            classFile.virtualFile in libraryModule.contentScope,
         )
 
         val libraryModuleForFile = kaModuleWithAssertion<KaLibraryModule>(classFile)
@@ -241,37 +271,41 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertKotlinClassFoundFromJava(module)
     }
 
-    fun `test module library with jar added to jar directory later`() {
+    @Test
+    fun `test module library with jar added to jar directory later`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val jarDirectory = directoryContent {}.generateInVirtualTempDir()
 
         val module = createModule("a")
         val libraryName = "jar_directory_library"
-        val library = moduleLibrary(module, libraryName = libraryName)
-        runWriteAction {
-            with(library.modifiableModel) {
-                addJarDirectory(jarDirectory, /* recursive = */ false, OrderRootType.CLASSES)
-                commit()
+        val library = withContext(Dispatchers.EDT) {
+            val library = moduleLibrary(module, libraryName = libraryName)
+            runWriteAction {
+                with(library.modifiableModel) {
+                    addJarDirectory(jarDirectory, /* recursive = */ false, OrderRootType.CLASSES)
+                    commit()
+                }
             }
+            library
         }
         IndexingTestUtil.waitUntilIndexesAreReady(project)
 
         // Create the library module and its content scope while the jar directory is still empty.
         val initialLibraryModule = library.toKaModule()
-        assertTrue(initialLibraryModule.binaryVirtualFiles.isEmpty())
-        assertNotNull(initialLibraryModule.contentScope)
+        assertTrue(readAction { initialLibraryModule.binaryVirtualFiles.isEmpty() })
+        assertNotNull(readAction { initialLibraryModule.contentScope })
 
         addJarToJarDirectoryOnDisk(jarDirectory)
 
         val classFile = getFile("KProperties.class", LibraryScope(project, library))
         assertTrue(
+            readAction { ProjectFileIndex.getInstance(project).isInLibraryClasses(classFile.virtualFile) },
             "The platform file index must contain the class files of a jar added to the jar directory later",
-            ProjectFileIndex.getInstance(project).isInLibraryClasses(classFile.virtualFile),
         )
 
         val libraryModule = library.toKaModule()
         assertTrue(
+            readAction { classFile.virtualFile in libraryModule.contentScope },
             "The content scope of the library module must contain the class files of a jar added to the jar directory later",
-            classFile.virtualFile in libraryModule.contentScope,
         )
 
         val libraryModuleForFile = kaModuleWithAssertion<KaLibraryModule>(classFile)
@@ -280,32 +314,36 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertKotlinClassFoundFromJava(module)
     }
 
-    fun `test module library with jar removed from jar directory later`() {
+    @Test
+    fun `test module library with jar removed from jar directory later`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val jarDirectory = directoryContent {
             file("kotlin-reflect.jar", TestKotlinArtifacts.kotlinReflect.readBytes())
         }.generateInVirtualTempDir()
 
         val module = createModule("a")
-        val library = moduleLibrary(module, libraryName = "jar_directory_library")
-        runWriteAction {
-            with(library.modifiableModel) {
-                addJarDirectory(jarDirectory, /* recursive = */ false, OrderRootType.CLASSES)
-                commit()
+        val library = withContext(Dispatchers.EDT) {
+            val library = moduleLibrary(module, libraryName = "jar_directory_library")
+            runWriteAction {
+                with(library.modifiableModel) {
+                    addJarDirectory(jarDirectory, /* recursive = */ false, OrderRootType.CLASSES)
+                    commit()
+                }
             }
+            library
         }
         IndexingTestUtil.waitUntilIndexesAreReady(project)
 
         // Create the library module and its content scope while the jar is still present.
         val classFile = getFile("KProperties.class", LibraryScope(project, library))
         val initialLibraryModule = library.toKaModule()
-        assertTrue(classFile.virtualFile in initialLibraryModule.contentScope)
+        assertTrue(readAction { classFile.virtualFile in initialLibraryModule.contentScope })
 
         Files.delete(jarDirectory.toNioPath().resolve("kotlin-reflect.jar"))
         refreshJarDirectory(jarDirectory)
 
         assertTrue(
+            library.toKaModule().let { readAction { it.binaryVirtualFiles.isEmpty() } },
             "The binary roots of the library module must not contain a jar which has been removed from the jar directory",
-            library.toKaModule().binaryVirtualFiles.isEmpty(),
         )
     }
 
@@ -331,14 +369,17 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
     /**
      * Checks that [JavaPsiFacade] finds a Kotlin-compiled library class. See KTIJ-39129.
      */
-    private fun assertKotlinClassFoundFromJava(module: Module) {
+    private suspend fun assertKotlinClassFoundFromJava(module: Module) {
         val className = "kotlin.reflect.full.IllegalCallableAccessException"
-        val psiClass = JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.moduleWithLibrariesScope(module))
-        assertNotNull("JavaPsiFacade must find the Kotlin-compiled class $className", psiClass)
+        val psiClass = readAction {
+            JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.moduleWithLibrariesScope(module))
+        }
+        assertNotNull(psiClass, "JavaPsiFacade must find the Kotlin-compiled class $className")
         assertInstanceOf<KtLightClass>(psiClass)
     }
 
-    fun `test module libraries with the same shared content`() {
+    @Test
+    fun `test module libraries with the same shared content`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val sharedLibraryContentRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot
         val moduleA = createModule(
             moduleName = "a",
@@ -350,11 +391,13 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
 
         val libraryAName = "module_library_a"
-        val libraryA = moduleLibrary(
-            moduleA,
-            libraryName = libraryAName,
-            classesRoot = sharedLibraryContentRoot,
-        )
+        val libraryA = withContext(Dispatchers.EDT) {
+            moduleLibrary(
+                moduleA,
+                libraryName = libraryAName,
+                classesRoot = sharedLibraryContentRoot,
+            )
+        }
 
         val moduleB = createModule(
             moduleName = "b",
@@ -367,20 +410,24 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
 
         val sharedLibrarySourceContentRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot
         val libraryBName = "module_library_b"
-        val libraryB = moduleLibrary(
-            moduleB,
-            libraryName = libraryBName,
-            classesRoot = sharedLibraryContentRoot,
-            sourcesRoot = sharedLibrarySourceContentRoot,
-        )
+        val libraryB = withContext(Dispatchers.EDT) {
+            moduleLibrary(
+                moduleB,
+                libraryName = libraryBName,
+                classesRoot = sharedLibraryContentRoot,
+                sourcesRoot = sharedLibrarySourceContentRoot,
+            )
+        }
 
         val libraryCName = "module_library_c"
-        val libraryC = moduleLibrary(
-          moduleA,
-          libraryName = libraryCName,
-          classesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
-          sourcesRoot = sharedLibrarySourceContentRoot,
-        )
+        val libraryC = withContext(Dispatchers.EDT) {
+            moduleLibrary(
+              moduleA,
+              libraryName = libraryCName,
+              classesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
+              sourcesRoot = sharedLibrarySourceContentRoot,
+            )
+        }
 
         val sourceAFile = getFile("A.kt")
         val sourceBFile = getFile("B.kt")
@@ -390,40 +437,50 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
 
         val libraryAFile = getFile("KotlinCompileDaemon.class", libraryAScope)
         val libraryBFile = getFile("KotlinCompileDaemon.class", libraryBScope)
-        assertEquals("Files from libraries A and B must be the same due to sharing", libraryAFile, libraryBFile)
+        assertEquals(libraryAFile, libraryBFile, "Files from libraries A and B must be the same due to sharing")
 
         // -------> A module logic (the first one in the order)
         var libraryBModuleWithoutContext = kaModuleWithAssertion<KaLibraryModule>(libraryAFile)
-        assertEquals("Should be first module with sources", libraryBName, libraryBModuleWithoutContext.libraryName)
+        assertEquals(libraryBName, libraryBModuleWithoutContext.libraryName, "Should be first module with sources")
 
         val sourceAModule = kaModuleWithAssertion<KaSourceModule>(sourceAFile)
         val libraryAModuleWithContext = kaModuleWithAssertion<KaLibraryModule>(libraryAFile, contextualModule = sourceAModule)
-        assertNotSame("Modules with sources are preferred to module without sources", libraryBModuleWithoutContext, libraryAModuleWithContext)
-        assertTrue("The library module must be in dependencies", libraryAModuleWithContext in sourceAModule.directRegularDependencies)
+        assertNotSame(
+            libraryBModuleWithoutContext,
+            libraryAModuleWithContext,
+            "Modules with sources are preferred to module without sources",
+        )
+        assertTrue(
+            readAction { libraryAModuleWithContext in sourceAModule.directRegularDependencies },
+            "The library module must be in dependencies",
+        )
 
         // -------> B module logic (the last one in the order)
         libraryBModuleWithoutContext = kaModuleWithAssertion<KaLibraryModule>(libraryBFile)
         assertEquals(
-            "The library name should be from the first module with sources due to a context absence",
             libraryBName,
             libraryBModuleWithoutContext.libraryName,
+            "The library name should be from the first module with sources due to a context absence",
         )
 
         val sourceBModule = kaModuleWithAssertion<KaSourceModule>(sourceBFile)
         val libraryBModuleWithContext = kaModuleWithAssertion<KaLibraryModule>(libraryBFile, contextualModule = sourceBModule)
         assertEquals(
-            "The library name must be from the corresponding module if a context passed",
             libraryBName,
             libraryBModuleWithContext.libraryName,
+            "The library name must be from the corresponding module if a context passed",
         )
 
-      Assert.assertEquals(
-        "The library module must be from the corresponding module if a context passed",
+      assertEquals(
         libraryBModuleWithoutContext,
         libraryBModuleWithContext,
+        "The library module must be from the corresponding module if a context passed",
       )
 
-        assertTrue("The library module must be in dependencies", libraryBModuleWithContext in sourceBModule.directRegularDependencies)
+        assertTrue(
+            readAction { libraryBModuleWithContext in sourceBModule.directRegularDependencies },
+            "The library module must be in dependencies",
+        )
 
         val libraryCFile = getFile("KProperties.class")
         val libraryCModule = kaModuleWithAssertion<KaLibraryModule>(libraryCFile)
@@ -433,36 +490,42 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         val sharedLibrarySourceModuleWithoutContext = kaModuleWithAssertion<KaLibrarySourceModule>(sharedLibrarySourceFile)
         val libraryBModule = libraryB.toKaModule()
         assertEquals(
-            "The library source should be from the first module due to a context absence",
             libraryBModule.librarySources!!,
             sharedLibrarySourceModuleWithoutContext,
+            "The library source should be from the first module due to a context absence",
         )
 
         assertEquals(
-            "The library source must be the same due to the same context as the first library",
             libraryBModule.librarySources!!,
-            kaModuleWithAssertion<KaLibrarySourceModule>(sharedLibrarySourceFile, moduleA.toKaSourceModule(KaSourceModuleKind.PRODUCTION)),
+            kaModuleWithAssertion<KaLibrarySourceModule>(
+                sharedLibrarySourceFile,
+                readAction { moduleA.toKaSourceModule(KaSourceModuleKind.PRODUCTION) },
+            ),
+            "The library source must be the same due to the same context as the first library",
         )
 
         val sharedLibrarySourceModuleWithBContext = kaModuleWithAssertion<KaLibrarySourceModule>(sharedLibrarySourceFile, sourceBModule)
-        Assert.assertEquals(
-            "The library source module must be from the corresponding module if a context passed",
+        assertEquals(
             libraryBModule.librarySources!!,
             sharedLibrarySourceModuleWithBContext,
+            "The library source module must be from the corresponding module if a context passed",
         )
 
         assertEquals(libraryBModuleWithContext.librarySources, sharedLibrarySourceModuleWithBContext)
     }
 
-    fun `test project libraries with shared classes root search in context of transitively dependent module`() {
+    @Test
+    fun `test project libraries with shared classes root search in context of transitively dependent module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val sharedClassesRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot
 
         // Names are important – the unrelated library must be the first one to be met
-        val libraryUnrelated = projectLibrary(
-            "lib_for_a",
-            classesRoot = sharedClassesRoot,
-            sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
-        )
+        val libraryUnrelated = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                "lib_for_a",
+                classesRoot = sharedClassesRoot,
+                sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
+            )
+        }
         createModule(
             moduleName = "a",
             srcContentSpec = directoryContent {
@@ -472,11 +535,13 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
             }
         ).apply { addDependency(libraryUnrelated) }
 
-        val libraryForB = projectLibrary(
-            "lib_for_b",
-            classesRoot = sharedClassesRoot,
-            sourcesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
-        )
+        val libraryForB = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                "lib_for_b",
+                classesRoot = sharedClassesRoot,
+                sourcesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
+            )
+        }
         val moduleB = createModule(
             moduleName = "b",
             srcContentSpec = directoryContent {
@@ -494,22 +559,25 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
             }
         )
         moduleB.addDependency(libraryForB, exported = true)
-        moduleC.addDependency(moduleB)
+        moduleC.addModuleDependency(moduleB)
 
         val kaModuleC = kaModuleWithAssertion<KaSourceModule>(getFile("C.kt"))
         val foundLib = kaModuleWithAssertion<KaLibraryModule>(getFile("KotlinCompileDaemon.class"), contextualModule = kaModuleC)
         assertEquals(libraryForB.name, foundLib.libraryName)
     }
 
-    fun `test when searching transitive lib consider isExported flag on lib`() {
+    @Test
+    fun `test when searching transitive lib consider isExported flag on lib`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val sharedClassesRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot
 
         // Names are important – the unrelated library must be the first one to be met
-        val libraryUnrelated = projectLibrary(
-            "lib_for_a",
-            classesRoot = sharedClassesRoot,
-            sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
-        )
+        val libraryUnrelated = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                "lib_for_a",
+                classesRoot = sharedClassesRoot,
+                sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
+            )
+        }
         createModule(
             moduleName = "a",
             srcContentSpec = directoryContent {
@@ -519,11 +587,13 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
             }
         ).apply { addDependency(libraryUnrelated, exported = false) }
 
-        val libraryForB = projectLibrary(
-            "lib_for_b",
-            classesRoot = sharedClassesRoot,
-            sourcesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
-        )
+        val libraryForB = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                "lib_for_b",
+                classesRoot = sharedClassesRoot,
+                sourcesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
+            )
+        }
         val moduleB = createModule(
             moduleName = "b",
             srcContentSpec = directoryContent {
@@ -541,7 +611,7 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
             }
         )
         moduleB.addDependency(libraryForB, exported = false)
-        moduleC.addDependency(moduleB)
+        moduleC.addModuleDependency(moduleB)
 
         val kaModuleC = kaModuleWithAssertion<KaSourceModule>(getFile("C.kt"))
         val libraryModule = kaModuleWithAssertion<KaLibraryModule>(getFile("KotlinCompileDaemon.class"), contextualModule = kaModuleC)
@@ -549,15 +619,18 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertEquals(libraryUnrelated.name, libraryModule.libraryName)
     }
 
-    fun `test when searching transitive lib consider isExported flag on module`() {
+    @Test
+    fun `test when searching transitive lib consider isExported flag on module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val sharedClassesRoot = TestKotlinArtifacts.kotlinDaemon.jarRoot
 
         // Names are important – the unrelated library must be the first one to be met
-        val libraryUnrelated = projectLibrary(
-            "lib_for_a",
-            classesRoot = sharedClassesRoot,
-            sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
-        )
+        val libraryUnrelated = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                "lib_for_a",
+                classesRoot = sharedClassesRoot,
+                sourcesRoot = TestKotlinArtifacts.kotlinStdlibSources.jarRoot,
+            )
+        }
         createModule(
             moduleName = "a",
             srcContentSpec = directoryContent {
@@ -567,11 +640,13 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
             }
         ).apply { addDependency(libraryUnrelated, exported = false) }
 
-        val libraryForB = projectLibrary(
-            "lib_for_b",
-            classesRoot = sharedClassesRoot,
-            sourcesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
-        )
+        val libraryForB = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                "lib_for_b",
+                classesRoot = sharedClassesRoot,
+                sourcesRoot = TestKotlinArtifacts.kotlinReflect.jarRoot,
+            )
+        }
         val moduleB = createModule(
             moduleName = "b",
             srcContentSpec = directoryContent {
@@ -597,8 +672,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
             }
         )
         moduleB.addDependency(libraryForB, exported = true)
-        moduleC.addDependency(moduleB, exported = false)
-        moduleD.addDependency(moduleC)
+        moduleC.addModuleDependency(moduleB, exported = false)
+        moduleD.addModuleDependency(moduleC)
 
         val kaModuleD = kaModuleWithAssertion<KaSourceModule>(getFile("D.kt"))
         val libraryModule = kaModuleWithAssertion<KaLibraryModule>(getFile("KotlinCompileDaemon.class"), contextualModule = kaModuleD)
@@ -606,21 +681,24 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertEquals(libraryUnrelated.name, libraryModule.libraryName)
     }
 
-    fun `test kotlin metadata files are ignored in a JVM library module containing common files`() {
+    @Test
+    fun `test kotlin metadata files are ignored in a JVM library module containing common files`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // We need a library module which includes both JVM and common files. Then it is marked as a JVM library but also contains
         // `.kotlin_metadata` files that should be ignored. See KT-74907.
         //
         // Trying this with a 2.x stdlib fails because that version of `kotlin-stdlib-common` doesn't contain `.kotlin_metadata` files, only
         // `.knm` files.
-        val hybridLibrary = multiRootProjectLibrary(
-            classRoots = listOf(
-                TestKotlinArtifacts.kotlinStdlibLegacy1922.jarRoot,
-                TestKotlinArtifacts.kotlinStdlibCommonLegacy1922.jarRoot,
-            ),
-        )
+        val hybridLibrary = withContext(Dispatchers.EDT) {
+            project.multiRootProjectLibrary(
+                classRoots = listOf(
+                    TestKotlinArtifacts.kotlinStdlibLegacy1922.jarRoot,
+                    TestKotlinArtifacts.kotlinStdlibCommonLegacy1922.jarRoot,
+                ),
+            )
+        }
 
         val module = createModule("a").apply { addDependency(hybridLibrary) }
-        val kaSourceModule = module.toKaSourceModule(KaSourceModuleKind.PRODUCTION)
+        val kaSourceModule = readAction { module.toKaSourceModule(KaSourceModuleKind.PRODUCTION) }
 
         val libraryScope = LibraryScope(project, hybridLibrary)
 
@@ -631,21 +709,24 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         val metadataFile = getFile("AbstractCollection.kotlin_metadata", libraryScope)
         kaModuleWithAssertion<KaNotUnderContentRootModule>(metadataFile, contextualModule = kaSourceModule)
 
-        assertTrue(classFile.virtualFile in libraryModule.contentScope)
-        assertFalse(metadataFile.virtualFile in libraryModule.contentScope)
+        assertTrue(readAction { classFile.virtualFile in libraryModule.contentScope })
+        assertFalse(readAction { metadataFile.virtualFile in libraryModule.contentScope })
     }
 
-    fun `test knm files are ignored in a JVM library module containing common files`() {
+    @Test
+    fun `test knm files are ignored in a JVM library module containing common files`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See the `.kotlin_metadata` test above for the motivation. Here, we have a 2.x `kotlin-stdlib-common` which contains `.knm` files.
-        val hybridLibrary = multiRootProjectLibrary(
-            classRoots = listOf(
-                TestKotlinArtifacts.kotlinStdlib.jarRoot,
-                TestKotlinArtifacts.kotlinStdlibCommon.jarRoot,
-            ),
-        )
+        val hybridLibrary = withContext(Dispatchers.EDT) {
+            project.multiRootProjectLibrary(
+                classRoots = listOf(
+                    TestKotlinArtifacts.kotlinStdlib.jarRoot,
+                    TestKotlinArtifacts.kotlinStdlibCommon.jarRoot,
+                ),
+            )
+        }
 
         val module = createModule("a").apply { addDependency(hybridLibrary) }
-        val kaSourceModule = module.toKaSourceModule(KaSourceModuleKind.PRODUCTION)
+        val kaSourceModule = readAction { module.toKaSourceModule(KaSourceModuleKind.PRODUCTION) }
 
         val libraryScope = LibraryScope(project, hybridLibrary)
 
@@ -656,33 +737,38 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         val metadataFile = getFile("00_collections.knm", libraryScope)
         kaModuleWithAssertion<KaNotUnderContentRootModule>(metadataFile, contextualModule = kaSourceModule)
 
-        assertTrue(classFile.virtualFile in libraryModule.contentScope)
-        assertFalse(metadataFile.virtualFile in libraryModule.contentScope)
+        assertTrue(readAction { classFile.virtualFile in libraryModule.contentScope })
+        assertFalse(readAction { metadataFile.virtualFile in libraryModule.contentScope })
     }
 
-    fun `test common library is preferred over JVM and common library hybrid for knm file`() {
+    @Test
+    fun `test common library is preferred over JVM and common library hybrid for knm file`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-74907. If a `.knm` file is contained in both a JVM and a common library, the common library should be returned as a module
         // of the `.knm` file.
         val hybridLibraryName = "hybrid-library"
-        val hybridLibrary = multiRootProjectLibrary(
-            libraryName = hybridLibraryName,
-            classRoots = listOf(
-                TestKotlinArtifacts.kotlinStdlib.jarRoot,
-                TestKotlinArtifacts.kotlinStdlibCommon.jarRoot,
-            ),
-        )
+        val hybridLibrary = withContext(Dispatchers.EDT) {
+            project.multiRootProjectLibrary(
+                libraryName = hybridLibraryName,
+                classRoots = listOf(
+                    TestKotlinArtifacts.kotlinStdlib.jarRoot,
+                    TestKotlinArtifacts.kotlinStdlibCommon.jarRoot,
+                ),
+            )
+        }
 
         val commonLibraryName = "common-library"
-        val commonLibrary = projectLibrary(
-            libraryName = commonLibraryName,
-            classesRoot = TestKotlinArtifacts.kotlinStdlibCommon.jarRoot,
-        )
+        val commonLibrary = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                libraryName = commonLibraryName,
+                classesRoot = TestKotlinArtifacts.kotlinStdlibCommon.jarRoot,
+            )
+        }
 
         val module = createModule("a").apply {
             addDependency(hybridLibrary)
             addDependency(commonLibrary)
         }
-        val kaSourceModule = module.toKaSourceModule(KaSourceModuleKind.PRODUCTION)
+        val kaSourceModule = readAction { module.toKaSourceModule(KaSourceModuleKind.PRODUCTION) }
 
         val libraryScope = LibraryScope(project, hybridLibrary)
 
@@ -699,14 +785,15 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertEquals(commonLibraryName, commonLibraryModule.libraryName)
         assertEquals(CommonPlatforms.defaultCommonPlatform, commonLibraryModule.targetPlatform)
 
-        assertTrue(classFile.virtualFile in hybridLibraryModule.contentScope)
-        assertFalse(metadataFile.virtualFile in hybridLibraryModule.contentScope)
+        assertTrue(readAction { classFile.virtualFile in hybridLibraryModule.contentScope })
+        assertFalse(readAction { metadataFile.virtualFile in hybridLibraryModule.contentScope })
 
-        assertFalse(classFile.virtualFile in commonLibraryModule.contentScope)
-        assertTrue(metadataFile.virtualFile in commonLibraryModule.contentScope)
+        assertFalse(readAction { classFile.virtualFile in commonLibraryModule.contentScope })
+        assertTrue(readAction { metadataFile.virtualFile in commonLibraryModule.contentScope })
     }
 
-    fun `test source module`() {
+    @Test
+    fun `test source module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         createModule(
           moduleName = "a",
           srcContentSpec = directoryContent {
@@ -727,7 +814,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertKaModuleType<KaSourceModule>("Test.kt")
     }
 
-    fun `test KaSourceModule cache invalidation`() {
+    @Test
+    fun `test KaSourceModule cache invalidation`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val main = createModule(
             moduleName = "main",
             srcContentSpec = directoryContent {
@@ -737,10 +825,10 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
 
         val dependents = createSimpleSourceModules(count = 3)
         for (dependent in dependents) {
-            dependent.module.addDependency(main)
+            dependent.module.addModuleDependency(main)
         }
 
-        fun doTest(
+        suspend fun doTest(
             shouldBeInvalidated: Boolean,
             shouldDependentsBeInvalidated: Boolean = shouldBeInvalidated,
             createEvent: (KaModule) -> KotlinModificationEvent,
@@ -749,7 +837,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
                 shouldBeInvalidated,
                 shouldDependentsBeInvalidated,
                 getModuleByFileFromThatModule = {
-                    getFile("Main.kt").getKaModuleOfType<KaSourceModule>(project, useSiteModule = null)
+                    val file = getFile("Main.kt")
+                    readAction { file.getKaModuleOfType<KaSourceModule>(project, useSiteModule = null) }
                 },
                 getDependentModulesByCorrespondingPsiFiles = {
                     dependents.map { it.getter() }
@@ -772,20 +861,23 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
 
     private data class ModuleWithGetterByFile(
         val module: Module,
-        val getter: () -> KaSourceModule,
+        val getter: suspend () -> KaSourceModule,
     )
 
-    fun `test KaLibraryModule library cache invalidation`() {
-        val lib = projectLibrary(
-            classesRoot = TestKotlinArtifacts.kotlinStdlib.jarRoot,
-        )
+    @Test
+    fun `test KaLibraryModule library cache invalidation`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val lib = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+                classesRoot = TestKotlinArtifacts.kotlinStdlib.jarRoot,
+            )
+        }
 
         val dependents = createSimpleSourceModules(count = 3)
         for (dependent in dependents) {
             dependent.module.addDependency(lib)
         }
 
-        fun doTest(
+        suspend fun doTest(
             shouldBeInvalidated: Boolean,
             shouldDependentsBeInvalidated: Boolean = shouldBeInvalidated,
             createEvent: (KaModule) -> KotlinModificationEvent,
@@ -794,11 +886,13 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
                 shouldBeInvalidated,
                 shouldDependentsBeInvalidated,
                 getModuleByFileFromThatModule = {
-                    val file = JavaPsiFacade.getInstance(project)
-                        .findClass("kotlin.Pair", GlobalSearchScope.everythingScope(project))
-                        ?: error("Can't find class 'kotlin.Pair'")
+                    readAction {
+                        val file = JavaPsiFacade.getInstance(project)
+                            .findClass("kotlin.Pair", GlobalSearchScope.everythingScope(project))
+                            ?: error("Can't find class 'kotlin.Pair'")
 
-                    file.getKaModuleOfType<KaLibraryModule>(project, useSiteModule = null)
+                        file.getKaModuleOfType<KaLibraryModule>(project, useSiteModule = null)
+                    }
                 },
                 getDependentModulesByCorrespondingPsiFiles = {
                     dependents.map { it.getter() }
@@ -817,10 +911,13 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         doTest(shouldBeInvalidated = false) { KotlinGlobalSourceOutOfBlockModificationEvent }
     }
 
-    fun `test KaLibraryModule sdk cache invalidation`() {
+    @Test
+    fun `test KaLibraryModule sdk cache invalidation`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val jdk = IdeaTestUtil.getMockJdk17("JDK")
-        runWriteAction {
-            ProjectJdkTable.getInstance().addJdk(jdk, testRootDisposable)
+        withContext(Dispatchers.EDT) {
+            runWriteAction {
+                ProjectJdkTable.getInstance().addJdk(jdk, fixture.testRootDisposable)
+            }
         }
         val dependents = createSimpleSourceModules(count = 3)
         for (dependent in dependents) {
@@ -830,7 +927,7 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
             }
         }
 
-        fun doTest(
+        suspend fun doTest(
             shouldBeInvalidated: Boolean,
             shouldDependentsBeInvalidated: Boolean = shouldBeInvalidated,
             createEvent: (KaModule) -> KotlinModificationEvent,
@@ -839,10 +936,12 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
                 shouldBeInvalidated,
                 shouldDependentsBeInvalidated,
                 getModuleByFileFromThatModule = {
-                    val file = JavaPsiFacade.getInstance(project).findClass("java.lang.String", GlobalSearchScope.allScope(project))
-                        ?: error("Can't find class 'java.lang.String'")
+                    readAction {
+                        val file = JavaPsiFacade.getInstance(project).findClass("java.lang.String", GlobalSearchScope.allScope(project))
+                            ?: error("Can't find class 'java.lang.String'")
 
-                    file.getKaModuleOfType<KaLibraryModule>(project, useSiteModule = null)
+                        file.getKaModuleOfType<KaLibraryModule>(project, useSiteModule = null)
+                    }
                 },
                 getDependentModulesByCorrespondingPsiFiles = {
                     dependents.map { it.getter() }
@@ -861,7 +960,7 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         doTest(shouldBeInvalidated = false) { KotlinGlobalSourceOutOfBlockModificationEvent }
     }
 
-    private fun createSimpleSourceModules(count: Int): List<ModuleWithGetterByFile> {
+    private suspend fun createSimpleSourceModules(count: Int): List<ModuleWithGetterByFile> {
         require(count > 0) { "The count must be greater than zero" }
         return (0 until count).map { i ->
             val className = "Class$i"
@@ -872,19 +971,20 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
                     dir("one") { file(fileName, "class $className") }
                 }
             )
-            val getter: () -> KaSourceModule = ({
-                getFile(fileName).getKaModuleOfType<KaSourceModule>(project, useSiteModule = null)
+            val getter: suspend () -> KaSourceModule = ({
+                val file = getFile(fileName)
+                readAction { file.getKaModuleOfType<KaSourceModule>(project, useSiteModule = null) }
             })
             ModuleWithGetterByFile(module, getter)
         }
     }
 
 
-    private fun doInvalidationModuleTest(
+    private suspend fun doInvalidationModuleTest(
         shouldBeInvalidated: Boolean,
         shouldDependentsBeInvalidated: Boolean,
-        getModuleByFileFromThatModule: () -> KaModule,
-        getDependentModulesByCorrespondingPsiFiles: () -> List<KaModule>,
+        getModuleByFileFromThatModule: suspend () -> KaModule,
+        getDependentModulesByCorrespondingPsiFiles: suspend () -> List<KaModule>,
         createEvent: (KaModule) -> KotlinModificationEvent
     ) {
         val initialKaModule = getModuleByFileFromThatModule()
@@ -900,17 +1000,13 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
 
         fun check(initial: KaModule, after: KaModule, shouldBeInvalidated: Boolean, moduleDescription: String) {
             if (shouldBeInvalidated) {
-                assertNotSame(
-                    "Expected that ${moduleDescription} IS invalidated but they ARE the same. Event: $event. Initial module: $initial. Module after: $after",
-                    initial,
-                    after,
-                )
+                assertNotSame(initial, after) {
+                    "Expected that ${moduleDescription} IS invalidated but they ARE the same. Event: $event. Initial module: $initial. Module after: $after"
+                }
             } else {
-                assertSame(
-                    "Expected that ${moduleDescription} IS NOT invalidated but they ARE NOT the same. Event: $event. Initial module: $initial. Module after: $after",
-                    initial,
-                    after,
-                )
+                assertSame(initial, after) {
+                    "Expected that ${moduleDescription} IS NOT invalidated but they ARE NOT the same. Event: $event. Initial module: $initial. Module after: $after"
+                }
             }
         }
 
@@ -927,13 +1023,16 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         }
     }
 
-    fun `test different jdks attached to project modules`() {
+    @Test
+    fun `test different jdks attached to project modules`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val mockJdkA = IdeaTestUtil.getMockJdk17("module A JDK")
         val mockJdkB = IdeaTestUtil.getMockJdk17("module B JDK")
 
-      runWriteAction {
-        ProjectJdkTable.getInstance().addJdk(mockJdkA, testRootDisposable)
-        ProjectJdkTable.getInstance().addJdk(mockJdkB, testRootDisposable)
+      withContext(Dispatchers.EDT) {
+        runWriteAction {
+          ProjectJdkTable.getInstance().addJdk(mockJdkA, fixture.testRootDisposable)
+          ProjectJdkTable.getInstance().addJdk(mockJdkB, fixture.testRootDisposable)
+        }
       }
 
         val moduleA = createModule(moduleName = "a", srcContentSpec = directoryContent {})
@@ -949,24 +1048,27 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         }
 
         //a class from "jdk" which belongs to 2 order entries
-        val stringClass = JavaPsiFacade.getInstance(project).findClasses("java.lang.String", GlobalSearchScope.allScope(project))
-            // default module is created with jdk 11 and as it's un
-            .find { it.containingFile.virtualFile.path.contains("1.7") }!!
+        val stringClass = readAction {
+            JavaPsiFacade.getInstance(project).findClasses("java.lang.String", GlobalSearchScope.allScope(project))
+                // default module is created with jdk 11 and as it's un
+                .find { it.containingFile.virtualFile.path.contains("1.7") }!!
+        }
 
-        val contextualModuleB = moduleB.toKaSourceModuleForProduction()!!
-        val module1 = stringClass.getKaModuleOfTypeSafe<KaLibraryModule>(project, contextualModuleB)
+        val contextualModuleB = readAction { moduleB.toKaSourceModuleForProduction()!! }
+        val module1 = readAction { stringClass.getKaModuleOfTypeSafe<KaLibraryModule>(project, contextualModuleB) }
 
-        assertNotNull("KaLibraryModule not found for module B", module1)
+        assertNotNull(module1, "KaLibraryModule not found for module B")
 
-        val contextualModuleA = moduleA.toKaSourceModuleForProduction()!!
-        val module2 = stringClass.getKaModuleOfTypeSafe<KaLibraryModule>(project, contextualModuleA)
+        val contextualModuleA = readAction { moduleA.toKaSourceModuleForProduction()!! }
+        val module2 = readAction { stringClass.getKaModuleOfTypeSafe<KaLibraryModule>(project, contextualModuleA) }
 
-        assertNotNull("KaLibraryModule not found for module A", module2)
+        assertNotNull(module2, "KaLibraryModule not found for module A")
 
-        assertNotSame("Different jdks are attached to modules, but one jdk is found by search", module1!!.openapiSdk, module2!!.openapiSdk)
+        assertNotSame(module1!!.openapiSdk, module2!!.openapiSdk, "Different jdks are attached to modules, but one jdk is found by search")
     }
 
-    fun `test that buildSrc sources belong to KaSourceModule`() {
+    @Test
+    fun `test that buildSrc sources belong to KaSourceModule`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         createModule(
             moduleName = "buildSrc",
             srcContentSpec = directoryContent {
@@ -992,7 +1094,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
     }
 
     @OptIn(KaExperimentalApi::class)
-    fun `test that script in buildSrc belong to KaScriptModule`() {
+    @Test
+    fun `test that script in buildSrc belong to KaScriptModule`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         createModule(
             moduleName = "buildSrc",
             srcContentSpec = directoryContent {
@@ -1004,7 +1107,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertKaModuleType<KaScriptModule>(scriptFile, kaModule(scriptFile))
     }
 
-    fun `test module of source directory`() {
+    @Test
+    fun `test module of source directory`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         createModule(
             moduleName = "a",
             srcContentSpec = directoryContent {
@@ -1017,17 +1121,18 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
 
         val file = getFile("Main.kt")
-        val psiDirectory = file.parent as PsiDirectory
+        val psiDirectory = readAction { file.parent as PsiDirectory }
 
         assertKaModuleType<KaSourceModule>(psiDirectory)
     }
 
-    fun `test out of content module`() {
+    @Test
+    fun `test out of content module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val dummyRoot = directoryContent { file("dummy.kt", "class A") }
             .generateInVirtualTempDir()
 
         val dummyVirtualFile = dummyRoot.findChild("dummy.kt")!!
-        val dummyFile = PsiManager.getInstance(project).findFile(dummyVirtualFile)!!
+        val dummyFile = readAction { PsiManager.getInstance(project).findFile(dummyVirtualFile)!! }
 
         assertKaModuleType<KaNotUnderContentRootModule>(dummyFile)
 
@@ -1044,17 +1149,20 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertKaModuleType<KaNotUnderContentRootModule>("resource.kt")
     }
 
-    fun `test dangling file module`() {
-        val file = createDummyFile("dummy.kt", "class A")
+    @Test
+    fun `test dangling file module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = readAction { fixture.createDummyFile("dummy.kt", "class A") }
         assertKaModuleType<KaDanglingFileModule>(file)
     }
 
-    fun `test dangling script file module`() {
-        val file = createDummyFile("dummy.kts", "class A")
+    @Test
+    fun `test dangling script file module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val file = readAction { fixture.createDummyFile("dummy.kts", "class A") }
         assertKaModuleType<KaDanglingFileModule>(file)
     }
 
-    fun `test dangling file cannot be analyzed in context module scope`() {
+    @Test
+    fun `test dangling file cannot be analyzed in context module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-71135.
         testDanglingFileElementCannotBeAnalyzedInContextModuleScope(
             setContextModuleExplicitly = false,
@@ -1062,7 +1170,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun `test dangling file element cannot be analyzed in context module scope`() {
+    @Test
+    fun `test dangling file element cannot be analyzed in context module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-71135.
         testDanglingFileElementCannotBeAnalyzedInContextModuleScope(
             setContextModuleExplicitly = false,
@@ -1070,7 +1179,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun `test dangling file cannot be analyzed in explicit context module scope`() {
+    @Test
+    fun `test dangling file cannot be analyzed in explicit context module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-83777.
         testDanglingFileElementCannotBeAnalyzedInContextModuleScope(
             setContextModuleExplicitly = true,
@@ -1078,7 +1188,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun `test dangling file element cannot be analyzed in explicit context module scope`() {
+    @Test
+    fun `test dangling file element cannot be analyzed in explicit context module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-83777.
         testDanglingFileElementCannotBeAnalyzedInContextModuleScope(
             setContextModuleExplicitly = true,
@@ -1086,8 +1197,7 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    @OptIn(KaAllowAnalysisOnEdt::class)
-    private fun testDanglingFileElementCannotBeAnalyzedInContextModuleScope(
+    private suspend fun testDanglingFileElementCannotBeAnalyzedInContextModuleScope(
         setContextModuleExplicitly: Boolean,
         selectElement: (KtFile) -> KtElement,
     ) {
@@ -1102,26 +1212,30 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         val sourceKtFile = getFile("A.kt")
         val sourceKaModule = kaModuleWithAssertion<KaSourceModule>(sourceKtFile)
 
-        val temporaryFile = KtPsiFactory.contextual(sourceKtFile).createFile("dummy.kt", "class A")
-        temporaryFile.originalFile = sourceKtFile
-        if (setContextModuleExplicitly) {
-            temporaryFile.contextModule = sourceKaModule
+        val temporaryFile = readAction {
+            val temporaryFile = KtPsiFactory.contextual(sourceKtFile).createFile("dummy.kt", "class A")
+            temporaryFile.originalFile = sourceKtFile
+            if (setContextModuleExplicitly) {
+                temporaryFile.contextModule = sourceKaModule
+            }
+            temporaryFile
         }
         assertKaModuleType<KaDanglingFileModule>(temporaryFile)
 
-        val targetElement = selectElement(temporaryFile)
+        val targetElement = readAction { selectElement(temporaryFile) }
 
-        allowAnalysisOnEdt {
+        readAction {
             analyze(sourceKaModule) {
                 assertFalse(
-                    "The dangling file element should not be analyzable in the scope of its context module.",
                     targetElement.canBeAnalysed(),
+                    "The dangling file element should not be analyzable in the scope of its context module.",
                 )
             }
         }
     }
 
-    fun `test physical dangling file can be analyzed in own module scope`() {
+    @Test
+    fun `test physical dangling file can be analyzed in own module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-83777.
         testDanglingFileElementCanBeAnalysedInOwnModule(
             isPhysical = true,
@@ -1129,7 +1243,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun `test physical dangling file element can be analyzed in own module scope`() {
+    @Test
+    fun `test physical dangling file element can be analyzed in own module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-83777.
         testDanglingFileElementCanBeAnalysedInOwnModule(
             isPhysical = true,
@@ -1137,7 +1252,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun `test non-physical dangling file can be analyzed in own module scope`() {
+    @Test
+    fun `test non-physical dangling file can be analyzed in own module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-83777.
         // This test ensures that the content scope of the dangling file module also supports non-physical files.
         testDanglingFileElementCanBeAnalysedInOwnModule(
@@ -1146,7 +1262,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun `test non-physical dangling file element can be analyzed in own module scope`() {
+    @Test
+    fun `test non-physical dangling file element can be analyzed in own module scope`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         // See KT-83777.
         // This test ensures that the content scope of the dangling file module also supports non-physical files.
         testDanglingFileElementCanBeAnalysedInOwnModule(
@@ -1155,8 +1272,7 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    @OptIn(KaAllowAnalysisOnEdt::class)
-    private fun testDanglingFileElementCanBeAnalysedInOwnModule(
+    private suspend fun testDanglingFileElementCanBeAnalysedInOwnModule(
         isPhysical: Boolean,
         selectElement: (KtFile) -> KtElement,
     ) {
@@ -1171,31 +1287,35 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         val sourceKtFile = getFile("A.kt")
         assertKaModuleType<KaSourceModule>(sourceKtFile)
 
-        val temporaryFile = KtPsiFactory.contextual(sourceKtFile, eventSystemEnabled = isPhysical).createFile("dummy.kt", "class A")
-        temporaryFile.originalFile = sourceKtFile
+        val temporaryFile = readAction {
+            val temporaryFile = KtPsiFactory.contextual(sourceKtFile, eventSystemEnabled = isPhysical).createFile("dummy.kt", "class A")
+            temporaryFile.originalFile = sourceKtFile
+            temporaryFile
+        }
 
         val danglingFileKaModule = kaModuleWithAssertion<KaDanglingFileModule>(temporaryFile)
 
-        val targetElement = selectElement(temporaryFile)
+        val targetElement = readAction { selectElement(temporaryFile) }
 
-        allowAnalysisOnEdt {
+        readAction {
             analyze(danglingFileKaModule) {
                 val physicalText = if (isPhysical) "physical" else "non-physical"
                 assertTrue(
-                    "The $physicalText dangling file element should be analyzable in the scope of its own module.",
                     targetElement.canBeAnalysed(),
+                    "The $physicalText dangling file element should be analyzable in the scope of its own module.",
                 )
             }
         }
     }
 
     @OptIn(KaExperimentalApi::class)
-    fun `test script module`() {
+    @Test
+    fun `test script module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val dummyRoot = directoryContent { file("dummy.kts", "class A") }
             .generateInVirtualTempDir()
 
         val dummyVirtualFile = dummyRoot.findChild("dummy.kts")!!
-        val dummyFile = PsiManager.getInstance(project).findFile(dummyVirtualFile)!!
+        val dummyFile = readAction { PsiManager.getInstance(project).findFile(dummyVirtualFile)!! }
 
         assertKaModuleType<KaScriptModule>(dummyFile)
 
@@ -1211,7 +1331,8 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         assertKaModuleType<KaScriptModule>("myScript.kts")
     }
 
-    fun `test compiled script class always belongs to KaLibraryModule`() {
+    @Test
+    fun `test compiled script class always belongs to KaLibraryModule`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
         val fileStructure = directoryContent {
             dir("test") {
                 file("A.kts",
@@ -1242,13 +1363,16 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         compiledScriptsDirectory.compileScriptsIntoDirectory(listOf(scriptFile))
         compiledScriptsDirectory.refresh(false, true)
 
-        moduleLibrary(
-            scriptModule,
-            libraryName = "libWithCompiledScripts",
-            classesRoot = compiledScriptsDirectory,
-        )
+        withContext(Dispatchers.EDT) {
+            moduleLibrary(
+                scriptModule,
+                libraryName = "libWithCompiledScripts",
+                classesRoot = compiledScriptsDirectory,
+            )
+        }
 
-        val scriptPsiFile = (getFile("A.kts") as KtFile).script as KtScript
+        val scriptKtFile = getFile("A.kts") as KtFile
+        val scriptPsiFile = readAction { scriptKtFile.script as KtScript }
         val compiledScriptPsiFile = getFile("Simple.class")
 
         assertKaModuleType<KaLibraryModuleImpl>(
@@ -1260,60 +1384,74 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         )
     }
 
-    fun `test element to library mapping consistency with contextual library module`() {
-        val firstStdlibLibrary = projectLibrary(
-          "kotlin-stdlib-first",
-          TestKotlinArtifacts.kotlinStdlib.jarRoot,
-          TestKotlinArtifacts.kotlinStdlibSources.jarRoot
-        )
+    @Test
+    fun `test element to library mapping consistency with contextual library module`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+        val firstStdlibLibrary = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+              "kotlin-stdlib-first",
+              TestKotlinArtifacts.kotlinStdlib.jarRoot,
+              TestKotlinArtifacts.kotlinStdlibSources.jarRoot
+            )
+        }
 
-        val secondStdlibLibrary = projectLibrary(
-          "kotlin-stdlib-second",
-          TestKotlinArtifacts.kotlinStdlib.jarRoot,
-          TestKotlinArtifacts.kotlinStdlibSources.jarRoot
-        )
+        val secondStdlibLibrary = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+              "kotlin-stdlib-second",
+              TestKotlinArtifacts.kotlinStdlib.jarRoot,
+              TestKotlinArtifacts.kotlinStdlibSources.jarRoot
+            )
+        }
 
-        val kotlinReflectLibrary = projectLibrary(
-          "kotlin-reflect",
-          TestKotlinArtifacts.kotlinReflect.jarRoot,
-          TestKotlinArtifacts.kotlinReflectSources.jarRoot
-        )
+        val kotlinReflectLibrary = withContext(Dispatchers.EDT) {
+            project.projectLibrary(
+              "kotlin-reflect",
+              TestKotlinArtifacts.kotlinReflect.jarRoot,
+              TestKotlinArtifacts.kotlinReflectSources.jarRoot
+            )
+        }
 
         val firstModule = createModule("first").apply { addDependency(firstStdlibLibrary) }
         val secondModule = createModule("second").apply { addDependency(secondStdlibLibrary) }
         val thirdModule = createModule("third").apply { addDependency(kotlinReflectLibrary) }
 
-        fun testClassModule(className: String, module: Module, expectedLibrary: Library, contextLibrary: Library = expectedLibrary) {
+        suspend fun testClassModule(
+            className: String,
+            module: Module,
+            expectedLibrary: Library,
+            contextLibrary: Library = expectedLibrary,
+        ) {
             val expectedLibraryKtModule = expectedLibrary.toKaModule()
             val expectedLibrarySourceKtModule = expectedLibraryKtModule.librarySources!!
 
             val contextLibraryKtModule = contextLibrary.toKaModule()
             val contextLibrarySourceKtModule = contextLibraryKtModule.librarySources!!
 
-            val javaLightClass = JavaPsiFacade.getInstance(project)
-                .findClass(className, GlobalSearchScope.moduleWithLibrariesScope(module)) as KtLightClass
+            readAction {
+                val javaLightClass = JavaPsiFacade.getInstance(project)
+                    .findClass(className, GlobalSearchScope.moduleWithLibrariesScope(module)) as KtLightClass
 
-            val kotlinDecompiledClass = javaLightClass.kotlinOrigin!!
-            assert(kotlinDecompiledClass.containingKtFile.isCompiled)
+                val kotlinDecompiledClass = javaLightClass.kotlinOrigin!!
+                assert(kotlinDecompiledClass.containingKtFile.isCompiled)
 
-            val actualLibraryKtModule = KotlinProjectStructureProvider.Companion.getModule(
-                project,
-                kotlinDecompiledClass,
-                useSiteModule = contextLibraryKtModule,
-            )
+                val actualLibraryKtModule = KotlinProjectStructureProvider.Companion.getModule(
+                    project,
+                    kotlinDecompiledClass,
+                    useSiteModule = contextLibraryKtModule,
+                )
 
-            assertEquals(expectedLibraryKtModule, actualLibraryKtModule)
+                assertEquals(expectedLibraryKtModule, actualLibraryKtModule)
 
-            val kotlinSourceClass = service<KotlinDeclarationNavigationPolicy>().getNavigationElement(kotlinDecompiledClass)
-            assertFalse(kotlinSourceClass.containingKtFile.isCompiled)
+                val kotlinSourceClass = service<KotlinDeclarationNavigationPolicy>().getNavigationElement(kotlinDecompiledClass)
+                assertFalse(kotlinSourceClass.containingKtFile.isCompiled)
 
-            val actualLibrarySourceKtModule = KotlinProjectStructureProvider.Companion.getModule(
-                project,
-                kotlinSourceClass,
-                useSiteModule = contextLibrarySourceKtModule,
-            )
+                val actualLibrarySourceKtModule = KotlinProjectStructureProvider.Companion.getModule(
+                    project,
+                    kotlinSourceClass,
+                    useSiteModule = contextLibrarySourceKtModule,
+                )
 
-            assertEquals(expectedLibrarySourceKtModule, actualLibrarySourceKtModule)
+                assertEquals(expectedLibrarySourceKtModule, actualLibrarySourceKtModule)
+            }
         }
 
         testClassModule("kotlin.KotlinVersion", firstModule, firstStdlibLibrary)
@@ -1324,37 +1462,39 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
         testClassModule("kotlin.reflect.full.IllegalCallableAccessException", thirdModule, kotlinReflectLibrary, firstStdlibLibrary)
     }
 
-    private fun Library.toKaModule(): KaLibraryModule {
-        return toKaLibraryModules(project).single()
+    private suspend fun Library.toKaModule(): KaLibraryModule {
+        return readAction { toKaLibraryModules(project).single() }
     }
 
-    private inline fun <reified T> assertKaModuleType(element: PsiElement, contextualModule: KaModule? = null) {
-      com.intellij.testFramework.assertInstanceOf<T>(kaModule(element, contextualModule))
+    private suspend inline fun <reified T : Any> assertKaModuleType(element: PsiElement, contextualModule: KaModule? = null) {
+      assertInstanceOf<T>(kaModule(element, contextualModule))
     }
 
-    private fun kaModule(
+    private suspend fun kaModule(
       element: PsiElement,
       contextualModule: KaModule? = null,
-    ): KaModule = KotlinProjectStructureProvider.Companion.getModule(project, element, useSiteModule = contextualModule)
+    ): KaModule = readAction { KotlinProjectStructureProvider.Companion.getModule(project, element, useSiteModule = contextualModule) }
 
-    private inline fun <reified T : KaModule> kaModuleWithAssertion(
+    private suspend inline fun <reified T : KaModule> kaModuleWithAssertion(
       element: PsiElement,
       contextualModule: KaModule? = null
-    ): T = KotlinProjectStructureProvider.getModule(
-        project,
-        element,
-        useSiteModule = contextualModule,
-    ).requireIs<T>()
+    ): T = assertInstanceOf<T>(readAction {
+        KotlinProjectStructureProvider.getModule(
+            project,
+            element,
+            useSiteModule = contextualModule,
+        )
+    })
 
-    private inline fun <reified T> assertKaModuleType(fileName: String) {
+    private suspend inline fun <reified T : Any> assertKaModuleType(fileName: String) {
         val file = getFile(fileName)
         assertKaModuleType<T>(file)
     }
 
-    private fun getFile(
+    private suspend fun getFile(
       name: String,
       scope: GlobalSearchScope = GlobalSearchScope.everythingScope(project),
-    ): PsiFile = findFile(name, scope) ?: error("File $name is not found")
+    ): PsiFile = readAction { findFile(name, scope) } ?: error("File $name is not found")
 
     private fun findFile(name: String, scope: GlobalSearchScope): PsiFile? {
         val fileType = FileTypeRegistry.getInstance().getFileTypeByFileName(name)
@@ -1372,7 +1512,7 @@ class KotlinProjectStructureTest : AbstractMultiModuleTest() {
       testContentSpec: DirectoryContentSpec? = null,
       resourceContentSpec: DirectoryContentSpec? = null,
     ): Module {
-        val module = createModule(moduleName)
+        val module = fixture.createModule(fixture.createTempVirtualDir().toNioPath().resolve("$moduleName.iml"))
         if (srcContentSpec != null) {
             val srcRoot = srcContentSpec.generateInVirtualTempDir()
             PsiTestUtil.addSourceContentToRoots(/* module = */ module, /* vDir = */ srcRoot, /* testSource = */ false)
