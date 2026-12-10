@@ -38,7 +38,6 @@ jvm_library(
         "//platform/boot",
         "//platform/testFramework/bootstrap:tools-testsBootstrap",
         "//libraries/opentest4j",
-        "//java/java-runtime:rt",
         "@lib//:kotlin-stdlib",
         "//libraries/kotlinx/coroutines/core",
         "//libraries/jackson3/jackson:libraries-jackson3",

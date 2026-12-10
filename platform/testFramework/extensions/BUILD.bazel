@@ -41,7 +41,6 @@ jvm_library(
         "//platform/core-ui",
         "//platform/ide-core",
         "//libraries/junit6",
-        "//java/java-runtime:rt",
     ],
 )
 ### auto-generated section `build intellij.platform.testExtensions` end

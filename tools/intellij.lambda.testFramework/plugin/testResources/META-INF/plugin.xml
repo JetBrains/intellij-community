@@ -167,8 +167,6 @@
   <!-- region additional -->
   <content namespace="jetbrains">
     <!-- chain: direct -->
-    <module name="intellij.java.rt"/>
-    <!-- chain: direct -->
     <module name="intellij.lambda.testFramework"/>
     <!-- chain: direct -->
     <module name="intellij.tools.ide.starter"/>

@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.testFramework.core
 
-import com.intellij.rt.execution.junit.FileComparisonData
 import org.opentest4j.AssertionFailedError
 import org.opentest4j.FileInfo
 import org.opentest4j.ValueWrapper
@@ -18,7 +17,7 @@ open class FileComparisonFailedError @JvmOverloads constructor(
   message,
   createFileInfo(expected, expectedFilePath),
   createFileInfo(actual, actualFilePath)
-), FileComparisonData {
+) {
   init {
     require(expectedFilePath == null || File(expectedFilePath).isFile) {
       """
@@ -40,13 +39,17 @@ open class FileComparisonFailedError @JvmOverloads constructor(
     }
   }
 
-  override fun getFilePath(): String? = getFilePath(expected)
+  val filePath: String?
+    get() = getFilePath(expected)
 
-  override fun getActualFilePath(): String? = getFilePath(actual)
+  val actualFilePath: String?
+    get() = getFilePath(actual)
 
-  override fun getActualStringPresentation(): String = getFileText(actual)
+  val actualStringPresentation: String
+    get() = getFileText(actual)
 
-  override fun getExpectedStringPresentation(): String = getFileText(expected)
+  val expectedStringPresentation: String
+    get() = getFileText(expected)
 }
 
 private class PresentableFileInfo(
