@@ -6,7 +6,8 @@ import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 import org.jetbrains.intellij.build.BuildLifetime
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -16,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class SharedLazyTest {
   private val lifetime = BuildLifetime()
 
-  @org.junit.After
+  @AfterEach
   fun closeLifetime() {
     lifetime.close()
   }

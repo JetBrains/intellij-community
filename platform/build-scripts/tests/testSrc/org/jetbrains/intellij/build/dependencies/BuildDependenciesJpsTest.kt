@@ -7,9 +7,9 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.intellij.build.BuildDependenciesJps
 import org.jetbrains.intellij.build.BuildPaths
 import org.jetbrains.intellij.build.getMavenRepositoryPath
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
@@ -23,7 +23,7 @@ import kotlin.io.path.writeText
 @OptIn(ExperimentalPathApi::class)
 class BuildDependenciesJpsTest {
   @Test
-  fun getModuleLibrarySingleRoot() = runBlocking {
+  fun getModuleLibrarySingleRoot(): Unit = runBlocking {
     val iml = getTestDataRoot().resolve("jps_library_test_iml.xml")
     val root = BuildDependenciesJps.getModuleLibrarySingleRoot(
       iml,
@@ -32,11 +32,11 @@ class BuildDependenciesJpsTest {
       BuildPaths.COMMUNITY_ROOT,
       null
     )
-    assertTrue(root.pathString, root.pathString.endsWith("debugger-agent-1.9.jar"))
+    assertTrue(root.pathString.endsWith("debugger-agent-1.9.jar"), root.pathString)
   }
 
   @Test
-  fun getModuleLibrarySingleRoot_snapshot_version() = runBlocking {
+  fun getModuleLibrarySingleRoot_snapshot_version(): Unit = runBlocking {
     val snapshotDir = Path.of(getMavenRepositoryPath()).resolve("org/jetbrains/intellij/deps/debugger-agent/1.0-SNAPSHOT")
     snapshotDir.deleteRecursively()
 
@@ -52,7 +52,7 @@ class BuildDependenciesJpsTest {
         BuildPaths.COMMUNITY_ROOT,
         null
       )
-      assertEquals("must resolve to a local file from .m2/repository", localFile.pathString, resolved.pathString)
+      assertEquals(localFile.pathString, resolved.pathString, "must resolve to a local file from .m2/repository")
     }
     finally {
       snapshotDir.deleteRecursively()
@@ -60,7 +60,7 @@ class BuildDependenciesJpsTest {
   }
 
   @Test
-  fun getModuleLibrarySingleRoot_wrong_checksum() = runBlocking {
+  fun getModuleLibrarySingleRoot_wrong_checksum(): Unit = runBlocking {
     val iml = getTestDataRoot().resolve("jps_library_test_iml_wrong_checksum.xml")
     val ex = assertThrows<IllegalStateException> {
       BuildDependenciesJps.getModuleLibrarySingleRoot(
@@ -71,14 +71,14 @@ class BuildDependenciesJpsTest {
         null
       )
     }
-    assertTrue(ex.cause!!.message,
-               ex.cause!!.message!!.contains(
+    assertTrue(ex.cause!!.message!!.contains(
                  "On disk: 90b9b0f5bfd078c9942b4f85388fb4b1f765905064f22317eec5a488ae10224e. " +
-                 "Expected: 29a31d2122fb753a7b5e94dcb90fffffffffffffffffffffffffffffffffffff"))
+                 "Expected: 29a31d2122fb753a7b5e94dcb90fffffffffffffffffffffffffffffffffffff"),
+               ex.cause!!.message)
   }
 
   @Test
-  fun getModuleLibrarySingleRoot_missing_checksum() = runBlocking {
+  fun getModuleLibrarySingleRoot_missing_checksum(): Unit = runBlocking {
     val iml = getTestDataRoot().resolve("jps_library_test_iml_missing_checksum.xml")
     val ex = assertThrows<IllegalStateException> {
       BuildDependenciesJps.getModuleLibrarySingleRoot(
@@ -89,11 +89,11 @@ class BuildDependenciesJpsTest {
         null
       )
     }
-    assertTrue(ex.cause!!.message, ex.cause!!.message!!.contains("SHA256 checksum is missing"))
+    assertTrue(ex.cause!!.message!!.contains("SHA256 checksum is missing"), ex.cause!!.message)
   }
 
   @Test
-  fun getModuleLibrarySingleRoot_use_local_file() = runBlocking {
+  fun getModuleLibrarySingleRoot_use_local_file(): Unit = runBlocking {
     val localFile = Path.of(getMavenRepositoryPath())
       .resolve("org/jetbrains/intellij/deps/debugger-agent/1.0/debugger-agent-1.0.jar")
     localFile.deleteIfExists()
@@ -108,7 +108,7 @@ class BuildDependenciesJpsTest {
         BuildPaths.COMMUNITY_ROOT,
         null
       )
-      assertEquals("must resolve to a local file from .m2/repository", localFile.pathString, resolved.pathString)
+      assertEquals(localFile.pathString, resolved.pathString, "must resolve to a local file from .m2/repository")
     }
     finally {
       localFile.deleteIfExists()

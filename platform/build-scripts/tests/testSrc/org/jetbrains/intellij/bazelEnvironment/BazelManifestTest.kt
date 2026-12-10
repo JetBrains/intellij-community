@@ -2,7 +2,7 @@
 package org.jetbrains.intellij.bazelEnvironment
 
 import com.intellij.platform.bazel.runfiles.BazelRunfilesManifest
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import java.nio.file.Files
 import kotlin.io.path.absolutePathString

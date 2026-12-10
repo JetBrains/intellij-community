@@ -8,8 +8,8 @@ import org.jetbrains.intellij.build.dependencies.JdkDownloader.Arch
 import org.jetbrains.intellij.build.dependencies.JdkDownloader.OS
 import org.jetbrains.intellij.build.dependencies.JdkDownloader.getJavaExecutable
 import org.jetbrains.intellij.build.dependencies.JdkDownloader.getJdkHome
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 
 class JdkDownloaderTest {
@@ -41,6 +41,6 @@ class JdkDownloaderTest {
   ) {
     val jdkHome = runBlocking(Dispatchers.IO) { getJdkHome(communityRoot = communityRoot, os = os, arch = arch, isMusl = isMusl) { } }
     val javaExecutable = getJavaExecutable(jdkHome)
-    Assert.assertTrue(Files.exists(javaExecutable))
+    Assertions.assertTrue(Files.exists(javaExecutable))
   }
 }

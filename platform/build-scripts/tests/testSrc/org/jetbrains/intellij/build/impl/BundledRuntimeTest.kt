@@ -14,7 +14,7 @@ import org.jetbrains.intellij.build.MacLibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.WindowsLibcImpl
 import org.jetbrains.intellij.build.dependencies.JdkDownloader
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 
 class BundledRuntimeTest {

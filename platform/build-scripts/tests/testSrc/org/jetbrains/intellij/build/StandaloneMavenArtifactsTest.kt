@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build
 
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
 import org.jetbrains.intellij.build.BuildPaths.Companion.ULTIMATE_HOME
@@ -17,9 +17,9 @@ import org.jetbrains.jps.model.java.LanguageLevel
 import org.jetbrains.jps.model.module.JpsModule
 import org.jetbrains.jps.model.module.JpsModuleDependency
 import org.jetbrains.jps.util.JpsPathUtil
-import org.junit.After
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.TreeSet
@@ -35,7 +35,7 @@ import kotlin.io.path.isRegularFile
 class StandaloneMavenArtifactsTest {
   private val lifetime = BuildLifetime()
 
-  @After
+  @AfterEach
   fun closeBuildLifetime() {
     lifetime.close()
   }
@@ -66,13 +66,13 @@ class StandaloneMavenArtifactsTest {
   @Test
   fun `layers are published by the community build as POM-only artifacts`() {
     val mavenArtifacts = context.productProperties.mavenArtifacts
-    Assert.assertTrue(mavenArtifacts.additionalModules.containsAll(StandaloneMavenArtifacts.LAYERS))
+    Assertions.assertTrue(mavenArtifacts.additionalModules.containsAll(StandaloneMavenArtifacts.LAYERS))
     for (layer in layers) {
-      Assert.assertTrue("The layer ${layer.name} must be a POM-only artifact", mavenArtifacts.isPomOnlyArtifact(layer))
-      Assert.assertEquals(MavenPackaging.POM, artifactData.getValue(layer).packaging)
+      Assertions.assertTrue(mavenArtifacts.isPomOnlyArtifact(layer), "The layer ${layer.name} must be a POM-only artifact")
+      Assertions.assertEquals(MavenPackaging.POM, artifactData.getValue(layer).packaging)
       val lowerLayerCoordinates = StandaloneMavenArtifacts.lowerLayers(layer).mapTo(HashSet()) { artifactData.getValue(it).coordinates }
       for (dependency in artifactData.getValue(layer).dependencies.filter { it.coordinates in lowerLayerCoordinates }) {
-        Assert.assertEquals("The dependency on ${dependency.coordinates} must have the POM packaging", MavenPackaging.POM, dependency.packaging)
+        Assertions.assertEquals(MavenPackaging.POM, dependency.packaging, "The dependency on ${dependency.coordinates} must have the POM packaging")
       }
     }
   }
@@ -85,7 +85,7 @@ class StandaloneMavenArtifactsTest {
   fun `pom of each layer matches the expected file`() {
     for (layer in layers) {
       val pom = renderPom(artifactData.getValue(layer).withKotlinVersionPlaceholder(), context).replace(context.buildNumber, VERSION_PLACEHOLDER)
-      UsefulTestCase.assertSameLinesWithFile(moduleDir(layer).resolve(EXPECTED_POM_FILE_NAME).toString(), pom)
+      PlatformTestUtil.assertSameLinesWithFile(moduleDir(layer).resolve(EXPECTED_POM_FILE_NAME).toString(), pom)
     }
   }
 
@@ -111,7 +111,7 @@ class StandaloneMavenArtifactsTest {
           appendLine(library)
         }
       }
-      UsefulTestCase.assertSameLinesWithFile(moduleDir(layer).resolve(EXPECTED_CLASSPATH_FILE_NAME).toString(), classpath)
+      PlatformTestUtil.assertSameLinesWithFile(moduleDir(layer).resolve(EXPECTED_CLASSPATH_FILE_NAME).toString(), classpath)
     }
   }
 
@@ -134,7 +134,7 @@ class StandaloneMavenArtifactsTest {
           }
         }
       }
-      UsefulTestCase.assertSameLinesWithFile(moduleDir(layer).resolve(EXPECTED_DUPLICATE_SOURCES_FILE_NAME).toString(), duplicates)
+      PlatformTestUtil.assertSameLinesWithFile(moduleDir(layer).resolve(EXPECTED_DUPLICATE_SOURCES_FILE_NAME).toString(), duplicates)
     }
   }
 
@@ -144,7 +144,7 @@ class StandaloneMavenArtifactsTest {
     val incompatible = (layers + layers.flatMap { StandaloneMavenArtifacts.ownModules(it) })
       .filter { javaExtensionService.getLanguageLevel(it).let { level -> level == null || level > LanguageLevel.JDK_1_8 } }
       .map { "${it.name}: ${javaExtensionService.getLanguageLevel(it)}" }
-    Assert.assertTrue("Modules of the Standalone Analysis artifacts must have the Java 8 language level, but: $incompatible", incompatible.isEmpty())
+    Assertions.assertTrue(incompatible.isEmpty(), "Modules of the Standalone Analysis artifacts must have the Java 8 language level, but: $incompatible")
   }
 
   @Test
@@ -157,7 +157,7 @@ class StandaloneMavenArtifactsTest {
         .map { it.moduleReference.moduleName }
         .filter { it !in artifactModules }
         .sorted()
-      Assert.assertTrue("The smoke scenario module $smokeModuleName depends on modules outside the Standalone Analysis artifacts: $outside", outside.isEmpty())
+      Assertions.assertTrue(outside.isEmpty(), "The smoke scenario module $smokeModuleName depends on modules outside the Standalone Analysis artifacts: $outside")
     }
   }
 

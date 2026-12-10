@@ -8,8 +8,8 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.intellij.build.BuildPaths
 import org.jetbrains.intellij.build.downloadFileToCacheLocation
 import org.jetbrains.intellij.build.resolveAndExtractToCacheLocation
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
@@ -30,7 +30,7 @@ class BuildDependenciesDownloaderTest {
       "1.1",
       "zip"
     )
-    Assert.assertEquals("https://my-host/path/org/groupId/artifactId/1.1/artifactId-1.1.zip", uri.toString())
+    Assertions.assertEquals("https://my-host/path/org/groupId/artifactId/1.1/artifactId-1.1.zip", uri.toString())
   }
 
   @Test
@@ -43,11 +43,11 @@ class BuildDependenciesDownloaderTest {
       "bin",
       "zip"
     )
-    Assert.assertEquals("https://my-host/path/org/groupId/artifactId/1.1/artifactId-1.1-bin.zip", uri.toString())
+    Assertions.assertEquals("https://my-host/path/org/groupId/artifactId/1.1/artifactId-1.1-bin.zip", uri.toString())
   }
 
   @Test
-  fun `downloadFileToCacheLocation - cached on second call from default dispatcher`() = runBlocking(Dispatchers.Default) {
+  fun `downloadFileToCacheLocation - cached on second call from default dispatcher`(): Unit = runBlocking(Dispatchers.Default) {
     val requestCount = AtomicInteger()
     val content = "downloaded-${System.nanoTime()}"
     val path = "/test-${System.nanoTime()}.txt"
@@ -65,15 +65,15 @@ class BuildDependenciesDownloaderTest {
     try {
       val url = "http://127.0.0.1:${server.address.port}$path"
       val firstDownload = downloadFileToCacheLocation(url, BuildPaths.COMMUNITY_ROOT)
-      Assert.assertEquals(content, Files.readString(firstDownload))
+      Assertions.assertEquals(content, Files.readString(firstDownload))
 
       server.stop(0)
       serverStopped = true
 
       val cachedDownload = downloadFileToCacheLocation(url, BuildPaths.COMMUNITY_ROOT)
-      Assert.assertEquals(firstDownload, cachedDownload)
-      Assert.assertEquals(content, Files.readString(cachedDownload))
-      Assert.assertEquals(1, requestCount.get())
+      Assertions.assertEquals(firstDownload, cachedDownload)
+      Assertions.assertEquals(content, Files.readString(cachedDownload))
+      Assertions.assertEquals(1, requestCount.get())
     }
     finally {
       if (!serverStopped) {
@@ -83,7 +83,7 @@ class BuildDependenciesDownloaderTest {
   }
 
   @Test
-  fun `preloaded manifest supplies cache and SHA changes its identity`() = runBlocking(Dispatchers.Default) {
+  fun `preloaded manifest supplies cache and SHA changes its identity`(): Unit = runBlocking(Dispatchers.Default) {
     withPreloadedTestRoot { communityRoot, cache, manifestRoot ->
       val url = "https://example.invalid/artifact.bin"
       val source = manifestRoot.resolve("artifact.bin")
@@ -91,35 +91,35 @@ class BuildDependenciesDownloaderTest {
       writeManifest(manifestRoot, "artifact.bin", "1".repeat(64), url)
 
       val first = downloadFileToCacheLocation(url, communityRoot)
-      Assert.assertTrue(first.startsWith(cache))
-      Assert.assertEquals("first", Files.readString(first))
-      Assert.assertEquals(first, downloadFileToCacheLocation(url, communityRoot))
+      Assertions.assertTrue(first.startsWith(cache))
+      Assertions.assertEquals("first", Files.readString(first))
+      Assertions.assertEquals(first, downloadFileToCacheLocation(url, communityRoot))
 
       Files.writeString(source, "second")
       writeManifest(manifestRoot, "artifact.bin", "2".repeat(64), url)
       val repinned = downloadFileToCacheLocation(url, communityRoot)
-      Assert.assertNotEquals(first, repinned)
-      Assert.assertEquals("second", Files.readString(repinned))
+      Assertions.assertNotEquals(first, repinned)
+      Assertions.assertEquals("second", Files.readString(repinned))
     }
   }
 
   @Test
-  fun `preloaded-only rejects an undeclared URL before network or cache lookup`() = runBlocking(Dispatchers.Default) {
+  fun `preloaded-only rejects an undeclared URL before network or cache lookup`(): Unit = runBlocking(Dispatchers.Default) {
     withPreloadedTestRoot(preloadedOnly = true) { communityRoot, _, manifestRoot ->
       Files.writeString(manifestRoot.resolve("declared.bin"), "declared")
       writeManifest(manifestRoot, "declared.bin", "3".repeat(64), "https://example.invalid/declared.bin")
 
-      val error = Assert.assertThrows(IllegalStateException::class.java) {
+      val error = Assertions.assertThrows(IllegalStateException::class.java) {
         runBlocking {
           downloadFileToCacheLocation("http://127.0.0.1:9/not-declared.bin", communityRoot)
         }
       }
-      Assert.assertTrue(error.message, error.message!!.contains(BuildDependenciesConstants.PRELOADED_DOWNLOADS_ONLY_PROPERTY))
+      Assertions.assertTrue(error.message!!.contains(BuildDependenciesConstants.PRELOADED_DOWNLOADS_ONLY_PROPERTY), error.message)
     }
   }
 
   @Test
-  fun `a manifest supplies what it declares and leaves the rest to the network`() = runBlocking(Dispatchers.Default) {
+  fun `a manifest supplies what it declares and leaves the rest to the network`(): Unit = runBlocking(Dispatchers.Default) {
     // a dev-mode launch of any product reaches for archives no shared set enumerates - a Go debugger, a
     // .NET SDK, notebook front-end resources - so an undeclared URL is a download, not a failure
     withPreloadedTestRoot { communityRoot, cache, manifestRoot ->
@@ -137,11 +137,11 @@ class BuildDependenciesDownloaderTest {
       server.start()
       try {
         val declared = downloadFileToCacheLocation("https://example.invalid/declared.bin", communityRoot)
-        Assert.assertEquals("declared", Files.readString(declared))
+        Assertions.assertEquals("declared", Files.readString(declared))
 
         val downloaded = downloadFileToCacheLocation("http://127.0.0.1:${server.address.port}$path", communityRoot)
-        Assert.assertTrue("$downloaded must be under $cache", downloaded.startsWith(cache))
-        Assert.assertEquals(content, Files.readString(downloaded))
+        Assertions.assertTrue(downloaded.startsWith(cache), "$downloaded must be under $cache")
+        Assertions.assertEquals(content, Files.readString(downloaded))
       }
       finally {
         server.stop(0)
@@ -150,25 +150,25 @@ class BuildDependenciesDownloaderTest {
   }
 
   @Test
-  fun `preloaded manifest rejects malformed metadata and missing runfiles`() = runBlocking(Dispatchers.Default) {
+  fun `preloaded manifest rejects malformed metadata and missing runfiles`(): Unit = runBlocking(Dispatchers.Default) {
     withPreloadedTestRoot { communityRoot, _, manifestRoot ->
       val manifest = manifestRoot.resolve("preloaded-downloads-v1.tsv")
       Files.writeString(manifest, "wrong-header\n")
-      val malformed = Assert.assertThrows(IllegalStateException::class.java) {
+      val malformed = Assertions.assertThrows(IllegalStateException::class.java) {
         runBlocking { downloadFileToCacheLocation("https://example.invalid/missing.bin", communityRoot) }
       }
-      Assert.assertTrue(malformed.message, malformed.message!!.contains("must start with"))
+      Assertions.assertTrue(malformed.message!!.contains("must start with"), malformed.message)
 
       writeManifest(manifestRoot, "missing.bin", "4".repeat(64), "https://example.invalid/missing.bin")
-      val missing = Assert.assertThrows(IllegalStateException::class.java) {
+      val missing = Assertions.assertThrows(IllegalStateException::class.java) {
         runBlocking { downloadFileToCacheLocation("https://example.invalid/missing.bin", communityRoot) }
       }
-      Assert.assertTrue(missing.message, missing.message!!.contains("missing runfile"))
+      Assertions.assertTrue(missing.message!!.contains("missing runfile"), missing.message)
     }
   }
 
   @Test
-  fun `several manifests are one inventory, each resolved against its own directory`() = runBlocking(Dispatchers.Default) {
+  fun `several manifests are one inventory, each resolved against its own directory`(): Unit = runBlocking(Dispatchers.Default) {
     // one manifest per Bazel repository: a dependency set is split so that bumping one pinned version
     // refetches only its own artifact
     withPreloadedTestRoot(preloadedOnly = true) { communityRoot, cache, manifestRoot ->
@@ -187,27 +187,27 @@ class BuildDependenciesDownloaderTest {
 
       val one = downloadFileToCacheLocation("https://example.invalid/one.bin", communityRoot)
       val two = downloadFileToCacheLocation("https://example.invalid/two.bin", communityRoot)
-      Assert.assertTrue(one.startsWith(cache))
-      Assert.assertEquals("one", Files.readString(one))
-      Assert.assertEquals("two", Files.readString(two))
+      Assertions.assertTrue(one.startsWith(cache))
+      Assertions.assertEquals("one", Files.readString(one))
+      Assertions.assertEquals("two", Files.readString(two))
 
       // an undeclared URL is still an error, and the merged inventory is the thing it is measured against
-      val undeclared = Assert.assertThrows(IllegalStateException::class.java) {
+      val undeclared = Assertions.assertThrows(IllegalStateException::class.java) {
         runBlocking { downloadFileToCacheLocation("http://127.0.0.1:9/three.bin", communityRoot) }
       }
-      Assert.assertTrue(undeclared.message, undeclared.message!!.contains(BuildDependenciesConstants.PRELOADED_DOWNLOADS_ONLY_PROPERTY))
+      Assertions.assertTrue(undeclared.message!!.contains(BuildDependenciesConstants.PRELOADED_DOWNLOADS_ONLY_PROPERTY), undeclared.message)
 
       // two repositories claiming one URL would make the winner depend on flag order
       writeManifest(second, "two.bin", "8".repeat(64), "https://example.invalid/one.bin")
-      val conflict = Assert.assertThrows(IllegalStateException::class.java) {
+      val conflict = Assertions.assertThrows(IllegalStateException::class.java) {
         runBlocking { downloadFileToCacheLocation("https://example.invalid/one.bin", communityRoot) }
       }
-      Assert.assertTrue(conflict.message, conflict.message!!.contains("redeclares URL"))
+      Assertions.assertTrue(conflict.message!!.contains("redeclares URL"), conflict.message)
     }
   }
 
   @Test
-  fun `extraction reads a preloaded archive without writing anywhere near it`() = runBlocking(Dispatchers.Default) {
+  fun `extraction reads a preloaded archive without writing anywhere near it`(): Unit = runBlocking(Dispatchers.Default) {
     withPreloadedTestRoot { communityRoot, cache, manifestRoot ->
       val url = "https://example.invalid/preloaded.zip"
       val archive = manifestRoot.resolve("preloaded.zip")
@@ -219,9 +219,9 @@ class BuildDependenciesDownloaderTest {
       Files.setPosixFilePermissions(manifestRoot, readOnly)
       try {
         val extracted = resolveAndExtractToCacheLocation(url, communityRoot)
-        Assert.assertTrue("$extracted must be under $cache", extracted.startsWith(cache))
-        Assert.assertEquals("hello", Files.readString(extracted.resolve("hello.txt")))
-        Assert.assertEquals(extracted, resolveAndExtractToCacheLocation(url, communityRoot))
+        Assertions.assertTrue(extracted.startsWith(cache), "$extracted must be under $cache")
+        Assertions.assertEquals("hello", Files.readString(extracted.resolve("hello.txt")))
+        Assertions.assertEquals(extracted, resolveAndExtractToCacheLocation(url, communityRoot))
       }
       finally {
         Files.setPosixFilePermissions(manifestRoot, setOf(OWNER_READ, OWNER_WRITE, OWNER_EXECUTE))
@@ -230,7 +230,7 @@ class BuildDependenciesDownloaderTest {
   }
 
   @Test
-  fun `extraction of the same content from two paths lands in one cache directory`() = runBlocking(Dispatchers.Default) {
+  fun `extraction of the same content from two paths lands in one cache directory`(): Unit = runBlocking(Dispatchers.Default) {
     withPreloadedTestRoot { communityRoot, _, manifestRoot ->
       val url = "https://example.invalid/moving.zip"
       val sha256 = "6".repeat(64)
@@ -247,13 +247,13 @@ class BuildDependenciesDownloaderTest {
       Files.writeString(manifestRoot.resolve("preloaded-downloads-v1.tsv"), "intellij-build-downloads\t1\nb/moving.zip\t$sha256\t$url\n")
       val fromSecondPath = resolveAndExtractToCacheLocation(url, communityRoot)
 
-      Assert.assertEquals(fromFirstPath, fromSecondPath)
-      Assert.assertEquals("payload", Files.readString(fromSecondPath.resolve("payload.txt")))
+      Assertions.assertEquals(fromFirstPath, fromSecondPath)
+      Assertions.assertEquals("payload", Files.readString(fromSecondPath.resolve("payload.txt")))
     }
   }
 
   @Test
-  fun `extraction keyed by path treats two presentations of one archive as one entry`() = runBlocking(Dispatchers.Default) {
+  fun `extraction keyed by path treats two presentations of one archive as one entry`(): Unit = runBlocking(Dispatchers.Default) {
     withPreloadedTestRoot { communityRoot, _, manifestRoot ->
       val archive = manifestRoot.resolve("local.zip")
       writeZip(archive, "payload.txt", "payload")
@@ -266,14 +266,14 @@ class BuildDependenciesDownloaderTest {
         communityRoot,
       )
 
-      Assert.assertEquals(direct, dotted)
-      Assert.assertEquals(direct, roundTripped)
-      Assert.assertEquals("payload", Files.readString(direct.resolve("payload.txt")))
+      Assertions.assertEquals(direct, dotted)
+      Assertions.assertEquals(direct, roundTripped)
+      Assertions.assertEquals("payload", Files.readString(direct.resolve("payload.txt")))
     }
   }
 
   @Test
-  fun `the blocking extract entry point shares its cache entry with the suspending one`() = runBlocking(Dispatchers.Default) {
+  fun `the blocking extract entry point shares its cache entry with the suspending one`(): Unit = runBlocking(Dispatchers.Default) {
     withPreloadedTestRoot { communityRoot, cache, manifestRoot ->
       val archive = manifestRoot.resolve("blocking.zip")
       writeZip(archive, "payload.txt", "payload")
@@ -283,13 +283,13 @@ class BuildDependenciesDownloaderTest {
       val blocking = withContext(Dispatchers.IO) {
         BuildDependenciesDownloader.extractFileToCacheLocation(communityRoot, archive)
       }
-      Assert.assertTrue("$blocking must be under $cache", blocking.startsWith(cache))
-      Assert.assertEquals("payload", Files.readString(blocking.resolve("payload.txt")))
+      Assertions.assertTrue(blocking.startsWith(cache), "$blocking must be under $cache")
+      Assertions.assertEquals("payload", Files.readString(blocking.resolve("payload.txt")))
 
       // and the suspending one must land on that very directory, and find it up to date
       val extractCount = BuildDependenciesDownloader.getExtractCount()
-      Assert.assertEquals(blocking, extractFileToCacheLocation(archive, communityRoot))
-      Assert.assertEquals(extractCount, BuildDependenciesDownloader.getExtractCount())
+      Assertions.assertEquals(blocking, extractFileToCacheLocation(archive, communityRoot))
+      Assertions.assertEquals(extractCount, BuildDependenciesDownloader.getExtractCount())
     }
   }
 

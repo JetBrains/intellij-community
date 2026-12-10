@@ -55,7 +55,6 @@ jvm_library(
         "//platform/devIdeConfig",
         "//platform/distribution-content",
         "//platform/runtime/product",
-        "//libraries/junit4",
         "@lib//:kotlin-stdlib",
         "//libraries/opentelemetry",
         "//libraries/opentelemetry-semconv",

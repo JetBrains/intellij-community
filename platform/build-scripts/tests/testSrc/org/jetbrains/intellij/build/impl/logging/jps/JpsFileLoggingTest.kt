@@ -3,8 +3,8 @@ package org.jetbrains.intellij.build.impl.logging.jps;
 
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.awaitLogQueueProcessed
-import org.junit.After
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import kotlin.io.path.readText
 
@@ -13,7 +13,7 @@ class JpsFileLoggingTest {
   private val logFile = Files.createTempFile("jps", ".log")
   private val log by lazy { Logger.getInstance(JpsFileLoggingTest::class.java) }
 
-  @After
+  @AfterEach
   fun cleanUp() {
     Logger.setFactory(defaultFactory)
     Files.deleteIfExists(logFile)

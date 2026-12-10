@@ -7,10 +7,10 @@ import org.jetbrains.intellij.build.dependencies.BuildDependenciesUtil.asText
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesUtil.createDocumentBuilder
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesUtil.getSingleChildElement
 import org.jetbrains.intellij.build.impl.tar
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import kotlin.io.path.exists
 import kotlin.io.path.name
@@ -23,9 +23,9 @@ class BuildDependenciesUtilTest {
   }
 
   @Test fun validation() {
-    assertThrows("Entry names should not be blank", Exception::class.java) { BuildDependenciesUtil.normalizeEntryName("/") }
-    assertThrows("Invalid entry name: ../xxx", Exception::class.java) { BuildDependenciesUtil.normalizeEntryName("/../xxx") }
-    assertThrows("Normalized entry name should not contain '//': a//xxx", Exception::class.java) { BuildDependenciesUtil.normalizeEntryName("a/\\xxx") }
+    assertThrows(Exception::class.java, { BuildDependenciesUtil.normalizeEntryName("/") }, "Entry names should not be blank")
+    assertThrows(Exception::class.java, { BuildDependenciesUtil.normalizeEntryName("/../xxx") }, "Invalid entry name: ../xxx")
+    assertThrows(Exception::class.java, { BuildDependenciesUtil.normalizeEntryName("a/\\xxx") }, "Normalized entry name should not contain '//': a//xxx")
   }
 
   @Test

@@ -12,13 +12,14 @@ import org.jetbrains.intellij.build.impl.maven.MavenCoordinates
 import org.jetbrains.jps.model.java.JpsJavaDependencyScope
 import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import org.jetbrains.jps.model.module.JpsModuleDependency
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
 class MavenArtifactsBuilderTest {
   private val lifetime = BuildLifetime()
 
-  @org.junit.After
+  @AfterEach
   fun closeBuildLifetime() {
     lifetime.close()
   }
@@ -57,8 +58,8 @@ class MavenArtifactsBuilderTest {
 
   private fun checkCoordinates(moduleName: String, expectedGroupId: String, expectedArtifactId: String) {
     val coordinates = builder.generateMavenCoordinates(moduleName, "snapshot")
-    Assert.assertEquals("Incorrect groupId generated for $moduleName", expectedGroupId, coordinates.groupId)
-    Assert.assertEquals("Incorrect artifactId generated for $moduleName", expectedArtifactId, coordinates.artifactId)
+    Assertions.assertEquals(expectedGroupId, coordinates.groupId, "Incorrect groupId generated for $moduleName")
+    Assertions.assertEquals(expectedArtifactId, coordinates.artifactId, "Incorrect artifactId generated for $moduleName")
   }
 
   /**
@@ -72,8 +73,8 @@ class MavenArtifactsBuilderTest {
     val validateForMavenCentralPublication = context.productProperties.mavenArtifacts.validateForMavenCentralPublication
     for (moduleName in listOf("intellij.platform.icons.api", "intellij.platform.icons.api.rendering", "intellij.platform.icons.impl")) {
       val module = context.outputProvider.findRequiredModule(moduleName)
-      Assert.assertTrue("POM for $moduleName is not validated for Maven Central publication", validateForMavenCentralPublication(module))
-      Assert.assertTrue("Javadocs are not required for $moduleName", isJavadocJarRequired(module))
+      Assertions.assertTrue(validateForMavenCentralPublication(module), "POM for $moduleName is not validated for Maven Central publication")
+      Assertions.assertTrue(isJavadocJarRequired(module), "Javadocs are not required for $moduleName")
     }
   }
 
@@ -97,14 +98,14 @@ class MavenArtifactsBuilderTest {
 
     val patched = context.productProperties.mavenArtifacts.patchDependencies(jewelUi, iconsDependencies)
 
-    Assert.assertEquals(
-      "The Icons API dependencies must be kept in the jewel-ui POM",
+    Assertions.assertEquals(
       iconsDependencies.map { it.coordinates.artifactId },
       patched.map { it.coordinates.artifactId },
+      "The Icons API dependencies must be kept in the jewel-ui POM",
     )
     for (dependency in patched) {
-      Assert.assertEquals("${dependency.coordinates} must be a compile dependency", DependencyScope.COMPILE, dependency.scope)
-      Assert.assertTrue("${dependency.coordinates} must include transitive dependencies", dependency.includeTransitiveDeps)
+      Assertions.assertEquals(DependencyScope.COMPILE, dependency.scope, "${dependency.coordinates} must be a compile dependency")
+      Assertions.assertTrue(dependency.includeTransitiveDeps, "${dependency.coordinates} must include transitive dependencies")
     }
   }
 
@@ -119,9 +120,9 @@ class MavenArtifactsBuilderTest {
     val moduleName = "intellij.platform.buildScripts.downloader"
     val artifactData = builder.generateMavenArtifactData(listOf(moduleName), ignoreNonMavenizable = false)
     val dependencies = artifactData.entries.single { it.key.name == moduleName }.value.dependencies
-    Assert.assertTrue(
-      "$moduleName must declare com.github.luben:zstd-jni, but declares ${dependencies.map { it.coordinates }}",
+    Assertions.assertTrue(
       dependencies.any { it.coordinates.groupId == "com.github.luben" && it.coordinates.artifactId == "zstd-jni" },
+      "$moduleName must declare com.github.luben:zstd-jni, but declares ${dependencies.map { it.coordinates }}",
     )
   }
 
@@ -135,13 +136,13 @@ class MavenArtifactsBuilderTest {
     val artifactData = builder.generateMavenArtifactData(listOf(moduleName), ignoreNonMavenizable = false)
     val dependencies = artifactData.entries.single { it.key.name == moduleName }.value.dependencies
     val coordinates = dependencies.map { it.coordinates }
-    Assert.assertTrue(
-      "$moduleName must not depend on net.java.dev.jna, but declares $coordinates",
+    Assertions.assertTrue(
       coordinates.none { it.groupId == "net.java.dev.jna" },
+      "$moduleName must not depend on net.java.dev.jna, but declares $coordinates",
     )
-    Assert.assertTrue(
-      "$moduleName must not depend on a com.jetbrains.intellij.libraries artifact, but declares $coordinates",
+    Assertions.assertTrue(
       coordinates.none { it.groupId == "com.jetbrains.intellij.libraries" },
+      "$moduleName must not depend on a com.jetbrains.intellij.libraries artifact, but declares $coordinates",
     )
   }
 
@@ -157,11 +158,11 @@ class MavenArtifactsBuilderTest {
         val dependency = module.dependenciesList.dependencies
           .filterIsInstance<JpsModuleDependency>()
           .singleOrNull { it.moduleReference.moduleName == dependencyName }
-        Assert.assertNotNull("Module '$moduleName' has no dependency on '$dependencyName' anymore", dependency)
-        Assert.assertEquals(
-          "Dependency of '$moduleName' on '$dependencyName' is not compile-only anymore, so the allowlist entry must be removed",
+        Assertions.assertNotNull(dependency, "Module '$moduleName' has no dependency on '$dependencyName' anymore")
+        Assertions.assertEquals(
           JpsJavaDependencyScope.PROVIDED,
           javaExtensionService.getDependencyExtension(dependency!!)?.scope,
+          "Dependency of '$moduleName' on '$dependencyName' is not compile-only anymore, so the allowlist entry must be removed",
         )
       }
     }
@@ -175,12 +176,12 @@ class MavenArtifactsBuilderTest {
   fun `code owner modules are neither published nor declared in a pom`() {
     val benchmarkModule = "intellij.tools.ide.metrics.benchmark"
     val artifacts = builder.generateMavenArtifactData(listOf(benchmarkModule), ignoreNonMavenizable = false).values
-    Assert.assertTrue("Module '$benchmarkModule' is not published anymore", artifacts.any { it.module.name == benchmarkModule })
-    Assert.assertEquals(emptyList<String>(), artifacts.map { it.module.name }.filter { it in CODE_OWNER_MODULES })
+    Assertions.assertTrue(artifacts.any { it.module.name == benchmarkModule }, "Module '$benchmarkModule' is not published anymore")
+    Assertions.assertEquals(emptyList<String>(), artifacts.map { it.module.name }.filter { it in CODE_OWNER_MODULES })
     val codeOwnerDependencies = artifacts.flatMap { artifact ->
       artifact.dependencies.filter { it.coordinates.groupId == "com.jetbrains.intellij.codeowners" }.map { "${artifact.module.name} -> ${it.coordinates}" }
     }
-    Assert.assertEquals(emptyList<String>(), codeOwnerDependencies)
+    Assertions.assertEquals(emptyList<String>(), codeOwnerDependencies)
   }
 
   /**
@@ -190,7 +191,7 @@ class MavenArtifactsBuilderTest {
   @Test
   fun `a squashed artifact holds no code owner module`() {
     val modules = builder.squashedModules(context.outputProvider.findRequiredModule("intellij.tools.ide.metrics.benchmark"))
-    Assert.assertTrue("The benchmark module is not in its own squashed artifact", modules.any { it.name == "intellij.tools.ide.metrics.benchmark" })
-    Assert.assertEquals(emptyList<String>(), modules.map { it.name }.filter { it.startsWith("intellij.codeowners") })
+    Assertions.assertTrue(modules.any { it.name == "intellij.tools.ide.metrics.benchmark" }, "The benchmark module is not in its own squashed artifact")
+    Assertions.assertEquals(emptyList<String>(), modules.map { it.name }.filter { it.startsWith("intellij.codeowners") })
   }
 }

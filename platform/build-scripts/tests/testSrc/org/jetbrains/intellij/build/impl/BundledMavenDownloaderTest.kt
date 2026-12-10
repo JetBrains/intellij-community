@@ -9,8 +9,8 @@ import org.jetbrains.intellij.build.dependencies.BuildDependenciesCommunityRoot
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesConstants
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesUtil
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -18,7 +18,7 @@ import java.util.zip.ZipOutputStream
 
 class BundledMavenDownloaderTest {
   @Test
-  fun `all Maven inputs materialize in the download cache`() = runBlocking(Dispatchers.Default) {
+  fun `all Maven inputs materialize in the download cache`(): Unit = runBlocking(Dispatchers.Default) {
     val root = Files.createTempDirectory("bundled-maven-cache-test")
     val community = root.resolve("community")
     val cache = root.resolve("cache")
@@ -80,12 +80,12 @@ class BundledMavenDownloaderTest {
       val resolvedTelemetry = BundledMavenDownloader.resolveMavenTelemetryDependencies(communityRoot)
       val resolvedMaven4 = BundledMavenDownloader.resolveMaven4Libs(communityRoot)
 
-      Assert.assertEquals(setOf("one-1.jar", "two-2.jar"), resolvedMaven3.map { it.fileName }.toSet())
-      Assert.assertTrue(resolvedMaven3.all { it.source.startsWith(runfiles) })
-      Assert.assertEquals(listOf("telemetry-3.jar"), resolvedTelemetry.map { it.fileName })
-      Assert.assertTrue(resolvedTelemetry.single().source.startsWith(runfiles))
-      Assert.assertTrue(resolvedMaven4.isEmpty())
-      Assert.assertFalse("Resolving preloaded inputs must not create $cache", Files.exists(cache))
+      Assertions.assertEquals(setOf("one-1.jar", "two-2.jar"), resolvedMaven3.map { it.fileName }.toSet())
+      Assertions.assertTrue(resolvedMaven3.all { it.source.startsWith(runfiles) })
+      Assertions.assertEquals(listOf("telemetry-3.jar"), resolvedTelemetry.map { it.fileName })
+      Assertions.assertTrue(resolvedTelemetry.single().source.startsWith(runfiles))
+      Assertions.assertTrue(resolvedMaven4.isEmpty())
+      Assertions.assertFalse(Files.exists(cache), "Resolving preloaded inputs must not create $cache")
 
       val distribution = BundledMavenDownloader.downloadMavenDistribution(communityRoot, useProjectLocalCache = true)
       val sharedDistribution = BundledMavenDownloader.downloadMavenDistribution(communityRoot)
@@ -94,32 +94,32 @@ class BundledMavenDownloaderTest {
       val maven4 = BundledMavenDownloader.downloadMaven4Libs(communityRoot)
 
       for (path in listOf(distribution, sharedDistribution, maven3, telemetry, maven4)) {
-        Assert.assertTrue("$path must be under $cache", path.startsWith(cache))
+        Assertions.assertTrue(path.startsWith(cache), "$path must be under $cache")
       }
       // the from-sources embedded Maven home: named after the version, in the project-local cache, because a unit
       // test reads it through the VFS and `VfsRootAccess` allows only what lives under the IDE home
-      Assert.assertEquals(cache.resolve("apache-maven-1.0"), distribution)
-      Assert.assertTrue(Files.isRegularFile(distribution.resolve("lib/maven-core-1.0.jar")))
-      Assert.assertNotEquals(distribution, sharedDistribution)
-      Assert.assertEquals(cache, sharedDistribution.parent)
-      Assert.assertTrue(sharedDistribution.fileName.toString().startsWith("apache-maven-1.0-bin.zip."))
-      Assert.assertTrue(sharedDistribution.fileName.toString().endsWith(".d"))
-      Assert.assertTrue(Files.isRegularFile(sharedDistribution.resolve("lib/maven-core-1.0.jar")))
-      Assert.assertEquals(setOf("one-1.jar", "two-2.jar"), Files.list(maven3).use { it.map { file -> file.fileName.toString() }.toList().toSet() })
-      Assert.assertEquals(setOf("telemetry-3.jar"), Files.list(telemetry).use { it.map { file -> file.fileName.toString() }.toList().toSet() })
-      Assert.assertTrue(Files.list(maven4).use { it.findAny().isEmpty })
-      Assert.assertEquals(cache, maven3.parent)
+      Assertions.assertEquals(cache.resolve("apache-maven-1.0"), distribution)
+      Assertions.assertTrue(Files.isRegularFile(distribution.resolve("lib/maven-core-1.0.jar")))
+      Assertions.assertNotEquals(distribution, sharedDistribution)
+      Assertions.assertEquals(cache, sharedDistribution.parent)
+      Assertions.assertTrue(sharedDistribution.fileName.toString().startsWith("apache-maven-1.0-bin.zip."))
+      Assertions.assertTrue(sharedDistribution.fileName.toString().endsWith(".d"))
+      Assertions.assertTrue(Files.isRegularFile(sharedDistribution.resolve("lib/maven-core-1.0.jar")))
+      Assertions.assertEquals(setOf("one-1.jar", "two-2.jar"), Files.list(maven3).use { it.map { file -> file.fileName.toString() }.toList().toSet() })
+      Assertions.assertEquals(setOf("telemetry-3.jar"), Files.list(telemetry).use { it.map { file -> file.fileName.toString() }.toList().toSet() })
+      Assertions.assertTrue(Files.list(maven4).use { it.findAny().isEmpty })
+      Assertions.assertEquals(cache, maven3.parent)
       val inventoryPrefix = "maven-libraries-maven3-server-common-"
-      Assert.assertTrue(maven3.fileName.toString().startsWith(inventoryPrefix))
+      Assertions.assertTrue(maven3.fileName.toString().startsWith(inventoryPrefix))
       // the id stays short on purpose - a download cache lives under the community root, on Windows too
-      Assert.assertEquals(inventoryPrefix.length + 16, maven3.fileName.toString().length)
-      Assert.assertFalse(Files.exists(cache.resolve("maven-libraries")))
-      Assert.assertFalse(Files.exists(community.resolve("plugins/maven/maven36-server-impl/lib/maven3")))
-      Assert.assertFalse(Files.exists(community.resolve("plugins/maven/maven3-server-common/lib")))
+      Assertions.assertEquals(inventoryPrefix.length + 16, maven3.fileName.toString().length)
+      Assertions.assertFalse(Files.exists(cache.resolve("maven-libraries")))
+      Assertions.assertFalse(Files.exists(community.resolve("plugins/maven/maven36-server-impl/lib/maven3")))
+      Assertions.assertFalse(Files.exists(community.resolve("plugins/maven/maven3-server-common/lib")))
 
-      Assert.assertEquals(distribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot, useProjectLocalCache = true))
-      Assert.assertEquals(sharedDistribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot))
-      Assert.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
+      Assertions.assertEquals(distribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot, useProjectLocalCache = true))
+      Assertions.assertEquals(sharedDistribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot))
+      Assertions.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
 
       // a preloaded input sits at a different runfiles path per test target and per sandbox, and the manifest
       // declares its digest - so the same archive arriving from elsewhere neither moves nor re-extracts the home
@@ -132,38 +132,38 @@ class BundledMavenDownloaderTest {
       Files.copy(manifest, movedRunfiles.resolve(manifest.fileName))
       System.setProperty(BuildDependenciesConstants.PRELOADED_DOWNLOADS_MANIFEST_PROPERTY, movedRunfiles.resolve(manifest.fileName).toString())
       val extractCountBeforeMove = BuildDependenciesDownloader.getExtractCount()
-      Assert.assertEquals(distribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot, useProjectLocalCache = true))
-      Assert.assertEquals(sharedDistribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot))
-      Assert.assertEquals(extractCountBeforeMove, BuildDependenciesDownloader.getExtractCount())
+      Assertions.assertEquals(distribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot, useProjectLocalCache = true))
+      Assertions.assertEquals(sharedDistribution, BundledMavenDownloader.downloadMavenDistribution(communityRoot))
+      Assertions.assertEquals(extractCountBeforeMove, BuildDependenciesDownloader.getExtractCount())
       System.setProperty(BuildDependenciesConstants.PRELOADED_DOWNLOADS_MANIFEST_PROPERTY, manifest.toString())
 
       val concurrentMaven3 = List(4) {
         async { BundledMavenDownloader.downloadMaven3Libs(communityRoot) }
       }.awaitAll()
-      Assert.assertEquals(setOf(maven3), concurrentMaven3.toSet())
+      Assertions.assertEquals(setOf(maven3), concurrentMaven3.toSet())
 
       // a warm call re-copies nothing: the directory name already states which content belongs here,
       // so a jar of the right size is taken as the right jar - a digest comparison would have read it back
       Files.writeString(maven3.resolve("two-2.jar"), "CONTENT-2")
-      Assert.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
-      Assert.assertEquals("CONTENT-2", Files.readString(maven3.resolve("two-2.jar")))
+      Assertions.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
+      Assertions.assertEquals("CONTENT-2", Files.readString(maven3.resolve("two-2.jar")))
 
       // a jar that did not land whole is still copied again
       Files.writeString(maven3.resolve("two-2.jar"), "trunc")
-      Assert.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
-      Assert.assertEquals("content-2", Files.readString(maven3.resolve("two-2.jar")))
+      Assertions.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
+      Assertions.assertEquals("content-2", Files.readString(maven3.resolve("two-2.jar")))
 
       // the manifest is authoritative, so re-pinning it - not the bytes behind it - is what re-identifies the inventory
-      Assert.assertEquals("content-1", Files.readString(maven3.resolve("one-1.jar")))
+      Assertions.assertEquals("content-1", Files.readString(maven3.resolve("one-1.jar")))
       Files.writeString(runfiles.resolve("one-1.jar"), "changed-content")
-      Assert.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
+      Assertions.assertEquals(maven3, BundledMavenDownloader.downloadMaven3Libs(communityRoot))
 
       rows[1] = "one-1.jar\t${"f".repeat(64)}\t${urls[1]}"
       Files.writeString(manifest, "intellij-build-downloads\t1\n${rows.joinToString("\n")}\n")
       val changedMaven3 = BundledMavenDownloader.downloadMaven3Libs(communityRoot)
-      Assert.assertNotEquals(maven3, changedMaven3)
-      Assert.assertEquals("changed-content", Files.readString(changedMaven3.resolve("one-1.jar")))
-      Assert.assertFalse(
+      Assertions.assertNotEquals(maven3, changedMaven3)
+      Assertions.assertEquals("changed-content", Files.readString(changedMaven3.resolve("one-1.jar")))
+      Assertions.assertFalse(
         Files.walk(cache).use { files -> files.anyMatch { file -> file.fileName.toString().endsWith(".tmp") } }
       )
     }

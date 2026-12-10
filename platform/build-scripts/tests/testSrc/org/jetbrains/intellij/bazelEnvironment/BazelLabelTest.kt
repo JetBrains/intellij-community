@@ -2,7 +2,7 @@
 package org.jetbrains.intellij.bazelEnvironment
 
 import com.intellij.platform.bazel.runfiles.BazelLabel
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions
 
 class BazelLabelTest {
