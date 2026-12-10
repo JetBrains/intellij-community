@@ -11,6 +11,7 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.util.PlatformUtils
+import com.intellij.util.io.TrashBin
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.io.IOException
 import java.nio.file.LinkOption
@@ -174,6 +175,7 @@ abstract class WelcomeScreenProjectProvider {
     }
     else {
       try {
+        val toTrash = TrashBin.isSupported()
         projectPath.forEachDirectoryEntry { child ->
           val name = child.name
           if (name == ".idea") {
@@ -186,7 +188,12 @@ abstract class WelcomeScreenProjectProvider {
             return@forEachDirectoryEntry
           }
           try {
-            child.deleteRecursively()
+            if (toTrash && TrashBin.canMoveToTrash(child)) {
+              TrashBin.moveToTrash(child)
+            }
+            else {
+              child.deleteRecursively()
+            }
           }
           catch (_: IOException) {
           }
