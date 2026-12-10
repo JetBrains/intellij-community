@@ -8,123 +8,173 @@ import com.intellij.codeInsight.template.emmet.nodes.FilterNode;
 import com.intellij.codeInsight.template.emmet.nodes.MulOperationNode;
 import com.intellij.codeInsight.template.emmet.nodes.UnaryMulOperationNode;
 import com.intellij.codeInsight.template.emmet.nodes.ZenCodingNode;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import static com.intellij.codeInsight.template.emmet.ZenCodingTemplate.findApplicableDefaultGenerator;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public class XmlEmmetParserTest extends LightPlatformCodeInsightTestCase {
-  public void testChild() {
-    doTest();
+@TestApplication
+public class XmlEmmetParserTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
   }
 
-  public void testClassAndId() {
-    doTest();
+  @Test
+  public void testChild(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testClimbUp1() {
-    doTest();
+  @Test
+  public void testClassAndId(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testClimbUp2() {
-    doTest();
+  @Test
+  public void testClimbUp1(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testCustomAttributes() {
-    doTest();
+  @Test
+  public void testClimbUp2(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testDefaultAndBooleanAttributes() {
-    doTest();
+  @Test
+  public void testCustomAttributes(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testEmptyAttributes() {
-    doTest();
+  @Test
+  public void testDefaultAndBooleanAttributes(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testGrouping() {
-    doTest();
+  @Test
+  public void testEmptyAttributes(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testGroups() {
-    doTest();
+  @Test
+  public void testGrouping(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testGroupsWithQuantifier() {
-    doTest();
+  @Test
+  public void testGroups(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testImplicitTag1() {
-    doTest();
+  @Test
+  public void testGroupsWithQuantifier(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testImplicitTag2() {
-    doTest();
+  @Test
+  public void testImplicitTag1(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testImplicitTag3() {
-    doTest();
+  @Test
+  public void testImplicitTag2(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testItemNumbering1() {
-    doTest();
+  @Test
+  public void testImplicitTag3(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testItemNumbering2() {
-    doTest();
+  @Test
+  public void testItemNumbering1(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testMoreAndClimbWithoutRightPart() {
-    doTest();
+  @Test
+  public void testItemNumbering2(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testMultiplication() {
-    doTest();
+  @Test
+  public void testMoreAndClimbWithoutRightPart(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testMultiplicationInGroup() {
-    doTest();
+  @Test
+  public void testMultiplication(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testPlusAndAdd() {
-    doTest();
+  @Test
+  public void testMultiplicationInGroup(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testSibling() {
-    doTest();
+  @Test
+  public void testPlusAndAdd(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testSimpleGroup() {
-    doTest();
+  @Test
+  public void testSibling(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testText() {
-    doTest();
+  @Test
+  public void testSimpleGroup(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testAttributeWithPlus() {
-    doTest();
+  @Test
+  public void testText(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void testAttributeWithMinus() {
-    doTest();
+  @Test
+  public void testAttributeWithPlus(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void doTest() {
-    doTest("html");
+  @Test
+  public void testAttributeWithMinus(TestInfo testInfo) {
+    doTest(testInfo);
   }
 
-  public void doTest(@NotNull String extension) {
-    configureByFile(getTestName(true) + "." + extension);
-    CustomTemplateCallback callback = new CustomTemplateCallback(getEditor(), getFile());
-    ZenCodingGenerator generator = findApplicableDefaultGenerator(callback, false);
-    assertNotNull(generator);
-    EmmetParser parser = new XmlEmmetParser(new EmmetLexer().lex(getFile().getText()), callback, generator, false);
+  public void doTest(@NotNull TestInfo testInfo) {
+    doTest(testInfo, "html");
+  }
 
-    final ZenCodingNode parseResult = parser.parse();
-    assertNotNull("Cannot parse input data", parseResult);
-    assertSameLinesWithFile(getTestDataPath() + getTestName(true) + ".txt", nodeToString(parseResult, 0));
+  public void doTest(@NotNull TestInfo testInfo, @NotNull String extension) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    String testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true);
+    myFixture.configureByFile(testName + "." + extension);
+    String parseResultText = ReadAction.computeBlocking(() -> {
+      CustomTemplateCallback callback = new CustomTemplateCallback(myFixture.getEditor(), myFixture.getFile());
+      ZenCodingGenerator generator = findApplicableDefaultGenerator(callback, false);
+      assertNotNull(generator);
+      EmmetParser parser = new XmlEmmetParser(new EmmetLexer().lex(myFixture.getFile().getText()), callback, generator, false);
+
+      final ZenCodingNode parseResult = parser.parse();
+      assertNotNull(parseResult, "Cannot parse input data");
+      return nodeToString(parseResult, 0);
+    });
+    PlatformTestUtil.assertSameLinesWithFile(getTestDataPath() + testName + ".txt", parseResultText);
   }
 
   private static String nodeToString(@NotNull ZenCodingNode zenCodingNode, int level) {
@@ -148,9 +198,7 @@ public class XmlEmmetParserTest extends LightPlatformCodeInsightTestCase {
     return result.toString();
   }
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
+  private static @NotNull String getTestDataPath() {
     return XmlTestUtil.getXmlTestDataPath() + "/codeInsight/template/emmet/parser/";
   }
 }
