@@ -32,11 +32,11 @@ fun getIjentGrpcArgv(
   return listOfNotNull(
     remotePathToIjent,
     if (useMultiTransport) "grpc-multi-transport-server" else "grpc-server",
-    if (!useMultiTransport && deployInfo != null) "--address=${deployInfo.host}" else null,
-    if (!useMultiTransport && deployInfo != null && deployInfo is TcpDeployInfo.FixedPort) "--port=${deployInfo.port}" else null,
-    if (!useMultiTransport && useTLS) "--use-tls" else null,
+    if (deployInfo != null) "--address=${deployInfo.host}" else null,
+    if (deployInfo != null && deployInfo is TcpDeployInfo.FixedPort) "--port=${deployInfo.port}" else null,
+    if (useTLS) "--use-tls" else null,
     if (selfDeleteOnExit) "--self-delete-on-exit" else null,
     if (!useMultiTransport && noShutdownOnDisconnect) "--no-shutdown-on-disconnect" else null,
-    if (!useMultiTransport && jsonOutput) "--json-output" else null,
+    if (jsonOutput) "--json-output" else null,
   )
 }
