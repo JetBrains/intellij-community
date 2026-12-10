@@ -352,6 +352,7 @@ intellij.platform.testRunner.tests
 intellij.platform.tests
 intellij.platform.tests.concurrency
 intellij.platform.tests.debugger
+intellij.platform.tests.jcef
 intellij.platform.threadDumpParser.tests
 intellij.platform.uast.tests
 intellij.platform.uast.tests.java
