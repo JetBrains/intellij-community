@@ -34,7 +34,7 @@ class OpenProjectWindowGeneralSettingsTest {
 
   @Test
   fun `the default of a product applies while the user chose no value`() {
-    customize(defaultWindow = GeneralSettings.OPEN_PROJECT_NEW_WINDOW)
+    registerDefault(OpenProjectWindowDefaultBean.Window.NEW_WINDOW)
     GeneralSettings.getInstance().loadState(GeneralSettingsState())
 
     assertThat(GeneralSettings.defaultConfirmNewProject()).isEqualTo(GeneralSettings.OPEN_PROJECT_NEW_WINDOW)
@@ -43,7 +43,7 @@ class OpenProjectWindowGeneralSettingsTest {
 
   @Test
   fun `the choice of the user wins over the default of a product`() {
-    customize(defaultWindow = GeneralSettings.OPEN_PROJECT_NEW_WINDOW)
+    registerDefault(OpenProjectWindowDefaultBean.Window.NEW_WINDOW)
 
     for (choice in listOf(GeneralSettings.OPEN_PROJECT_ASK, GeneralSettings.OPEN_PROJECT_SAME_WINDOW)) {
       GeneralSettings.getInstance().loadState(GeneralSettingsState(confirmOpenNewProject2 = choice))
@@ -53,17 +53,18 @@ class OpenProjectWindowGeneralSettingsTest {
 
   @Test
   fun `a product that always opens a new window wins over its default`() {
-    customize(defaultWindow = GeneralSettings.OPEN_PROJECT_SAME_WINDOW, alwaysNewWindow = true)
+    registerDefault(OpenProjectWindowDefaultBean.Window.SAME_WINDOW)
+    ApplicationManager.getApplication()
+      .replaceService(ProjectLifecycleUiCustomization::class.java, object : ProjectLifecycleUiCustomization() {
+        override val alwaysOpenProjectInNewWindow: Boolean get() = true
+      }, disposable)
     GeneralSettings.getInstance().loadState(GeneralSettingsState())
 
     assertThat(GeneralSettings.getInstance().confirmOpenNewProject).isEqualTo(GeneralSettings.OPEN_PROJECT_NEW_WINDOW)
   }
 
-  private fun customize(defaultWindow: Int, alwaysNewWindow: Boolean = false) {
-    ApplicationManager.getApplication()
-      .replaceService(ProjectLifecycleUiCustomization::class.java, object : ProjectLifecycleUiCustomization() {
-        override val defaultConfirmOpenNewProject: Int get() = defaultWindow
-        override val alwaysOpenProjectInNewWindow: Boolean get() = alwaysNewWindow
-      }, disposable)
+  private fun registerDefault(window: OpenProjectWindowDefaultBean.Window) {
+    val bean = OpenProjectWindowDefaultBean().apply { this.window = window }
+    OpenProjectWindowDefaultBean.EP_NAME.point.registerExtension(bean, disposable)
   }
 }
