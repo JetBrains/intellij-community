@@ -11,8 +11,8 @@ import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.ArchiveFileSystem;
-import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesKt;
 import com.intellij.openapi.wm.ex.ProjectFrameCapability;
+import com.intellij.openapi.wm.ex.ProjectOwnLocationKt;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -146,7 +146,7 @@ public final class FileChooserUtil {
    */
   @ApiStatus.Internal
   public static @Nullable VirtualFile getProjectDir(@Nullable Project project) {
-    return project == null ? null : ProjectFrameCapabilitiesKt.guessProjectDirForUser(project);
+    return project == null ? null : ProjectOwnLocationKt.guessProjectDirForUser(project);
   }
 
   /**
@@ -159,7 +159,7 @@ public final class FileChooserUtil {
     if (project.isDefault()) {
       return false;
     }
-    return !ProjectFrameCapabilitiesKt.isOwnLocationSuppressed(project) || getProjectDir(project) != null;
+    return !ProjectOwnLocationKt.isOwnLocationSuppressed(project) || getProjectDir(project) != null;
   }
 
   public static @Unmodifiable @NotNull List<VirtualFile> getChosenFiles(@NotNull FileChooserDescriptor descriptor, @NotNull List<VirtualFile> selectedFiles) {

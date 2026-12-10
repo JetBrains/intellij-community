@@ -5,7 +5,7 @@ import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataMap;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesKt;
+import com.intellij.openapi.wm.ex.ProjectOwnLocationKt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,8 +16,8 @@ final class ProjectFileDirectoryRule {
       return null;
     }
     // the own directory of a project with ProjectFrameCapability.SUPPRESS_OWN_LOCATION is no location for the user, another one stays
-    return ProjectFrameCapabilitiesKt.isOwnLocationSuppressed(project)
-           ? ProjectFrameCapabilitiesKt.guessProjectDirForUser(project)
+    return ProjectOwnLocationKt.isOwnLocationSuppressed(project)
+           ? ProjectOwnLocationKt.guessProjectDirForUser(project)
            : project.getBaseDir();
   }
 }

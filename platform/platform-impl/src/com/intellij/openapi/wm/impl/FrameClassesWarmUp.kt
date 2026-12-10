@@ -320,8 +320,8 @@ internal val COMMON_FRAME_CLASS_NAMES: List<String> = listOf(
   classNames(
     "com.intellij.openapi.wm.ex.",
     "IdeFrameEx", "ToolWindowManagerEx", "ToolWindowEx", "ProjectFrameCapabilitiesService", "ProjectFrameCapabilitiesService\$Companion",
-    "ProjectFrameCapability", "ProjectFrameCapabilitiesProvider", "ProjectFrameCapabilitiesKt", "CachedCapabilities",
-    "IdeFocusTraversalPolicy", "IdeFocusTraversalPolicy\$SwingDefaultFocusTraversalPolicy", "StatusBarEx",
+    "ProjectFrameCapability", "ProjectFrameCapabilitiesProvider", "ProjectFrameCapabilitiesKt", "ProjectOwnLocationKt",
+    "CachedCapabilities", "IdeFocusTraversalPolicy","IdeFocusTraversalPolicy\$SwingDefaultFocusTraversalPolicy", "StatusBarEx",
   ),
   classNames(
     "com.github.weisj.jsvg.paint.impl.",
