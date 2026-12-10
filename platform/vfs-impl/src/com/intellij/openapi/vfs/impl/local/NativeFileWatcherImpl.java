@@ -4,7 +4,6 @@ package com.intellij.openapi.vfs.impl.local;
 import com.intellij.execution.process.OSProcessHandler;
 import com.intellij.execution.process.ProcessOutputType;
 import com.intellij.ide.IdeCoreBundle;
-import com.intellij.ide.actions.RevealFileAction;
 import com.intellij.notification.NotificationListener;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.PathManager;
@@ -88,7 +87,7 @@ public class NativeFileWatcherImpl extends PluggableFileWatcher {
     }
     else if (!Files.isExecutable(myExecutable)) {
       var message = IdeCoreBundle.message("watcher.exe.not.exe", myExecutable);
-      notifyOnFailure(message, (_, _) -> RevealFileAction.openFile(myExecutable));
+      notifyOnFailure(message, null);
       NativeFileWatcherCollector.cannotStart();
     }
     else {
