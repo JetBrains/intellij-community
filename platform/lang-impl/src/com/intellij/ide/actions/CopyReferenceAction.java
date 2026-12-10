@@ -14,6 +14,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.DataKey;
+import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
@@ -31,6 +32,7 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileSystemItem;
+import com.intellij.util.SlowOperations;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -187,25 +189,27 @@ public class CopyReferenceAction extends DumbAwareAction {
         }
       }
       else {
-        List<PsiElement> elements = getPsiElements(dataContext, editor);
+        try (AccessToken ignore = SlowOperations.startSection(SlowOperations.ACTION_PERFORM)) {
+          List<PsiElement> elements = getPsiElements(dataContext, editor);
 
-        String copy = getQualifiedName(editor, elements);
-        if (copy != null) {
-          CopyPasteManager.getInstance().setContents(new CopyReferenceFQNTransferable(copy));
-          setStatusBarText(project, IdeBundle.message("message.reference.to.fqn.has.been.copied", copy));
-        }
-        else if (editor != null) {
-          Document document = editor.getDocument();
-          PsiFile file = PsiDocumentManager.getInstance(project).getCachedPsiFile(document);
-          if (file != null) {
-            String toCopy = FqnUtil.getFileFqn(file) + ":" + (editor.getCaretModel().getLogicalPosition().line + 1);
-            CopyPasteManager.getInstance().setContents(new StringSelection(toCopy));
-            setStatusBarText(project, LangBundle.message("status.bar.text.reference.has.been.copied", toCopy));
+          String copy = getQualifiedName(editor, elements);
+          if (copy != null) {
+            CopyPasteManager.getInstance().setContents(new CopyReferenceFQNTransferable(copy));
+            setStatusBarText(project, IdeBundle.message("message.reference.to.fqn.has.been.copied", copy));
           }
-          return;
-        }
+          else if (editor != null) {
+            Document document = editor.getDocument();
+            PsiFile file = PsiDocumentManager.getInstance(project).getCachedPsiFile(document);
+            if (file != null) {
+              String toCopy = FqnUtil.getFileFqn(file) + ":" + (editor.getCaretModel().getLogicalPosition().line + 1);
+              CopyPasteManager.getInstance().setContents(new StringSelection(toCopy));
+              setStatusBarText(project, LangBundle.message("status.bar.text.reference.has.been.copied", toCopy));
+            }
+            return;
+          }
 
-        highlight(editor, project, elements);
+          highlight(editor, project, elements);
+        }
       }
     }).submit(AppExecutorUtil.getAppExecutorService());
   }

@@ -4,8 +4,14 @@ package org.jetbrains.kotlin.idea.fir.actions
 import com.intellij.ide.actions.CopyReferenceAction
 import com.intellij.ide.actions.QualifiedNameProviderUtil
 import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.psi.PsiElement
+import com.intellij.testFramework.EdtTestUtil
+import com.intellij.testFramework.EditorTestUtil
+import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.util.SlowOperations
 import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
@@ -17,6 +23,8 @@ import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtVisitorVoid
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
 
 @TestApplication
 class QualifiedNamesTest {
@@ -216,6 +224,44 @@ class QualifiedNamesTest {
             ),
             getQualifiedNamesForDeclarations { it !is KtPrimaryConstructor }
         )
+    }
+
+    @Test
+    fun testCopyReferenceFallbackLogsNoSlowOperationError() {
+        myFixture.configureByText(
+            "copyReference.kt",
+            """
+                package foo.bar
+
+                class Klass {
+                    fun member<caret>Fun() {
+                    }
+                }
+            """.trimIndent()
+        )
+        CopyPasteManager.getInstance().setContents(StringSelection(""))
+
+        val errors = ArrayList<String>()
+        PlatformTestUtil.withSystemProperty<Throwable>(SlowOperations.FORBID_SLOW_OPS_PROPERTY, "true") {
+            LoggedErrorProcessor.executeWith<Throwable>(object : LoggedErrorProcessor() {
+                override fun processError(
+                    category: String,
+                    message: String,
+                    details: Array<out String>,
+                    t: Throwable?,
+                ): Set<Action> {
+                    errors.add("$category: $message")
+                    return Action.NONE
+                }
+            }) {
+                EdtTestUtil.runInEdtAndWait<Throwable> {
+                    EditorTestUtil.performReferenceCopy(myFixture.editor)
+                }
+            }
+        }
+
+        assertEquals(emptyList<String>(), errors)
+        assertEquals("foo.bar.Klass#memberFun", CopyPasteManager.getInstance().getContents<String>(DataFlavor.stringFlavor))
     }
 
     private fun getQualifiedNamesForDeclarations(filter: (KtNamedDeclaration) -> Boolean = { true }): List<String?> {
