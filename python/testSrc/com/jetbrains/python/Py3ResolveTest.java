@@ -1170,6 +1170,7 @@ public class Py3ResolveTest extends PyResolveTestCase {
 
   // PY-82850, PY-83181
   public void testNonIdempotentComputation() {
+    setRegistryPropertyForTest("python.use.better.control.flow.type.inference", "true");
     RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
 
     myFixture.configureByFile("resolve/" + getTestName(false) + ".py");
@@ -1182,6 +1183,7 @@ public class Py3ResolveTest extends PyResolveTestCase {
 
   // PY-83803
   public void testNonIdempotentComputation2() {
+    setRegistryPropertyForTest("python.use.better.control.flow.type.inference", "true");
     RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
 
     myFixture.configureByFile("resolve/" + getTestName(false) + ".py");
