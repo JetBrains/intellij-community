@@ -79,6 +79,14 @@ class KotlinCleanupInspectionTest {
             }
         }
 
+    @Test
+    fun testValueClassWithoutJvmInline(): Unit =
+        withCustomLanguageAndApiVersion(myFixture.project, myFixture.module, LanguageVersion.KOTLIN_2_4, apiVersion = null) {
+            timeoutRunBlocking(timeout = 1.minutes) {
+                doTest("valueClassWithoutJvmInline", "valueClassWithoutJvmInline.kt.after", "valueClassWithoutJvmInline.kt")
+            }
+        }
+
     companion object {
         private val descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
         private val projectFixture = kotlinProjectFixture(descriptor)

@@ -5,12 +5,13 @@ import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModPsiUpdater
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
+import org.jetbrains.kotlin.idea.codeinsight.api.classic.quickfixes.CleanupFix
 import org.jetbrains.kotlin.idea.codeinsight.utils.StandardKotlinNames
 import org.jetbrains.kotlin.idea.util.addAnnotation
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtClass
 
-class AddJvmInlineAnnotationFix(klass: KtClass) : KotlinPsiUpdateModCommandAction.ElementContextless<KtClass>(klass) {
+class AddJvmInlineAnnotationFix(klass: KtClass) : KotlinPsiUpdateModCommandAction.ElementContextless<KtClass>(klass), CleanupFix.ModCommand {
 
     override fun invoke(
         context: ActionContext,
