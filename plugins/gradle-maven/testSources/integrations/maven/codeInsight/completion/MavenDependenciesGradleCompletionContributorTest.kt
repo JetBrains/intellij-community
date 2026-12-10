@@ -9,7 +9,12 @@ import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.LoadingOrder
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * Verifies that [MavenDependenciesGradleCompletionContributor] does not suppress other
@@ -20,10 +25,14 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
  * so the contributor is registered manually with order="first", as in production, followed
  * by a marker contributor standing in for any later contributor.
  */
-class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() {
+@TestApplication
+class MavenDependenciesGradleCompletionContributorTest {
 
-  override fun setUp() {
-    super.setUp()
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp() {
+    val testRootDisposable = myFixture.testRootDisposable
     val ep = ExtensionPointName<CompletionContributorEP>("com.intellij.completion.contributor")
     val descriptor = DefaultPluginDescriptor("MavenDependenciesGradleCompletionContributorTest")
     val maven = CompletionContributorEP(
@@ -34,6 +43,7 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     ep.point.registerExtension(marker, testRootDisposable)
   }
 
+  @Test
   fun `test project path argument is not claimed as a dependency coordinate`() {
     doTestMarkerPresent(
       """
@@ -44,6 +54,7 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     )
   }
 
+  @Test
   fun `test parenthesized project path argument is not claimed as a dependency coordinate`() {
     doTestMarkerPresent(
       """
@@ -54,6 +65,7 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     )
   }
 
+  @Test
   fun `test project path named argument is not claimed as a dependency coordinate`() {
     doTestMarkerPresent(
       """
@@ -64,6 +76,7 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     )
   }
 
+  @Test
   fun `test files argument is not claimed as a dependency coordinate`() {
     doTestMarkerPresent(
       """
@@ -74,6 +87,7 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     )
   }
 
+  @Test
   fun `test file argument is not claimed as a dependency coordinate`() {
     doTestMarkerPresent(
       """
@@ -84,6 +98,7 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     )
   }
 
+  @Test
   fun `test qualified files argument is not claimed as a dependency coordinate`() {
     doTestMarkerPresent(
       """
@@ -94,6 +109,7 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     )
   }
 
+  @Test
   fun `test map dependency notation is still claimed`() {
     myFixture.configureByText(
       "build.gradle",
@@ -105,14 +121,14 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
     )
     myFixture.completeBasic()
     val lookups = myFixture.lookupElementStrings ?: emptyList()
-    assertDoesntContain(lookups, MARKER_1, MARKER_2)
+    assertThat(lookups).doesNotContain(MARKER_1, MARKER_2)
   }
 
   private fun doTestMarkerPresent(text: String) {
     myFixture.configureByText("build.gradle", text)
     myFixture.completeBasic()
     val lookups = myFixture.lookupElementStrings ?: emptyList()
-    assertContainsElements(lookups, MARKER_1, MARKER_2)
+    assertThat(lookups).contains(MARKER_1, MARKER_2)
   }
 
   internal class MarkerContributor : CompletionContributor() {
@@ -126,6 +142,8 @@ class MavenDependenciesGradleCompletionContributorTest : BasePlatformTestCase() 
   }
 
   companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+
     private const val MARKER_1 = "marker.lookup.element.1"
     private const val MARKER_2 = "marker.lookup.element.2"
   }

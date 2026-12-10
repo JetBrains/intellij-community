@@ -109,7 +109,10 @@ jvm_library(
         "//plugins/properties/copyright",
         "//platform/testFramework",
         "//plugins/gradle-maven:gradle-java-maven",
-        "//libraries/junit4",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
+        "//libraries/junit6",
+        "//libraries/assertj-core",
         "//xml/plugin",
     ],
 )

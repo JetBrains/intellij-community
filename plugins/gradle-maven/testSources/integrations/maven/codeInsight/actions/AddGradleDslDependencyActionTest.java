@@ -2,45 +2,56 @@
 package org.jetbrains.plugins.gradle.integrations.maven.codeInsight.actions;
 
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.io.FileUtilRt;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.idea.maven.model.MavenId;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.List;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
 /**
  * @author Vladislav.Soroka
  */
-public class AddGradleDslDependencyActionTest extends BasePlatformTestCase {
+@TestApplication
+public class AddGradleDslDependencyActionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/plugins/gradle/java/testData");
+  }
+
+  @Test
   public void testAddMavenDependencyInEmptyFile() {
-    AddGradleDslDependencyAction.TEST_THREAD_LOCAL.set(Arrays.asList(new MavenId("testGroupId", "testArtifactId", "1.0")));
-    doTest("testAddMavenDependencyInEmptyFile.gradle");
+    doTest("testAddMavenDependencyInEmptyFile.gradle", Arrays.asList(new MavenId("testGroupId", "testArtifactId", "1.0")));
   }
 
+  @Test
   public void testAddMavenDependencyIntoExistingBlock() {
-    AddGradleDslDependencyAction.TEST_THREAD_LOCAL.set(Arrays.asList(new MavenId("testGroupId", "testArtifactId", "1.0")));
-    doTest("testAddMavenDependencyIntoExistingBlock.gradle");
+    doTest("testAddMavenDependencyIntoExistingBlock.gradle", Arrays.asList(new MavenId("testGroupId", "testArtifactId", "1.0")));
   }
 
-  private void doTest(String file) {
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> CodeInsightTestUtil.doActionTest(new AddGradleDslDependencyAction(), file, myFixture));
-  }
-
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-  }
-
-  @Override
-  protected String getBasePath() {
-    return "/plugins/gradle/java/testData";
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + getBasePath();
+  private void doTest(String file, List<MavenId> ids) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      AddGradleDslDependencyAction.TEST_THREAD_LOCAL.set(ids);
+      myFixture.configureByFile(file);
+      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
+        myFixture.testAction(new AddGradleDslDependencyAction());
+        myFixture.checkResultByFile(FileUtilRt.getNameWithoutExtension(file) + "_after." + FileUtilRt.getExtension(file));
+      });
+    });
   }
 }
