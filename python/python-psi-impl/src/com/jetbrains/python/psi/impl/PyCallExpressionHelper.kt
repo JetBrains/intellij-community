@@ -764,7 +764,7 @@ object PyCallExpressionHelper {
               .firstOrNull()
 
           if (nextAfterFirstInMro != null) {
-            return PyClassTypeImpl(nextAfterFirstInMro, false)
+            return createSuperType(PyClassTypeImpl(secondClass, false), nextAfterFirstInMro, context)
           }
         }
       }
@@ -779,16 +779,33 @@ object PyCallExpressionHelper {
     // TODO handle __mro__ here
     val supers = klass.getSuperClasses(context)
     if (supers.size > 0) {
+      val classType = PyClassTypeImpl(klass, false)
       if (supers.size == 1) {
-        return PyClassTypeImpl(supers[0], false)
+        return createSuperType(classType, supers[0], context)
       }
       val superTypes = mutableListOf<PyType?>()
       for (aSuper in supers) {
-        superTypes.add(PyClassTypeImpl(aSuper, false))
+        superTypes.add(createSuperType(classType, aSuper, context))
       }
       return PyUnsafeUnionType.unsafeUnion(superTypes)
     }
     return PyAnyType.unknown
+  }
+
+  /**
+   * Returns the instance type of [superClass] that `super()` gives for an instance of [classType].
+   *
+   * A generic [superClass] with a default for a type parameter gets the type arguments that the bases of the class give.
+   * A type parameter without a type argument gets its default, as for a bare base class in PEP 696.
+   * For example, `super()` in `class Sub(Box)` gives `Box[str]` for `class Box[T = str]`.
+   * Any other super class stays without type arguments.
+   */
+  private fun createSuperType(classType: PyClassType, superClass: PyClass, context: TypeEvalContext?): PyClassType {
+    val superType = PyClassTypeImpl(superClass, false)
+    if (context == null) return superType
+    val genericDefinition = PyTypeChecker.findGenericDefinitionType(superClass, context) ?: return superType
+    if (genericDefinition.typeArguments.none { it is PyTypeParameterType && it.defaultType != null }) return superType
+    return PyTypeChecker.convertToType(classType, genericDefinition, context) as? PyClassType ?: superType
   }
 
   @JvmStatic

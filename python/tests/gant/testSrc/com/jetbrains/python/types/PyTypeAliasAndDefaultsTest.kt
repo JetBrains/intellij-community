@@ -6,6 +6,7 @@ import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Components
 import com.intellij.idea.TestFor
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.psi.impl.PyCallExpressionHelper
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
@@ -1298,6 +1299,48 @@ class PyTypeAliasAndDefaultsTest : PyCodeInsightTestCase() {
       
       expr = f().m()
       #└ TYPE Box[str]
+      """.trimIndent())
+
+    @Test
+    @TestFor(classes = [PyCallExpressionHelper::class])
+    fun `method returning type parameter called on super of non-parameterized generic with default`() = test("""
+      class Box[T=str]:
+          def m(self) -> T:
+              ...
+
+      class Sub(Box):
+          def m(self):
+              expr = super().m()
+      #       └ TYPE str
+              return expr
+      """.trimIndent())
+
+    @Test
+    @TestFor(classes = [PyCallExpressionHelper::class])
+    fun `method returning type parameter called on super of parameterized generic with default`() = test("""
+      class Box[T=str]:
+          def m(self) -> T:
+              ...
+
+      class Sub(Box[int]):
+          def m(self):
+              expr = super().m()
+      #       └ TYPE int
+              return expr
+      """.trimIndent())
+
+    @Test
+    @TestFor(classes = [PyCallExpressionHelper::class])
+    fun `default that names another type parameter on super of non-parameterized generic`() = test("""
+      class Manager[M, QS = list[M]]:
+          def all(self) -> QS:
+              ...
+
+      class Sub(Manager):
+          def all(self):
+              expr = super(Sub, self).all()
+      #       └ TYPE list[Unknown]
+              return expr
       """.trimIndent())
   }
 
