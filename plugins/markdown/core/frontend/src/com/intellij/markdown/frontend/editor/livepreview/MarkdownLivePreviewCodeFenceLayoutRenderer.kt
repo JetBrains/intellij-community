@@ -8,9 +8,7 @@ import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.impl.ComplementaryFontsRegistry
 import com.intellij.openapi.editor.impl.FontFamilyService
 import com.intellij.openapi.editor.impl.FontInfo
-import com.intellij.openapi.editor.markup.HighlighterLayer
-import com.intellij.openapi.editor.markup.HighlighterTargetArea
-import com.intellij.openapi.editor.markup.RangeHighlighter
+import com.intellij.openapi.editor.markup.CustomHighlighterRenderer
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -29,7 +27,7 @@ import kotlin.math.roundToInt
  */
 internal class MarkdownLivePreviewCodeFenceLayoutRenderer(private val editor: EditorEx) : MarkdownLivePreviewElementRenderer {
   private val paddings = ArrayList<Inlay<MarkdownLivePreviewCodePaddingInlayRenderer>>()
-  private var hiddenMarkers = emptyList<RangeHighlighter>()
+  private val hiddenMarkers = MarkdownLivePreviewHiddenGlyphs(editor)
 
   override fun presentation(spec: MarkdownLivePreviewSpec): List<MarkdownLivePreviewFold> = emptyList()
 
@@ -69,29 +67,17 @@ internal class MarkdownLivePreviewCodeFenceLayoutRenderer(private val editor: Ed
 
   private fun reconcileHiddenMarkers(layouts: List<MarkdownLivePreviewSpec.CodeFenceLayout>) {
     val carets = editor.caretModel.allCarets
-    val missing = LinkedHashSet<TextRange>()
+    val concealed = LinkedHashMap<TextRange, CustomHighlighterRenderer?>()
     for (layout in layouts) {
-      (val startOffset, val endOffset) = layout.range
-      if (carets.any { it.selectionStart <= endOffset && startOffset <= it.selectionEnd }) continue
-      missing.add(layout.openingMarker.toTextRange())
+      if (!touches(carets, layout.range)) concealed[layout.openingMarker.toTextRange()] = null
     }
-    val kept = ArrayList<RangeHighlighter>()
-    for (highlighter in hiddenMarkers) {
-      if (highlighter.isValid && missing.remove(highlighter.textRange)) kept.add(highlighter) else highlighter.dispose()
-    }
-    for (range in missing) {
-      kept += editor.markupModel.addRangeHighlighter(
-        range.startOffset, range.endOffset, HighlighterLayer.ADDITIONAL_SYNTAX + 1, HIDDEN_GLYPH, HighlighterTargetArea.EXACT_RANGE,
-      )
-    }
-    hiddenMarkers = kept
+    hiddenMarkers.update(concealed)
   }
 
   override fun dispose() {
     paddings.forEach(Disposer::dispose)
     paddings.clear()
-    hiddenMarkers.forEach(RangeHighlighter::dispose)
-    hiddenMarkers = emptyList()
+    hiddenMarkers.dispose()
   }
 }
 

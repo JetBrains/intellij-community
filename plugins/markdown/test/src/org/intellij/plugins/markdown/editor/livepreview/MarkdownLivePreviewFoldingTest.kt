@@ -9,7 +9,8 @@ import com.intellij.markdown.frontend.editor.livepreview.CodeFenceRenderingServi
 import com.intellij.markdown.frontend.editor.livepreview.CodeFenceView
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownBlockQuotePainter
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewAlertTitleInlayRenderer
-import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewCheckboxInlayRenderer
+import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewBulletPainter
+import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewCheckboxPainter
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewCodePaddingInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewImageInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewListIndentInlayRenderer
@@ -27,6 +28,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.EditorKind
 import com.intellij.openapi.editor.FoldRegion
+import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.InlayModel
 import com.intellij.openapi.editor.colors.EditorColors
@@ -36,7 +38,6 @@ import com.intellij.openapi.editor.event.EditorFactoryEvent
 import com.intellij.openapi.editor.event.EditorFactoryListener
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.editor.ex.EditorEx
-import com.intellij.openapi.editor.ex.FoldingListener
 import com.intellij.openapi.editor.ex.MarkupModelEx
 import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
@@ -85,6 +86,7 @@ import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.publishSpecsAndWait
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -968,11 +970,11 @@ class MarkdownLivePreviewFoldingTest {
           moveCaretTo(offset)
           if (offset in markerStart..markerStart + marker.length) {
             assertThat(concealed()).describedAs("The caret at $offset must reveal $prefix").isEmpty()
-            assertThat(checkboxInlays()).isEmpty()
+            assertThat(checkboxes()).isEmpty()
           }
           else {
             assertEquals(listOf(marker), concealed(), "The caret at $offset must keep $prefix")
-            assertEquals(marker != "-", checkboxInlays().isNotEmpty())
+            assertEquals(marker != "-", checkboxes().isNotEmpty())
           }
           moveCaretTo(content.length)
           assertEquals(1, concealed().size)
@@ -990,7 +992,7 @@ class MarkdownLivePreviewFoldingTest {
       assertEquals(listOf(marker, marker), concealed())
       moveCaretTo(content.indexOf("  $marker child") + 2)
       assertEquals(listOf(marker), concealed())
-      assertEquals(0, concealedLivePreviewRegions(myFixture.editor).single().startOffset)
+      assertEquals(0, concealedRanges(myFixture.editor).single().first.startOffset)
       moveCaretTo(content.indexOf("child") + 2)
       assertEquals(listOf(marker, marker), concealed())
       moveCaretTo(content.indexOf("parent") + 2)
@@ -1007,7 +1009,7 @@ class MarkdownLivePreviewFoldingTest {
       moveCaretTo(content.indexOf("visual"))
       assertTrue(myFixture.editor.caretModel.visualPosition.line > 0)
       assertEquals(listOf(marker), concealed())
-      assertEquals(marker != "-", checkboxInlays().isNotEmpty())
+      assertEquals(marker != "-", checkboxes().isNotEmpty())
     }
   }
 
@@ -1122,25 +1124,37 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
-  fun testCheckboxesUseCompactWidthRegardlessOfSourcePrefixAndFontSize(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testCheckboxClickAreaFollowsTheFontSize(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "- [ ] first\n-\t[x] second\n1. [X] third\n\ntail"
     configure("$content<caret>")
     val editor = myFixture.editor as EditorImpl
-    assertEquals(listOf(false, true, true), checkboxInlays().map { it.renderer.checked })
+    assertEquals(listOf(false, true, true), checkboxes().map { it.checked })
     for (fontSize in listOf(editor.colorsScheme.editorFontSize, editor.colorsScheme.editorFontSize + 4)) {
       editor.fontSize = fontSize
       moveCaretTo(content.length)
-      val widths = checkboxInlays().map { it.widthInPixels }
-      assertEquals(1, widths.distinct().size, "Every checkbox must have the same width")
-      assertTrue(widths.first() <= editor.lineHeight, "The checkbox must fit within one line height")
-      for ([word, marker] in listOf("first" to "- [ ]", "second" to "-\t[x]", "third" to "[X]")) {
-        moveCaretTo(content.length)
-        val offset = content.indexOf(word)
-        val position = editor.offsetToXY(offset)
-        moveCaretTo(content.indexOf(marker))
-        assertTrue(position.x < editor.offsetToXY(offset).x, "The compact checkbox must use less space than the source prefix")
+      for (checkbox in checkboxes()) {
+        val checked = checkbox.checked
+        clickCheckbox(checkbox, editor.lineHeight * 3 / 4 - 2)
+        assertNotEquals(checked, checkbox.checked, "A click at the right edge of the checkbox at ${checkbox.startOffset} must toggle it")
       }
     }
+  }
+
+  @Test
+  fun testCollapsedFoldHidesBulletsAndCheckboxes(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "- [ ] task\n- item\n\ntail"
+    configure("$content<caret>")
+    val editor = myFixture.editor
+    EditorTestUtil.buildInitialFoldingsInBackground(editor, null)
+    val list = editor.foldingModel.getFoldRegion(0, content.indexOf("\n\n"))!!
+    val markers = checkboxes() + bulletMarkers()
+    assertEquals(2, markers.size)
+    assertThat(markers.map { paintedBounds(it) }).doesNotContainNull()
+
+    editor.foldingModel.runBatchFoldingOperation { list.isExpanded = false }
+    assertThat(markers.map { paintedBounds(it) }).containsOnlyNulls()
+    clickCheckbox(markers.first())
+    myFixture.checkResult(content)
   }
 
   @Test
@@ -1152,45 +1166,37 @@ class MarkdownLivePreviewFoldingTest {
     select(content.indexOf("tail"), content.length)
     val carets = editor.caretModel.allCarets.map { Triple(it.offset, it.selectionStart, it.selectionEnd) }
     val scroll = editor.scrollingModel.verticalScrollOffset
-    val checkbox = checkboxInlays().single()
-    val fold = concealedLivePreviewRegions(editor).single()
-    var disposals = 0
-    editor.foldingModel.addListener(object : FoldingListener {
-      override fun beforeFoldRegionDisposed(region: FoldRegion) {
-        if (region === fold) disposals++
-      }
-    }, myFixture.testRootDisposable)
+    val checkbox = checkboxes().single()
 
     clickCheckbox(checkbox)
     myFixture.checkResult(content.replace("[ ]", "[x]"))
-    assertTrue(checkbox.renderer.checked, "The click must change the checkbox before highlighting")
+    assertTrue(checkbox.checked, "The click must change the checkbox before highlighting")
     waitForDocument(content.replace("[ ]", "[x]"))
-    assertTrue(checkboxInlays().single().renderer.checked)
+    assertTrue(checkboxes().single().checked)
     assertEquals(carets, editor.caretModel.allCarets.map { Triple(it.offset, it.selectionStart, it.selectionEnd) })
     assertEquals(scroll, editor.scrollingModel.verticalScrollOffset)
-    assertSame(checkbox, checkboxInlays().single())
-    assertEquals(0, disposals)
+    assertSame(checkbox, checkboxes().single())
 
     clickCheckbox(checkbox)
     myFixture.checkResult(content)
-    assertFalse(checkbox.renderer.checked, "The second click must also change the checkbox immediately")
+    assertFalse(checkbox.checked, "The second click must also change the checkbox immediately")
     waitForDocument(content)
-    assertFalse(checkboxInlays().single().renderer.checked)
+    assertFalse(checkboxes().single().checked)
     assertEquals(carets, editor.caretModel.allCarets.map { Triple(it.offset, it.selectionStart, it.selectionEnd) })
-    assertEquals(0, disposals)
+    assertSame(checkbox, checkboxes().single())
   }
 
   @Test
   fun testCheckboxToggleIsOneUndoableEdit(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "- [X] task\n\ntail"
     configure("$content<caret>")
-    clickCheckbox(checkboxInlays().single())
+    clickCheckbox(checkboxes().single())
     waitForDocument(content.replace("[X]", "[ ]"))
     myFixture.performEditorAction(IdeActions.ACTION_UNDO)
-    assertTrue(checkboxInlays().single().renderer.checked, "Undo must update the checkbox before highlighting")
+    assertTrue(checkboxes().single().checked, "Undo must update the checkbox before highlighting")
     waitForDocument(content)
     myFixture.performEditorAction(IdeActions.ACTION_REDO)
-    assertFalse(checkboxInlays().single().renderer.checked, "Redo must update the checkbox before highlighting")
+    assertFalse(checkboxes().single().checked, "Redo must update the checkbox before highlighting")
     waitForDocument(content.replace("[X]", "[ ]"))
   }
 
@@ -1198,16 +1204,16 @@ class MarkdownLivePreviewFoldingTest {
   fun testRapidCheckboxClicksDoNotWaitForHighlighting(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "- [ ] first\n- [ ] second\n\ntail"
     configure("$content<caret>")
-    val [first, second] = checkboxInlays()
+    val [first, second] = checkboxes()
     clickCheckbox(first)
-    assertTrue(first.renderer.checked)
+    assertTrue(first.checked)
     clickCheckbox(first)
-    assertFalse(first.renderer.checked)
+    assertFalse(first.checked)
     clickCheckbox(second)
-    assertTrue(second.renderer.checked)
+    assertTrue(second.checked)
     myFixture.checkResult(content.replace("[ ] second", "[x] second"))
     myFixture.performEditorAction(IdeActions.ACTION_UNDO)
-    assertFalse(second.renderer.checked)
+    assertFalse(second.checked)
     myFixture.checkResult(content)
   }
 
@@ -1215,9 +1221,8 @@ class MarkdownLivePreviewFoldingTest {
   fun testCheckboxSurvivesAnEditBeforeItsRange(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "start\n\n- [ ] task\n\ntail"
     configure("$content<caret>")
-    val inlay = checkboxInlays().single()
-    val region = concealedLivePreviewRegions(myFixture.editor).single()
-    val offset = inlay.offset
+    val checkbox = checkboxes().single()
+    val offset = checkbox.startOffset
 
     writeCommandAction(myFixture.project).run<Throwable> {
       myFixture.editor.document.insertString(0, "prefix\n")
@@ -1225,12 +1230,11 @@ class MarkdownLivePreviewFoldingTest {
     myFixture.doHighlighting()
     waitForCurrentSpecs()
 
-    assertSame(region, concealedLivePreviewRegions(myFixture.editor).single())
-    assertSame(inlay, checkboxInlays().single())
-    assertEquals(offset + "prefix\n".length, inlay.offset)
-    clickCheckbox(inlay)
+    assertSame(checkbox, checkboxes().single())
+    assertEquals(offset + "prefix\n".length, checkbox.startOffset)
+    clickCheckbox(checkbox)
     waitForDocument("prefix\n${content.replace("[ ]", "[x]")}")
-    assertTrue(inlay.renderer.checked)
+    assertTrue(checkbox.checked)
   }
 
   @Test
@@ -1239,9 +1243,9 @@ class MarkdownLivePreviewFoldingTest {
     configure("$content<caret>")
     val editor = myFixture.editor as EditorImpl
     EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
-    val bounds = checkboxInlays().single().bounds!!
+    val start = editor.offsetToXY(checkboxes().single().startOffset, true, false)
     val caret = editor.caretModel.offset
-    EditorMouseFixture(editor).pressAtXY(bounds.x + 2, bounds.y + bounds.height / 2).dragTo(2, 0).release()
+    EditorMouseFixture(editor).pressAtXY(start.x + 2, start.y + editor.lineHeight / 2).dragTo(2, 0).release()
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     myFixture.checkResult(content)
     assertEquals(caret, editor.caretModel.offset)
@@ -1254,7 +1258,7 @@ class MarkdownLivePreviewFoldingTest {
     val editor = myFixture.editor
     editor.document.setReadOnly(true)
     try {
-      clickCheckbox(checkboxInlays().single())
+      clickCheckbox(checkboxes().single())
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
       myFixture.checkResult(content)
       assertEquals(content.length, editor.caretModel.offset)
@@ -1269,12 +1273,12 @@ class MarkdownLivePreviewFoldingTest {
   fun testCheckboxClickUsesItsMovedRangeBeforeHighlighting(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "- [ ] first\n- [ ] second\n\ntail"
     configure("$content<caret>")
-    val checkbox = checkboxInlays().first()
+    val checkbox = checkboxes().first()
     writeCommandAction(myFixture.project).run<Throwable> {
       myFixture.editor.document.insertString(0, "- [ ] new\n")
     }
     clickCheckbox(checkbox)
-    assertTrue(checkbox.renderer.checked)
+    assertTrue(checkbox.checked)
     myFixture.checkResult("- [ ] new\n${content.replace("[ ] first", "[x] first")}")
   }
 
@@ -1287,13 +1291,13 @@ class MarkdownLivePreviewFoldingTest {
     myFixture.checkResult(content.replace("[ ]", "[]"))
     myFixture.doHighlighting()
     waitForCurrentSpecs()
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
 
     configure("$content<caret>")
     myFixture.editor.setLivePreviewEnabledness(false, configuration)
     myFixture.doHighlighting()
     waitForConcealed(emptyList())
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
   }
 
   @Test
@@ -1301,7 +1305,7 @@ class MarkdownLivePreviewFoldingTest {
     val content = "- parent\n- child\n\ntail"
     configure("$content<caret>")
     assertEquals(listOf("-" to "•", "-" to "•"), concealedWithPlaceholders())
-    val staleChildRegion = concealedLivePreviewRegions(myFixture.editor)[1]
+    val staleChildMarker = bulletMarkers()[1]
 
     val childText = content.indexOf("child")
     select(childText + 1, childText + 2)
@@ -1312,7 +1316,7 @@ class MarkdownLivePreviewFoldingTest {
     moveCaretTo(myFixture.editor.document.textLength)
 
     assertEquals(listOf("-" to "•", "-" to "◦"), concealedWithPlaceholders())
-    assertNotSame(staleChildRegion, concealedLivePreviewRegions(myFixture.editor)[1])
+    assertNotSame(staleChildMarker, bulletMarkers()[1])
   }
 
   @Test
@@ -1992,7 +1996,7 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
-  fun testDecorationKindChangesAtTheSameFoldRange(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testRuleAndCheckboxReplaceEachOtherAtTheSameRange(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     configure("-----\n\ntail<caret>")
     val region = concealedLivePreviewRegions(myFixture.editor).single()
     val rule = thematicBreakHighlighters().single()
@@ -2002,8 +2006,9 @@ class MarkdownLivePreviewFoldingTest {
     }
     myFixture.doHighlighting()
     waitForCurrentSpecs()
-    val checkbox = checkboxInlays().single()
-    assertSame(region, concealedLivePreviewRegions(myFixture.editor).single())
+    val checkbox = checkboxes().single()
+    assertFalse(region.isValid)
+    assertThat(concealedLivePreviewRegions(myFixture.editor)).isEmpty()
     assertFalse(rule.isValid)
     assertThat(thematicBreakHighlighters()).isEmpty()
 
@@ -2013,9 +2018,9 @@ class MarkdownLivePreviewFoldingTest {
     myFixture.doHighlighting()
     waitForCurrentSpecs()
 
-    assertSame(region, concealedLivePreviewRegions(myFixture.editor).single())
+    assertEquals(1, concealedLivePreviewRegions(myFixture.editor).size)
     assertFalse(checkbox.isValid)
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
     assertEquals(1, thematicBreakHighlighters().size)
   }
 
@@ -2343,6 +2348,33 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
+  fun testRevealingListMarkerKeepsTheTextInPlace(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val lines = listOf(
+      "- item" to "-", "* item" to "*", "+ item" to "+", "- parent\n  - item" to "-",
+      "- [ ] task" to "- [ ]", "- [x] task" to "- [x]", "-\t[x] task" to "-\t[x]", "1. [X] task" to "[X]", "> - item" to "-",
+    )
+    for ([content, marker] in lines) {
+      configure("$content\n\ntail<caret>")
+      val editor = myFixture.editor
+      editor.colorsScheme.editorFontName = Font.SANS_SERIF
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      val markerStart = content.lastIndexOf(marker)
+      val textStart = content.lastIndexOf(content.substringAfterLast(' '))
+      fun markerConcealed() = concealedRanges(editor).any { it.first == TextRange(markerStart, markerStart + marker.length) }
+      assertTrue(markerConcealed(), content)
+      val concealedX = editor.offsetToXY(textStart).x
+
+      moveCaretTo(markerStart)
+      assertFalse(markerConcealed(), content)
+      assertEquals(concealedX, editor.offsetToXY(textStart).x, "Revealing '$content' must keep the text in place")
+
+      moveCaretTo(editor.document.textLength)
+      assertTrue(markerConcealed(), content)
+      assertEquals(concealedX, editor.offsetToXY(textStart).x, "Concealing '$content' must keep the text in place")
+    }
+  }
+
+  @Test
   fun testEachConcealedBlockquoteMarkerPaintsItsOwnRule(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "- > first\n  > second\n  > third\n\ntail"
     configure("$content<caret>")
@@ -2475,13 +2507,15 @@ class MarkdownLivePreviewFoldingTest {
     val editor = myFixture.editor
     editor.colorsScheme.setAttributes(MarkdownHighlighterColors.LIST_MARKER, TextAttributes(Color.BLUE, null, null, null, Font.PLAIN))
     editor.colorsScheme.setAttributes(EditorColors.FOLDED_TEXT_ATTRIBUTES, TextAttributes(Color.RED, null, Color.RED, EffectType.BOXED, Font.PLAIN))
-    val region = concealedLivePreviewRegions(editor).single()
-    val start = editor.offsetToXY(region.startOffset)
-    val end = editor.offsetToXY(region.endOffset)
+    val marker = bulletMarkers().single()
+    val start = editor.offsetToXY(marker.startOffset, true, false)
+    val end = editor.offsetToXY(marker.endOffset)
 
     val image = MarkdownTestingUtil.paintEditor(editor)
     val pixels = (start.x until end.x).flatMap { x -> (start.y until start.y + editor.lineHeight).map { y -> image.getRGB(x, y) } }
     assertTrue(Color.BLUE.rgb in pixels, "The bullet must use the list marker color")
+    val left = (0 until start.x).flatMap { x -> (start.y until start.y + editor.lineHeight).map { y -> image.getRGB(x, y) } }
+    assertFalse(Color.BLUE.rgb in left, "The bullet must start at the marker")
     assertFalse(Color.RED.rgb in pixels, "The bullet must have no color and no border of the folded text")
   }
 
@@ -2492,7 +2526,7 @@ class MarkdownLivePreviewFoldingTest {
     // The background of the quote ends at the right edge of the visible area.
     EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
     editor.colorsScheme.setAttributes(MarkdownHighlighterColors.BLOCK_QUOTE, TextAttributes(null, Color.RED, null, null, Font.PLAIN))
-    val [listBullet, quotedBullet] = concealedLivePreviewRegions(editor)
+    val [listBullet, quotedBullet] = bulletMarkers()
 
     var image = MarkdownTestingUtil.paintEditor(editor)
     assertFalse(Color.RED.rgb == placeholderBackground(image, listBullet), "A bullet before the quote must keep the editor background")
@@ -3106,7 +3140,7 @@ class MarkdownLivePreviewFoldingTest {
     val reconciler = MarkdownLivePreviewReconciler.getExisting(editor)!!
     val specs = computeLivePreviewSpecs(myFixture.file, editor, configuration)
     val folds = concealedLivePreviewRegions(editor)
-    val checkbox = checkboxInlays().single()
+    val checkbox = checkboxes().single()
     val indents = listIndentInlays()
     val rule = thematicBreakHighlighters().single()
     val image = imageInlays().single()
@@ -3114,7 +3148,7 @@ class MarkdownLivePreviewFoldingTest {
     reconciler.publishSpecsAndWait(null)
 
     assertThat(concealed()).isEmpty()
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
     assertThat(listIndentInlays()).isEmpty()
     assertThat(thematicBreakHighlighters()).isEmpty()
     assertThat(imageInlays()).isEmpty()
@@ -3126,7 +3160,7 @@ class MarkdownLivePreviewFoldingTest {
 
     reconciler.publishSpecsAndWait(specs)
     assertEquals(5, concealed().size)
-    assertEquals(1, checkboxInlays().size)
+    assertEquals(1, checkboxes().size)
     assertEquals(2, listIndentInlays().size)
     assertEquals(1, thematicBreakHighlighters().size)
     assertEquals(1, imageInlays().size)
@@ -3135,20 +3169,20 @@ class MarkdownLivePreviewFoldingTest {
     reconciler.reconcileNow()
 
     assertThat(concealed()).isEmpty()
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
     assertThat(listIndentInlays()).isEmpty()
     assertThat(thematicBreakHighlighters()).isEmpty()
     assertThat(imageInlays()).isEmpty()
   }
 
   @Test
-  fun testManyCheckboxesChangeInOneInlayBatch(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testManyListIndentsChangeInOneInlayBatch(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val items = 150
     configure((1..items).joinToString("\n") { "- [ ] item $it" } + "\n\ntail<caret>")
     val editor = myFixture.editor
     val reconciler = MarkdownLivePreviewReconciler.getExisting(editor)!!
     val specs = computeLivePreviewSpecs(myFixture.file, editor, configuration)
-    assertEquals(items, checkboxInlays().size)
+    assertEquals(items, checkboxes().size)
     var batches = 0
     editor.inlayModel.addListener(object : InlayModel.Listener {
       override fun onBatchModeStart(editor: Editor) {
@@ -3158,17 +3192,17 @@ class MarkdownLivePreviewFoldingTest {
 
     assertEquals(items, listIndentInlays().size)
     reconciler.publishSpecsAndWait(specs)
-    assertEquals(0, batches, "A publish that keeps every checkbox must not start an inlay batch")
+    assertEquals(0, batches, "A publish that keeps every list indent must not start an inlay batch")
 
     reconciler.publishSpecsAndWait(null)
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
     assertThat(listIndentInlays()).isEmpty()
-    assertEquals(2, batches, "The removal of the checkboxes and of the list indents must take one inlay batch each")
+    assertEquals(1, batches, "The removal of the list indents must take one inlay batch")
 
     reconciler.publishSpecsAndWait(specs)
-    assertEquals(items, checkboxInlays().size)
+    assertEquals(items, checkboxes().size)
     assertEquals(items, listIndentInlays().size)
-    assertEquals(4, batches, "The creation of the checkboxes and of the list indents must take one inlay batch each")
+    assertEquals(2, batches, "The creation of the list indents must take one inlay batch")
   }
 
   @Test
@@ -3185,7 +3219,7 @@ class MarkdownLivePreviewFoldingTest {
 
     assertFalse(reconciler.hasCurrentSpecs())
     assertThat(concealed()).isEmpty()
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
     assertThat(listIndentInlays()).isEmpty()
     assertThat(thematicBreakHighlighters()).isEmpty()
     assertThat(imageInlays()).isEmpty()
@@ -3242,11 +3276,11 @@ class MarkdownLivePreviewFoldingTest {
 
     moveCaretTo(content.indexOf("bold") + 1)
     assertEquals(listOf("- [ ]", "-----"), concealed())
-    assertEquals(1, checkboxInlays().size)
+    assertEquals(1, checkboxes().size)
 
     moveCaretTo(content.indexOf("- [ ]"))
     assertEquals(listOf("**", "**", "-----"), concealed())
-    assertThat(checkboxInlays()).isEmpty()
+    assertThat(checkboxes()).isEmpty()
 
     moveCaretTo(content.indexOf("-----") + 1)
     assertEquals(listOf("**", "**", "- [ ]"), concealed())
@@ -3423,26 +3457,27 @@ class MarkdownLivePreviewFoldingTest {
     configureProjectFile("- [ ] task\n  - nested\n\n-----\n\n![alt](image.png)\n\n# heading\n\ntail")
     waitForImageInlay()
     assertEquals(5, concealed().size)
-    assertEquals(1, checkboxInlays().size)
+    assertEquals(1, checkboxes().size)
     assertEquals(2, listIndentInlays().size)
     assertEquals(1, thematicBreakHighlighters().size)
   }
 
-  private fun checkboxInlays(): List<Inlay<out MarkdownLivePreviewCheckboxInlayRenderer>> =
-    myFixture.editor.inlayModel.getInlineElementsInRange(
-      0, myFixture.editor.document.textLength, MarkdownLivePreviewCheckboxInlayRenderer::class.java,
-    )
+  private fun checkboxes(): List<RangeHighlighter> =
+    hiddenMarkers().filter { it.customRenderer === MarkdownLivePreviewCheckboxPainter }
+
+  private val RangeHighlighter.checked: Boolean
+    get() = document.charsSequence[endOffset - 2].lowercaseChar() == 'x'
 
   private fun listIndentInlays(): List<Inlay<out MarkdownLivePreviewListIndentInlayRenderer>> =
     myFixture.editor.inlayModel.getInlineElementsInRange(
       0, myFixture.editor.document.textLength, MarkdownLivePreviewListIndentInlayRenderer::class.java,
     )
 
-  private fun clickCheckbox(inlay: Inlay<*>) {
+  private fun clickCheckbox(checkbox: RangeHighlighter, x: Int = 2) {
     val editor = myFixture.editor as EditorImpl
     EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
-    val bounds = inlay.bounds!!
-    EditorMouseFixture(editor).clickAtXY(bounds.x + 2, bounds.y + bounds.height / 2)
+    val start = editor.offsetToXY(checkbox.startOffset, true, false)
+    EditorMouseFixture(editor).clickAtXY(start.x + x, start.y + editor.lineHeight / 2)
   }
 
   private fun waitForDocument(expected: String) {
@@ -3574,11 +3609,13 @@ class MarkdownLivePreviewFoldingTest {
     return concealedRanges(editor).map { [range, _] -> text.subSequence(range.startOffset, range.endOffset).toString() }
   }
 
+  /** The folds and the hidden bullet markers with their placeholders, in document order. */
   private fun concealedWithPlaceholders(editor: Editor = myFixture.editor): List<Pair<String, String>> {
     val text = editor.document.charsSequence
-    return concealedLivePreviewRegions(editor).map {
-      text.subSequence(it.startOffset, it.endOffset).toString() to it.placeholderText
-    }
+    val folds = concealedLivePreviewRegions(editor).map { it.textRange to it.placeholderText }
+    return (folds + bulletMarkers(editor).map { it.textRange to it.placeholder() })
+      .sortedWith(compareBy({ it.first.startOffset }, { it.first.endOffset }))
+      .map { [range, placeholder] -> text.subSequence(range.startOffset, range.endOffset).toString() to placeholder }
   }
 
   /** Returns the logical text with markup removed. Blank placeholders and hidden markers only reserve visual space. */
@@ -3597,7 +3634,7 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   /** Returns the pixel at the top right of a placeholder, clear of its glyph and of a blockquote rule. */
-  private fun placeholderBackground(image: BufferedImage, region: FoldRegion): Int {
+  private fun placeholderBackground(image: BufferedImage, region: RangeMarker): Int {
     val end = myFixture.editor.offsetToXY(region.endOffset)
     return image.getRGB(end.x - 1, end.y + 1)
   }
@@ -3607,10 +3644,17 @@ class MarkdownLivePreviewFoldingTest {
       .filter { it.isValid && it.shouldNeverExpand() }
       .sortedWith(compareBy({ it.startOffset }, { it.endOffset }))
 
-  /** The fold ranges with their placeholders and the hidden markers with no placeholder, in document order. */
+  /** The fold ranges and the hidden markers with their placeholders, in document order. */
   private fun concealedRanges(editor: Editor): List<Pair<TextRange, String>> =
-    (concealedLivePreviewRegions(editor).map { it.textRange to it.placeholderText } + hiddenMarkers(editor).map { it.textRange to "" })
+    (concealedLivePreviewRegions(editor).map { it.textRange to it.placeholderText } +
+     hiddenMarkers(editor).map { it.textRange to it.placeholder() })
       .sortedWith(compareBy({ it.first.startOffset }, { it.first.endOffset }))
+
+  /** The bullet that the editor paints over a hidden marker. Other hidden markers have no placeholder. */
+  private fun RangeHighlighter.placeholder(): String = (customRenderer as? MarkdownLivePreviewBulletPainter)?.glyph ?: ""
+
+  private fun bulletMarkers(editor: Editor = myFixture.editor): List<RangeHighlighter> =
+    hiddenMarkers(editor).filter { it.customRenderer is MarkdownLivePreviewBulletPainter }
 
   private fun hiddenMarkers(editor: Editor = myFixture.editor): List<RangeHighlighter> =
     editor.markupModel.allHighlighters
@@ -3635,27 +3679,35 @@ class MarkdownLivePreviewFoldingTest {
       .sortedWith(compareBy({ it.startOffset }, { it.endOffset }))
 
   /** Paints each blockquote rule alone. Returns the painted bounds, keyed by the offset of the rule marker. */
-  private fun paintedRules(): Map<Int, Rectangle> {
+  private fun paintedRules(): Map<Int, Rectangle> = paintedBounds(blockQuoteRules())
+
+  /** Paints the custom renderer of each highlighter alone. Returns the painted bounds, keyed by the start offset of the highlighter. */
+  private fun paintedBounds(highlighters: List<RangeHighlighter>): Map<Int, Rectangle> {
+    return highlighters.associate { rule ->
+      rule.startOffset to checkNotNull(paintedBounds(rule)) { "The renderer at ${rule.startOffset} must paint" }
+    }
+  }
+
+  private fun paintedBounds(highlighter: RangeHighlighter): Rectangle? {
     val editor = myFixture.editor
     val height = editor.offsetToXY(editor.document.textLength).y + 2 * editor.lineHeight
-    return blockQuoteRules().associate { rule ->
-      val bitmap = BufferedImage(1000, height, BufferedImage.TYPE_INT_ARGB)
-      val graphics = bitmap.createGraphics()
-      try {
-        rule.customRenderer!!.paint(editor, rule, graphics)
-      }
-      finally {
-        graphics.dispose()
-      }
-      var bounds: Rectangle? = null
-      for (y in 0 until bitmap.height) {
-        for (x in 0 until bitmap.width) {
-          if (bitmap.getRGB(x, y) ushr 24 == 0) continue
-          bounds = bounds?.apply { add(x, y) } ?: Rectangle(x, y, 0, 0)
-        }
-      }
-      rule.startOffset to checkNotNull(bounds) { "The rule at ${rule.startOffset} must paint" }
+    val bitmap = BufferedImage(1000, height, BufferedImage.TYPE_INT_ARGB)
+    val graphics = bitmap.createGraphics()
+    try {
+      highlighter.customRenderer!!.paint(editor, highlighter, graphics)
     }
+    finally {
+      graphics.dispose()
+    }
+    var bounds: Rectangle? = null
+    for (y in 0 until bitmap.height) {
+      for (x in 0 until bitmap.width) {
+        if (bitmap.getRGB(x, y) ushr 24 == 0) continue
+        val current = bounds
+        if (current == null) bounds = Rectangle(x, y, 0, 0) else current.add(x, y)
+      }
+    }
+    return bounds
   }
 
   private fun thematicBreakHighlighters(): List<RangeHighlighter> =

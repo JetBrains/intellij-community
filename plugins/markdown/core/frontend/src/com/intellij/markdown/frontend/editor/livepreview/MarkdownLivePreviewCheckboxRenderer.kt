@@ -2,16 +2,16 @@
 package com.intellij.markdown.frontend.editor.livepreview
 
 import com.intellij.openapi.command.WriteCommandAction.writeCommandAction
-import com.intellij.openapi.editor.EditorCustomElementRenderer
-import com.intellij.openapi.editor.FoldRegion
-import com.intellij.openapi.editor.Inlay
+import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.EditorMouseEvent
+import com.intellij.openapi.editor.event.EditorMouseEventArea
 import com.intellij.openapi.editor.event.EditorMouseListener
 import com.intellij.openapi.editor.event.EditorMouseMotionListener
 import com.intellij.openapi.editor.ex.EditorEx
-import com.intellij.openapi.editor.markup.TextAttributes
+import com.intellij.openapi.editor.markup.CustomHighlighterRenderer
+import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.TextRange
 import com.intellij.util.ui.LafIconLookup
 import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec
@@ -21,13 +21,15 @@ import org.jetbrains.annotations.ApiStatus
 import java.awt.Cursor
 import java.awt.Graphics
 import java.awt.Graphics2D
+import java.awt.Point
 import java.awt.Rectangle
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 
+/** Hides the glyphs of each task marker that no caret touches and paints a checkbox over them. The marker keeps its width. */
 internal class MarkdownLivePreviewCheckboxRenderer(private val project: Project, private val editor: EditorEx) : MarkdownLivePreviewElementRenderer {
-  private val checkboxes = LinkedHashMap<Inlay<*>, Checkbox>()
-  private var pressed: Checkbox? = null
+  private val hiddenMarkers = MarkdownLivePreviewHiddenGlyphs(editor)
+  private var pressed: RangeHighlighter? = null
 
   init {
     editor.addEditorMouseListener(object : EditorMouseListener {
@@ -54,129 +56,88 @@ internal class MarkdownLivePreviewCheckboxRenderer(private val project: Project,
     }, this)
     editor.addEditorMouseMotionListener(object : EditorMouseMotionListener {
       override fun mouseMoved(event: EditorMouseEvent) {
-        val inlay = event.checkbox()?.inlay
-        val cursor = if (inlay != null && inlay.renderer.enabled) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else null
-        editor.setCustomCursor(this@MarkdownLivePreviewCheckboxRenderer, cursor)
+        editor.setCustomCursor(this@MarkdownLivePreviewCheckboxRenderer, cursorOver(event.checkbox()))
       }
     }, this)
     editor.addPropertyChangeListener({ event ->
-      if (event.propertyName == EditorEx.PROP_FONT_SIZE || event.propertyName == EditorEx.PROP_FONT_SIZE_2D) {
-        checkboxes.keys.forEach { if (it.isValid) it.update() }
-        refreshCursor()
-      }
-    }, this@MarkdownLivePreviewCheckboxRenderer)
+      if (event.propertyName == EditorEx.PROP_FONT_SIZE || event.propertyName == EditorEx.PROP_FONT_SIZE_2D) refreshCursor()
+    }, this)
   }
 
-  override fun presentation(spec: MarkdownLivePreviewSpec): List<MarkdownLivePreviewFold> {
-    return listOf(MarkdownLivePreviewTextFold(
-      (spec as MarkdownLivePreviewSpec.TaskCheckbox).range.toTextRange(),
-      decoration = CheckboxDecoration(),
-    ))
-  }
+  override fun presentation(spec: MarkdownLivePreviewSpec): List<MarkdownLivePreviewFold> = emptyList()
 
-  private inner class CheckboxDecoration : MarkdownLivePreviewFoldDecoration {
-    override fun create(region: FoldRegion): MarkdownLivePreviewMountedDecoration? = createDecoration(region)
-  }
+  private fun EditorMouseEvent.checkbox(): RangeHighlighter? =
+    if (area == EditorMouseEventArea.EDITING_AREA) checkboxAt(mouseEvent.point) else null
 
-  private fun createDecoration(region: FoldRegion): MarkdownLivePreviewMountedDecoration? {
-    val renderer = MarkdownLivePreviewCheckboxInlayRenderer(editor, region)
-    val inlay = editor.inlayModel.addInlineElement(region.endOffset, false, renderer)?.takeIf { it.isValid } ?: return null
-    return Checkbox(region, inlay).also { checkboxes[inlay] = it }
-  }
-
-  private fun EditorMouseEvent.checkbox(): Checkbox? {
-    val target = inlay ?: return null
-    return checkboxes[target]?.takeIf { target.isValid }
+  private fun checkboxAt(point: Point): RangeHighlighter? {
+    val offset = editor.logicalPositionToOffset(editor.xyToLogicalPosition(point))
+    val candidates = ArrayList<RangeHighlighter>()
+    editor.markupModel.processRangeHighlightersOverlappingWith(offset, offset) {
+      if (it.customRenderer === MarkdownLivePreviewCheckboxPainter) candidates.add(it)
+      true
+    }
+    return candidates.firstOrNull { checkboxBounds(editor, it)?.contains(point) == true }
   }
 
   override fun documentChanged() = Unit
 
-  internal fun refreshCursor() {
+  private fun refreshCursor() {
     val component = editor.contentComponent
     if (!component.isShowing) return
     val point = component.mousePosition ?: return
-    val inlay = editor.inlayModel.getElementAt(point, MarkdownLivePreviewCheckboxInlayRenderer::class.java)
-    val cursor = if (inlay != null && checkboxes.containsKey(inlay) && inlay.renderer.enabled) {
-      Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-    }
-    else {
-      null
-    }
-    editor.setCustomCursor(this, cursor)
+    editor.setCustomCursor(this, cursorOver(checkboxAt(point)))
   }
 
+  private fun cursorOver(checkbox: RangeHighlighter?): Cursor? =
+    if (checkbox != null && MarkdownLivePreviewCheckboxPainter.isEnabled(editor)) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else null
+
   override fun reconcile(presentation: MarkdownLivePreviewPresentation?) {
+    val carets = editor.caretModel.allCarets
+    val checkboxes = LinkedHashMap<TextRange, CustomHighlighterRenderer?>()
+    for (element in presentation?.elements.orEmpty()) {
+      val spec = element.spec as? MarkdownLivePreviewSpec.TaskCheckbox ?: continue
+      if (!touches(carets, spec.range)) checkboxes[spec.range.toTextRange()] = MarkdownLivePreviewCheckboxPainter
+    }
+    hiddenMarkers.update(checkboxes)
+    if (pressed?.isValid != true) pressed = null
     refreshCursor()
   }
 
-  private fun toggle(checkbox: Checkbox) {
-    val inlay = checkbox.inlay
-    if (!inlay.renderer.enabled) return
+  private fun toggle(checkbox: RangeHighlighter) {
+    if (!MarkdownLivePreviewCheckboxPainter.isEnabled(editor)) return
     writeCommandAction(project).withName(MarkdownBundle.message("markdown.live.preview.toggle.task")).run<Throwable> {
-      val region = checkbox.region
-      if (!region.isValid || region.endOffset - region.startOffset < 3) return@run
+      if (!checkbox.isValid || checkbox.endOffset - checkbox.startOffset < 3) return@run
       val document = editor.document
       val text = document.charsSequence
-      val stateOffset = region.endOffset - 2
-      if (!MarkdownLivePreviewUtils.isCheckbox(text, stateOffset - 1) ||
-          text.subSequence(region.startOffset, stateOffset).toString() != checkbox.prefix) return@run
+      val stateOffset = checkbox.endOffset - 2
+      if (!MarkdownLivePreviewUtils.isCheckbox(text, stateOffset - 1)) return@run
       document.replaceString(stateOffset, stateOffset + 1, if (text[stateOffset] == ' ') "x" else " ")
-      inlay.repaint()
     }
   }
 
   override fun dispose() {
-    checkboxes.values.toList().forEach(Disposer::dispose)
+    hiddenMarkers.dispose()
+    pressed = null
     if (!editor.isDisposed) editor.setCustomCursor(this, null)
-  }
-
-  private inner class Checkbox(
-    val region: FoldRegion,
-    val inlay: Inlay<MarkdownLivePreviewCheckboxInlayRenderer>,
-  ) : MarkdownLivePreviewMountedDecoration {
-    var prefix: String = sourcePrefix()
-      private set
-
-    private fun sourcePrefix(): String = editor.document.charsSequence.subSequence(region.startOffset, region.endOffset - 2).toString()
-
-    override fun update(decoration: MarkdownLivePreviewFoldDecoration): Boolean {
-      if (decoration !is CheckboxDecoration || !inlay.isValid || !region.isValid) return false
-      prefix = sourcePrefix()
-      inlay.repaint()
-      return true
-    }
-
-    override fun dispose() {
-      checkboxes.remove(inlay)
-      if (pressed === this) pressed = null
-      Disposer.dispose(inlay)
-    }
   }
 }
 
-/** Paints a checkbox from its current document marker. */
+/** Paints a checkbox from the current document marker at the start of a hidden task marker. */
 @ApiStatus.Internal
-class MarkdownLivePreviewCheckboxInlayRenderer internal constructor(
-  private val editor: EditorEx,
-  private val region: FoldRegion,
-) : EditorCustomElementRenderer {
-  val checked: Boolean
-    get() = region.isValid && editor.document.charsSequence.getOrNull(region.endOffset - 2)?.lowercaseChar() == 'x'
+object MarkdownLivePreviewCheckboxPainter : CustomHighlighterRenderer {
+  internal fun isEnabled(editor: Editor): Boolean = !editor.isViewer && editor.document.isWritable
 
-  internal val enabled: Boolean get() = !editor.isViewer && editor.document.isWritable
-
-  override fun calcWidthInPixels(inlay: Inlay<*>): Int {
-    return (editor.lineHeight * CHECKBOX_LINE_HEIGHT_RATIO).roundToInt().coerceAtLeast(1)
-  }
-
-  override fun paint(inlay: Inlay<*>, g: Graphics, targetRegion: Rectangle, textAttributes: TextAttributes) {
-    val icon = LafIconLookup.getIcon("checkBox", selected = checked, enabled = enabled)
-    val scale = minOf(targetRegion.width.toDouble() / icon.iconWidth, targetRegion.height.toDouble() / icon.iconHeight)
-    val child = g.create() as? Graphics2D ?: return
+  override fun paint(editor: Editor, highlighter: RangeHighlighter, graphics: Graphics) {
+    if (editor.isDisposed || !highlighter.isValid) return
+    val bounds = checkboxBounds(editor, highlighter) ?: return
+    val checked = editor.document.charsSequence.getOrNull(highlighter.endOffset - 2)?.lowercaseChar() == 'x'
+    val icon = LafIconLookup.getIcon("checkBox", selected = checked, enabled = isEnabled(editor))
+    val scale = minOf(bounds.width.toDouble() / icon.iconWidth, bounds.height.toDouble() / icon.iconHeight)
+    val child = graphics.create() as? Graphics2D ?: return
     try {
       child.translate(
-        targetRegion.x + (targetRegion.width - icon.iconWidth * scale) / 2,
-        targetRegion.y + (targetRegion.height - icon.iconHeight * scale) / 2,
+        bounds.x + (bounds.width - icon.iconWidth * scale) / 2,
+        bounds.y + (bounds.height - icon.iconHeight * scale) / 2,
       )
       child.scale(scale, scale)
       icon.paintIcon(editor.contentComponent, child, 0, 0)
@@ -185,8 +146,13 @@ class MarkdownLivePreviewCheckboxInlayRenderer internal constructor(
       child.dispose()
     }
   }
-
-  private companion object {
-    private const val CHECKBOX_LINE_HEIGHT_RATIO = 0.75f
-  }
 }
+
+private fun checkboxBounds(editor: Editor, highlighter: RangeHighlighter): Rectangle? {
+  if (editor.foldingModel.isOffsetCollapsed(highlighter.startOffset)) return null
+  val start = editor.offsetToXY(highlighter.startOffset, true, false)
+  val size = (editor.lineHeight * CHECKBOX_LINE_HEIGHT_RATIO).roundToInt().coerceAtLeast(1)
+  return Rectangle(start.x, start.y, size, editor.lineHeight)
+}
+
+private const val CHECKBOX_LINE_HEIGHT_RATIO = 0.75f
