@@ -46,13 +46,13 @@ internal interface MockApis {
   fun <A : RemoteApi<Unit>> mock(remoteApiDescriptor: RemoteApiDescriptor<A>): A
 }
 
-private fun ServicesMap.instanceIdOf(remoteApiDescriptor: RemoteApiDescriptor<*>): InstanceId {
+internal fun ServicesMap.instanceIdOf(remoteApiDescriptor: RemoteApiDescriptor<*>): InstanceId {
   val fqn = remoteApiDescriptor.getApiFqn()
   check(keys.any { it.getApiFqn() == fqn }) { "No service for $fqn" }
   return InstanceId(fqn)
 }
 
-private fun ServicesMap.serviceLocator(): RpcServiceLocator =
+internal fun ServicesMap.serviceLocator(): RpcServiceLocator =
   MapServiceLocator(entries.associate { (descriptor, implementation) ->
     InstanceId(descriptor.getApiFqn()) to ServiceImplementation(descriptor, implementation, null)
   })
@@ -130,6 +130,7 @@ internal fun mock(): Resource<ServicesMap> =
         remoteApiDescriptor<RpcDeferredTest.DeferredTestApi>() to RpcDeferredTest.DeferredTestApiImpl(supervisor),
         remoteApiDescriptor<RpcFlowTest.FlowTestApi>() to RpcFlowTest.FlowTestApiImpl(),
         remoteApiDescriptor<RpcResourceTest.ResourceTestApi>() to RpcResourceTest.ResourceTestApiImpl(),
+        remoteApiDescriptor<RpcChannelsTest.ChannelsTestApi>() to RpcChannelsTest.ChannelsTestApiImpl(supervisor),
       )
       cc(map)
     }

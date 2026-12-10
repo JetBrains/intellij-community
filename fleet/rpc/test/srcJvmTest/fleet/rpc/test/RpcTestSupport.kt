@@ -3,6 +3,7 @@ package fleet.rpc.test
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.seconds
@@ -19,3 +20,9 @@ internal fun rpcTest(body: suspend CoroutineScope.() -> Unit) {
     }
   }
 }
+
+/**
+ * Runs [body]. The [description] names the wait in the source only.
+ */
+internal suspend fun <T> waiting(@Suppress("UNUSED_PARAMETER") description: String, body: suspend CoroutineScope.() -> T): T =
+  coroutineScope { body() }
