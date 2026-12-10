@@ -150,7 +150,13 @@ class MinimapHoverController(
       return
     }
 
-    computeHoverTargetAsync(snapshot, point, hoverStateMachine::updateTarget)
+    computeHoverTargetAsync(snapshot, point) { target ->
+      if (target == null) {
+        hoverStateMachine.leaveTarget()
+      } else {
+        hoverStateMachine.updateTarget(target)
+      }
+    }
   }
 
   @RequiresEdt
@@ -193,7 +199,7 @@ class MinimapHoverController(
         return@computeHoverTargetAsync
       }
 
-      hoverStateMachine.syncActiveTarget(target)
+      hoverStateMachine.updateTarget(target)
     }
   }
 

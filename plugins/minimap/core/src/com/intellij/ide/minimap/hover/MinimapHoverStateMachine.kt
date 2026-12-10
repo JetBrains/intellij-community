@@ -26,10 +26,12 @@ internal class MinimapHoverStateMachine(
   private var activeTarget: MinimapHoverTarget? = null
   private var pendingTarget: MinimapHoverTarget? = null
   private var pendingActivationJob: Job? = null
+  private var pendingDeactivationJob: Job? = null
   private var lastDeactivation: TimeSource.Monotonic.ValueTimeMark? = null
 
   override fun dispose() {
     cancelPendingActivation()
+    cancelPendingDeactivation()
     scope.cancel()
   }
 
@@ -45,6 +47,7 @@ internal class MinimapHoverStateMachine(
    * A null [target] deactivates the active target at once.
    */
   fun updateTarget(target: MinimapHoverTarget?) {
+    cancelPendingDeactivation()
     if (target == null) {
       cancelPendingActivation()
       deactivateNow()
@@ -70,6 +73,22 @@ internal class MinimapHoverStateMachine(
     }
   }
 
+  /**
+   * Deactivates the active target [LEAVE_DELAY] after the first call.
+   * A call of [updateTarget] before that cancels the deactivation.
+   * Cancels a pending activation at once.
+   */
+  fun leaveTarget() {
+    cancelPendingActivation()
+    if (activeTarget == null || pendingDeactivationJob != null) return
+
+    pendingDeactivationJob = scope.launch(Dispatchers.EDT + ModalityState.nonModal().asContextElement()) {
+      delay(LEAVE_DELAY)
+      pendingDeactivationJob = null
+      deactivateNow()
+    }
+  }
+
   fun cancelPendingActivation() {
     pendingActivationJob?.cancel()
     pendingActivationJob = null
@@ -78,7 +97,7 @@ internal class MinimapHoverStateMachine(
 
   /**
    * Replaces the active target with [target] at once.
-   * Cancels a pending activation.
+   * Cancels a pending activation and keeps a pending deactivation.
    */
   fun syncActiveTarget(target: MinimapHoverTarget?) {
     cancelPendingActivation()
@@ -126,6 +145,11 @@ internal class MinimapHoverStateMachine(
     panel.repaint()
   }
 
+  private fun cancelPendingDeactivation() {
+    pendingDeactivationJob?.cancel()
+    pendingDeactivationJob = null
+  }
+
   private fun isInReshowWindow(): Boolean {
     val deactivation = lastDeactivation ?: return false
     return deactivation.elapsedNow() < RESHOW_WINDOW
@@ -133,6 +157,7 @@ internal class MinimapHoverStateMachine(
 
   companion object {
     private val INITIAL_HOVER_DELAY: Duration = 300.milliseconds
+    private val LEAVE_DELAY: Duration = 100.milliseconds
     private val RESHOW_WINDOW: Duration = 500.milliseconds
   }
 }
