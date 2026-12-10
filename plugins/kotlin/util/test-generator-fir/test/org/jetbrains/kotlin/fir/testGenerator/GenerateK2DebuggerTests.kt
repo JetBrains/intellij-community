@@ -105,10 +105,8 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
             }
         }
 
-        listOf(AbstractK2IdeK2CodeSuspendStackTraceTest::class).forEach {
-            testClass(it) {
-                model("suspendStackTrace")
-            }
+        testClass<AbstractK2IdeK2CodeSuspendStackTraceTest>(junit5 = Junit5Suite()) {
+            model("suspendStackTrace")
         }
 
         listOf(

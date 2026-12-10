@@ -168,6 +168,13 @@ class ExecutionTestOptions {
   var projectDirByTest: Function<String, Path>? = null
     private set
 
+  /**
+   * When `false`, the setup only creates [ExecutionTestFixture.moduleOutputDir] and does not compile the test app.
+   * Use it when the test compiles its sources itself, as a JUnit 3 subclass did when it created the output directory in `setUpProject`.
+   */
+  var compileProject: Boolean = true
+    private set
+
   fun withTestProjectJdk(jdk: Supplier<Sdk>): ExecutionTestOptions = apply { testProjectJdk = jdk }
 
   fun withOverrideCompileJdkAndOutput(value: Boolean): ExecutionTestOptions = apply { overrideCompileJdkAndOutput = value }
@@ -192,6 +199,8 @@ class ExecutionTestOptions {
 
   fun withProjectDirByTest(dir: Function<String, Path>?): ExecutionTestOptions = apply { projectDirByTest = dir }
 
+  fun withCompileProject(value: Boolean): ExecutionTestOptions = apply { compileProject = value }
+
   /** The test app directory of the test method [methodName]: [testAppPathByTest], or [defaultPath]. */
   internal fun testAppPath(defaultPath: String, methodName: String): String = testAppPathByTest?.apply(methodName) ?: defaultPath
 }
@@ -209,6 +218,7 @@ class ExecutionTestOptions {
  *    All of this runs in one write action on the EDT, as in the JUnit 3 base.
  *    Then it sets the project language level to [ExecutionTestOptions.projectLanguageLevel].
  * 3. It compiles the project with [CompilerTester] when the output directory of the test app does not exist yet.
+ *    With [ExecutionTestOptions.compileProject] set to `false`, it only creates the output directory.
  *    The output root is shared by the JVM, so the compile runs once for each output directory in the JVM.
  *    The output directory is the name of the test app directory, or [ExecutionTestOptions.moduleOutputDirByTest].
  * 4. It calls [OutputChecker.init] with [ExecutionTestFixture.testName].
@@ -397,7 +407,12 @@ class ExecutionTestFixture internal constructor(
     }
     IdeaTestUtil.setProjectLanguageLevel(project, options.projectLanguageLevel)
     IndexingTestUtil.suspendUntilIndexesAreReady(project)
-    compileProjectOncePerJvm()
+    if (options.compileProject) {
+      compileProjectOncePerJvm()
+    }
+    else {
+      Files.createDirectories(moduleOutputDir)
+    }
     checker.init(testName)
   }
 

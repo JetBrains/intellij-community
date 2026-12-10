@@ -127,7 +127,7 @@ abstract class KotlinDescriptorTestCase : DescriptorTestCase(),
     private var jvmSystemProperties: Map<String, String> = emptyMap()
 
     private var oldValues: OldValuesStorage? = null
-    private val vmAttacher = VmAttacher.getInstance()
+    private val vmAttacher by lazy { VmAttacher.getInstance() }
 
     override fun runBare(testRunnable: ThrowableRunnable<Throwable>) {
         testAppDirectory = tmpDir("debuggerTestSources")

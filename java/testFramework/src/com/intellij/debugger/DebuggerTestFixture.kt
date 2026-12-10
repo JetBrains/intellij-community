@@ -576,8 +576,12 @@ class DebuggerTestFixture internal constructor(
 
   private fun throwExceptionsIfAny() {
     synchronized(exceptions) {
-      CompoundRuntimeException.throwIfNotEmpty(exceptions)
-      exceptions.clear()
+      try {
+        CompoundRuntimeException.throwIfNotEmpty(exceptions)
+      }
+      finally {
+        exceptions.clear()
+      }
     }
   }
 

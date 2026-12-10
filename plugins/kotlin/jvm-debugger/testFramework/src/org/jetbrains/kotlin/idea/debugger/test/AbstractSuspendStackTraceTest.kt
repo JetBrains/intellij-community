@@ -11,13 +11,23 @@ import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
 import java.io.PrintWriter
 import java.io.StringWriter
 
-abstract class AbstractSuspendStackTraceTest : KotlinDescriptorTestCaseWithStepping() {
+abstract class AbstractSuspendStackTraceTest(options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions()) {
     private companion object {
         const val MARGIN = "    "
     }
 
-    override fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
-        doOnBreakpoint {
+    private val kotlinDebugger by kotlinDebuggerTestFixture(options)
+
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        kotlinDebugger.runTest(javaClass, testDataFilePath, ::doMultiFileTest)
+    }
+
+    private fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
+        kotlinDebugger.doOnBreakpoint {
             val frameProxy = this.frameProxy
             if (frameProxy != null) {
                 try {
@@ -28,19 +38,19 @@ abstract class AbstractSuspendStackTraceTest : KotlinDescriptorTestCaseWithStepp
                     throw e
                 }
             } else {
-                println("FrameProxy is 'null', can't calculate async stack trace", ProcessOutputTypes.SYSTEM)
+                kotlinDebugger.println("FrameProxy is 'null', can't calculate async stack trace", ProcessOutputTypes.SYSTEM)
             }
 
-            resume(this)
+            kotlinDebugger.resume(this)
         }
     }
 
     private fun SuspendContextImpl.printAsyncStackTrace(frameProxy: StackFrameProxyImpl) {
         val coroutineInfoData = CoroutineFrameBuilder.lookupContinuation(this, frameProxy)?.coroutineStacksInfoData
         if (coroutineInfoData != null && coroutineInfoData.continuationStackFrames.isNotEmpty()) {
-            print(renderAsyncStackTrace(coroutineInfoData.continuationStackFrames), ProcessOutputTypes.SYSTEM)
+            kotlinDebugger.print(renderAsyncStackTrace(coroutineInfoData.continuationStackFrames), ProcessOutputTypes.SYSTEM)
         } else {
-            println("No async stack trace available", ProcessOutputTypes.SYSTEM)
+            kotlinDebugger.println("No async stack trace available", ProcessOutputTypes.SYSTEM)
         }
     }
 
@@ -57,7 +67,7 @@ abstract class AbstractSuspendStackTraceTest : KotlinDescriptorTestCaseWithStepp
             for (variable in item.spilledVariables) {
                 val descriptor = variable.descriptor
                 val name = descriptor.calcValueName()
-                val value = descriptor.calcValue(evaluationContext)
+                val value = descriptor.calcValue(kotlinDebugger.evaluationContext)
 
                 append(MARGIN).append(MARGIN).append(name).append(" = ").appendLine(value)
             }

@@ -62,7 +62,7 @@ public abstract class ExecutionTestCase extends JavaProjectTestCase {
 
   protected static final String SOURCES_DIRECTORY_NAME = "src";
 
-  public final void setTimeout(int timeoutMillis) {
+  public void setTimeout(int timeoutMillis) {
     myTimeoutMillis = timeoutMillis;
   }
 
