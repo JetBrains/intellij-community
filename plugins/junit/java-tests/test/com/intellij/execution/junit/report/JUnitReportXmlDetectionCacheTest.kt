@@ -2,16 +2,34 @@
 package com.intellij.execution.junit.report
 
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
+import com.intellij.openapi.project.Project
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndWait
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
-class JUnitReportXmlDetectionCacheTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class JUnitReportXmlDetectionCacheTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
+  private val project: Project get() = projectFixture.get()
+
+  @BeforeEach
+  fun setUp() {
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+  }
+
+  @Test
   fun testRevisionChangedDuringDetectionIsRetried() {
     val file = BlockingLightVirtualFile()
 
@@ -36,6 +54,7 @@ class JUnitReportXmlDetectionCacheTest : BasePlatformTestCase() {
     assertEquals(2, file.inputStreamAccessCount)
   }
 
+  @Test
   fun testDetectionResultIsCachedUntilFileRevisionChanges() {
     val file = TrackingLightVirtualFile()
 

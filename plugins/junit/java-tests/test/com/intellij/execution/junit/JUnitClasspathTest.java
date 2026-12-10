@@ -7,6 +7,8 @@ import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
 import com.intellij.execution.target.local.LocalTargetEnvironment;
 import com.intellij.execution.target.local.LocalTargetEnvironmentRequest;
 import com.intellij.execution.testframework.TestSearchScope;
+import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.JavaModuleType;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
@@ -17,17 +19,36 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.CompilerTester;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jps.model.serialization.PathMacroUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 
-public class JUnitClasspathTest extends JavaCodeInsightFixtureTestCase {
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaModuleCodeInsightFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+public class JUnitClasspathTest {
+  private final TestFixture<JavaCodeInsightTestFixture> fixture = javaModuleCodeInsightFixture(PathManager.getHomePath());
+  private JavaCodeInsightTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
+  }
+
+  @Test
   public void testWorkingDirsFileWhenConfigurationSpansToMultipleModules() throws Exception {
     final Module mod1 = setupModule("mod1", "T1");
     //keep module file outside of module content root
@@ -35,7 +56,7 @@ public class JUnitClasspathTest extends JavaCodeInsightFixtureTestCase {
     CompilerTester compiler = createCompilerTester();
     compiler.rebuild();
 
-    final JUnitConfiguration configuration = new JUnitConfiguration("p", getProject());
+    final JUnitConfiguration configuration = new JUnitConfiguration("p", myFixture.getProject());
     configuration.setWorkingDirectory(PathMacroUtil.MODULE_WORKING_DIR);
     final JUnitConfiguration.Data persistentData = configuration.getPersistentData();
     persistentData.setScope(TestSearchScope.SINGLE_MODULE);
@@ -59,18 +80,18 @@ public class JUnitClasspathTest extends JavaCodeInsightFixtureTestCase {
     aPackage.resolveServerSocketPort(targetEnvironment);
 
     //ensure no fork if single module is selected
-    aPackage.createSearchingForTestsTask(targetEnvironment).startSearch();
+    ReadAction.runBlocking(() -> aPackage.createSearchingForTestsTask(targetEnvironment).startSearch());
     File workingDirsFile = aPackage.getWorkingDirsFile();
     assertNotNull(workingDirsFile);
-    assertEmpty(FileUtil.loadFile(workingDirsFile));
+    assertThat(FileUtil.loadFile(workingDirsFile)).isEmpty();
 
     //ensure fork when whole project is used
     persistentData.setScope(TestSearchScope.WHOLE_PROJECT);
-    aPackage.createSearchingForTestsTask(targetEnvironment).startSearch();
+    ReadAction.runBlocking(() -> aPackage.createSearchingForTestsTask(targetEnvironment).startSearch());
     workingDirsFile = aPackage.getWorkingDirsFile();
     assertNotNull(workingDirsFile);
     String file;
-    aPackage.createSearchingForTestsTask(targetEnvironment).startSearch();
+    ReadAction.runBlocking(() -> aPackage.createSearchingForTestsTask(targetEnvironment).startSearch());
     workingDirsFile = aPackage.getWorkingDirsFile();
     assertNotNull(workingDirsFile);
     file = preparePathsForComparison(FileUtil.loadFile(workingDirsFile), mod1, mod2);
@@ -96,14 +117,15 @@ public class JUnitClasspathTest extends JavaCodeInsightFixtureTestCase {
 
   @NotNull
   private CompilerTester createCompilerTester() throws Exception {
-    return new CompilerTester(myFixture, Arrays.asList(ModuleManager.getInstance(getProject()).getModules()));
+    return new CompilerTester(myFixture, Arrays.asList(ModuleManager.getInstance(myFixture.getProject()).getModules()));
   }
 
+  @Test
   public void testNoWorkingDirsFileWhenOnlyOneModuleExist() throws Exception {
     setupModule("mod1", "T1");
     CompilerTester compiler = createCompilerTester();
     compiler.rebuild();
-    final JUnitConfiguration configuration = new JUnitConfiguration("p", getProject());
+    final JUnitConfiguration configuration = new JUnitConfiguration("p", myFixture.getProject());
     configuration.setWorkingDirectory("$MODULE_DIR$");
     final JUnitConfiguration.Data persistentData = configuration.getPersistentData();
     persistentData.setScope(TestSearchScope.WHOLE_PROJECT);
@@ -112,10 +134,10 @@ public class JUnitClasspathTest extends JavaCodeInsightFixtureTestCase {
     final ExecutionEnvironment environment =
       ExecutionEnvironmentBuilder.create(DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
     final TestPackage aPackage = new TestPackage(configuration, environment);
-    aPackage.createSearchingForTestsTask(new LocalTargetEnvironment(new LocalTargetEnvironmentRequest())).startSearch();
+    ReadAction.runBlocking(() -> aPackage.createSearchingForTestsTask(new LocalTargetEnvironment(new LocalTargetEnvironmentRequest())).startSearch());
     final File workingDirsFile = aPackage.getWorkingDirsFile();
     assertNotNull(workingDirsFile);
-    assertEmpty(FileUtil.loadFile(workingDirsFile));
+    assertThat(FileUtil.loadFile(workingDirsFile)).isEmpty();
   }
 
   private Module setupModule(String moduleName, final String className) throws IOException {
@@ -125,7 +147,7 @@ public class JUnitClasspathTest extends JavaCodeInsightFixtureTestCase {
   private Module setupModule(String moduleName, final String className, String contentRoot) throws IOException {
     final VirtualFile root1 = myFixture.getTempDirFixture().findOrCreateDir(moduleName);
     final VirtualFile vContentRoot = myFixture.getTempDirFixture().findOrCreateDir(contentRoot);
-    final Module module = PsiTestUtil.addModule(getProject(), JavaModuleType.getModuleType(), moduleName, root1);
+    final Module module = PsiTestUtil.addModule(myFixture.getProject(), JavaModuleType.getModuleType(), moduleName, root1);
     PsiTestUtil.removeAllRoots(module, IdeaTestUtil.getMockJdk18());
     PsiTestUtil.addSourceRoot(module, vContentRoot, true);
     myFixture.addFileToProject(contentRoot + "/p/" + className + ".java",

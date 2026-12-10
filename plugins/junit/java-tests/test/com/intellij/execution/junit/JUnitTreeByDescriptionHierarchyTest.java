@@ -4,9 +4,9 @@ package com.intellij.execution.junit;
 import com.intellij.junit4.JUnit4TestListener;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.impl.DebugUtil;
-import org.junit.Assert;
 import org.junit.ComparisonFailure;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.runner.Description;
 import org.junit.runner.Result;
 import org.junit.runner.notification.Failure;
@@ -109,7 +109,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       sender.testFinished(test);
     }
     sender.testRunFinished(new Result());
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name='ATest' locationHint='java:suite://ATest']
       ##teamcity[testStarted name='ATest.test1' locationHint='java:test://ATest/test1']
@@ -117,7 +117,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testStarted name='ATest.test2' locationHint='java:test://ATest/test2']
       ##teamcity[testFinished name='ATest.test2']
       ##teamcity[testSuiteFinished name='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -318,7 +318,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(root);
 
-    Assert.assertEquals("output: " + buf, expectedTree, prepare(buf.toString()));
+    Assertions.assertEquals(expectedTree, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -329,7 +329,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     }
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, expectedStart, prepare(buf.toString()));
+    Assertions.assertEquals(expectedStart, prepare(buf.toString()), "output: " + buf);
   }
 
   private static String prepare(String messages) {
@@ -355,7 +355,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(root);
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[suiteTreeStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[suiteTreeNode name='TestA.testName' locationHint='java:test://TestA/testName']
@@ -364,7 +364,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[suiteTreeNode name='TestB.testNameB' locationHint='java:test://TestB/testNameB']
       ##teamcity[suiteTreeEnded name='TestB']
       ##teamcity[treeEnded]
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -375,7 +375,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testAssumptionFailure(new Failure(testB, exception));
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'root' location = 'java:suite://root']
       ##teamcity[testSuiteStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[testStarted name='TestA.testName' locationHint='java:test://TestA/testName']
@@ -387,7 +387,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testIgnored name='TestB.testNameB' error='true' message='' details='java.lang.Exception|n']
       ##teamcity[testFinished name='TestB.testNameB']
       ##teamcity[testSuiteFinished name='TestB']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -402,13 +402,13 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(root);
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[suiteTreeStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[suiteTreeNode name='TestA.testName' locationHint='java:test://TestA/testName']
       ##teamcity[suiteTreeEnded name='TestA']
       ##teamcity[treeEnded]
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -418,7 +418,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testFailure(new Failure(testA, exception));
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'root' location = 'java:suite://root']
       ##teamcity[testStarted name='Class Configuration' locationHint='java:suite://TestA' ]
       ##teamcity[testFailed name='Class Configuration' error='true' message='' details='java.lang.Exception|n']
@@ -428,7 +428,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testIgnored name='TestA.testName']
       ##teamcity[testFinished name='TestA.testName']
       ##teamcity[testSuiteFinished name='TestA']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -447,7 +447,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final String startMessage = "##teamcity[enteredTheMatrix]\n" +
 
                                 "##teamcity[testFailed name='A.a' ";
-    Assert.assertEquals(startMessage, prepare(output.toString()).substring(0, startMessage.length()));
+    Assertions.assertEquals(startMessage, prepare(output.toString()).substring(0, startMessage.length()));
   }
 
   @Test
@@ -472,7 +472,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testFinished(testA);
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[testStarted name='TestA.test1' locationHint='java:test://TestA/test1']
@@ -480,7 +480,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testFailed name='TestA.test1' error='true' message='' details='java.lang.Exception|n']
       ##teamcity[testFinished name='TestA.test1']
       ##teamcity[testSuiteFinished name='TestA']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   
   }
 
@@ -497,12 +497,12 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(root);
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[suiteTreeNode name='TestA.test1' locationHint='java:test://TestA/test1']
       ##teamcity[suiteTreeNode name='TestB.test2' locationHint='java:test://TestB/test2']
       ##teamcity[treeEnded]
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -518,7 +518,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testFinished(testA);
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'root' location = 'java:suite://root']
       ##teamcity[testSuiteStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[testStarted name='TestA.test1' locationHint='java:test://TestA/test1']
@@ -529,7 +529,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testStarted name='TestB.test2' locationHint='java:test://TestB/test2']
       ##teamcity[testFinished name='TestB.test2']
       ##teamcity[testSuiteFinished name='TestB']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -544,13 +544,13 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(root);
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[suiteTreeStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[suiteTreeNode name='TestA.testName' locationHint='java:test://TestA/testName']
       ##teamcity[suiteTreeEnded name='TestA']
       ##teamcity[treeEnded]
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -562,7 +562,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testFailure(new Failure(testA, exception));
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'root' location = 'java:suite://root']
       ##teamcity[testSuiteStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[testStarted name='TestA.testName' locationHint='java:test://TestA/testName']
@@ -571,7 +571,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testFailed name='Class Configuration' error='true' message='' details='java.lang.Exception|n']
       ##teamcity[testFinished name='Class Configuration']
       ##teamcity[testSuiteFinished name='TestA']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -584,11 +584,11 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(testA);
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[suiteTreeNode name='TestA.testName' locationHint='java:test://TestA/testName']
       ##teamcity[treeEnded]
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -600,14 +600,14 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testFailure(new Failure(testA, exception));
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'TestA' location = 'java:suite://TestA']
       ##teamcity[testStarted name='TestA.testName' locationHint='java:test://TestA/testName']
       ##teamcity[testFinished name='TestA.testName']
       ##teamcity[testStarted name='Class Configuration' locationHint='java:suite://TestA' ]
       ##teamcity[testFailed name='Class Configuration' error='true' message='' details='java.lang.Exception|n']
       ##teamcity[testFinished name='Class Configuration']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -624,7 +624,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(root);
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[suiteTreeStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[suiteTreeStarted name='param' locationHint='java:suite://param']
@@ -632,7 +632,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[suiteTreeEnded name='param']
       ##teamcity[suiteTreeEnded name='TestA']
       ##teamcity[treeEnded]
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -642,7 +642,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testAssumptionFailure(new Failure(testA, exception));
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'root' location = 'java:suite://root']
       ##teamcity[testSuiteStarted name='TestA' locationHint='java:suite://TestA']
       ##teamcity[testSuiteStarted name='param' locationHint='java:suite://param']
@@ -651,7 +651,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testFinished name='TestA.testName']
       ##teamcity[testSuiteFinished name='param']
       ##teamcity[testSuiteFinished name='TestA']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
     buf.setLength(0);
 
     //testStarted and testFinished are called by the framework
@@ -659,10 +659,10 @@ public class JUnitTreeByDescriptionHierarchyTest {
     sender.testAssumptionFailure(new Failure(testName, exception));
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'root' location = 'java:suite://root']
       ##teamcity[testIgnored name='TestA.testName' error='true' message='' details='java.lang.Exception|n']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
   }
 
@@ -679,7 +679,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final JUnit4TestListener sender = createListener(buf);
     sender.sendTree(root);
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[suiteTreeStarted name='Test0' locationHint='java:suite://Test0']
       ##teamcity[suiteTreeNode name='Test0.testName' locationHint='java:test://Test0/testName']
@@ -697,7 +697,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[suiteTreeNode name='Test4.testName' locationHint='java:test://Test4/testName']
       ##teamcity[suiteTreeEnded name='Test4']
       ##teamcity[treeEnded]
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
 
     buf.setLength(0);
 
@@ -719,7 +719,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
 
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[rootName name = 'root' location = 'java:suite://root']
       ##teamcity[testSuiteStarted name='Test0' locationHint='java:suite://Test0']
       ##teamcity[testStarted name='Test0.testName' locationHint='java:test://Test0/testName']
@@ -743,7 +743,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testStarted name='Test4.testName' locationHint='java:test://Test4/testName']
       ##teamcity[testFinished name='Test4.testName']
       ##teamcity[testSuiteFinished name='Test4']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -784,7 +784,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     }
     sender.testRunFinished(new Result());
 
-    Assert.assertEquals("output: " + buf, """
+    Assertions.assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name='TestA' locationHint='java:suite://a.TestA']
       ##teamcity[testStarted name='TestA.testName' locationHint='java:test://a.TestA/testName']
@@ -794,7 +794,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
       ##teamcity[testStarted name='TestB.testName' locationHint='java:test://a.TestB/testName']
       ##teamcity[testFinished name='TestB.testName']
       ##teamcity[testSuiteFinished name='TestB']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   private static JUnit4TestListener createListener(final StringBuffer buf) {
@@ -920,7 +920,7 @@ public class JUnitTreeByDescriptionHierarchyTest {
     final StringBuffer buf = new StringBuffer();
     createListener(buf).sendTree(description);
 
-    Assert.assertEquals("output: " + buf, expected, prepare(buf.toString()));
+    Assertions.assertEquals(expected, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test

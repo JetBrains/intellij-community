@@ -5,30 +5,30 @@ import com.intellij.junit4.ExpectedPatterns;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.rt.execution.junit.ComparisonFailureData;
 import com.intellij.rt.execution.testFrameworks.AbstractExpectedPatterns;
-import org.junit.Assert;
 import org.junit.ComparisonFailure;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 public class JUnitExpectedPatternsTest {
   @Test
   public void testArrayComparison() {
-    Assert.assertNotNull(createNotification("arrays first differed at element [0]; expected: java.lang.String<Text> but was: java.lang.StringBuilder<Text>"));
+    Assertions.assertNotNull(createNotification("arrays first differed at element [0]; expected: java.lang.String<Text> but was: java.lang.StringBuilder<Text>"));
   }
 
   @Test
   public void testWithTailNotMatch() {
-    Assert.assertNull(createNotification("line1 expected:<java.lang.String<Text>> but was:<java.lang.StringBuilder<Text>> and here some very important tail"));
+    Assertions.assertNull(createNotification("line1 expected:<java.lang.String<Text>> but was:<java.lang.StringBuilder<Text>> and here some very important tail"));
   }
 
   @Test
   public void testMultiplePatternsInOneAssertion() {
-    Assert.assertNull(createNotification("line1 expected:<java.lang.String<Text>> but was:<java.lang.StringBuilder<Text>>\n" + 
+    Assertions.assertNull(createNotification("line1 expected:<java.lang.String<Text>> but was:<java.lang.StringBuilder<Text>>\n" + 
                                          "line2 expected:<java.lang.String<Text1>> but was:<java.lang.StringBuilder<Text1>>"));
   }
 
   @Test
   public void testHamcrestAssertThatWithReason() {
-    Assert.assertNotNull(createNotification("""
+    Assertions.assertNotNull(createNotification("""
                                               reason
                                               Expected: is "aaa\\naa"
                                                    but:    was "bbb\\nbb\""""));
@@ -37,7 +37,7 @@ public class JUnitExpectedPatternsTest {
   @Test
   public void testMessageTooLongDefaultThreshold() {
     String longMessage = StringUtil.repeat("a", AbstractExpectedPatterns.DEFAULT_MESSAGE_LENGTH_THRESHOLD);
-    Assert.assertNull(createNotification("""
+    Assertions.assertNull(createNotification("""
                                            reason
                                            Expected: is "aaa\\naa"
                                                 but:    was \"""" + longMessage + "\""));
@@ -51,12 +51,12 @@ public class JUnitExpectedPatternsTest {
         Integer.toString(AbstractExpectedPatterns.DEFAULT_MESSAGE_LENGTH_THRESHOLD * 2)
       );
       String shortEnoughMessage = StringUtil.repeat("a", AbstractExpectedPatterns.DEFAULT_MESSAGE_LENGTH_THRESHOLD);
-      Assert.assertNotNull(createNotification("""
+      Assertions.assertNotNull(createNotification("""
                                                 reason
                                                 Expected: is "aaa\\naa"
                                                      but:    was \"""" + shortEnoughMessage + "\""));
       String longMessage = StringUtil.repeat("a", AbstractExpectedPatterns.DEFAULT_MESSAGE_LENGTH_THRESHOLD * 2);
-      Assert.assertNull(createNotification("""
+      Assertions.assertNull(createNotification("""
                                              reason
                                              Expected: is "aaa\\naa"
                                                   but:    was \"""" + longMessage + "\""));
@@ -68,7 +68,7 @@ public class JUnitExpectedPatternsTest {
 
   @Test
   public void testHamcrestAssertThatEqWithReason() {
-    Assert.assertNotNull(createNotification("""
+    Assertions.assertNotNull(createNotification("""
                                               reason
                                               Expected: "aaa\\naa"
                                                    got: "bbb\\nbb\""""));
@@ -80,24 +80,24 @@ public class JUnitExpectedPatternsTest {
 
                                                               Expected: is <2>
                                                                    but: was <1>""");
-    Assert.assertNotNull(notification);
-    Assert.assertEquals("is <2>", notification.getExpected());
+    Assertions.assertNotNull(notification);
+    Assertions.assertEquals("is <2>", notification.getExpected());
   }
 
   @Test
   public void testNonGreedyGt() {
     ComparisonFailureData notification = createNotification("expected:<<foo>> but was:<hi with <brackets>>");
-    Assert.assertNotNull(notification);
-    Assert.assertEquals("<foo>", notification.getExpected());
-    Assert.assertEquals("hi with <brackets>", notification.getActual());
+    Assertions.assertNotNull(notification);
+    Assertions.assertEquals("<foo>", notification.getExpected());
+    Assertions.assertEquals("hi with <brackets>", notification.getActual());
   }
 
   @Test
   public void testJunitGuava() {
     ComparisonFailureData notification = createNotification("expected: com.google.common.collect.SingletonImmutableList<[1]> but was: com.google.common.collect.SingletonImmutableList<[1]>");
-    Assert.assertNotNull(notification);
-    Assert.assertEquals("com.google.common.collect.SingletonImmutableList<[1]>", notification.getExpected());
-    Assert.assertEquals("com.google.common.collect.SingletonImmutableList<[1]>", notification.getActual());
+    Assertions.assertNotNull(notification);
+    Assertions.assertEquals("com.google.common.collect.SingletonImmutableList<[1]>", notification.getExpected());
+    Assertions.assertEquals("com.google.common.collect.SingletonImmutableList<[1]>", notification.getActual());
   }
 
   @Test
@@ -105,9 +105,9 @@ public class JUnitExpectedPatternsTest {
     ComparisonFailureData notification = createNotification(
       new CustomComparisonFailure("message", "expected", "actual")
     );
-    Assert.assertNotNull(notification);
-    Assert.assertEquals("expected", notification.getExpected());
-    Assert.assertEquals("actual", notification.getActual());
+    Assertions.assertNotNull(notification);
+    Assertions.assertEquals("expected", notification.getExpected());
+    Assertions.assertEquals("actual", notification.getActual());
   }
 
   private static ComparisonFailureData createNotification(String message) {
