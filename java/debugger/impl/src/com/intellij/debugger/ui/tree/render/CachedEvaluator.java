@@ -27,9 +27,14 @@ import java.lang.ref.SoftReference;
 
 public abstract class CachedEvaluator {
   private static class Cache {
+    private final Project myProject;
     protected ExpressionEvaluator myEvaluator;
     protected EvaluateException myException;
     protected PsiExpression myPsiChildrenExpression;
+
+    private Cache(Project project) {
+      myProject = project;
+    }
   }
 
   SoftReference<Cache> myCache = new SoftReference<>(null);
@@ -51,7 +56,7 @@ public abstract class CachedEvaluator {
   }
 
   protected Cache initEvaluatorAndChildrenExpression(final Project project) {
-    final Cache cache = new Cache();
+    final Cache cache = new Cache(project);
     try {
       String className = getClassName();
       Pair<PsiElement, PsiType> psiClassAndType = DebuggerUtilsImpl.getPsiClassAndType(className, project);
@@ -86,12 +91,22 @@ public abstract class CachedEvaluator {
     return cache;
   }
 
+  /**
+   * Returns the cache of {@code project}, or {@code null} if the cache belongs to another project.
+   * The renderers are application-wide, but a cache holds the PSI of a specific project.
+   * When {@code null} is returned, the cache should be rebuilt for the {@code project}.
+   */
+  private @Nullable Cache getCache(Project project) {
+    Cache cache = myCache.get();
+    return cache != null && cache.myProject == project ? cache : null;
+  }
+
   protected PsiElement overrideContext(PsiElement context) {
     return context;
   }
 
   protected ExpressionEvaluator getEvaluator(final Project project) throws EvaluateException {
-    Cache cache = myCache.get();
+    Cache cache = getCache(project);
     if (cache == null) {
       cache = PsiDocumentManager.getInstance(project).commitAndRunReadAction(() -> initEvaluatorAndChildrenExpression(project));
     }
@@ -104,7 +119,7 @@ public abstract class CachedEvaluator {
   }
 
   protected @Nullable PsiExpression getPsiExpression(final Project project) {
-    Cache cache = myCache.get();
+    Cache cache = getCache(project);
     if (cache == null) {
       cache = initEvaluatorAndChildrenExpression(project);
     }
