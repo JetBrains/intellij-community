@@ -5,7 +5,13 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.ApiStatus.Experimental
 
+/**
+ * A check before a file closes.
+ *
+ * The platform closes editor tabs, not files, so the check cannot tell how many tabs of a file a request closes.
+ */
 @Experimental
+@Deprecated("Implement com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck, which gets the editor tabs that a request closes")
 interface VirtualFilePreCloseCheck {
   companion object {
     val EP_NAME: ExtensionPointName<VirtualFilePreCloseCheck> = ExtensionPointName("com.intellij.virtualFilePreCloseCheck")
@@ -25,16 +31,10 @@ interface VirtualFilePreCloseCheck {
 
   /**
    * Returns the files that can be closed after running the check.
-   *
-   * [files] holds a file once for each of its editor tabs that the request closes, so a file with a split copy can repeat.
-   * A check that acts only on the close of the last tab of a file compares the count of the file in [files] with the count
-   * of its open tabs. The result keeps each entry of a file that can close. The caller reads the result as a set: a file of the
-   * result closes each of its tabs of the request.
-   *
-   * The default implementation gives each file once to [canCloseFiles], and preserves its legacy all-or-nothing behavior.
+   * The default implementation preserves the legacy all-or-nothing behavior of [canCloseFiles].
    */
   @Internal
   fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
-    return if (canCloseFiles(LinkedHashSet(files))) files else emptyList()
+    return if (canCloseFiles(files)) files else emptyList()
   }
 }

@@ -119,7 +119,6 @@ import com.intellij.openapi.vfs.InvalidVirtualFileAccessException
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -981,42 +980,31 @@ open class FileEditorManagerImpl(
    */
   @RequiresEdt
   internal fun closeFile(window: EditorWindow, composite: EditorComposite, runChecks: Boolean): Boolean {
-    val file = composite.file
-    if (runChecks && !canCloseFile(file)) {
+    if (runChecks && filterClosableTabs(listOf(composite)).isEmpty()) {
       return false
     }
 
     openFileSetModificationCount.increment()
     WriteIntentReadAction.run {
-      window.closeFile(file = file, composite = composite)
+      window.closeFile(file = composite.file, composite = composite)
     }
     return true
   }
 
   /**
-   * Runs the pre-close checks for one editor tab of [file].
-   * @return true if all the checks were successfully passed and the file can be closed
+   * Runs the pre-close checks on the editor tabs of a request, in their order.
+   * @return the tabs of [composites] that each check lets close
    */
-  private fun canCloseFile(file: VirtualFile): Boolean {
-    return filterClosableFiles(listOf(file)).isNotEmpty()
-  }
-
-  /**
-   * Runs the pre-close checks on [files], in their order.
-   * [files] holds a file once for each of its editor tabs that the request closes. The result keeps each entry of a file that can close.
-   */
-  private fun filterClosableFiles(files: List<VirtualFile>): List<VirtualFile> {
-    val filesToClose = files.toMutableList()
-
-    for (check in VirtualFilePreCloseCheck.EP_NAME.extensionsIfPointIsRegistered) {
-      filesToClose.retainAll(check.filterFilesToClose(filesToClose).toHashSet())
-
-      if (filesToClose.isEmpty()) {
+  private fun filterClosableTabs(composites: List<EditorComposite>): List<EditorComposite> {
+    var tabsToClose = composites
+    for (check in EditorTabPreCloseCheck.EP_NAME.extensionsIfPointIsRegistered) {
+      val closableTabs = check.filterTabsToClose(tabsToClose).toHashSet()
+      tabsToClose = tabsToClose.filter { it in closableTabs }
+      if (tabsToClose.isEmpty()) {
         break
       }
     }
-
-    return filesToClose
+    return tabsToClose
   }
 
   @RequiresEdt
@@ -1031,36 +1019,34 @@ open class FileEditorManagerImpl(
    */
   @RequiresEdt
   override fun closeFilesWithChecks(filesWithWindows: List<Pair<EditorComposite, EditorWindow>>): Boolean {
-    val filesToClose = filesWithWindows.filter { it.second.getComposite(it.first.file) != null }
-    if (filesToClose.isEmpty()) {
+    val tabsToClose = filesWithWindows.mapNotNull { fileWithWindow ->
+      fileWithWindow.second.getComposite(fileWithWindow.first.file)?.let { Pair.create(it, fileWithWindow.second) }
+    }
+    if (tabsToClose.isEmpty()) {
       return true
     }
-    // A window has at most one tab of a file, so a file repeats once for each of its tabs that the request closes.
-    val filesToCheck = filesToClose.map { it.first.file }
-    val closableFiles = filterClosableFiles(filesToCheck)
-    if (closableFiles.isEmpty()) {
+    val closableTabs = filterClosableTabs(tabsToClose.map { it.first }).toHashSet()
+    if (closableTabs.isEmpty()) {
       return false
     }
-    val closableFilesSet = closableFiles.toHashSet()
 
     openFileSetModificationCount.increment()
     WriteIntentReadAction.run {
-      for (fileWithWindow in filesToClose) {
-        if (fileWithWindow.first.file !in closableFilesSet) {
+      for (tabToClose in tabsToClose) {
+        if (tabToClose.first !in closableTabs) {
           continue
         }
 
-        val window = fileWithWindow.second
-        val currentComposite = window.getComposite(fileWithWindow.first.file)
+        val window = tabToClose.second
+        val currentComposite = window.getComposite(tabToClose.first.file)
         if (currentComposite != null) {
           window.closeFile(file = currentComposite.file, composite = currentComposite)
         }
       }
     }
 
-    // Some requested files may have been rejected by a pre-close check.
-    // Return true only if all requested files were approved for closing.
-    return closableFiles.size == filesToCheck.size
+    // Return true only if each requested tab was approved for closing.
+    return closableTabs.size == tabsToClose.size
   }
 
   @RequiresEdt

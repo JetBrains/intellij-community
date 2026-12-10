@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.impl.EditorOpenTracker
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
+import com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerImpl
@@ -179,6 +180,10 @@ abstract class FileEditorManagerTestBase {
 
   protected fun registerPreCloseCheck(check: VirtualFilePreCloseCheck) {
     VirtualFilePreCloseCheck.EP_NAME.point.registerExtension(check, disposable)
+  }
+
+  protected fun registerTabPreCloseCheck(check: EditorTabPreCloseCheck) {
+    EditorTabPreCloseCheck.EP_NAME.point.registerExtension(check, disposable)
   }
 
   protected fun getSourceFile(name: String): VirtualFile = getFile("/src/$name")

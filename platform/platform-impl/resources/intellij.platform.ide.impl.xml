@@ -151,6 +151,9 @@
     <extensionPoint qualifiedName="com.intellij.editor.interLineBreakpointConfigurationProvider"
                     interface="com.intellij.openapi.editor.impl.InterLineBreakpointConfigurationProvider"
                     dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.editorTabPreCloseCheck"
+                    interface="com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck"
+                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.editorEmptyTextProvider"
                     interface="com.intellij.openapi.fileEditor.impl.EditorEmptyTextProvider"
                     dynamic="true"/>
@@ -1635,6 +1638,7 @@
     <postStartupActivity implementation="com.intellij.openapi.options.newEditor.SettingsFrameGuestActivity"/>
     <editorAutoClosingHandler implementation="com.intellij.openapi.options.newEditor.SettingsTabAutoClosingHandler"/>
     <virtualFilePreCloseCheck implementation="com.intellij.openapi.options.newEditor.SettingsTabPreCloseCheck"/>
+    <editorTabPreCloseCheck id="virtualFilePreCloseChecks" implementation="com.intellij.openapi.fileEditor.impl.VirtualFilePreCloseCheckAdapter"/>
     <advancedSetting id="ide.ui.simplified.splash.image" default="false" groupKey="group.advanced.settings.ui"
                      service="com.intellij.ide.ui.SimplifiedSplashSettingProvider" property="useSimplifiedSplashImage"/>
     <backgroundPostStartupActivity implementation="com.intellij.ide.plugins.DependencyFeatureCollector"/>

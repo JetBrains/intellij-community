@@ -41,6 +41,7 @@ import com.intellij.openapi.fileEditor.impl.DefaultPlatformFileEditorProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeModel
 import com.intellij.openapi.fileEditor.impl.EditorCompositeProvider
+import com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorWithProviderComposite
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -1180,30 +1181,30 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   }
 
   @Test
-  fun testPreCloseCheckGetsFileOncePerClosingTab(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testTabPreCloseCheckGetsEachClosingTab(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = openSourceFile("1.txt")
     val primaryWindow = currentWindow()
     val secondaryWindow = createVerticalSplitter(primaryWindow)
-    var checkedFiles: List<VirtualFile> = emptyList()
-    registerPreCloseCheck(object : VirtualFilePreCloseCheck {
-      override fun canCloseFile(file: VirtualFile): Boolean = true
-
-      override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
-        checkedFiles = files.toList()
-        return emptyList()
+    val primaryTab = assertThatNotNull(primaryWindow.getComposite(file))
+    val secondaryTab = assertThatNotNull(secondaryWindow.getComposite(file))
+    var checkedTabs: List<EditorComposite> = emptyList()
+    registerTabPreCloseCheck(object : EditorTabPreCloseCheck {
+      override fun filterTabsToClose(composites: List<EditorComposite>): List<EditorComposite> {
+        checkedTabs = composites
+        return composites.filter { it === secondaryTab }
       }
     })
 
-    val bothTabs = listOf(primaryWindow, secondaryWindow).map { Pair.create(assertThatNotNull(it.getComposite(file)), it) }
+    val bothTabs = listOf(Pair.create(primaryTab, primaryWindow), Pair.create(secondaryTab, secondaryWindow))
     assertThat(manager.closeFilesWithChecks(bothTabs)).isFalse()
 
-    assertThat(checkedFiles).containsExactly(file, file)
+    assertThat(checkedTabs).containsExactly(primaryTab, secondaryTab)
+    assertThat(manager.getAllComposites(file)).containsExactly(primaryTab)
 
-    assertThat(manager.closeFileWithChecks(file, secondaryWindow)).isFalse()
+    assertThat(manager.closeFileWithChecks(file, primaryWindow)).isFalse()
 
-    assertThat(checkedFiles).containsExactly(file)
-    assertThat(primaryWindow.fileList).containsExactly(file)
-    assertThat(secondaryWindow.fileList).containsExactly(file)
+    assertThat(checkedTabs).containsExactly(primaryTab)
+    assertThat(manager.getAllComposites(file)).containsExactly(primaryTab)
   }
 
   @Test

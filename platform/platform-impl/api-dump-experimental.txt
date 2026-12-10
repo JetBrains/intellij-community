@@ -365,6 +365,10 @@ a:com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - recentPlaceAdded(com.intellij.openapi.fileEditor.history.PlaceInfo,Z,java.lang.Object):V
 - recentPlaceRemoved(com.intellij.openapi.fileEditor.history.PlaceInfo,Z):V
 *f:com.intellij.openapi.fileEditor.history.RecentPlacesListener$Companion
+*:com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck
+- *sf:Companion:com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck$Companion
+- a:filterTabsToClose(java.util.List):java.util.List
+*f:com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck$Companion
 f:com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
 - com.intellij.openapi.fileEditor.FileEditorProvider
 - com.intellij.openapi.project.DumbAware

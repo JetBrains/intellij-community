@@ -5,12 +5,13 @@ import com.intellij.ide.actions.askSaveWelcomeFile
 import com.intellij.ide.actions.editorTabCount
 import com.intellij.ide.welcomeScreen.WelcomeUtils
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck
 import com.intellij.openapi.fileEditor.impl.tabActions.ALWAYS_SHOW_MODIFIED_MARKER
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.getOpenedProjects
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 
 /**
  * Asks the user to save each Home file before a request closes each tab that shows it.
@@ -19,19 +20,15 @@ import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
  * The first "Cancel" stops the questions. The files with "Save" and "Don't save" answers before it still get their action.
  * A file stays open without a question while its save dialog is not closed.
  */
-internal class WelcomeFilePreCloseCheck : VirtualFilePreCloseCheck {
-  override fun canCloseFile(file: VirtualFile): Boolean = canCloseFiles(listOf(file))
-
-  override fun canCloseFiles(files: Collection<VirtualFile>): Boolean = filterFilesToClose(files).size == files.size
-
-  override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
+internal class WelcomeFilePreCloseCheck : EditorTabPreCloseCheck {
+  override fun filterTabsToClose(composites: List<EditorComposite>): List<EditorComposite> {
     val filesToSave = ArrayList<Pair<Project, VirtualFile>>()
     val filesToDiscard = ArrayList<Pair<Project, VirtualFile>>()
     val filesToKeep = HashSet<VirtualFile>()
     var cancelled = false
 
-    // A file repeats once for each of its tabs that the request closes. The map keeps the order of the files.
-    for ((file, closingTabCount) in files.groupingBy { it }.eachCount()) {
+    // The map keeps the order of the files.
+    for ((file, closingTabCount) in composites.groupingBy { it.file }.eachCount()) {
       if (file.getUserData(ALWAYS_SHOW_MODIFIED_MARKER) != true) {
         continue
       }
@@ -64,7 +61,7 @@ internal class WelcomeFilePreCloseCheck : VirtualFilePreCloseCheck {
     for ((project, projectFiles) in filesToSave.groupBy({ it.first }, { it.second })) {
       FrontendWelcomeFilesService.getInstance(project).saveAs(projectFiles)
     }
-    return if (filesToKeep.isEmpty()) files else files.filter { it !in filesToKeep }
+    return if (filesToKeep.isEmpty()) composites else composites.filter { it.file !in filesToKeep }
   }
 
   private fun findWelcomeProject(file: VirtualFile): Project? {

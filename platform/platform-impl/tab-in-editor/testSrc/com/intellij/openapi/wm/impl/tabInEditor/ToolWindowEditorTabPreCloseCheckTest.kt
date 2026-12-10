@@ -127,18 +127,6 @@ class ToolWindowEditorTabPreCloseCheckTest {
     }
 
   @Test
-  fun `a tab file that repeats for its closing tabs gives the support its content once`(): Unit =
-    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-      val support = FakeToolWindowEditorTabSupport(flowOf(ToolWindowEditorTabPresentation("Title")), canClose = true)
-      registerFakeToolWindowEditorTabSupport(toolWindowId, support, disposable)
-      val check = ToolWindowEditorTabPreCloseCheck()
-      val tabFile = createDetachedTabFile()
-
-      assertThat(check.filterFilesToClose(listOf(tabFile, tabFile))).containsExactly(tabFile, tabFile)
-      assertThat(support.filterTabsToCloseInvocations).containsExactly(listOf(requireNotNull(tabFile.attachedContent(project))))
-    }
-
-  @Test
   fun `tab files of different tool windows are checked by their own support`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val otherToolWindowId = "OtherToolWindow"
