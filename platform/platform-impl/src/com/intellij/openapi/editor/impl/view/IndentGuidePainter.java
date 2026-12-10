@@ -21,6 +21,8 @@ import com.intellij.ui.paint.PaintUtil;
 import com.intellij.ui.scale.ScaleContext;
 import com.intellij.util.Processor;
 import com.intellij.util.text.CharArrayUtil;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -32,6 +34,8 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Paints the indent guides of one paint of an editor.
@@ -68,6 +72,8 @@ public final class IndentGuidePainter {
   private final VirtualFormattingInlaysInfo virtualFormatting;
   private final boolean virtualFormattingEnabled;
   private final LineMarkerFinder lineMarkerFinder = new LineMarkerFinder();
+  private final ClipLineMarkers clipLineMarkers = new ClipLineMarkers();
+  private boolean lineMarkersSearched; // a guide searched the line markers of its opening line
   private int documentEndVisualLine = -1; // read at the first guide that needs it
   private int clipFirstVisualLine = -1; // the clip lines, read at the first guide that needs them
   private int clipLastVisualLine;
@@ -314,6 +320,14 @@ public final class IndentGuidePainter {
     return clipEndOffset;
   }
 
+  /**
+   * Tells whether {@code visualLine} is a visual line of the clip.
+   */
+  private boolean isClipLine(int visualLine) {
+    readClipLines();
+    return visualLine >= clipFirstVisualLine && visualLine <= clipLastVisualLine;
+  }
+
   private void readClipLines() {
     if (clipFirstVisualLine >= 0) {
       return;
@@ -399,6 +413,10 @@ public final class IndentGuidePainter {
    * indent offset. Returns {@code null} when no such line marker has a color.
    */
   private @Nullable Color lineMarkerColor(int indentOffset, int indentVisualLine) {
+    if (lineMarkersSearched && isClipLine(indentVisualLine)) {
+      return clipLineMarkers.colorAt(indentVisualLine);
+    }
+    lineMarkersSearched = true;
     int lineStart = EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, indentOffset, false);
     int lineEnd = EditorUtil.getNotFoldedLineEndOffset(document, foldingModel, indentOffset, false);
     return lineMarkerFinder.find(lineStart, lineEnd, indentVisualLine);
@@ -460,6 +478,52 @@ public final class IndentGuidePainter {
         modelGuide = editor.getIndentsModel().getCaretIndentGuide() != null ? PRESENT : ABSENT;
       }
       return modelGuide == PRESENT;
+    }
+  }
+
+  /**
+   * The line markers with a color of the editor markup that start on the visual lines of the clip. One markup query reads
+   * them at the first call.
+   */
+  private final class ClipLineMarkers implements Processor<RangeHighlighterEx> {
+    private final List<RangeHighlighterEx> markers = new ArrayList<>();
+    private final IntList markerVisualLines = new IntArrayList();
+    private boolean read;
+    private int startOffset; // the start of the first visual line of the clip
+
+    /**
+     * Returns the color of the first line marker that starts on {@code visualLine}, in the order of {@link #comesBefore}.
+     * The visual line must be a visual line of the clip.
+     */
+    @Nullable Color colorAt(int visualLine) {
+      if (!read) {
+        read = true;
+        startOffset = view.visualLineToOffset(clipFirstVisualLine);
+        int endOffset = view.visualLineToOffset(clipLastVisualLine + 1);
+        editor.getMarkupModel().processRangeHighlightersOverlappingWith(startOffset, endOffset, this);
+      }
+      RangeHighlighterEx first = null;
+      for (int i = 0; i < markers.size(); i++) {
+        RangeHighlighterEx marker = markers.get(i);
+        if (markerVisualLines.getInt(i) == visualLine && (first == null || comesBefore(marker, first))) {
+          first = marker;
+        }
+      }
+      if (first == null) {
+        return null;
+      }
+      return ((DefaultLineMarkerRenderer)first.getLineMarkerRenderer()).getColor();
+    }
+
+    @Override
+    public boolean process(RangeHighlighterEx highlighter) {
+      if (highlighter.getLineMarkerRenderer() instanceof DefaultLineMarkerRenderer renderer &&
+          renderer.getColor() != null &&
+          highlighter.getStartOffset() >= startOffset) {
+        markers.add(highlighter);
+        markerVisualLines.add(view.offsetToVisualLine(highlighter.getStartOffset(), false));
+      }
+      return true;
     }
   }
 

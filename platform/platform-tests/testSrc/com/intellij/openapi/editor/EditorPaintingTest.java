@@ -437,6 +437,29 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testIndentGuidesOfMatchedBracesInOnePaint() {
+    myFixture.runTest(() -> {
+      assumeTrue(ExperimentalUI.isNewUI(), "Only the new UI paints the guide of a line marker in the matched brace color");
+      RangeHighlighter first = addRedIndentGuide("  a\n    b\n  c\n    d\n  e\nx", 0, 2);
+      Editor editor = myFixture.getEditor();
+      editor.getColorsScheme().setColor(EditorColors.MATCHED_BRACES_INDENT_GUIDE_COLOR, Color.green);
+      Document document = editor.getDocument();
+      RangeHighlighter second = addRangeHighlighter(document.getLineStartOffset(2), document.getLineStartOffset(4), 0, null);
+      second.setCustomRenderer(first.getCustomRenderer());
+      DefaultLineMarkerRenderer renderer = new DefaultLineMarkerRenderer(CodeInsightColors.MATCHED_BRACE_ATTRIBUTES, 1);
+      RangeHighlighter marker = editor.getMarkupModel().addRangeHighlighter(
+        null, document.getLineStartOffset(2), document.getLineEndOffset(3), 0, HighlighterTargetArea.EXACT_RANGE);
+      marker.setLineMarkerRenderer(renderer);
+      BufferedImage image = paintEditor(false, null, null);
+      int guideX = firstColumnWithColor(image, Color.red);
+      int lineHeight = editor.getLineHeight();
+      assertEquals(Color.red.getRGB(), image.getRGB(guideX, lineHeight + lineHeight / 2), "the first guide has no line marker");
+      assertEquals(Color.green.getRGB(), image.getRGB(guideX, 3 * lineHeight + lineHeight / 2), "the second guide has one");
+      checkPartialRepaint(3);
+    });
+  }
+
+  @Test
   public void testIndentGuideAtSoftWraps() {
     myFixture.runTest(() -> {
       addRedIndentGuide("  a\n    bbbb bbbb bbbb\n  c\nx", 0, 2);
