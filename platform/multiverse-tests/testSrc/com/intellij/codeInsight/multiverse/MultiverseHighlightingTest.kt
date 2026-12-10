@@ -7,12 +7,16 @@ import com.intellij.codeInsight.HeavyJavaCodeInsightFixture.Companion.heavyJavaC
 import com.intellij.codeInsight.daemon.DaemonAnalyzerFixture
 import com.intellij.codeInsight.daemon.CanChangeDocumentDuringHighlighting
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.codeInsight.daemon.LineMarkerInfo
+import com.intellij.codeInsight.daemon.LineMarkerProvider
+import com.intellij.codeInsight.daemon.LineMarkerProviders
 import com.intellij.codeInsight.daemon.ProductionDaemonTestUtil
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerEx
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl
 import com.intellij.codeInsight.daemon.impl.DaemonProgressIndicator
 import com.intellij.codeInsight.daemon.impl.EditorTracker
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
+import com.intellij.codeInsight.daemon.impl.LineMarkersPass
 import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl
 import com.intellij.codeInsight.multiverse.CodeInsightContextProvider.Answer
 import com.intellij.codeInspection.DefaultInspectionToolResultExporter
@@ -22,6 +26,8 @@ import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper
 import com.intellij.codeInspection.reference.RefFile
 import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.lang.java.JavaLanguage
+import com.intellij.module.renameModule
 import com.intellij.multiverse.LibraryContextImpl
 import com.intellij.multiverse.ModuleContextImpl
 import com.intellij.multiverse.SdkContextImpl
@@ -36,6 +42,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -63,6 +70,7 @@ import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.project.stateStore
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
@@ -86,13 +94,17 @@ import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
+import java.awt.Component
+import java.awt.Graphics
 import java.beans.PropertyChangeListener
 import java.lang.ref.Reference
+import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
 import kotlin.time.Duration.Companion.minutes
@@ -402,6 +414,30 @@ class MultiverseHighlightingTest {
         assertTrue(fileStatusMap.allDirtyScopesAreNullFor(document, second), "the daemon analyzes the second context")
       }
     }
+  }
+
+  // IJPL-242676: the rename of a module gives its files a new context, and the line markers of the old context must go
+  @Test
+  fun testModuleRenameRemovesLineMarkersOfOldContext(): Unit = runTest {
+    fixture.isTestLineMarkers = true
+    LineMarkerProviders.getInstance().addExplicitExtension(JavaLanguage.INSTANCE, CommentLineMarkerProvider(), testRootDisposable)
+    fixture.configureByText(JavaFileType.INSTANCE, "// comment")
+    fixture.doHighlighting()
+    val oldContext = getPreferredContext()
+    assertEquals(listOf(oldContext), getCommentLineMarkerContexts(), "precondition: the comment has a line marker of the module context")
+
+    withContext(Dispatchers.EDT) { renameModule(module, "renamed") }
+    val newContext = getPreferredContext()
+    assertNotEquals(oldContext, newContext, "precondition: the rename gives the file a new context")
+    withContext(Dispatchers.EDT) { context = newContext }
+    fixture.doHighlighting()
+    assertEquals(listOf(newContext), getCommentLineMarkerContexts(), "the line marker of the old context goes")
+  }
+
+  private suspend fun getCommentLineMarkerContexts(): List<CodeInsightContext?> = readAction {
+    LineMarkersPass.getDisplayedLineMarkers(editor.document, project)
+      .filterIsInstance<CommentLineMarkerInfo>()
+      .map { it.highlighter?.codeInsightContext }
   }
 
   // The Problems View hides a context with stale highlighters that no editor shows, until the daemon analyzes that context again
@@ -997,6 +1033,19 @@ private class CommentInspection : LocalInspectionTool() {
       }
     }
   }
+}
+
+private class CommentLineMarkerInfo(comment: PsiComment) :
+  LineMarkerInfo<PsiComment>(comment, comment.textRange, EmptyMarkerIcon, null, null, GutterIconRenderer.Alignment.LEFT, { "comment" })
+
+private class CommentLineMarkerProvider : LineMarkerProvider {
+  override fun getLineMarkerInfo(element: PsiElement): LineMarkerInfo<*>? = (element as? PsiComment)?.let { CommentLineMarkerInfo(it) }
+}
+
+private object EmptyMarkerIcon : Icon {
+  override fun paintIcon(c: Component?, g: Graphics?, x: Int, y: Int) {}
+  override fun getIconWidth(): Int = 16
+  override fun getIconHeight(): Int = 16
 }
 
 private fun getContextPresentation(psiFile: PsiFile): String {
