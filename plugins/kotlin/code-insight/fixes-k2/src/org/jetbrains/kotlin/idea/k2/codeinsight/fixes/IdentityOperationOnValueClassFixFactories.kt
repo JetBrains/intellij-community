@@ -9,14 +9,22 @@ import com.intellij.modcommand.Presentation
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType
+import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType
+import org.jetbrains.kotlin.analysis.api.types.KaIntersectionType
 import org.jetbrains.kotlin.analysis.api.types.KaStandardTypeClassIds
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.classId
-import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.withNullability
+import org.jetbrains.kotlin.config.LanguageFeature
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.isPossiblySubTypeOf
+import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
@@ -26,6 +34,8 @@ import org.jetbrains.kotlin.idea.quickfix.RemoveModifierFixBase
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
 import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtElement
@@ -84,7 +94,7 @@ internal object IdentityOperationOnValueClassFixFactories {
             else -> return emptyList()
         }
         return buildList {
-            if (areComparableByEquality(leftType, rightType)) {
+            if (isEqualityApplicable(binaryExpression, leftType, rightType)) {
                 add(ReplaceIdentityEqualityWithEqualityFix(binaryExpression, equalityOperator))
             }
             createRemoveValueModifierFix(leftType, rightType)?.let(::add)
@@ -92,14 +102,82 @@ internal object IdentityOperationOnValueClassFixFactories {
     }
 
     /**
-     * `==` is also not applicable to two unrelated class types, for example, two different final value classes.
+     * Mirrors the rule of the compiler for `==` (RULES1 in `FirEqualityCompatibilityChecker`).
+     * The compiler checks `==` only when an operand is a builtin type or an inline value class,
+     * and with `StrictEqualsForStructuralClasses` also when an operand is a final structural class.
+     * Then `==` is not applicable to unrelated operands.
      */
     context(_: KaSession)
-    private fun areComparableByEquality(leftType: KaType, rightType: KaType): Boolean {
-        val left = leftType.withNullability(true)
-        val right = rightType.withNullability(true)
-        if (left !is KaClassType || right !is KaClassType) return true
-        return left.isSubtypeOf(right) || right.isSubtypeOf(left)
+    private fun isEqualityApplicable(element: KtElement, leftType: KaType, rightType: KaType): Boolean {
+        val left = EqualityOperand.of(leftType) ?: return true
+        val right = EqualityOperand.of(rightType) ?: return true
+        val isStructuralChecked = element.languageVersionSettings.supportsFeature(LanguageFeature.StrictEqualsForStructuralClasses)
+        val isChecked = left.isBuiltin || right.isBuiltin || left.isInlineValueClass || right.isInlineValueClass ||
+                isStructuralChecked && (left.isFinalStructuralClass || right.isFinalStructuralClass)
+        return !isChecked || !left.isIncompatibleWith(right)
+    }
+
+    /**
+     * An operand of `==` with the classes of its upper bounds, which decide whether the compiler checks the operand.
+     * [isPossiblySubTypeOf] relates the operands without type arguments, so `Box<Int>` and `Box<String>` are related.
+     */
+    private class EqualityOperand(private val type: KaType, private val bounds: List<KaClassSymbol>) {
+        val isBuiltin: Boolean = bounds.any { it.classId in BUILTIN_CLASS_IDS || it.classKind == KaClassKind.ENUM_CLASS }
+        val isInlineValueClass: Boolean = bounds.any { (it as? KaNamedClassSymbol)?.isInline == true }
+        val isFinalStructuralClass: Boolean = isFinal() && bounds.any { it.isStructural() }
+
+        private fun isFinal(): Boolean = bounds.any { it.classKind != KaClassKind.INTERFACE && it.isFinalClass() }
+        private fun isClass(): Boolean = bounds.any { it.classKind != KaClassKind.INTERFACE }
+        private fun isConcrete(): Boolean = bounds.size == 1
+
+        context(_: KaSession)
+        fun isIncompatibleWith(other: EqualityOperand): Boolean = when {
+            isFinal() || other.isFinal() -> isUnrelatedTo(other)
+            isConcrete() && other.isConcrete() && isClass() && other.isClass() -> isUnrelatedTo(other)
+            else -> false
+        }
+
+        context(_: KaSession)
+        private fun isUnrelatedTo(other: EqualityOperand): Boolean =
+            !(type isPossiblySubTypeOf other.type) && !(other.type isPossiblySubTypeOf type)
+
+        companion object {
+            private val BUILTIN_CLASS_IDS: Set<ClassId> = buildSet {
+                addAll(StandardClassIds.primitiveTypes)
+                addAll(StandardClassIds.unsignedTypes)
+                add(StandardClassIds.String)
+            }
+
+            /**
+             * Gives `null` when a bound is not a class type, for example, an error type.
+             */
+            context(_: KaSession)
+            fun of(type: KaType): EqualityOperand? {
+                val bounds = mutableListOf<KaClassSymbol>()
+                if (!collectUpperBoundClasses(type, bounds) || bounds.isEmpty()) return null
+                // The compiler relates the operands without nullability.
+                return EqualityOperand(if (type is KaClassType) type.withNullability(false) else type, bounds)
+            }
+
+            context(_: KaSession)
+            private fun collectUpperBoundClasses(type: KaType, bounds: MutableList<KaClassSymbol>): Boolean = when (type) {
+                is KaClassType -> type.expandedSymbol?.let(bounds::add) != null
+                is KaTypeParameterType -> type.symbol.upperBounds.all { collectUpperBoundClasses(it, bounds) }
+                is KaIntersectionType -> type.conjuncts.all { collectUpperBoundClasses(it, bounds) }
+                is KaFlexibleType -> collectUpperBoundClasses(type.upperBound, bounds)
+                is KaDefinitelyNotNullType -> collectUpperBoundClasses(type.original, bounds)
+                else -> false
+            }
+
+            private fun KaClassSymbol.isFinalClass(): Boolean =
+                this !is KaNamedClassSymbol || modality == KaSymbolModality.FINAL
+
+            private fun KaClassSymbol.isStructural(): Boolean {
+                val namedClass = this as? KaNamedClassSymbol ?: return false
+                return namedClass.isInline || namedClass.isValue || namedClass.isData ||
+                        classKind == KaClassKind.ENUM_CLASS || classKind == KaClassKind.ANNOTATION_CLASS
+            }
+        }
     }
 
     /**

@@ -12042,6 +12042,18 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("identityEqualsNullableSubtype.kt")
+            fun testIdentityEqualsNullableSubtype() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsNullableSubtype.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsOtherTypeArguments.kt")
+            fun testIdentityEqualsOtherTypeArguments() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsOtherTypeArguments.kt")
+            }
+
+            @Test
             @TestMetadata("identityEqualsPrimitives.kt")
             fun testIdentityEqualsPrimitives() {
                 runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsPrimitives.kt")
@@ -12051,6 +12063,24 @@ abstract class HighLevelQuickFixTestGenerated {
             @TestMetadata("identityEqualsTypeParameter.kt")
             fun testIdentityEqualsTypeParameter() {
                 runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsTypeParameter.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsTypeParameterRelatedBound.kt")
+            fun testIdentityEqualsTypeParameterRelatedBound() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsTypeParameterRelatedBound.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsTypeParameterUnrelatedBound.kt")
+            fun testIdentityEqualsTypeParameterUnrelatedBound() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsTypeParameterUnrelatedBound.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsTypeParameterUnrelatedBounds.kt")
+            fun testIdentityEqualsTypeParameterUnrelatedBounds() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsTypeParameterUnrelatedBounds.kt")
             }
 
             @Test
