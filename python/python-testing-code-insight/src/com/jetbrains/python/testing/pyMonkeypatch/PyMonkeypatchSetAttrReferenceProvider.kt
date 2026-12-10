@@ -62,10 +62,15 @@ internal class PyMonkeypatchSetAttrReferenceProvider : PsiReferenceProvider() {
 
 /** With `raising=False`, `setattr` creates a missing attribute and `delattr` skips it, so a missing one is no error. */
 private fun isRaisingFalse(callExpr: PyCallExpression, isDottedForm: Boolean): Boolean {
-  val isSetAttr = (callExpr.callee as? PyQualifiedExpression)?.referencedName == "setattr"
-  // `setattr(target, name, value, raising)` and `delattr(target, name, raising)`; the dotted form has no `name`
-  val raisingIndex = (if (isSetAttr) 3 else 2) - (if (isDottedForm) 1 else 0)
-  val raising = callExpr.getArgument(raisingIndex, "raising", PyExpression::class.java)
+  // In the dotted form a positional argument after the target binds to `name` or `value`, so only the keyword sets `raising`
+  val raising = if (isDottedForm) {
+    callExpr.getKeywordArgument("raising")
+  }
+  else {
+    val isSetAttr = (callExpr.callee as? PyQualifiedExpression)?.referencedName == "setattr"
+    // `setattr(target, name, value, raising)` and `delattr(target, name, raising)`
+    callExpr.getArgument(if (isSetAttr) 3 else 2, "raising", PyExpression::class.java)
+  }
   val raisingValue = PyPsiUtils.flattenParens(raising) as? PyBoolLiteralExpression
   return raisingValue?.value == false
 }
