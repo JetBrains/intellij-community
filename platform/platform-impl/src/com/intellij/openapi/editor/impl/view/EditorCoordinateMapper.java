@@ -125,7 +125,7 @@ final class EditorCoordinateMapper {
     }
     int offset = myView.logicalPositionToOffset(pos);
     int visualLine = offsetToVisualLine(document, offset, beforeSoftWrap);
-    VisualColumnSearch search = new VisualColumnSearch(pos, offset, visualLine);
+    VisualColumnSearch search = new VisualColumnSearch(line, column, pos.leansForward, offset, visualLine);
     for (var fragment : VisualLineFragmentsIterator.create(myView, document, offset, beforeSoftWrap)) {
       VisualPosition position = search.accept(fragment);
       if (position != null) {
@@ -150,7 +150,7 @@ final class EditorCoordinateMapper {
 
   /**
    * Returns the result of {@link #offsetToVisualPoint} from one walk over the fragments of the visual line. Returns
-   * {@code null} when one walk does not decide the x.
+   * {@code null} when one walk does not decide the x, and for an offset inside a surrogate pair.
    * <p>
    * The walk finds the visual column as {@link #logicalToVisualPosition} does. The walk of {@link #visualPositionToXY}
    * for that column goes through the same fragments. Their visual columns grow along the line, so it passes the fragments
@@ -158,19 +158,19 @@ final class EditorCoordinateMapper {
    */
   @VisibleForTesting
   @Nullable VisualPoint offsetToVisualPointInOnePass(DocumentText document, int offset) {
-    LogicalPosition pos = myView.offsetToLogicalPosition(offset).leanForward(false);
-    if (pos.line >= Math.max(1, document.lineCount())) {
+    if (offset < 0 || offset > document.length() || DocumentTextUtil.alignToCodePointBoundary(document, offset) != offset) {
       return null;
     }
-    int logicalOffset = myView.logicalPositionToOffset(pos);
-    int visualLine = offsetToVisualLine(document, logicalOffset, false);
+    int line = document.lineNumber(offset);
+    int column = myView.offsetToLogicalColumn(line, offset - document.lineStartOffset(line));
+    int visualLine = offsetToVisualLine(document, offset, line, false);
     if (visualLine >= getVisibleLineCount(document)) {
       return null;
     }
     EditorStateSnapshot state = getStateSnapshot();
     int visualLineStartOffset = visualLineToOffset(document, visualLine);
     float startX = getStartX(visualLine, state);
-    VisualColumnSearch search = new VisualColumnSearch(pos, logicalOffset, visualLine);
+    VisualColumnSearch search = new VisualColumnSearch(line, column, false, offset, visualLine);
     boolean firstFragment = true;
     int endColumn = 0; // the visual column after the fragments before
     for (var fragment : VisualLineFragmentsIterator.createAligned(myView, document, visualLineStartOffset, false, state)) {
@@ -754,13 +754,17 @@ final class EditorCoordinateMapper {
     private int maxLogicalColumn;
     private int endLogicalLine;
 
-    VisualColumnSearch(LogicalPosition pos, int offset, int visualLine) {
-      this.line = pos.line;
-      this.column = pos.column;
-      this.leansForward = pos.leansForward;
+    /**
+     * Makes a search for the logical position {@code line}, {@code column} and {@code leansForward}, which is at
+     * {@code offset} on the visual line {@code visualLine}.
+     */
+    VisualColumnSearch(int line, int column, boolean leansForward, int offset, int visualLine) {
+      this.line = line;
+      this.column = column;
+      this.leansForward = leansForward;
       this.offset = offset;
       this.visualLine = visualLine;
-      this.endLogicalLine = pos.line;
+      this.endLogicalLine = line;
     }
 
     /**
