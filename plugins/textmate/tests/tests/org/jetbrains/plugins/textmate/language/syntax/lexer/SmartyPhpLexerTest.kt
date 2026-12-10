@@ -1,14 +1,12 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class SmartyPhpLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun injection() = doTest("injection.tpl_hack", "injection_after.tpl_hack")
+class SmartyPhpLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "smarty", bundleName = TestUtil.SMARTY, extraBundleNames = listOf(TestUtil.PHP))
 
-  override val testDirRelativePath = "smarty"
-  override val bundleName = TestUtil.SMARTY
-  override val extraBundleNames = listOf(TestUtil.PHP)
+  @Test
+  fun injection() = lexer.doTest("injection.tpl_hack", "injection_after.tpl_hack")
 }

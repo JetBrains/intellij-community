@@ -1,15 +1,12 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class AstroLexerTest : TextMateLexerTestCase() {
+class AstroLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "astro", bundleName = "astro", extraBundleNames = listOf(TestUtil.JAVASCRIPT, TestUtil.CSS))
+
   @Test
-  fun text() = doTest("text.astro", "text_after.astro")
-
-  override val testDirRelativePath = "astro"
-  override val bundleName = "astro"
-
-  override val extraBundleNames = listOf(TestUtil.JAVASCRIPT, TestUtil.CSS)
+  fun text() = lexer.doTest("text.astro", "text_after.astro")
 }

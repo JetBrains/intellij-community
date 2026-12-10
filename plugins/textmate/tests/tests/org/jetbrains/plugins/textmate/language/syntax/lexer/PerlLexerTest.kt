@@ -1,16 +1,15 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class PerlLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun perl() = doTest("perl.pl", "perl_after.pl")
+class PerlLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "perl", bundleName = TestUtil.PERL)
 
   @Test
-  fun regex() = doTest("regex.pl", "regex_after.pl")
+  fun perl() = lexer.doTest("perl.pl", "perl_after.pl")
 
-  override val testDirRelativePath = "perl"
-  override val bundleName = TestUtil.PERL
+  @Test
+  fun regex() = lexer.doTest("regex.pl", "regex_after.pl")
 }

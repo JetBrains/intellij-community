@@ -1,13 +1,12 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class BatLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun bat() = doTest("bat.bat_hack", "bat_after.bat_hack")
+class BatLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "bat", bundleName = TestUtil.BAT)
 
-  override val testDirRelativePath = "bat"
-  override val bundleName = TestUtil.BAT
+  @Test
+  fun bat() = lexer.doTest("bat.bat_hack", "bat_after.bat_hack")
 }

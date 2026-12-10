@@ -1,17 +1,15 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class HtmlVscLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun doctype() = doTest("doctype.html", "doctype_after.html")
+class HtmlVscLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "html_vsc", bundleName = TestUtil.HTML_VSC, extraBundleNames = listOf(TestUtil.CSS_VSC))
 
   @Test
-  fun htmlCss() = doTest("html_css.html", "html_css_after.html")
+  fun doctype() = lexer.doTest("doctype.html", "doctype_after.html")
 
-  override val testDirRelativePath = "html_vsc"
-  override val bundleName = TestUtil.HTML_VSC
-  override val extraBundleNames = listOf(TestUtil.CSS_VSC)
+  @Test
+  fun htmlCss() = lexer.doTest("html_css.html", "html_css_after.html")
 }

@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
  * so that `LexerEditorHighlighter` re-lexes only the edited line.
  *
  * The token sequence after a restart is checked separately, by every golden test through
- * `TextMateLexerTestCase`.
+ * `TextMateLexerTester`.
  */
 class TextMateRestartableLexerTest {
   @Test

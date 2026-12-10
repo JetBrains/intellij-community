@@ -1,12 +1,11 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class YamlLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun test() = doTest("pnpm-lock.yaml", "pnpm-lock.txt")
+class YamlLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "yaml", bundleName = "yaml")
 
-  override val testDirRelativePath = "yaml"
-  override val bundleName = "yaml"
+  @Test
+  fun test() = lexer.doTest("pnpm-lock.yaml", "pnpm-lock.txt")
 }

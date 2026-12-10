@@ -1,13 +1,12 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class RubyLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun commentAtLineStart() = doTest("comment_at_line_start.rb", "comment_at_line_start_after.rb")
+class RubyLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "ruby", bundleName = TestUtil.RUBY)
 
-  override val testDirRelativePath = "ruby"
-  override val bundleName = TestUtil.RUBY
+  @Test
+  fun commentAtLineStart() = lexer.doTest("comment_at_line_start.rb", "comment_at_line_start_after.rb")
 }

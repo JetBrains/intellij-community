@@ -1,16 +1,15 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class JavaLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun javaUnicodeLiteral() = doTest("java_unicode_literal.java", "java_unicode_literal_after.java")
+class JavaLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "java", bundleName = TestUtil.JAVA)
 
   @Test
-  fun java() = doTest("java.java", "java_after.java")
+  fun javaUnicodeLiteral() = lexer.doTest("java_unicode_literal.java", "java_unicode_literal_after.java")
 
-  override val testDirRelativePath = "java"
-  override val bundleName = TestUtil.JAVA
+  @Test
+  fun java() = lexer.doTest("java.java", "java_after.java")
 }

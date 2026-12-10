@@ -1,35 +1,54 @@
 package org.jetbrains.plugins.textmate
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.textmate.api.TextMateBundleProvider
 import org.jetbrains.plugins.textmate.bundles.TextMateFileNameMatcher
 import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateScope
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The built-in bundles register from `lib/bundles/index.txt`. A bundle loads on the first request of one of its grammars.
  */
-class TextMateLazyBundleLoadingTest : BasePlatformTestCase() {
+@TestApplication
+class TextMateLazyBundleLoadingTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   private val service: TextMateServiceImpl
     get() = TextMateService.getInstance() as TextMateServiceImpl
 
-  override fun setUp() {
-    super.setUp()
-    service.reloadEnabledBundles()
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+  @BeforeEach
+  fun setUp() {
+    reloadEnabledBundles()
   }
 
+  @Test
   fun testMappingComesFromTheIndexWithoutALoad() {
     assertEquals("source.kotlin", service.fileNameMatcherToScopeNameMapping[TextMateFileNameMatcher.Extension("kt")].toString())
     assertTrue(service.hasLanguageForFileName("Main.kt"))
     assertTrue(service.hasLanguageForFileName("Dockerfile"))
     assertFalse(service.hasLanguageForFileName("Main.unknown-extension"))
-    assertEmpty(service.loadedBundleNames())
+    assertThat(service.loadedBundleNames()).isEmpty()
   }
 
+  @Test
   fun testBundleLoadsOnTheFirstDescriptorRequest() {
     val descriptor = service.getLanguageDescriptorByFileName("Main.kt")
     assertNotNull(descriptor)
@@ -40,6 +59,7 @@ class TextMateLazyBundleLoadingTest : BasePlatformTestCase() {
     assertEquals(setOf("kotlin", "bat"), service.loadedBundleNames())
   }
 
+  @Test
   fun testIncludedBundlesLoadWithTheRequestedOne() {
     val descriptor = service.getLanguageDescriptorByFileName("page.html")
     assertNotNull(descriptor)
@@ -48,11 +68,13 @@ class TextMateLazyBundleLoadingTest : BasePlatformTestCase() {
     assertEquals(setOf("html", "css", "javascript"), service.loadedBundleNames())
   }
 
+  @Test
   fun testPreferencesOfALoadedBundleAreAvailable() {
     assertNotNull(service.getLanguageDescriptorByFileName("Main.kt"))
-    assertNotEmpty(service.preferenceRegistry.getPreferences(TextMateScope("source.kotlin", null)))
+    assertThat(service.preferenceRegistry.getPreferences(TextMateScope("source.kotlin", null))).isNotEmpty()
   }
 
+  @Test
   fun testProviderWithDeclaredExtensionsLoadsOnTheFirstRequest() {
     val provider = object : TextMateBundleProvider {
       override fun getBundles(): List<TextMateBundleProvider.PluginBundle> {
@@ -62,17 +84,15 @@ class TextMateLazyBundleLoadingTest : BasePlatformTestCase() {
       override fun getExtensions(): Set<String> = setOf("TTL")
     }
     Disposer.register(testRootDisposable) {
-      service.reloadEnabledBundles()
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      reloadEnabledBundles()
     }
     ExtensionTestUtil.maskExtensions(TextMateBundleProvider.EP_NAME, listOf(provider), testRootDisposable)
-    service.reloadEnabledBundles()
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    reloadEnabledBundles()
 
     assertTrue(service.hasLanguageForFileName("graph.ttl"))
     assertTrue(service.hasLanguageForFileName("GRAPH.TTL"))
     assertNull(service.fileNameMatcherToScopeNameMapping[TextMateFileNameMatcher.Extension("ttl")])
-    assertEmpty(service.loadedBundleNames())
+    assertThat(service.loadedBundleNames()).isEmpty()
 
     val descriptor = service.getLanguageDescriptorByFileName("graph.ttl")
     assertNotNull(descriptor)
@@ -80,5 +100,14 @@ class TextMateLazyBundleLoadingTest : BasePlatformTestCase() {
     assertEquals(setOf("turtle"), service.loadedBundleNames())
     assertEquals("source.turtle", service.fileNameMatcherToScopeNameMapping[TextMateFileNameMatcher.Extension("ttl")].toString())
     assertNotNull(service.getLanguageDescriptorByExtension("TTL"))
+  }
+
+  private fun reloadEnabledBundles() {
+    service.reloadEnabledBundles()
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      }
+    }
   }
 }

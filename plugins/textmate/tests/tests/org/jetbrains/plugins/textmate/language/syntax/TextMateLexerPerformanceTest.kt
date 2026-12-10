@@ -4,7 +4,7 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.textmate.joni.JoniRegexFactory
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import org.jetbrains.plugins.textmate.TestUtil
@@ -23,23 +23,37 @@ import org.jetbrains.plugins.textmate.regex.CaffeineCachingRegexProvider
 import org.jetbrains.plugins.textmate.regex.DefaultRegexProvider
 import org.jetbrains.plugins.textmate.regex.RememberingLastMatchRegexFactory
 import org.jetbrains.plugins.textmate.regex.cachingRegexProvider
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.io.File
 import java.nio.charset.StandardCharsets
 
 @PerformanceUnitTest
-class TextMateLexerPerformanceTest : UsefulTestCase() {
+@StressTestApplication
+class TextMateLexerPerformanceTest {
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+  }
+
+  @Test
   fun testPerformance() {
     val regexProvider = CaffeineCachingRegexProvider(RememberingLastMatchRegexFactory(JoniRegexFactory()))
     val weigher = TextMateSelectorCachingWeigher(TextMateSelectorWeigherImpl())
     doPerformanceTest(TextMateCachingSyntaxMatcher(TextMateSyntaxMatcherImpl(regexProvider, weigher)))
   }
 
+  @Test
   fun testPerformanceCaffeineRegexFactoryCache() {
     val regexProvider = CaffeineCachingRegexProvider(RememberingLastMatchRegexFactory(JoniRegexFactory()))
     val weigher = TextMateSelectorCachingWeigher(TextMateSelectorWeigherImpl())
     doPerformanceTest(TextMateSyntaxMatcherImpl(regexProvider, weigher))
   }
 
+  @Test
   fun testPerformanceSlruCache() {
     RememberingLastMatchRegexFactory(JoniRegexFactory()).cachingRegexProvider().use { regexProvider ->
       TextMateSelectorWeigherImpl().caching().use { weigher ->
@@ -50,6 +64,7 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testPerformanceRegexFactorySlruCache() {
     RememberingLastMatchRegexFactory(JoniRegexFactory()).cachingRegexProvider().use { regexProvider ->
       TextMateSelectorWeigherImpl().caching().use { weigher ->
@@ -58,6 +73,7 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testPerformanceNoCache() {
     val regexProvider = DefaultRegexProvider(RememberingLastMatchRegexFactory(JoniRegexFactory()))
     TextMateSelectorWeigherImpl().caching().use { weigher ->
@@ -73,6 +89,7 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
    * tracks what the editor does. The other cases here compare the caches against each other and
    * use other combinations on purpose.
    */
+  @Test
   fun testPerformancePowerShell() {
     val regexProvider = CaffeineCachingRegexProvider(RememberingLastMatchRegexFactory(JoniRegexFactory()))
     TextMateSelectorWeigherImpl().caching().use { weigher ->
@@ -91,6 +108,7 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
    *
    * The matcher is wired as `TextMateSyntaxHighlighterFactory` wires it, like [testPerformancePowerShell].
    */
+  @Test
   fun testPerformanceLongLines() {
     val regexProvider = CaffeineCachingRegexProvider(RememberingLastMatchRegexFactory(JoniRegexFactory()))
     TextMateSelectorWeigherImpl().caching().use { weigher ->
@@ -108,6 +126,7 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
    * Each attempt wires a new matcher as `TextMateSyntaxHighlighterFactory` wires it, so the regex cache starts empty.
    * The editor shares one matcher across all files, so the cache is empty only at the first TextMate lex after the start.
    */
+  @Test
   fun testPerformanceKotlinFirstLex() {
     val file = File(PlatformTestUtil.getCommunityPath() + "/platform/platform-impl/src/com/intellij/openapi/fileEditor/impl/FileEditorManagerImpl.kt")
     val text = StringUtil.convertLineSeparators(FileUtil.loadFile(file, StandardCharsets.UTF_8))
@@ -116,7 +135,7 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
     val syntaxTable = builder.build()
     val languageDescriptor = syntaxTable.getLanguageDescriptor(findScopeByFileName(matchers, file.name))
 
-    Benchmark.newBenchmark(getTestName(true)) {
+    Benchmark.newBenchmark(testName) {
       val regexProvider = CaffeineCachingRegexProvider(RememberingLastMatchRegexFactory(JoniRegexFactory()))
       TextMateSelectorWeigherImpl().caching().use { weigher ->
         val lexer = TextMateHighlightingLexer(languageDescriptor, TextMateSyntaxMatcherImpl(regexProvider, weigher), -1)
@@ -147,7 +166,7 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
     val syntaxTable = builder.build()
     val scopeName = findScopeByFileName(matchers, fileName)
 
-    Benchmark.newBenchmark(getTestName(true)) {
+    Benchmark.newBenchmark(testName) {
       val lexer = TextMateHighlightingLexer(syntaxTable.getLanguageDescriptor(scopeName), syntaxMatcher, -1)
       lexer.start(text)
       while (lexer.tokenType != null) {

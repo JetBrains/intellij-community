@@ -1,13 +1,12 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class LatexLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun text() = doTest("text.tex", "text_after.tex")
+class LatexLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "latex", bundleName = TestUtil.LATEX)
 
-  override val testDirRelativePath = "latex"
-  override val bundleName = TestUtil.LATEX
+  @Test
+  fun text() = lexer.doTest("text.tex", "text_after.tex")
 }

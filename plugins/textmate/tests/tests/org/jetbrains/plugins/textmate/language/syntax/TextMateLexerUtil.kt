@@ -41,7 +41,7 @@ internal fun textmateTokenize(text: String, grammar: String): Sequence<Pair<Stri
 
 /**
  * Tokenizes [text] with [grammar] and asserts that the tokens rendered in the same textual form as
- * [org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase.doTest]
+ * [TextMateLexerTester.doTest]
  * (one line per token as `scope: [start, end], {tokenText}`) equal [expectedResult].
  */
 internal fun assertTokenize(grammar: String, text: String, expectedResult: String) {

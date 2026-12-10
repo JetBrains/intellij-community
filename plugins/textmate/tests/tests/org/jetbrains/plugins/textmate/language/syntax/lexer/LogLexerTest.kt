@@ -1,13 +1,12 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class LogLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun log() = doTest("log.log", "log_after.log")
+class LogLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "log", bundleName = TestUtil.LOG)
 
-  override val testDirRelativePath = "log"
-  override val bundleName = TestUtil.LOG
+  @Test
+  fun log() = lexer.doTest("log.log", "log_after.log")
 }

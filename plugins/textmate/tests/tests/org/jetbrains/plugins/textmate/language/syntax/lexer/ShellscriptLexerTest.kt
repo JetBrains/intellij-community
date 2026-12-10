@@ -1,22 +1,21 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class ShellscriptLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun case() = doTest("case.sh", "case_after.sh")
+class ShellscriptLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "shellscript", bundleName = TestUtil.SHELLSCRIPT)
 
   @Test
-  fun comment() = doTest("comment.sh", "comment_after.sh")
+  fun case() = lexer.doTest("case.sh", "case_after.sh")
 
   @Test
-  fun heredoc() = doTest("heredoc.sh", "heredoc_after.sh")
+  fun comment() = lexer.doTest("comment.sh", "comment_after.sh")
 
   @Test
-  fun functionDefinition() = doTest("function_definition.sh", "function_definition_after.sh")
+  fun heredoc() = lexer.doTest("heredoc.sh", "heredoc_after.sh")
 
-  override val testDirRelativePath = "shellscript"
-  override val bundleName = TestUtil.SHELLSCRIPT
+  @Test
+  fun functionDefinition() = lexer.doTest("function_definition.sh", "function_definition_after.sh")
 }

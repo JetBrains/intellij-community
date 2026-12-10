@@ -1,13 +1,12 @@
 package org.jetbrains.plugins.textmate.language.syntax.lexer
 
 import org.jetbrains.plugins.textmate.TestUtil
-import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTestCase
+import org.jetbrains.plugins.textmate.language.syntax.TextMateLexerTester
 import kotlin.test.Test
 
-class GitLexerTest : TextMateLexerTestCase() {
-  @Test
-  fun commitEDITMSG() = doTest("COMMIT_EDITMSG", "COMMIT_EDITMSG_after")
+class GitLexerTest {
+  private val lexer = TextMateLexerTester(testDirRelativePath = "git", bundleName = TestUtil.GIT)
 
-  override val testDirRelativePath = "git"
-  override val bundleName = TestUtil.GIT
+  @Test
+  fun commitEDITMSG() = lexer.doTest("COMMIT_EDITMSG", "COMMIT_EDITMSG_after")
 }
