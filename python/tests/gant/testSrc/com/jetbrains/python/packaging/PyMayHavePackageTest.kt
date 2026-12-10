@@ -78,7 +78,7 @@ class PyMayHavePackageTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `a package that the package manager lists is not missing`() {
+  fun `a package that the package manager adds after the first answer changes the answer`() {
     val file = myFixture.configureByText("models.py", "import sqlalchemy")
     assertFalse(mayHave(file, sqlAlchemy))
     val manager = packageManagerOf(file)
