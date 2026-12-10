@@ -1,7 +1,6 @@
 package com.intellij.debugger.ui.test.util
 
 import com.intellij.driver.sdk.invokeAction
-import com.intellij.driver.sdk.singleProject
 import com.intellij.driver.sdk.step
 import com.intellij.driver.sdk.tryToKillAllStartedProcesses
 import com.intellij.driver.sdk.ui.UiText.Companion.asString
@@ -14,12 +13,12 @@ import com.intellij.driver.sdk.ui.components.common.codeEditorForFile
 import com.intellij.driver.sdk.ui.components.common.editor
 import com.intellij.driver.sdk.ui.components.common.gutter
 import com.intellij.driver.sdk.ui.components.common.mainToolbar
+import com.intellij.driver.sdk.ui.components.common.ensureIdeFocused
 import com.intellij.driver.sdk.ui.components.common.toolwindows.debugToolWindow
 import com.intellij.driver.sdk.ui.components.elements.JTreeUiComponent
 import com.intellij.driver.sdk.ui.components.elements.accessibleTree
 import com.intellij.driver.sdk.ui.components.elements.list
 import com.intellij.driver.sdk.ui.components.elements.popup
-import com.intellij.driver.sdk.ui.requestFocusFromIde
 import com.intellij.driver.sdk.ui.components.elements.tree
 import com.intellij.driver.sdk.ui.should
 import com.intellij.driver.sdk.ui.shouldBe
@@ -164,7 +163,7 @@ class PlatformDebugSteps(private val ideFrame: IdeaFrameUI) {
   fun setBreakpointAtLineWithRetries(lineNumber: Int, fileName: String, times: Int = 3): PlatformDebugSteps {
     ideFrame.run {
       withRetries(message = "The breakpoint at line $lineNumber of $fileName is set", times = times) {
-        driver.requestFocusFromIde(driver.singleProject())
+        driver.ensureIdeFocused()
         setBreakpointAtLine(lineNumber, codeEditorForFile(fileName))
         // GutterIcon.line is 0-based.
         gutter("//div[@class='EditorTabs']//div[@class='EditorGutterComponentImpl']")

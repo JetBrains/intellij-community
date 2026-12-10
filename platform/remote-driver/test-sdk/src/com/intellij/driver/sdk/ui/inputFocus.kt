@@ -33,7 +33,7 @@ internal fun Driver.isFocusOwnerIn(window: Component): Boolean {
  * `InputEventsRobot`, as on Wayland, does not click: a posted click cannot give the focus to a window (AT-4884).
  * The call does not wait for the focus.
  */
-fun Driver.clickForFocus(component: Component, point: Point, robot: Robot = ui.robot) {
+internal fun Driver.clickForFocus(component: Component, point: Point, robot: Robot = ui.robot) {
   val window = utility(SwingUtilities::class).getRoot(component)?.let { cast(it, Window::class) }
   if (window != null) withContext(OnDispatcher.EDT) {
     window.toFront()

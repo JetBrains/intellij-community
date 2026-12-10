@@ -289,9 +289,6 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     }
   }
 
-  /** Gives the focus to the frame, as [ensureFocused] does. */
-  override fun toFront() = ensureFocused()
-
   /** Clicks the frame for the focus at an empty place of the main toolbar, else at the middle of the top edge. */
   override fun clickForFocus() {
     val toolbar = mainToolbar
@@ -306,17 +303,6 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     ideaFrameComponent.setState(Frame.NORMAL)
   }
 }
-
-@RequiresOptIn(
-  level = RequiresOptIn.Level.WARNING,
-  message = "The Driver brings the IDE frame to the front once after the IDE start. " +
-            "Call ensureFocused only when the test switches between windows of the IDE, " +
-            "or when an action opened a dialog that did not take the focus. " +
-            "Add @OptIn(ManualEnsureFocused::class) after you check this requirement."
-)
-@Retention(AnnotationRetention.BINARY)
-@Target(AnnotationTarget.FUNCTION)
-annotation class ManualEnsureFocused
 
 @Remote("com.intellij.ide.welcomeScreen.WelcomeUtils")
 interface WelcomeUtils {

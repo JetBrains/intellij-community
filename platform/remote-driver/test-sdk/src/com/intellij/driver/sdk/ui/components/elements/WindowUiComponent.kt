@@ -11,6 +11,10 @@ import java.awt.Rectangle
 open class WindowUiComponent(data: ComponentData) : UiComponent(data) {
   private val windowComponent get() = driver.cast(component, Window::class)
 
+  /**
+   * Reports whether AWT gives the focus to this window itself. A focused dialog or popup of the window gives false,
+   * and a true result does not prove that the IDE has the input focus. To give the focus, call [ensureFocused].
+   */
   fun isFocused(): Boolean = callOnEdt { windowComponent.isFocused() }
 
   fun dispose() = callOnEdt { windowComponent.dispose() }
