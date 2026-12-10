@@ -1,4 +1,5 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:Suppress("UseOptimizedEelFunctions")
 package com.intellij.configurationStore
 
 import com.intellij.AbstractBundle
@@ -40,9 +41,8 @@ import com.intellij.util.ReflectionUtil
 import com.intellij.util.containers.putValue
 import com.intellij.util.io.Compressor
 import com.intellij.util.io.outputStream
-import org.jetbrains.annotations.ApiStatus.Internal
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
-import org.jetbrains.annotations.NonNls
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.file.Files
@@ -52,7 +52,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 
-@Internal
+@ApiStatus.Internal
 open class ExportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.Frontend, DumbAware {
   protected open fun getExportableComponents(): Map<FileSpec, List<ExportableItem>> = filterExisting(getExportableComponentsMap(true))
 
@@ -75,9 +75,12 @@ open class ExportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
   override fun actionPerformed(e: AnActionEvent) {
     ApplicationManager.getApplication().saveSettings()
 
-    val dialog = ChooseComponentsToExportDialog(getExportableComponents(), true,
-                                                ConfigurationStoreBundle.message("title.select.components.to.export"),
-                                                ConfigurationStoreBundle.message("prompt.please.check.all.components.to.export"))
+    val dialog = ChooseComponentsToExportDialog(
+      getExportableComponents(),
+      isShowFilePath = true,
+      ConfigurationStoreBundle.message("title.select.components.to.export"),
+      ConfigurationStoreBundle.message("prompt.please.check.all.components.to.export")
+    )
     if (!dialog.showAndGet()) {
       return
     }
@@ -89,33 +92,41 @@ open class ExportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
 
     val saveFile = dialog.exportFile
     try {
-      if (saveFile.exists() && showOkCancelDialog(
+      if (
+        saveFile.exists() && showOkCancelDialog(
           title = IdeBundle.message("title.file.already.exists"),
           message = ConfigurationStoreBundle.message("prompt.overwrite.settings.file", saveFile.toString()),
           okText = IdeBundle.message("action.overwrite"),
-          icon = Messages.getWarningIcon()) != Messages.OK) {
+          icon = Messages.getWarningIcon()
+        ) != Messages.OK
+      ) {
         return
       }
 
       exportSettings(saveFile, markedComponents)
-      if (showOkCancelDialog(
+      if (
+        showOkCancelDialog(
           title = ConfigurationStoreBundle.message("title.export.successful"),
           message = ConfigurationStoreBundle.message("message.settings.exported.successfully"),
           okText = RevealFileAction.getActionName(null),
           cancelText = IdeBundle.message("action.close"),
           icon = Messages.getInformationIcon(),
-          project = getEventProject(e)) == Messages.OK) {
-        RevealFileAction.openFile(saveFile.toFile())
+          project = getEventProject(e)
+        ) == Messages.OK
+      ) {
+        RevealFileAction.openFile(saveFile)
       }
     }
     catch (e: IOException) {
-      Messages.showErrorDialog(ConfigurationStoreBundle.message("error.writing.settings", e.toString()),
-                               IdeBundle.message("title.error.writing.file"))
+      Messages.showErrorDialog(
+        ConfigurationStoreBundle.message("error.writing.settings", e.toString()),
+        IdeBundle.message("title.error.writing.file")
+      )
     }
   }
 
   private fun filterExisting(exportableComponents: Map<FileSpec, List<ExportableItem>>): Map<FileSpec, List<ExportableItem>> {
-    return exportableComponents.mapNotNull { (fileSpec, items) ->
+    return exportableComponents.mapNotNull { [fileSpec, items] ->
       val existingItems = items.filter { exists(it) }
       if (existingItems.isEmpty()) null
       else fileSpec to existingItems
@@ -131,10 +142,9 @@ open class ExportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
       return content != null && isComponentDefined(item.componentName, content)
     }
   }
-
 }
 
-@Internal
+@ApiStatus.Internal
 fun exportSettings(
   exportableItems: Set<ExportableItem>,
   out: OutputStream,
@@ -158,10 +168,9 @@ fun exportSettings(
       }
 
       // dotSettings file for Rider backend
-      for ((fileSpec, path) in exportableThirdPartyFiles) {
+      for ([fileSpec, path] in exportableThirdPartyFiles) {
         LOG.assertTrue(!fileSpec.isDirectory, "fileSpec should not be directory")
-        LOG.assertTrue(path.isRegularFile(), "path should be file")
-
+        LOG.assertTrue(path.isRegularFile(), "path should be a file")
         zip.addFile(fileSpec.relativePath, Files.readAllBytes(path))
       }
 
@@ -171,26 +180,25 @@ fun exportSettings(
     }
 }
 
-@Internal
+@ApiStatus.Internal
 data class FileSpec(
   @JvmField @NlsSafe val relativePath: String,
   /* File spec as written in the class annotation */ @JvmField val rawFileSpec: String,
   @JvmField val isDirectory: Boolean = false,
 )
 
-@Internal
+@ApiStatus.Internal
 data class ExportableItem(
   @JvmField val fileSpec: FileSpec,
   @JvmField val presentableName: String,
-  @JvmField @NonNls val componentName: String? = null,
+  @JvmField val componentName: String? = null,
   @JvmField val roamingType: RoamingType = RoamingType.DEFAULT,
 )
 
-@Internal
+@ApiStatus.Internal
 data class LocalExportableItem(@JvmField val file: Path, @JvmField val presentableName: String, @JvmField val roamingType: RoamingType = RoamingType.DEFAULT)
 
-@Internal
-fun exportInstalledPlugins(zip: Compressor) {
+private fun exportInstalledPlugins(zip: Compressor) {
   val pluginIds = PluginManagerCore.loadedPlugins
     .asSequence()
     .filterNot { it.isBundled }
@@ -200,11 +208,13 @@ fun exportInstalledPlugins(zip: Compressor) {
   }
 }
 
-@Internal
-fun getExportableComponentsMap(isComputePresentableNames: Boolean,
-                               storageManager: StateStorageManager = getAppStorageManager(),
-                               withDeprecated: Boolean = false,
-                               withExportable: Boolean = true): Map<FileSpec, List<ExportableItem>> {
+@ApiStatus.Internal
+fun getExportableComponentsMap(
+  isComputePresentableNames: Boolean,
+  storageManager: StateStorageManager = getAppStorageManager(),
+  withDeprecated: Boolean = false,
+  withExportable: Boolean = true
+): Map<FileSpec, List<ExportableItem>> {
   val result = LinkedHashMap<FileSpec, MutableList<ExportableItem>>()
 
   @Suppress("DEPRECATION")
@@ -345,6 +355,7 @@ private fun getComponentPresentableName(state: State, aClass: Class<*>, pluginDe
     }
   }
 
+  @Suppress("HardCodedStringLiteral")
   val defaultName = state.name
 
   fun trimDefaultName(): String {
@@ -373,6 +384,7 @@ private fun getComponentPresentableName(state: State, aClass: Class<*>, pluginDe
   val classLoader = pluginDescriptor?.pluginClassLoader ?: aClass.classLoader
   if (classLoader != null) {
     val message = messageOrDefault(classLoader, resourceBundleName, defaultName)
+    @Suppress("StringReferentialEquality")
     if (message !== defaultName) {
       return message
     }
@@ -394,13 +406,14 @@ private fun messageOrDefault(classLoader: ClassLoader, bundleName: String, @Nls 
   }
 }
 
-@Internal
-fun getExportableItemsFromLocalStorage(exportableItems: Map<FileSpec, List<ExportableItem>>, storageManager: StateStorageManager):
-  Map<Path, List<LocalExportableItem>> {
-
-  return exportableItems.entries.mapNotNull { (fileSpec, items) ->
+@ApiStatus.Internal
+fun getExportableItemsFromLocalStorage(
+  exportableItems: Map<FileSpec, List<ExportableItem>>,
+  storageManager: StateStorageManager
+): Map<Path, List<LocalExportableItem>> {
+  return exportableItems.entries.mapNotNull { [fileSpec, items] ->
     getLocalPath(fileSpec, storageManager)?.let { path ->
-      val localItems = items.map { LocalExportableItem(path, it.presentableName, it.roamingType) }
+      val localItems = items.map { (val presentableName, val roamingType) -> LocalExportableItem(path, presentableName, roamingType) }
       path to localItems
     }
   }.toMap()
