@@ -125,6 +125,21 @@ internal class ActionManagerState {
     }
   }
 
+  /**
+   * Replaces the base action [stub] of [actionId] with [action], its converted form, and returns the current base action.
+   * Another thread can convert the same stub in parallel, so the first conversion wins.
+   */
+  fun replaceBaseActionStub(actionId: String, stub: AnAction, action: AnAction): AnAction? {
+    synchronized(lock) {
+      val current = baseActions.get(actionId)
+      if (current !== stub) {
+        return current
+      }
+      baseActions.put(actionId, action)
+      return action
+    }
+  }
+
   fun removeBaseAction(actionId: String): AnAction? {
     synchronized(lock) {
       return baseActions.remove(actionId)

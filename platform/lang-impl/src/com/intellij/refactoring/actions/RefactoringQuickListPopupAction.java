@@ -52,7 +52,7 @@ public final class RefactoringQuickListPopupAction extends QuickSwitchSchemeActi
   }
 
   private static boolean isRefactoringAction(@NotNull AnAction child, @NotNull ActionManagerImpl actionManager) {
-    AnAction action = child instanceof OverridingAction ? actionManager.getBaseAction((OverridingAction)child) : child;
+    AnAction action = child instanceof OverridingAction overridingAction ? actionManager.getBaseAction(overridingAction) : child;
     return action instanceof BaseRefactoringAction ||
            action instanceof RenameElementAction ||
            action instanceof CopyElementAction;
@@ -75,8 +75,8 @@ public final class RefactoringQuickListPopupAction extends QuickSwitchSchemeActi
     super.update(e);
     String place = e.getPlace();
     e.getPresentation().setVisible(
-      ActionPlaces.MAIN_MENU.equals(place) || 
-      ActionPlaces.ACTION_SEARCH.equals(place) || 
+      ActionPlaces.MAIN_MENU.equals(place) ||
+      ActionPlaces.ACTION_SEARCH.equals(place) ||
       ActionPlaces.isShortcutPlace(place) ||
       ActionPlaces.ACTION_PLACE_QUICK_LIST_POPUP_ACTION.equals(place) ||
       ActionPlaces.TOUCHBAR_GENERAL.equals(place)
@@ -88,6 +88,9 @@ public final class RefactoringQuickListPopupAction extends QuickSwitchSchemeActi
     return RefactoringBundle.message("refactor.this.title");
   }
 
+  /**
+   * Wraps a group of the Refactor menu. It is dumb-aware when that group is, because a Light product hides each action that is not.
+   */
   private static class MyGroup extends ActionGroup {
     final ActionGroup delegate;
     final ActionManager actionManager;
@@ -100,6 +103,11 @@ public final class RefactoringQuickListPopupAction extends QuickSwitchSchemeActi
     }
 
     @Override
+    public boolean isDumbAware() {
+      return delegate.isDumbAware();
+    }
+
+    @Override
     public @NotNull ActionUpdateThread getActionUpdateThread() {
       return delegate.getActionUpdateThread();
     }
@@ -109,7 +117,7 @@ public final class RefactoringQuickListPopupAction extends QuickSwitchSchemeActi
       AnAction[] children = delegate.getChildren(e);
       Condition<AnAction> popupCondition = o ->
         o instanceof PopupInMainMenuActionGroup ||
-        o instanceof ActionGroup && ((ActionGroup)o).isPopup();
+        o instanceof ActionGroup group && group.isPopup();
       if (ContainerUtil.find(children, popupCondition) == null) {
         return children;
       }
@@ -138,7 +146,7 @@ public final class RefactoringQuickListPopupAction extends QuickSwitchSchemeActi
                                                                                      @NotNull List<? extends @NotNull AnAction> visibleChildren) {
       boolean isRootGroup = getClass() == MyGroup.class;
       return ContainerUtil.filter(visibleChildren, o ->
-        o instanceof Separator && (isRootGroup || ((Separator)o).getText() != null) ||
+        o instanceof Separator separator && (isRootGroup || separator.getText() != null) ||
         isRefactoringAction(o, (ActionManagerImpl)actionManager) &&
         e.getUpdateSession().presentation(o).isEnabledAndVisible());
     }

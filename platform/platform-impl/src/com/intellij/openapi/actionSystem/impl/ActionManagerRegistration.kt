@@ -90,7 +90,7 @@ internal class PostInitActionRegistrar(
 
   fun getBaseAction(overridingAction: OverridingAction): AnAction? {
     val id = getId(overridingAction as AnAction) ?: return null
-    return state.getBaseAction(id)
+    return getBaseAction(actionId = id, actionRegistrar = this)
   }
 
   fun getId(action: AnAction): String? {
@@ -184,7 +184,7 @@ internal class PreInitActionRuntimeRegistrar(
 
   override fun getBaseAction(overridingAction: OverridingAction): AnAction? {
     val id = getId(overridingAction as AnAction) ?: return null
-    return actionRegistrar.state.getBaseAction(id)
+    return getBaseAction(actionId = id, actionRegistrar = actionRegistrar)
   }
 
   override fun registerAction(actionId: String, action: AnAction) {
@@ -463,6 +463,24 @@ internal fun registerAction(
  * We want to avoid leaking scope for `actionPerformed`
  * So we await until all children coroutines finish and then terminate the scope
  */
+
+/**
+ * The action that [actionId] had before an override replaced it.
+ * An override from a plugin descriptor replaces a stub, and the stub stays the base action, so no action class loads at the startup.
+ * The first read converts the stub and keeps the result.
+ */
+internal fun getBaseAction(actionId: String, actionRegistrar: ActionRegistrar): AnAction? {
+  val state = actionRegistrar.state
+  val baseAction = state.getBaseAction(actionId)
+  if (baseAction !is ActionStubBase) {
+    return baseAction
+  }
+  val converted = when (baseAction) {
+    is ActionStub -> convertActionStub(stub = baseAction, actionSupplier = { actionRegistrar.getAction(it) })
+    else -> convertGroupStub(stub = baseAction as ActionGroupStub, actionRegistrar = actionRegistrar)
+  } ?: return null
+  return state.replaceBaseActionStub(actionId = actionId, stub = baseAction, action = converted)
+}
 
 internal fun getAction(
   id: String,
