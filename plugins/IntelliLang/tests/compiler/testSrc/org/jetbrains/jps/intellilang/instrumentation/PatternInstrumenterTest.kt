@@ -8,26 +8,34 @@ import com.intellij.openapi.application.PluginPathManager
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.rules.TempDirectory
 import com.intellij.util.ExceptionUtil
 import com.intellij.util.PathUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Pattern
-import org.junit.Assert.assertEquals
-import org.junit.Assert.fail
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestName
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.lang.reflect.Constructor
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Member
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
 
 class PatternInstrumenterTest {
-  @Rule @JvmField val tempDir = TempDirectory()
-  @Rule @JvmField val testName = TestName()
+  @TempDir
+  lateinit var tempDir: Path
+  private lateinit var testMethodName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testMethodName = testInfo.testMethod.get().name
+  }
 
   @Test
   fun simpleReturn() {
@@ -107,12 +115,12 @@ class PatternInstrumenterTest {
     val testClass = loadClass()
     try {
       testClass.getMethod("bridgeMethod").invoke(null)
-      fail("Method invocation should have failed")
+      fail<Unit>("Method invocation should have failed")
     }
     catch (e: InvocationTargetException) {
       val trace = ExceptionUtil.getThrowableText(e.cause!!)
-      assertEquals("Exception should happen in real, non-bridge method: $trace",
-                   2, StringUtil.getOccurrenceCount(trace, "at SkipBridgeMethod\$B.get("))
+      assertEquals(2, StringUtil.getOccurrenceCount(trace, "at SkipBridgeMethod\$B.get("),
+                   "Exception should happen in real, non-bridge method: $trace")
     }
   }
 
@@ -145,9 +153,9 @@ class PatternInstrumenterTest {
 
   private fun loadClass(type: InstrumentationType = InstrumentationType.EXCEPTION): Class<*> {
     val testDir = PluginPathManager.getPluginHomePath("IntelliLang") + "/tests/testData/patternInstrumenter/"
-    val testName = testName.methodName.capitalize()
+    val testName = testMethodName.capitalize()
     val testFile = IdeaTestUtil.findSourceFile(testDir + testName)
-    val classesDir = tempDir.newDirectory("out")
+    val classesDir = tempDir.resolve("out").createDirectories().toFile()
     val rootPaths = listOf(PathUtil.getJarPathForClass(Pattern::class.java))
     IdeaTestUtil.compileFile(testFile, classesDir, "-cp", rootPaths.joinToString(File.pathSeparator))
 
@@ -178,7 +186,7 @@ class PatternInstrumenterTest {
           (member as Method).invoke(instance, *args)
         }
       }
-      fail("Method invocation should have failed")
+      fail<Unit>("Method invocation should have failed")
     }
     catch (e: InvocationTargetException) {
       assertThat(e.cause?.message).endsWith(" does not match pattern \\d+")

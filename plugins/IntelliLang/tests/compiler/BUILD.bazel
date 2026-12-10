@@ -68,7 +68,6 @@ jvm_library(
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//uast/uast-common-ide:ide",
         "//platform/ide-core",
-        "//libraries/junit4",
         "//platform/testFramework/junit5/codeInsight",
         "//platform/structure-view-impl/plugin",
         "//platform/todo/plugin",
