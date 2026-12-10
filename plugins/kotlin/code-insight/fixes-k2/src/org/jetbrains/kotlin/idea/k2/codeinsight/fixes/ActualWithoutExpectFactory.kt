@@ -40,6 +40,7 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
 import org.jetbrains.kotlin.idea.codeinsight.api.classic.quickfixes.KotlinQuickFixAction
+import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUtils.isFullValueClass
 import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
 import org.jetbrains.kotlin.idea.codeinsight.utils.getExpressionShortText
 import org.jetbrains.kotlin.idea.core.createFileForDeclaration
@@ -262,7 +263,7 @@ sealed class CreateExpectedFix<D : KtNamedDeclaration>(
 
                 }
                 is KtClass -> buildList {
-                    if (declaration.isInline()) {
+                    if (declaration.isInline() || declaration.isValue() && !declaration.isFullValueClass()) {
                         declaration.primaryConstructor?.valueParameters?.forEach { addIfNotNull(it.returnType) }
                     }
                     processTypeParametersOwner(declaration)

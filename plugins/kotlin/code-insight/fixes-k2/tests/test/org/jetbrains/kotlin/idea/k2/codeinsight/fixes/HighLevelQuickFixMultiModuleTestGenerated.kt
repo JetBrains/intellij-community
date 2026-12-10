@@ -983,6 +983,12 @@ abstract class HighLevelQuickFixMultiModuleTestGenerated {
         }
 
         @Test
+        @TestMetadata("inlineClassWithJvmOnlyType")
+        fun testInlineClassWithJvmOnlyType() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/createExpect/inlineClassWithJvmOnlyType/")
+        }
+
+        @Test
         @TestMetadata("innerClassWithTypeParam")
         fun testInnerClassWithTypeParam() {
             runTest("../../../idea/tests/testData/multiModuleQuickFix/createExpect/innerClassWithTypeParam/")
@@ -1016,6 +1022,12 @@ abstract class HighLevelQuickFixMultiModuleTestGenerated {
         @TestMetadata("internalFunction")
         fun testInternalFunction() {
             runTest("../../../idea/tests/testData/multiModuleQuickFix/createExpect/internalFunction/")
+        }
+
+        @Test
+        @TestMetadata("jvmInlineValueClassWithJvmOnlyType")
+        fun testJvmInlineValueClassWithJvmOnlyType() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/createExpect/jvmInlineValueClassWithJvmOnlyType/")
         }
 
         @Test
@@ -1130,6 +1142,12 @@ abstract class HighLevelQuickFixMultiModuleTestGenerated {
         @TestMetadata("typeAlias")
         fun testTypeAlias() {
             runTest("../../../idea/tests/testData/multiModuleQuickFix/createExpect/typeAlias/")
+        }
+
+        @Test
+        @TestMetadata("valueClassWithJvmOnlyType")
+        fun testValueClassWithJvmOnlyType() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/createExpect/valueClassWithJvmOnlyType/")
         }
 
         @Test
