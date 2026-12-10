@@ -82,7 +82,13 @@ private fun importAll(file: KtFile, takeBestCandidate: Boolean, foundNames: Muta
         for (missing in missingNames) {
             // An error of an earlier pass can have no candidate yet, because the type of its receiver was not imported.
             foundNames.merge(missing.name, missing) { old, new ->
-                if (old.variants.isEmpty()) MissingName(old.name, old.offset, new.variants) else old
+                if (old.variants.isEmpty()) {
+                    MissingName(old.name, old.offset, new.variants)
+                } else if (old.variants.size > 1 && new.variants.size == 1) {
+                    MissingName(new.name, new.offset, new.variants)
+                } else {
+                    old
+                }
             }
         }
         // A function waits for the classes: an operator imported before the class of another receiver turns the error
@@ -102,7 +108,13 @@ private fun importDecidedNames(file: KtFile, missingNames: List<MissingName>, ta
     val undecidedNames = HashSet<String>()
     var imported = false
     for (missing in missingNames) {
-        if (missing.name in undecidedNames) continue
+        if (missing.name in undecidedNames) {
+            if (missing.variants.size == 1) {
+                undecidedNames.remove(missing.name)
+            } else {
+                continue
+            }
+        }
         if (missing.variants.isEmpty() || missing.variants.size > 1 && !takeBestCandidate) {
             undecidedNames.add(missing.name)
             continue
