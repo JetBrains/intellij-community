@@ -104,6 +104,24 @@ class PyInspectionMessagesTest {
   }
 
   @Test
+  @TestFor(issues = ["PY-84030"])
+  fun `a parameterless template renders code spans as quotes`() {
+    val message = PyInspectionMessages.formatTemplate("`a` and `b` are both False")
+
+    assertEquals("'a' and 'b' are both False", message.description)
+    assertEquals("<html><code>a</code> and <code>b</code> are both False</html>", message.tooltip)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-84030"])
+  fun `apostrophes in a parameterless template survive doubled or not`() {
+    assertEquals("These arguments don't match the signature",
+                 PyInspectionMessages.formatTemplate("These arguments don't match the signature").description)
+    assertEquals("These arguments don't match the signature",
+                 PyInspectionMessages.formatTemplate("These arguments don''t match the signature").description)
+  }
+
+  @Test
   fun `a doubled backtick is an escape for a literal backtick without any code span`() {
     val message = PyInspectionMessages.formatTemplate("literal `` here")
 

@@ -139,12 +139,20 @@ object PyInspectionMessages {
    */
   @VisibleForTesting
   fun formatTemplate(rawTemplate: String, vararg params: Any?): ProblemMessage {
-    val description = MessageFormat.format(rawTemplate.toDescriptionTemplate(), *params.forDescription())
+    // With nothing to substitute, MessageFormat is not run at all (it reads a lone apostrophe as a quote and would
+    // drop it, turning "don't" into "dont"), so its escapes are applied by hand instead: a doubled apostrophe stands
+    // for a literal one, and a code span becomes a single quote rather than the `''` MessageFormat would collapse.
+    val plain = if (params.isEmpty()) rawTemplate.unescapeApostrophes() else null
+    val description = plain?.renderBackticks { append('\'') }?.first
+                      ?: MessageFormat.format(rawTemplate.toDescriptionTemplate(), *params.forDescription())
     if ('`' !in rawTemplate && params.none { it is CodifiedParam }) {
       // No code-rendered spans anywhere: description and tooltip are the same plain text.
       return ProblemMessage(description, description)
     }
-    val tooltip = "<html>" + MessageFormat.format(rawTemplate.toTooltipTemplate(), *params.forTooltip()) + "</html>"
+    val tooltip =
+      "<html>" +
+      (plain?.toTooltipTemplate() ?: MessageFormat.format(rawTemplate.toTooltipTemplate(), *params.forTooltip())) +
+      "</html>"
     return ProblemMessage(description, tooltip)
   }
 
@@ -186,6 +194,13 @@ object PyInspectionMessages {
    * an unbalanced delimiter just yields an unbalanced quote, exactly as MessageFormat would otherwise.
    */
   private fun String.toDescriptionTemplate(): String = renderBackticks { append("''") }.first
+
+  /**
+   * Applies MessageFormat's apostrophe escape by hand: a doubled apostrophe stands for a literal one. Used on the
+   * templates that are never handed to MessageFormat, so that a template renders the same whether its apostrophes
+   * are doubled or not.
+   */
+  private fun String.unescapeApostrophes(): String = replace("''", "'")
 
   /**
    * Renders code-span delimiters as alternating `<code>` / `</code>` and every doubled `` `` `` as a literal
