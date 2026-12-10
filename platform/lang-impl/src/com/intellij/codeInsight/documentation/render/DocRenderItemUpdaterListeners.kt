@@ -201,8 +201,8 @@ object DocRenderItemUpdaterListeners {
             var itemStartY = 0
             var itemEndY = 0
             if (item.foldRegion == null) {
-              itemStartY = editor.visualLineToY(editor.offsetToVisualLine(highlighter.startOffset, false))
-              itemEndY = editor.visualLineToY(editor.offsetToVisualLine(highlighter.endOffset, true)) + editor.lineHeight
+              itemStartY = editor.visualLineToYRange(editor.offsetToVisualLine(highlighter.startOffset, false))[0]
+              itemEndY = editor.visualLineToYRange(editor.offsetToVisualLine(highlighter.endOffset, true))[1]
             }
             else {
               val cfr = item.foldRegion

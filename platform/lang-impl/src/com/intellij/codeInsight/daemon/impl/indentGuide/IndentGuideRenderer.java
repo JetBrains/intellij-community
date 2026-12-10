@@ -99,12 +99,10 @@ public class IndentGuideRenderer implements CustomHighlighterRenderer {
     var vfmtRightShift = VirtualFormattingInlaysInfo
       .measureVirtualFormattingInlineInlays(vfmtInlaysInfo, editor, startOffset, startOffset);
 
-    final int lineHeight = editor.getLineHeight();
-    int minY = editor.visualLineToY(lineStartPosition.line) + lineHeight;
-    int maxY = editor.visualLineToY(lineEndPosition.line);
-    if (lineEndPosition.line == editor.offsetToVisualLine(doc.getTextLength(), false)) {
-      maxY += lineHeight;
-    }
+    int minY = editor.visualLineToYRange(lineStartPosition.line)[1];
+    int[] endLineRange = editor.visualLineToYRange(lineEndPosition.line);
+    boolean lastLine = lineEndPosition.line == editor.offsetToVisualLine(doc.getTextLength(), false);
+    int maxY = lastLine ? endLineRange[1] : endLineRange[0];
 
     Rectangle clip = g.getClipBounds();
     if (clip != null) {
@@ -156,6 +154,7 @@ public class IndentGuideRenderer implements CustomHighlighterRenderer {
         startVisualLine = editor.yToVisualLine(clip.y);
       }
       VisualLinesIterator it = new VisualLinesIterator((EditorImpl)editor, startVisualLine);
+      int lineHeight = editor.getLineHeight();
       while (!it.atEnd()) {
         int currY = it.getY();
         if (currY >= startY) {
