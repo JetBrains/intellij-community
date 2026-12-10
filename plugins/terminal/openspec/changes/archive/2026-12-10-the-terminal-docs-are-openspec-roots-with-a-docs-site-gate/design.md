@@ -95,4 +95,5 @@ design. A reviewer then reads the change of the contract apart from the code.
 - Each spec and each design passes the sentence budgets of the kernel: 25 words for a sentence, and 20 for a
   requirement.
 - The gate needs an Ultimate checkout. A community-only checkout runs only the OpenSpec CLI.
-- The gate runs only where a developer or a build runs `//plugins/terminal/docs:docs-site_test`.
+- The Safe Push check of the Terminal tests runs the gate for a change in `community/plugins/terminal`. A change of
+  only the Ultimate root does not start that check.
