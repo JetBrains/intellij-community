@@ -3045,6 +3045,18 @@ abstract class K2QuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("ExplicitContextArguments_2_3.kt")
+        fun testExplicitContextArguments_2_3() {
+            runTest("../../../idea/tests/testData/quickfix/unsupportedFeature/ExplicitContextArguments_2_3.kt")
+        }
+
+        @Test
+        @TestMetadata("ExplicitContextArguments_2_4.kt")
+        fun testExplicitContextArguments_2_4() {
+            runTest("../../../idea/tests/testData/quickfix/unsupportedFeature/ExplicitContextArguments_2_4.kt")
+        }
+
+        @Test
         @TestMetadata("IntrinsicConstEvaluation_2_4_Increase_Version.kt")
         fun testIntrinsicConstEvaluation_2_4_Increase_Version() {
             runTest("../../../idea/tests/testData/quickfix/unsupportedFeature/IntrinsicConstEvaluation_2_4_Increase_Version.kt")
