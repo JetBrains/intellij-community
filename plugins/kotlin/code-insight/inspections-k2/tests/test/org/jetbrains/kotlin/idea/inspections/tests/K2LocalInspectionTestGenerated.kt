@@ -22748,6 +22748,77 @@ abstract class K2LocalInspectionTestGenerated {
 
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+        @TestMetadata("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass")
+        class JvmInlineValueClassToInlineValueClass : AbstractK2LocalInspectionTest() {
+            @Test
+            @TestMetadata("alreadyInline.kt")
+            fun testAlreadyInline() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/alreadyInline.kt")
+            }
+
+            @Test
+            @TestMetadata("caretOnAnnotation.kt")
+            fun testCaretOnAnnotation() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/caretOnAnnotation.kt")
+            }
+
+            @Test
+            @TestMetadata("fullValueClass.kt")
+            fun testFullValueClass() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/fullValueClass.kt")
+            }
+
+            @Test
+            @TestMetadata("fullValueClasses.kt")
+            fun testFullValueClasses() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/fullValueClasses.kt")
+            }
+
+            @Test
+            @TestMetadata("keptJvmExposeBoxed.kt")
+            fun testKeptJvmExposeBoxed() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/keptJvmExposeBoxed.kt")
+            }
+
+            @Test
+            @TestMetadata("keptParts.kt")
+            fun testKeptParts() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/keptParts.kt")
+            }
+
+            @Test
+            @TestMetadata("notAvailableBefore25.kt")
+            fun testNotAvailableBefore25() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/notAvailableBefore25.kt")
+            }
+
+            @Test
+            @TestMetadata("otherJvmInlineValueClass.kt")
+            fun testOtherJvmInlineValueClass() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/otherJvmInlineValueClass.kt")
+            }
+
+            @Test
+            @TestMetadata("qualified.kt")
+            fun testQualified() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/qualified.kt")
+            }
+
+            @Test
+            @TestMetadata("simple.kt")
+            fun testSimple() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/simple.kt")
+            }
+
+            @Test
+            @TestMetadata("unusedImport.kt")
+            fun testUnusedImport() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/unusedImport.kt")
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
         @TestMetadata("testData/inspectionsLocal/lazyWithoutDelegation")
         class LazyWithoutDelegation : AbstractK2LocalInspectionTest() {
             @Test

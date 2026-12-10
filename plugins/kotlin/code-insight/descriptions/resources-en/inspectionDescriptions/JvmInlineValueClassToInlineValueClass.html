@@ -1,0 +1,19 @@
+<html>
+<body>
+Reports a <code>@JvmInline value class</code> that can use the <code>inline value class</code> syntax.
+<p>Since Kotlin 2.5, <code>inline value class</code> declares an inline class on every platform.
+<code>@JvmInline value class</code> stays valid, so the inspection does not highlight the class by default.</p>
+<p>The quick fix removes the <code>@JvmInline</code> annotation, and its import when no other code uses it, and adds the <code>inline</code> modifier.</p>
+<p><b>Example:</b></p>
+<pre><code>
+@JvmInline
+value class Color(val rgb: Int)
+</code></pre>
+<p>After the quick fix is applied:</p>
+<pre><code>
+inline value class Color(val rgb: Int)
+</code></pre>
+<!-- tooltip end -->
+<p>Use <b>Code | Analyze Code | Run Inspection by Name</b> to apply the change to the whole project.</p>
+</body>
+</html>
