@@ -24,6 +24,26 @@ internal class HtmlWordWrapTest {
     assertThat(pane.paragraph(word).viewCount).describedAs("the rows of the word").isGreaterThan(1)
   }
 
+  @Test
+  fun `a paragraph keeps its CSS line height`(): Unit = timeoutRunBlocking(context = Dispatchers.UI) {
+    val normal = layOut("<p style=\"margin: 0; padding: 0\">Text</p>").paragraphHeight("Text")
+    val doubled = layOut("<p style=\"margin: 0; padding: 0; line-height: 200%\">Text</p>").paragraphHeight("Text")
+
+    assertThat(doubled).isGreaterThan(normal * 1.5f)
+  }
+
+  @Test
+  fun `the text of a centered table column stays in the middle of its cell`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UI) {
+      val pane = layOut("<table><tr><th>A long column title</th></tr><tr><td align=\"center\">x</td></tr></table>")
+      val text = pane.document.getText(0, pane.document.length)
+      val titleStart = pane.modelToView2D(text.indexOf("A long")).x
+      val titleEnd = pane.modelToView2D(text.indexOf("title") + "title".length).x
+      val cellText = pane.modelToView2D(text.indexOf("x")).x
+
+      assertThat(cellText).isGreaterThan(titleStart + (titleEnd - titleStart) / 3)
+    }
+
   private fun layOut(body: String): JBHtmlPane =
     JBHtmlPane(
       JBHtmlPaneStyleConfiguration.builder().build(),
@@ -33,6 +53,9 @@ internal class HtmlWordWrapTest {
       setSize(PANE_WIDTH, Int.MAX_VALUE / 2)
       ui.getRootView(this).setSize(PANE_WIDTH.toFloat(), (Int.MAX_VALUE / 2).toFloat())
     }
+
+  private fun JBHtmlPane.paragraphHeight(paragraphText: String): Float =
+    paragraph(paragraphText).getPreferredSpan(View.Y_AXIS)
 
   private fun JBHtmlPane.paragraph(paragraphText: String): ParagraphView {
     val text = document.getText(0, document.length)

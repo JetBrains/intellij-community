@@ -119,14 +119,22 @@ internal class ResizingHtmlImageViewTest {
   }
 
   @Test
-  fun `CSS top aligns short and tall images with the text top`(): Unit = timeoutRunBlocking {
-    for (alignment in listOf("top", "text-top")) {
-      for (height in listOf(8, 24)) {
-        val layout = renderImage(Dimension(16, height), attributes = "style='vertical-align: $alignment'")
+  fun `CSS top aligns short and tall images with the row top`(): Unit = timeoutRunBlocking {
+    for (height in listOf(8, 24)) {
+      val layout = renderImage(Dimension(16, height), attributes = "style='vertical-align: top'")
 
-        assertThat(layout.image.height).isEqualTo(height)
-        assertThat(layout.textTops).hasSize(2).containsOnly(layout.image.y)
-      }
+      assertThat(layout.image.height).isEqualTo(height)
+      assertThat(layout.image.y).isEqualTo(layout.imageRowTop)
+    }
+  }
+
+  @Test
+  fun `CSS text-top aligns short and tall images with the text top`(): Unit = timeoutRunBlocking {
+    for (height in listOf(8, 24)) {
+      val layout = renderImage(Dimension(16, height), attributes = "style='vertical-align: text-top'")
+
+      assertThat(layout.image.height).isEqualTo(height)
+      assertThat(layout.textTops).hasSize(2).containsOnly(layout.image.y)
     }
   }
 
@@ -256,10 +264,14 @@ internal class ResizingHtmlImageViewTest {
         pane.render()
       }
       var imageBounds: Rectangle? = null
+      var imageRowTop = 0
       val baselines = ArrayList<Int>()
       val textTops = ArrayList<Int>()
-      fun visit(view: View, allocation: Shape) {
-        if (view.element.name == "img") imageBounds = allocation.bounds
+      fun visit(view: View, allocation: Shape, parentTop: Int) {
+        if (view.element.name == "img") {
+          imageBounds = allocation.bounds
+          imageRowTop = parentTop
+        }
         if (view is GlyphView) {
           val text = view.document.getText(view.startOffset, minOf(view.endOffset, view.document.length) - view.startOffset)
           if (text.contains("before") || text.contains("after")) {
@@ -268,11 +280,11 @@ internal class ResizingHtmlImageViewTest {
           }
         }
         for (index in 0 until view.viewCount) {
-          view.getChildAllocation(index, allocation)?.let { visit(view.getView(index), it) }
+          view.getChildAllocation(index, allocation)?.let { visit(view.getView(index), it, allocation.bounds.y) }
         }
       }
-      visit(pane.ui.getRootView(pane), Rectangle(pane.width, pane.height))
-      Layout(pane, checkNotNull(imageBounds), baselines, textTops)
+      visit(pane.ui.getRootView(pane), Rectangle(pane.width, pane.height), 0)
+      Layout(pane, checkNotNull(imageBounds), imageRowTop, baselines, textTops)
     }
   }
 
@@ -287,5 +299,7 @@ internal class ResizingHtmlImageViewTest {
     }
   }
 
-  private data class Layout(val pane: JEditorPane, val image: Rectangle, val textBaselines: List<Int>, val textTops: List<Int>)
+  private data class Layout(
+    val pane: JEditorPane, val image: Rectangle, val imageRowTop: Int, val textBaselines: List<Int>, val textTops: List<Int>,
+  )
 }
