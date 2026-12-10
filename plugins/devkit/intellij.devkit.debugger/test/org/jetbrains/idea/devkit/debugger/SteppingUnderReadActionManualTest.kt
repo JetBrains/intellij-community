@@ -6,20 +6,18 @@ import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressManager
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.AppExecutorUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.Ignore
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
-@Ignore("Manually run only")
-@RunWith(JUnit4::class)
-class SteppingUnderReadActionManualTest : HeavyPlatformTestCase() {
+@Disabled("Manually run only")
+@TestApplication
+class SteppingUnderReadActionManualTest {
   @Test
   fun testCoroutineReadActionStepping() {
     doTest {

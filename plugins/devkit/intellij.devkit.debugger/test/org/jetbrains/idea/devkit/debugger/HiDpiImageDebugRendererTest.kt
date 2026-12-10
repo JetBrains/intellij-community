@@ -3,13 +3,19 @@ package org.jetbrains.idea.devkit.debugger
 
 import com.intellij.openapi.util.IconLoader
 import com.intellij.debugger.ui.tree.render.CompoundReferenceRenderer
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.scale.ScaleContext
 import com.intellij.ui.scale.ScaleType
 import com.intellij.util.IconUtil
 import com.intellij.util.JBHiDPIScaledImage
 import com.intellij.ui.icons.CachedImageIcon
 import com.intellij.util.ui.JBImageIcon
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.Test
 import java.awt.Color
 import java.awt.image.BufferedImage
 import javax.swing.Icon
@@ -20,37 +26,41 @@ private const val LOGICAL_SIZE = 8
 private val TEST_SCALES = listOf(1.0, 1.25, 1.5, 2.0, 2.5)
 private val TEST_HIDPI_SCALES = TEST_SCALES.filter { it > 1.0 }
 
-class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
+@TestApplication
+class HiDpiImageDebugRendererTest {
+  @Test
   fun testHiDpiIconRendererMatchesAnySwingIcon() {
     val renderer = HiDpiIconObjectRenderer().createRenderer() as CompoundReferenceRenderer
     assertEquals("HiDPI Icon", renderer.name)
     assertEquals("javax.swing.Icon", renderer.className)
   }
 
+  @Test
   fun testHelperSerializesPreviewForSmallJBImageIconWithoutBlurringAcrossScales() {
     for (scale in TEST_SCALES) {
       val (icon, expectedRaw) = createTestIcon(scale)
       val preview = iconToBytesPreview(icon, LOGICAL_SIZE)
-      assertNotNull("Preview should be available for scale=$scale", preview)
+      assertNotNull(preview, "Preview should be available for scale=$scale")
 
       val data = requireDebugImageData(checkNotNull(preview), "Preview (scale=$scale)")
       val previewIcon = createHiDpiPreviewIcon(data)
-      assertNotNull("Preview icon should be reconstructed for scale=$scale", previewIcon)
+      assertNotNull(previewIcon, "Preview icon should be reconstructed for scale=$scale")
 
       assertRoundTripPreview(checkNotNull(previewIcon), expectedRaw, scale)
     }
   }
 
+  @Test
   fun testPreviewReconstructionUsesPayloadScaleForJBImageIconWhenFrontendScaleDiffers() {
     val debuggeeScale = 2.0
     val frontendScale = 1.0
     val (icon, expectedRaw) = createTestIcon(debuggeeScale)
     val preview = iconToBytesPreview(icon, LOGICAL_SIZE)
-    assertNotNull("Preview should be available for scale=$debuggeeScale", preview)
+    assertNotNull(preview, "Preview should be available for scale=$debuggeeScale")
 
     val data = requireDebugImageData(checkNotNull(preview), "Preview mismatch-scale JBImageIcon")
     val previewIcon = createHiDpiPreviewIcon(data)
-    assertNotNull("Preview icon should be reconstructed for mismatched scales", previewIcon)
+    assertNotNull(previewIcon, "Preview icon should be reconstructed for mismatched scales")
 
     assertRoundTripPreviewWithFrontendScale(
       previewIcon = checkNotNull(previewIcon),
@@ -60,36 +70,38 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
     )
   }
 
+  @Test
   fun testHelperSerializesPreviewForPlatformCachedIconWithoutBlurringAcrossScales() {
     for (scale in TEST_HIDPI_SCALES) {
       val (icon, expectedRaw) = createPlatformIcon(scale)
-      assertFalse("Expected a non-JBImageIcon test icon for scale=$scale", icon is JBImageIcon)
+      assertFalse(icon is JBImageIcon, "Expected a non-JBImageIcon test icon for scale=$scale")
 
       val maxSize = maxOf(icon.iconWidth, icon.iconHeight)
       val preview = iconToBytesPreview(icon, maxSize)
-      assertNotNull("Preview should be available for scale=$scale", preview)
+      assertNotNull(preview, "Preview should be available for scale=$scale")
 
       val data = requireDebugImageData(checkNotNull(preview), "Platform icon preview (scale=$scale)")
       val previewIcon = createHiDpiPreviewIcon(data)
-      assertNotNull("Preview icon should be reconstructed for scale=$scale", previewIcon)
+      assertNotNull(previewIcon, "Preview icon should be reconstructed for scale=$scale")
 
       assertRoundTripPreview(checkNotNull(previewIcon), expectedRaw, scale, icon.iconWidth, icon.iconHeight)
     }
   }
 
+  @Test
   fun testPreviewReconstructionUsesPayloadScaleForPlatformCachedIconWhenFrontendScaleDiffers() {
     val debuggeeScale = 2.0
     val frontendScale = 1.0
     val (icon, expectedRaw) = createPlatformIcon(debuggeeScale)
-    assertFalse("Expected a non-JBImageIcon test icon for scale=$debuggeeScale", icon is JBImageIcon)
+    assertFalse(icon is JBImageIcon, "Expected a non-JBImageIcon test icon for scale=$debuggeeScale")
 
     val maxSize = maxOf(icon.iconWidth, icon.iconHeight)
     val preview = iconToBytesPreview(icon, maxSize)
-    assertNotNull("Preview should be available for scale=$debuggeeScale", preview)
+    assertNotNull(preview, "Preview should be available for scale=$debuggeeScale")
 
     val data = requireDebugImageData(checkNotNull(preview), "Platform preview mismatch-scale")
     val previewIcon = createHiDpiPreviewIcon(data)
-    assertNotNull("Platform preview icon should be reconstructed for mismatched scales", previewIcon)
+    assertNotNull(previewIcon, "Platform preview icon should be reconstructed for mismatched scales")
 
     assertRoundTripPreviewWithFrontendScale(
       previewIcon = checkNotNull(previewIcon),
@@ -101,6 +113,7 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
     )
   }
 
+  @Test
   fun testHelperSerializesJBImageIconForPopupAsRawImageAcrossScales() {
     for (scale in TEST_SCALES) {
       val (icon, expectedRaw) = createTestIcon(scale)
@@ -110,16 +123,18 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
     }
   }
 
+  @Test
   fun testHelperSerializesPlatformCachedIconForPopupAsRawImageAcrossScales() {
     for (scale in TEST_HIDPI_SCALES) {
       val (icon, expectedRaw) = createPlatformIcon(scale)
-      assertFalse("Expected a non-JBImageIcon test icon for scale=$scale", icon is JBImageIcon)
+      assertFalse(icon is JBImageIcon, "Expected a non-JBImageIcon test icon for scale=$scale")
 
       val data = requireDebugImageData(iconToBytes(icon), "Platform popup icon (scale=$scale)")
       assertRoundTripRawImage(data, expectedRaw, "Platform popup icon round-trip (scale=$scale)")
     }
   }
 
+  @Test
   fun testHelperSerializesJBHiDPIScaledImageAsRawImageAcrossScales() {
     for (scale in TEST_SCALES) {
       val (image, expectedRaw) = createTestImage(scale)
@@ -129,6 +144,7 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
     }
   }
 
+  @Test
   fun testHelperReturnsNullForOversizedJBImageIconPreview() {
     val (icon, _) = createTestIcon(scale = 2.0, logicalSize = LOGICAL_SIZE + 1)
     assertNull(iconToBytesPreview(icon, LOGICAL_SIZE))
@@ -168,7 +184,7 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
 
   private fun requireDebugImageData(serialized: String, description: String): DebugImageData {
     val data = decodeDebugImageData(serialized)
-    assertNotNull("$description should decode", data)
+    assertNotNull(data, "$description should decode")
     return checkNotNull(data)
   }
 
@@ -197,8 +213,8 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
     logicalWidth: Int = LOGICAL_SIZE,
     logicalHeight: Int = LOGICAL_SIZE,
   ) {
-    assertEquals("$description logical width mismatch", logicalWidth, previewIcon.iconWidth)
-    assertEquals("$description logical height mismatch", logicalHeight, previewIcon.iconHeight)
+    assertEquals(logicalWidth, previewIcon.iconWidth, "$description logical width mismatch")
+    assertEquals(logicalHeight, previewIcon.iconHeight, "$description logical height mismatch")
 
     val actualRaw = IconUtil.toBufferedImage(previewIcon, scaleContext(frontendScale), false)
     assertImagesEqual(expectedRaw, actualRaw, description)
@@ -206,20 +222,20 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
 
   private fun assertRoundTripRawImage(data: DebugImageData, expectedRaw: BufferedImage, description: String) {
     val actualRaw = data.toBufferedImage()
-    assertNotNull("$description should decode to image", actualRaw)
+    assertNotNull(actualRaw, "$description should decode to image")
     assertImagesEqual(expectedRaw, checkNotNull(actualRaw), description)
   }
 
   private fun assertImagesEqual(expected: BufferedImage, actual: BufferedImage, description: String) {
-    assertEquals("$description width mismatch", expected.width, actual.width)
-    assertEquals("$description height mismatch", expected.height, actual.height)
+    assertEquals(expected.width, actual.width, "$description width mismatch")
+    assertEquals(expected.height, actual.height, "$description height mismatch")
 
     for (y in 0 until expected.height) {
       for (x in 0 until expected.width) {
         val expectedArgb = expected.getRGB(x, y)
         val actualArgb = actual.getRGB(x, y)
         if (expectedArgb != actualArgb) {
-          fail(
+          fail<Unit>(
             "$description pixel mismatch at ($x,$y): expected=${formatArgb(expectedArgb)}, " +
             "actual=${formatArgb(actualArgb)}",
           )
@@ -246,7 +262,7 @@ class HiDpiImageDebugRendererTest : HeavyPlatformTestCase() {
 
   private fun createScaledPlatformIcon(scale: Double): Icon {
     val baseIcon = IconLoader.findIcon("/general/add.svg", IconLoader::class.java.classLoader) as? CachedImageIcon
-    assertNotNull("Expected CachedImageIcon test resource", baseIcon)
+    assertNotNull(baseIcon, "Expected CachedImageIcon test resource")
     return checkNotNull(baseIcon).scale(scaleContext(scale))
   }
 

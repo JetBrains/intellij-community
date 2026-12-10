@@ -96,7 +96,8 @@ jvm_library(
         "//platform/core-ui",
         "//platform/testFramework",
         "//platform/platform-impl:ide-impl",
-        "//libraries/junit4",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.devkit.debugger.tests` end

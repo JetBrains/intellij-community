@@ -7,17 +7,16 @@ import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteAction
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.concurrency.AppExecutorUtil
 import kotlinx.coroutines.runBlocking
-import org.junit.Ignore
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
-@Ignore("Manually run only")
-@RunWith(JUnit4::class)
-class ReadWriteLockStatusManualTest : HeavyPlatformTestCase() {
+@Disabled("Manually run only")
+@TestApplication
+class ReadWriteLockStatusManualTest {
   @Test
   fun testReadLock() {
     AppExecutorUtil.getAppExecutorService().submit {
@@ -53,11 +52,13 @@ class ReadWriteLockStatusManualTest : HeavyPlatformTestCase() {
 
   @Test
   fun testWriteLock() {
-    WriteAction.run<RuntimeException> {
-      val x = 1
-    }
-    runWriteAction {
-      val x = 1
+    runInEdtAndWait {
+      WriteAction.run<RuntimeException> {
+        val x = 1
+      }
+      runWriteAction {
+        val x = 1
+      }
     }
   }
 
