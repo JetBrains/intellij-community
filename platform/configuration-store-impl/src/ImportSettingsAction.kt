@@ -95,11 +95,18 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
   protected open fun getMarkedComponents(components: Set<ExportableItem>): Set<ExportableItem> = components
 
   protected open fun doImport(saveFile: Path) {
-    val relativePaths = runWithModalProgressBlocking(ModalTaskOwner.guess(), ConfigurationStoreBundle.message("message.settings.preparing")) {
+    val [isDirectory, relativePaths] = runWithModalProgressBlocking(ModalTaskOwner.guess(), ConfigurationStoreBundle.message("message.settings.preparing")) {
       getPaths(saveFile)
     }
-    if (relativePaths == null) {
+    if (isDirectory) {
       doImportFromDirectory(saveFile)
+      return
+    }
+    if (relativePaths == null) {
+      Messages.showErrorDialog(
+        ConfigurationStoreBundle.message("error.cannot.find.file", saveFile),
+        ConfigurationStoreBundle.message("title.file.not.found")
+      )
       return
     }
     if (!relativePaths.contains(ImportSettingsFilenameFilter.SETTINGS_JAR_MARKER)) {
@@ -183,9 +190,9 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
     return result
   }
 
-  private fun getPaths(saveFile: Path): Set<String>? {
+  private fun getPaths(saveFile: Path): Pair<Boolean, Set<String>?> {
     if (saveFile.isDirectory()) {
-      return null
+      return true to null
     }
 
     try {
@@ -201,10 +208,13 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
           }
         }
       }
-      return result
+      return false to result
     }
     catch (_: NoSuchFileException) {
-      return emptySet()
+      return false to null
+    }
+    catch (_: IOException) {
+      return false to emptySet()
     }
   }
 }
