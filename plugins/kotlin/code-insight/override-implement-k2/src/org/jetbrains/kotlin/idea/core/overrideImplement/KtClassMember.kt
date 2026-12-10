@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingOption
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingOutput
 import org.jetbrains.kotlin.analysis.api.rendering.KaTextAttribute
 import org.jetbrains.kotlin.analysis.api.rendering.append
+import org.jetbrains.kotlin.analysis.api.rendering.punctuation
 import org.jetbrains.kotlin.analysis.api.rendering.push
 import org.jetbrains.kotlin.analysis.api.rendering.pushEmpty
 import org.jetbrains.kotlin.analysis.api.rendering.render
@@ -57,7 +58,9 @@ import org.jetbrains.kotlin.analysis.api.symbols.name
 import org.jetbrains.kotlin.analysis.api.symbols.pointers.KaSymbolPointer
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaStandardTypeClassIds
+import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.classId
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.idea.base.psi.addMemberDeclaration
 import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
 import org.jetbrains.kotlin.idea.base.psi.getOrCreateClassBody
@@ -380,6 +383,32 @@ private object PrimaryConstructorInHeaderRenderer : KaPieceRenderer<KaConstructo
     }
 }
 
+/**
+ * Renders a supertype of an `actual` class which is generated from an `expect` class.
+ * The `expect` class calls no superclass constructor, but `actual` needs it, unless the class has only secondary constructors.
+ */
+private object ActualSupertypeRenderer : KaPieceRenderer<Pair<KaType, KaClassSymbol>>(KaPiece.Supertype) {
+    context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
+    override fun render(value: Pair<KaType, KaClassSymbol>, next: () -> Unit): Boolean {
+        val [type, classSymbol] = value
+        render(type, KaPiece.Type)
+
+        if (type.expandedSymbol?.classKind?.isClass == true && callsSuperclassConstructorInHeader(classSymbol)) {
+            output.punctuation("(").punctuation(")")
+        }
+        return true
+    }
+
+    context(_: KaSession)
+    private fun callsSuperclassConstructorInHeader(classSymbol: KaClassSymbol): Boolean {
+        if (classSymbol.classKind.isObject) return true
+
+        // An `expect` class without constructors gets an `actual` class with an implicit primary constructor.
+        val constructors = classSymbol.declaredMemberScope.constructors.toList()
+        return constructors.isEmpty() || constructors.any { it.isPrimary }
+    }
+}
+
 context(_: KaSession)
 private fun createRenderer(
     targetClass: KtClassOrObject?,
@@ -405,6 +434,10 @@ private fun createRenderer(
         if (mode == MemberGenerateMode.EXPECT) {
             // An `expect` supertype list carries no constructor call.
             push(KaPiece.Supertype) { [type, _] -> render(type, KaPiece.Type) }
+        }
+
+        if (mode == MemberGenerateMode.ACTUAL) {
+            push(ActualSupertypeRenderer)
         }
 
         set(KaRenderingOption.Modifiers) { symbol, modifiers ->
