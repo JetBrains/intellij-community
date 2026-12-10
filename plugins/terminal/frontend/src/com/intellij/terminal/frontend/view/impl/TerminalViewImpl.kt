@@ -3,7 +3,6 @@ package com.intellij.terminal.frontend.view.impl
 import com.intellij.execution.impl.EditorTextDecorationApplier
 import com.intellij.execution.impl.createEditorTextDecorationApplier
 import com.intellij.ide.ActivityTracker
-import com.intellij.ide.actions.ToolWindowTabLocationFusUtil
 import com.intellij.ide.dnd.DnDSupport
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataSink
@@ -34,6 +33,7 @@ import com.intellij.terminal.actions.TerminalPlatformDataKeys
 import com.intellij.terminal.frontend.fus.TerminalCommandCompletionStatistics
 import com.intellij.terminal.frontend.fus.TerminalShortcutsPressStatistics
 import com.intellij.terminal.frontend.fus.TerminalStartupTracker
+import com.intellij.terminal.frontend.fus.TerminalTabLocationTracker
 import com.intellij.terminal.frontend.fus.installTypingLatencyTracker
 import com.intellij.terminal.frontend.view.TerminalKeyEvent
 import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
@@ -174,6 +174,7 @@ class TerminalViewImpl(
   private var lastSentGeometry: TerminalGridGeometryDto? = null
 
   private val terminalPanel: TerminalPanel
+  private val tabLocationTracker: TerminalTabLocationTracker
 
   @VisibleForTesting
   val outputEditorKeyEventsHandler: TerminalKeyEventsHandler
@@ -338,6 +339,7 @@ class TerminalViewImpl(
     }
 
     terminalPanel = TerminalPanel(initialContent = outputEditor)
+    tabLocationTracker = TerminalTabLocationTracker(terminalPanel, coroutineScope.asDisposable())
 
     listenSearchController()
     listenPanelSizeChanges()
@@ -372,7 +374,7 @@ class TerminalViewImpl(
         isCursorVisible = { sessionModel.terminalState.value.isCursorVisible },
         registerKeyEventsListener = this@TerminalViewImpl::addKeyEventsListener,
         coroutineScope = coroutineScope.childScope("TerminalCommandCompletionStatistics"),
-        tabLocationProvider = { ToolWindowTabLocationFusUtil.fromComponentHierarchy(component) },
+        tabLocationProvider = tabLocationTracker::currentLocation,
       )
 
       outputEditor.putUserData(TerminalBlocksModel.KEY, shellIntegration.blocksModel)
