@@ -2,9 +2,6 @@
 package com.intellij.platform.settings.v2
 
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.settings.v2.impl.providers.FileLayerService
-import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -33,9 +30,9 @@ class SettingsWriteIfDiffersFileLayerTest {
 
   @Test
   fun `a write of the team value over a local value drops the local value and keeps the team config`(): Unit = runBlocking {
-    val dir = VfsTestUtil.createFile(sourceRoot, "drop-local/anchor.txt").parent
-    seedConfig(dir, LayerLocality.TEAM, "team")
-    seedConfig(dir, LayerLocality.LOCAL, "local")
+    val dir = createDirectory(sourceRoot, "drop-local")
+    seedConfig(dir, LayerLocality.TEAM, valueConfig(key, "team"))
+    seedConfig(dir, LayerLocality.LOCAL, valueConfig(key, "local"))
     val dirContext = readAction { SettingsContext.file(dir, project) }
     SettingsVault.getInstance().reload(dirContext)
     assertEquals("local", key[dirContext])
@@ -47,9 +44,5 @@ class SettingsWriteIfDiffersFileLayerTest {
     assertEquals("team", key[dirContext])
     awaitConfigLacks(dir, LayerLocality.LOCAL, "local")
     assertEquals(teamConfig, readConfigOrNull(dir, LayerLocality.TEAM))
-  }
-
-  private fun seedConfig(dir: VirtualFile, locality: LayerLocality, value: String) {
-    VfsTestUtil.createFile(dir, localityConfigName(FileLayerService.CONFIG_FILE, locality), """{"${key.identity}": "$value"}""")
   }
 }

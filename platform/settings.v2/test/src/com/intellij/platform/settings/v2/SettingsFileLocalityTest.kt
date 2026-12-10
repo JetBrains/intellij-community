@@ -2,9 +2,7 @@
 package com.intellij.platform.settings.v2
 
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.settings.v2.impl.providers.FileLayerService
-import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -44,7 +42,7 @@ class SettingsFileLocalityTest {
 
   @Test
   fun `a shareable write lands in the local config, not team or environmental`(): Unit = runBlocking {
-    val dir = directory("floc-wshare")
+    val dir = createDirectory(sourceRoot, "floc-wshare")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     shareKey[dirCtx] = "written"
@@ -59,7 +57,7 @@ class SettingsFileLocalityTest {
 
   @Test
   fun `an environmental write lands in the environmental config, not local or team`(): Unit = runBlocking {
-    val dir = directory("floc-wenv")
+    val dir = createDirectory(sourceRoot, "floc-wenv")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     envKey[dirCtx] = "written"
@@ -72,7 +70,7 @@ class SettingsFileLocalityTest {
 
   @Test
   fun `the config file for a locality is created on first set, not before`(): Unit = runBlocking {
-    val dir = directory("floc-autocreate")
+    val dir = createDirectory(sourceRoot, "floc-autocreate")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     // The file provider creates no file in advance, so a fresh directory has no locality config.
@@ -87,44 +85,44 @@ class SettingsFileLocalityTest {
 
   @Test
   fun `an environmental key reads only the environmental file, ignoring team and local`(): Unit = runBlocking {
-    val dir = directory("floc-envread")
+    val dir = createDirectory(sourceRoot, "floc-envread")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     // The env key's id is present in team and local; a shareable value in local acts as the load fence.
-    seed(dir, LayerLocality.TEAM, """{"${envKey.name}": "teamVal"}""")
-    seed(dir, LayerLocality.LOCAL, """{"${envKey.name}": "localVal", "${shareKey.name}": "fence"}""")
+    seedConfig(dir, LayerLocality.TEAM, """{"${envKey.name}": "teamVal"}""")
+    seedConfig(dir, LayerLocality.LOCAL, """{"${envKey.name}": "localVal", "${shareKey.name}": "fence"}""")
 
     awaitEquals("fence") { shareKey[dirCtx] }  // team and local layers are now loaded
     assertEquals("def", envKey[dirCtx])         // yet the environmental key ignores both
 
-    seed(dir, LayerLocality.ENVIRONMENTAL, """{"${envKey.name}": "envVal"}""")
+    seedConfig(dir, LayerLocality.ENVIRONMENTAL, """{"${envKey.name}": "envVal"}""")
     awaitEquals("envVal") { envKey[dirCtx] }    // it resolves only from the environmental file
   }
 
   @Test
   fun `a shareable key ignores the environmental file and resolves local over team`(): Unit = runBlocking {
-    val dir = directory("floc-shareread")
+    val dir = createDirectory(sourceRoot, "floc-shareread")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     // The shareable id is present only in the environmental file; the env key acts as the load fence.
-    seed(dir, LayerLocality.ENVIRONMENTAL, """{"${shareKey.name}": "envVal", "${envKey.name}": "fence"}""")
+    seedConfig(dir, LayerLocality.ENVIRONMENTAL, """{"${shareKey.name}": "envVal", "${envKey.name}": "fence"}""")
 
     awaitEquals("fence") { envKey[dirCtx] }   // the environmental layer is now loaded
     assertEquals("def", shareKey[dirCtx])      // yet the shareable key ignores it
 
-    seed(dir, LayerLocality.TEAM, """{"${shareKey.name}": "teamVal"}""")
+    seedConfig(dir, LayerLocality.TEAM, """{"${shareKey.name}": "teamVal"}""")
     awaitEquals("teamVal") { shareKey[dirCtx] }  // reads team when no local layer exists
 
-    seed(dir, LayerLocality.LOCAL, """{"${shareKey.name}": "localVal"}""")
+    seedConfig(dir, LayerLocality.LOCAL, """{"${shareKey.name}": "localVal"}""")
     awaitEquals("localVal") { shareKey[dirCtx] }  // local shadows team
   }
 
   @Test
   fun `a project load finds a directory that holds only a local or an environmental config`(): Unit = runBlocking {
-    val localDir = directory("floc-scan-local")
-    val envDir = directory("floc-scan-env")
-    seed(localDir, LayerLocality.LOCAL, """{"${shareKey.name}": "localVal"}""")
-    seed(envDir, LayerLocality.ENVIRONMENTAL, """{"${envKey.name}": "envVal"}""")
+    val localDir = createDirectory(sourceRoot, "floc-scan-local")
+    val envDir = createDirectory(sourceRoot, "floc-scan-env")
+    seedConfig(localDir, LayerLocality.LOCAL, """{"${shareKey.name}": "localVal"}""")
+    seedConfig(envDir, LayerLocality.ENVIRONMENTAL, """{"${envKey.name}": "envVal"}""")
     val localDirCtx = readAction { SettingsContext.file(localDir, project) }
     val envDirCtx = readAction { SettingsContext.file(envDir, project) }
 
@@ -134,13 +132,5 @@ class SettingsFileLocalityTest {
 
     assertTrue(localDirCtx.identity to LayerLocality.LOCAL in loaded)
     assertTrue(envDirCtx.identity to LayerLocality.ENVIRONMENTAL in loaded)
-  }
-
-  /** Creates the fresh directory [name] under the source root through an anchor file, so each test owns its config. */
-  private fun directory(name: String): VirtualFile = VfsTestUtil.createFile(sourceRoot, "$name/anchor.txt").parent
-
-  /** Writes [json] as [dir]'s [locality] config; the provider's VFS watcher picks it up and loads it into the vault. */
-  private fun seed(dir: VirtualFile, locality: LayerLocality, json: String) {
-    VfsTestUtil.createFile(dir, localityConfigName(FileLayerService.CONFIG_FILE, locality), json)
   }
 }

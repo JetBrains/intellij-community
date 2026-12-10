@@ -3,8 +3,6 @@ package com.intellij.platform.settings.v2
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.settings.v2.impl.providers.FileLayerService
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
@@ -62,7 +60,7 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `with the switch off, a shareable write lands in the local config`(): Unit = runBlocking {
-    val dir = directory("tem-off")
+    val dir = createDirectory(sourceRoot, "tem-off")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     shareKey[dirCtx] = "written"
@@ -74,7 +72,7 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `with the switch on, a shareable write lands in the team config`(): Unit = runBlocking {
-    val dir = directory("tem-on")
+    val dir = createDirectory(sourceRoot, "tem-on")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
     EDIT_TEAM_LAYER[projectContext] = true
 
@@ -87,7 +85,7 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `with the switch on, a shareable key reads its team value over its local value`(): Unit = runBlocking {
-    val dir = seededDirectory("tem-read", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team"), LayerLocality.LOCAL to valueConfig(shareKey, "local")))
+    val dir = createSeededDirectory(sourceRoot, project, "tem-read", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team"), LayerLocality.LOCAL to valueConfig(shareKey, "local")))
     val dirCtx = readAction { SettingsContext.file(dir, project) }
     assertEquals("local", shareKey[dirCtx])
     val localConfig = readConfigOrNull(dir, LayerLocality.LOCAL)
@@ -139,7 +137,7 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `an environmental key resolves the same value in both states of the switch`(): Unit = runBlocking {
-    val dir = seededDirectory("tem-env", mapOf(LayerLocality.ENVIRONMENTAL to valueConfig(envKey, "env")))
+    val dir = createSeededDirectory(sourceRoot, project, "tem-env", mapOf(LayerLocality.ENVIRONMENTAL to valueConfig(envKey, "env")))
     val dirCtx = readAction { SettingsContext.file(dir, project) }
     assertEquals("env", envKey[dirCtx])
 
@@ -152,8 +150,8 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `a switch toggle fires a contextual listener only on a value change, and fires a key-only listener`(): Unit = runBlocking {
-    val overridden = seededDirectory("tem-listen-local", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team"), LayerLocality.LOCAL to valueConfig(shareKey, "local")))
-    val teamOnly = seededDirectory("tem-listen-team", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team")))
+    val overridden = createSeededDirectory(sourceRoot, project, "tem-listen-local", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team"), LayerLocality.LOCAL to valueConfig(shareKey, "local")))
+    val teamOnly = createSeededDirectory(sourceRoot, project, "tem-listen-team", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team")))
     val overriddenCtx = readAction { SettingsContext.file(overridden, project) }
     val teamOnlyCtx = readAction { SettingsContext.file(teamOnly, project) }
     val overriddenFires = AtomicInteger()
@@ -175,7 +173,7 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `a switch toggle back to off fires a contextual listener again with the local value`(): Unit = runBlocking {
-    val dir = seededDirectory("tem-listen-back", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team"), LayerLocality.LOCAL to valueConfig(shareKey, "local")))
+    val dir = createSeededDirectory(sourceRoot, project, "tem-listen-back", mapOf(LayerLocality.TEAM to valueConfig(shareKey, "team"), LayerLocality.LOCAL to valueConfig(shareKey, "local")))
     val dirCtx = readAction { SettingsContext.file(dir, project) }
     val seen = CopyOnWriteArrayList<String>()
     shareKey.addListener(disposable, dirCtx) { _, context -> seen.add(shareKey[context]) }
@@ -190,7 +188,7 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `a batch that turns the switch on routes its shareable write by the switch state before the batch`(): Unit = runBlocking {
-    val dir = directory("tem-batch")
+    val dir = createDirectory(sourceRoot, "tem-batch")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     dirCtx.mutate()
@@ -205,7 +203,7 @@ class SettingsTeamEditingModeTest {
 
   @Test
   fun `with the switch on, a slot operation leaves the local config untouched`(): Unit = runBlocking {
-    val dir = seededDirectory("tem-slot", LayerLocality.entries.associateWith { slotConfig(it.name) })
+    val dir = createSeededDirectory(sourceRoot, project, "tem-slot", LayerLocality.entries.associateWith { slotConfig(it.name) })
     val dirCtx = readAction { SettingsContext.file(dir, project) }
     val localConfig = readConfigOrNull(dir, LayerLocality.LOCAL)
     EDIT_TEAM_LAYER[projectContext] = true
@@ -217,27 +215,6 @@ class SettingsTeamEditingModeTest {
     awaitConfigContains(dir, LayerLocality.ENVIRONMENTAL, "dev2")
     assertEquals(localConfig, readConfigOrNull(dir, LayerLocality.LOCAL))
   }
-
-  /** Creates a fresh directory under the source root through an anchor file, so each test owns its config. */
-  private fun directory(name: String): VirtualFile = VfsTestUtil.createFile(sourceRoot, "$name/anchor.txt").parent
-
-  /**
-   * Creates a fresh directory with the [configs] of its localities, and reloads it into the vault.
-   *
-   * @param configs the JSON text of the config of each locality
-   */
-  private suspend fun seededDirectory(name: String, configs: Map<LayerLocality, String>): VirtualFile {
-    val dir = directory(name)
-    for ((locality, json) in configs) seedConfig(dir, locality, json)
-    SettingsVault.getInstance().reload(readAction { SettingsContext.file(dir, project) })
-    return dir
-  }
-
-  private fun seedConfig(dir: VirtualFile, locality: LayerLocality, json: String) {
-    VfsTestUtil.createFile(dir, localityConfigName(FileLayerService.CONFIG_FILE, locality), json)
-  }
-
-  private fun valueConfig(key: SettingsKey<String>, value: String): String = """{"${key.identity}": "$value"}"""
 
   /** Returns a config whose `dev` slot of [data] holds [styleValue], so the layers of the localities differ. */
   private fun slotConfig(styleValue: String): String = """{"${data.identity}": {"dev": {"${style.identity}": "$styleValue"}}}"""

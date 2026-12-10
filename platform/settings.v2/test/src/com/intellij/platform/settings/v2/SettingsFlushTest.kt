@@ -2,8 +2,6 @@
 package com.intellij.platform.settings.v2
 
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -35,7 +33,7 @@ class SettingsFlushTest {
 
   @Test
   fun `flush persists a pending write before returning`(): Unit = runBlocking {
-    val dir = directory("flush-immediate")
+    val dir = createDirectory(sourceRoot, "flush-immediate")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     shareKey[dirCtx] = "written"                      // in the model, but its disk write is still debounced
@@ -48,7 +46,7 @@ class SettingsFlushTest {
 
   @Test
   fun `flush at the project scope drains a file config nested beneath it`(): Unit = runBlocking {
-    val dir = directory("flush-scope")
+    val dir = createDirectory(sourceRoot, "flush-scope")
     val dirCtx = readAction { SettingsContext.file(dir, project) }
 
     shareKey[dirCtx] = "written"
@@ -57,7 +55,4 @@ class SettingsFlushTest {
     assertTrue(readConfigOrNull(dir, LayerLocality.LOCAL)?.contains("\"written\"") == true,
                "a project-scope flush must drain a file config beneath the project")
   }
-
-  /** Creates the fresh directory [name] under the source root through an anchor file, so each test owns its config. */
-  private fun directory(name: String): VirtualFile = VfsTestUtil.createFile(sourceRoot, "$name/anchor.txt").parent
 }

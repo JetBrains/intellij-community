@@ -1,12 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.settings.v2
 
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.settings.v2.impl.providers.FileLayerService
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.VfsTestUtil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -71,6 +73,30 @@ internal fun clearLocalityConfigs(dir: Path, teamFileName: String) {
     VirtualFileManager.getInstance().refreshAndFindFileByNioPath(path)
   }
 }
+
+/** Creates the fresh directory [name] under [parent] through an anchor file, so each test owns its config. */
+internal fun createDirectory(parent: VirtualFile, name: String): VirtualFile = VfsTestUtil.createFile(parent, "$name/anchor.txt").parent
+
+/**
+ * Creates the fresh directory [name] under [parent] with the [configs] of its localities, and reloads it into the
+ * vault.
+ *
+ * @param configs the JSON text of the config of each locality
+ */
+internal suspend fun createSeededDirectory(parent: VirtualFile, project: Project, name: String, configs: Map<LayerLocality, String>): VirtualFile {
+  val dir = createDirectory(parent, name)
+  for ((locality, json) in configs) seedConfig(dir, locality, json)
+  SettingsVault.getInstance().reload(readAction { SettingsContext.file(dir, project) })
+  return dir
+}
+
+/** Writes [json] as the [locality] config of [dir]. The VFS watcher of the file layer then loads it into the vault. */
+internal fun seedConfig(dir: VirtualFile, locality: LayerLocality, json: String) {
+  VfsTestUtil.createFile(dir, localityConfigName(FileLayerService.CONFIG_FILE, locality), json)
+}
+
+/** Returns the JSON text of a config that holds only [value] for [key]. */
+internal fun valueConfig(key: SettingsKey<String>, value: String): String = """{"${key.identity}": "$value"}"""
 
 /**
  * Returns the text of the [locality] config of [dir], or `null` when the file is absent. The default locality gives
