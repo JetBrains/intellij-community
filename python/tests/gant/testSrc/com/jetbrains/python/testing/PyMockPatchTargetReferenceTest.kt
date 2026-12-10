@@ -88,6 +88,16 @@ class PyMockPatchTargetReferenceTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-91101"])
+  fun `only the first missing segment of a patch target is reported`() = test("""
+    from unittest.mock import patch
+
+    @patch("os.missing.attr")
+    #          ^^^^^^^ ERROR Unresolved reference 'missing'
+    def test_foo(m): ...
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-91101"])
   fun `attribute of a module-level instance in a patch target`() = test("""
     from unittest.mock import patch
 
