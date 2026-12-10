@@ -35,7 +35,7 @@ object JdkDownloader {
   fun getRuntimeHome(communityRoot: BuildDependenciesCommunityRoot): Path {
     val dependenciesProperties = BuildDependenciesDownloader.getDependencyProperties(communityRoot)
     val runtimeBuild = dependenciesProperties.property("runtimeBuild")
-    return getJdkHome(communityRoot, jdkBuildNumber = runtimeBuild, variation = "jbr_jcef") {
+    return getJdkHome(communityRoot, jdkBuildNumber = runtimeBuild) {
       Logger.getLogger(JdkDownloader::class.java.name).info(it)
     }
   }
