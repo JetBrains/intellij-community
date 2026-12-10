@@ -16,22 +16,22 @@ import com.intellij.openapi.extensions.PluginId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 private const val MAX_EXCEPTIONS_PER_PLUGIN = 10_000
 
 internal class UnhandledReportSinkServiceImpl(coroutineScope: CoroutineScope) : UnhandledReportSinkService {
-  private val flow = MutableSharedFlow<Pair<ErrorReportSink, UnhandledErrorReport>>(
-    extraBufferCapacity = 100,
+  private val reports = Channel<Pair<ErrorReportSink, UnhandledErrorReport>>(
+    capacity = 100,
     onBufferOverflow = BufferOverflow.DROP_LATEST,
   )
   private val exceptionCountPerPlugin = ConcurrentHashMap<PluginId, Int>()
 
   init {
     coroutineScope.launch(Dispatchers.IO) {
-      flow.collect { (sink, report) ->
+      for ((sink, report) in reports) {
         try {
           sink.submit(report)
         }
@@ -64,7 +64,7 @@ internal class UnhandledReportSinkServiceImpl(coroutineScope: CoroutineScope) : 
   private fun emitReport(pluginId: PluginId, report: UnhandledErrorReport) {
     ErrorReportSinkBean.EP_NAME.extensionList
       .firstOrNull { it.pluginDescriptor.pluginId == pluginId }
-      ?.let { flow.tryEmit(Pair(it.instance, report)) }
+      ?.let { reports.trySend(Pair(it.instance, report)) }
   }
 
   private fun isPluginFromDistribution(pluginId: PluginId?): Boolean {
