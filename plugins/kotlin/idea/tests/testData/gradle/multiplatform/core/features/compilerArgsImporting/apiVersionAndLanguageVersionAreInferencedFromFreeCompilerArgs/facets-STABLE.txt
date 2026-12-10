@@ -14,7 +14,7 @@ project.androidMain
 project.appleMain
     languageLevel = {{LATEST_STABLE}}
     apiLevel = {{LATEST_STABLE}}
-    compilerSettings = -language-version=1.9 -api-version=1.9 -opt-in=OptInAnnotation
+    compilerSettings = -language-version=2.0 -api-version=2.0 -opt-in=OptInAnnotation
 
 project.appleTest
     languageLevel = {{LATEST_STABLE}}
@@ -23,7 +23,7 @@ project.appleTest
 project.commonMain
     languageLevel = {{LATEST_STABLE}}
     apiLevel = {{LATEST_STABLE}}
-    compilerSettings = -language-version=1.9 -api-version=1.9 -opt-in=OptInAnnotation
+    compilerSettings = -language-version=2.0 -api-version=2.0 -opt-in=OptInAnnotation
 
 project.commonTest
     languageLevel = {{LATEST_STABLE}}
@@ -42,7 +42,7 @@ project.iosArm64Test
 project.iosMain
     languageLevel = {{LATEST_STABLE}}
     apiLevel = {{LATEST_STABLE}}
-    compilerSettings = -language-version=1.9 -api-version=1.9 -opt-in=OptInAnnotation
+    compilerSettings = -language-version=2.0 -api-version=2.0 -opt-in=OptInAnnotation
 
 project.iosTest
     languageLevel = {{LATEST_STABLE}}
@@ -61,12 +61,12 @@ project.iosX64Test
 project.jsMain
     languageLevel = {{MINIMAL_SUPPORTED}}
     apiLevel = {{MINIMAL_SUPPORTED}}
-    compilerSettings = -main call -opt-in OptInAnnotation
+    compilerSettings = -main call -nopack -opt-in OptInAnnotation
 
 project.jsTest
     languageLevel = {{MINIMAL_SUPPORTED}}
     apiLevel = {{MINIMAL_SUPPORTED}}
-    compilerSettings = -main call -opt-in OptInAnnotation
+    compilerSettings = -main call -nopack -opt-in OptInAnnotation
 
 project.jvmAndroidMain
     languageLevel = {{LATEST_STABLE}}
@@ -89,7 +89,7 @@ project.jvmTest
 project.nativeMain
     languageLevel = {{LATEST_STABLE}}
     apiLevel = {{LATEST_STABLE}}
-    compilerSettings = -language-version=1.9 -api-version=1.9 -opt-in=OptInAnnotation
+    compilerSettings = -language-version=2.0 -api-version=2.0 -opt-in=OptInAnnotation
 
 project.nativeTest
     languageLevel = {{LATEST_STABLE}}
