@@ -46,7 +46,7 @@ internal class MavenDomTestFixtureImpl internal constructor(
   override lateinit var disposable: Disposable
   private lateinit var jdkFixture: MavenProjectJDKTestFixture
   private var wrapperFixture: MavenWrapperTestFixture? = null
-  private var originalAutoCompletion = false
+  private var originalAutoCompletion: Boolean? = null
   override val configTimestamps: MutableMap<VirtualFile, Long> = HashMap()
 
   /**
@@ -149,7 +149,7 @@ internal class MavenDomTestFixtureImpl internal constructor(
   internal suspend fun tearDown() {
     // The hosted code-insight fixture is composed separately (see [mavenDomFixture]); the JUnit5 fixture framework tears it
     // down — which disposes the project and asserts VirtualFilePointer disposal — after this Maven tear-down has run.
-    CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION = originalAutoCompletion
+    originalAutoCompletion?.let { CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION = it }
     TestDialogManager.setTestDialog(TestDialog.DEFAULT)
     configTimestamps.clear()
     runCatching { indicesFixture?.tearDown() }
