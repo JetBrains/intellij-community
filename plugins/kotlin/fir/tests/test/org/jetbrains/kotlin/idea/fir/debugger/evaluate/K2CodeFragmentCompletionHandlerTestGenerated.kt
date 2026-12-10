@@ -78,6 +78,12 @@ class K2CodeFragmentCompletionHandlerTestGenerated : AbstractK2CodeFragmentCompl
     }
 
     @Test
+    @TestMetadata("CastTypeParameterWithTwoBounds.kt")
+    fun testCastTypeParameterWithTwoBounds() {
+        runTest("../../completion/testData/handlers/runtimeCast/CastTypeParameterWithTwoBounds.kt")
+    }
+
+    @Test
     @TestMetadata("CastWithAnonymousTypeArgument.kt")
     fun testCastWithAnonymousTypeArgument() {
         runTest("../../completion/testData/handlers/runtimeCast/CastWithAnonymousTypeArgument.kt")
