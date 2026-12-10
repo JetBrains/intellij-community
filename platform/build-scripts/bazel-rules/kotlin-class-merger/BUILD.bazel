@@ -1,0 +1,49 @@
+load("@rules_java//java:defs.bzl", "java_binary", "java_library", "java_test")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
+
+java_library(
+    name = "kotlin_class_merger_lib",
+    srcs = [
+        "src/com/intellij/build/classmerger/ClassHierarchyResolver.java",
+        "src/com/intellij/build/classmerger/KotlinHorizontalClassMerger.java",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "@lib//:libraries-asm-asm",
+        "@lib//:libraries-asm-tools-asm-tools",
+    ],
+)
+
+java_binary(
+    name = "kotlin_class_merger",
+    main_class = "com.intellij.build.classmerger.KotlinHorizontalClassMerger",
+    visibility = ["//visibility:public"],
+    runtime_deps = [":kotlin_class_merger_lib"],
+)
+
+kt_jvm_library(
+    name = "merger_test_fixture",
+    testonly = True,
+    srcs = ["testSrc/com/intellij/build/classmerger/Fixture.kt"],
+    deps = ["@lib//:kotlin-stdlib"],
+)
+
+java_test(
+    name = "kotlin_class_merger_test",
+    size = "small",
+    srcs = ["testSrc/com/intellij/build/classmerger/KotlinHorizontalClassMergerTest.java"],
+    data = [":merger_test_fixture"],
+    env = {
+        "MERGER_FIXTURE_JARS": "$(locations :merger_test_fixture)",
+    },
+    jvm_flags = [
+        "-Xverify:all",
+    ],
+    test_class = "com.intellij.build.classmerger.KotlinHorizontalClassMergerTest",
+    deps = [
+        ":kotlin_class_merger_lib",
+        "@lib//:kotlin-stdlib",
+        "@lib//:libraries-asm-asm",
+        "@lib//:libraries-junit4-_j_unit4",
+    ],
+)

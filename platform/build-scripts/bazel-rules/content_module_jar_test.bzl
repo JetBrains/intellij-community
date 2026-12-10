@@ -14,6 +14,7 @@ load(
 )
 
 _TRACE_SPANS = str(Label("//platform/build-scripts/bazel-rules:trace_spans"))
+_MERGE_KOTLIN_CLASSES = str(Label("//platform/build-scripts/bazel-rules:merge_kotlin_classes"))
 _EMPTY_JAR = "PK\005\006" + ("\000" * 18)
 
 def _fixture_module_impl(ctx):
@@ -203,6 +204,44 @@ _natives_failure_test = analysistest.make(
     attrs = {"expected_message": attr.string(mandatory = True)},
 )
 
+def _merge_kotlin_classes_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    info = target[ContentModuleJarInfo]
+    merge_actions = [a for a in analysistest.target_actions(env) if a.mnemonic == "MergeKotlinClasses"]
+    pack_actions = [a for a in analysistest.target_actions(env) if a.mnemonic == "PackContentModuleJar"]
+    asserts.equals(env, 1, len(pack_actions))
+    pack_inputs = pack_actions[0].inputs.to_list()
+    if ctx.attr.expect_merge:
+        asserts.equals(env, ctx.attr.expected_merge_count, len(merge_actions))
+        for merge_action in merge_actions:
+            merged_jar = merge_action.outputs.to_list()[0]
+            asserts.true(env, merged_jar in pack_inputs, "PackContentModuleJar must consume the merged jar")
+        for orig_jar in info.member_jars:
+            asserts.false(env, orig_jar in pack_inputs, "PackContentModuleJar must not consume unmerged jar when merge is on")
+    else:
+        asserts.equals(env, 0, len(merge_actions))
+        for orig_jar in info.member_jars:
+            asserts.true(env, orig_jar in pack_inputs, "PackContentModuleJar must keep original jar when merge is off")
+    return analysistest.end(env)
+
+_merge_kotlin_classes_off_test = analysistest.make(
+    _merge_kotlin_classes_test_impl,
+    attrs = {
+        "expect_merge": attr.bool(default = False),
+        "expected_merge_count": attr.int(default = 0),
+    },
+)
+
+_merge_kotlin_classes_on_test = analysistest.make(
+    _merge_kotlin_classes_test_impl,
+    attrs = {
+        "expect_merge": attr.bool(default = True),
+        "expected_merge_count": attr.int(default = 1),
+    },
+    config_settings = {_MERGE_KOTLIN_CLASSES: True},
+)
+
 def content_module_jar_test_suite(name):
     """Covers source order, first-wins deduplication, meaningful sources and output selection."""
     tests = []
@@ -347,6 +386,36 @@ def content_module_jar_test_suite(name):
         native_lib_dir = "jna",
     )
     tests.append(natives_owner + "_test")
+
+    merge_owner = name + "_merge_kotlin"
+    merge_before = name + "_merge_kotlin_before"
+    merge_after = name + "_merge_kotlin_after"
+    _fixture_module(name = merge_owner, module_name = "intellij.air.merge.sample")
+    _fixture_module(name = merge_before, module_name = "intellij.air.merge.before")
+    _fixture_module(name = merge_after, module_name = "intellij.air.merge.after")
+    content_module_jar(module = ":" + merge_owner)
+    content_module_jar(
+        name = merge_owner + "_multi_jar",
+        module = ":" + merge_owner,
+        modules_before = [":" + merge_before],
+        modules_after = [":" + merge_after],
+    )
+    _merge_kotlin_classes_off_test(
+        name = merge_owner + "_off_test",
+        target_under_test = content_module_jar_target_name(merge_owner),
+    )
+    _merge_kotlin_classes_on_test(
+        name = merge_owner + "_on_test",
+        target_under_test = content_module_jar_target_name(merge_owner),
+    )
+    _merge_kotlin_classes_on_test(
+        name = merge_owner + "_multi_on_test",
+        target_under_test = ":" + merge_owner + "_multi_jar",
+        expected_merge_count = 3,
+    )
+    tests.append(merge_owner + "_off_test")
+    tests.append(merge_owner + "_on_test")
+    tests.append(merge_owner + "_multi_on_test")
 
     # The natives mode is both attributes or none, and the directory is one name under `lib/`. Each is refused at
     # analysis, where the jar is still named, rather than in a distribution.

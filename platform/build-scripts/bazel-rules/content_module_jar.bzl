@@ -364,7 +364,42 @@ def _native_trees(ctx, natives, library_jars):
         trees[platform] = struct(tree = tree, metadata = metadata)
     return trees
 
+def _maybe_merge_kotlin_classes(ctx, merged_targets, merged):
+    """Runs the deterministic per-outer-class Kotlin horizontal class merger when `merge_kotlin_classes` is enabled."""
+    if not ctx.attr._merge_kotlin_classes[BuildSettingInfo].value:
+        return [module.jar for module in merged]
+    if len(merged_targets) != len(merged):
+        fail("merged_targets and merged lengths differ: %d != %d" % (len(merged_targets), len(merged)))
+    result = []
+    for target, module in zip(merged_targets, merged):
+        merged_jar = ctx.actions.declare_file(ctx.label.name + ".merged/" + module.name + ".jar")
+        base_args = ctx.actions.args()
+        base_args.add(module.jar)
+        base_args.add(merged_jar)
+        arguments = [base_args]
+        if JavaInfo in target:
+            cp_jars = target[JavaInfo].transitive_compile_time_jars
+            cp_args = ctx.actions.args()
+            cp_args.use_param_file("--classpath-file=%s", use_always = True)
+            cp_args.set_param_file_format("multiline")
+            cp_args.add_all(cp_jars)
+            arguments.append(cp_args)
+            inputs = depset([module.jar], transitive = [cp_jars])
+        else:
+            inputs = depset([module.jar])
+        ctx.actions.run(
+            mnemonic = "MergeKotlinClasses",
+            inputs = inputs,
+            outputs = [merged_jar],
+            executable = ctx.executable._kotlin_class_merger,
+            arguments = arguments,
+            progress_message = "Merging Kotlin synthetic classes in %{input}",
+        )
+        result.append(merged_jar)
+    return result
+
 def _content_module_jar_impl(ctx):
+    merged_targets = list(ctx.attr.modules_before) + [ctx.attr.module] + list(ctx.attr.modules_after)
     before = [_module(target, "modules_before") for target in ctx.attr.modules_before]
     owner = _module(ctx.attr.module, "module")
     after = [_module(target, "modules_after") for target in ctx.attr.modules_after]
@@ -372,6 +407,7 @@ def _content_module_jar_impl(ctx):
 
     module_name = owner.name
     module_jars = [module.jar for module in merged]
+    packed_module_jars = _maybe_merge_kotlin_classes(ctx, merged_targets, merged)
     merged_module_names = [module.name for module in merged]
 
     library_entries = _library_entries(ctx)
@@ -387,7 +423,7 @@ def _content_module_jar_impl(ctx):
         output = output,
         spans = spans,
         metadata = ctx.actions.declare_file(ctx.label.name + "/" + module_name + ".metadata.json"),
-        module_jars = module_jars,
+        module_jars = packed_module_jars,
         library_jars = library_jars,
         merged_module_names = merged_module_names,
         mnemonic = "PackContentModuleJar",
@@ -489,6 +525,15 @@ ends up in the jar.""",
         "_trace_spans": attr.label(
             default = "//platform/build-scripts/bazel-rules:trace_spans",
             providers = [BuildSettingInfo],
+        ),
+        "_merge_kotlin_classes": attr.label(
+            default = "//platform/build-scripts/bazel-rules:merge_kotlin_classes",
+            providers = [BuildSettingInfo],
+        ),
+        "_kotlin_class_merger": attr.label(
+            default = "//platform/build-scripts/bazel-rules/kotlin-class-merger:kotlin_class_merger",
+            executable = True,
+            cfg = "exec",
         ),
     },
 )
