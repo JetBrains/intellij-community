@@ -16,6 +16,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.MultiplePsiFilesPerDocumentFileViewProvider
 import com.intellij.psi.PsiManager
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.pyproject.model.evolution.findEvoPyProject
 import com.jetbrains.python.PyPsiPackageUtil
 import com.jetbrains.python.ast.PyAstFile
@@ -97,6 +98,7 @@ internal class PyPackageDaemonListener(private val project: Project) : DaemonCod
   }
 
   override fun daemonFinished(fileEditors: Collection<FileEditor>) {
+    if (!PythonTechnology.isEnabled(project)) return
     for (fileEditor in fileEditors) {
       val vFile = fileEditor.file
       if (vFile.isUpToDate) continue

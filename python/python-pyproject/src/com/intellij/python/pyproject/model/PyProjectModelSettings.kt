@@ -10,11 +10,14 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.pyproject.model.PyProjectModelSettings.FeatureState.ASK
 import com.intellij.python.pyproject.model.PyProjectModelSettings.FeatureState.OFF
 import com.intellij.python.pyproject.model.PyProjectModelSettings.FeatureState.ON
+import com.intellij.python.pyproject.model.internal.PyProjectScopeService
 import com.intellij.python.pyproject.model.internal.platformBridge.PyProjectModelSyncService
 import com.intellij.python.pyproject.statistics.PyProjectTomlCollector
+import kotlinx.coroutines.launch
 
 
 @Service(Service.Level.PROJECT)
@@ -48,7 +51,15 @@ class PyProjectModelSettings(private val project: Project) :
       project.service<PyProjectModelSyncService>().apply {
         PyProjectTomlCollector.pyProjectBasedModelModeChanged(value)
         if (value) {
-          start()
+          if (PythonTechnology.isEnabled(project)) {
+            start()
+          }
+          else {
+            project.service<PyProjectScopeService>().scope.launch {
+              PythonTechnology.awaitEnabled(project)
+              if (usePyprojectToml) start()
+            }
+          }
         }
         else {
           stop()

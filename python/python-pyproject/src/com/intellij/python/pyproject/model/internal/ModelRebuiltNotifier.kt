@@ -1,19 +1,25 @@
 package com.intellij.python.pyproject.model.internal
 
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.storage.entities
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.model.api.ModelRebuiltListener
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlWorkspaceEntity
 import com.intellij.util.messages.Topic
 import com.intellij.workspaceModel.ide.legacyBridge.findModule
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Topic.ProjectLevel
 @VisibleForTesting
@@ -38,6 +44,8 @@ internal fun modulesWithOtherTools(project: Project, before: ToolsByModule): Set
  *
  * The tools of a module decide which configurator the model prefers for it. So the cached answers of the configurators
  * for [modulesWithOtherTools] are dropped first, and each listener gets answers for the new tools.
+ * The listeners get nothing while the Python technology of [project] is off, see [PythonTechnology.isEnabled].
+ * They get one notification after the next enable instead.
  */
 internal suspend fun notifyModelRebuilt(project: Project, modulesWithOtherTools: Set<ModuleId>) {
   if (modulesWithOtherTools.isNotEmpty()) {
@@ -45,7 +53,25 @@ internal suspend fun notifyModelRebuilt(project: Project, modulesWithOtherTools:
     val modules = modulesWithOtherTools.mapNotNull { it.resolve(storage)?.findModule(storage) }
     PyProjectSdkConfigurationExtension.invalidateCached(project, modules)
   }
+  if (!PythonTechnology.isEnabled(project)) {
+    project.service<ModelRebuiltAfterEnableNotifier>().schedule()
+    return
+  }
   withContext(Dispatchers.Default) {
     project.messageBus.syncPublisher(MODEL_REBUILD).modelRebuilt(project)
+  }
+}
+
+@Service(Service.Level.PROJECT)
+internal class ModelRebuiltAfterEnableNotifier(private val project: Project, private val scope: CoroutineScope) {
+  private val scheduled = AtomicBoolean()
+
+  fun schedule() {
+    if (!scheduled.compareAndSet(false, true)) return
+    scope.launch {
+      PythonTechnology.awaitEnabled(project)
+      scheduled.set(false)
+      notifyModelRebuilt(project, modulesWithOtherTools = emptySet())
+    }
   }
 }

@@ -2,6 +2,7 @@
 package com.jetbrains.python.sdk.pipenv
 
 import com.intellij.notification.NotificationGroupManager
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.sdk.backend.sitePackagesDirectory
 import com.intellij.python.pyproject.model.evolution.getInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -49,6 +50,7 @@ internal class PipEnvPipFileWatcher : EditorFactoryListener {
       if (project == null || !isPipFileEditor(event.editor)) return@launch
       val listener = object : DocumentListener {
         override fun documentChanged(event: DocumentEvent) {
+          if (!PythonTechnology.isEnabled(project)) return
           val document = event.document
           val module = document.virtualFile?.getModule(project) ?: return
           if (FileDocumentManager.getInstance().isDocumentUnsaved(document)) {

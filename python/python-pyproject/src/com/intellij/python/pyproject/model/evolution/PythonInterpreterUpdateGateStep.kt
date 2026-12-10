@@ -3,6 +3,7 @@ package com.intellij.python.pyproject.model.evolution
 
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreterUpdateRequest
@@ -14,7 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Stops the update when it may not run: the project or the interpreter is gone, or a background update asks for an
+ * Stops the update when it may not run: the project or the interpreter is gone, the Python technology of the project
+ * is off, see [PythonTechnology.isEnabled], or a background update asks for an
  * interpreter that no Python project uses, see PY-88315. It runs before the probe, and makes the skeletons root: the
  * roots follow the facts that the probe writes, so the root must exist by then.
  */
@@ -28,6 +30,7 @@ internal class PythonInterpreterUpdateGateStep : PythonInterpreterUpdateStep {
     failure: (PyError) -> Unit,
   ): Boolean {
     if (project.isDisposed || interpreter.isDisposed) return false
+    if (!PythonTechnology.isEnabled(project)) return false
     if (request.background && interpreter !in EvoPyProjectModel.getInstance(project).snapshot().interpreters) {
       logSkipped(project, interpreter.toString())
       return false
@@ -42,6 +45,7 @@ internal class PythonInterpreterUpdateGateStep : PythonInterpreterUpdateStep {
    * and a package scan would start it for nothing. Before the first snapshot it is accepted, and [update] checks again.
    */
   override fun accepts(project: Project, key: PythonInterpreterKey, request: PythonInterpreterUpdateRequest): Boolean {
+    if (!PythonTechnology.isEnabled(project)) return false
     if (!request.background) return true
     val snapshot = EvoPyProjectModel.getInstance(project).snapshotOrNull() ?: return true
     if (snapshot.interpreters.any { it.ownerDir == key.ownerDir && it.ref == key.ref }) return true

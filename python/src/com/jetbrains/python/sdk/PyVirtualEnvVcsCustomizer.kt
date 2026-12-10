@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk
 
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.sdk.backend.activationEnvironment
 import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.intellij.python.sdk.backend.NativePythonInterpreter
@@ -27,7 +28,7 @@ import org.jetbrains.annotations.ApiStatus
 
 internal class PyVirtualEnvVcsCustomizer : VcsEnvCustomizer() {
   override fun customizeCommandAndEnvironment(project: Project?, envs: MutableMap<String, String>, context: VcsExecutableContext) {
-    if (project == null || !PyVirtualEnvVcsSettings.getInstance(project).virtualEnvActivate) return
+    if (project == null || !PythonTechnology.isEnabled(project) || !PyVirtualEnvVcsSettings.getInstance(project).virtualEnvActivate) return
 
     // Use a cancellable, retryable read action instead of a plain blocking one:
     // this runs in a git command (background thread) and must yield to pending write actions

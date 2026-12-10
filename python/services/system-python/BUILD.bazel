@@ -39,6 +39,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//python/python-sdk/backend",
         "//python/openapi:community",
+        "//python/common",
         "//libraries/jetbrains/annotations",
         "//platform/eel-provider",
         "//libraries/kotlinx/coroutines/core",

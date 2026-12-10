@@ -2,6 +2,7 @@
 package com.jetbrains.python.packaging.management
 
 import com.intellij.openapi.Disposable
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.sdk.backend.lifetime
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.diagnostic.fileLogger
@@ -47,11 +48,15 @@ internal class PythonPackageManagerServiceImpl(
     // The structure of the project, and not the workspace model it is derived from: a model listener reports the
     // change earlier, while `EvoPyProjectModel` still holds the generation before it, and reading that one would
     // reconcile against the interpreters of a moment that has passed.
-    scope.launch {
-      EvoPyProjectModel.getInstance(project).snapshotFlow().collect { snapshot ->
-        syncWatchers(snapshot)
-        startManagers(snapshot)
+    PythonTechnology.whileEnabled(project) { lifetime ->
+      val collector = scope.launch {
+        EvoPyProjectModel.getInstance(project).snapshotFlow().collect { snapshot ->
+          syncWatchers(snapshot)
+          startManagers(snapshot)
+        }
       }
+      // A disable keeps the watchers of the interpreter paths, and PythonInterpreterUpdateGateStep stops their updates.
+      Disposer.register(lifetime) { collector.cancel() }
     }
   }
 
