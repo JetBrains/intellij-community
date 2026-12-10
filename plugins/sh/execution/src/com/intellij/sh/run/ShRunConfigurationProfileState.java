@@ -91,14 +91,15 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     };
   }
 
-  private @NotNull GeneralCommandLine createCommandLineForScript(@NotNull EelDescriptor eelDescriptor) {
+  private @NotNull GeneralCommandLine createCommandLineForScript(@NotNull EelDescriptor eelDescriptor) throws ExecutionException {
     PtyCommandLine commandLine = new PtyCommandLine();
     commandLine.withConsoleMode(false);
     commandLine.withInitialColumns(120);
     commandLine.withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE);
     commandLine.withWorkingDirectory(Path.of(myRunConfiguration.getScriptWorkingDirectory()));
     String shell = scriptTextShell();
-    commandLine.withExePath(shell != null ? shell : convertPathUsingEel(ShShellDetection.getDefaultShell(myProject), eelDescriptor));
+    commandLine.withExePath(shell != null ? scriptTextShellExecutable(shell, eelDescriptor)
+                                          : convertPathUsingEel(ShShellDetection.getDefaultShell(myProject), eelDescriptor));
     commandLine.withParameters("-c");
     commandLine.withParameters(myRunConfiguration.getScriptText());
     return commandLine;
@@ -133,6 +134,15 @@ final class ShRunConfigurationProfileState implements RunProfileState {
   private @Nullable String scriptTextShell() {
     String shell = myRunConfiguration.getScriptTextShell();
     return myRunConfiguration.isExecuteScriptFile() || shell.isEmpty() ? null : shell;
+  }
+
+  /** The executable of the {@code shell} in the run environment. A missing shell stops the run, so no other shell runs the script text. */
+  private @NotNull String scriptTextShellExecutable(@NotNull String shell, @NotNull EelDescriptor eelDescriptor) throws ExecutionException {
+    String executable = ShShellDetection.resolveShellExecutableBlocking(myProject, eelDescriptor, shell);
+    if (executable == null) {
+      throw new ExecutionException(ShBundle.message("sh.run.shell.not.found", shell));
+    }
+    return executable;
   }
 
   private boolean isRunBeforeConfig() {
