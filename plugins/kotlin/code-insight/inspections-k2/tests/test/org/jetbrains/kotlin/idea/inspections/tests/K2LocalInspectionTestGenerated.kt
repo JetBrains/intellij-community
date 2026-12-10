@@ -33663,8 +33663,6 @@ abstract class K2LocalInspectionTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
     @TestMetadata("../../../idea/tests/testData/inspectionsLocal/removeExplicitTypeArguments")

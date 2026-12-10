@@ -226,8 +226,10 @@ class SuiteElement private constructor(
      * `@RunWith`; the `runTest` bridge lives on the hand-written abstract base.
      *
      * A suite with nested suites becomes an abstract class that holds one static nested class for each nested suite,
-     * so the test class names stay `Outer$Nested`, as in the JUnit 3 output. Each class with test methods gets
-     * `@TestApplication` and extends the abstract base.
+     * so the test class names stay `Outer$Nested`, as in the JUnit 3 output.
+     * Each class with test methods extends the abstract base and receives the annotations from `classAnnotations`.
+     * It also receives `@TestApplication` by default. Set `useTestApplication = false` to omit it
+     * when another annotation, such as `@AnalysisHostTest`, controls the application lifecycle.
      * For a specified platform, each class with test methods overrides the `testPlatform` property of the base.
      */
     fun Code.renderKotlin() {
@@ -239,7 +241,9 @@ class SuiteElement private constructor(
         val isContainer = nestedSuites.isNotEmpty()
 
         if (!isContainer) {
-            appendLine("@TestApplication")
+            if (junit5.useTestApplication) {
+                appendLine("@TestApplication")
+            }
             junit5.classAnnotations.forEach { appendLine("@$it") }
         }
         if (!isNested) {

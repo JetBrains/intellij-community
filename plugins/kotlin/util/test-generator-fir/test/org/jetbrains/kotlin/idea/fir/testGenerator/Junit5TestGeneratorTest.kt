@@ -69,6 +69,35 @@ class Junit5TestGeneratorTest {
     }
 
     @Test
+    fun allowsIgnoredModelWithDuplicateClassName() {
+        val junit5 = Junit5Suite()
+        val activeModel = "quickfix/addVarianceModifier"
+        val ignoredModel = "ignored/addVarianceModifier"
+        val code = generate(junit5, listOf(ignoredModel, activeModel), setOf(ignoredModel))
+
+        assertEquals(generate(junit5, listOf(activeModel)), code)
+    }
+
+    @Test
+    fun rejectsSuiteWithOnlyIgnoredModel() {
+        val error = assertThrows(IllegalStateException::class.java) {
+            generate(Junit5Suite(), listOf("ignored"), setOf("ignored"))
+        }
+
+        assertTrue(error.message.orEmpty().contains("at least one model"))
+    }
+
+    @Test
+    fun rejectsSuiteWithAllModelsIgnored() {
+        val models = listOf("ignoredBefore", "ignoredAfter")
+        val error = assertThrows(IllegalStateException::class.java) {
+            generate(Junit5Suite(), models, models.toSet())
+        }
+
+        assertTrue(error.message.orEmpty().contains("at least one model"))
+    }
+
+    @Test
     fun omitsIgnoredModelsAndTheirSeparators() {
         val junit5 = Junit5Suite()
         val activeModels = listOf("redundantSemicolon", "unusedVariable")

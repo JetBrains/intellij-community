@@ -94,7 +94,6 @@ jvm_library(
         "//plugins/kotlin/code-insight/fixes-k2/tests:tests_test_lib",
         "//libraries/junit6",
         "//libraries/junit6-jupiter",
-        "//platform/testFramework/junit5",
         "//platform/testFramework/common",
         "//platform/scratch/plugin",
     ],

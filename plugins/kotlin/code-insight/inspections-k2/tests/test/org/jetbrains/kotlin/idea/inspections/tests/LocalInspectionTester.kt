@@ -1,12 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.inspections.tests
 
-import com.intellij.codeHighlighting.HighlightDisplayLevel
-import com.intellij.codeHighlighting.Pass
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.intention.EmptyIntentionAction
 import com.intellij.codeInspection.LocalInspectionTool
-import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModCommandExecutor
@@ -14,15 +11,12 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteAction
-import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.testFramework.core.FileComparisonFailedError
-import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
-import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ExceptionUtil
@@ -32,7 +26,11 @@ import org.jdom.Element
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.base.test.registerDirectiveBasedChooserOptionInterceptor
-import org.jetbrains.kotlin.idea.highlighter.AbstractHighlightingPassBase
+import org.jetbrains.kotlin.idea.inspections.LocalInspectionTestDataLoader
+import org.jetbrains.kotlin.idea.inspections.checkLocalInspectionHighlights
+import org.jetbrains.kotlin.idea.inspections.collectLocalInspectionHighlights
+import org.jetbrains.kotlin.idea.inspections.configureLocalInspection
+import org.jetbrains.kotlin.idea.inspections.localInspectionPassesToIgnore
 import org.jetbrains.kotlin.idea.test.DirectiveBasedActionUtils
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.configureRegistryAndRun
@@ -123,31 +121,7 @@ class LocalInspectionTester(
     }
 
     private fun createInspection(testDataFile: File): LocalInspectionTool {
-        val candidateFiles = mutableListOf<File>()
-
-        var current: File? = testDataFile.parentFile
-        while (current != null) {
-            val candidate = File(current, inspectionFileName)
-            if (candidate.exists()) {
-                candidateFiles.add(candidate)
-            }
-            current = current.parentFile
-        }
-
-        if (candidateFiles.isEmpty()) {
-            throw AssertionError(
-                "$inspectionFileName file is not found for " + testDataFile +
-                        "\nAdd it to base directory of test data. It should contain fully-qualified name of inspection class."
-            )
-        }
-        if (candidateFiles.size > 1) {
-            throw AssertionError(
-                "Several $inspectionFileName files are available for " + testDataFile +
-                        "\nPlease remove some of them\n" + candidateFiles
-            )
-        }
-
-        val className = FileUtil.loadFile(candidateFiles[0]).trim { it <= ' ' }
+        val className = LocalInspectionTestDataLoader.loadInspectionClassName(testDataFile.toPath(), inspectionFileName)
         return Class.forName(className).getDeclaredConstructor().newInstance() as LocalInspectionTool
     }
 
@@ -184,51 +158,10 @@ class LocalInspectionTester(
         noLocalFixTextStrings: List<String> = emptyList(),
     ): Boolean {
         val project = fixture.project
-        val problemExpected = expectedProblemString == null || expectedProblemString != "none"
-        // use Class instead of `inspection` as an argument to correctly calculate LocalInspectionToolWrapper.getID()
-        // (because "suppressID" can be hardcoded in plugin.xml the just created LocalInspectionTool knows nothing about)
-        fixture.enableInspections(inspection::class.java)
-
-        // Set default level to WARNING to make possible to test DO_NOT_SHOW
-        val inspectionProfileManager = ProjectInspectionProfileManager.getInstance(project)
-        val inspectionProfile = inspectionProfileManager.currentProfile
-        val state = inspectionProfile.getToolDefaultState(inspection.shortName, project)
-        state.level = HighlightDisplayLevel.WARNING
-
-        if (inspectionSettings != null) {
-            state.tool.tool.readSettings(inspectionSettings)
-        }
-
+        fixture.configureLocalInspection(inspection, inspectionSettings)
         val highlightInfos = collectHighlightInfos()
-
-        val message = if (problemExpected)
-            "Expected at least one problem at caret, but got none"
-        else
-            "No problems should have been detected at caret, but got ${highlightInfos.size} problems:\n " +
-                    "${highlightInfos.joinToString(separator = "\n")}"
-        assertTrue(problemExpected == highlightInfos.isNotEmpty(), message)
-
-        if (!problemExpected || highlightInfos.isEmpty()) return false
-
-        if (expectedProblemString != null) {
-            assertTrue(
-                highlightInfos.any { it.description == expectedProblemString },
-                "Expected the following problem at caret: $expectedProblemString\n" +
-                        "Active problems: ${highlightInfos.joinToString(separator = "\n") { it.description }}"
-            )
-        }
-        val expectedHighlightType = when (expectedHighlightString) {
-            null -> null
-            ProblemHighlightType.GENERIC_ERROR_OR_WARNING.name -> HighlightDisplayLevel.WARNING.name
-            else -> expectedHighlightString
-        }
-        if (expectedHighlightType != null) {
-            assertTrue(
-                highlightInfos.all { expectedHighlightType in it.type.toString() },
-                "Expected the following problem highlight type: $expectedHighlightType\n" +
-                        "Actual type: ${highlightInfos.joinToString { it.type.toString() }}"
-            )
-        }
+        checkLocalInspectionHighlights(highlightInfos, expectedProblemString, expectedHighlightString)
+        if (highlightInfos.isEmpty()) return false
 
         val localFixAction = runReadAction {
             findLocalFixAction(highlightInfos, localFixTextString, noLocalFixTextStrings)
@@ -320,15 +253,7 @@ class LocalInspectionTester(
     }
 
     private fun collectHighlightInfos(): List<HighlightInfo> = runInEdtAndGet {
-        val file = fixture.file
-        val caretOffset = fixture.caretOffset
-
-        // exclude AbstractHighlightingPassBase-derived passes in tests
-        AbstractHighlightingPassBase.ignoreThesePassesInTests {
-            CodeInsightTestFixtureImpl.instantiateAndRun(
-                file, fixture.editor, passesToIgnore, (file as? KtFile)?.isScript() == true
-            ).filter { it.description != null && caretOffset in it.startOffset..it.endOffset }
-        }
+        fixture.collectLocalInspectionHighlights(passesToIgnore)
     }
 
     /**
@@ -446,15 +371,7 @@ class LocalInspectionTester(
         val DEFAULT_SKIP_ERRORS_AFTER_CHECK_DIRECTIVES: List<String> =
             listOf(IgnoreTests.DIRECTIVES.IGNORE_K2, DirectiveBasedActionUtils.DISABLE_ERRORS_DIRECTIVE, "// SKIP_ERRORS_AFTER")
 
-        val DEFAULT_PASSES_TO_IGNORE: IntArray = intArrayOf(
-            Pass.LINE_MARKERS,
-            Pass.SLOW_LINE_MARKERS,
-            Pass.EXTERNAL_TOOLS,
-            Pass.POPUP_HINTS,
-            Pass.UPDATE_ALL,
-            Pass.UPDATE_FOLDING,
-            Pass.WOLF
-        )
+        val DEFAULT_PASSES_TO_IGNORE: IntArray = localInspectionPassesToIgnore()
 
         /**
          * Returns the names of the extra files of [mainFile], which the test copies to the project with the main file.
@@ -462,45 +379,11 @@ class LocalInspectionTester(
          * a sequential number from 1, and any extension.
          * Each `*.lib.kt` file of the main file directory is an extra file too.
          */
-        fun findExtraFilesForTest(mainFile: File): List<String> {
-            var i = 1
-            val extraFileNames = mutableListOf<String>()
-            extraFileLoop@ while (true) {
-                val extra = File(mainFile.parent).listFiles { _, name ->
-                    name.startsWith(FileUtil.getNameWithoutExtension(mainFile) + "." + i + ".")
-                            && !name.endsWith(".after")
-                }
-                if (extra != null && extra.size == 1) {
-                    val extraFile = extra[0]
-                    if (extraFile.exists()) {
-                        extraFileNames += extraFile.name
-                        i++
-                        continue@extraFileLoop
-                    }
-                }
-                break
-            }
-            val parentFile = mainFile.parentFile
-            if (parentFile != null) {
-                for (file in parentFile.walkTopDown().maxDepth(1)) {
-                    if (file.name.endsWith(".lib.kt")) {
-                        extraFileNames += file.name
-                    }
-                }
-            }
-            return extraFileNames
-        }
+        fun findExtraFilesForTest(mainFile: File): List<String> = LocalInspectionTestDataLoader.findExtraFileNames(mainFile.toPath())
 
         /**
          * Returns the inspection settings of [testFile]: the `<name>.settings.xml` file, or else the `settings.xml` file of its directory.
          */
-        fun loadInspectionSettings(testFile: File): Element? {
-            val customSettings = testFile.parentFile.resolve("${testFile.nameWithoutExtension}.settings.xml")
-            val commonSettings = testFile.resolveSibling("settings.xml")
-
-            return listOf(customSettings, commonSettings)
-                .firstOrNull { it.exists() }
-                ?.let { JDOMUtil.load(it) }
-        }
+        fun loadInspectionSettings(testFile: File): Element? = LocalInspectionTestDataLoader.loadInspectionSettings(testFile.toPath())
     }
 }

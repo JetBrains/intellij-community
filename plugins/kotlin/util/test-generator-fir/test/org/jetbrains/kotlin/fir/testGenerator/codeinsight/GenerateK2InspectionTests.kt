@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.idea.inspections.tests.AbstractK2LocalInspectionAndG
 import org.jetbrains.kotlin.idea.inspections.tests.AbstractK2LocalInspectionTest
 import org.jetbrains.kotlin.idea.inspections.tests.AbstractK2MultiFileInspectionTest
 import org.jetbrains.kotlin.idea.inspections.tests.AbstractK2MultiFileLocalInspectionTest
+import org.jetbrains.kotlin.idea.inspections.tests.AbstractKotlinInspectionWarningsTest
 import org.jetbrains.kotlin.idea.quickfix.tests.AbstractK2MultiFileQuickFixTest
 import org.jetbrains.kotlin.idea.quickfix.tests.AbstractK2QuickFixTest
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.INSPECTIONS
@@ -288,6 +289,10 @@ internal fun MutableTWorkspace.generateK2InspectionTests() {
     }
 
     testGroup("code-insight/inspections-k2/tests", category = INSPECTIONS) {
+        testClass<AbstractKotlinInspectionWarningsTest>(commonSuite = false, junit5 = Junit5Suite(useTestApplication = false)) {
+            model("inspectionsLocal/redundantSemicolon", isRecursive = false)
+        }
+
         testClass<AbstractSharedK2InspectionTest>(junit5 = Junit5Suite()) {
             val pattern = Patterns.forRegex("^(inspections\\.test)$")
             model("inspections", pattern = pattern)

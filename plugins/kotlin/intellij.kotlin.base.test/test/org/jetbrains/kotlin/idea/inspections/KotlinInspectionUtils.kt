@@ -62,7 +62,7 @@ fun runInspection(
     return runInspection(localInspection, project, files, withTestDir)
 }
 
-internal fun CodeInsightTestFixture.configureLocalInspection(
+fun CodeInsightTestFixture.configureLocalInspection(
     inspection: LocalInspectionTool,
     inspectionSettings: Element?
 ) {
@@ -75,7 +75,7 @@ internal fun CodeInsightTestFixture.configureLocalInspection(
     inspectionSettings?.let { state.tool.tool.readSettings(it) }
 }
 
-internal fun checkLocalInspectionHighlights(
+fun checkLocalInspectionHighlights(
     highlightInfos: List<HighlightInfo>,
     expectedProblemString: String?,
     expectedHighlightString: String?
@@ -97,7 +97,7 @@ internal fun checkLocalInspectionHighlights(
     }
 }
 
-internal fun CodeInsightTestFixture.collectLocalInspectionHighlights(passIdsToIgnore: IntArray): List<HighlightInfo> {
+fun CodeInsightTestFixture.collectLocalInspectionHighlights(passIdsToIgnore: IntArray): List<HighlightInfo> {
     val caretOffset = this.caretOffset
     return AbstractHighlightingPassBase.ignoreThesePassesInTests {
         CodeInsightTestFixtureImpl.instantiateAndRun(
@@ -106,7 +106,7 @@ internal fun CodeInsightTestFixture.collectLocalInspectionHighlights(passIdsToIg
     }
 }
 
-internal fun localInspectionPassesToIgnore(): IntArray = intArrayOf(
+fun localInspectionPassesToIgnore(): IntArray = intArrayOf(
     Pass.LINE_MARKERS,
     Pass.SLOW_LINE_MARKERS,
     Pass.EXTERNAL_TOOLS,

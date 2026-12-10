@@ -77,6 +77,11 @@ object TestGenerator {
     }
 
     private fun writeKotlin(suite: TSuite, group: TGroup, isUpToDateCheck: Boolean, platform: KMPTestPlatform) {
+        val models = suite.models.filterNot { it.ignored }
+        check(models.isNotEmpty()) { "JUnit 5 test generation requires at least one model for ${suite.defaultGeneratedClassFqName}" }
+        check(models.map { it.testClassName }.let { it.size == it.toSet().size }) {
+            "JUnit 5 test generation requires unique model class names for ${suite.defaultGeneratedClassFqName}"
+        }
         val packageName = suite.generatedClassPackage
         val className = suite.generatedClassShortName(platform)
 
@@ -90,7 +95,7 @@ object TestGenerator {
             appendImportsKotlin(getKotlinImports(suite, platform))
             appendGeneratedComment()
 
-            val singleModel = suite.models.singleOrNull()
+            val singleModel = models.singleOrNull()
             if (singleModel != null) {
                 val element = SuiteElement.create(group, suite, singleModel, className, platform, isNested = false)
                 with(element) { renderKotlin() }
@@ -99,7 +104,9 @@ object TestGenerator {
                 appendTestRootKotlin(group)
                 appendTestDataPathKotlin(group)
                 appendBlock("abstract class $className") {
-                    val children = suite.models.map { SuiteElement.create(group, suite, it, it.testClassName, platform, isNested = true) }
+                    val children = models.map { model ->
+                        SuiteElement.create(group, suite, model, model.testClassName, platform, isNested = true)
+                    }
                     appendList(children, separator = "\n\n") { with(it) { renderKotlin() } }
                 }
             }
@@ -159,11 +166,13 @@ internal fun getKotlinImports(suite: TSuite, platform: KMPTestPlatform): Collect
 
     val imports = sortedSetOf(
         "com.intellij.testFramework.TestDataPath",
-        "com.intellij.testFramework.junit5.TestApplication",
         "org.jetbrains.kotlin.idea.base.test.TestRoot",
         "org.jetbrains.kotlin.test.TestMetadata",
         "org.junit.jupiter.api.Test",
     )
+    if (junit5.useTestApplication) {
+        imports += "com.intellij.testFramework.junit5.TestApplication"
+    }
     if (platform.isSpecified) {
         imports += KMPTestPlatform::class.java.canonicalName
     }

@@ -9799,8 +9799,6 @@ abstract class K2IntentionTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
     @TestMetadata("../../../idea/tests/testData/intentions/convertLateinitPropertyToNullable")
@@ -10048,8 +10046,6 @@ abstract class K2IntentionTestGenerated {
             runTest("../../../idea/tests/testData/intentions/nullableBooleanEqualityCheckToElvis/notEqTrue.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
@@ -10775,14 +10771,6 @@ abstract class K2IntentionTestGenerated {
         }
     }
 
-
-
-
-
-
-
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
     @TestMetadata("../../../idea/tests/testData/intentions/convertObjectLiteralToClass")
@@ -10859,8 +10847,6 @@ abstract class K2IntentionTestGenerated {
             runTest("../../../idea/tests/testData/intentions/convertObjectLiteralToClass/severalParameters.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
@@ -11203,10 +11189,6 @@ abstract class K2IntentionTestGenerated {
         }
     }
 
-
-
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
     @TestMetadata("../../../idea/tests/testData/intentions/convertSealedClassToEnum")
@@ -11295,10 +11277,6 @@ abstract class K2IntentionTestGenerated {
             runTest("../../../idea/tests/testData/intentions/convertSealedClassToEnum/withSuperclass.kt")
         }
     }
-
-
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
@@ -12410,8 +12388,6 @@ abstract class K2IntentionTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
     @TestMetadata("../../../idea/tests/testData/intentions/samConversionToAnonymousObject")
@@ -12732,8 +12708,6 @@ abstract class K2IntentionTestGenerated {
             runTest("../../../idea/tests/testData/intentions/addLabeledReturnInLambda/withReturn.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
@@ -15466,8 +15440,6 @@ abstract class K2IntentionTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
     @TestMetadata("../../../idea/tests/testData/intentions/replaceTypeArgumentWithUnderscore")
@@ -16103,10 +16075,6 @@ abstract class K2IntentionTestGenerated {
             runTest("../../../idea/tests/testData/intentions/convertCollectionConstructorToFunction/replaceLinkedHashSetCall.kt")
         }
     }
-
-
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
@@ -17363,8 +17331,6 @@ abstract class K2IntentionTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
     @TestMetadata("../../../idea/tests/testData/intentions/convertPropertyToFunction")
@@ -17845,8 +17811,6 @@ abstract class K2IntentionTestGenerated {
             runTest("../../../idea/tests/testData/intentions/convertBlockCommentToLineComment/simple.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")

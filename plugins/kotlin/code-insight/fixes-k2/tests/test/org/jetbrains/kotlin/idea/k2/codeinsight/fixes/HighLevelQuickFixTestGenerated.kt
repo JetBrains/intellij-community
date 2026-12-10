@@ -580,8 +580,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/addAnnotationUseSiteTarget")
@@ -687,8 +685,6 @@ abstract class HighLevelQuickFixTestGenerated {
             runTest("../../../idea/tests/testData/quickfix/addAnnotationUseSiteTargetForConstructorParameter/threeTargetsKeep.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
@@ -2363,8 +2359,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/addStarProjections")
     abstract class AddStarProjections {
@@ -2896,8 +2890,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/assignToProperty")
@@ -3159,8 +3151,6 @@ abstract class HighLevelQuickFixTestGenerated {
             runTest("../../../idea/tests/testData/quickfix/canBePrimaryConstructorProperty/vararg.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
@@ -3739,8 +3729,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/convertCollectionLiteralToIntArrayOf")
@@ -3792,8 +3780,6 @@ abstract class HighLevelQuickFixTestGenerated {
             runTest("../../../idea/tests/testData/quickfix/convertIllegalEscapeToUnicodeEscape/formFeedInStringTemplate.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
@@ -8225,8 +8211,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/decreaseVisibility")
@@ -8339,8 +8323,6 @@ abstract class HighLevelQuickFixTestGenerated {
             runTest("../../../idea/tests/testData/quickfix/decreaseVisibility/exposedTypeParameterBoundNested.kt")
         }
     }
-
-
 
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/deprecatedSymbolUsage")
@@ -11605,8 +11587,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/increaseVisibility")
     abstract class IncreaseVisibility {
@@ -12805,8 +12785,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/libraries")
@@ -12881,8 +12859,6 @@ abstract class HighLevelQuickFixTestGenerated {
             runTest("../../../idea/tests/testData/quickfix/makeConstructorParameterProperty/vararg.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
@@ -14508,10 +14484,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
-
-
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/override")
     abstract class Override {
@@ -15243,8 +15215,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/primitiveCastToConversion")
@@ -15803,8 +15773,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-
-
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/redundantVisibilityModifier")
@@ -15969,8 +15937,6 @@ abstract class HighLevelQuickFixTestGenerated {
             runTest("../../../idea/tests/testData/quickfix/removeRedundantReturn/simple.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
@@ -16735,8 +16701,6 @@ abstract class HighLevelQuickFixTestGenerated {
             runTest("../../../idea/tests/testData/quickfix/removeUnused/usedVarAsAlias.kt")
         }
     }
-
-
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")

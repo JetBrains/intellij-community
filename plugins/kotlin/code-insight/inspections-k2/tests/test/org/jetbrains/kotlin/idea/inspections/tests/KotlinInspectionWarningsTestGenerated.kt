@@ -70,6 +70,18 @@ class KotlinInspectionWarningsTestGenerated : AbstractKotlinInspectionWarningsTe
     }
 
     @Test
+    @TestMetadata("classBeforeCompanionBlock.kt")
+    fun testClassBeforeCompanionBlock() {
+        runTest("testData/inspectionsLocal/redundantSemicolon/classBeforeCompanionBlock.kt")
+    }
+
+    @Test
+    @TestMetadata("classWithParametersBeforeCompanionBlock.kt")
+    fun testClassWithParametersBeforeCompanionBlock() {
+        runTest("testData/inspectionsLocal/redundantSemicolon/classWithParametersBeforeCompanionBlock.kt")
+    }
+
+    @Test
     @TestMetadata("companionBeforeFun.kt")
     fun testCompanionBeforeFun() {
         runTest("testData/inspectionsLocal/redundantSemicolon/companionBeforeFun.kt")
@@ -118,6 +130,12 @@ class KotlinInspectionWarningsTestGenerated : AbstractKotlinInspectionWarningsTe
     }
 
     @Test
+    @TestMetadata("genericClassBeforeCompanionBlock.kt")
+    fun testGenericClassBeforeCompanionBlock() {
+        runTest("testData/inspectionsLocal/redundantSemicolon/genericClassBeforeCompanionBlock.kt")
+    }
+
+    @Test
     @TestMetadata("ifElse.kt")
     fun testIfElse() {
         runTest("testData/inspectionsLocal/redundantSemicolon/ifElse.kt")
@@ -157,6 +175,12 @@ class KotlinInspectionWarningsTestGenerated : AbstractKotlinInspectionWarningsTe
     @TestMetadata("localClass5.kt")
     fun testLocalClass5() {
         runTest("testData/inspectionsLocal/redundantSemicolon/localClass5.kt")
+    }
+
+    @Test
+    @TestMetadata("objectBeforeCompanionBlock.kt")
+    fun testObjectBeforeCompanionBlock() {
+        runTest("testData/inspectionsLocal/redundantSemicolon/objectBeforeCompanionBlock.kt")
     }
 
     @Test
