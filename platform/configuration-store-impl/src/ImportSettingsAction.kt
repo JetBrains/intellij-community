@@ -31,6 +31,7 @@ import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.PathUtilRt
 import com.intellij.util.io.Compressor
 import com.intellij.util.io.Decompressor
+import com.intellij.util.ui.IoErrorText
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 import java.nio.file.Files
@@ -75,15 +76,15 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
       try {
         doImport(saveFile)
       }
-      catch (e1: ZipException) {
+      catch (ex: ZipException) {
         Messages.showErrorDialog(
-          ConfigurationStoreBundle.message("error.reading.settings.file", saveFile, e1.message),
+          ConfigurationStoreBundle.message("error.reading.settings.file", saveFile, ex.message),
           ConfigurationStoreBundle.message("title.invalid.file")
         )
       }
-      catch (e1: IOException) {
+      catch (ex: IOException) {
         Messages.showErrorDialog(
-          ConfigurationStoreBundle.message("error.reading.settings.file.2", saveFile, e1.message),
+          ConfigurationStoreBundle.message("error.reading.settings.file.2", saveFile, IoErrorText.message(ex)),
           IdeBundle.message("title.error.reading.file")
         )
       }
@@ -135,7 +136,6 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
       val filenameFilter = ImportSettingsFilenameFilter(getRelativeNamesToExtract(getMarkedComponents(dialog.exportableComponents)))
       val tempDir = Files.createTempDirectory(PathManager.getStartupScriptDir(), saveFile.fileName.toString())
       Decompressor.Zip(saveFile)
-        .withZipExtensions()
         .filter(filenameFilter)
         .extract(tempDir)
       Compressor.Zip(tempFile).use { zip ->
