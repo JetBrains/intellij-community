@@ -17,6 +17,8 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.ui.popup.JBPopup;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
+import com.intellij.openapi.ui.popup.PopupStep;
+import com.intellij.openapi.ui.popup.util.BaseListPopupStep;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.registry.RegistryManager;
 import com.intellij.psi.PsiClass;
@@ -99,23 +101,28 @@ final class JUnitParameterChooser {
   }
 
   void chooseAndRun() {
-    show(JBPopupFactory.getInstance()
-           .createConfirmation(JUnitBundle.message("choose.parameter.title", myTestName),
-                               JUnitBundle.message("choose.parameter.run.all"),
-                               JUnitBundle.message("choose.parameter.choose"),
-                               myRunConfiguration,
-                               () -> new JUnitParameterCollector(mySettings, myTestName).collect(new JUnitParameterCollector.Callback() {
-                                 @Override
-                                 public void onCollected(@NotNull List<Parameter> parameters) {
-                                   choose(parameters);
-                                 }
+    String runAll = JUnitBundle.message("choose.parameter.run.all");
+    Runnable collectAndChoose =
+      () -> new JUnitParameterCollector(mySettings, myTestName).collect(new JUnitParameterCollector.Callback() {
+        @Override
+        public void onCollected(@NotNull List<Parameter> parameters) {
+          choose(parameters);
+        }
 
-                                 @Override
-                                 public void onCancelled() {
-                                   // the user cancelled the build or the collection, so nothing may be launched
-                                 }
-                               }),
-                               0));
+        @Override
+        public void onCancelled() {
+          // the user cancelled the build or the collection, so nothing may be launched
+        }
+      });
+    // Esc in a confirmation popup runs its second option, and Esc in a list popup runs nothing
+    show(JBPopupFactory.getInstance().createListPopup(
+      new BaseListPopupStep<>(JUnitBundle.message("choose.parameter.title", myTestName),
+                              runAll, JUnitBundle.message("choose.parameter.choose")) {
+        @Override
+        public @Nullable PopupStep<?> onChosen(String selectedValue, boolean finalChoice) {
+          return doFinalStep(selectedValue.equals(runAll) ? myRunConfiguration : collectAndChoose);
+        }
+      }));
   }
 
   private void choose(@NotNull List<Parameter> parameters) {
