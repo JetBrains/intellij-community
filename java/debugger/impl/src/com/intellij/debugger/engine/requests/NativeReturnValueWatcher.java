@@ -58,7 +58,7 @@ public class NativeReturnValueWatcher implements ReturnValueWatcher {
         }
       }
       final Method method = event.method();
-      if (method != null && !DebuggerUtilsEx.isVoid(method)) {
+      if (method != null && !DebuggerUtilsEx.isVoid(method) && !MethodReturnValueFilter.isReturnValueIgnored(method)) {
         // remember methods with non-void return types only
         myLastMethodReturnValue = new MethodReturnValue(method, event.returnValue());
       }

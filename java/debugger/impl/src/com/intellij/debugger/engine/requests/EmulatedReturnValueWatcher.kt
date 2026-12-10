@@ -119,7 +119,7 @@ class EmulatedReturnValueWatcher(private val requestManager: EventRequestManager
         is State.FollowBase if event is BreakpointEvent -> transitionTo(State.RecordBase(newExitRequest()))
 
         is State.FollowCall if event is BreakpointEvent -> when (event.depth) {
-          baseDepth + 1 if (DebuggerUtilsEx.isVoid(s.callee) || isJvmInternal(s.callee)) ->
+          baseDepth + 1 if (DebuggerUtilsEx.isVoid(s.callee) || isJvmInternal(s.callee) || MethodReturnValueFilter.isReturnValueIgnored(s.callee)) ->
             transitionTo(State.FollowBase(newEntryRequest()))
           baseDepth + 1 -> transitionTo(State.RecordCall(s.callee, newExitRequest()))
           // The base frame returns, so an exception popped the callee.
