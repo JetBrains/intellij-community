@@ -1,15 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.ex
 
-import com.intellij.ide.GeneralLocalSettings
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ApplicationNamesInfo
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.util.PlatformUtils
 import com.intellij.util.io.TrashBin
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -28,10 +25,6 @@ import kotlin.io.path.name
 
 private val LOG = logger<WelcomeScreenProjectProvider>()
 private val EP_NAME: ExtensionPointName<WelcomeScreenProjectProvider> = ExtensionPointName("com.intellij.welcomeScreenProjectProvider")
-private const val PROPERTY_PROJECT_PATH = "%s.project.path"
-
-@Volatile
-private var cachedProjectsBasePath: String? = null
 
 @Internal
 fun getWelcomeScreenProjectProvider(): WelcomeScreenProjectProvider? {
@@ -145,13 +138,7 @@ abstract class WelcomeScreenProjectProvider {
   open fun shouldOpenInWelcomeScreenIfFileBelongsToProject(filePath: Path): Boolean = true
 
   protected open fun getWelcomeScreenProjectPath(): Path {
-    return Path.of(getProjectsBasePath(), getWelcomeScreenProjectDirName()).absolute()
-  }
-
-  private fun defaultProjectPath(): Path {
-    val defaultProjectDir = getUserHomeProjectDir()
-    cachedProjectsBasePath = defaultProjectDir
-    return Path.of(defaultProjectDir, getWelcomeScreenProjectDirName()).absolute()
+    return PathManager.getOriginalConfigDir().resolve(getWelcomeScreenProjectDirName()).absolute()
   }
 
   @OptIn(ExperimentalPathApi::class)
@@ -164,13 +151,6 @@ abstract class WelcomeScreenProjectProvider {
         projectPath.createDirectories()
       }
       catch (_: IOException) {
-        try {
-          val defaultPath = defaultProjectPath()
-          defaultPath.createDirectories()
-          return defaultPath
-        }
-        catch (_: IOException) {
-        }
       }
     }
     else {
@@ -289,32 +269,4 @@ abstract class WelcomeScreenProjectProvider {
   protected open fun getToolWindowIdsToExclusiveShowing(): Set<String> = emptySet()
 
   open fun addWelcomeProjectNewAction(): Boolean = true
-}
-
-@Suppress("DuplicatedCode")
-private fun getProjectsBasePath(): String {
-  cachedProjectsBasePath?.let { return it }
-
-  val application = ApplicationManager.getApplication()
-  val fromSettings = if (application == null || application.isHeadlessEnvironment) null else GeneralLocalSettings.getInstance().defaultProjectDirectory
-  if (!fromSettings.isNullOrEmpty()) {
-    return PathManager.getAbsolutePath(fromSettings)
-  }
-
-  if (cachedProjectsBasePath == null) {
-    val productName = ApplicationNamesInfo.getInstance().productName.lowercase()
-    val propertyName = String.format(PROPERTY_PROJECT_PATH, productName)
-    val propertyValue = System.getProperty(propertyName)
-    cachedProjectsBasePath = if (propertyValue != null) {
-      PathManager.getAbsolutePath(StringUtil.unquoteString(propertyValue, '"'))
-    }
-    else {
-      getUserHomeProjectDir()
-    }
-  }
-  return cachedProjectsBasePath!!
-}
-
-private fun getUserHomeProjectDir(): String {
-  return Path.of(System.getProperty("user.home"), ApplicationNamesInfo.getInstance().defaultProjectDirectoryName).toString()
 }
