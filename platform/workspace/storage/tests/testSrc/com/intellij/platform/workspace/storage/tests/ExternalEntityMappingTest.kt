@@ -12,7 +12,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntit
 import com.intellij.platform.workspace.storage.testEntities.entities.SourceEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifySampleEntity
 import com.intellij.platform.workspace.storage.toBuilder
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -579,7 +579,7 @@ class ExternalEntityMappingTest {
     val mergeBuilder = createBuilderFrom(updatedStorage)
     mergeBuilder.applyChangesFrom(diff2)
     val merged = mergeBuilder.toSnapshot()
-    assertEmpty(merged.entities(SampleEntity::class.java).toList())
+    assertThat(merged.entities(SampleEntity::class.java).toList()).isEmpty()
   }
 
   @Test

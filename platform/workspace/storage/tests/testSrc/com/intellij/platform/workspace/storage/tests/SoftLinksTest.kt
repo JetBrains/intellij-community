@@ -19,7 +19,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.TooDeepCont
 import com.intellij.platform.workspace.storage.testEntities.entities.WithListSoftLinksEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.WithSoftLinkEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyNamedEntity
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,7 +56,7 @@ class SoftLinksTest {
 
     // Check
     assertTrue(NameId(newId) in builder)
-    assertOneElement(builder.referrers(NameId(newId), WithSoftLinkEntity::class.java).toList())
+    assertThat(builder.referrers(NameId(newId), WithSoftLinkEntity::class.java).toList()).singleElement()
     // Check first added/last removed
     assertTrue(NameId(id) in builder.changeLog.removedSymbolicIds())
     assertTrue(NameId(newId) in builder.changeLog.addedSymbolicIds())
@@ -87,7 +87,7 @@ class SoftLinksTest {
 
     // Check
     assertNotNull(NameId(newId) in builder)
-    assertOneElement(builder.referrers(NameId(newId), WithSoftLinkEntity::class.java).toList())
+    assertThat(builder.referrers(NameId(newId), WithSoftLinkEntity::class.java).toList()).singleElement()
     assertTrue(NameId(id) in builder.changeLog.removedSymbolicIds())
     assertTrue(NameId(newId) in builder.changeLog.addedSymbolicIds())
 
@@ -103,7 +103,7 @@ class SoftLinksTest {
 
     // Check
     assertNotNull(NameId(id) in builder)
-    assertOneElement(builder.referrers(NameId(id), WithSoftLinkEntity::class.java).toList())
+    assertThat(builder.referrers(NameId(id), WithSoftLinkEntity::class.java).toList()).singleElement()
     assertTrue(NameId(id) in builder.changeLog.addedSymbolicIds())
     assertTrue(NameId(newId) in builder.changeLog.removedSymbolicIds())
   }

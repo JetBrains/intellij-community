@@ -10,7 +10,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.MiddleEntit
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyLeftEntity
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -30,8 +30,8 @@ class AbstractEntitiesTest {
 
     val storage = builder.toSnapshot()
 
-    val leftEntity = assertOneElement(storage.entities(LeftEntity::class.java).toList())
-    assertOneElement(leftEntity.children.toList())
+    val leftEntity = assertThat(storage.entities(LeftEntity::class.java).toList()).singleElement().actual()
+    assertThat(leftEntity.children.toList()).singleElement()
   }
 
   @Test
@@ -53,8 +53,8 @@ class AbstractEntitiesTest {
 
     val storage = builder.toSnapshot()
 
-    val actualLeftEntity = assertOneElement(storage.entities(LeftEntity::class.java).toList())
-    val actualChild = assertOneElement(actualLeftEntity.children.toList())
+    val actualLeftEntity = assertThat(storage.entities(LeftEntity::class.java).toList()).singleElement().actual()
+    val actualChild = assertThat(actualLeftEntity.children.toList()).singleElement().actual()
     assertEquals(anotherMiddleEntity.property, (actualChild as MiddleEntity).property)
     assertEquals(anotherMiddleEntity.property, (actualChild as MiddleEntity).property)
   }
@@ -75,8 +75,8 @@ class AbstractEntitiesTest {
 
     val storage = builder.toSnapshot()
 
-    val actualLeftEntity = assertOneElement(storage.entities(LeftEntity::class.java).toList())
-    val actualChild = assertOneElement(actualLeftEntity.children.toList())
+    val actualLeftEntity = assertThat(storage.entities(LeftEntity::class.java).toList()).singleElement().actual()
+    val actualChild = assertThat(actualLeftEntity.children.toList()).singleElement().actual()
     assertEquals(anotherMiddleEntity.property, (actualChild as MiddleEntity).property)
     assertEquals(anotherMiddleEntity.property, (actualChild as MiddleEntity).property)
   }
@@ -102,7 +102,7 @@ class AbstractEntitiesTest {
 
     builder.applyChangesFrom(anotherBuilder)
 
-    val actualLeftEntity = assertOneElement(builder.entities(LeftEntity::class.java).toList())
+    val actualLeftEntity = assertThat(builder.entities(LeftEntity::class.java).toList()).singleElement().actual()
     val children = actualLeftEntity.children.toList() as List<MiddleEntity>
     assertEquals(2, children.size)
     assertTrue(children.any { it.property == "Another" })

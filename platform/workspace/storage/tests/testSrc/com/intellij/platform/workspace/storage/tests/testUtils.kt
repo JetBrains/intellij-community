@@ -18,10 +18,10 @@ import com.intellij.platform.workspace.storage.impl.containers.BidirectionalLong
 import com.intellij.platform.workspace.storage.impl.serialization.EntityStorageSerializerImpl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheSerializer.PluginAwareEntityTypesResolver
-import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertNull
-import junit.framework.TestCase.assertTrue
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Files
 import java.util.function.BiPredicate
 import kotlin.reflect.full.memberProperties
@@ -103,8 +103,8 @@ abstract class BaseSerializationChecker {
     if (!equals(actual, expected, BiPredicate(comparator))) {
       val expectedString: String = expected.toString()
       val actualString: String = actual.toString()
-      Assert.assertEquals("", expectedString, actualString)
-      Assert.fail(
+      Assertions.assertEquals(expectedString, actualString, "")
+      Assertions.fail<Unit>(
         "Warning! 'toString' does not reflect the difference.\nExpected: $expectedString\nActual: $actualString")
     }
   }
@@ -125,15 +125,15 @@ abstract class BaseSerializationChecker {
     for ((key, value) in actual) {
       val expectedValue = local.remove(key)
       if (expectedValue == null) {
-        Assert.fail(String.format("Expected to find '%s' -> '%s' mapping but it doesn't exist", key, value))
+        Assertions.fail<Unit>(String.format("Expected to find '%s' -> '%s' mapping but it doesn't exist", key, value))
       }
       if (!valuesComparator(expectedValue, value)) {
-        Assert.fail(
+        Assertions.fail<Unit>(
           String.format("Expected to find '%s' value for the key '%s' but got '%s'", expectedValue, key, value))
       }
     }
     if (local.isNotEmpty()) {
-      Assert.fail("No mappings found for the following keys: " + local.keys)
+      Assertions.fail<Unit>("No mappings found for the following keys: " + local.keys)
     }
   }
 
@@ -147,7 +147,7 @@ abstract class BaseSerializationChecker {
       assertOrderedEquals(expectedValue.sortedBy { it.toString() }, value.sortedBy { it.toString() }, ::valuesComparator)
     }
     if (!local.isEmpty()) {
-      Assert.fail("No mappings found for the following keys: " + local.keys)
+      Assertions.fail<Unit>("No mappings found for the following keys: " + local.keys)
     }
   }
 
@@ -158,16 +158,16 @@ abstract class BaseSerializationChecker {
       val expectedValue = local.remove(key)
 
       if (expectedValue == null) {
-        Assert.fail(String.format("Expected to find '%s' -> '%s' mapping but it doesn't exist", key, value))
+        Assertions.fail<Unit>(String.format("Expected to find '%s' -> '%s' mapping but it doesn't exist", key, value))
       }
 
       if (!valuesComparator(expectedValue, value)) {
-        Assert.fail(
+        Assertions.fail<Unit>(
           String.format("Expected to find '%s' value for the key '%s' but got '%s'", expectedValue, key, value))
       }
     }
     if (local.isNotEmpty()) {
-      Assert.fail("No mappings found for the following keys: " + local.keys)
+      Assertions.fail<Unit>("No mappings found for the following keys: " + local.keys)
     }
   }
 

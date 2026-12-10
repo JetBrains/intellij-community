@@ -4,11 +4,14 @@ package com.intellij.platform.workspace.storage.tests.metadata.serialization
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource
 import com.intellij.platform.workspace.storage.tests.createEmptyBuilder
-import org.junit.Assert
-import org.junit.Ignore
-import org.junit.Test
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
-class SimpleMetadataSerializationTest : MetadataSerializationTest() {
+@TestFixtures
+class SimpleMetadataSerializationTest {
+  private val metadataSerialization by metadataSerializationFixture()
 
   @Test
   fun `changed props order entity`() {
@@ -22,8 +25,8 @@ class SimpleMetadataSerializationTest : MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedPropsOrderEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ChangedPropsOrderEntity"
         Start comparing cache: Own property "list"     with current: Own property "data"
           Cache: name = list, Current: name = data    Result: not equal
@@ -44,8 +47,8 @@ class SimpleMetadataSerializationTest : MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedValueTypeEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ChangedValueTypeEntity"
         Start comparing cache: Own property "someKey"     with current: Own property "someKey"
           Start comparing cache: Primitive type     with current: Primitive type
@@ -86,8 +89,8 @@ class SimpleMetadataSerializationTest : MetadataSerializationTest() {
       parentEntity = oneToManyRefEntity
     }
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.OneToManyRefEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.OneToManyRefEntity"
         Start comparing cache: Own property "anotherEntity"     with current: Own property "anotherEntity"
           Start comparing cache: Entity reference     with current: Entity reference
@@ -112,8 +115,8 @@ class SimpleMetadataSerializationTest : MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.SimplePropsEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.SimplePropsEntity"
         Start comparing cache: Own property "map"     with current: Own property "map"
           Start comparing cache: Parametrized type     with current: Parametrized type
@@ -149,8 +152,8 @@ class SimpleMetadataSerializationTest : MetadataSerializationTest() {
       parentEntity = oneToOneRefEntity
     }
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.OneToOneRefEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.OneToOneRefEntity"
         Start comparing cache: Own property "anotherEntity"     with current: Own property "anotherEntity"
           Start comparing cache: Entity reference     with current: Entity reference
@@ -182,8 +185,8 @@ class SimpleMetadataSerializationTest : MetadataSerializationTest() {
       parentEntity = oneToOneRefEntity
     }
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.OneToOneRefEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.OneToOneRefEntity"
         Start comparing cache: Own property "anotherEntity"     with current: Own property "anotherEntity"
           Start comparing cache: Entity reference     with current: Entity reference
@@ -195,7 +198,7 @@ class SimpleMetadataSerializationTest : MetadataSerializationTest() {
     """.trimIndent(), cacheDiff)
   }
 
-  @Ignore("Disabled while the hash is naively counted")
+  @Disabled("Disabled while the hash is naively counted")
   @Test //cache version and current version should be the same
   fun `key prop entity`() {
     val virtualFileManager = VirtualFileUrlManagerImpl()

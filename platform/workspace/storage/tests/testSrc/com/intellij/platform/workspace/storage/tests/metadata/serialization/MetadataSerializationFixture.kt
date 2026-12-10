@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.tests.metadata.serialization
 
 import com.intellij.platform.workspace.storage.EntityStorage
@@ -12,29 +12,35 @@ import com.intellij.platform.workspace.storage.metadata.resolver.TypeMetadataRes
 import com.intellij.platform.workspace.storage.tests.metadata.serialization.service.TestClassToIntConverter
 import com.intellij.platform.workspace.storage.tests.metadata.serialization.service.TestTypeMetadataResolver
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import org.junit.After
-import org.junit.Before
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import java.nio.file.Files
 
-abstract class MetadataSerializationTest {
-  private val classToIntConverter = ClassToIntConverter.getInstance()
-  private val typeMetadataResolver = TypeMetadataResolver.getInstance()
-  private val metadataTypesFqnComparator = fqnsComparator
+/**
+ * Replaces the [ClassToIntConverter], the [TypeMetadataResolver] and the metadata types FQN comparator with the test versions
+ * for the duration of a test, and restores the original ones after the test.
+ * The test versions map the `cacheVersion` entity classes to the `currentVersion` entity classes.
+ */
+internal fun metadataSerializationFixture(): TestFixture<MetadataSerializationFixture> = testFixture {
+  val classToIntConverter = ClassToIntConverter.getInstance()
+  val typeMetadataResolver = TypeMetadataResolver.getInstance()
+  val metadataTypesFqnComparator = fqnsComparator
 
-  @Before
-  fun setUp() {
-    ClassToIntConverter.replaceClassToIntConverter(TestClassToIntConverter(classToIntConverter))
-    TypeMetadataResolver.replaceTypeMetadataResolver(TestTypeMetadataResolver(typeMetadataResolver))
-    replaceMetadataTypesFqnComparator(getTestMetadataTypesFqnComparator())
-  }
+  ClassToIntConverter.replaceClassToIntConverter(TestClassToIntConverter(classToIntConverter))
+  TypeMetadataResolver.replaceTypeMetadataResolver(TestTypeMetadataResolver(typeMetadataResolver))
+  replaceMetadataTypesFqnComparator { cache, current -> cache.replaceCacheVersion() == current }
 
-  @After
-  fun tearDown() {
+  initialized(MetadataSerializationFixture()) {
     ClassToIntConverter.replaceClassToIntConverter(classToIntConverter)
     TypeMetadataResolver.replaceTypeMetadataResolver(typeMetadataResolver)
     replaceMetadataTypesFqnComparator(metadataTypesFqnComparator)
   }
+}
 
+internal class MetadataSerializationFixture {
+  /**
+   * Serializes [storage] to a temporary file and returns the metadata diff between the serialized cache and the current entity classes.
+   */
   fun calculateCacheDiff(storage: EntityStorage, virtualFileManager: VirtualFileUrlManager): String {
     deserialization = false
     storage as ImmutableEntityStorageImpl
@@ -53,7 +59,4 @@ abstract class MetadataSerializationTest {
       Files.deleteIfExists(file)
     }
   }
-
-  private fun getTestMetadataTypesFqnComparator(): (String, String) -> Boolean =
-    { cache, current -> cache.replaceCacheVersion() == current }
 }

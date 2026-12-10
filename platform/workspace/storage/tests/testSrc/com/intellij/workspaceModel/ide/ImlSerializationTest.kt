@@ -11,31 +11,29 @@ import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntity2
 import com.intellij.platform.workspace.storage.tests.SerializationRoundTripChecker
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.workspaceModel.ide.impl.jps.serialization.asConfigLocation
 import com.intellij.workspaceModel.ide.impl.jps.serialization.loadProject
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Ignore
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.system.measureTimeMillis
 import kotlin.test.assertTrue
 
+@TestApplication
 class ImlSerializationTest {
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
   private val externalMappingKey = ExternalMappingKey.create<Any>("test.my.index")
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    virtualFileManager = WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager()
   }
 
   @Test
@@ -99,11 +97,5 @@ class ImlSerializationTest {
     }
     println("Time: $timeMillis ms")
     return byteArray
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
   }
 }

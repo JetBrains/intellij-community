@@ -15,7 +15,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntit
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntityBuilder
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentMultipleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentMultipleEntity
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -127,7 +127,7 @@ class ParentChildReferenceTest {
     val builder = MutableEntityStorage.create()
     builder.addEntity(parentEntity)
 
-    assertEmpty((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!)
+    assertThat((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!).isEmpty()
     children.forEach { child ->
       child as ModifiableWorkspaceEntityBase<*, *>
       assertNull(child.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
@@ -165,7 +165,7 @@ class ParentChildReferenceTest {
     val builder = MutableEntityStorage.create()
     builder.addEntity(childEntity)
 
-    assertEmpty((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!)
+    assertThat((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!).isEmpty()
     assertNull(childEntity.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
 
     val childEntityFromStore = builder.entities(ChildMultipleEntity::class.java).single()
@@ -221,7 +221,7 @@ class ParentChildReferenceTest {
 
     builder.addEntity(parentEntity)
 
-    assertEmpty((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!)
+    assertThat((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!).isEmpty()
     assertNull(firstChild.entityLinks[EntityLink(false, CHILD_CONNECTION_ID)])
 
     val childEntityFromStore = builder.entities(ChildMultipleEntity::class.java).single()

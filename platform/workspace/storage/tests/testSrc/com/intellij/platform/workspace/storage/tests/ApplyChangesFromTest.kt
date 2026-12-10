@@ -39,8 +39,8 @@ import com.intellij.platform.workspace.storage.testEntities.entities.modifyXChil
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyXParentEntity
 import com.intellij.platform.workspace.storage.toBuilder
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.assertErrorLogged
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.RepetitionInfo
@@ -166,7 +166,7 @@ class ApplyChangesFromTest {
     val res = target.applyChanges(source) as ImmutableEntityStorageImpl
     res.assertConsistency()
 
-    assertOneElement(res.entities(XParentEntity::class.java).toList())
+    assertThat(res.entities(XParentEntity::class.java).toList()).singleElement()
     assertTrue(res.entities(XChildEntity::class.java).toList().isEmpty())
   }
 
@@ -494,8 +494,8 @@ class ApplyChangesFromTest {
 
     target.applyChangesFrom(source)
 
-    val extractedParent = assertOneElement(target.entities(XParentEntity::class.java).toList())
-    val extractedOptionalChild = assertOneElement(extractedParent.optionalChildren.toList())
+    val extractedParent = assertThat(target.entities(XParentEntity::class.java).toList()).singleElement().actual()
+    val extractedOptionalChild = assertThat(extractedParent.optionalChildren.toList()).singleElement().actual()
     assertEquals(parentAndChildProperty, extractedOptionalChild.childProperty)
   }
 
@@ -512,8 +512,8 @@ class ApplyChangesFromTest {
 
     target.applyChangesFrom(source)
 
-    val extractedParent = assertOneElement(target.entities(XParentEntity::class.java).toList())
-    val extractedOptionalChild = assertOneElement(extractedParent.optionalChildren.toList())
+    val extractedParent = assertThat(target.entities(XParentEntity::class.java).toList()).singleElement().actual()
+    val extractedOptionalChild = assertThat(extractedParent.optionalChildren.toList()).singleElement().actual()
     assertEquals(parentAndChildProperty, extractedOptionalChild.childProperty)
   }
 
@@ -530,8 +530,8 @@ class ApplyChangesFromTest {
 
     target.applyChangesFrom(source)
 
-    val extractedParent = assertOneElement(target.entities(XParentEntity::class.java).toList())
-    val extractedOptionalChild = assertOneElement(extractedParent.optionalChildren.toList())
+    val extractedParent = assertThat(target.entities(XParentEntity::class.java).toList()).singleElement().actual()
+    val extractedOptionalChild = assertThat(extractedParent.optionalChildren.toList()).singleElement().actual()
     assertEquals(parentAndChildProperty, extractedOptionalChild.childProperty)
   }
 
@@ -553,7 +553,7 @@ class ApplyChangesFromTest {
 
     target.applyChangesFrom(source)
 
-    assertOneElement(target.entities(SampleEntity::class.java).toList())
+    assertThat(target.entities(SampleEntity::class.java).toList()).singleElement()
   }
 
   @RepeatedTest(10)
@@ -581,7 +581,7 @@ class ApplyChangesFromTest {
     val res = initial.applyChanges(source)
 
     assertTrue(res.entities(XChildWithOptionalParentEntity::class.java).toList().isEmpty())
-    val newParent = assertOneElement(res.entities(XParentEntity::class.java).toList())
+    val newParent = assertThat(res.entities(XParentEntity::class.java).toList()).singleElement().actual()
     assertTrue(newParent.optionalChildren.toList().isEmpty())
   }
 
@@ -609,7 +609,7 @@ class ApplyChangesFromTest {
     val res = initial.applyChanges(source)
 
     assertEquals(2, res.entities(XChildWithOptionalParentEntity::class.java).toList().size)
-    val newParent = assertOneElement(res.entities(XParentEntity::class.java).toList())
+    val newParent = assertThat(res.entities(XParentEntity::class.java).toList()).singleElement().actual()
     assertTrue(newParent.optionalChildren.toList().isEmpty())
   }
 

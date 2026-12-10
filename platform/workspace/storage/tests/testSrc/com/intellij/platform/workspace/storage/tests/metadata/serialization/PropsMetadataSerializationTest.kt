@@ -4,11 +4,15 @@ package com.intellij.platform.workspace.storage.tests.metadata.serialization
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource
 import com.intellij.platform.workspace.storage.tests.createEmptyBuilder
-import org.junit.Assert
-import org.junit.Ignore
-import org.junit.Test
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
-class PropsMetadataSerializationTest: MetadataSerializationTest() {
+@TestFixtures
+class PropsMetadataSerializationTest {
+  private val metadataSerialization by metadataSerializationFixture()
+
   @Test
   fun `changed property data class entity`() {
     val builder = createEmptyBuilder()
@@ -19,8 +23,8 @@ class PropsMetadataSerializationTest: MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedPropertyDataClass"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ChangedPropertyDataClass"
         Start comparing cache: Own property "propertyToChange"     with current: Own property "propertyToChange"
           Start comparing cache: Custom type     with current: Custom type
@@ -49,8 +53,8 @@ class PropsMetadataSerializationTest: MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ComputablePropEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ComputablePropEntity"
         Sizes of cache properties (3) and current properties (4) are different    Result: not equal
       End comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ComputablePropEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ComputablePropEntity"    Result: not equal
@@ -79,8 +83,8 @@ class PropsMetadataSerializationTest: MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedComputableSymbolicIdEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ChangedComputableSymbolicIdEntity"
         symbolicId    Result: not equal
       End comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedComputableSymbolicIdEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ChangedComputableSymbolicIdEntity"    Result: not equal
@@ -88,7 +92,7 @@ class PropsMetadataSerializationTest: MetadataSerializationTest() {
     """.trimIndent(), cacheDiff)
   }
 
-  @Ignore("Disabled while the hash is naively counted")
+  @Disabled("Disabled while the hash is naively counted")
   @Test //cache version and current version should be the same
   fun `changed computable props order`() {
     val builder = createEmptyBuilder()
@@ -107,7 +111,7 @@ class PropsMetadataSerializationTest: MetadataSerializationTest() {
 
   // NULLABLE PROPERTIES
 
-  @Ignore("Disabled while the hash is naively counted")
+  @Disabled("Disabled while the hash is naively counted")
   @Test //cache version and current version should be the same
   fun `not null to null entity`() {
     val builder = createEmptyBuilder()
@@ -131,8 +135,8 @@ class PropsMetadataSerializationTest: MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.NullToNotNullEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.NullToNotNullEntity"
         Start comparing cache: Own property "nullString"     with current: Own property "nullString"
           Start comparing cache: Primitive type     with current: Primitive type
@@ -146,7 +150,7 @@ class PropsMetadataSerializationTest: MetadataSerializationTest() {
 
 
   // DEFAULT PROPERTIES
-  @Ignore("Disabled while the hash is naively counted")
+  @Disabled("Disabled while the hash is naively counted")
   @Test //cache version and current version should be the same
   fun `default prop entity`() {
     val builder = createEmptyBuilder()

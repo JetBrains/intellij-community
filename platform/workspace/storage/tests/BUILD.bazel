@@ -54,7 +54,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//libraries/jetcheck",
-        "//libraries/junit4",
+        "//libraries/assertj-core",
         "//libraries/junit6",
         "//platform/workspace/storage/tests/testFramework",
         "//platform/backend/workspace",

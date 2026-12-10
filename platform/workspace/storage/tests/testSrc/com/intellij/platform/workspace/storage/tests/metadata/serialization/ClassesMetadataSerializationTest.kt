@@ -4,11 +4,15 @@ package com.intellij.platform.workspace.storage.tests.metadata.serialization
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource
 import com.intellij.platform.workspace.storage.tests.createEmptyBuilder
-import org.junit.Assert
-import org.junit.Ignore
-import org.junit.Test
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
-class ClassesMetadataSerializationTest: MetadataSerializationTest() {
+@TestFixtures
+class ClassesMetadataSerializationTest {
+  private val metadataSerialization by metadataSerializationFixture()
+
   // SEALED CLASSES
   @Test
   fun `simple sealed class entity`() {
@@ -20,8 +24,8 @@ class ClassesMetadataSerializationTest: MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.SimpleSealedClassEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.SimpleSealedClassEntity"
         Start comparing cache: Own property "someData"     with current: Own property "someData"
           Start comparing cache: Custom type     with current: Custom type
@@ -37,7 +41,7 @@ class ClassesMetadataSerializationTest: MetadataSerializationTest() {
     """.trimIndent(), cacheDiff)
   }
 
-  @Ignore("Disabled while the hash is naively counted")
+  @Disabled("Disabled while the hash is naively counted")
   @Test //cache version and current version should be the same
   fun `subset sealed class entity`() {
     val builder = createEmptyBuilder()
@@ -62,8 +66,8 @@ class ClassesMetadataSerializationTest: MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
        Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedEnumNameEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.ChangedEnumNameEntity"
          Start comparing cache: Own property "someEnum"     with current: Own property "someEnum"
            Start comparing cache: Custom type     with current: Custom type
@@ -99,8 +103,8 @@ class ClassesMetadataSerializationTest: MetadataSerializationTest() {
       SampleEntitySource("test")
     )
 
-    val cacheDiff = calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
-    Assert.assertEquals("""
+    val cacheDiff = metadataSerialization.calculateCacheDiff(builder.toSnapshot(), VirtualFileUrlManagerImpl())
+    Assertions.assertEquals("""
       Start comparing cache: Entity "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.SubsetEnumEntity"     with current: Entity "com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.SubsetEnumEntity"
         Start comparing cache: Own property "someEnum"     with current: Own property "someEnum"
           Start comparing cache: Custom type     with current: Custom type

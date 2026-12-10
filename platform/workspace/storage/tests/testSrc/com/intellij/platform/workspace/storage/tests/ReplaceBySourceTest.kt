@@ -52,8 +52,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.modifyNamed
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyTreeMultiparentLeafEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyWithListSoftLinksEntity
 import com.intellij.platform.workspace.storage.toBuilder
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.RepetitionInfo
@@ -245,9 +244,9 @@ class ReplaceBySourceTest {
 
     rbsAllSources()
 
-    val child = assertOneElement(builder.entities(NamedChildEntity::class.java).toList())
+    val child = assertThat(builder.entities(NamedChildEntity::class.java).toList()).singleElement().actual()
     assertEquals("newProperty", child.parentEntity.myName)
-    assertOneElement(builder.entities(NamedEntity::class.java).toList())
+    assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement()
     builder.assertConsistency()
   }
 
@@ -265,9 +264,9 @@ class ReplaceBySourceTest {
 
     rbsAllSources()
 
-    val updatedChild = assertOneElement(builder.entities(NamedChildEntity::class.java).toList())
+    val updatedChild = assertThat(builder.entities(NamedChildEntity::class.java).toList()).singleElement().actual()
     assertEquals("newProperty", updatedChild.childProperty)
-    assertEquals(updatedChild, assertOneElement(builder.entities(NamedEntity::class.java).toList()).children.single())
+    assertEquals(updatedChild, assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement().actual().children.single())
     builder.assertConsistency()
   }
 
@@ -377,9 +376,9 @@ class ReplaceBySourceTest {
 
     rbsAllSources()
 
-    assertEmpty(builder.entities(NamedChildEntity::class.java).toList())
-    assertOneElement(builder.entities(NamedEntity::class.java).toList())
-    assertEmpty(builder.entities(NamedEntity::class.java).single().children.toList())
+    assertThat(builder.entities(NamedChildEntity::class.java).toList()).isEmpty()
+    assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement()
+    assertThat(builder.entities(NamedEntity::class.java).single().children.toList()).isEmpty()
     builder.assertConsistency()
   }
 
@@ -411,8 +410,8 @@ class ReplaceBySourceTest {
     builder.replaceBySource({ it is MySource }, replacement)
 
     builder.assertConsistency()
-    assertOneElement(builder.entities(NamedEntity::class.java).toList())
-    val child = assertOneElement(builder.entities(NamedChildEntity::class.java).toList())
+    assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement()
+    val child = assertThat(builder.entities(NamedChildEntity::class.java).toList()).singleElement().actual()
     assertEquals("MySourceChild", child.childProperty)
   }
 
@@ -446,9 +445,9 @@ class ReplaceBySourceTest {
 
     builder.replaceBySource({ it is MySource }, replacement)
 
-    assertEmpty(builder.entities(NamedChildEntity::class.java).toList())
-    assertOneElement(builder.entities(NamedEntity::class.java).toList())
-    assertEmpty(builder.entities(NamedEntity::class.java).single().children.toList())
+    assertThat(builder.entities(NamedChildEntity::class.java).toList()).isEmpty()
+    assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement()
+    assertThat(builder.entities(NamedEntity::class.java).single().children.toList()).isEmpty()
     builder.assertConsistency()
   }
 
@@ -483,8 +482,8 @@ class ReplaceBySourceTest {
     replacement.assertConsistency()
 
     rbsAllSources()
-    assertEquals("NewName", assertOneElement(builder.entities(NamedEntity::class.java).toList()).myName)
-    assertEquals("NewName", assertOneElement(builder.entities(WithSoftLinkEntity::class.java).toList()).link.presentableName)
+    assertEquals("NewName", assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement().actual().myName)
+    assertEquals("NewName", assertThat(builder.entities(WithSoftLinkEntity::class.java).toList()).singleElement().actual().link.presentableName)
 
     builder.assertConsistency()
   }
@@ -525,9 +524,9 @@ class ReplaceBySourceTest {
     rbsAllSources()
     builder.assertConsistency()
 
-    assertOneElement(builder.entities(NamedEntity::class.java).toList())
-    assertOneElement(builder.entities(ComposedIdSoftRefEntity::class.java).toList())
-    assertOneElement(builder.entities(ComposedLinkEntity::class.java).toList())
+    assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement()
+    assertThat(builder.entities(ComposedIdSoftRefEntity::class.java).toList()).singleElement()
+    assertThat(builder.entities(ComposedLinkEntity::class.java).toList()).singleElement()
   }
 
   @RepeatedTest(10)

@@ -12,7 +12,7 @@ import com.intellij.platform.workspace.storage.impl.serialization.EntityStorageS
 import com.intellij.platform.workspace.storage.tests.BaseSerializationChecker
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.util.ReflectionUtil
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 import java.nio.file.Files
 
 internal var deserialization = false
@@ -69,7 +69,7 @@ object MetadataSerializationRoundTripChecker: BaseSerializationChecker() {
   override fun <T> valuesComparator(expected: T, actual: T): Boolean = expected.toString() == actual.toString()
 
   override fun assertEntitiesEqual(expected: List<WorkspaceEntityData<*>?>, actual: List<WorkspaceEntityData<*>?>) =
-    Assert.assertTrue(equals(expected, actual) { a, b -> a == null && b == null || a != null && b != null && fieldsToString(a) == fieldsToString(b) })
+    Assertions.assertTrue(equals(expected, actual) { a, b -> a == null && b == null || a != null && b != null && fieldsToString(a) == fieldsToString(b) })
 
   private fun fieldsToString(any: Any?): String {
     if (any == null) {

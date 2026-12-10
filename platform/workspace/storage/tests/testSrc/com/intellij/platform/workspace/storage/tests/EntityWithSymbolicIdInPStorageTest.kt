@@ -13,9 +13,8 @@ import com.intellij.platform.workspace.storage.testEntities.entities.XParentEnti
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyLinkedListEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyNamedEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyXParentEntity
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.assertErrorLogged
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Disabled
@@ -86,7 +85,7 @@ class EntityWithSymbolicIdInPStorageTest {
     builder.assertConsistency()
     builder.removeEntity(parent)
     builder.assertConsistency()
-    assertEmpty(builder.entities(XChildEntity::class.java).toList())
+    assertThat(builder.entities(XChildEntity::class.java).toList()).isEmpty()
   }
 
   @Test
@@ -120,7 +119,7 @@ class EntityWithSymbolicIdInPStorageTest {
     }
     catch (e: AssertionError) {
       assert(e.cause is SymbolicIdAlreadyExistsException)
-      assertOneElement(builder.entities(NamedEntity::class.java).toList())
+      assertThat(builder.entities(NamedEntity::class.java).toList()).singleElement()
     }
   }
 
@@ -155,6 +154,6 @@ class EntityWithSymbolicIdInPStorageTest {
         this.myName = "MyName"
       }
     }
-    assertOneElement(builder.entities(NamedEntity::class.java).toList().filter { it.myName == "MyName" })
+    assertThat(builder.entities(NamedEntity::class.java).toList().filter { it.myName == "MyName" }).singleElement()
   }
 }
