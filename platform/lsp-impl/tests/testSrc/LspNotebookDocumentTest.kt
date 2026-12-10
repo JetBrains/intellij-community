@@ -144,7 +144,7 @@ internal class LspNotebookDocumentTest {
       val bootstrapFile = codeInsightFixture.configureByText("bootstrap.txt", "bootstrap").virtualFile
       val serverSession = fakeLspIntegration.serverSession(bootstrapFile)
 
-      val virtualFile = codeInsightFixture.configureByText("test.test-notebook", content).virtualFile
+      val virtualFile = codeInsightFixture.addFileToProject("test.test-notebook", content).virtualFile
       val expectedUri = serverSession.fileUri(virtualFile)
 
       val didOpen = serverSession.expectNotification(serverSession.NOTEBOOK_DID_OPEN) { params ->
