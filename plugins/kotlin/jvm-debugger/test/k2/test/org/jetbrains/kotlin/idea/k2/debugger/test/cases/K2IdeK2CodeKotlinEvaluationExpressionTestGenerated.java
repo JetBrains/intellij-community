@@ -133,6 +133,16 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
         runTest("../testData/evaluationExpression/genericCastOnCollectionElement.kt");
     }
 
+    @TestMetadata("genericCastOnMapEntry.kt")
+    public void testGenericCastOnMapEntry() throws Exception {
+        runTest("../testData/evaluationExpression/genericCastOnMapEntry.kt");
+    }
+
+    @TestMetadata("genericCastOnMapEntryInJavaFrame.kt")
+    public void testGenericCastOnMapEntryInJavaFrame() throws Exception {
+        runTest("../testData/evaluationExpression/genericCastOnMapEntryInJavaFrame.kt");
+    }
+
     @TestMetadata("genericCastToJavaClass.kt")
     public void testGenericCastToJavaClass() throws Exception {
         runTest("../testData/evaluationExpression/genericCastToJavaClass.kt");

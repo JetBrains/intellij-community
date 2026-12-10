@@ -3,12 +3,17 @@ package genericCastToJavaClass
 
 fun main() {
     val m: JMarker = JBox("java")
+    val error: Any = Throwable("boom")
     //Breakpoint!
     println()
 }
 
 // VARIABLE_PATH: m.size
 // EVAL_EXPRESSION: (m as JBox<*>).size
+
+// A Java class with a Kotlin mapping keeps its Java name, so its private field resolves.
+// VARIABLE_PATH: error.detailMessage
+// EVAL_EXPRESSION: (error as Throwable).detailMessage
 
 // FILE: genericCastToJavaClass/JBox.java
 package genericCastToJavaClass;

@@ -1,0 +1,10 @@
+LineBreakpoint created at genericCastOnMapEntry.kt:12
+Run Java
+Connected to the target VM
+genericCastOnMapEntry.kt:12
+Compile bytecode for (values.entries.elementAt(0).value as B<*>).v
+Compile bytecode for (keys.entries.elementAt(0).key as B<*>).v
+Compile bytecode for (nested.entries.elementAt(0).value as kotlin.collections.Map<*, *>).entries.elementAt(0).value
+Disconnected from the target VM
+
+Process finished with exit code 0

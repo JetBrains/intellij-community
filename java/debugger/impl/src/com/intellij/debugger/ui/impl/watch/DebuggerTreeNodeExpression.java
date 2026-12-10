@@ -17,6 +17,7 @@ import com.intellij.psi.PsiClassType;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementFactory;
 import com.intellij.psi.PsiExpression;
+import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiParenthesizedExpression;
 import com.intellij.psi.PsiResolveHelper;
 import com.intellij.psi.PsiType;
@@ -90,8 +91,8 @@ public final class DebuggerTreeNodeExpression {
     }
 
     if (castNeeded) {
-      if (thisClass != null && isObjectWithoutPsiClass(howToEvaluateThisValue, howToEvaluateThis.getProject())) {
-        // If the object does not have a PSI class, we cannot cast it to the runtime type.
+      if (thisClass != null && isObjectWithoutNameableClass(howToEvaluateThisValue, howToEvaluateThis.getProject())) {
+        // If the code cannot name the runtime class of the object, we cannot cast it to the runtime type.
         // Instead, we cast to `thisClass`.
         howToEvaluateThis = castToType(howToEvaluateThis, PsiTypesUtil.getClassType(thisClass));
       }
@@ -123,12 +124,19 @@ public final class DebuggerTreeNodeExpression {
   }
 
   /**
-   * Returns {@code true} if {@code value} is an object whose runtime class has no PSI class.
-   * An example is a Kotlin anonymous object.
+   * Returns {@code true} if {@code value} is an object whose runtime class has no PSI class, or is private, or is nested in a private class.
+   * Examples are a Kotlin anonymous object and {@code java.util.Collections.SingletonMap}.
    */
-  private static boolean isObjectWithoutPsiClass(Value value, Project project) {
-    return value instanceof ObjectReference reference &&
-           DebuggerUtils.findClass(reference.referenceType().name(), project, GlobalSearchScope.allScope(project)) == null;
+  private static boolean isObjectWithoutNameableClass(Value value, Project project) {
+    if (!(value instanceof ObjectReference reference)) return false;
+    PsiClass psiClass = DebuggerUtils.findClass(reference.referenceType().name(), project, GlobalSearchScope.allScope(project));
+    if (psiClass == null) return true;
+    for (PsiClass aClass = psiClass; aClass != null; aClass = aClass.getContainingClass()) {
+      if (aClass.hasModifierProperty(PsiModifier.PRIVATE)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public static final Key<Set<String>> ADDITIONAL_IMPORTS_KEY = Key.create("ADDITIONAL_IMPORTS");

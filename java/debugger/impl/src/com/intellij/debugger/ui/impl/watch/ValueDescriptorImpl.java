@@ -625,9 +625,14 @@ public abstract class ValueDescriptorImpl extends NodeDescriptorImpl implements 
         return vDescriptor.getChildrenRenderer(context.getDebugProcess())
           .thenApply(childrenRenderer -> {
             try {
+              // A renderer child, such as the value of a Map entry, has a runtime type but no static type, which means
+              // that `getDeclaredType()` will return the runtime type.
+              // In `substituteThis`, the runtime type would lead to a skipped cast, which would cause incorrect expressions to be rendered.
+              // Instead, we use `null` which means `substituteThis` decides the cast from the static type of the parent expression.
+              String declaredType = vDescriptor instanceof UserExpressionDescriptorImpl ? null : vDescriptor.getDeclaredType();
               return ReadAction.compute(() -> DebuggerTreeNodeExpression.substituteThis(
                 childrenRenderer.getChildValueExpression(new DebuggerTreeNodeMock(value), context),
-                ((PsiExpression)parentEvaluation), vDescriptor.getValue(), vDescriptor.getDeclaredType()
+                ((PsiExpression)parentEvaluation), vDescriptor.getValue(), declaredType
               ));
             }
             catch (EvaluateException e) {

@@ -29,6 +29,7 @@ import com.intellij.psi.util.PsiUtil
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
+import org.jetbrains.kotlin.builtins.jvm.JavaToKotlinClassMap
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
@@ -216,6 +217,13 @@ internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressio
         val text = castType.text
         if ('<' in text) return text
         val psiClass = resolveCastClass(castType) ?: return text
+
+        // The imports name the Java class, so a collection interface such as `java.util.Map` gets its qualified Kotlin name.
+        val kotlinName = JavaToKotlinClassMap.mutabilityMappings
+            .find { it.javaClass.asSingleFqName().asString() == psiClass.qualifiedName }
+            ?.kotlinReadOnly?.asSingleFqName()
+        if (kotlinName != null) return kotlinName.asString() + starProjections(psiClass)
+
         return renderClass(psiClass, text) ?: text
     }
 
