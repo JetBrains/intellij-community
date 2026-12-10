@@ -2,7 +2,6 @@
 package com.intellij.notification;
 
 import com.intellij.openapi.Disposable;
-import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
@@ -14,22 +13,17 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.TimeUnit;
 
-/**
- * Manage and show top-level notifications.
- * <p>
- * Use {@link Bus#notify(Notification)} or {@link Bus#notify(Notification, Project)} (when Project is known) to show notification.
- * <p>
- * See <a href="https://plugins.jetbrains.com/docs/intellij/notifications.html#top-level-notifications">Notifications</a>.
- */
+/// Manage and show top-level notifications.
+///
+/// Use [Bus#notify(Notification)] or [Bus#notify(Notification, Project)] (when Project is known) to show notification.
+///
+/// See [Notifications](https://plugins.jetbrains.com/docs/intellij/notifications.html#top-level-notifications).
 public interface Notifications {
-
   @Topic.AppLevel
   @Topic.ProjectLevel
   Topic<Notifications> TOPIC = new Topic<>("Notifications", Notifications.class, Topic.BroadcastDirection.NONE);
 
-  /**
-   * @deprecated Please use dedicated notification groups for your notifications
-   */
+  /// @deprecated Please use dedicated notification groups for your notifications
   @Deprecated(forRemoval = true)
   String SYSTEM_MESSAGES_GROUP_ID = "System Messages";
 
@@ -39,30 +33,32 @@ public interface Notifications {
 
   default void register(@NotNull String groupDisplayName, @NotNull NotificationDisplayType defaultDisplayType, boolean shouldLog) { }
 
-  default void register(@NotNull String groupDisplayName,
-                        @NotNull NotificationDisplayType defaultDisplayType,
-                        boolean shouldLog,
-                        boolean shouldReadAloud) { }
+  default void register(
+    @NotNull String groupDisplayName,
+    @NotNull NotificationDisplayType defaultDisplayType,
+    boolean shouldLog,
+    boolean shouldReadAloud
+  ) { }
 
-  default void register(@NotNull String groupDisplayName,
-                        @NotNull NotificationDisplayType defaultDisplayType,
-                        boolean shouldLog,
-                        boolean shouldReadAloud,
-                        @Nullable String toolWindowId) { }
+  default void register(
+    @NotNull String groupDisplayName,
+    @NotNull NotificationDisplayType defaultDisplayType,
+    boolean shouldLog,
+    boolean shouldReadAloud,
+    @Nullable String toolWindowId
+  ) { }
 
   final class Bus {
     private Bus() { }
 
-    /**
-     * Use {@link #notify(Notification, Project)} when project is known to show it in its associated frame.
-     */
+    /// Use [#notify(Notification, Project)] when project is known to show it in its associated frame.
     public static void notify(@NotNull Notification notification) {
       notify(notification, null);
     }
 
     public static void notify(@NotNull Notification notification, @Nullable Project project) {
       notification.assertHasTitleOrContent();
-      Application app = ApplicationManager.getApplication();
+      var app = ApplicationManager.getApplication();
       if (app.isUnitTestMode() || app.isDispatchThread()) {
         doNotify(notification, project);
       }
@@ -75,7 +71,7 @@ public interface Notifications {
     }
 
     private static void doNotify(Notification notification, @Nullable Project project) {
-      Application app = ApplicationManager.getApplication();
+      var app = ApplicationManager.getApplication();
       if (project == null || project.isDefault()) {
         if (!app.isDisposed()) {
           app.getMessageBus().syncPublisher(TOPIC).notify(notification);

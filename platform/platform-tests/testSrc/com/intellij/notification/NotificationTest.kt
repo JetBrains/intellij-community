@@ -22,25 +22,18 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/**
- * @author Alexander Lobas
- */
 @TestApplication
 class NotificationTest {
   @Test
   fun testMessages() {
     assertEquals("Title (Subtitle): Content", buildStatusMessage("Title", "Subtitle", "Content"))
 
-    assertEquals("Title: Hello world<<>><>", buildStatusMessage("Title", "Hello&nbsp;world&laquo;&raquo;&lt;&gt;"))
+    assertEquals("Title: Hello world<<>><>", buildStatusMessage("Title", @Suppress("SpellCheckingInspection") "Hello&nbsp;world&laquo;&raquo;&lt;&gt;"))
 
-    assertEquals("Title: first line second line third // Action",
-                 buildStatusMessage("Title",
-                                    "<html><body> " +
-                                    "<font size=\"3\">first line<br>" +
-                                    "second line<br>" +
-                                    "third<br>" +
-                                    "<a href=\"create\">Action</a><br>" +
-                                    "</body></html>"))
+    assertEquals(
+      "Title: first line second line third // Action",
+      buildStatusMessage("Title", "<html><body><font size=\"3\">first line<br>second line<br>third<br><a href=\"create\">Action</a><br></body></html>")
+    )
 
     assertEquals("Title: message", buildStatusMessage("Title", "<p>message</p>"))
 
