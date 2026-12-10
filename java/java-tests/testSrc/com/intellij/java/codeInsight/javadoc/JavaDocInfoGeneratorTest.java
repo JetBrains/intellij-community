@@ -44,6 +44,7 @@ import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiLambdaExpression;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiMethodCallExpression;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiTypeElement;
@@ -208,9 +209,53 @@ abstract class JavaDocInfoGeneratorTest {
       verifyJavadocFor("indirectNullability", SpecifiedClass.getMethods()[7], "7_method");
       verifyJavadocFor("indirectNullability", SpecifiedClass.getMethods()[8], "8_method");
 
+      // Records
       verifyJavadocFor("indirectNullability", SpecifiedClass.getInnerClasses()[0], "0_record");
       verifyJavadocFor("indirectNullability", SpecifiedClass.getInnerClasses()[1], "1_record");
       verifyJavadocFor("indirectNullability", SpecifiedClass.getInnerClasses()[2], "2_record");
+
+      // Record component
+      verifyJavadocFor("indirectNullability", SpecifiedClass.getInnerClasses()[1].getRecordComponents()[0], "0_record_component");
+      verifyJavadocFor("indirectNullability", SpecifiedClass.getInnerClasses()[1].getRecordComponents()[1], "1_record_component");
+
+      // Test record component access
+      var affectedRecord = SpecifiedClass.findInnerClassByName("AffectedRecord", false);
+      assertNotNull(affectedRecord);
+      var componentAccess = affectedRecord.findMethodsByName("componentAccess", false)[0];
+      var componentAccessCalls = PsiTreeUtil.findChildrenOfType(componentAccess, PsiMethodCallExpression.class);
+      assertEquals(2, componentAccessCalls.size());
+      for (var methodCall : componentAccessCalls) {
+        var method = methodCall.resolveMethod();
+        assertNotNull(method);
+        var methodName = methodCall.getMethodExpression().getReferenceName();
+        assertNotNull(methodName);
+        verifyJavadocFor("indirectNullability", method, methodName + "_access");
+      }
+
+      var lambdaMethod = SpecifiedClass.findMethodsByName("lambdaParameters", false)[0];
+      var lambdaExpression = PsiTreeUtil.findChildOfType(lambdaMethod, PsiLambdaExpression.class);
+      assertNotNull(lambdaExpression);
+      verifyJavadocFor("indirectNullability", lambdaExpression.getParameterList().getParameters()[0], "lambda_parameter");
+
+      var catchMethod = SpecifiedClass.findMethodsByName("catchParameter", false)[0];
+      var catchParameter = PsiTreeUtil.findChildOfType(catchMethod, PsiParameter.class);
+      assertNotNull(catchParameter);
+      verifyJavadocFor("indirectNullability", catchParameter, "catch_parameter");
+
+      var unaffectedEnum = SpecifiedClass.findInnerClassByName("UnaffectedEnum", false);
+      assertNotNull(unaffectedEnum);
+      verifyJavadocFor("indirectNullability", unaffectedEnum.getFields()[0], "enum_constant");
+
+      var affectedEnum = SpecifiedClass.findInnerClassByName("AffectedEnum", false);
+      assertNotNull(affectedEnum);
+      verifyJavadocFor("indirectNullability", affectedEnum.getFields()[0], "affected_enum_constant");
+
+      var unmarkedClass = heavyFixture.get().getJavaFacade().findClass("Unmarked");
+      assertNotNull(unmarkedClass);
+      verifyJavadocFor("indirectNullability", unmarkedClass.findMethodsByName("baz", false)[0], "unmarked_baz");
+      var overridingBaap = unmarkedClass.findMethodsByName("baap", false)[0];
+      verifyJavadocFor("indirectNullability", overridingBaap, "unmarked_baap");
+      verifyJavadocFor("indirectNullability", overridingBaap.getParameterList().getParameters()[1], "unmarked_baap_parameter");
     });
   }
 

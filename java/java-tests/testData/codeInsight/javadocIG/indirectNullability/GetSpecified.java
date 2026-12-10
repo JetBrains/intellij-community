@@ -66,4 +66,39 @@ class GetSpecified {
 
   /// No inferred null, all arguments are annotated
   record AnnotatedRecord(@Nullable String component0, @Nullable String component1){}
+
+void lambdaParameters() {
+        // Inferred NullMarked on `value`, the component is under the effect of its type declaration
+        java.util.function.Consumer<String> consumer = value -> {};
+    }
+
+    void catchParameter() {
+        try {}
+        // No inferred null under `exception`, otherwise it wouldn't catch it
+        catch (RuntimeException exception) {}
+    }
+
+    /// No inferred null, it can only be non-null
+    enum UnaffectedEnum { VALUE }
+
+    enum AffectedEnum {
+        /// Inferred NullMarked, the method is affected by it
+        AFFECTED_VALUE(null)
+        ;
+        String value;
+
+        AffectedEnum(Object o) {
+            value = (String) o;
+        }
+    }
+}
+
+class Unmarked extends GetSpecified {
+    /// No inferred null, the override takes effect
+    @Override
+    String baz() { return "baz"; }
+
+    /// No inferred null, the override takes effect
+    @Override
+    void baap(@Nullable String p0, String p1) {}
 }
