@@ -557,6 +557,7 @@ For each category that applies, add a negative test, a fix, or both.
 | Action text | The text names the real change. It is specific enough for the Fix All label. Names with backticks render correctly. |
 | Priority and duplicates | Set the priority through `Presentation`. Do not offer the same fix from two factories. Remove duplicate targets. |
 | Fix All | Running the fix on all diagnostics in a file gives correct code. No duplicate declarations or parameters. |
+| Existing annotations | A fix that adds an annotation adds the argument to an entry that the target already has. Most annotations, such as `@OptIn`, are not repeatable. Test each target with the annotation already there. See [Annotations that the target already has](test-data-coverage.md#annotations-that-the-target-already-has). |
 | Session leaks | The context holds no `KaType` or `KaSymbol`. Analyze only elements of the file of the current session. |
 | Other files | Check `canRefactorElement()` before you edit another declaration. Handle a Java target explicitly. Add a multi-file test. |
 | Multiplatform | Change the `expect` declaration and all the `actual` declarations. Check that types are visible from the common module. |

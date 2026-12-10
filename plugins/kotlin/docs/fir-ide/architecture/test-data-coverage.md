@@ -298,6 +298,39 @@ open class B1 { open fun <caret>hook() = 1 }
 
 More issues: KTIJ-40822, KTIJ-40485, KTIJ-41488, KTIJ-41072.
 
+### Annotations that the target already has
+
+An action that adds an annotation must check the annotations of the target first.
+Most annotations are not repeatable, for example `@OptIn`, `@Throws`, `@Suppress`, `@Target` and `@SubclassOptInRequired`.
+A second entry makes the code red. The correct result adds the new argument to the entry that is already there.
+
+Vary these:
+- the same annotation with other arguments, for example `@OptIn(A::class)` when the action adds `B::class`;
+- the same annotation that already has the new argument;
+- the annotation with a qualified name, for example `@kotlin.OptIn(A::class)`;
+- each target of the action, for example each class of a hierarchy or each `expect` and `actual` declaration;
+- the annotation on the primary constructor, with and without the `constructor` keyword;
+- the file annotation, for example `@file:OptIn(A::class)`.
+
+Check that the result keeps the other arguments, the qualified name, and the order of the entries.
+
+KTIJ-41511, quick fix "Add '@WillBecomeValue' annotation". The fix adds `@OptIn` with `searchForExistingEntry = false`, so the superclass gets a second `@OptIn`.
+
+```kotlin
+@OptIn(ExperimentalStdlibApi::class)
+abstract class Base
+
+@OptIn(ExperimentalValueClassesApi::class)
+@WillBecomeValue
+class Child(val amount: Long) : <caret>Base()
+// Expected: @WillBecomeValue @OptIn(ExperimentalStdlibApi::class, ExperimentalValueClassesApi::class) abstract class Base
+// Actual:   @OptIn(ExperimentalValueClassesApi::class) @WillBecomeValue @OptIn(ExperimentalStdlibApi::class) abstract class Base
+//           This annotation is not repeatable
+```
+
+In the code of the action, look for `addAnnotation(..., searchForExistingEntry = false)` and for the text `"@OptIn("`.
+Each one needs a case with the annotation already on the target.
+
 ### Imports and typing
 
 Vary these:
@@ -566,6 +599,8 @@ Then make it a negative case, or leave it out and give the reason in the report 
 The test accepts the current behavior, also a wrong one.
 Read each `.after` file as a reviewer.
 - The result compiles, or the `K2_AFTER_ERROR` lines name each error.
+  Do not use `// DISABLE_K2_ERRORS` in a new case. The directive hides the errors that the action adds, for example a second `@OptIn`.
+  Write the `K2_ERROR` and `K2_AFTER_ERROR` lines that the test reports.
 - The result keeps all the comments and the formatting outside the changed range.
 - The result has the same behavior as the original code.
 - No negative case passes for a reason other than the reason in its name.
