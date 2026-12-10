@@ -310,6 +310,7 @@ class UniversalFileChooserReloadTest {
     withContext(Dispatchers.UI) { state.panel.refresh() }
 
     awaitLoadEnd(state.panel, loadsBefore)
+    awaitModelIdle(state.tree)
     assertStateKept(state)
     withContext(Dispatchers.UI) { assertThat(retryLink(state.panel).isVisible).isFalse() }
   }
@@ -387,6 +388,11 @@ class UniversalFileChooserReloadTest {
     withContext(Dispatchers.UI) { state.panel.refresh() }
 
     awaitLoadEnd(state.panel, loadsBefore)
+    awaitModelIdle(state.tree)
+    // The load that replaces the normal load selects the file again in a later step of the tree model.
+    awaitCondition("the panel to select ${state.selected.fileName} again") {
+      withContext(Dispatchers.UI) { state.panel.getSelectedFiles() == listOf(state.selected) }
+    }
     assertStateKept(state)
   }
 }
