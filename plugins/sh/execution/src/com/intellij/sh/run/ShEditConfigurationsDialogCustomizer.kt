@@ -14,6 +14,7 @@ private const val LIGHT_DIALOG_REGISTRY_KEY = "sh.run.configuration.light.dialog
  * Shows the "Run Configuration" title in the run configuration dialog.
  * The dialog shows the Shell Script configurations as a list, and it has no link to the configuration templates.
  * The IDE starts a configuration of any type only with the Run executor, so the IDE has no Debug actions.
+ * The run widget has no More button.
  *
  * The run widget of a frame without run configurations shows only the button "Run…".
  * The button opens the dialog with a new Shell Script configuration.
@@ -50,4 +51,6 @@ internal class ShEditConfigurationsDialogCustomizer : EditConfigurationsDialogCu
   override fun isRunOnly(): Boolean = true
 
   override fun getNewConfigurationFactory(): ShConfigurationType = ShConfigurationType.getInstance()
+
+  override fun hasRunWidgetMoreButton(): Boolean = false
 }

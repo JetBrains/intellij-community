@@ -40,7 +40,7 @@ open class ProjectRunConfigurationConfigurable(project: Project) : RunConfigurab
       .setToolbarPosition(ActionToolbarPosition.TOP)
       .setPanelBorder(JBUI.Borders.empty())
       .setScrollPaneBorder(JBUI.Borders.empty())
-      .setAddAction(toolbarAddAction).setAddActionName(ExecutionBundle.message("add.new.run.configuration.action2.name"))
+      .setAddAction(toolbarAddAction).setAddActionName(ExecutionBundle.message("add.run.configuration.action.name"))
       .setRemoveAction(removeAction).setRemoveActionUpdater(removeAction)
       .setRemoveActionName(ExecutionBundle.message("remove.run.configuration.action.name"))
 
@@ -49,7 +49,7 @@ open class ProjectRunConfigurationConfigurable(project: Project) : RunConfigurab
       .addExtraAction(MyCreateFolderAction())
       .addExtraAction(MySortFolderAction())
       .setMinimumSize(JBDimension(200, 200))
-      .setButtonComparator(ExecutionBundle.message("add.new.run.configuration.action2.name"),
+      .setButtonComparator(ExecutionBundle.message("add.run.configuration.action.name"),
                            ExecutionBundle.message("remove.run.configuration.action.name"),
                            LangBundle.message("copy.configuration.action.name"),
                            ExecutionBundle.message("action.name.save.configuration"),

@@ -551,8 +551,10 @@ internal class MoreRunToolbarActions : TogglePopupAction(
     super.update(e)
 
     val project = e.project
-    // the run widget of a frame without run configurations shows only the Run button for a new configuration
-    if (e.place == ActionPlaces.ACTION_SEARCH || project != null && newConfigurationFactoryOf(project) != null) {
+    if (e.place == ActionPlaces.ACTION_SEARCH ||
+        EditConfigurationsDialogCustomizer.getInstance()?.hasRunWidgetMoreButton() == false ||
+        // the run widget of a frame without run configurations shows only the Run button for a new configuration
+        project != null && newConfigurationFactoryOf(project) != null) {
       e.presentation.isEnabledAndVisible = false
     }
   }

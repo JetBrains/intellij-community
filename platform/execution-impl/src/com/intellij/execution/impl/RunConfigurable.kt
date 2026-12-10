@@ -1059,8 +1059,8 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
     return null
   }
 
-  protected inner class MyToolbarAddAction : AnAction(ExecutionBundle.message("add.new.run.configuration.action2.name"),
-                                                      ExecutionBundle.message("add.new.run.configuration.action2.name"),
+  protected inner class MyToolbarAddAction : AnAction(ExecutionBundle.message("add.run.configuration.action.name"),
+                                                      ExecutionBundle.message("add.run.configuration.action.name"),
                                                       AllIcons.General.Add), AnActionButtonRunnable {
     init {
       registerCustomShortcutSet(CommonShortcuts.getInsert(), tree)

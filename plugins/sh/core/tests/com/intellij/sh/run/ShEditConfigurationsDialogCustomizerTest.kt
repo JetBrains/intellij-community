@@ -51,6 +51,14 @@ internal class ShEditConfigurationsDialogCustomizerTest {
 
   @Test
   @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "true")
+  fun `the run widget has no More button`() {
+    setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
+
+    assertThat(ShEditConfigurationsDialogCustomizer().hasRunWidgetMoreButton()).isFalse()
+  }
+
+  @Test
+  @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "true")
   fun `in the light mode, a Shell Script configuration starts only with the Run executor`() {
     setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
 

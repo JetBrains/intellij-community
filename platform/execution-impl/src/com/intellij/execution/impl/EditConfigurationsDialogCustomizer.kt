@@ -94,4 +94,12 @@ interface EditConfigurationsDialogCustomizer {
    */
   fun getNewConfigurationFactory(): ConfigurationFactory? = null
 
+  /**
+   * Tells if the run widget shows the More button.
+   *
+   * The button opens the popup with the other actions of the selected configuration.
+   * See [com.intellij.execution.ui.MoreRunToolbarActions].
+   */
+  fun hasRunWidgetMoreButton(): Boolean = true
+
 }

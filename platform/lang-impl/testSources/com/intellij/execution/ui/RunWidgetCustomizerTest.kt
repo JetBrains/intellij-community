@@ -47,6 +47,7 @@ import kotlin.io.path.createDirectories
  * When [EditConfigurationsDialogCustomizer.getNewConfigurationFactory] gives a factory,
  * the run widget of a frame without run configurations shows only the Run button for a new configuration.
  * When [EditConfigurationsDialogCustomizer.isRunOnly] is `true`, the run widget has no Debug button, and the IDE has no Debug popup.
+ * When [EditConfigurationsDialogCustomizer.hasRunWidgetMoreButton] is `false`, the run widget has no More button.
  */
 @TestApplication
 internal class RunWidgetCustomizerTest {
@@ -90,6 +91,20 @@ internal class RunWidgetCustomizerTest {
     assertThat(widget.isNewConfigurationVisible).describedAs("the Run button for a new configuration").isFalse()
     assertThat(widget.isSelectorVisible).describedAs("the configuration selector").isTrue()
     assertThat(widget.isMoreVisible).describedAs("the More button").isTrue()
+  }
+
+  @Test
+  fun `a customizer without the More button hides the More button of a selected configuration`(): Unit = timeoutRunBlocking {
+    val project = openOwner("project")
+    selectConfiguration(project)
+    maskCustomizer(object : TestCustomizer() {
+      override fun hasRunWidgetMoreButton(): Boolean = false
+    })
+
+    val widget = widgetOf(project)
+
+    assertThat(widget.isSelectorVisible).describedAs("the configuration selector").isTrue()
+    assertThat(widget.isMoreVisible).describedAs("the More button").isFalse()
   }
 
   @Test

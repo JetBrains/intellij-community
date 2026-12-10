@@ -3,6 +3,7 @@ package com.intellij.sh.run
 
 import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.BeforeRunTaskProvider
+import com.intellij.execution.ExecutionBundle
 import com.intellij.execution.RunManager
 import com.intellij.execution.configuration.EnvironmentVariablesData
 import com.intellij.execution.configurations.AsyncPathVerdictCache
@@ -25,6 +26,7 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,6 +39,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
+private const val LIGHT_DIALOG_REGISTRY_KEY = "sh.run.configuration.light.dialog"
 private const val LAUNCH_BROWSER_PROVIDER_ID = "LaunchBrowser.Before.Run"
 private val LIGHT_PROVIDER_IDS = listOf("RunConfigurationTask", LAUNCH_BROWSER_PROVIDER_ID, "ToolBeforeRunTask", "RemoteToolBeforeRunTask")
 
@@ -125,11 +128,11 @@ internal class ShRunConfigurationNewEditorTest {
 
     withEditor { editor ->
       reset(editor, source)
-      for (key in listOf("sh.run.light.option.interpreter.path",
-                         "sh.run.light.option.interpreter.options",
-                         "sh.run.light.option.arguments",
-                         "sh.run.light.option.environment.variables")) {
-        removeOption(editor, ShBundle.message(key))
+      for (text in listOf(ShBundle.message("sh.run.light.option.interpreter.path"),
+                          ShBundle.message("sh.run.light.option.interpreter.options"),
+                          ShBundle.message("sh.run.light.option.script.options"),
+                          ExecutionBundle.message("environment.variables.fragment.name"))) {
+        removeOption(editor, text)
       }
       apply(editor, target)
     }
@@ -143,7 +146,7 @@ internal class ShRunConfigurationNewEditorTest {
   }
 
   @Test
-  fun `a command keeps the interpreter path, the interpreter options and the arguments of the script`(): Unit = timeoutRunBlocking {
+  fun `a command keeps the interpreter path, the interpreter options and the script options`(): Unit = timeoutRunBlocking {
     val source = createSettings()
     source.shConfiguration.apply {
       isExecuteScriptFile = false
@@ -179,9 +182,41 @@ internal class ShRunConfigurationNewEditorTest {
       }
     }
 
-    assertThat(texts).containsSequence(ShBundle.message("sh.run.light.option.environment.variables"),
+    assertThat(texts).containsSequence(UIUtil.removeMnemonic(ExecutionBundle.message("environment.variables.fragment.name")),
                                        ShBundle.message("sh.run.light.option.interpreter.path"),
                                        ShBundle.message("sh.run.light.option.interpreter.options"))
+  }
+
+  @Test
+  @RegistryKey(key = LIGHT_DIALOG_REGISTRY_KEY, value = "true")
+  fun `in the light mode, the popup does not mention the Debug tool window`(): Unit = timeoutRunBlocking {
+    setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
+
+    val actions = popupToggleActions()
+
+    assertThat(actions.map { it.templateText }).contains(ShBundle.message("sh.run.light.option.open.run.tool.window"),
+                                                         ShBundle.message("sh.run.light.option.focus.run.tool.window"),
+                                                         ShBundle.message("sh.run.light.option.edit.settings"))
+    assertThat(actions.flatMap { listOf(it.templateText, it.templatePresentation.description) })
+      .noneMatch { it?.contains("debug", ignoreCase = true) == true }
+  }
+
+  @Test
+  fun `outside the light mode, the popup mentions the Debug tool window`(): Unit = timeoutRunBlocking {
+    setProductMode(ProductMode.MONOLITH, disposable)
+
+    assertThat(popupToggleActions().map { it.templateText })
+      .contains(UIUtil.removeMnemonic(ExecutionBundle.message("run.configuration.before.run.open.tool.window")))
+  }
+
+  private suspend fun popupToggleActions(): List<ToggleAction> = withContext(Dispatchers.EDT) {
+    val editor = ShRunConfigurationNewEditor(project)
+    try {
+      editor.createModifyOptionsGroup().childActionsOrStubs.filterIsInstance<ToggleAction>()
+    }
+    finally {
+      Disposer.dispose(editor)
+    }
   }
 
   @Test
@@ -232,7 +267,7 @@ internal class ShRunConfigurationNewEditorTest {
 
     withEditor { editor ->
       reset(editor, source)
-      removeOption(editor, ShBundle.message("sh.run.light.option.before.launch.task"))
+      removeOption(editor, ExecutionBundle.message("run.configuration.before.run.task"))
       apply(editor, target)
     }
 
@@ -306,7 +341,7 @@ internal class ShRunConfigurationNewEditorTest {
   private fun findOption(editor: ShRunConfigurationNewEditor, text: String): ToggleAction {
     return editor.createModifyOptionsGroup().childActionsOrStubs
       .filterIsInstance<ToggleAction>()
-      .single { it.templateText == text }
+      .single { it.templateText == UIUtil.removeMnemonic(text) }
   }
 
   /**

@@ -21,7 +21,7 @@ fun IdeaFrameUI.editRunConfigurationsDialog(action: EditRunConfigurationsDialogU
     .apply(action)
 
 class EditRunConfigurationsDialogUiComponent(data: ComponentData) : DialogUiComponent(data) {
-  val addNewConfigurationButton: UiComponent = x { byAccessibleName("Add New Configuration") }
+  val addNewConfigurationButton: UiComponent = x { byAccessibleName("Add Configuration") }
   val runButton: UiComponent = x { and(byType("com.intellij.ui.components.BasicOptionButtonUI${"$"}MainButton"), byAccessibleName("Run")) }
 
   /** The tree of the run configurations, on the left side of the dialog. */
