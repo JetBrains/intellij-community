@@ -15,9 +15,11 @@
  */
 package com.intellij.diff.tools.fragmented
 
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class LineNumberConvertorTest : TestCase() {
+class LineNumberConvertorTest {
+  @Test
   fun testEmpty() {
     doTest(
       {
@@ -29,6 +31,7 @@ class LineNumberConvertorTest : TestCase() {
     )
   }
 
+  @Test
   fun testSingleRange() {
     doTest(
       {
@@ -46,6 +49,7 @@ class LineNumberConvertorTest : TestCase() {
     )
   }
 
+  @Test
   fun testTwoRanges() {
     doTest(
       {
@@ -67,6 +71,7 @@ class LineNumberConvertorTest : TestCase() {
     )
   }
 
+  @Test
   fun testAdjustmentRanges() {
     doTest(
       {
@@ -85,6 +90,7 @@ class LineNumberConvertorTest : TestCase() {
     )
   }
 
+  @Test
   fun testPartiallyAdjustmentRanges() {
     doTest(
       {
@@ -105,6 +111,7 @@ class LineNumberConvertorTest : TestCase() {
     )
   }
 
+  @Test
   fun testTwoRangesApproximate() {
     doTest(
       {
@@ -147,6 +154,7 @@ class LineNumberConvertorTest : TestCase() {
     )
   }
 
+  @Test
   fun testNonFairRange() {
     doTest(
       {
@@ -191,7 +199,7 @@ class LineNumberConvertorTest : TestCase() {
   // Impl
   //
 
-  private fun doTest(prepare: TestBuilder.() -> Unit, check: Test.() -> Unit) {
+  private fun doTest(prepare: TestBuilder.() -> Unit, check: Checks.() -> Unit) {
     val builder = TestBuilder()
     builder.prepare()
     val test = builder.finish()
@@ -209,10 +217,10 @@ class LineNumberConvertorTest : TestCase() {
       builder.put(left, right, lengthLeft, lengthRight)
     }
 
-    fun finish(): Test = Test(builder.build())
+    fun finish(): Checks = Checks(builder.build())
   }
 
-  private class Test(val convertor: LineNumberConvertor) {
+  private class Checks(val convertor: LineNumberConvertor) {
     fun checkMatch(left: Int, right: Int, length: Int = 1) {
       for (i in 0..length - 1) {
         assertEquals(right + i, convertor.convert(left + i))

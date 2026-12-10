@@ -15,30 +15,23 @@
  */
 package com.intellij.diff.tools.util
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.CaretModel
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.editor.ex.EditorEx
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.EdtRule
-import com.intellij.testFramework.RunsInEdt
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import kotlin.test.assertEquals
 
+@TestApplication
 class PrevNextIterableTest {
-  @Rule
-  @JvmField
-  val appRule = ApplicationRule()
-
-  @Rule
-  @JvmField
-  val edtRule = EdtRule()
-
   @Test
-  @RunsInEdt
-  fun testIterable() {
+  fun testIterable(): Unit = timeoutRunBlocking {
     test(1) {
       check(!0 - 0, null, null)
     }
@@ -120,14 +113,16 @@ class PrevNextIterableTest {
     }
   }
 
-  private fun test(total: Int, vararg changes: Range, handler: MyIterable.() -> Unit) {
+  private suspend fun test(total: Int, vararg changes: Range, handler: MyIterable.() -> Unit) {
     val testHelper = MyIterable(changes.asList(), total)
-    testHelper.handler()
+    withContext(Dispatchers.EDT) {
+      testHelper.handler()
 
-    // first and last line
-    testHelper.checkPrev(0, null)
-    testHelper.checkNext(total - 1, null)
-    testHelper.checkNext(total, null)
+      // first and last line
+      testHelper.checkPrev(0, null)
+      testHelper.checkNext(total - 1, null)
+      testHelper.checkNext(total, null)
+    }
   }
 }
 

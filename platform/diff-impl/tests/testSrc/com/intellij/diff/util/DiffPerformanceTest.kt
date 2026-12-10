@@ -4,20 +4,27 @@ package com.intellij.diff.util
 
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.containers.Interner
 import com.intellij.util.diff.Diff
 import com.intellij.util.diff.FilesTooBigForDiffException
 import com.intellij.util.diff.UniqueLCS
-import junit.framework.TestCase
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.fail
 import java.util.Collections
 import java.util.Random
 
 @PerformanceUnitTest
-class DiffPerformanceTest : TestCase() {
+@StressTestApplication
+class DiffPerformanceTest {
   companion object {
     private var needWarmUp = true
   }
+
+  private lateinit var testName: String
 
   private val interner: Interner<String> = Interner.createStringInterner()
 
@@ -57,12 +64,13 @@ class DiffPerformanceTest : TestCase() {
 
   private val very_heavy_altered_200000 = very_heavy_alter(arr_200000)
 
-  override fun setUp() {
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = testInfo.testMethod.get().name
     if (needWarmUp) {
       needWarmUp = false
       warmUp()
     }
-    super.setUp()
   }
 
   private fun warmUp() {
@@ -71,18 +79,21 @@ class DiffPerformanceTest : TestCase() {
     }
   }
 
+  @Test
   fun `test altered 200000`() {
     testCpu(3) {
       Diff.buildChanges(arr_200000, altered_200000)
     }
   }
 
+  @Test
   fun `test heavy altered 200000`() {
     testCpu(1) {
       Diff.buildChanges(arr_200000, heavy_altered_200000)
     }
   }
 
+  @Test
   fun `test reversed 50000 failure`() {
     testCpu(1) {
       try {
@@ -95,102 +106,119 @@ class DiffPerformanceTest : TestCase() {
     }
   }
 
+  @Test
   fun `test reversed 5000`() {
     testCpu(1) {
       Diff.buildChanges(arr_5000, reversed_5000)
     }
   }
 
+  @Test
   fun `test altered 50000`() {
     testCpu(20) {
       Diff.buildChanges(arr_50000, altered_50000)
     }
   }
 
+  @Test
   fun `test heavy altered 50000`() {
     testCpu(3) {
       Diff.buildChanges(arr_50000, heavy_altered_50000)
     }
   }
 
+  @Test
   fun `test altered 20000`() {
     testCpu(20) {
       Diff.buildChanges(arr_20000, altered_20000)
     }
   }
 
+  @Test
   fun `test heavy altered 20000`() {
     testCpu(15) {
       Diff.buildChanges(arr_20000, heavy_altered_20000)
     }
   }
 
+  @Test
   fun `test altered 2000`() {
     testCpu(400) {
       Diff.buildChanges(arr_2000, altered_2000)
     }
   }
 
+  @Test
   fun `test heavy altered 2000`() {
     testCpu(400) {
       Diff.buildChanges(arr_2000, heavy_altered_2000)
     }
   }
 
+  @Test
   fun `test shuffled 2000`() {
     testCpu(1) {
       Diff.buildChanges(arr_2000, shuffled_2000)
     }
   }
 
+  @Test
   fun `test reversed 2000`() {
     testCpu(1) {
       Diff.buildChanges(arr_2000, reversed_2000)
     }
   }
 
+  @Test
   fun `test altered 1000`() {
     testCpu(700) {
       Diff.buildChanges(arr_1000, altered_1000)
     }
   }
 
+  @Test
   fun `test heavy altered 1000`() {
     testCpu(700) {
       Diff.buildChanges(arr_1000, heavy_altered_1000)
     }
   }
 
+  @Test
   fun `test shuffled 1000`() {
     testCpu(10) {
       Diff.buildChanges(arr_1000, shuffled_1000)
     }
   }
 
+  @Test
   fun `test reversed 1000`() {
     testCpu(10) {
       Diff.buildChanges(arr_1000, reversed_1000)
     }
   }
 
+  @Test
   fun `test altered 100`() {
     testCpu(10000) {
       Diff.buildChanges(arr_100, altered_100)
     }
   }
 
+  @Test
   fun `test heavy altered 100`() {
     testCpu(10000) {
       Diff.buildChanges(arr_100, heavy_altered_100)
     }
   }
 
+  @Test
   fun `test shuffled 100`() {
     testCpu(2000) {
       Diff.buildChanges(arr_100, shuffled_100)
     }
   }
 
+  @Test
   fun `test reversed 100`() {
     testCpu(1000) {
       Diff.buildChanges(arr_100, reversed_100)
@@ -198,54 +226,63 @@ class DiffPerformanceTest : TestCase() {
   }
 
 
+  @Test
   fun `test altered 200000 unique`() {
     testCpu(30) {
       buildChangesUnique(arr_200000, altered_200000)
     }
   }
 
+  @Test
   fun `test heavy altered unique 200000`() {
     testCpu(10) {
       buildChangesUnique(arr_200000, heavy_altered_200000)
     }
   }
 
+  @Test
   fun `test very heavy altered unique 200000`() {
     testCpu(10) {
       buildChangesUnique(arr_200000, very_heavy_altered_200000)
     }
   }
 
+  @Test
   fun `test reversed 50000 unique`() {
     testCpu(10) {
       buildChangesUnique(arr_50000, reversed_50000)
     }
   }
 
+  @Test
   fun `test reversed 200000 unique`() {
     testCpu(3) {
       buildChangesUnique(arr_200000, reversed_200000)
     }
   }
 
+  @Test
   fun `test altered 50000 unique`() {
     testCpu(200) {
       buildChangesUnique(arr_50000, altered_50000)
     }
   }
 
+  @Test
   fun `test heavy altered unique 50000`() {
     testCpu(30) {
       buildChangesUnique(arr_50000, heavy_altered_50000)
     }
   }
 
+  @Test
   fun `test altered 20000 unique`() {
     testCpu(200) {
       buildChangesUnique(arr_20000, altered_20000)
     }
   }
 
+  @Test
   fun `test heavy altered unique 20000`() {
     testCpu(150) {
       buildChangesUnique(arr_20000, heavy_altered_20000)
@@ -299,7 +336,7 @@ class DiffPerformanceTest : TestCase() {
 
 
   private inline fun testCpu(iterations: Int, crossinline test: () -> Unit) {
-    Benchmark.newBenchmark(PlatformTestUtil.getTestName(name, true)) {
+    Benchmark.newBenchmark(PlatformTestUtil.getTestName(testName, true)) {
       for (i in 0..iterations) {
         test()
       }

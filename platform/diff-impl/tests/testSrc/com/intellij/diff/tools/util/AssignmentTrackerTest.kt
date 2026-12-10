@@ -2,34 +2,20 @@
 package com.intellij.diff.tools.util
 
 import com.intellij.diff.impl.AssignmentTracker
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.EdtRule
+import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.RunsInEdt
-import com.intellij.testFramework.TestLoggerFactory
-import com.intellij.testFramework.UsefulTestCase
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestRule
-import org.mockito.internal.junit.JUnitTestRule
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
 
+@TestApplication
 class AssignmentTrackerTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val edtRule = EdtRule()
-
   @Test
-  @RunsInEdt
-  fun testCallbackOrderForNestedAssignments() {
+  fun testCallbackOrderForNestedAssignments(): Unit = timeoutRunBlocking {
     val events = mutableListOf<String>()
     val tracker = object : AssignmentTracker() {
       override fun onEachAssignment() {
@@ -49,12 +35,14 @@ class AssignmentTrackerTest {
       }
     }
 
-    tracker.onAssigned(true)
-    tracker.onAssigned(true)
-    tracker.onAssigned(false)
-    tracker.onAssigned(false)
-    tracker.onAssigned(true)
-    tracker.onAssigned(false)
+    withContext(Dispatchers.EDT) {
+      tracker.onAssigned(true)
+      tracker.onAssigned(true)
+      tracker.onAssigned(false)
+      tracker.onAssigned(false)
+      tracker.onAssigned(true)
+      tracker.onAssigned(false)
+    }
 
     assertEquals(
       listOf(
@@ -74,20 +62,21 @@ class AssignmentTrackerTest {
   }
 
   @Test
-  @RunsInEdt
-  fun testExceptionFromOverriddenCallbackIsNotPropagated() {
+  fun testExceptionFromOverriddenCallbackIsNotPropagated(): Unit = timeoutRunBlocking {
     val tracker = object : AssignmentTracker() {
       override fun onEachAssignment() {
         throw NullPointerException("shall not be propagated")
       }
     }
 
-    LoggedErrorProcessor.executeWith<RuntimeException>(MyLoggedErrorProcessor) {
-      try {
-        tracker.onAssigned(true)
-      }
-      catch (t: Throwable) {
-        fail("Exception should not be propagated from AssignmentTracker.onAssigned: $t")
+    withContext(Dispatchers.EDT) {
+      LoggedErrorProcessor.executeWith<RuntimeException>(MyLoggedErrorProcessor) {
+        try {
+          tracker.onAssigned(true)
+        }
+        catch (t: Throwable) {
+          fail("Exception should not be propagated from AssignmentTracker.onAssigned: $t")
+        }
       }
     }
   }

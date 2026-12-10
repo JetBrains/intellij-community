@@ -2,10 +2,12 @@
 package com.intellij.diff.tools.fragmented
 
 import com.intellij.diff.util.Side
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import kotlin.math.max
 
-class LineNumberConvertorCorrectorTest : TestCase() {
+class LineNumberConvertorCorrectorTest {
+  @Test
   fun testUnmodified() {
     doTest(
       {
@@ -19,6 +21,7 @@ class LineNumberConvertorCorrectorTest : TestCase() {
     )
   }
 
+  @Test
   fun testEqual1() {
     doTest(
       {
@@ -34,6 +37,7 @@ class LineNumberConvertorCorrectorTest : TestCase() {
     )
   }
 
+  @Test
   fun testEqual2() {
     doTest(
       {
@@ -49,6 +53,7 @@ class LineNumberConvertorCorrectorTest : TestCase() {
     )
   }
 
+  @Test
   fun testEqual3() {
     doTest(
       {
@@ -64,6 +69,7 @@ class LineNumberConvertorCorrectorTest : TestCase() {
     )
   }
 
+  @Test
   fun testEqual4() {
     doTest(
       {
@@ -83,6 +89,7 @@ class LineNumberConvertorCorrectorTest : TestCase() {
     )
   }
 
+  @Test
   fun testInsideModifiedRange() {
     doTest(
       {
@@ -104,7 +111,7 @@ class LineNumberConvertorCorrectorTest : TestCase() {
   // Impl
   //
 
-  private fun doTest(prepare: TestBuilder.() -> Unit, check: Test.() -> Unit) {
+  private fun doTest(prepare: TestBuilder.() -> Unit, check: Checks.() -> Unit) {
     val builder = TestBuilder()
     builder.prepare()
     val test = builder.finish()
@@ -127,10 +134,10 @@ class LineNumberConvertorCorrectorTest : TestCase() {
       maxLength = max(maxLength, twosideStart + length)
     }
 
-    fun finish(): Test = Test(builder1.build(), builder2.build(), maxLength)
+    fun finish(): Checks = Checks(builder1.build(), builder2.build(), maxLength)
   }
 
-  private class Test(val convertor1: LineNumberConvertor, val convertor2: LineNumberConvertor, var length: Int) {
+  private class Checks(val convertor1: LineNumberConvertor, val convertor2: LineNumberConvertor, var length: Int) {
     fun change(onesideLine: Int, oldLength: Int, newLength: Int, side: Side) {
       convertor1.handleMasterChange(onesideLine, onesideLine + oldLength, newLength - oldLength, side == Side.LEFT)
       convertor2.handleMasterChange(onesideLine, onesideLine + oldLength, newLength - oldLength, side == Side.RIGHT)
