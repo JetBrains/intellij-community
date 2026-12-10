@@ -24,10 +24,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.nio.file.Path
 import java.util.TreeSet
 import kotlin.io.path.pathString
+
+/**
+ * Creates the WSL tab of the universal file chooser.
+ *
+ * The tab lists the installed distributions and starts IJent in a distribution on demand.
+ * Use it to show only the WSL tab in the chooser, for example in the WSL target of "Connect to Remote".
+ */
+@ApiStatus.Internal
+fun createWslFileChooserContributor(): UniversalFileChooserContributor = WslFileChooserContributor()
 
 internal class WslFileChooserContributor : UniversalFileChooserContributor {
 
