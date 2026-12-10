@@ -1,4 +1,4 @@
-// "Collapse into loop" "false"
+// "Collapse into loop" "true-preview"
 class X {
   String[] parse(String s) {
     return s.split(",");

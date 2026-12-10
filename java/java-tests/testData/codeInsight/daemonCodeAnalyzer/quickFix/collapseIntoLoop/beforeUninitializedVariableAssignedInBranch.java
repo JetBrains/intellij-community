@@ -1,4 +1,4 @@
-// "Collapse into loop" "false"
+// "Collapse into loop" "true-preview"
 class X {
   String f(int i) {
     return String.valueOf(i);
