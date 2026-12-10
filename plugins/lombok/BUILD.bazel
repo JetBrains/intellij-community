@@ -164,7 +164,7 @@ jvm_library(
         "//platform/testFramework",
         "//platform/testFramework/structureView",
         "//java/testFramework",
-        "//libraries/junit4",
+        "//libraries/hamcrest",
         "//libraries/mockito",
         "//java/java-impl-refactorings:impl-refactorings",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",

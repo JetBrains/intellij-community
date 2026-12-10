@@ -2,22 +2,30 @@
 package de.plushnikov.intellij.plugin.action.intellij;
 
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationAction;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
-import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import de.plushnikov.intellij.plugin.LombokTestUtil;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
-public class LombokGoToDeclarationTest extends LightJavaCodeInsightTestCase {
-  @NotNull
-  @Override
-  protected LightProjectDescriptor getProjectDescriptor() {
-    return LombokTestUtil.LOMBOK_JAVA21_DESCRIPTOR;
-  }
+import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static de.plushnikov.intellij.plugin.LombokFixturesKt.lombokCodeInsightFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestApplication
+public class LombokGoToDeclarationTest {
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LombokTestUtil.LOMBOK_JAVA21_DESCRIPTOR);
+  private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lombokCodeInsightFixture(projectFixture);
+
+  @Test
   public void testExtensionMethod() {
-    configureFromFileText("Test.java", """
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("Test.java", """
       import lombok.experimental.ExtensionMethod;
 
       @ExtensionMethod({Extensions.class})
@@ -35,8 +43,9 @@ public class LombokGoToDeclarationTest extends LightJavaCodeInsightTestCase {
       }
       """);
 
-    PsiElement element = GotoDeclarationAction.findTargetElement(getProject(), getEditor(), getEditor().getCaretModel().getOffset());
+    PsiElement element = ReadAction.computeBlocking(
+      () -> GotoDeclarationAction.findTargetElement(myFixture.getProject(), myFixture.getEditor(), myFixture.getEditor().getCaretModel().getOffset()));
     assertTrue(element instanceof PsiMethod);
-    assertEquals("Extensions", ((PsiMethod)element).getContainingClass().getQualifiedName());
+    assertEquals("Extensions", ReadAction.computeBlocking(() -> ((PsiMethod)element).getContainingClass().getQualifiedName()));
   }
 }

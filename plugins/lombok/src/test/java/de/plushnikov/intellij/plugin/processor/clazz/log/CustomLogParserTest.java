@@ -3,76 +3,73 @@ package de.plushnikov.intellij.plugin.processor.clazz.log;
 
 import de.plushnikov.intellij.plugin.processor.clazz.log.AbstractLogProcessor.LoggerInitializerParameter;
 import de.plushnikov.intellij.plugin.processor.clazz.log.CustomLogParser.LoggerInitializerDeclaration;
-import org.junit.experimental.theories.DataPoints;
-import org.junit.experimental.theories.FromDataPoints;
-import org.junit.experimental.theories.Theories;
-import org.junit.experimental.theories.Theory;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
 
 import static java.util.Arrays.asList;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 
-@RunWith(Theories.class)
 public class CustomLogParserTest {
 
-  @DataPoints("invalid")
   public static String[] invalid() {
     return new String[] {
       "", "abc", "abc def ()", "C.m()()())", "C C.m(123)"
     };
   }
 
-  @DataPoints("invalidButPassing") // lombok itself validates these, do we need to validate them too?
+  // lombok itself validates these, do we need to validate them too?
   public static String[] invalidButPassing() {
     return new String[] {
       "123 456.789()", "A   B   .  .  .  ()"
     };
   }
 
-  @DataPoints("validType")
   public static String[] validType() {
     return new String[] {
       "A.m()", "A A.m()", "A.m()(NAME,TOPIC)"
     };
   }
 
-  @Theory
-  public void parseLoggerTypeInvalid(@FromDataPoints("invalid") String invalid) {
+  @ParameterizedTest
+  @MethodSource("invalid")
+  public void parseLoggerTypeInvalid(String invalid) {
     assertNull(CustomLogParser.parseLoggerType(invalid));
   }
 
-  @Theory
-  public void parseLoggerTypeValid(@FromDataPoints("validType") String valid) {
+  @ParameterizedTest
+  @MethodSource("validType")
+  public void parseLoggerTypeValid(String valid) {
     assertEquals("A", CustomLogParser.parseLoggerType(valid));
   }
 
-  @DataPoints("validInitializer")
   public static String[] validInitializer() {
     return new String[] {
       "A B.m()", "B.m()", "B.m(NAME,NULL)(TOPIC)"
     };
   }
 
-  @Theory
-  public void parseLoggerInitializerInvalid(@FromDataPoints("invalid") String invalid) {
+  @ParameterizedTest
+  @MethodSource("invalid")
+  public void parseLoggerInitializerInvalid(String invalid) {
     assertNull(CustomLogParser.parseLoggerInitializer(invalid));
   }
 
-  @Theory
-  public void parseLoggerInitializerValid(@FromDataPoints("validInitializer") String valid) {
+  @ParameterizedTest
+  @MethodSource("validInitializer")
+  public void parseLoggerInitializerValid(String valid) {
     assertEquals("B.m(%s)", CustomLogParser.parseLoggerInitializer(valid));
   }
 
-  @Theory
-  public void parseInitializerParametersInvalid(@FromDataPoints("invalid") String invalid) {
+  @ParameterizedTest
+  @MethodSource("invalid")
+  public void parseInitializerParametersInvalid(String invalid) {
     assertNull(CustomLogParser.parseInitializerParameters(invalid));
   }
 
-  @DataPoints("invalidParameters")
   public static String[] invalidParameters() {
     return new String[] {
       "B.m(XYZ)", "B.m()()", "B.m(NAME,,NULL)", "B.m(NAME)(NAME,TOPIC)(NULL)", "B.m(NAME)(NAME,TOPIC)(NULL,TOPIC)"
@@ -80,7 +77,6 @@ public class CustomLogParserTest {
   }
 
   @SuppressWarnings("ArraysAsListWithZeroOrOneArgument") // makes it more symmetric
-  @DataPoints("validParameters")
   public static T[] validParameters() {
     return new T[] {
       t("B.m()", null, asList()),
@@ -97,13 +93,15 @@ public class CustomLogParserTest {
     };
   }
 
-  @Theory
-  public void parseInitializerParametersInvalid2(@FromDataPoints("invalidParameters") String invalid) {
+  @ParameterizedTest
+  @MethodSource("invalidParameters")
+  public void parseInitializerParametersInvalid2(String invalid) {
     assertNull(CustomLogParser.parseInitializerParameters(invalid));
   }
 
-  @Theory
-  public void parseInitializerParametersValid(@FromDataPoints("validParameters") T valid) {
+  @ParameterizedTest
+  @MethodSource("validParameters")
+  public void parseInitializerParametersValid(T valid) {
     assertEquals(valid.declaration, CustomLogParser.parseInitializerParameters(valid.input));
   }
 
@@ -117,6 +115,11 @@ public class CustomLogParserTest {
     T(String input, LoggerInitializerDeclaration declaration) {
       this.input = input;
       this.declaration = declaration;
+    }
+
+    @Override
+    public String toString() {
+      return input;
     }
   }
 

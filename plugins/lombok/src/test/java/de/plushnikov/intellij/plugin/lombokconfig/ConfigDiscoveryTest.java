@@ -7,33 +7,36 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.testFramework.TestApplicationManager;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.indexing.FileBasedIndex;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.Mockito;
+import org.mockito.MockitoSession;
+import org.mockito.quality.Strictness;
 
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
 import static org.hamcrest.CoreMatchers.hasItems;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.when;
 
-@RunWith(MockitoJUnitRunner.class)
+@TestApplication
 public class ConfigDiscoveryTest {
 
   private static final String EXPECTED_VALUE = "xyz";
   private ConfigDiscovery discovery;
+  private MockitoSession mockitoSession;
 
   @Mock
   private FileBasedIndex fileBasedIndex;
@@ -55,9 +58,9 @@ public class ConfigDiscoveryTest {
   @Mock
   private VirtualFile parentParParParVirtualFile;
 
-  @Before
+  @BeforeEach
   public void setUp() {
-    TestApplicationManager.getInstance();
+    mockitoSession = Mockito.mockitoSession().initMocks(this).strictness(Strictness.LENIENT).startMocking();
     discovery = new ConfigDiscovery() {
       @Override
       protected FileBasedIndex getFileBasedIndex() {
@@ -80,6 +83,11 @@ public class ConfigDiscoveryTest {
     when(parentVirtualFile.getParent()).thenReturn(parentParVirtualFile);
     when(parentParVirtualFile.getParent()).thenReturn(parentParParVirtualFile);
     when(parentParParVirtualFile.getParent()).thenReturn(parentParParParVirtualFile);
+  }
+
+  @AfterEach
+  public void tearDown() {
+    mockitoSession.finishMocking();
   }
 
   @Test

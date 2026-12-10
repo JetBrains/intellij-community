@@ -2,7 +2,7 @@
 package de.plushnikov.intellij.plugin.thirdparty;
 
 import de.plushnikov.intellij.plugin.processor.field.AccessorsInfo;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;

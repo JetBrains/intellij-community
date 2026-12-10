@@ -4,7 +4,7 @@ package de.plushnikov.intellij.plugin.highlights;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.project.IncompleteDependenciesService;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -18,7 +18,7 @@ import static de.plushnikov.intellij.plugin.LombokTestUtil.lombokInspectionFixtu
 
 @TestApplication
 public class IncompleteModeHighlightTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_LATEST);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST);
   private final TestFixture<LightJavaInspectionFixture> inspectionFixture =
     lombokInspectionFixture(projectFixture, () -> new LombokInspection(), "/highlights/incomplete");
 
