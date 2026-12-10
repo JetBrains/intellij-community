@@ -18,12 +18,16 @@ import java.util.concurrent.ConcurrentMap
  * 1. First checks the package manager cache (fast, non-blocking)
  * 2. Falls back to PSI resolution on disk (cached)
  *
- * Create instances as constants and pass them to [isPackageAvailable]:
+ * Create instances as constants and pass them to [isPackageAvailable] or [mayHavePackage]:
  * ```kotlin
  * private val PYTEST_SPEC = PackageAvailabilitySpec("pytest", "pytest.fixture")
  *
- * fun isPytestInstalled(module: Module) = module.isPackageAvailable(PYTEST_SPEC)
+ * fun isPytestInstalled(module: Module) = isPackageAvailable(module, PYTEST_SPEC)
  * ```
+ *
+ * Each instance creates its own cache keys. The file, the module or the project stores each cached answer under the
+ * keys of the instance. An instance that a caller creates at each call never finds its cached answer. So each call
+ * computes the answer again and stores one more cached value.
  *
  * Multiple FQNs can be provided for packages that expose symbols at different paths across versions:
  * ```kotlin
