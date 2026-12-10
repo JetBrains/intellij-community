@@ -62,6 +62,7 @@ jvm_library(
         "//platform/ide-core",
         "//platform/statistics",
         "//libraries/fastutil",
+        "//libraries/commons/compress",
         "//platform/core-ui",
         "//libraries/aalto-xml",
         "//platform/util/xmlDom",

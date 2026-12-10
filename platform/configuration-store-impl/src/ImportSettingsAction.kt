@@ -18,32 +18,30 @@ import com.intellij.openapi.application.ConfigImportHelper
 import com.intellij.openapi.application.CustomConfigMigrationOption
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.ex.ApplicationManagerEx
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileChooser.NioFileChooserBuilder
 import com.intellij.openapi.fileChooser.PathValidationException
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.showOkCancelDialog
 import com.intellij.openapi.util.NlsContexts
-import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.PathUtilRt
-import com.intellij.util.io.Compressor
-import com.intellij.util.io.Decompressor
 import com.intellij.util.ui.IoErrorText
+import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.util.zip.ZipEntry
 import java.util.zip.ZipException
-import java.util.zip.ZipInputStream
-import kotlin.io.path.inputStream
+import java.util.zip.ZipOutputStream
 import kotlin.io.path.isDirectory
 import kotlin.io.path.pathString
 
 @ApiStatus.Internal
-@Suppress("UseOptimizedEelFunctions")
 open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.Frontend, DumbAware {
   override fun update(e: AnActionEvent) {
     e.presentation.isEnabled = true
@@ -126,17 +124,23 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
       return
     }
 
-    val tempFile = PathManager.getStartupScriptDir().resolve(saveFile.fileName)
+    val tempFile = Files.createTempFile(PathManager.getStartupScriptDir(), "settings-import-", ".zip")
     runWithModalProgressBlocking(ModalTaskOwner.guess(), ConfigurationStoreBundle.message("message.settings.preparing")) {
       val filenameFilter = ImportSettingsFilenameFilter(getRelativeNamesToExtract(getMarkedComponents(dialog.exportableComponents)))
-      val tempDir = Files.createTempDirectory(PathManager.getStartupScriptDir(), saveFile.fileName.toString())
-      Decompressor.Zip(saveFile)
-        .filter(filenameFilter)
-        .extract(tempDir)
-      Compressor.Zip(tempFile).use { zip ->
-        zip.addDirectory(tempDir)
+      ZipArchiveInputStream(Files.newInputStream(saveFile)).use { zipIn ->
+        ZipOutputStream(Files.newOutputStream(tempFile)).use { zipOut ->
+          while (true) {
+            val entry = zipIn.nextEntry ?: break
+            if (filenameFilter.test(entry.name)) {
+              zipOut.putNextEntry(ZipEntry(entry.name))
+              if (!entry.isDirectory) {
+                zipIn.copyTo(zipOut)
+              }
+              zipOut.closeEntry()
+            }
+          }
+        }
       }
-      NioFiles.deleteRecursively(tempDir)
     }
 
     StartupActionScriptManager.addActionCommands(listOf(
@@ -192,10 +196,14 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
 
     try {
       val result = mutableSetOf<String>()
-      ZipInputStream(saveFile.inputStream()).use { zipIn ->
+      val entryNames = mutableSetOf<String>()
+      ZipArchiveInputStream(Files.newInputStream(saveFile)).use { zip ->
         while (true) {
-          val entry = zipIn.nextEntry ?: break
+          val entry = zip.nextEntry ?: break
           var path = entry.name.trimEnd('/')
+          if (entry.isUnixSymlink) throw ZipException("Illegal symlink: ${entry.name}")
+          if (path.contains("..") && path.split('/', '\\').contains("..")) throw ZipException("Illegal entry: ${entry.name}")
+          if (!entryNames.add(path)) throw ZipException("Duplicate entry: ${entry.name}")
           result.add(path)
           while (true) {
             path = PathUtilRt.getParentPath(path).takeIf { it.isNotEmpty() } ?: break
@@ -208,7 +216,8 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
     catch (_: NoSuchFileException) {
       return false to null
     }
-    catch (_: IOException) {
+    catch (e: IOException) {
+      thisLogger().info(e)
       return false to emptySet()
     }
   }
