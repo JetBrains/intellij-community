@@ -84,6 +84,7 @@ import static com.intellij.java.codeInsight.daemon.impl.DaemonRespondToChangesFi
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -207,7 +208,7 @@ public class FileStatusMapTest {
         fixture.type("  ");
         PsiDocumentManager.getInstance(project).commitAllDocuments();
         PsiElement elementAtCaret = file.findElementAt(editor.getCaretModel().getOffset());
-        assertTrue(elementAtCaret instanceof PsiWhiteSpace);
+        assertInstanceOf(PsiWhiteSpace.class, elementAtCaret);
         testDaemon.waitForUpdateFileStatusBackgroundQueueInTests();
         TextRange dirty = daemon.getFileStatusMap().getFileDirtyScope(document, file, Pass.UPDATE_ALL);
         assertEquals(elementAtCaret.getTextRange(), dirty);
@@ -585,7 +586,7 @@ public class FileStatusMapTest {
       @Language("JAVA")
       String text = "blah\nblah<caret>\nblah";
       PsiFile psiFile = fixture.configureByText(JavaFileType.INSTANCE, text);
-      Document document = psiFile.getFileDocument();
+      Document document = ReadAction.computeBlocking(()->psiFile.getFileDocument());
 
       fixture.waitHighlighting(HighlightSeverity.ERROR);
       assertNull(ReadAction.computeBlocking(() -> FileStatusMap.getDirtyTextRange(document, psiFile, Pass.LOCAL_INSPECTIONS)));
@@ -607,7 +608,7 @@ public class FileStatusMapTest {
       @Language("JAVA")
       String text = "@Deprecated<caret> class S { } ";
       PsiFile psiFile = fixture.configureByText(JavaFileType.INSTANCE, text);
-      Document document = psiFile.getFileDocument();
+      Document document = ReadAction.computeBlocking(() -> psiFile.getFileDocument());
       fixture.waitHighlighting(HighlightSeverity.ERROR);
       assertNull(ReadAction.computeBlocking(() -> FileStatusMap.getDirtyTextRange(document, psiFile, Pass.UPDATE_ALL)));
 
@@ -635,7 +636,7 @@ public class FileStatusMapTest {
           }
          }""";
       PsiFile psiFile = fixture.configureByText(JavaFileType.INSTANCE, text);
-      Document document = psiFile.getFileDocument();
+      Document document = ReadAction.computeBlocking(()->psiFile.getFileDocument());
       fixture.waitHighlighting(HighlightSeverity.ERROR);
       assertNull(ReadAction.computeBlocking(() -> FileStatusMap.getDirtyTextRange(document, psiFile, Pass.UPDATE_ALL)));
 

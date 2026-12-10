@@ -11,7 +11,6 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiUtilCore;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
@@ -74,6 +73,6 @@ public final class JavacQuirksInspectionMultiModuleTest {
       """);
     myFixture.configureFromExistingVirtualFile(PsiUtilCore.getVirtualFile(file));
     myFixture.enableInspections(new JavacQuirksInspection());
-    EdtTestUtil.runInEdtAndWait(() -> IdeaTestUtil.withLevel(mod3, LanguageLevel.JDK_25, myFixture::checkHighlighting));
+    IdeaTestUtil.withLevel(mod3, LanguageLevel.JDK_25, () -> myFixture.checkHighlighting());
   }
 }

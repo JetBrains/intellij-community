@@ -109,6 +109,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -448,8 +449,11 @@ public class ImportHelperTest {
     });
   }
 
-  private static ImportClassFix createImportFix(PsiJavaCodeReferenceElement ref) throws InterruptedException, ExecutionException {
-    return ApplicationManager.getApplication().executeOnPooledThread(() -> ReadAction.compute(() -> new ImportClassFix(ref))).get();
+  @RequiresEdt
+  private static @NotNull ImportClassFix createImportFix(PsiJavaCodeReferenceElement ref) throws InterruptedException, ExecutionException {
+    Future<ImportClassFix> future = ApplicationManager.getApplication().executeOnPooledThread(() -> ReadAction.computeBlocking(() -> new ImportClassFix(ref)));
+    TestDaemonCodeAnalyzerImpl.waitWhilePumping(future);
+    return future.get();
   }
 
   @Test
@@ -1052,13 +1056,12 @@ public class ImportHelperTest {
       @NonNls String text = "package x; import xxx.yyy.ArrayList; /** @noinspection ClassInitializerMayBeStatic*/ class S {{ ArrayList<caret> r; }}";
       configureByText(text);
 
-      PsiJavaFile javaFile = (PsiJavaFile)fixture.getFile();
-      PsiReference ref = javaFile.findReferenceAt(fixture.getEditor().getCaretModel().getOffset() - 1);
+      PsiReference ref = ReadAction.computeBlocking(()-> fixture.getFile().findReferenceAt(fixture.getEditor().getCaretModel().getOffset() - 1));
       ImportClassFix fix = createImportFix((PsiJavaCodeReferenceElement)ref);
       //explicitly available
-      assertFalse(fix.isAvailable(fixture.getProject(), fixture.getEditor(), fixture.getFile()));
+      assertFalse(ReadAction.computeBlocking(()->fix.isAvailable(fixture.getProject(), fixture.getEditor(), fixture.getFile())));
       //hint is not available
-      assertFalse(fix.showHint(fixture.getEditor()));
+      assertFalse(ReadAction.computeBlocking(()->fix.showHint(fixture.getEditor())));
     });
   }
 

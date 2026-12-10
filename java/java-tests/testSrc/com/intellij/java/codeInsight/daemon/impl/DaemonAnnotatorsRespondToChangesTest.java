@@ -365,7 +365,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
       fixture.configureByText(JavaFileType.INSTANCE, text);
       ((EditorImpl)fixture.getEditor()).getScrollPane().getViewport().setSize(1000, 1000);
       @NotNull Editor editor = fixture.getEditor();
-      assertEquals(fixture.getFile().getTextRange(), editor.calculateVisibleRange());
+      assertEquals(ReadAction.computeBlocking(()->fixture.getFile().getTextRange()), editor.calculateVisibleRange());
 
       toSleepMs.set(1_000_000);
 
@@ -407,7 +407,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
 
         fail("should have been interrupted. toSleepMs: " + toSleepMs + "; highlights: " + errors + "; called: " + called+"; highlighted in "+elapsed+"ms");
       }
-    });
+    },false);
   }
 
   // highlight //XXX comments
@@ -829,17 +829,17 @@ public class DaemonAnnotatorsRespondToChangesTest {
         AtomicBoolean tool2AnnoFound = new AtomicBoolean();
         fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
         EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile, ()->{
-          tool1AnnoFound.set(!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
+          tool1AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
                                                                    editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment1Annotator.comment1Text.equals(info.getDescription())));
-          tool2AnnoFound.set(!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
+                                                                   info -> !MyComment1Annotator.comment1Text.equals(info.getDescription()))));
+          tool2AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
                                                                    editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment2Annotator.comment2Text.equals(info.getDescription())));
+                                                                   info -> !MyComment2Annotator.comment2Text.equals(info.getDescription()))));
           // we must have Annotator2 results eventually, even though the Annotator1 was stalled
           if (tool2AnnoFound.get()) {
             MyComment1Annotator.stall.set(false);
           }
-        }));
+        }),false);
 
         // repeat in the other order in case it matters
         MyComment1Annotator.stall.set(false);
@@ -848,17 +848,17 @@ public class DaemonAnnotatorsRespondToChangesTest {
         tool2AnnoFound.set(false);
         fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
         EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile, ()->{
-          tool1AnnoFound.set(!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
+          tool1AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
                                                                    editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment1Annotator.comment1Text.equals(info.getDescription())));
-          tool2AnnoFound.set(!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
+                                                                   info -> !MyComment1Annotator.comment1Text.equals(info.getDescription()))));
+          tool2AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
                                                                    editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment2Annotator.comment2Text.equals(info.getDescription())));
+                                                                   info -> !MyComment2Annotator.comment2Text.equals(info.getDescription()))));
           // we must have Annotator1 results eventually, even though the Annotator2 was stalled
           if (tool1AnnoFound.get()) {
             MyComment2Annotator.stall.set(false);
           }
-        }));
+        }),false);
       });
     });
   }

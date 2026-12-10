@@ -378,7 +378,7 @@ public class DaemonRespondToChangesPerfTest {
             return true;
           }
           return false;
-        });
+        },false);
         if (!canceled) {
           fail("PCE must have been thrown");
         }

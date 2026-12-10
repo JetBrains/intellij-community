@@ -112,12 +112,12 @@ public class DaemonHighlightVisitorRespondToChangesTest {
 
       Runnable callbackWhileWaiting = () -> {
         if (xxxMustBeVisible.get()) {
-          List<String> myInfos = ContainerUtil.map(filterMy(DaemonCodeAnalyzerImpl.getHighlights(document, HighlightSeverity.WARNING, fixture.getProject())), h->h.getDescription());
+          List<String> myInfos = ContainerUtil.map(filterMy(readHighlights(document, fixture.getProject())), h->h.getDescription());
           assertThat(myInfos).isNotEmpty();
         }
       };
       TestDaemonCodeAnalyzerImpl testDaemon = fixture.getTestDaemonCodeAnalyzer();
-      EdtTestUtil.runInEdtAndWait(() -> testDaemon.waitForDaemonToFinish(file, callbackWhileWaiting));
+      EdtTestUtil.runInEdtAndWait(() -> testDaemon.waitForDaemonToFinish(file, callbackWhileWaiting),false);
 
       List<HighlightInfo> myWarns = filterMy(fixture.waitHighlighting(HighlightSeverity.INFORMATION));
       assertThat(myWarns).hasSize(1);
@@ -205,17 +205,17 @@ public class DaemonHighlightVisitorRespondToChangesTest {
     PsiFile psiFile = fixture.getFile();
     DaemonCodeAnalyzerImpl daemon = fixture.getDaemonCodeAnalyzer();
     EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitWithEventsDispatching(
-      "Highlighting must resume after stub recovery", () -> completed.get() && daemon.isAllAnalysisFinished(psiFile), 60));
+      "Highlighting must resume after stub recovery", () -> completed.get() && ReadAction.computeBlocking(() -> daemon.isAllAnalysisFinished(psiFile)), 60),false);
     assertTrue(scheduled.get(), "The inconsistency must schedule reindexing");
     assertTrue(cachesDropped.get(), "The recovery must drop the PSI caches");
     assertTrue(attempts.get() >= 2, "Highlighting must run again without an edit or an explicit restart");
     Document document = fixture.getEditor().getDocument();
     assertTrue(ContainerUtil.exists(
-      getHighlights(document, project),
+      readHighlights(document, project),
       info -> "Highlighting completed after stub recovery".equals(info.getDescription())));
   }
 
-  private static @NotNull List<HighlightInfo> getHighlights(@NotNull Document document, @NotNull Project project) {
+  private static @NotNull List<HighlightInfo> readHighlights(@NotNull Document document, @NotNull Project project) {
     return ReadAction.computeBlocking(() -> DaemonCodeAnalyzerImpl.getHighlights(document, HighlightSeverity.WARNING, project));
   }
 
@@ -279,7 +279,7 @@ public class DaemonHighlightVisitorRespondToChangesTest {
         ApplicationManager.getApplication().assertReadAccessAllowed();
 
         // assert markup is updated as soon as the HighlightInfo is created
-        List<HighlightInfo> highlightsFromMarkup = DaemonCodeAnalyzerImpl.getHighlights(fixture.getEditor().getDocument(), HighlightSeverity.WARNING, fixture.getProject());
+        List<HighlightInfo> highlightsFromMarkup = readHighlights(fixture.getEditor().getDocument(), fixture.getProject());
         MyHighlightCommentVisitor.assertHighlighted(highlightsFromMarkup);
       };
       HighlightVisitor visitor = new MyHighlightCommentVisitor(commentHighlighted);
@@ -405,10 +405,10 @@ public class DaemonHighlightVisitorRespondToChangesTest {
         // to avoid canceled but still inflight passes to cancel the subsequent highlighting (via com.intellij.codeInsight.daemon.impl.GeneralHighlightingPass.cancelAndRestartDaemonLater)
         testDaemon.waitForTermination();
         UIUtil.dispatchAllInvocationEvents();
-        List<HighlightInfo> infos = DaemonCodeAnalyzerImpl.getHighlights(document, HighlightSeverity.WARNING, project);
+        List<HighlightInfo> infos = readHighlights(document, project);
         MyInterruptingVisitor.assertExistMy(infos);
         assertTrue(log.toString().startsWith("[S, C"), log.toString());
-      });
+      },false);
       LOG.trace("---------------------2");
       INTERRUPT.set(false);
       COMMENT_HIGHLIGHTED.set(false);
@@ -420,10 +420,10 @@ public class DaemonHighlightVisitorRespondToChangesTest {
         }
         catch (ProcessCanceledException ignored) {
         }
-        List<HighlightInfo> infos = DaemonCodeAnalyzerImpl.getHighlights(document, HighlightSeverity.WARNING, project);
+        List<HighlightInfo> infos = readHighlights(document, project);
         MyInterruptingVisitor.assertExistMy(infos);
         assertEquals("[S, F]", log.toString());
-      });
+      },false);
     });
   }
 
@@ -502,7 +502,7 @@ public class DaemonHighlightVisitorRespondToChangesTest {
         testDaemon.waitForDaemonToFinish(file, () -> {
           if (timeOut.isTimedOut()) {
             String dump = ThreadDumper.dumpThreadsToString();
-            List<HighlightInfo> infos = DaemonCodeAnalyzerImpl.getHighlights(document, HighlightSeverity.WARNING, project);
+            List<HighlightInfo> infos = readHighlights(document, project);
             String message = "Timed out\ninfos=" + infos + "\n"
                              + "; ForkJoinPool.commonPool().getParallelism()=" + ForkJoinPool.commonPool().getParallelism()
                              + ";visitor1.myState().THINKING.get()=" + visitor1.myState().THINKING.get()
@@ -520,7 +520,7 @@ public class DaemonHighlightVisitorRespondToChangesTest {
           }
           if (visitor1.myState().THINKING.get() && visitor2.myState().THINKING.get()) {
             // if two visitors are paused, it means they both have visited comments. check that corresponding highlights are in the markup model
-            List<HighlightInfo> infos = DaemonCodeAnalyzerImpl.getHighlights(document, HighlightSeverity.WARNING, project);
+            List<HighlightInfo> infos = readHighlights(document, project);
             visitor1.myState().THINK.set(false);
             visitor2.myState().THINK.set(false);
             boolean b = ContainerUtil.exists(infos, info -> visitor1.isMy(info)) && ContainerUtil.exists(infos, info -> visitor2.isMy(info));
@@ -530,8 +530,8 @@ public class DaemonHighlightVisitorRespondToChangesTest {
             assertTrue(b, infos.toString());
           }
         });
-      });
-      List<HighlightInfo> infos = getHighlights(document, project);
+      },false);
+      List<HighlightInfo> infos = readHighlights(document, project);
       assertTrue(ContainerUtil.exists(infos, info->visitor1.isMy(info)) && ContainerUtil.exists(infos, info->visitor2.isMy(info)), infos.toString());
     });
   }

@@ -54,7 +54,7 @@ public class MinimumSeverityHintTest {
       MainPassesRunner runner = configureTestFile();
       MyHintedAnnotator annotator = new MyHintedAnnotator();
       DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{annotator}, () -> {
-        EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile()), MY_CRAZY_SEVERITY));
+        EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile()), MY_CRAZY_SEVERITY),false);
       });
       assertTrue(annotator.didIDoIt());
     });
@@ -66,7 +66,7 @@ public class MinimumSeverityHintTest {
       MainPassesRunner runner = configureTestFile();
       MyHintedAnnotator annotator = new MyHintedAnnotator();
       DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{annotator}, () -> {
-        EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile())));
+        EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile())),false);
       });
       assertTrue(annotator.didIDoIt());
     });
@@ -78,7 +78,7 @@ public class MinimumSeverityHintTest {
       MyHintedInspection inspection = new MyHintedInspection();
       daemonFixture.get().enableInspectionTool(inspection);
       MainPassesRunner runner = configureTestFile();
-      EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile()), MY_CRAZY_SEVERITY));
+      EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile()), MY_CRAZY_SEVERITY),false);
       assertTrue(inspection.started);
     });
   }
@@ -89,7 +89,7 @@ public class MinimumSeverityHintTest {
       MyHintedInspection inspection = new MyHintedInspection();
       daemonFixture.get().enableInspectionTool(inspection);
       MainPassesRunner runner = configureTestFile();
-      EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile())));
+      EdtTestUtil.runInEdtAndWait(() -> runner.runMainPasses(List.of(daemonFixture.get().getFile().getVirtualFile())),false);
       assertTrue(inspection.started);
     });
   }

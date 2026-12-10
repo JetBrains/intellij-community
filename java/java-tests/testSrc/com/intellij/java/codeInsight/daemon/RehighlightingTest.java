@@ -1,6 +1,7 @@
 package com.intellij.java.codeInsight.daemon;
 
 import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
@@ -43,16 +44,15 @@ public class RehighlightingTest {
               return isOverride;
           }
       }""");
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.checkHighlighting(false, false, false);
-      final String caption = myFixture.getEditor().getSelectionModel().getSelectedText();
-      myFixture.type(" ");
-      assertFalse(myFixture.doHighlighting().isEmpty());
 
-      WriteCommandAction.runWriteCommandAction(
-        myFixture.getProject(), () -> myFixture.getEditor().getDocument().insertString(myFixture.getEditor().getCaretModel().getOffset(), caption));
+    myFixture.checkHighlighting(false, false, false);
+    String caption = ReadAction.computeBlocking(()->myFixture.getEditor().getSelectionModel().getSelectedText());
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.type(" "));
+    assertFalse(myFixture.doHighlighting().isEmpty());
 
-      myFixture.checkHighlighting(false, false, false);
-    });
+    WriteCommandAction.runWriteCommandAction(
+      myFixture.getProject(), () -> myFixture.getEditor().getDocument().insertString(myFixture.getEditor().getCaretModel().getOffset(), caption));
+
+    myFixture.checkHighlighting(false, false, false);
   }
 }

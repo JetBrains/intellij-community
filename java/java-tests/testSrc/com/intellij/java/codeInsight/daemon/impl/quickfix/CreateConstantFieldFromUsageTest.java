@@ -42,7 +42,7 @@ public class CreateConstantFieldFromUsageTest {
                               }
                               """);
       assertNull(myFixture.getLookup());
-    });
+    },false);
   }
 
   @Test
@@ -63,7 +63,7 @@ public class CreateConstantFieldFromUsageTest {
                               @SuppressWarnings({A.CONST})
                               class Test {}
                               """);
-    });
+    },false);
   }
 
   @Test
@@ -84,7 +84,7 @@ public class CreateConstantFieldFromUsageTest {
                               @SuppressWarnings(A.CONST)
                               class Test {}
                               """);
-    });
+    },false);
   }
 
   @Test
@@ -120,7 +120,7 @@ public class CreateConstantFieldFromUsageTest {
                                   void foo() { CONST.someMethod(); }
                               }
                               """);
-    });
+    },false);
   }
 
   @Test
@@ -155,7 +155,7 @@ public class CreateConstantFieldFromUsageTest {
                               
                               }
                               """);
-    });
+    },false);
   }
 
   @Test

@@ -205,7 +205,7 @@ public class LightAnnotatorHighlightingTest {
     EdtTestUtil.runInEdtAndWait(() -> {
       PsiDocumentManager.getInstance(project).commitAllDocuments();
       daemon.getTestDaemonCodeAnalyzer().waitForDaemonToFinish(psiFile);
-    });
+    },false);
   }
 
   public static class MyCrazyAnnotator extends DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator {

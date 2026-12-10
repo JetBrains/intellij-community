@@ -93,7 +93,7 @@ public class DaemonFirstPassDelayTest {
           PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
           TimeoutUtil.sleep(10);
         }
-      });
+      },false);
       // let one pass finish, so the daemon switches to the configured delay
       fixture.waitHighlightingSurviveCancellations(HighlightSeverity.INFORMATION);
 
@@ -110,7 +110,7 @@ public class DaemonFirstPassDelayTest {
           assertFalse(daemonCodeAnalyzer.isRunning(), "The daemon must not run before the autoreparse delay");
         }
         assertTrue(daemonCodeAnalyzer.isRunningOrPending(), "The restart must stay pending until the autoreparse delay expires");
-      });
+      },false);
     }));
   }
 
@@ -266,7 +266,7 @@ public class DaemonFirstPassDelayTest {
             assertEquals(1, passEntries.get(), "The focus gain must not restart the running pass");
             assertFalse(isForEditor(canceled, editor), "The focus gain must not cancel the running pass");
           }
-        });
+        },false);
 
         // phase 3: the pass finishes long before the autoreparse delay
         passReleased.set(true);
@@ -495,6 +495,6 @@ public class DaemonFirstPassDelayTest {
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
         TimeoutUtil.sleep(10);
       }
-    });
+    },false);
   }
 }

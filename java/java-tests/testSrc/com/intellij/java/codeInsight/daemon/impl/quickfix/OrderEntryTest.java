@@ -99,13 +99,13 @@ public class OrderEntryTest {
 
   private IntentionAction findActionWithText(final String actionText) {
     JdkDaemonAnalyzerFixture fixture = daemonFixture.get();
-    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> CodeInsightTestFixtureImpl.getAvailableIntentions(fixture.getEditor(), fixture.getFile()));
+    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> CodeInsightTestFixtureImpl.getAvailableIntentions(fixture.getEditor(), fixture.getFile()),false);
     return ContainerUtil.find(actions, action -> actionText.equals(action.getText()));
   }
 
   private IntentionAction findActionAndCheck(final ActionHint actionHint, Collection<HighlightInfo> infosBefore) {
     JdkDaemonAnalyzerFixture fixture = daemonFixture.get();
-    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> CodeInsightTestFixtureImpl.getAvailableIntentions(fixture.getEditor(), fixture.getFile()));
+    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> CodeInsightTestFixtureImpl.getAvailableIntentions(fixture.getEditor(), fixture.getFile()),false);
     return actionHint.findAndCheck(actions, () -> "Infos: " + infosBefore);
   }
 

@@ -284,13 +284,13 @@ public class DaemonInspectionsRespondToChangesTest {
       String text = "class X { void f() { <caret> } }";
       PsiFile psiFile = fixture.configureByText(JavaFileType.INSTANCE, text);
       TestDaemonCodeAnalyzerImpl testDaemonCodeAnalyzer = fixture.getTestDaemonCodeAnalyzer();
-      EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile));
+      EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile),false);
       tool.visited.clear();
 
       EdtTestUtil.runInEdtAndWait(() -> {
         PsiManager.getInstance(fixture.getProject()).dropPsiCaches();
         testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile);
-      });
+      },false);
       assertThat(tool.visited).isNotEmpty();
     });
   }
@@ -363,14 +363,14 @@ public class DaemonInspectionsRespondToChangesTest {
       List<IntentionAction> fixes = EdtTestUtil.runInEdtAndGet(() -> findStupidFixes(fixture));
       assertThat(fixes).hasSize(1);
       IntentionAction fix = fixes.getFirst();
-      EdtTestUtil.runInEdtAndWait(() -> {
-        fix.invoke(fixture.getProject(), fixture.getEditor(), fixture.getFile());
+      EdtTestUtil.runInEdtAndWait(() -> fix.invoke(fixture.getProject(), fixture.getEditor(), fixture.getFile()));
 
+      EdtTestUtil.runInEdtAndWait(() -> {
         assertThat(findStupidFixes(fixture)).isEmpty();
-      });
+      },false);
 
       assertThat(fixture.waitHighlightingSurviveCancellations(HighlightSeverity.ERROR)).isEmpty();
-      assertThat(EdtTestUtil.runInEdtAndGet(() -> findStupidFixes(fixture))).isEmpty();
+      assertThat(EdtTestUtil.runInEdtAndGet(() -> findStupidFixes(fixture),false)).isEmpty();
     });
   }
 
@@ -452,7 +452,7 @@ public class DaemonInspectionsRespondToChangesTest {
     EdtTestUtil.runInEdtAndWait(() -> {
       fixture.configureByText(JavaFileType.INSTANCE, text);
       ((EditorImpl)fixture.getEditor()).getScrollPane().getViewport().setSize(1000, 1000);
-      assertEquals(fixture.getFile().getTextRange(), fixture.getEditor().calculateVisibleRange());
+      assertEquals(ReadAction.computeBlocking(()->fixture.getFile().getTextRange()), fixture.getEditor().calculateVisibleRange());
 
       toSleepMs.set(1_000_000);
 
@@ -489,7 +489,7 @@ public class DaemonInspectionsRespondToChangesTest {
       }
       catch (DebugException ignored) {
       }
-    });
+    },false);
   }
 
   @Test
@@ -1027,7 +1027,7 @@ public class DaemonInspectionsRespondToChangesTest {
         catch (Throwable e) {
           return e;
         }
-      });
+      },false);
       assertNotNull(thrown, "'" + Throwable.class.getName() + "' must have been thrown, but the computation completed successfully instead");
       Throwable cause = thrown;
       while (cause instanceof TestLoggerFactory.TestLoggerAssertionError && cause.getCause() != null) {

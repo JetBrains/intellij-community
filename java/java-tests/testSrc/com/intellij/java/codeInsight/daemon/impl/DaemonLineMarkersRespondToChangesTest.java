@@ -169,7 +169,7 @@ public class DaemonLineMarkersRespondToChangesTest {
             });
           }
         });
-      });
+      },false);
 
       List<HighlightInfo> infosAfter = fixture.waitHighlighting(HighlightSeverity.ERROR);
       assertThat(infosAfter).isNotEmpty();
@@ -233,7 +233,7 @@ public class DaemonLineMarkersRespondToChangesTest {
             } // else not line marker
           }
         });
-      });
+      },false);
 
       assertThat(fixture.waitHighlighting(HighlightSeverity.ERROR)).isEmpty();
       EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());

@@ -34,6 +34,7 @@ import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
@@ -335,7 +336,7 @@ public class LightBulbTest {
       daemon.restart(fixture.getTestName(false));
       TestDaemonCodeAnalyzerImpl.runWithReparseDelay(0, () -> {
         EdtTestUtil.runInEdtAndWait(() -> {
-          CodeInsightContext editorContext = EditorContextManager.getEditorContext(editor, project);
+          CodeInsightContext editorContext = ReadAction.computeBlocking(()->EditorContextManager.getEditorContext(editor, project));
           for (int i = 0; i < 1000; i++) {
             LOG.debug("i = " + i);
             int updateCount0 = updateCount.get();
@@ -348,7 +349,7 @@ public class LightBulbTest {
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // wait for a bit more until ShowIntentionsPass.doApplyInformationToEditor() called
             assertNotSame(updateCount.get(), updateCount0, "updateCount0: "+updateCount0+"; updateCount:"+updateCount);
           }
-        });
+        }, false);
       });
     });
   }
