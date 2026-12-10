@@ -15,6 +15,7 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
+    runtime_deps = ["//xml/xml-analysis-inspections:analysis-inspections"],
 )
 ### auto-generated section `build intellij.xml.plugin` end
 
@@ -46,6 +47,7 @@ ij_plugin(
         "//libraries/xml-resolver:xml-resolver_plugin_module",
         "//xml/impl",
         "//xml/xml-analysis-impl:analysis-impl",
+        "//xml/xml-analysis-inspections:analysis-inspections",
         "//xml/langInjection",
         "//xml/vcs",
         "//spellchecker/xml",

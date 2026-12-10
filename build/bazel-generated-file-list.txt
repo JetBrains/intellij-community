@@ -2346,6 +2346,7 @@ xml/tests/js intellij.xml.tests.js
 xml/vcs intellij.xml.vcs
 xml/xml-analysis-api intellij.xml.analysis
 xml/xml-analysis-impl intellij.xml.analysis.impl
+xml/xml-analysis-inspections intellij.xml.analysis.inspections
 xml/xml-parser intellij.xml.parser
 xml/xml-psi-api intellij.xml.psi
 xml/xml-psi-impl intellij.xml.psi.impl

@@ -35,6 +35,7 @@
     <module name="intellij.libraries.xml.resolver"/>
     <module name="intellij.xml.impl"/>
     <module name="intellij.xml.analysis.impl"/>
+    <module name="intellij.xml.analysis.inspections"/>
     <module name="intellij.xml.langInjection"/>
     <module name="intellij.xml.vcs"/>
     <module name="intellij.spellchecker.xml"/>
