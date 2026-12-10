@@ -61,6 +61,11 @@ public final class CopyrightOnSaveInfoProvider extends ActionOnSaveInfoProvider 
   }
 
   @Override
+  protected void preloadStoredState(@NotNull Project project) {
+    CopyrightManager.getInstance(project);
+  }
+
+  @Override
   public Collection<String> getSearchableOptions() {
     return List.of(CopyrightBundle.message("checkbox.update.copyright.notice"));
   }

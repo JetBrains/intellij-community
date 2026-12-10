@@ -99,6 +99,7 @@ jvm_library(
         # do not sort,
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//xml/plugin",
     ],
     deps = [
         # do not sort,
@@ -117,6 +118,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5.jimfs",
         "//plugins/copyright",
+        "//platform/ide-core",
     ],
 )
 ### auto-generated section `build intellij.copyright.tests` end
