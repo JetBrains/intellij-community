@@ -14700,17 +14700,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.apache.velocity/velocity-engine-core-2.4.1.jar_copy",
-    src = "@org_apache_velocity-velocity-engine-core-2_4_1_http//file",
-    out = "org.apache.velocity/velocity-engine-core-2.4.1.jar",
+    name = "org.apache.velocity/velocity-engine-core-2.5.jar_copy",
+    src = "@org_apache_velocity-velocity-engine-core-2_5_http//file",
+    out = "org.apache.velocity/velocity-engine-core-2.5.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-velocity-_velocity",
-    jar = "@org_apache_velocity-velocity-engine-core-2_4_1_http//file",
-    source_jar = "@org_apache_velocity-velocity-engine-core-2_4_1-sources_http//file",
+    jar = "@org_apache_velocity-velocity-engine-core-2_5_http//file",
+    source_jar = "@org_apache_velocity-velocity-engine-core-2_5-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

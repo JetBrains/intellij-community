@@ -7,6 +7,7 @@ import com.intellij.codeInsight.generation.GenerateAccessorProviderRegistrar;
 import com.intellij.codeInsight.generation.GenerateGetterHandler;
 import com.intellij.codeInsight.generation.GenerateSetterHandler;
 import com.intellij.codeInsight.generation.GetterSetterGenerationOptions;
+import com.intellij.codeInsight.generation.GetterTemplatesManager;
 import com.intellij.codeInsight.generation.PsiFieldMember;
 import com.intellij.codeInsight.generation.SetterTemplatesManager;
 import com.intellij.ide.util.MemberChooser;
@@ -37,16 +38,66 @@ import org.jetbrains.java.generate.template.TemplateResource;
 import org.jetbrains.java.generate.template.TemplatesManager;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @TestApplication
 public class GenerateGetterSetterTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();
   private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
+
+  @Test
+  public void testDefaultGetterTemplateDoesNotLogSecurityWarnings() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("a.java", """
+      class Foo {
+          private String name;
+
+          <caret>
+      }
+      """);
+
+    var logger = Logger.getLogger("org.apache.velocity.introspection");
+    var logEntries = new ArrayList<String>();
+    var handler = new Handler() {
+      @Override
+      public void publish(LogRecord record) {
+        logEntries.add(record.getMessage());
+      }
+
+      @Override
+      public void flush() { }
+
+      @Override
+      public void close() { }
+    };
+
+    try {
+      logger.addHandler(handler);
+      generateGetter();
+      myFixture.checkResult("""
+                              class Foo {
+                                  private String name;
+
+                                  public String getName() {
+                                      return name;
+                                  }
+                              }
+                              """);
+    }
+    finally {
+      logger.removeHandler(handler);
+    }
+    assertEquals(List.of(), logEntries);
+  }
 
   @Test
   public void testDoNotStripIsOfNonBooleanFields() {

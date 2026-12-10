@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="Velocity" type="repository">
-        <properties maven-id="org.apache.velocity:velocity-engine-core:2.4.1">
+        <properties maven-id="org.apache.velocity:velocity-engine-core:2.5">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/apache/velocity/velocity-engine-core/2.4.1/velocity-engine-core-2.4.1.jar">
-              <sha256sum>1c19157d1171d560088e485be97c93a7a2f7e9f56e517f0a30273c5c39df6231</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/apache/velocity/velocity-engine-core/2.5/velocity-engine-core-2.5.jar">
+              <sha256sum>9d6ae5582b6ac80e93fdc2e540bab7fb237bc6ffb72a66d2abe9e9708c91c700</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -24,11 +24,11 @@
           <root url="file://$MODULE_DIR$/../../lib/annotations/velocity" />
         </ANNOTATIONS>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/apache/velocity/velocity-engine-core/2.4.1/velocity-engine-core-2.4.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/apache/velocity/velocity-engine-core/2.5/velocity-engine-core-2.5.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/apache/velocity/velocity-engine-core/2.4.1/velocity-engine-core-2.4.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/apache/velocity/velocity-engine-core/2.5/velocity-engine-core-2.5-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

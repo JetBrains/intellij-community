@@ -11964,17 +11964,17 @@ http_file(
 )
 
 http_file(
-    name = "org_apache_velocity-velocity-engine-core-2_4_1_http",
-    downloaded_file_path = "velocity-engine-core-2.4.1.jar",
-    sha256 = "1c19157d1171d560088e485be97c93a7a2f7e9f56e517f0a30273c5c39df6231",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/velocity/velocity-engine-core/2.4.1/velocity-engine-core-2.4.1.jar",
+    name = "org_apache_velocity-velocity-engine-core-2_5_http",
+    downloaded_file_path = "velocity-engine-core-2.5.jar",
+    sha256 = "9d6ae5582b6ac80e93fdc2e540bab7fb237bc6ffb72a66d2abe9e9708c91c700",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/velocity/velocity-engine-core/2.5/velocity-engine-core-2.5.jar",
 )
 
 http_file(
-    name = "org_apache_velocity-velocity-engine-core-2_4_1-sources_http",
-    downloaded_file_path = "velocity-engine-core-2.4.1-sources.jar",
-    sha256 = "ea48b1899de5ba6a1b986e848a859b0dbe900befd944e0b49f3f14658e0becb5",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/velocity/velocity-engine-core/2.4.1/velocity-engine-core-2.4.1-sources.jar",
+    name = "org_apache_velocity-velocity-engine-core-2_5-sources_http",
+    downloaded_file_path = "velocity-engine-core-2.5-sources.jar",
+    sha256 = "f2f9c1c80664cea8ece07156dfba8840db31da33487ef02880d789d3a68bd358",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/velocity/velocity-engine-core/2.5/velocity-engine-core-2.5-sources.jar",
 )
 
 http_file(
