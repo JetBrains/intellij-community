@@ -16,11 +16,7 @@ jps_test(
 jvm_library(
     name = "html-tools",
     srcs = glob(
-        [
-            "src/**/*.kt",
-            "src/**/*.java",
-            "src/**/*.form",
-        ],
+        [],
         allow_empty = True,
     ),
     module_name = "intellij.html.tools",
@@ -29,33 +25,7 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = [
-        # do not sort,
-        "//platform/polySymbols/backend",
-        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
-    ],
-    deps = [
-        # do not sort,
-        "//platform/analysis-api:analysis",
-        "//platform/core-api:core",
-        "//platform/lang-api:lang",
-        "//platform/core-impl",
-        "//platform/editor-ui-api:editor-ui",
-        "//platform/indexing-api:indexing",
-        "//platform/refactoring",
-        "//xml/impl",
-        "//platform/polySymbols/shared:polySymbols",
-        "//platform/lang-impl",
-        "//images",
-        "//platform/platform-impl:ide-impl",
-        "//platform/ide-core",
-        "//xml/xml-parser:parser",
-        "//platform/indexing-impl",
-        "//xml/xml-psi-api:psi",
-        "//platform/core-ui",
-        "//xml/xml-analysis-api:analysis",
-        "//platform/util:util-ui",
-    ],
+    runtime_deps = ["//plugins/htmltools/backend"],
 )
 ### auto-generated section `build intellij.html.tools` end
 
@@ -63,6 +33,7 @@ jvm_library(
 ij_plugin(
     name = "html-tools_plugin",
     descriptor_module = ":html-tools",
+    content_modules = ["//plugins/htmltools/backend"],
     visibility = ["//visibility:public"],
 )
 ### auto-generated section `plugin intellij.html.tools` end
@@ -103,6 +74,7 @@ jvm_library(
     deps = [
         # do not sort,
         "//plugins/htmltools:html-tools",
+        "//plugins/htmltools/backend",
         "//platform/analysis-api:analysis",
         "//platform/code-style-api:codeStyle",
         "//platform/core-api:core",

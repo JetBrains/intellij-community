@@ -1565,6 +1565,7 @@ plugins/groovy/structuralsearch-groovy intellij.groovy.structuralSearch intellij
 plugins/groovy/testFramework intellij.groovy.testFramework
 plugins/hg4idea intellij.vcs.hg intellij.vcs.hg.tests
 plugins/htmltools intellij.html.tools intellij.html.tools.tests
+plugins/htmltools/backend intellij.html.tools.backend
 plugins/htmltools/tests/refactoring intellij.html.tools.tests.refactoring
 plugins/ide-features-trainer intellij.featuresTrainer intellij.featuresTrainer.tests
 plugins/ide-features-trainer/onboarding intellij.featuresTrainer.onboarding

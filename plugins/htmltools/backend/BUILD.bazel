@@ -1,0 +1,63 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.html.tools.backend` start
+content_module_jar(module = ":backend")
+### auto-generated section `dev intellij.html.tools.backend` end
+
+### auto-generated section `build intellij.html.tools.backend` start
+jvm_library(
+    name = "backend",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.html.tools.backend",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/polySymbols/backend",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+        "//platform/backend",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/analysis-api:analysis",
+        "//platform/core-api:core",
+        "//platform/lang-api:lang",
+        "//platform/core-impl",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/indexing-api:indexing",
+        "//platform/refactoring",
+        "//xml/impl",
+        "//platform/polySymbols/shared:polySymbols",
+        "//platform/lang-impl",
+        "//images",
+        "//platform/platform-impl:ide-impl",
+        "//platform/ide-core",
+        "//xml/xml-parser:parser",
+        "//platform/indexing-impl",
+        "//xml/xml-psi-api:psi",
+        "//platform/core-ui",
+        "//xml/xml-analysis-api:analysis",
+        "//platform/util:util-ui",
+    ],
+)
+### auto-generated section `build intellij.html.tools.backend` end
+
+### auto-generated section `iml intellij.html.tools.backend` start
+jps_module(
+    name = "intellij.html.tools.backend",
+    descriptors = ["resources/intellij.html.tools.backend.xml"],
+    target = "backend",
+)
+### auto-generated section `iml intellij.html.tools.backend` end
