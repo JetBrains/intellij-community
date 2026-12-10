@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.persistentSessions
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
@@ -47,6 +49,7 @@ interface TerminalPersistentSessionsManagerApi : RemoteApi<Unit> {
   suspend fun terminateSession(projectId: ProjectId, id: TerminalPersistentSessionId)
 
   companion object {
+    /** @throws IllegalStateException in IJ Light mode, as [TerminalPersistentSessionApi.getInstance] does. */
     suspend fun getInstance(): TerminalPersistentSessionsManagerApi {
       check(!IdeProductMode.isLight) { "Persistent terminal sessions need a backend, and the Light mode has none" }
       return LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<TerminalPersistentSessionsManagerApi>())

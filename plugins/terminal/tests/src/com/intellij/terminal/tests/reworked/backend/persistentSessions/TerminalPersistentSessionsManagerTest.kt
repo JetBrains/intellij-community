@@ -370,7 +370,7 @@ internal class TerminalPersistentSessionsManagerTest {
   // ---- the queries ----
 
   @Test
-  fun `hasRunningCommands is true while the shell runs a command, and an unknown id gets no answer`() =
+  fun `hasRunningCommands is true while the shell runs a command, and false for an unknown id`() =
     withSession(main = "sleep 100; exit") { session ->
       val unknownId = TerminalPersistentSessionId("unknown")
 

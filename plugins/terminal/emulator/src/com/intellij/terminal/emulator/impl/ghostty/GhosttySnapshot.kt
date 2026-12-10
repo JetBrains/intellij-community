@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.emulator.impl.ghostty
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.terminal.emulator.impl.ghostty.bindings.GhosttyLayouts.C_BYTE
 import com.intellij.terminal.emulator.impl.ghostty.bindings.GhosttyLayouts.C_INT
@@ -17,7 +19,7 @@ import java.lang.invoke.MethodHandle
  * Encodes a native terminal into a snapshot, and decodes a snapshot into a new native terminal (`snapshot.h`).
  *
  * The snapshot format has its own version, and the ABI promise of the library does not cover it.
- * So decode a snapshot only with the library build that encoded it.
+ * A snapshot has no build id. So decode a snapshot only with the library build that encoded it.
  */
 internal object GhosttySnapshot {
   /**

@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project

@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.toolwindow.impl
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI

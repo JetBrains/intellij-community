@@ -74,5 +74,9 @@ A markdown link stays relative to the spec file. A delta writes it from the fold
 
 ## The specs
 
-No area has a spec yet. Some areas keep a design doc in [`docs/design/`](../docs/design/), in the format that came
-before this root.
+| Spec | Contract |
+|---|---|
+| [`persistent-sessions`](specs/persistent-sessions/spec.md) | The backend keeps the shell process of a Reworked terminal tab in Remote Development, and a client attaches to it. |
+
+The other areas of the Terminal have no spec yet. Some of them keep a design doc in [`docs/design/`](../docs/design/),
+in the format that came before this root.

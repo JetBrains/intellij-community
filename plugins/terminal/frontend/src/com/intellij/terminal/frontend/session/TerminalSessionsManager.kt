@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.session
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -68,6 +70,7 @@ class TerminalSessionsManager(private val project: Project) {
    *
    * With [ShellStartupOptions.persistentSessionId], the backend runs a persistent process (see [TerminalProcessInfo.isPersistent]).
    * Then a cancellation of the [scope] at the project close does not end the process. The backend project ends it.
+   * A hard reconnect closes the client project and opens it again, and the restored tab attaches by its stored id.
    * When [TerminalPersistentSessionsPolicy] does not allow the id now, the start ends the session of the id and ignores the id.
    */
   suspend fun startSession(options: ShellStartupOptions, scope: CoroutineScope): TerminalSessionStartResult {
@@ -198,6 +201,8 @@ internal suspend fun shouldConfirmClosingOfStoredTab(project: Project, storedTab
 
 /**
  * Marks a project before the save of its close, so before the close of the editors and the end of the session scopes.
+ * `ProjectCloseListener.projectClosing` comes before `ProjectManagerListener.projectClosing`, and `FileEditorManagerImpl` closes all
+ * editors at the first one, with no pre-close check.
  * The mark is in the project, not in [TerminalSessionsManager], because the close can create the manager after this event.
  * A close that stops after the save leaves the mark.
  */

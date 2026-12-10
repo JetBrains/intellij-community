@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.toolwindow.impl
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
 import com.intellij.terminal.frontend.session.shouldConfirmClosingOfStoredTab

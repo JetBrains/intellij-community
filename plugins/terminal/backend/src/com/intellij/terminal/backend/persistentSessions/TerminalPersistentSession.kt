@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.backend.persistentSessions
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
@@ -319,6 +321,7 @@ internal class TerminalPersistentSession private constructor(
   }
 
   private suspend fun onText(text: String) {
+    // One hold covers the mirror write and the choice of the target. So the text is in the snapshot or in the output of the attach, once.
     val target = mutex.withLock {
       withMirror(onFailure = Unit) { it.write(text) }
       val attach = currentAttach

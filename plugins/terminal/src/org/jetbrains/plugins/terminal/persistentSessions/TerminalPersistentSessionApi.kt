@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.persistentSessions
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
@@ -30,6 +32,7 @@ interface TerminalPersistentSessionApi : RemoteApi<Unit> {
    * [TerminalPersistentSessionOutputEvent.Exited] is the last item.
    * A new attach ends the flow of the previous attach with it too.
    * A flow can end with only [TerminalPersistentSessionOutputEvent.Exited], for example when the process exits before the collection.
+   * The flow of a client that takes no output in time ends with no `Exited`.
    * The end of the collection detaches the client, and the process continues to run.
    */
   suspend fun getOutputFlow(
@@ -55,6 +58,9 @@ interface TerminalPersistentSessionApi : RemoteApi<Unit> {
   suspend fun getCurrentWorkingDirectory(projectId: ProjectId, id: TerminalPersistentSessionId): String?
 
   companion object {
+    /**
+     * @throws IllegalStateException in IJ Light mode. There `LiteRemoteApiProviderService.awaitConnectionAndResolve` waits with no end.
+     */
     suspend fun getInstance(): TerminalPersistentSessionApi {
       check(!IdeProductMode.isLight) { "Persistent terminal sessions need a backend, and the Light mode has none" }
       return LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<TerminalPersistentSessionApi>())

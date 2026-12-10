@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.toolwindow.impl
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.ide.AppLifecycleListener
 import com.intellij.openapi.application.ApplicationListener
 import com.intellij.openapi.application.ApplicationManager

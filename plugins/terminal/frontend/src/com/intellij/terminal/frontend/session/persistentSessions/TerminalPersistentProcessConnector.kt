@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.session.persistentSessions
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
@@ -52,6 +54,7 @@ internal class TerminalPersistentProcessConnector(
 
   /**
    * The input of all attaches. The forwarder of the current attach sends it to the backend.
+   * `Write`, `Resize` and `ClearBuffer` keep their order in it.
    * The capacity is a buffer for a lost connection. When it is full, the oldest input drops, so the last keys of the user stay.
    */
   private val input = Channel<TerminalPersistentSessionInputEvent>(INPUT_CAPACITY, BufferOverflow.DROP_OLDEST, ::onInputDropped)
@@ -88,7 +91,8 @@ internal class TerminalPersistentProcessConnector(
   }
 
   private suspend fun FlowCollector<TerminalProcessOutput>.attach() {
-    // durable attaches again after a lost connection.
+    // durable attaches again after a lost connection. It retries only an RpcClientException, and it spins on UnresolvedServiceException.
+    // So the body collects the flow: a failure of the collection retries too.
     durable {
       // After `Exited`, an attach again would take the session from its new owner.
       if (exited) return@durable

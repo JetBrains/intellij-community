@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.session.persistentSessions
 
+// @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.platform.ide.productMode.IdeProductMode
@@ -31,6 +33,7 @@ internal interface TerminalPersistentSessionsPolicy {
 /**
  * Allows the persistent sessions in RemDev with a backend and with the Ghostty emulator, when the registry key is on.
  * In IJ Light mode, the frontend has no backend.
+ * `IdeProductMode.isFrontend` is true for a Code With Me guest too, but `shouldUseReworkedTerminal` gives the guest no Reworked terminal.
  */
 internal class TerminalPersistentSessionsPolicyImpl : TerminalPersistentSessionsPolicy {
   override fun shouldUsePersistentSessions(emulatorType: TerminalEmulatorType?): Boolean {

@@ -144,7 +144,7 @@ Revisit when: the users report that a copy from a common program does not work o
   Remote Development inside the write. A fix needs a change of the library. An OSC 52 has no such loss, see Traps.
 - The terminal does not answer a clipboard read: an OSC 52 `?` query gets no reply, and an OSC 5522 read gets `EPERM`
   (https://youtrack.jetbrains.com/issue/IJPL-260090).
-- In Remote Development, a write that the program sends while no client is attached is lost. See persistent-sessions.md.
+- In Remote Development, a write that the program sends while no client is attached is lost. See the [persistent-sessions spec](../../openspec/specs/persistent-sessions/spec.md).
 
 ## Traps
 
