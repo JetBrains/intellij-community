@@ -5,42 +5,53 @@ import com.intellij.structuralsearch.MalformedPatternException;
 import com.intellij.structuralsearch.MatchOptions;
 import com.intellij.structuralsearch.MatchVariableConstraint;
 import com.intellij.structuralsearch.plugin.ui.Configuration;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Bas Leijdekkers
  */
-public class StringToConstraintsTransformerTest extends TestCase {
+public class StringToConstraintsTransformerTest {
 
   private MatchOptions myOptions;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
     myOptions = new MatchOptions();
   }
 
+  @Test
   public void testCharacterExpectedAfterQuote() {
     expectException("' asdf", "Character expected after single quote");
   }
 
+  @Test
   public void testCharacterExpectedAfterQuote2() {
     expectException("'", "Character expected after single quote");
   }
 
+  @Test
   public void testUnexpectedEndOfPattern() {
     expectException("'_a{", "Digit expected");
   }
 
+  @Test
   public void testDigitExpected() {
     expectException("'a{a", "Digit expected");
   }
 
+  @Test
   public void testDigitExpected2() {
     expectException("'a{1,a}", "Digit, '}' or ',' expected");
   }
 
+  @Test
   public void testCountedOccurs() {
     test("'_a{3,}'_b{4} '_c{,5}");
     final MatchVariableConstraint a = myOptions.getVariableConstraint("a");
@@ -54,65 +65,80 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals(5, c.getMaxCount());
   }
 
+  @Test
   public void testEmptyQuantifier1() {
     expectException("'_a{}", "Empty quantifier");
   }
 
+  @Test
   public void testEmptyQuantifier2() {
     expectException("'_a{,}", "Empty quantifier");
   }
 
+  @Test
   public void testOverflow() {
     expectException("'a{2147483648}", "Value overflow");
   }
 
+  @Test
   public void testMissingBrace() {
     expectException("'a{1,3", "Digit or '}' expected");
   }
 
+  @Test
   public void testNoOptions() {
     expectException("'a:", "Constraint expected after ':'");
   }
 
+  @Test
   public void testColon() {
     test("for('_t 'a : '_b) {}");
     assertEquals("for($t$ $a$ : $b$) {}", myOptions.getSearchPattern());
   }
 
+  @Test
   public void testNoOptions2() {
     expectException("'a:+", "Constraint expected after '+'");
   }
 
+  @Test
   public void testUnclosedCondition() {
     expectException("'a:[", "']' expected");
   }
 
+  @Test
   public void testClosedCondition() {
     expectException("'a:[]", "Constraint expected after '['");
     expectException("'a:[  ]", "Constraint expected after '['");
     expectException("'a:[  x]", "'  ]' expected");
   }
 
+  @Test
   public void testEmptyNegated() {
     expectException("'a:[!]", "Constraint expected after '!'");
   }
 
+  @Test
   public void testCondition() {
     expectException("'a:[aap()]", "Constraint 'aap' not recognized");
   }
 
+  @Test
   public void testIncompleteCondition() {
     expectException("'a:[regex(]", "Argument expected on 'regex' constraint");
   }
 
+  @Test
   public void testIncompleteCondition2() {
     expectException("'a:[regex()]", "Argument expected on 'regex' constraint");
   }
 
+  @Test
   public void testIncompleteMultipleCondition() {
     expectException("'a:[regex( a ) &&]", "Constraint expected after '&&'");
   }
 
+  @Test
   public void testInvalidRegularExpression() {
     try {
       test("'a:x!(");
@@ -121,19 +147,23 @@ public class StringToConstraintsTransformerTest extends TestCase {
     }
   }
 
+  @Test
   public void testRepeatingConstraints() {
     expectException("'a*:foo 'a+:[regex( bla )]", "Constraints are only allowed on the first reference of a variable");
   }
 
+  @Test
   public void testRepeatingConstraints2() {
     expectException("'a:foo 'a*", "Constraints are only allowed on the first reference of a variable");
   }
 
+  @Test
   public void testMethodReference() {
     test("'_a::'_b");
     assertEquals("$a$::$b$", myOptions.getSearchPattern());
   }
 
+  @Test
   public void testCompleteMatchConditions() {
     test("[within( \"if('_a) { 'st*; }\" )]1+1");
     assertEquals("1+1", myOptions.getSearchPattern());
@@ -141,10 +171,12 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals("\"if('_a) { 'st*; }\"", constraint.getWithinConstraint());
   }
 
+  @Test
   public void testBadWithin() {
     expectException("'_type 'a:[within( \"if ('_a) { '_st*; }\" )] = '_b;", "Constraint 'within' is only applicable to Complete Match");
   }
 
+  @Test
   public void testNestedPatterns() {
     test("[within( \"if ('_a:[regex( .*e.* )]) { '_st*; }\" )]'_type 'a = '_b;");
     assertEquals("$type$ $a$ = $b$;", myOptions.getSearchPattern());
@@ -163,6 +195,7 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals("\"if ('_a:[regex( \".*\" )]) { '_st*; }\"", constraint3.getWithinConstraint());
   }
 
+  @Test
   public void testEscaping() {
     test("\\[within( \"if ('_a) { '_st*; }\" )]");
     assertEquals("[within( \"if ($a$) { $st$; }\" )]", myOptions.getSearchPattern());
@@ -174,6 +207,7 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals("$a$:", myOptions.getSearchPattern());
   }
 
+  @Test
   public void testQuotes() {
     test("''");
     assertEquals("'", myOptions.getSearchPattern());
@@ -189,6 +223,7 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals("'\\u0123'$a$", myOptions.getSearchPattern());
   }
 
+  @Test
   public void testComplexRegexes() {
     test("'_t:[regex( *Object\\[\\] ) ] '_t2");
     assertEquals("$t$ $t2$", myOptions.getSearchPattern());
@@ -202,6 +237,7 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals(".*(?:comment).*", constraint1.getRegExp());
   }
 
+  @Test
   public void testInvert() {
     test("'a:[!regexw(a)&&formal(*List)]");
     assertEquals("$a$", myOptions.getSearchPattern());
@@ -214,6 +250,7 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals("List", constraint.getNameOfFormalArgType());
   }
 
+  @Test
   public void testInvertShortcut() {
     test("class '_X:!*A {}");
     assertEquals("class $X$ {}", myOptions.getSearchPattern());
@@ -223,53 +260,64 @@ public class StringToConstraintsTransformerTest extends TestCase {
     assertEquals("A", constraint.getRegExp());
   }
 
+  @Test
   public void testAmpersandsExpected() {
     expectException("'a:[regex(a) regex(b)]", "'&&' expected");
   }
 
+  @Test
   public void testUnexpectedAmpersands() {
     expectException("'a:[&&regex(a)]", "Unexpected '&'");
   }
 
+  @Test
   public void testUnbalancedSpacesSurroundingContent() {
     expectException("'a:[regex(  .* ) ]", "'  )' expected");
   }
 
+  @Test
   public void testInvalidRegex() {
     expectException("'T:{ ;", "Invalid regular expression: Illegal repetition");
   }
 
+  @Test
   public void testNoSpacesSurroundingRegexNeeded() {
     test("'t:[regex(a)]");
     final MatchVariableConstraint constraint = myOptions.getVariableConstraint("t");
     assertEquals("a", constraint.getRegExp());
   }
 
+  @Test
   public void testMultipleTargets() {
     expectException("try { 'Statements+; } catch('_ '_) { 'HandlerStatements+; }", "Only one target allowed");
   }
 
+  @Test
   public void testSameTargetMultipleTimes() {
     test("'a = 'a;");
   }
 
+  @Test
   public void testPresenceOfContext() {
     test("a");
     assertNotNull(myOptions.getVariableConstraint(Configuration.CONTEXT_VAR_NAME));
   }
 
+  @Test
   public void testBrackets() {
     test("'_x:[exprtype( java\\.lang\\.String\\[\\]\\[\\] )]");
     final MatchVariableConstraint constraint = myOptions.getVariableConstraint("x");
     assertEquals("java\\.lang\\.String\\[\\]\\[\\]", constraint.getNameOfExprType());
   }
 
+  @Test
   public void testAdditionalConstraint() {
     test("'_x:[_custom( test )]");
     final MatchVariableConstraint x = myOptions.getVariableConstraint("x");
     assertEquals("test", x.getAdditionalConstraint("custom"));
   }
 
+  @Test
   public void testRegexStartingWithBrackets() {
     test("'_key='value:[  regex( [^{]*''[^{]* )  ] ");
     assertEquals("$key$=$value$ ", myOptions.getSearchPattern());
@@ -281,8 +329,8 @@ public class StringToConstraintsTransformerTest extends TestCase {
     try {
       test(criteria);
     } catch (MalformedPatternException e) {
-      assertFalse(e.getMessage(), exceptionMessage.isEmpty());
-      assertTrue(e.getMessage(), e.getMessage().startsWith(exceptionMessage));
+      assertFalse(exceptionMessage.isEmpty(), e.getMessage());
+      assertTrue(e.getMessage().startsWith(exceptionMessage), e.getMessage());
     }
   }
 

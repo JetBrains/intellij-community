@@ -2,28 +2,36 @@
 package com.intellij.structuralsearch;
 
 import com.intellij.openapi.util.JDOMUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
 import org.jdom.Element;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * @author Bas Leijdekkers
  */
-public class MatchVariableConstraintTest extends LightPlatformTestCase {
+public class MatchVariableConstraintTest {
 
+  @Test
   public void testConvertRegExpToTypeString() {
-    assertEquals("convert array types correctly",
-                 "char[]|int[]", MatchVariableConstraint.convertRegExpTypeToTypeString("char\\[]|int\\[\\]"));
-    assertEquals("consider dots without following meta chars a regular dot (common mistake)",
-                 "java.lang.String", MatchVariableConstraint.convertRegExpTypeToTypeString("java.lang.String"));
+    assertEquals("char[]|int[]", MatchVariableConstraint.convertRegExpTypeToTypeString("char\\[]|int\\[\\]"),
+                 "convert array types correctly");
+    assertEquals("java.lang.String", MatchVariableConstraint.convertRegExpTypeToTypeString("java.lang.String"),
+                 "consider dots without following meta chars a regular dot (common mistake)");
     assertEquals("", MatchVariableConstraint.convertRegExpTypeToTypeString("start.*"));
-    assertEquals("parentheses", "int|long", MatchVariableConstraint.convertRegExpTypeToTypeString("(int|long)"));
+    assertEquals("int|long", MatchVariableConstraint.convertRegExpTypeToTypeString("(int|long)"), "parentheses");
     assertEquals("", MatchVariableConstraint.convertRegExpTypeToTypeString("\\w"));
   }
 
+  @Test
   public void testConvertTypeStringToRegExp() {
     assertEquals("char\\[\\]|int\\[\\]", MatchVariableConstraint.convertTypeStringToRegExp("char[]|int[]"));
   }
 
+  @Test
   public void testWriteExternal() {
     final MatchVariableConstraint constraint = new MatchVariableConstraint();
     constraint.setName("elephant");
@@ -35,6 +43,7 @@ public class MatchVariableConstraintTest extends LightPlatformTestCase {
                  JDOMUtil.writeElement(test));
   }
 
+  @Test
   public void testAdditionalConstraints() {
     final MatchVariableConstraint constraint = new MatchVariableConstraint();
     assertNull(constraint.getAdditionalConstraint("hypergolic"));
@@ -63,7 +72,7 @@ public class MatchVariableConstraintTest extends LightPlatformTestCase {
     assertEquals("test", constraint2.getAdditionalConstraint("test"));
     final MatchVariableConstraint constraint3 = constraint2.copy();
     assertEquals("test", constraint3.getAdditionalConstraint("test"));
-    assertEquals(String.valueOf(constraint2.getAllAdditionalConstraints()), 1, constraint2.getAllAdditionalConstraints().size());
+    assertEquals(1, constraint2.getAllAdditionalConstraints().size(), String.valueOf(constraint2.getAllAdditionalConstraints()));
 
     constraint.putAdditionalConstraint("test", null);
     assertEquals(new MatchVariableConstraint(), constraint);
