@@ -151,6 +151,7 @@
   </extensions>
 
   <extensions defaultExtensionNs="com.intellij">
+    <externalSystem.defaultAutoReloadType implementation="org.jetbrains.plugins.gradle.service.project.GradleDefaultAutoReloadType"/>
 
     <externalProjectData.extension implementation="org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.SyncContributorCleanup"/>
     <externalProjectData.extension implementation="org.jetbrains.plugins.gradle.service.syncAction.impl.bridge.ModuleToGradleProjectConnector"/>
