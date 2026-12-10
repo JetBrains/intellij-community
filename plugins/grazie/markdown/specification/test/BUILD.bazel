@@ -43,7 +43,9 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/lang-api:lang",
         "//platform/testFramework",
-        "//libraries/junit4",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.grazie.markdown.specification.tests` end
