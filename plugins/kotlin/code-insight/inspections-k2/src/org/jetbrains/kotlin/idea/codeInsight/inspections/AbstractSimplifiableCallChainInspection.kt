@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.functionTypeFamily
 import org.jetbrains.kotlin.analysis.api.types.isArrayOrPrimitiveArray
 import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
+import org.jetbrains.kotlin.analysis.api.types.isNullable
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.analysis.api.types.symbol
 import org.jetbrains.kotlin.builtins.StandardNames
@@ -178,7 +179,8 @@ internal abstract class AbstractSimplifiableCallChainInspection :
         if (!conversion.replacementName.startsWith(CallChainConversions.JOIN_TO)) return false
         val lambdaArgSignature = functionCall.lastFunctionalArgumentSignatureOrNull() ?: return false
         val lambdaType = lambdaArgSignature.returnType as? KaFunctionType ?: return false
-        return !lambdaType.returnType.isSubtypeOf(ClassId.topLevel(StandardNames.FqNames.charSequence.toSafe()))
+        val lambdaReturnType = lambdaType.returnType
+        return lambdaReturnType.isNullable || !lambdaReturnType.isSubtypeOf(ClassId.topLevel(StandardNames.FqNames.charSequence.toSafe()))
     }
 
     /**

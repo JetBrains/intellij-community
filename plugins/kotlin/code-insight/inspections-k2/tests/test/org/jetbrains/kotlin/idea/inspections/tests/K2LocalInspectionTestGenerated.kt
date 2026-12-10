@@ -13948,9 +13948,33 @@ abstract class K2LocalInspectionTestGenerated {
                 }
 
                 @Test
+                @TestMetadata("joinToNullableElements.kt")
+                fun testJoinToNullableElements() {
+                    runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/collectionsOperations/joinToNullableElements.kt")
+                }
+
+                @Test
                 @TestMetadata("joinToString.kt")
                 fun testJoinToString() {
                     runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/collectionsOperations/joinToString.kt")
+                }
+
+                @Test
+                @TestMetadata("joinToStringNullableElements.kt")
+                fun testJoinToStringNullableElements() {
+                    runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/collectionsOperations/joinToStringNullableElements.kt")
+                }
+
+                @Test
+                @TestMetadata("joinToStringNullableElementsWithElvis.kt")
+                fun testJoinToStringNullableElementsWithElvis() {
+                    runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/collectionsOperations/joinToStringNullableElementsWithElvis.kt")
+                }
+
+                @Test
+                @TestMetadata("joinToStringNullableTypeParameter.kt")
+                fun testJoinToStringNullableTypeParameter() {
+                    runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/collectionsOperations/joinToStringNullableTypeParameter.kt")
                 }
 
                 @Test
@@ -13975,6 +13999,12 @@ abstract class K2LocalInspectionTestGenerated {
                 @TestMetadata("joinToStringViaBuilder.kt")
                 fun testJoinToStringViaBuilder() {
                     runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/collectionsOperations/joinToStringViaBuilder.kt")
+                }
+
+                @Test
+                @TestMetadata("joinToStringWithNullableReference.kt")
+                fun testJoinToStringWithNullableReference() {
+                    runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/collectionsOperations/joinToStringWithNullableReference.kt")
                 }
 
                 @Test
@@ -14738,6 +14768,12 @@ abstract class K2LocalInspectionTestGenerated {
                 @TestMetadata("joinToString.kt")
                 fun testJoinToString() {
                     runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/sequencesOperations/joinToString.kt")
+                }
+
+                @Test
+                @TestMetadata("joinToStringNullableElements.kt")
+                fun testJoinToStringNullableElements() {
+                    runTest("../../../idea/tests/testData/inspectionsLocal/collections/simplifiableCallChain/sequencesOperations/joinToStringNullableElements.kt")
                 }
 
                 @Test
