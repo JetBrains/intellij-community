@@ -1,0 +1,63 @@
+schema: spec-driven
+
+# The format of a spec and the change workflow: community/.ai/spec/SPEC_GUIDE.md, section "OpenSpec roots".
+context: |
+  The Terminal plugin of the IntelliJ IDEs, in community/plugins/terminal. The rules of a change are in
+  community/plugins/terminal/AGENTS.md and community/plugins/terminal/openspec/README.md. Their terms are the terms of
+  every artifact.
+  community/ is mirrored to a public repository. An artifact holds no internal content and links no file outside
+  community/. Link a YouTrack issue by its URL.
+  The format is the section "OpenSpec roots" of community/.ai/spec/SPEC_GUIDE.md, and every artifact follows it.
+  Write in ASD-STE100: a sentence has at most 25 words, and a requirement sentence at most 20.
+  A contract sentence goes into a spec, a rationale sentence into the design.md of a change, and a mechanics sentence
+  into the KDoc of the declaration that it names. One sentence has one home.
+  A decision lives in the design.md of its change. After the archive,
+  community/plugins/terminal/openspec/changes/archive/<YYYY-MM-DD>-<id>/design.md keeps it.
+  Run OpenSpec from community/plugins/terminal/ as `../../../tools/openspec.cmd`, never as a global `openspec`.
+  The fast docs gate is `bun plugins/terminal/docs/scripts/checks.ts` from the repository root. The Bazel gate is
+  `//plugins/terminal/docs:docs-site_test`. Both check this root and plugins/terminal/openspec.
+  A research is in docs/research/ and a review file in docs/reviews/ of the plugin. Git ignores both, and no artifact links them.
+  An intermediate commit can hold the active change, but the push holds its archive.
+  Search the sources with accio. accio leaves the archive out of a search by default.
+  A search for a rationale names the archive as the scope:
+  accio locate '<text>' --scope 'community/plugins/terminal/openspec/changes/archive/'.
+
+rules:
+  proposal:
+    - The change id is `<issue>-<slug>` in lowercase, such as `ijpl-247248-persistent-sessions`, or a `<slug>`. It is unique among the changes and the archive.
+    - Name the capabilities that the change touches by their ids, and state what is out of scope.
+  design:
+    - The design is the decision of the change. Its H1 states the decision in one sentence.
+    - The sections are `## Context`, `## Decisions`, `## Alternatives rejected` and `## Consequences`.
+    - Each decision of `## Decisions` is a heading `### D<N>. <the decision in one sentence>`, then its reasons. A label is unique in its design, stays when its decision changes, and is never reused.
+    - "`## Alternatives rejected` groups the alternatives by the label of the decision that rejects them: an item `**D<N>:**`, then one sub-item for each alternative and its reason."
+    - The design holds the rationale and no contract sentence. It links each requirement that it explains.
+    - "The `.openspec.yaml` of the change has `x-topic: <topic>`, one of `process`, `emulator`, `view`, `toolwindow`, `popup-completion`, `hyperlinks`, `testing` or `docs-site`. The docs gate checks that this list equals `decisions.topics` of plugins/terminal/docs/site.config.ts."
+    - "A decision with no contract delta is a change with `skip_specs: true` in its `.openspec.yaml`."
+    - A change that replaces or amends an archived decision edits or deletes that archived design.md in its own commit. So the archive holds only the current decisions.
+    - A source comment names an archived decision as `decision <YYYY-MM-DD>-<id>, D<N>`. A markdown file links the heading anchor of the decision in its design.md. The anchor changes with the heading text, so a new heading text needs new links.
+  specs:
+    - A delta has no front matter, only `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements` or `## RENAMED Requirements`.
+    - A MODIFIED requirement copies the whole requirement of the main spec, with every scenario and every test link, and then changes it.
+    - "An ADDED requirement is named `<Group>: <behaviour>`, with the group of the rules that it joins."
+    - Every target and every test link is a path from the repository root.
+    - "Each Kotlin or Java target of a spec has the backlink `// @spec <the path of the spec from the repository root>` after its package line."
+    - One change holds at most 10 deltas.
+  tasks:
+    - Each task has a `Verify:` line that names its Bazel target, its test, or the `validate` command of OpenSpec.
+    - Hold only the tasks done before the archive, and check each one before it.
+
+operations:
+  apply:
+    guidance:
+      - Before the implementation, an independent reviewer agent reviews the bundle of the change, which is the proposal, the design, the deltas and the tasks.
+      - Verify each task by its `Verify:` line and by the test commands of the AGENTS.md files of the Terminal.
+  archive:
+    guidance:
+      - Before the archive, an independent reviewer agent reviews the whole change.
+      - A change of one commit archives in that commit. A change of several commits archives in its own last commit of the push, apart from the code.
+      - The archived design.md stays as the decision. Only a later change that replaces or amends its decision edits or deletes it.
+      - After `archive <id> --yes`, move each ADDED requirement next to its group. Give a capability that the archive created its front matter, title, Status, Date and Purpose. Update the `targets` and the backlinks of each moved feature.
+      - Then delete each file of the archived change but `.openspec.yaml` and `design.md`, such as the proposal, the tasks and the deltas. The specs and git keep their content. A change with no design.md leaves no archived folder.
+      - A new capability adds its row to the specs table of the README of its root.
+      - Run `bun plugins/terminal/docs/scripts/checks.ts` from the repository root, then commit.
