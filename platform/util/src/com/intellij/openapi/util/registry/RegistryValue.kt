@@ -49,10 +49,12 @@ open class RegistryValue @Internal constructor(
   var isChangedSinceAppStart: Boolean = false
     private set
 
-  private var stringCachedValue: String? = null
-  private var intCachedValue: Int? = null
-  private var doubleCachedValue = Double.NaN
-  private var booleanCachedValue: Boolean? = null
+  /**
+   * The cached values. [resetCache] replaces the holder, and a reader writes only into the holder that it read.
+   * So a value that a reader resolved before a change goes into a discarded holder and cannot stay in the cache.
+   */
+  @Volatile
+  private var cache = Cache()
 
   @ApiStatus.Experimental
   fun getSource(): RegistryValueSource? {
@@ -60,34 +62,25 @@ open class RegistryValue @Internal constructor(
   }
 
   open fun asString(): @NlsSafe String {
-    var result = stringCachedValue
-    if (result == null) {
-      result = resolveRequiredValue(key)
-      stringCachedValue = result
-    }
-    return result
+    val cache = cache
+    return cache.string ?: resolveRequiredValue(key).also { cache.string = it }
   }
 
   open fun asBoolean(): Boolean {
-    var result = booleanCachedValue
-    if (result == null) {
-      result = resolveRequiredValue(key = key).toBoolean()
-      booleanCachedValue = result
-    }
-    return result
+    val cache = cache
+    return cache.boolean ?: resolveRequiredValue(key = key).toBoolean().also { cache.boolean = it }
   }
 
   fun asInteger(): Int {
-    var result = intCachedValue
-    if (result == null) {
-      result = try {
-        resolveRequiredValue(key = key).toInt()
-      }
-      catch (_: NumberFormatException) {
-        registry.getBundleValue(key, keyDescriptor).toInt()
-      }
-      intCachedValue = result
+    val cache = cache
+    cache.int?.let { return it }
+    val result = try {
+      resolveRequiredValue(key = key).toInt()
     }
+    catch (_: NumberFormatException) {
+      registry.getBundleValue(key, keyDescriptor).toInt()
+    }
+    cache.int = result
     return result
   }
 
@@ -141,12 +134,8 @@ open class RegistryValue @Internal constructor(
   fun isOptionEnabled(option: String): Boolean = selectedOption == option
 
   fun asDouble(): Double {
-    var result = doubleCachedValue
-    if (result.isNaN()) {
-      result = computeDouble()
-      doubleCachedValue = result
-    }
-    return result
+    val cache = cache
+    return cache.double ?: computeDouble().also { cache.double = it }
   }
 
   private fun computeDouble(): Double {
@@ -187,17 +176,16 @@ open class RegistryValue @Internal constructor(
   }
 
   open fun isChangedFromDefault(): Boolean {
-    return (stringCachedValue ?: resolveNotRequiredValue(key)) != registry.getBundleValueOrNull(key)
+    return (cache.string ?: resolveNotRequiredValue(key)) != registry.getBundleValueOrNull(key)
   }
 
   val pluginId: String?
     get() = keyDescriptor?.pluginId
 
   private fun getAsValue(key: @NonNls String): String? {
-    if (stringCachedValue == null) {
-      stringCachedValue = resolveNotRequiredValue(key)
-    }
-    return stringCachedValue?.takeIf { it.isNotEmpty() }
+    val cache = cache
+    val result = cache.string ?: resolveNotRequiredValue(key)?.also { cache.string = it }
+    return result?.takeIf { it.isNotEmpty() }
   }
 
   @Internal
@@ -262,8 +250,8 @@ open class RegistryValue @Internal constructor(
     for (each in listeners) {
       each.beforeValueChanged(this)
     }
-    resetCache()
     registry.getStoredProperties().put(key, ValueWithSource(value, source))
+    resetCache()
     LOG.info("Registry value '$key' has changed to '$value' by ${source.name}")
     if (LOG.isDebugEnabled) {
       LOG.debug("Registry change stacktrace", Throwable())
@@ -297,7 +285,7 @@ open class RegistryValue @Internal constructor(
 
   @TestOnly
   fun setValue(value: String, parentDisposable: Disposable) {
-    val prev = stringCachedValue ?: resolveRequiredValue(key)
+    val prev = cache.string ?: resolveRequiredValue(key)
     setValue(value)
     Disposer.register(parentDisposable) { setValue(prev) }
   }
@@ -365,17 +353,23 @@ open class RegistryValue @Internal constructor(
   @ApiStatus.Experimental
   fun asDoubleFlow(): Flow<Double> = asValueFlow({ asDouble() }, { it.toDouble() })
 
+  /** Makes the cached values invalid. Call it after a change of the stored value, not before. */
   internal fun resetCache() {
-    stringCachedValue = null
-    intCachedValue = null
-    doubleCachedValue = Double.NaN
-    booleanCachedValue = null
+    cache = Cache()
   }
 
   open val isBoolean: Boolean
     get() = isBoolean(asString())
 
   override fun toString(): String = "$key=${asString()}"
+}
+
+/** The cached values of one [RegistryValue]. A missed write only makes the next reader resolve the value again. */
+private class Cache {
+  @JvmField var string: String? = null
+  @JvmField var int: Int? = null
+  @JvmField var double: Double? = null
+  @JvmField var boolean: Boolean? = null
 }
 
 private fun isBoolean(s: String): Boolean {
