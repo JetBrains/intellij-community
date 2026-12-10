@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.quickDoc
 
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
-import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.rendering.KaPiece
 import org.jetbrains.kotlin.analysis.api.rendering.KaPieceRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
@@ -115,7 +114,6 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     push(PropertyInitializer)
     push(FieldAnnotations)
     push(SourceAnnotation)
-    push(QuotedEnumEntry)
     push(AnonymousObjectType)
 }
 
@@ -282,22 +280,6 @@ private object SourceAnnotation : KaPieceRenderer<Pair<KaAnnotation, AnnotationU
         if (target != null) output.append(target.renderName, KaTextAttribute.Keyword).punctuation(":")
         output.append(name?.render() ?: "ERROR_ANNOTATION", KotlinQuickDocTextAttribute.ERROR)
         render(annotation, KaPiece.AnnotationValues)
-        return true
-    }
-}
-
-/** Keeps backticks around enum entry names that need them. */
-private object QuotedEnumEntry : KaPieceRenderer<KaAnnotationValue>(KaPiece.AnnotationValue) {
-    context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
-    override fun render(value: KaAnnotationValue, next: () -> Unit): Boolean {
-        val id = (value as? KaAnnotationValue.EnumEntryValue)?.callableId ?: return false
-        val name = id.callableName
-        if (name.render() == name.asString()) return false
-        id.classId?.let {
-            render(it, KaPiece.ClassName)
-            output.punctuation(".")
-        }
-        output.append(name.render(), KaTextAttribute.Identifier)
         return true
     }
 }
