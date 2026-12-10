@@ -3,6 +3,7 @@ package com.jetbrains.python.packaging
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
@@ -123,14 +124,14 @@ class PyMayHavePackageTest : PyCodeInsightTestCase() {
     val counts = PyCodeInsightCounters.countOnCurrentThread {
       repeat(FRAGMENTS) {
         val fragmentElement = runReadActionBlocking { PyUtil.createExpressionFromFragment("sqlalchemy.Column", anchor)!! }
-        assertFalse(mayHave(fragmentElement.containingFile, sqlAlchemy))
+        assertFalse(mayHave(fragmentElement, sqlAlchemy))
       }
     }
 
     assertEquals(1L, counts.getValue(Counter.MAY_HAVE_PACKAGE_COMPUTATIONS))
   }
 
-  private fun mayHave(file: PsiFile, spec: PackageAvailabilitySpec): Boolean = runReadActionBlocking { mayHavePackage(file, spec) }
+  private fun mayHave(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean = runReadActionBlocking { mayHavePackage(anchor, spec) }
 
   private fun packageManagerOf(file: PsiFile): TestPythonPackageManager {
     val interpreter = checkNotNull(runReadActionBlocking { PyBuiltinCache.findInterpreterForFile(file) }) { "No interpreter of the file" }
