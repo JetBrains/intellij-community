@@ -118,7 +118,9 @@ common --worker_max_multiplex_instances=HavenCli=HOST_CPUS*2
 # The data and the steps: docs/IntelliJ-Platform/4_man/Bazel-Build/Bazel-rule-for-building-plugins.md.
 common --worker_max_multiplex_instances=IjPluginPackaging=8
 # A local packaging is as fast as a download of its output, and the output is two times larger than its inputs.
-common --modify_execution_info=IjPluginPackaging=+no-remote-cache
+# A hit of the disk cache can also replace a symlink in the output with a copy of its target, because of the Bazel bug
+# https://github.com/bazelbuild/bazel/issues/25671, so local cache is also disabled for now, this doesn't affect performance much
+common --modify_execution_info=IjPluginPackaging=+no-cache
 
 # Force all workers to quit after the build to prevent excessive memory usage when idle
 common --worker_quit_after_build
