@@ -219,7 +219,7 @@ public class RecentProjectPanel extends JPanel {
   private static Function<? super AnAction, String> createProjectNameFunction() {
     return o -> {
       if (o instanceof ReopenProjectAction) {
-        return getProjectName((ReopenProjectAction)o);
+        return getSearchText((ReopenProjectAction)o);
       }
       else if (o instanceof ProjectGroupActionGroup) {
         return ((ProjectGroupActionGroup)o).getGroup().getName();
@@ -228,7 +228,14 @@ public class RecentProjectPanel extends JPanel {
     };
   }
 
-  private static @NotNull String getProjectName(@NotNull ReopenProjectAction projectItem) {
+  /**
+   * The text that the speed search finds the row of {@code projectItem} by: its name and its path. A row with no path to display
+   * has only its name, see {@link ReopenProjectAction#getProjectPathToDisplay()}.
+   */
+  static @NotNull String getSearchText(@NotNull ReopenProjectAction projectItem) {
+    if (projectItem.getProjectPathToDisplay() == null) {
+      return projectItem.getProjectNameToDisplay();
+    }
     String home = SystemProperties.getUserHome();
     String path = projectItem.getProjectPath();
     if (FileUtil.startsWith(path, home)) {
@@ -418,9 +425,13 @@ public class RecentProjectPanel extends JPanel {
       final int i = event != null ? locationToIndex(event.getPoint()) : -1;
       if (i != -1) {
         final Object elem = getModel().getElementAt(i);
-        if (elem instanceof ReopenProjectAction) {
-          @SystemIndependent String path = ((ReopenProjectAction)elem).getProjectPath();
+        if (elem instanceof ReopenProjectAction action) {
+          @SystemIndependent String path = action.getProjectPath();
           boolean valid = isPathValid(path);
+          if (action.getProjectPathToDisplay() == null) {
+            // a row with no path to display has no path in its tooltip either
+            return valid ? super.getToolTipText(event) : IdeBundle.message("recent.project.unavailable");
+          }
           if (!valid || RecentProjectPanel.this.projectsWithLongPaths.contains(elem)) {
             String suffix = valid ? "" : " " + IdeBundle.message("recent.project.unavailable");
             return PathUtil.toSystemDependentName(path) + suffix;
@@ -532,12 +543,11 @@ public class RecentProjectPanel extends JPanel {
     }
 
     @NlsSafe String getTitle2Text(ReopenProjectAction action, JComponent pathLabel, int leftOffset) {
-      String fullText = action.getProjectPath();
-      if (fullText.isEmpty()) {
+      // the path relative to the user home, or null for a row that shows no path
+      String fullText = action.getProjectPathToDisplay();
+      if (fullText == null || fullText.isEmpty()) {
         return " ";
       }
-
-      fullText = FileUtil.getLocationRelativeToUserHome(PathUtil.toSystemDependentName(fullText), false);
 
       try {
         FontMetrics fm = pathLabel.getFontMetrics(pathLabel.getFont());
