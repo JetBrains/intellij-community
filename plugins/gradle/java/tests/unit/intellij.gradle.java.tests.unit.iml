@@ -42,6 +42,9 @@
     <orderEntry type="module" module-name="intellij.gradle.java.groovy.toml" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle.java.properties" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework.junit5" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework.junit5.codeInsight" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle.codeInsight.groovy.backend" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.maven.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.junit" scope="RUNTIME" />

@@ -5,44 +5,41 @@
     <content url="file://$MODULE_DIR$/testData">
       <sourceFolder url="file://$MODULE_DIR$/testData" type="java-test-resource" />
     </content>
-    <content url="file://$MODULE_DIR$/testSources">
-      <sourceFolder url="file://$MODULE_DIR$/testSources" isTestSource="true" packagePrefix="org.jetbrains.plugins.gradle" />
-    </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
-    <orderEntry type="module" module-name="intellij.libraries.junit4" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.analysis" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.core" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.lang.core" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.projectModel" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.structureView" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.testFramework" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.java.testFramework" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.java.syntax" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.java.psi" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.gradle.java" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.gradle.java.plugin" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.gradle.tests" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.maven.server" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.libraries.groovy.json" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.core.ui" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.core.impl" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.junit4" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.analysis" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.core" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.lang.core" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.projectModel" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.structureView" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.java.testFramework" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.java.syntax" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.java.psi" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java.plugin" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.maven.server" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.libraries.groovy.json" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.core.ui" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.core.impl" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.properties.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.toml" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.gradle.analysis" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.android.gradle.dsl.toml" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.maven" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.statistics.testFramework" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.execution" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.gradle.java.groovy.toml" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.gradle.java.properties" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.toml" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.analysis" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.android.gradle.dsl.toml" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.maven" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.statistics.testFramework" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.execution" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java.groovy.toml" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java.properties" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.codeInsight.groovy.backend" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.maven.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.maven.jps" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.junit" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.monolith.main" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.idea.community.customization" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.lang" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.gradle.java.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.lang" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java.testFramework" scope="RUNTIME" />
   </component>
 </module>

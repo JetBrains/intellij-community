@@ -17,42 +17,62 @@ package org.jetbrains.plugins.gradle.codeInsight.actions;
 
 import com.intellij.gradle.java.groovy.codeInsight.actions.AddGradleDslPluginAction;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.io.FileUtilRt;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.common.BazelTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
 /**
  * @author Vladislav.Soroka
  */
-public class AddGradleDslPluginActionTest extends BasePlatformTestCase {
+@TestApplication
+public class AddGradleDslPluginActionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @Test
   public void testApplyPlugin() {
     doTest("testApplyPlugin.gradle", "java");
   }
 
+  @Test
   public void testApplyPluginInsideClosure() {
-    myFixture.configureByFile("testApplyPluginInsideClosure.gradle");
+    codeInsightFixture.get().configureByFile("testApplyPluginInsideClosure.gradle");
     doTest("testApplyPluginInsideClosure.gradle", "java");
   }
 
   private void doTest(String file, String pluginName) {
-    AddGradleDslPluginAction.TEST_THREAD_LOCAL.set(pluginName);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> CodeInsightTestUtil.doActionTest(new AddGradleDslPluginAction(), file, myFixture));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      AddGradleDslPluginAction.TEST_THREAD_LOCAL.set(pluginName);
+      myFixture.configureByFile(file);
+      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
+        myFixture.testAction(new AddGradleDslPluginAction());
+        myFixture.checkResultByFile(FileUtilRt.getNameWithoutExtension(file) + "_after." + FileUtilRt.getExtension(file));
+      });
+    });
   }
 
-  @Override
-  protected String getBasePath() {
-    return "/plugins/gradle/testData";
-  }
-
-  @Override
-  protected String getTestDataPath() {
+  private static String getTestDataPath() {
     if (BazelTestUtil.isUnderBazelTest()) {
       return BazelTestUtil.getFileFromBazelRuntime("@community//plugins/gradle:testData").toAbsolutePath().toString();
     }
-    return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + getBasePath();
+    return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/plugins/gradle/testData";
   }
 }
