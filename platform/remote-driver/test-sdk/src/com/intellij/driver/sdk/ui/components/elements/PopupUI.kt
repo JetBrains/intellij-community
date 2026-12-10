@@ -105,6 +105,17 @@ class PopupMenuUiComponent(data: ComponentData) : UiComponent(data) {
 
   fun itemsList() = getMenuItems().map { it.getText() }
 
+  /**
+   * Closes this menu and its submenus, and waits until this menu no longer shows.
+   * When the menu is already closed, it only waits.
+   */
+  fun close() {
+    driver.withContext(OnDispatcher.EDT) {
+      utility(MenuSelectionManager::class).defaultManager().clearSelectedPath()
+    }
+    waitFor(message = "The menu $this is closed", timeout = DEFAULT_FIND_TIMEOUT) { !present() }
+  }
+
   private fun doSelect(vararg items: String, predicate: (String, String) -> Boolean) {
     var currentMenu = this
     for (item in items) {
@@ -120,6 +131,7 @@ class PopupMenuUiComponent(data: ComponentData) : UiComponent(data) {
   private interface MenuSelectionManager {
     fun defaultManager(): MenuSelectionManager
     fun getSelectedPath(): Array<MenuItem>
+    fun clearSelectedPath()
   }
 
   @Remote("javax.swing.MenuElement")
