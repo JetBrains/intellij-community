@@ -393,6 +393,8 @@ def rust_tool_crate(
         test_tags = [],
         integration_test_data = [],
         integration_test_env = {},
+        integration_test_dirs = {},
+        integration_test_tags = {},
         rustfmt = True,
         tags = []):
     """Declares one crate of a Rust tool workspace, its tests, and the clippy test over all of them.
@@ -468,6 +470,11 @@ def rust_tool_crate(
       integration_test_data: more run-time data of each integration test, such as a library that the binary loads.
       integration_test_env: the run-time environment of each integration test, such as an `$(rootpath ...)` of
         `integration_test_data`.
+      integration_test_dirs: `{stem: folder}` of more integration tests, the `[[test]]` tables of `Cargo.toml` whose
+        root is `<folder>/main.rs` outside `tests/`. Each one is `<name>_<stem>_test` with all the Rust files of
+        `<folder>`, as a test of `tests/` is.
+      integration_test_tags: `{stem: tags}` of the integration tests whose tags are not `test_tags`, such as a tag
+        that keeps a long test out of a default run. The test still gets `tags`.
       rustfmt: declares `<name>-rustfmt`. A workspace turns it off only until its code is rustfmt-clean.
       tags: the tags of every test above: the unit test, each integration test, the closure test, the clippy test and
         the rustfmt test. The unit test and each integration test get `test_tags` too.
@@ -543,6 +550,8 @@ def rust_tool_crate(
         test_tags = test_tags,
         integration_test_data = integration_test_data,
         integration_test_env = integration_test_env,
+        integration_test_dirs = integration_test_dirs,
+        integration_test_tags = integration_test_tags,
         rustfmt = rustfmt,
         tags = tags,
     )
@@ -631,6 +640,8 @@ def _rust_tool_targets(
         test_tags = [],
         integration_test_data = [],
         integration_test_env = {},
+        integration_test_dirs = {},
+        integration_test_tags = {},
         rustfmt = True,
         tags = []):
     package = native.package_name()
@@ -747,6 +758,11 @@ def _rust_tool_targets(
             if stem in tests:
                 fail("{}: tests/{}.rs and tests/{}/main.rs are the same test.".format(package, stem, stem))
             tests[stem] = [root] + [src for src in native.glob(["tests/{}/**/*.rs".format(stem)]) if src != root]
+        for stem, folder in integration_test_dirs.items():
+            if stem in tests:
+                fail("{}: the test {} of {}/ has the name of a test of tests/.".format(package, stem, folder))
+            root = folder + "/main.rs"
+            tests[stem] = [root] + [src for src in native.glob(["{}/**/*.rs".format(folder)]) if src != root]
 
         # A test of a library links the library, as Cargo does.
         library = [] if is_binary else [":" + crate_target]
@@ -760,6 +776,7 @@ def _rust_tool_targets(
             test_name = name + separator + stem + test_suffix
             integration_test_names.append(test_name)
             root = {"crate_root": test_srcs[0]} if len(test_srcs) > 1 or test_srcs[0].endswith("/main.rs") else {}
+            stem_tags = {"tags": tags + integration_test_tags[stem]} if stem in integration_test_tags else {}
             (test_rule or rust_test)(
                 name = test_name,
                 srcs = test_srcs,
@@ -768,7 +785,7 @@ def _rust_tool_targets(
                 deps = integration_test_deps + library,
                 env = env | integration_test_env | {"CARGO_BIN_EXE_" + binary: "$(rootpath :{})".format(target) for binary, target in under_test.items()},
                 lint_config = lints,
-                **(integration_attrs | test_extra | root)
+                **(integration_attrs | test_extra | root | stem_tags)
             )
 
     # Clippy over this crate only: each crate it depends on has its own `-clippy`. The clippy aspect of rules_rust skips
