@@ -98,25 +98,25 @@ internal class PackageAvailabilityServiceImpl : PackageAvailabilityService {
       .firstOrNull { it.normalizedName == normalizedName }?.version
   }
 
-  override fun isPackageKnownMissing(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean {
-    val containingFile = anchor.containingFile ?: return false
+  override fun mayHavePackage(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean {
+    val containingFile = anchor.containingFile ?: return true
     // A code fragment is new at each call, and its resolve has no path cache. Its context file holds the answer.
-    val file = if (containingFile is PyExpressionCodeFragment) containingFile.context?.containingFile ?: return false else containingFile
-    return CachedValuesManager.getCachedValue(file, spec.missingCacheKey) {
-      CachedValueProvider.Result.create(computeMissing(file, spec), *PyResolveCachesInvalidator.getInstance(file.project).pathCacheDependencies)
+    val file = if (containingFile is PyExpressionCodeFragment) containingFile.context?.containingFile ?: return true else containingFile
+    return CachedValuesManager.getCachedValue(file, spec.mayHavePackageCacheKey) {
+      CachedValueProvider.Result.create(computeMayHavePackage(file, spec), *PyResolveCachesInvalidator.getInstance(file.project).pathCacheDependencies)
     }
   }
 
-  private fun computeMissing(file: PsiFile, spec: PackageAvailabilitySpec): Boolean {
-    PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.PACKAGE_MISSING_COMPUTATIONS)
-    val interpreter = PyBuiltinCache.findInterpreterForFile(file) ?: return false
+  private fun computeMayHavePackage(file: PsiFile, spec: PackageAvailabilitySpec): Boolean {
+    PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.MAY_HAVE_PACKAGE_COMPUTATIONS)
+    val interpreter = PyBuiltinCache.findInterpreterForFile(file) ?: return true
     val packageManager = file.project.service<PythonPackageManagerService>().cachedFor(interpreter)
     val normalizedName = PyPackageName.from(spec.packageName)
     if (packageManager != null && packageManager.listInstalledPackagesSnapshot().any { it.normalizedName == normalizedName }) {
-      return false
+      return true
     }
     val context = fromFoothold(file).copyWithMembers()
-    return spec.fqns.none { resolveQualifiedName(QualifiedName.fromDottedString(it), context).isNotEmpty() }
+    return spec.fqns.any { resolveQualifiedName(QualifiedName.fromDottedString(it), context).isNotEmpty() }
   }
 
   private fun isPackageInstalledInPackageManager(project: Project, interpreter: PythonInterpreter, packageName: String): Boolean {

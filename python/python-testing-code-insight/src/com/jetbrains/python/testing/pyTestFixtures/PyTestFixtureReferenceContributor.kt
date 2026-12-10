@@ -37,7 +37,7 @@ import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.resolve.ImportedResolveResult
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder
-import com.jetbrains.python.psi.resolve.isPackageKnownMissing
+import com.jetbrains.python.psi.resolve.mayHavePackage
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyClassTypeImpl
 import com.jetbrains.python.psi.types.PyType
@@ -135,7 +135,7 @@ class PyTextFixtureTypeProvider : PyTypeProviderBase() {
     if (!context.maySwitchToAST(func)) {
       return null
     }
-    if (isPackageKnownMissing(func, PYTEST_SPEC) && !PyModuleTestRunnerQuery.getInstance().isPyTestEnabled(func)) {
+    if (!mayHavePackage(func, PYTEST_SPEC) && !PyModuleTestRunnerQuery.getInstance().isPyTestEnabled(func)) {
       return null
     }
     if (param.name == REQUEST_FIXTURE) {

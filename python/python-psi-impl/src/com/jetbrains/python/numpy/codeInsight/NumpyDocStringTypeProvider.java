@@ -52,7 +52,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.jetbrains.python.psi.resolve.PackageAvailabilityKt.isPackageKnownMissing;
+import static com.jetbrains.python.psi.resolve.PackageAvailabilityKt.mayHavePackage;
 import static com.jetbrains.python.psi.types.PyTypeUtilKt.isUnknown;
 
 /**
@@ -374,7 +374,7 @@ public final class NumpyDocStringTypeProvider extends PyTypeProviderBase {
   }
 
   private static boolean isInsideInstalledNumPy(@NotNull PsiElement element) {
-    return !isPackageKnownMissing(element, NUMPY_SPEC) && isInsideNumPy(element);
+    return mayHavePackage(element, NUMPY_SPEC) && isInsideNumPy(element);
   }
 
   private static PyPsiFacade getPsiFacade(@NotNull PsiElement anchor) {

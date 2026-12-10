@@ -6,7 +6,7 @@ import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyNamedParameter
 import com.jetbrains.python.psi.PyPsiFacade
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
-import com.jetbrains.python.psi.resolve.isPackageKnownMissing
+import com.jetbrains.python.psi.resolve.mayHavePackage
 import com.jetbrains.python.psi.types.PyClassTypeImpl
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeProviderBase
@@ -25,7 +25,7 @@ internal class PyMockerFixtureTypeProvider : PyTypeProviderBase() {
     if (param.name !in fixtureNames) return null
     // An explicit annotation wins
     if (param.annotationValue != null || param.typeCommentAnnotation != null) return null
-    if (isPackageKnownMissing(func, PYTEST_MOCK_SPEC)) return null
+    if (!mayHavePackage(func, PYTEST_MOCK_SPEC)) return null
     if (!context.maySwitchToAST(func)) return null
 
     // pytest injects the fixture only into a test function or another fixture, in a pytest module

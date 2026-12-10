@@ -62,8 +62,8 @@ object PyCodeInsightCounters {
     CLASS_DECORATOR_METACLASS_RESOLVES("psi.class.decoratorMetaclass.resolves"),
     PYTEST_FIXTURE_SCANS("testing.pytest.fixtureScans"),
     FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
-    /** The computations of [com.jetbrains.python.psi.resolve.isPackageKnownMissing] for one file and one spec. */
-    PACKAGE_MISSING_COMPUTATIONS("packaging.missing.computations"),
+    /** The computations of [com.jetbrains.python.psi.resolve.mayHavePackage] for one file and one spec. */
+    MAY_HAVE_PACKAGE_COMPUTATIONS("packaging.mayHavePackage.computations"),
     CELERY_TASK_NAME_SEARCHES("celery.taskName.searches"),
   }
 

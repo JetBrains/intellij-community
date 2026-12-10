@@ -49,9 +49,9 @@ class PackageAvailabilitySpec(
   val interpreterCacheKey: Key<CachedValue<ConcurrentMap<PythonInterpreter, Boolean>>> =
     Key.create("$PREFIX$packageName:${fqns.joinToString(",")}:interpreters")
 
-  /** The key of the cache of a file that holds the answer of [isPackageKnownMissing]. */
+  /** The key of the cache of a file that holds the answer of [mayHavePackage]. */
   @ApiStatus.Internal
-  val missingCacheKey: Key<CachedValue<Boolean>> = Key.create("$PREFIX$packageName:${fqns.joinToString(",")}:missing")
+  val mayHavePackageCacheKey: Key<CachedValue<Boolean>> = Key.create("$PREFIX$packageName:${fqns.joinToString(",")}:mayHavePackage")
 
   internal companion object {
     @ApiStatus.Internal
@@ -89,10 +89,10 @@ fun isPackageAvailable(project: Project, interpreter: PythonInterpreter, spec: P
   return PackageAvailabilityService.getInstance().isPackageAvailable(project, interpreter, spec)
 }
 
-/** See [PackageAvailabilityService.isPackageKnownMissing]. */
+/** See [PackageAvailabilityService.mayHavePackage]. */
 @ApiStatus.Internal
-fun isPackageKnownMissing(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean {
-  return PackageAvailabilityService.getInstance().isPackageKnownMissing(anchor, spec)
+fun mayHavePackage(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean {
+  return PackageAvailabilityService.getInstance().mayHavePackage(anchor, spec)
 }
 
 /**
@@ -124,16 +124,23 @@ interface PackageAvailabilityService {
   fun installedPackageVersion(project: Project, interpreter: PythonInterpreter, packageName: String): String?
 
   /**
-   * `true` only when the environment of the file of [anchor] is known and does not have the package of [spec]. The
+   * `false` only when the environment of the file of [anchor] is known and does not have the package of [spec]. The
    * environment is the one that resolves the names of the file. For a code fragment, it is the one of its context file.
+   * A provider can skip its work on `false` when each of its results needs a name of [spec] to resolve.
    *
-   * The answer is `false` when the file has no interpreter, when the package manager of the interpreter lists
-   * [PackageAvailabilitySpec.packageName], or when one of [PackageAvailabilitySpec.fqns] resolves from the file. Unlike
-   * [isPackageAvailable], a stub and a source in the project count, so this is not its negation.
+   * The answer is `true` in these cases:
+   * - The file has no interpreter.
+   * - The package manager of the interpreter lists [PackageAvailabilitySpec.packageName].
+   * - One of [PackageAvailabilitySpec.fqns] resolves from the file.
+   *
+   * A stub, a source in the project and an added path count, because resolve sees them too.
+   *
+   * This is not [isPackageAvailable] for a file. [isPackageAvailable] is `false` without an interpreter, and its
+   * resolve counts only a `.py` file in a library.
    *
    * It does not wait. The file keeps the answer until the roots, the files in them or the package lists change.
    */
-  fun isPackageKnownMissing(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean
+  fun mayHavePackage(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean
 
   companion object {
     @JvmStatic

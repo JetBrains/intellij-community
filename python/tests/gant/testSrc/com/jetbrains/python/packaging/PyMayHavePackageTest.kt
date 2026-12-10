@@ -21,7 +21,7 @@ import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.psi.resolve.PackageAvailabilityService
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
-import com.jetbrains.python.psi.resolve.isPackageKnownMissing
+import com.jetbrains.python.psi.resolve.mayHavePackage
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -29,26 +29,26 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** [PackageAvailabilityService.isPackageKnownMissing] tells whether the environment of a file does not have a package. */
+/** [PackageAvailabilityService.mayHavePackage] tells whether the environment of a file may have a package. */
 @Subsystems.Packaging
 @Layers.Functional
 @TestFor(issues = ["PY-94431"], classes = [PackageAvailabilityService::class])
-class PyMissingFrameworkPackageTest : PyCodeInsightTestCase() {
+class PyMayHavePackageTest : PyCodeInsightTestCase() {
   private val sqlAlchemy = PackageAvailabilitySpec("SQLAlchemy", "sqlalchemy")
 
   @Test
-  fun `a package that no root holds is missing`() {
+  fun `a file does not have a package that no root holds`() {
     val file = myFixture.configureByText("models.py", "import sqlalchemy")
 
-    assertTrue(isMissing(file, sqlAlchemy))
+    assertFalse(mayHave(file, sqlAlchemy))
   }
 
   @Test
-  fun `a package in the project is not missing`() {
+  fun `a file may have a package in the project`() {
     runInEdtAndWait { myFixture.addFileToProject("sqlalchemy/__init__.py", "") }
     val file = myFixture.configureByText("models.py", "import sqlalchemy")
 
-    assertFalse(isMissing(file, sqlAlchemy))
+    assertTrue(mayHave(file, sqlAlchemy))
   }
 
   @Test
@@ -56,7 +56,7 @@ class PyMissingFrameworkPackageTest : PyCodeInsightTestCase() {
     runInEdtAndWait { myFixture.addFileToProject("sqlalchemy.pyi", "") }
     val file = myFixture.configureByText("models.py", "import sqlalchemy")
 
-    assertFalse(isMissing(file, sqlAlchemy))
+    assertTrue(mayHave(file, sqlAlchemy))
   }
 
   @Test
@@ -64,30 +64,30 @@ class PyMissingFrameworkPackageTest : PyCodeInsightTestCase() {
     runInEdtAndWait { myFixture.addFileToProject("flask_sqlalchemy/__init__.py", "") }
     val file = myFixture.configureByText("models.py", "import flask_sqlalchemy")
 
-    assertFalse(isMissing(file, PackageAvailabilitySpec("SQLAlchemy", "sqlalchemy", "flask_sqlalchemy")))
+    assertTrue(mayHave(file, PackageAvailabilitySpec("SQLAlchemy", "sqlalchemy", "flask_sqlalchemy")))
   }
 
   @Test
   fun `a new package in the project changes the answer`() {
     val file = myFixture.configureByText("models.py", "import sqlalchemy")
-    assertTrue(isMissing(file, sqlAlchemy))
+    assertFalse(mayHave(file, sqlAlchemy))
 
     runInEdtAndWait { myFixture.addFileToProject("sqlalchemy/__init__.py", "") }
 
-    assertFalse(isMissing(file, sqlAlchemy))
+    assertTrue(mayHave(file, sqlAlchemy))
   }
 
   @Test
   fun `a package that the package manager lists is not missing`() {
     val file = myFixture.configureByText("models.py", "import sqlalchemy")
-    assertTrue(isMissing(file, sqlAlchemy))
+    assertFalse(mayHave(file, sqlAlchemy))
     val manager = packageManagerOf(file)
     val packages = manager.listInstalledPackagesSnapshot()
 
     try {
       runBlocking { manager.installPackages(packages + PythonPackage("SQLAlchemy", "2.0.0", false)) }
 
-      assertFalse(isMissing(file, sqlAlchemy))
+      assertTrue(mayHave(file, sqlAlchemy))
     }
     finally {
       runBlocking { manager.installPackages(packages) }
@@ -95,13 +95,13 @@ class PyMissingFrameworkPackageTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `a file without an interpreter does not miss a package`() {
+  fun `a file without an interpreter may have each package`() {
     val file = runReadActionBlocking {
       PsiFileFactory.getInstance(myFixture.project).createFileFromText("models.py", PythonLanguage.getInstance(), "import sqlalchemy")
     }
     assertNull(runReadActionBlocking { PyBuiltinCache.findInterpreterForFile(file) })
 
-    assertFalse(isMissing(file, sqlAlchemy))
+    assertTrue(mayHave(file, sqlAlchemy))
   }
 
   @Test
@@ -112,7 +112,7 @@ class PyMissingFrameworkPackageTest : PyCodeInsightTestCase() {
     }
     val file = myFixture.configureByText("models.py", "import sqlalchemy")
 
-    assertFalse(isMissing(file, PackageAvailabilitySpec("SQLAlchemy", "sqlalchemy.Session")))
+    assertTrue(mayHave(file, PackageAvailabilitySpec("SQLAlchemy", "sqlalchemy.Session")))
   }
 
   @Test
@@ -123,14 +123,14 @@ class PyMissingFrameworkPackageTest : PyCodeInsightTestCase() {
     val counts = PyCodeInsightCounters.countOnCurrentThread {
       repeat(FRAGMENTS) {
         val fragmentElement = runReadActionBlocking { PyUtil.createExpressionFromFragment("sqlalchemy.Column", anchor)!! }
-        assertTrue(isMissing(fragmentElement.containingFile, sqlAlchemy))
+        assertFalse(mayHave(fragmentElement.containingFile, sqlAlchemy))
       }
     }
 
-    assertEquals(1L, counts.getValue(Counter.PACKAGE_MISSING_COMPUTATIONS))
+    assertEquals(1L, counts.getValue(Counter.MAY_HAVE_PACKAGE_COMPUTATIONS))
   }
 
-  private fun isMissing(file: PsiFile, spec: PackageAvailabilitySpec): Boolean = runReadActionBlocking { isPackageKnownMissing(file, spec) }
+  private fun mayHave(file: PsiFile, spec: PackageAvailabilitySpec): Boolean = runReadActionBlocking { mayHavePackage(file, spec) }
 
   private fun packageManagerOf(file: PsiFile): TestPythonPackageManager {
     val interpreter = checkNotNull(runReadActionBlocking { PyBuiltinCache.findInterpreterForFile(file) }) { "No interpreter of the file" }
