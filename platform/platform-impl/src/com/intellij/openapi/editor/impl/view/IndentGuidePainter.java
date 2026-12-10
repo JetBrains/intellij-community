@@ -69,6 +69,9 @@ public final class IndentGuidePainter {
   private final boolean virtualFormattingEnabled;
   private final LineMarkerFinder lineMarkerFinder = new LineMarkerFinder();
   private int documentEndVisualLine = -1; // read at the first guide that needs it
+  private int clipFirstVisualLine = -1; // the clip lines, read at the first guide that needs them
+  private int clipLastVisualLine;
+  private int clipEndOffset; // the start of the visual line below the clip, or Integer.MAX_VALUE
   private @Nullable ScaleContext scaleContext; // made at the first line
 
   IndentGuidePainter(
@@ -137,12 +140,13 @@ public final class IndentGuidePainter {
       openingLine--;
       indentOffset = indentOffset(openingLine);
     }
-    int indentVisualLine = view.offsetToVisualLine(indentOffset, false);
+    int indentVisualLine = view.offsetToVisualLine(indentOffset, openingLine, false);
     int minY = view.visualLineToY(indentVisualLine) + lineHeight;
-    if (minY >= clip.y + clip.height) {
+    int clipBottom = clip.y + clip.height;
+    if (minY >= clipBottom) {
       return;
     }
-    int maxY = visibleEndY(view.offsetToVisualLine(endOffset, false));
+    int maxY = endOffset >= clipEndOffset() ? clipBottom : visibleEndY(view.offsetToVisualLine(endOffset, false));
     if (maxY <= minY) {
       return;
     }
@@ -164,10 +168,11 @@ public final class IndentGuidePainter {
     if (maxY <= minY) {
       return;
     }
-    if (joinedLines && isHiddenByFold(document.lineNumber(indentOffset), indentOffset, endOffset)) {
+    int openingLine = document.lineNumber(indentOffset);
+    if (joinedLines && isHiddenByFold(openingLine, indentOffset, endOffset)) {
       return;
     }
-    int indentVisualLine = view.offsetToVisualLine(indentOffset, false);
+    int indentVisualLine = view.offsetToVisualLine(indentOffset, openingLine, false);
     VisualPoint guideStartPoint = new VisualPoint(guideStart, (float)view.visualPositionToXY(guideStart).getX());
     paintLine(g, guideStartPoint, indentOffset, indentVisualLine, endOffset, minY, maxY, false);
   }
@@ -298,6 +303,28 @@ public final class IndentGuidePainter {
       documentEndVisualLine = view.offsetToVisualLine(document.length(), false);
     }
     return documentEndVisualLine;
+  }
+
+  /**
+   * Returns the start offset of the visual line below the clip, or {@link Integer#MAX_VALUE} when no visual line is there.
+   * A guide that ends at or after this offset goes on below the clip.
+   */
+  private int clipEndOffset() {
+    readClipLines();
+    return clipEndOffset;
+  }
+
+  private void readClipLines() {
+    if (clipFirstVisualLine >= 0) {
+      return;
+    }
+    clipFirstVisualLine = view.yToVisualLine(clip.y);
+    clipLastVisualLine = view.yToVisualLine(clip.y + clip.height - 1);
+    if (clipLastVisualLine + 1 < view.getVisibleLineCount()) {
+      clipEndOffset = view.visualLineToOffset(clipLastVisualLine + 1);
+    } else {
+      clipEndOffset = Integer.MAX_VALUE;
+    }
   }
 
   /**

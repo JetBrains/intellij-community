@@ -409,6 +409,34 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testIndentGuideInClipOfOneLine() {
+    myFixture.runTest(() -> {
+      addRedIndentGuide("  a\n    b\n    c\n    d\n  e\nx", 0, 4);
+      checkPartialRepaint(1);
+      checkPartialRepaint(2);
+      checkPartialRepaint(3);
+      checkPartialRepaint(4);
+    });
+  }
+
+  @Test
+  public void testIndentGuideToDocumentEndInClipOfOneLine() {
+    myFixture.runTest(() -> {
+      String text = "  a\n    b\n    c";
+      myFixture.initText(text);
+      myFixture.getEditor().getColorsScheme().setColor(EditorColors.INDENT_GUIDE_COLOR, Color.red);
+      RangeHighlighter guide = addRangeHighlighter(0, text.length(), 0, null);
+      guide.setCustomRenderer(IndentGuideHighlighterRenderer.GUIDE);
+      myFixture.addBlockInlay(text.length(), false, 0);
+      int lineHeight = myFixture.getEditor().getLineHeight();
+      assertEquals(2 * lineHeight, rowsWithColor(paintEditor(false, null, null), Color.red), "the guide stops above the inlay");
+      checkPartialRepaint(1);
+      checkPartialRepaint(2);
+      checkPartialRepaint(new Rectangle(0, myFixture.getEditor().visualLineToY(2), 1000, 1000));
+    });
+  }
+
+  @Test
   public void testIndentGuideAtSoftWraps() {
     myFixture.runTest(() -> {
       addRedIndentGuide("  a\n    bbbb bbbb bbbb\n  c\nx", 0, 2);
