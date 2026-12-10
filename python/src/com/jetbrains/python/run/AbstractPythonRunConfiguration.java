@@ -2,6 +2,7 @@
 package com.jetbrains.python.run;
 
 import com.intellij.diagnostic.logging.LogConfigurationPanel;
+import com.intellij.python.community.common.PythonTechnology;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.execution.ExecutionBundle;
 import com.intellij.execution.configuration.AbstractRunConfiguration;
@@ -185,6 +186,10 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
   @Override
   public void checkConfiguration() throws RuntimeConfigurationException {
     super.checkConfiguration();
+
+    if (!PythonTechnology.isEnabled(getProject())) {
+      throw new RuntimeConfigurationError(PyBundle.message("runcfg.error.python.technology.disabled"));
+    }
 
     checkSdk();
 

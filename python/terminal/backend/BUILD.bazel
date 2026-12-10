@@ -36,6 +36,7 @@ jvm_library(
         # do not sort,
         "//platform/kernel/rpc.backend",
         "//python:python-community-impl",
+        "//python/common",
         "//plugins/terminal",
         "//platform/core-api:core",
         "//platform/execution",

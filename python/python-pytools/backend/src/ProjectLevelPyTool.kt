@@ -3,6 +3,7 @@ package com.intellij.python.pytools.backend
 
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.provider.getEelDescriptor
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.pytools.backend.statistics.PyToolFusSnapshot
 import com.intellij.python.pytools.common.PyToolConfigurationDto
 import com.jetbrains.python.packaging.PyPackageName
@@ -126,7 +127,7 @@ fun ProjectLevelPyTool<*>.setEnabledOn(project: Project, enabled: Boolean) {
 }
 
 /**
- * Returns true when the user enabled this tool for the project.
+ * Returns true when the user enabled this tool for the project and the Python technology of the project is on.
  */
 fun ProjectLevelPyTool<*>.isEnabledOn(project: Project): Boolean =
-  PyToolsState.getInstance(project).isEnabled(this)
+  PythonTechnology.isEnabled(project) && PyToolsState.getInstance(project).isEnabled(this)

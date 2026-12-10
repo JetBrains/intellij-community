@@ -14,6 +14,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.python.community.common.PythonTechnology;
 import com.intellij.testFramework.LightVirtualFile;
 import com.jetbrains.python.PythonFileType;
 import com.jetbrains.python.PythonLanguage;
@@ -33,6 +34,7 @@ public final class PythonRunConfigurationProducer extends LazyRunConfigurationPr
   protected boolean setupConfigurationFromContext(@NotNull PythonRunConfiguration configuration,
                                                   @NotNull ConfigurationContext context,
                                                   @NotNull Ref<PsiElement> sourceElement) {
+    if (!PythonTechnology.isEnabled(context.getProject())) return false;
 
     final Location location = context.getLocation();
     if (location == null) return false;

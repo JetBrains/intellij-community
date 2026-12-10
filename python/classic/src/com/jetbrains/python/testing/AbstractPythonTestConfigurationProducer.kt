@@ -8,6 +8,7 @@ import com.intellij.execution.actions.ConfigurationFromContext
 import com.intellij.execution.actions.RunConfigurationProducer
 import com.intellij.openapi.project.DumbAware
 import com.intellij.psi.PsiFile
+import com.intellij.python.community.common.PythonTechnology
 import com.jetbrains.python.psi.PyFile
 
 /**
@@ -27,6 +28,7 @@ abstract class AbstractPythonTestConfigurationProducer<T : AbstractPythonTestRun
     super.getConfigurationSettingsList(runManager).filter { configurationClass.isAssignableFrom(it.configuration.javaClass) }
 
   override fun createConfigurationFromContext(context: ConfigurationContext): ConfigurationFromContext? {
+    if (!PythonTechnology.isEnabled(context.project)) return null
     val file = context.psiLocation?.containingFile
     if (file is PsiFile && file !is PyFile && file.name != "tox.ini") {
       // Shortcut: if user clicked on file and this file is not py nor tox.ini -- nothing to do here

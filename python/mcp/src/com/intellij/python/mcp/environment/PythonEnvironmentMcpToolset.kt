@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.mcp.environment
 
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.sdk.backend.detectedEnvironment
 import com.intellij.python.sdk.backend.detectedHomePath
 import com.intellij.python.pyproject.model.evolution.findEvoPyProject
@@ -158,6 +159,9 @@ class PythonEnvironmentMcpToolset : McpToolset {
   /** The Python project [filePath] belongs to, by the rule every Python surface reads. */
   private suspend fun resolvePyProject(filePath: String): PyProject {
     val project = currentCoroutineContext().project
+    if (!PythonTechnology.isEnabled(project)) {
+      throw McpExpectedError("Python is disabled in this project, so it has no Python environment: $filePath")
+    }
     val file = withContext(Dispatchers.IO) { resolveReadFile(project, filePath) }
     return project.findEvoPyProject(file)?.pyProject
            ?: throw McpExpectedError("File is not part of any Python project: $filePath")

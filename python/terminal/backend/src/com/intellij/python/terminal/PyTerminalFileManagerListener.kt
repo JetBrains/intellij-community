@@ -8,6 +8,7 @@ import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.terminal.shared.updateCurrentVenvPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withContext
 internal class PyTerminalFileManagerListener : FileEditorManagerListener {
   override fun selectionChanged(event: FileEditorManagerEvent) {
     val project = event.manager.project
+    if (!PythonTechnology.isEnabled(project)) return
     val file = event.manager.selectedFiles.firstOrNull() ?: return
     project.service<PyTerminalVenvPathUpdater>().selectionChanged(file, ClientId.current)
   }

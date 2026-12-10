@@ -51,6 +51,7 @@ jvm_library(
         "//platform/platform-impl:ide-impl",
         "//platform/execution",
         "//python/openapi:community",
+        "//python/common",
         "//python/python-exec-service:community-execService",
         "//platform/eel",
         "//platform/eel-provider",

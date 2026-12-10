@@ -10,6 +10,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.python.community.common.PythonTechnology;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -48,6 +49,7 @@ public final class PyToxConfigurationProducer extends LazyRunConfigurationProduc
   protected boolean setupConfigurationFromContext(final @NotNull PyToxConfiguration configuration,
                                                   final @NotNull ConfigurationContext context,
                                                   final @NotNull Ref<PsiElement> sourceElement) {
+    if (!PythonTechnology.isEnabled(context.getProject())) return false;
     final PsiFile file = sourceElement.get().getContainingFile();
     if (file == null) {
       return false;

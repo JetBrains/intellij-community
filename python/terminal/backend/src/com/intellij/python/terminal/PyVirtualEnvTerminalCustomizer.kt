@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.terminal
 
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.sdk.backend.activationEnvironment
 import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.intellij.openapi.diagnostic.fileLogger
@@ -109,6 +110,7 @@ internal class PyVirtualEnvTerminalCustomizer : ShellExecOptionsCustomizer {
 
   @RequiresBackgroundThread(generateAssertion = false)
   override fun customizeExecOptions(project: Project, shellExecOptions: MutableShellExecOptions) {
+    if (!PythonTechnology.isEnabled(project)) return
     val activationEnvs = LinkedHashMap<String, String>()
     customizeEnvironment(
       project = project,

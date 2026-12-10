@@ -18,6 +18,7 @@ package com.jetbrains.python.run;
 import com.intellij.execution.configurations.ConfigurationFactory;
 import com.intellij.execution.configurations.ConfigurationType;
 import com.intellij.openapi.project.Project;
+import com.intellij.python.community.common.PythonTechnology;
 import com.intellij.util.PlatformUtils;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
 import com.intellij.python.sdk.backend.PythonInterpreter;
@@ -30,9 +31,13 @@ public abstract class PythonConfigurationFactoryBase extends ConfigurationFactor
     super(type);
   }
 
-  /** Outside PyCharm, a Python run configuration is offered only when a Python project of {@code project} has an interpreter. */
+  /**
+   * A Python run configuration is offered only while the Python technology of {@code project} is on. Outside PyCharm,
+   * it is offered only when a Python project of {@code project} has an interpreter.
+   */
   @Override
   public boolean isApplicable(@NotNull Project project) {
+    if (!PythonTechnology.isEnabled(project)) return false;
     if (PlatformUtils.isPyCharm()) return true;
     Set<PythonInterpreter> interpreters = EvoPyProjectModelKt.pythonInterpretersIfReady(project);
     return interpreters != null && !interpreters.isEmpty();
