@@ -395,6 +395,20 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testIndentGuideInsideFoldedBlockAfterSoftWraps() {
+    myFixture.runTest(() -> {
+      addRedIndentGuide("  if aaaa bbbb cccc {\n    x\n  }\ny", 0, 2);
+      configureSoftWraps(8);
+      assertTrue(containsRed(paintEditor(false, null, null)));
+      myFixture.addCollapsedFoldRegion(20, 31, "{...}");
+      Editor editor = myFixture.getEditor();
+      assertTrue(editor.offsetToVisualLine(28, false) > editor.offsetToVisualLine(2, false) + 1, "the fold must be two rows below");
+      BufferedImage image = paintEditor(false, null, null);
+      assertFalse(containsRed(image), "the fold covers the end of the opening line and the start of the end line");
+    });
+  }
+
+  @Test
   public void testIndentGuideAtSoftWraps() {
     myFixture.runTest(() -> {
       addRedIndentGuide("  a\n    bbbb bbbb bbbb\n  c\nx", 0, 2);

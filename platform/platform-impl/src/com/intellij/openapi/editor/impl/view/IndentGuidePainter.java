@@ -3,7 +3,6 @@ package com.intellij.openapi.editor.impl.view;
 
 import com.intellij.formatting.visualLayer.VirtualFormattingInlaysInfo;
 import com.intellij.openapi.editor.FoldRegion;
-import com.intellij.openapi.editor.FoldingModel;
 import com.intellij.openapi.editor.Inlay;
 import com.intellij.openapi.editor.InlayModel;
 import com.intellij.openapi.editor.VisualPosition;
@@ -13,6 +12,7 @@ import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
 import com.intellij.openapi.editor.impl.EditorImpl;
+import com.intellij.openapi.editor.impl.FoldingModelInternal;
 import com.intellij.openapi.editor.markup.DefaultLineMarkerRenderer;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.ui.ExperimentalUI;
@@ -51,7 +51,8 @@ public final class IndentGuidePainter {
   private final EditorViewSnapshot viewSnapshot;
   private final DocumentText document;
   private final CharSequence chars;
-  private final FoldingModel foldingModel;
+  private final FoldingModelInternal foldingModel;
+  private final boolean joinedLines; // a collapsed fold region joins lines
   private final InlayModel inlayModel;
   private final SoftWrapRows softWrapRows;
   private final Rectangle clip;
@@ -84,6 +85,7 @@ public final class IndentGuidePainter {
     this.document = document;
     this.chars = document.luckyChars();
     this.foldingModel = view.getFoldingModel();
+    this.joinedLines = foldingModel.getTotalNumberOfFoldedLines() > 0;
     this.inlayModel = view.getInlayModel();
     this.softWrapRows = new SoftWrapRows(document, view, view.getSoftWrapModel().getRegisteredSoftWraps());
     this.clip = clip;
@@ -144,7 +146,7 @@ public final class IndentGuidePainter {
     if (maxY <= minY) {
       return;
     }
-    if (isHiddenByFold(openingLine, indentOffset, endOffset)) {
+    if (joinedLines && isHiddenByFold(openingLine, indentOffset, endOffset)) {
       return;
     }
     VisualPoint guideStart = guideStart(openingLine, indentOffset, indentVisualLine);
@@ -162,7 +164,7 @@ public final class IndentGuidePainter {
     if (maxY <= minY) {
       return;
     }
-    if (isHiddenByFold(document.lineNumber(indentOffset), indentOffset, endOffset)) {
+    if (joinedLines && isHiddenByFold(document.lineNumber(indentOffset), indentOffset, endOffset)) {
       return;
     }
     int indentVisualLine = view.offsetToVisualLine(indentOffset, false);
@@ -318,7 +320,7 @@ public final class IndentGuidePainter {
    */
   private VisualPoint guideStart(int openingLine, int indentOffset, int indentVisualLine) {
     int lineStart = document.lineStartOffset(openingLine);
-    if (EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, lineStart, false) == lineStart) {
+    if (!joinedLines || EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, lineStart, false) == lineStart) {
       return view.offsetToVisualPoint(indentOffset);
     }
     VisualPosition position = new VisualPosition(indentVisualLine, viewSnapshot.offsetToLogicalPosition(indentOffset).column);
