@@ -33,6 +33,13 @@ interface GitLabLocalRepository {
   val root: FilePath
 
   /**
+   * Emits when the state of the repository changes.
+   * The flow subscribes to the changes first and then emits once, so a read after the first emission misses no change.
+   * [GitLabLocalRepositoryUtil.observe] runs a query again on each emission.
+   */
+  val changes: Flow<Unit>
+
+  /**
    * Builds the path of a changed file from a path relative to the repository root.
    */
   fun filePath(relativePath: String): FilePath
@@ -43,12 +50,11 @@ interface GitLabLocalRepository {
   fun revisionNumber(sha: String): ShortVcsRevisionNumber
 
   /**
-   * Whether the local branch of the merge request has the head that the server knows, re-emitted when the repository changes.
-   * The flow emits `null` when this is unknown.
+   * Whether the local branch of the merge request has the head that the server knows, or `null` when this is unknown.
    * It reads the source project, the source branch and the head SHA of [details].
    * It reads the branches of the repository and their hashes. It runs no git command.
    */
-  fun isInSync(details: GitLabMergeRequestFullDetails): Flow<Boolean?>
+  suspend fun isInSync(details: GitLabMergeRequestFullDetails): Boolean?
 
   /**
    * Fetches the [revisions] of the merge request, when the repository does not have them.
@@ -76,12 +82,12 @@ interface GitLabLocalRepository {
   suspend fun fetchAndCheckoutBranch(details: GitLabMergeRequestFullDetails)
 
   /**
-   * Whether the current branch tracks the source branch of the merge request, re-emitted when the repository changes.
+   * Whether the current branch tracks the source branch of the merge request.
    * It reads the IID, the source project and the source branch of [details], and the branches of the repository.
    * For a merge request with no source project, it compares the head with the special ref of the merge request.
    * This check runs a git command.
    */
-  fun isCheckedOut(details: GitLabMergeRequestFullDetails): Flow<Boolean>
+  suspend fun isCheckedOut(details: GitLabMergeRequestFullDetails): Boolean
 
   /**
    * Whether the user can check out a branch of this repository in a new git worktree.
@@ -106,26 +112,23 @@ interface GitLabLocalRepository {
   suspend fun fetchAndShowBranchInLog(details: GitLabMergeRequestFullDetails)
 
   /**
-   * The operation in progress in the repository, for example a merge or a rebase, re-emitted when it changes.
-   * The flow emits the current state at once when the collection starts. It runs no git command.
+   * The operation in progress in the repository, for example a merge or a rebase. It runs no git command.
    */
-  val operationState: Flow<GitOperationState>
+  suspend fun getOperationState(): GitOperationState
 
   /**
-   * Whether the current branch tracks the branch [branchName] of [remote], re-emitted when the repository changes.
+   * Whether the current branch tracks the branch [branchName] of [remote].
    * Only the upstream of the current branch counts, not another local branch that tracks the same branch.
    * It reads the branches of the repository, and its remotes only when the name of the upstream matches.
    * It runs no git command.
    */
-  fun isCurrentBranchTracking(remote: HostedGitRepositoryRemote, branchName: String): Flow<Boolean>
+  suspend fun isCurrentBranchTracking(remote: HostedGitRepositoryRemote, branchName: String): Boolean
 
   /**
-   * The upstream of the current branch, or `null` when the current branch tracks no remote branch.
-   * The flow emits the current upstream at once.
-   * It emits again when the upstream changes or when its tip moves, for example after a push.
+   * The upstream of the current branch with the commit at its tip, or `null` when the current branch tracks no remote branch.
    * It reads the branches of the repository and their hashes. It runs no git command.
    */
-  val currentBranchUpstream: Flow<GitRemoteBranch?>
+  suspend fun findCurrentBranchUpstream(): UpstreamTip?
 
   /**
    * The current branch, or `null` when the head is detached.
@@ -141,10 +144,9 @@ interface GitLabLocalRepository {
 
   /**
    * The commits at the tips of [headBranch] and [baseBranch], read from one state of the repository.
-   * The flow emits the current hashes at once, and emits again when they change.
    * It reads the branches of the repository and their hashes. It runs no git command.
    */
-  fun branchHashes(headBranch: GitBranch, baseBranch: GitBranch): Flow<BranchHashes>
+  suspend fun findBranchHashes(headBranch: GitBranch, baseBranch: GitBranch): BranchHashes
 
   /**
    * Loads the commits that [headRevision] has and [baseRevision] does not have. This runs `git log`.
@@ -155,15 +157,14 @@ interface GitLabLocalRepository {
 
   /**
    * The remote branch on the git remote of the GitLab project that the local [branch] pushes to.
-   * The flow emits the current push target at once, and emits again when the push target or its sync state changes.
-   * It emits `null` when [branch] has no remote branch on the git remote of the GitLab project.
-   * A change of the push refspec alone shows only at the next repository change, because git sends no event for it.
+   * It is `null` when [branch] has no remote branch on the git remote of the GitLab project.
+   * A change of the push refspec alone shows only at the next emission of [changes], because git sends no event for it.
    * It reads the repository state. It runs no git command.
    */
-  fun pushTarget(branch: GitStandardLocalBranch): Flow<PushTarget?>
+  suspend fun findPushTarget(branch: GitStandardLocalBranch): PushTarget?
 
   /**
-   * Pushes the local [branch] to [remoteBranch], which is the push target of [branch] that [pushTarget] gives.
+   * Pushes the local [branch] to [remoteBranch], which is the push target of [branch] that [findPushTarget] gives.
    * The cancellation of the coroutine stops `git push`.
    *
    * @throws IllegalStateException when the push target of [branch] is not [remoteBranch] now, or git fails to push
@@ -236,4 +237,11 @@ interface GitLabLocalRepository {
    * @property isInSync true when [remoteBranch] has the same commit as the local branch
    */
   data class PushTarget(val remoteBranch: GitRemoteBranch, val isInSync: Boolean)
+
+  /**
+   * The upstream of the current branch and the commit at its tip.
+   * The equality of [GitRemoteBranch] ignores the commit, so the [hash] makes a moved tip a new value.
+   * The hash is `null` when the repository does not know the commit of [upstream].
+   */
+  data class UpstreamTip(val upstream: GitRemoteBranch, val hash: Hash?)
 }

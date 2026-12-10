@@ -16,6 +16,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -62,7 +63,8 @@ internal class GitLabGitLocalRepositoryCheckoutStateTest {
     }
     val localRepository = GitLabGitLocalRepository(GitRemoteUrlCoordinates(REMOTE_URL, origin, repository))
 
-    val isCheckedOut = localRepository.isCheckedOut(mergeRequestDetails()).first { it }
+    val details = mergeRequestDetails()
+    val isCheckedOut = localRepository.changes.map { localRepository.isCheckedOut(details) }.first { it }
 
     assertTrue(isCheckedOut)
   }

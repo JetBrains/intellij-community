@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryUtil
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestFullDetails
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
@@ -59,7 +60,7 @@ internal class GitLabMergeRequestBranchesViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   override val isCheckedOut: StateFlow<Boolean> = mergeRequest.details
     .distinctUntilChangedBy(CheckoutCheckFields::of)
-    .flatMapLatest { details -> localRepository.isCheckedOut(details) }
+    .flatMapLatest { details -> GitLabLocalRepositoryUtil.observe(localRepository) { isCheckedOut(details) } }
     .stateIn(cs, SharingStarted.Eagerly, false)
 
   private val _showBranchesRequests = MutableSharedFlow<CodeReviewBranches>()

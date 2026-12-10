@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -47,6 +46,7 @@ import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLabel
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryProvider
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryUtil
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
 import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
@@ -233,7 +233,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
       emit(HeadPushState.NoRepository(state))
       return@transformLatest
     }
-    repository.pushTarget(headBranch).collect { pushTarget ->
+    GitLabLocalRepositoryUtil.observe(repository) { findPushTarget(headBranch) }.collect { pushTarget ->
       emit(when {
         pushTarget == null -> HeadPushState.NoRemoteBranch(state, headBranch)
         pushTarget.isInSync -> HeadPushState.Pushed(state, pushTarget.remoteBranch)
@@ -245,7 +245,8 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   private val branchHashesFlow: Flow<GitLabLocalRepository.BranchHashes?> =
     branchState
       .flatMapLatest { state ->
-        if (state == null) flowOf(null) else localRepository.branchHashes(state.headBranch, state.baseBranch)
+        if (state == null) flowOf(null)
+        else GitLabLocalRepositoryUtil.observe(localRepository) { findBranchHashes(state.headBranch, state.baseBranch) }
       }
       .distinctUntilChanged()
 
@@ -482,7 +483,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   private suspend fun pushIfNotInSync(branchState: BranchState, remoteBranch: GitRemoteBranch): GitRemoteBranch {
     val headBranch = branchState.headBranch as? GitStandardLocalBranch ?: return remoteBranch
     val repository = getLocalRepository(branchState.headRepo)
-    val pushTarget = repository.pushTarget(headBranch).first()
+    val pushTarget = repository.findPushTarget(headBranch)
     check(pushTarget != null && pushTarget.remoteBranch == remoteBranch) {
       "The push target of the branch ${headBranch.name} is not ${remoteBranch.name} now"
     }

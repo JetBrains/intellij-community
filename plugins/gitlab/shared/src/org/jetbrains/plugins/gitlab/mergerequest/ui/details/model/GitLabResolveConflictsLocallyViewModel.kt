@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryUtil
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeStatus
 import org.jetbrains.plugins.gitlab.mergerequest.data.getResolveConflictsCoordinates
@@ -74,7 +75,7 @@ private class GitLabResolveConflictsLocallyViewModelImpl(
         if (check == null) flowOf(false) else isResolvedLocally(check)
       }.withInitial(false),
       mergeRequest.details,
-      localRepository.operationState
+      GitLabLocalRepositoryUtil.observe(localRepository) { getOperationState() }
     ) { isResolvedLocally, details, operationState ->
       if (operationState in REPO_MERGING_STATES) return@combine Either.left(MergeInProgress)
 
@@ -92,7 +93,8 @@ private class GitLabResolveConflictsLocallyViewModelImpl(
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun isResolvedLocally(check: ResolvedLocallyCheck): Flow<Boolean> =
     localRepository.isInCurrentHistory(check.baseSha).map { it ?: false }.distinctUntilChanged().flatMapLatest { isBaseInHistory ->
-      if (!isBaseInHistory) flowOf(false) else localRepository.isCurrentBranchTracking(check.headRemote, check.headBranch)
+      if (!isBaseInHistory) flowOf(false)
+      else GitLabLocalRepositoryUtil.observe(localRepository) { isCurrentBranchTracking(check.headRemote, check.headBranch) }
     }
 
   override fun performResolveConflicts(chooseMethod: suspend () -> ResolveConflictsMethod?) {

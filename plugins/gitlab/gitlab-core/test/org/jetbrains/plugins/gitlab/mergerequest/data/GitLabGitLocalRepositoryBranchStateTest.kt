@@ -21,7 +21,6 @@ import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.dto.GitLabDiffRefs
 import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
@@ -50,17 +49,18 @@ internal class GitLabGitLocalRepositoryBranchStateTest {
   }
 
   @Test
-  fun `isInSync emits again when a fetch moves the source branch to the known head`(): Unit = timeoutRunBlocking {
+  fun `isInSync reads the known head after the change of a fetch that moves the source branch`(): Unit = timeoutRunBlocking {
     val repository = TestRepository(projectFixture.get(), repositoryInfo(remoteHashes = mapOf(sourceRemoteBranch to hash(OLD_HEAD))))
     val localRepository = repository.createLocalRepository()
+    val details = mergeRequestDetails()
 
-    expectValues(localRepository.isInSync(mergeRequestDetails()), false, true) {
+    expectValues(localRepository, { isInSync(details) }, false, true) {
       repository.change(repositoryInfo(remoteHashes = mapOf(sourceRemoteBranch to hash(NEW_HEAD))))
     }
   }
 
   @Test
-  fun `branchHashes emits again when a commit moves the head branch`(): Unit = timeoutRunBlocking {
+  fun `findBranchHashes reads the new head after the change of a commit that moves the head branch`(): Unit = timeoutRunBlocking {
     val repository = TestRepository(projectFixture.get(), repositoryInfo(
       localHashes = mapOf(localBranch to hash(OLD_HEAD)),
       remoteHashes = mapOf(baseRemoteBranch to hash(BASE_HEAD)),
@@ -68,7 +68,8 @@ internal class GitLabGitLocalRepositoryBranchStateTest {
     val localRepository = repository.createLocalRepository()
 
     expectValues(
-      localRepository.branchHashes(localBranch, baseRemoteBranch),
+      localRepository,
+      { findBranchHashes(localBranch, baseRemoteBranch) },
       GitLabLocalRepository.BranchHashes(hash(OLD_HEAD), hash(BASE_HEAD)),
       GitLabLocalRepository.BranchHashes(hash(NEW_HEAD), hash(BASE_HEAD)),
     ) {
@@ -80,7 +81,7 @@ internal class GitLabGitLocalRepositoryBranchStateTest {
   }
 
   @Test
-  fun `pushTarget emits again when a push moves the tracked branch to the local head`(): Unit = timeoutRunBlocking {
+  fun `findPushTarget is in sync after the change of a push that moves the tracked branch to the local head`(): Unit = timeoutRunBlocking {
     val repository = TestRepository(projectFixture.get(), repositoryInfo(
       localHashes = mapOf(localBranch to hash(NEW_HEAD)),
       remoteHashes = mapOf(sourceRemoteBranch to hash(OLD_HEAD)),
@@ -89,7 +90,8 @@ internal class GitLabGitLocalRepositoryBranchStateTest {
     val localRepository = repository.createLocalRepository()
 
     expectValues(
-      localRepository.pushTarget(localBranch),
+      localRepository,
+      { findPushTarget(localBranch) },
       GitLabLocalRepository.PushTarget(sourceRemoteBranch, isInSync = false),
       GitLabLocalRepository.PushTarget(sourceRemoteBranch, isInSync = true),
     ) {
@@ -101,12 +103,19 @@ internal class GitLabGitLocalRepositoryBranchStateTest {
   }
 
   /**
-   * Collects [flow], checks that it emits [first], runs [change], and checks that the flow then emits [second].
+   * Runs [query] on each emission of [GitLabLocalRepository.changes] of [localRepository].
+   * Checks that the first result is [first], runs [change], and checks that the next result is [second].
    */
-  private suspend fun <T> CoroutineScope.expectValues(flow: Flow<T>, first: T, second: T, change: () -> Unit) {
+  private suspend fun <T> CoroutineScope.expectValues(
+    localRepository: GitLabLocalRepository,
+    query: suspend GitLabLocalRepository.() -> T,
+    first: T,
+    second: T,
+    change: () -> Unit,
+  ) {
     val values = Channel<T>(Channel.UNLIMITED)
     val collection = launch {
-      flow.collect { values.send(it) }
+      localRepository.changes.collect { values.send(localRepository.query()) }
     }
     assertEquals(first, values.receive())
     change()

@@ -239,7 +239,7 @@ internal class LoadedGitLabMergeRequest(
 
     cs.launch {
       details.distinctUntilChangedBy(SyncCheckFields::of).flatMapLatest { currentDetails ->
-        localRepository.isInSync(currentDetails)
+        GitLabLocalRepositoryUtil.observe(localRepository) { isInSync(currentDetails) }
       }.distinctUntilChanged().filterNotNull().collectLatest {
         if (!it) {
           mergeRequestRefreshRequest.emit(Unit)

@@ -51,7 +51,6 @@ import git4idea.validators.GitRefNameValidator
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -69,22 +68,20 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
 
   override val root: FilePath = VcsUtil.getFilePath(repository.root)
 
+  override val changes: Flow<Unit> = repository.infoFlow().map { }
+
   override fun filePath(relativePath: String): FilePath = VcsUtil.getFilePath(repository.root, relativePath)
 
   override fun revisionNumber(sha: String): ShortVcsRevisionNumber = GitRevisionNumber(sha)
 
-  override fun isInSync(details: GitLabMergeRequestFullDetails): Flow<Boolean?> {
-    val sourceRemote = details.getSourceRemoteDescriptor(remote)
-    val knownHead = details.diffRefs?.headSha
-    return repository.infoFlow().map { info ->
-      val remoteMrBranchHash = sourceRemote?.let {
-        GitRemoteBranchesUtil.findRemote(repository, it)
-      }?.let {
-        info.remoteBranchesWithHashes[GitStandardRemoteBranch(it, details.sourceBranch)]
-      } ?: return@map null
-      knownHead ?: return@map null
-      remoteMrBranchHash.asString() == knownHead
-    }.distinctUntilChanged()
+  override suspend fun isInSync(details: GitLabMergeRequestFullDetails): Boolean? {
+    val remoteMrBranchHash = details.getSourceRemoteDescriptor(remote)?.let {
+      GitRemoteBranchesUtil.findRemote(repository, it)
+    }?.let {
+      repository.info.remoteBranchesWithHashes[GitStandardRemoteBranch(it, details.sourceBranch)]
+    } ?: return null
+    val knownHead = details.diffRefs?.headSha ?: return null
+    return remoteMrBranchHash.asString() == knownHead
   }
 
   override suspend fun ensureRevisionsFetched(details: GitLabMergeRequestFullDetails, revisions: List<String>) {
@@ -108,9 +105,9 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     GitLabMergeRequestBranchUtil.fetchAndCheckoutBranch(remote, details)
   }
 
-  override fun isCheckedOut(details: GitLabMergeRequestFullDetails): Flow<Boolean> = repository.infoFlow().map {
+  override suspend fun isCheckedOut(details: GitLabMergeRequestFullDetails): Boolean {
     val sourceRemote = details.getSourceRemoteDescriptor(remote)
-    if (sourceRemote != null) {
+    return if (sourceRemote != null) {
       GitRemoteBranchesUtil.testRemoteBranchCheckedOut(repository, sourceRemote, details.sourceBranch)
     }
     else {
@@ -134,18 +131,18 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     GitLabMergeRequestBranchUtil.fetchAndShowRemoteBranchInLog(remote, details)
   }
 
-  override val operationState: Flow<GitOperationState> = repository.infoFlow().map { it.state.toOperationState() }.distinctUntilChanged()
+  override suspend fun getOperationState(): GitOperationState = repository.info.state.toOperationState()
 
-  override fun isCurrentBranchTracking(remote: HostedGitRepositoryRemote, branchName: String): Flow<Boolean> =
-    repository.infoFlow().map { info ->
-      val upstream = info.findFirstRemoteBranchTrackedByCurrent() ?: return@map false
-      upstream.nameForRemoteOperations == branchName && upstream.remote == GitRemoteBranchesUtil.findRemote(repository, remote)
-    }.distinctUntilChanged()
+  override suspend fun isCurrentBranchTracking(remote: HostedGitRepositoryRemote, branchName: String): Boolean {
+    val upstream = repository.info.findFirstRemoteBranchTrackedByCurrent() ?: return false
+    return upstream.nameForRemoteOperations == branchName && upstream.remote == GitRemoteBranchesUtil.findRemote(repository, remote)
+  }
 
-  override val currentBranchUpstream: Flow<GitRemoteBranch?> = repository.infoFlow().map { info ->
-    val upstream = info.findFirstRemoteBranchTrackedByCurrent()
-    UpstreamTip(upstream, upstream?.let { info.remoteBranchesWithHashes[it] })
-  }.distinctUntilChanged().map { it.upstream }
+  override suspend fun findCurrentBranchUpstream(): GitLabLocalRepository.UpstreamTip? {
+    val info = repository.info
+    val upstream = info.findFirstRemoteBranchTrackedByCurrent() ?: return null
+    return GitLabLocalRepository.UpstreamTip(upstream, info.remoteBranchesWithHashes[upstream])
+  }
 
   override val currentBranch: GitStandardLocalBranch?
     get() = repository.currentBranch
@@ -153,12 +150,12 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
   override fun findTrackedBranch(localBranchName: String): GitRemoteBranch? =
     repository.getBranchTrackInfo(localBranchName)?.remoteBranch
 
-  override fun branchHashes(headBranch: GitBranch, baseBranch: GitBranch): Flow<GitLabLocalRepository.BranchHashes> =
-    repository.infoFlow().map { info ->
-      fun findHash(branch: GitBranch): Hash? =
-        if (branch.isRemote) info.remoteBranchesWithHashes[branch] else info.localBranchesWithHashes[branch]
-      GitLabLocalRepository.BranchHashes(findHash(headBranch), findHash(baseBranch))
-    }.distinctUntilChanged()
+  override suspend fun findBranchHashes(headBranch: GitBranch, baseBranch: GitBranch): GitLabLocalRepository.BranchHashes {
+    val info = repository.info
+    fun findHash(branch: GitBranch): Hash? =
+      if (branch.isRemote) info.remoteBranchesWithHashes[branch] else info.localBranchesWithHashes[branch]
+    return GitLabLocalRepository.BranchHashes(findHash(headBranch), findHash(baseBranch))
+  }
 
   override suspend fun loadCommits(baseRevision: Hash, headRevision: Hash): List<CodeReviewCommit> =
     withContext(Dispatchers.IO) {
@@ -166,14 +163,13 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
         .map { it.toCodeReviewCommit() }
     }
 
-  override fun pushTarget(branch: GitStandardLocalBranch): Flow<GitLabLocalRepository.PushTarget?> {
+  override suspend fun findPushTarget(branch: GitStandardLocalBranch): GitLabLocalRepository.PushTarget? {
     val localBranch = branch.toGitLocalBranch()
-    return repository.infoFlow().map { info ->
-      val currentRemote = info.remotes.find { it.name == remote.remote.name } ?: return@map null
-      val pushTarget = GitPushUtil.findPushTarget(repository, currentRemote, localBranch) ?: return@map null
-      val isInSync = info.localBranchesWithHashes[localBranch] == info.remoteBranchesWithHashes[pushTarget.branch]
-      GitLabLocalRepository.PushTarget(pushTarget.branch, isInSync)
-    }.distinctUntilChanged()
+    val info = repository.info
+    val currentRemote = info.remotes.find { it.name == remote.remote.name } ?: return null
+    val pushTarget = GitPushUtil.findPushTarget(repository, currentRemote, localBranch) ?: return null
+    val isInSync = info.localBranchesWithHashes[localBranch] == info.remoteBranchesWithHashes[pushTarget.branch]
+    return GitLabLocalRepository.PushTarget(pushTarget.branch, isInSync)
   }
 
   override suspend fun pushBranch(branch: GitStandardLocalBranch, remoteBranch: GitRemoteBranch) {
@@ -229,11 +225,6 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
   override suspend fun deleteWorktree() {
     GitWorkingTreesService.getInstance(repository.project).deleteCurrentProjectWorktree()
   }
-
-  /**
-   * The equality of [GitRemoteBranch] ignores the commit, so the [hash] makes a moved tip a new value.
-   */
-  private data class UpstreamTip(val upstream: GitRemoteBranch?, val hash: Hash?)
 
   private fun Repository.State.toOperationState(): GitOperationState = when (this) {
     Repository.State.NORMAL -> GitOperationState.NORMAL

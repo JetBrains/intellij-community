@@ -45,6 +45,7 @@ import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountViewModel
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryUtil
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestDetails
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestFullDetails
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
@@ -173,7 +174,7 @@ abstract class GitLabConnectedProjectViewModelBase(
 
   private val mergeRequestOnCurrentBranch: StateFlow<String?> =
     combine(projectsManager.knownRepositoriesState,
-            localRepository.currentBranchUpstream,
+            GitLabLocalRepositoryUtil.observe(localRepository) { findCurrentBranchUpstream() }.map { it?.upstream },
             mergeRequestOnCurrentBranchRefresh.withInitial(Unit)) { repositories, branch, _ ->
       branch ?: return@combine null
       val targetRepo = repositories.find {
