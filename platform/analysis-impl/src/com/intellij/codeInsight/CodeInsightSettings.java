@@ -280,6 +280,9 @@ public final class CodeInsightSettings implements PersistentStateComponent<Eleme
    */
   @ApiStatus.Internal
   public static final class Provider implements OptionControllerProvider {
+
+    public static final String CODE_INSIGHT_SETTINGS = "CodeInsightSettings";
+
     @Override
     public @NotNull OptionController forContext(@NotNull PsiElement context) {
       return OptionController.fieldsOf(getInstance());
@@ -287,7 +290,7 @@ public final class CodeInsightSettings implements PersistentStateComponent<Eleme
 
     @Override
     public @NotNull String name() {
-      return "CodeInsightSettings";
+      return CODE_INSIGHT_SETTINGS;
     }
   }
 }

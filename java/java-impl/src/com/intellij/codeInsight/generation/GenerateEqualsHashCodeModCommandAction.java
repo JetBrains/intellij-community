@@ -74,7 +74,6 @@ import java.util.regex.Pattern;
  * As the wizard, the action makes the selected template the default one, and stores the type comparison and the checkbox.
  */
 public final class GenerateEqualsHashCodeModCommandAction implements ModCommandAction {
-  private static final String SETTINGS_PROVIDER_NAME = "CodeInsightSettings";
   private static final String HELP_ID = "editing.altInsert.equals";
   private static final Pattern NOT_NULL_CHECK = Pattern.compile("\\.notNull\\W");
 
@@ -218,11 +217,11 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
     ModCommand command = EqualsHashCodeTemplatesManager.getInstance().updateDefaultTemplate(
       aClass, EqualsHashCodeTemplatesManagerBase.toEqualsName(wizard.template()));
     if (wizard.needEquals() && wizard.useInstanceof() != settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER) {
-      command = command.andThen(ModCommand.updateOption(aClass, SETTINGS_PROVIDER_NAME + ".USE_INSTANCEOF_ON_EQUALS_PARAMETER",
+      command = command.andThen(ModCommand.updateOption(aClass, CodeInsightSettings.Provider.CODE_INSIGHT_SETTINGS + ".USE_INSTANCEOF_ON_EQUALS_PARAMETER",
                                                         wizard.useInstanceof()));
     }
     if (wizard.useGetters() != settings.USE_ACCESSORS_IN_EQUALS_HASHCODE) {
-      command = command.andThen(ModCommand.updateOption(aClass, SETTINGS_PROVIDER_NAME + ".USE_ACCESSORS_IN_EQUALS_HASHCODE",
+      command = command.andThen(ModCommand.updateOption(aClass, CodeInsightSettings.Provider.CODE_INSIGHT_SETTINGS + ".USE_ACCESSORS_IN_EQUALS_HASHCODE",
                                                         wizard.useGetters()));
     }
     return command;
