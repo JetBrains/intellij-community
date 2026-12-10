@@ -74,7 +74,12 @@ public final class GenerateAction extends DumbAwareAction {
     ActionContext context = ActionContext.from(editor, psiFile);
     return new PreviewHandler<>(project, popup, PopupFactoryImpl.ActionItem.class, item -> {
       ModCommandAction action = findModCommandAction(item);
-      return action == null ? IntentionPreviewInfo.EMPTY : action.generatePreview(context);
+      if (action == null) return IntentionPreviewInfo.EMPTY;
+      IntentionPreviewInfo info = action.generatePreview(context);
+      if (info instanceof IntentionPreviewInfo.Html html && html.infoKind() == IntentionPreviewInfo.InfoKind.ERROR) {
+        return IntentionPreviewInfo.EMPTY;
+      }
+      return info;
     });
   }
 
