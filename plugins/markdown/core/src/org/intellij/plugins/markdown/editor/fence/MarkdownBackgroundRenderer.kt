@@ -68,7 +68,7 @@ enum class MarkdownBackgroundRenderer(
           val left = editor.offsetToXY(line.start, true, false).x
           val right = editor.offsetToXY(line.end, false, true).x
           if (right > left) {
-            val rows = listOf(Row(left, line.top, line.top + editor.lineHeight))
+            val rows = listOf(Row(left, line.top, line.lineBottom))
             fillRows(editor, graphics, rows, right, roundLeft = true)
           }
         }
@@ -146,8 +146,11 @@ private fun isHiddenByFold(editor: Editor, highlighter: RangeHighlighter): Boole
   return collapsed != null && collapsed.endOffset >= highlighter.endOffset
 }
 
-/** The part of a highlighter on one visual line: the offsets from [start] to [end], and the y range from [top] to [bottom]. */
-private class VisualLine(val start: Int, val end: Int, val top: Int, val bottom: Int)
+/**
+ * The part of a highlighter on one visual line: the offsets from [start] to [end], the whole line from [top] to [lineBottom],
+ * and the y range from [top] to [bottom].
+ */
+private class VisualLine(val start: Int, val end: Int, val top: Int, val lineBottom: Int, val bottom: Int)
 
 /** One band of a background: the visual lines from [top] to [bottom] whose left side is [left]. */
 private class Row(val left: Int, val top: Int, val bottom: Int)
@@ -155,7 +158,8 @@ private class Row(val left: Int, val top: Int, val bottom: Int)
 /**
  * The visual lines from [start] to [end]. The lines stop one visual line outside [clip], so the corners of a cut shape stay out of sight.
  * The part of a line stops at a soft wrap or at the line break.
- * A line ends at the top of the next line, so a block inlay between two lines belongs to the line above it.
+ * A line starts at the top of the whole line, see [Editor.visualLineToYRange].
+ * It ends at the top of the next whole line, so a block inlay between two lines belongs to the line above it.
  */
 private fun visualLines(editor: Editor, start: Int, end: Int, clip: Rectangle?): List<VisualLine> {
   val document = editor.document
@@ -169,8 +173,9 @@ private fun visualLines(editor: Editor, start: Int, end: Int, clip: Rectangle?):
     val lineStart = maxOf(start, visualLineStart(editor, line))
     val nextLineStart = visualLineStart(editor, line + 1)
     val lineEnd = minOf(end, document.getLineEndOffset(document.getLineNumber(lineStart)), nextLineStart)
-    val bottom = if (line < lastLine) editor.visualLineToY(line + 1) else editor.visualLineToYRange(line)[1]
-    VisualLine(lineStart, lineEnd, editor.visualLineToY(line), bottom)
+    val range = editor.visualLineToYRange(line)
+    val bottom = if (line < lastLine) editor.visualLineToYRange(line + 1)[0] else range[1]
+    VisualLine(lineStart, lineEnd, range[0], range[1], bottom)
   }
 }
 
