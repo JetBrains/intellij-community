@@ -2579,5 +2579,18 @@
             bundle="messages.KotlinBundle"
             key="inspection.jvm.inline.value.class.to.inline.value.class.display.name"
     />
+
+    <localInspection
+            implementationClass="org.jetbrains.kotlin.idea.codeInsight.inspections.ImplicitInlineValueClassMigrationInspection"
+            shortName="ImplicitInlineValueClassMigration"
+            groupPath="Kotlin"
+            groupBundle="messages.KotlinBundle"
+            groupKey="group.names.code.migration"
+            enabledByDefault="true"
+            level="INFORMATION"
+            language="kotlin"
+            bundle="messages.KotlinBundle"
+            key="inspection.implicit.inline.value.class.migration.display.name"
+    />
   </extensions>
 </idea-plugin>

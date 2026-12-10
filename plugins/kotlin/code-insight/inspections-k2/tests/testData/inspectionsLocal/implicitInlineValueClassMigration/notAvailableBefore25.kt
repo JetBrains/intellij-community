@@ -1,0 +1,5 @@
+// PROBLEM: none
+// LANGUAGE_VERSION: 2.4
+// WITH_STDLIB
+// K2_ERROR: VALUE_CLASS_WITHOUT_JVM_INLINE_ANNOTATION
+value class <caret>Color(val rgb: Int)

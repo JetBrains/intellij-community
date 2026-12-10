@@ -1,0 +1,21 @@
+<html>
+<body>
+Reports a single-field <code>value class</code> without the <code>inline</code> modifier.
+<p>While full value classes are disabled, such a class is inline only because it has one property.
+When full value classes are enabled, the same class becomes a full value class.
+The quick fix adds the <code>inline</code> modifier, so that the class stays inline.</p>
+<p>The quick fix also changes the linked <code>expect</code> and <code>actual</code> classes.</p>
+<p><b>Example:</b></p>
+<pre><code>
+value class Color(val rgb: Int)
+</code></pre>
+<p>After the quick fix is applied:</p>
+<pre><code>
+inline value class Color(val rgb: Int)
+</code></pre>
+<!-- tooltip end -->
+<p>The inspection is available since Kotlin 2.5, while full value classes are disabled.
+The Kotlin migration after an update to Kotlin 2.5 runs it on a module or on the project.</p>
+<p>Use the <b>Also replace '@JvmInline' with 'inline'</b> option to also change a <code>@JvmInline value class</code> to an <code>inline value class</code>.</p>
+</body>
+</html>

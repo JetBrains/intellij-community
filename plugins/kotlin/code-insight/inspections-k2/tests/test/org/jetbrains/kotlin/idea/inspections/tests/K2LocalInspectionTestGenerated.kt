@@ -22409,6 +22409,59 @@ abstract class K2LocalInspectionTestGenerated {
 
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+        @TestMetadata("testData/inspectionsLocal/implicitInlineValueClassMigration")
+        class ImplicitInlineValueClassMigration : AbstractK2LocalInspectionTest() {
+            @Test
+            @TestMetadata("alreadyInline.kt")
+            fun testAlreadyInline() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/alreadyInline.kt")
+            }
+
+            @Test
+            @TestMetadata("fullValueClasses.kt")
+            fun testFullValueClasses() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/fullValueClasses.kt")
+            }
+
+            @Test
+            @TestMetadata("jvmInlineKept.kt")
+            fun testJvmInlineKept() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/jvmInlineKept.kt")
+            }
+
+            @Test
+            @TestMetadata("keptParts.kt")
+            fun testKeptParts() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/keptParts.kt")
+            }
+
+            @Test
+            @TestMetadata("notAvailableBefore25.kt")
+            fun testNotAvailableBefore25() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/notAvailableBefore25.kt")
+            }
+
+            @Test
+            @TestMetadata("replaceJvmInline.kt")
+            fun testReplaceJvmInline() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/replaceJvmInline.kt")
+            }
+
+            @Test
+            @TestMetadata("simple.kt")
+            fun testSimple() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/simple.kt")
+            }
+
+            @Test
+            @TestMetadata("twoProperties.kt")
+            fun testTwoProperties() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/twoProperties.kt")
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
         @TestMetadata("testData/inspectionsLocal/implicitNullableNothingType")
         class ImplicitNullableNothingType : AbstractK2LocalInspectionTest() {
             @Test
