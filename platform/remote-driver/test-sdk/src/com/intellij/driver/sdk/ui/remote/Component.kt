@@ -30,6 +30,8 @@ interface Component {
 @Remote("java.awt.Window")
 interface Window : Component {
   fun isFocused(): Boolean
+  fun isFocusableWindow(): Boolean
+  fun getOwner(): Window?
   fun dispose()
   fun toFront()
   fun setBounds(x: Int, y: Int, width: Int, height: Int)

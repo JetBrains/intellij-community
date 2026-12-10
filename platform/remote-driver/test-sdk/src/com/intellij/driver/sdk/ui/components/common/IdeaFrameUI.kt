@@ -1,11 +1,9 @@
 package com.intellij.driver.sdk.ui.components.common
 
-import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.driver.client.Driver
 import com.intellij.driver.client.Remote
 import com.intellij.driver.model.OnDispatcher
 import com.intellij.driver.model.RdTarget
-import com.intellij.driver.model.RemoteMouseButton
 import com.intellij.driver.sdk.IdeFrame
 import com.intellij.driver.sdk.ManualWaitForIndicators
 import com.intellij.driver.sdk.getOpenProjects
@@ -18,7 +16,12 @@ import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitNotNull
 import com.intellij.driver.sdk.ui.DEFAULT_FIND_TIMEOUT
 import com.intellij.driver.sdk.ui.Finder
-import com.intellij.driver.sdk.ui.SwingUtilities
+import com.intellij.driver.sdk.ui.clickForFocus
+import com.intellij.driver.sdk.ui.clickTitleForFocus
+import com.intellij.driver.sdk.ui.ensureWindowFocused
+import com.intellij.driver.sdk.ui.ideHasInputFocus
+import com.intellij.driver.sdk.ui.isOwnerlessOrTitled
+import com.intellij.driver.sdk.ui.isFocusOwnerIn
 import com.intellij.driver.sdk.ui.components.ComponentData
 import com.intellij.driver.sdk.ui.components.UIComponentsList
 import com.intellij.driver.sdk.ui.components.UiComponent
@@ -31,14 +34,11 @@ import com.intellij.driver.sdk.ui.components.elements.WindowUiComponent
 import com.intellij.driver.sdk.ui.remote.Component
 import com.intellij.driver.sdk.ui.remote.Window
 import com.intellij.driver.sdk.ui.settings.getCurrentUiSettings
-import com.intellij.driver.sdk.ui.isFocusOwnerIn
-import com.intellij.driver.sdk.ui.isIdeFocused
 import com.intellij.driver.sdk.ui.ui
 import com.intellij.driver.sdk.waitForIndicators
 import com.intellij.driver.sdk.withoutPauseOnIndicators
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.tools.ide.util.common.logOutput
-import org.jetbrains.annotations.ApiStatus
 import java.awt.Frame
 import java.awt.Point
 import javax.swing.JFrame
@@ -49,13 +49,8 @@ private const val DISTRACTION_FREE_MODE_KEY = "editor.distraction.free.mode"
 
 fun Finder.ideFrame(): IdeaFrameUI = x(IdeaFrameUI::class.java) { byJavaClass("com.intellij.openapi.wm.impl.IdeFrameImpl") }
 
-fun Finder.currentIdeFrame(): IdeaFrameUI = ideFrames().list().let { frames ->
-  when (frames.size) {
-    0 -> throw IllegalStateException("No IDE frames found")
-    1 -> frames[0]
-    else -> frames.firstOrNull { it.isFocused() } ?: throw IllegalStateException("No focused IDE frame found")
-  }
-}
+/** The active project frame, by the same order as [ensureIdeFocused] states. Fails when the IDE shows no project frame. */
+fun Finder.currentIdeFrame(): IdeaFrameUI = driver.activeFrame(ideFrames().list()) ?: throw IllegalStateException("No IDE frames found")
 
 fun Finder.ideFrames(): UIComponentsList<IdeaFrameUI> = xx(IdeaFrameUI::class.java) { byJavaClass("com.intellij.openapi.wm.impl.IdeFrameImpl") }
 
@@ -73,37 +68,44 @@ fun Driver.ideFrame(action: IdeaFrameUI.() -> Unit = {}): IdeaFrameUI = ui.ideFr
 fun Driver.ideFrame(index: Int, action: IdeaFrameUI.() -> Unit = {}): IdeaFrameUI = ui.ideFrames().list()[index].apply(action)
 
 /**
- * Brings the active project frame to the front after the IDE start, as [IdeaFrameUI.ensureFocused] does.
- * A reused IDE also calls it after it reopens the project for the next test.
+ * Gives the focus to the IDE if the IDE does not have the input focus yet, and waits until it has it.
+ * The Driver calls it after the IDE start and after a reused IDE reopens the project. Call it in a test after another
+ * application, as a browser, took the focus. To give the focus to one window of the IDE, call [WindowUiComponent.ensureFocused].
  *
- * Returns false when no frame is shown yet or the active frame is minimized. When the focus owner is in the active
- * frame or in a window that the frame owns, as a popup or a dialog, and the IDE gets the keys, the call does not click.
- * With several frames, the active frame is the focused frame, else the last focused frame, else the frame of the
- * project with the latest activation.
- * The call does not wait for a frame or for the indicators, and it writes what it did to the build log.
+ * With an open project, the target is the active project frame, and the call is [IdeaFrameUI.ensureFocused]. With several
+ * frames, the active frame is the focused frame, else the last focused frame, else the frame of the project with the
+ * latest activation. A focus owner in a window that the frame owns, as a popup or a dialog, counts as the focus of the frame.
+ * The call does nothing when another window of the IDE, as a diff window, has the focus and the IDE has the input focus.
+ * Without a project, the target is the last created focusable window without an owner or with a native title.
+ * Such a window is a dialog or the Welcome screen, and never a popup.
+ *
+ * Returns false when the target is not shown yet or the project frame is minimized. The call does not wait for a window
+ * or for the indicators, and it writes what it did to the build log.
  */
-@ApiStatus.Internal
-fun Driver.requestInitialFocus(): Boolean = withoutPauseOnIndicators {
-  if (getOpenProjects().isEmpty()) return@withoutPauseOnIndicators false
-  val frame = activeFrame(ui.ideFrames().list()) ?: return@withoutPauseOnIndicators false
-  if (frame.isMinimized()) return@withoutPauseOnIndicators false
-  val outcome = when {
-    frame.hasKeyboardFocus() ->
-      if (frame.isFocused()) "the IDE frame has the focus and gets the keys"
-      else "a window of the IDE frame has the focus and gets the keys"
-    else -> {
-      frame.toFront()
-      "the IDE frame of the project ${frame.project?.getName()} came to the front"
+fun Driver.ensureIdeFocused(): Boolean = withoutPauseOnIndicators {
+  if (getOpenProjects().isNotEmpty()) {
+    val frame = activeFrame(ui.ideFrames().list()) ?: return@withoutPauseOnIndicators false
+    if (ideHasInputFocus(ui.robot)) {
+      logOutput("A window of the IDE has the focus and the IDE has the input focus")
+      return@withoutPauseOnIndicators true
     }
+    if (frame.isMinimized()) return@withoutPauseOnIndicators false
+    frame.ensureFocused()
+    logOutput("The IDE frame of the project ${frame.project?.getName()} or its window has the focus and the IDE has the input focus")
+    return@withoutPauseOnIndicators true
   }
-  logOutput("The initial focus request is done: $outcome")
+  val window = utility(Window::class).getWindows()
+                 .lastOrNull { it.isShowing() && it.isFocusableWindow() && isOwnerlessOrTitled(it) }
+               ?: return@withoutPauseOnIndicators false
+  ensureWindowFocused(window, ui.robot) { clickTitleForFocus(window, ui.robot) }
+  logOutput("No project is open, and a window of the IDE has the focus and the IDE has the input focus")
   true
 }
 
-/** The frame that the IDE shows as active, by the same order as [requestInitialFocus] states. */
+/** The frame that the IDE shows as active, by the same order as [ensureIdeFocused] states. */
 private fun Driver.activeFrame(frames: List<IdeaFrameUI>): IdeaFrameUI? {
   if (frames.size <= 1) return frames.firstOrNull()
-  frames.firstOrNull { it.isFocused() }?.let { return it }
+  frames.firstOrNull { isFocusOwnerIn(it.component) }?.let { return it }
   val lastFocusedPath = utility(IdeFocusManagerRef::class).getGlobalInstance().getLastFocusedFrame()?.getProject()?.getBasePath()
   val paths = frames.associateWith { it.project?.getBasePath() }
   if (lastFocusedPath != null) {
@@ -111,46 +113,6 @@ private fun Driver.activeFrame(frames: List<IdeaFrameUI>): IdeaFrameUI? {
   }
   val recentProjects = utility(RecentProjectsManagerRef::class).getInstanceEx()
   return frames.maxBy { frame -> paths[frame]?.let { recentProjects.getActivationTimestamp(it) } ?: 0L }
-}
-
-/**
- * Brings the last shown window of the IDE to the front, when no project is open and the IDE has no focus.
- * Such a window is a modal dialog or the Welcome screen. Returns true when the call clicked.
- *
- * The call clicks the middle of the native window title. A window without a native title, as a popup or a window
- * with a custom header, gets no click. The call does not wait for the indicators.
- */
-@ApiStatus.Internal
-fun Driver.bringStartWindowToFront(): Boolean = withoutPauseOnIndicators {
-  if (isIdeFocused() || getOpenProjects().isNotEmpty()) return@withoutPauseOnIndicators false
-  val window = utility(Window::class).getWindows().lastOrNull { it.isShowing() && titleHeight(it) > 0 }
-               ?: return@withoutPauseOnIndicators false
-  val location = window.getLocationOnScreen()
-  val title = Point(location.x + window.width / 2, location.y + titleHeight(window) / 2)
-  withContext(OnDispatcher.EDT) { window.toFront() }
-  ui.robot.click(title, RemoteMouseButton.LEFT, 1)
-  logOutput("No project is open, so the initial focus request clicked the title of a window of the IDE")
-  true
-}
-
-/** The height of the native title of [window], or 0 when the window has no such title. */
-private fun Driver.titleHeight(window: Window): Int {
-  val rootPane = utility(SwingUtilities::class).getRootPane(window) ?: return 0
-  return rootPane.getLocationOnScreen().y - window.getLocationOnScreen().y
-}
-
-private fun IdeaFrameUI.hasKeyboardFocus(): Boolean = driver.isFocusOwnerIn(component) && getsKeysOrUnknown()
-
-/** An IDE built before [com.intellij.driver.sdk.ui.remote.Robot.hasInputFocus] fails the check, so it then gives true. */
-private fun IdeaFrameUI.getsKeysOrUnknown(): Boolean {
-  try {
-    return robot.hasInputFocus()
-  }
-  catch (e: Throwable) {
-    rethrowControlFlowException(e)
-    logger<Driver>().info("The input focus check is not available: ${e.message}")
-    return true
-  }
 }
 
 /**
@@ -290,22 +252,6 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     driver.waitForIndicators(::project, timeout)
   }
 
-  /**
-   * Brings the frame to the front when the frame is not focused or the IDE does not get the keys.
-   *
-   * The Driver calls it once after the IDE start, because on Windows the IDE can start without the focus.
-   * A reused IDE also calls it after it reopens the project for the next test.
-   * Do not call it at the start of a test, also when the tests share one IDE. Call it only in these cases:
-   * - the test switches between several windows of the IDE;
-   * - an action opened a dialog that did not take the focus.
-   */
-  @ManualEnsureFocused
-  fun ensureFocused() {
-    if (!isFocused() || !robot.hasInputFocus()) {
-      toFront()
-    }
-  }
-
   fun closeProject() {
     step("Close project window and wait for it to disappear") {
       driver.invokeAction("CloseProject")
@@ -343,20 +289,15 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     }
   }
 
-  /** Brings the frame forward and checks that it or an owned window receives keyboard input. */
-  override fun toFront() {
-    super.toFront()
-    if (hasKeyboardFocus()) return
+  /** Gives the focus to the frame, as [ensureFocused] does. */
+  override fun toFront() = ensureFocused()
 
+  /** Clicks the frame for the focus at an empty place of the main toolbar, else at the middle of the top edge. */
+  override fun clickForFocus() {
     val toolbar = mainToolbar
     val freePoint = if (toolbar.present()) toolbar.emptyAreaPointOrNull() else null
     val target = if (freePoint != null) toolbar.component else component
-    val offset = freePoint ?: Point(target.width / 2, 0)
-    val screenPoint = target.getLocationOnScreen().apply { translate(offset.x, offset.y) }
-    robot.click(screenPoint, RemoteMouseButton.LEFT, 1)
-    waitFor("The IDE frame receives keyboard input") {
-      hasKeyboardFocus()
-    }
+    driver.clickForFocus(target, freePoint ?: Point(target.width / 2, 0), robot)
   }
 
   fun isMinimized(): Boolean = ideaFrameComponent.getState() == Frame.ICONIFIED

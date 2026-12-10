@@ -1,16 +1,18 @@
 package com.intellij.driver.sdk.ui
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.driver.client.Driver
 import com.intellij.driver.client.Remote
+import com.intellij.driver.client.impl.RefWrapper
+import com.intellij.driver.model.OnDispatcher
+import com.intellij.driver.model.RemoteMouseButton
 import com.intellij.driver.sdk.ui.remote.Component
+import com.intellij.driver.sdk.ui.remote.INPUT_EVENTS_ROBOT_FQN
+import com.intellij.driver.sdk.ui.remote.Robot
 import com.intellij.driver.sdk.ui.remote.Window
-
-/**
- * Reports whether a window of the IDE has the focus.
- * AWT gives no focused window when another application has the focus.
- */
-internal fun Driver.isIdeFocused(): Boolean =
-  utility(KeyboardFocusManagerRef::class).getCurrentKeyboardFocusManager().getFocusedWindow() != null
+import com.intellij.driver.sdk.waitFor
+import com.intellij.openapi.diagnostic.logger
+import java.awt.Point
 
 /**
  * Reports whether the focus owner is in [window] or in a window that [window] owns, as a popup or a dialog.
@@ -21,9 +23,79 @@ internal fun Driver.isFocusOwnerIn(window: Component): Boolean {
   return utility(SwingUtilities::class).isDescendingFrom(focusOwner, window)
 }
 
+/**
+ * Gives the focus to the window of [component] with a click at [point]. Choose [point] at a place where a click starts no action.
+ *
+ * The IDE brings the window to the front. `AppIcon.requestFocus` then asks the OS to take the focus from another application.
+ * A robot with the native pointer then clicks [point] without a delivery check.
+ * On X11, Windows and macOS only a native click gives the focus to a window.
+ * The IDE can consume the press.
+ * `InputEventsRobot`, as on Wayland, does not click: a posted click cannot give the focus to a window (AT-4884).
+ * The call does not wait for the focus.
+ */
+fun Driver.clickForFocus(component: Component, point: Point, robot: Robot = ui.robot) {
+  val window = utility(SwingUtilities::class).getRoot(component)?.let { cast(it, Window::class) }
+  if (window != null) withContext(OnDispatcher.EDT) {
+    window.toFront()
+    utility(AppIconRef::class).getInstance().requestFocus(window)
+  }
+  if ((robot as? RefWrapper)?.getRef()?.className() == INPUT_EVENTS_ROBOT_FQN) return
+  robot.click(component.getLocationOnScreen().apply { translate(point.x, point.y) }, RemoteMouseButton.LEFT, 1)
+}
+
+/**
+ * Gives the focus to [window] with [click] if the focus owner is not in [window] or in a window that [window] owns,
+ * or if the IDE does not have the input focus. Then waits until it has it.
+ */
+internal fun Driver.ensureWindowFocused(window: Component, robot: Robot, click: () -> Unit) {
+  if (hasInputFocusIn(window, robot)) return
+  click()
+  waitFor("The window of the IDE has the input focus") { hasInputFocusIn(window, robot) }
+}
+
+/** Reports whether the focus owner is in [window] and the IDE has the input focus: the OS sends the keys to the IDE. */
+private fun Driver.hasInputFocusIn(window: Component, robot: Robot): Boolean = isFocusOwnerIn(window) && robot.hasInputFocusOrUnknown()
+
+/** Reports whether a window of the IDE has the focus owner and the IDE has the input focus. */
+internal fun Driver.ideHasInputFocus(robot: Robot): Boolean {
+  val focusOwner = utility(KeyboardFocusManagerRef::class).getCurrentKeyboardFocusManager().getFocusOwner()
+  return focusOwner != null && robot.hasInputFocusOrUnknown()
+}
+
+/** An IDE built before [Robot.hasInputFocus] fails the check, so it then gives true. */
+private fun Robot.hasInputFocusOrUnknown(): Boolean {
+  try {
+    return hasInputFocus()
+  }
+  catch (e: Throwable) {
+    rethrowControlFlowException(e)
+    logger<Driver>().info("The input focus check is not available: ${e.message}")
+    return true
+  }
+}
+
+/** Gives the focus to [window] with [clickForFocus] at a place where a click starts no action: the middle of the native title, or of the top edge. */
+internal fun Driver.clickTitleForFocus(window: Component, robot: Robot) {
+  clickForFocus(window, Point(window.width / 2, titleHeight(window) / 2), robot)
+}
+
+/** Reports whether [window] has no owner or has a native title. A popup has an owner and no native title. */
+internal fun Driver.isOwnerlessOrTitled(window: Window): Boolean = window.getOwner() == null || titleHeight(window) > 0
+
+/** The height of the native title of [window], or 0 when the window has no such title. */
+private fun Driver.titleHeight(window: Component): Int {
+  val rootPane = utility(SwingUtilities::class).getRootPane(window) ?: return 0
+  return rootPane.getLocationOnScreen().y - window.getLocationOnScreen().y
+}
+
+@Remote("com.intellij.ui.AppIcon")
+private interface AppIconRef {
+  fun getInstance(): AppIconRef
+  fun requestFocus(window: Window)
+}
+
 @Remote("java.awt.KeyboardFocusManager")
 internal interface KeyboardFocusManagerRef {
   fun getCurrentKeyboardFocusManager(): KeyboardFocusManagerRef
-  fun getFocusedWindow(): Window?
   fun getFocusOwner(): Component?
 }

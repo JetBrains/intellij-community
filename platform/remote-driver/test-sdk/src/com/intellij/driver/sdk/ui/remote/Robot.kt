@@ -93,6 +93,7 @@ interface Robot {
 }
 
 internal const val SMOOTH_ROBOT_FQN: String = "com.jetbrains.performancePlugin.remotedriver.robot.SmoothRobot"
+internal const val INPUT_EVENTS_ROBOT_FQN: String = "com.jetbrains.performancePlugin.remotedriver.robot.InputEventsRobot"
 
 /**
  * [Robot] addressed by its pre-`IdeRobot` name, for an IDE built before the split into the `IdeRobot` interface

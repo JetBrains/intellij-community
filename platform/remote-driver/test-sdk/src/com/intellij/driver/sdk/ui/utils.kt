@@ -100,6 +100,7 @@ interface IJSwingUtilities {
 interface SwingUtilities {
   fun computeDifference(rectA: Rectangle, rectB: Rectangle): Array<Rectangle>
   fun getRootPane(c: Component): Component?
+  fun getRoot(c: Component): Component?
   fun isDescendingFrom(a: Component, b: Component): Boolean
 }
 
