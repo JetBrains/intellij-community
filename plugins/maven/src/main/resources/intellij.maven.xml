@@ -144,6 +144,7 @@
   </extensionPoints>
 
   <extensions defaultExtensionNs="com.intellij">
+    <externalSystem.defaultAutoReloadType implementation="org.jetbrains.idea.maven.project.auto.reload.MavenDefaultAutoReloadType"/>
     <postStartupActivity implementation="org.jetbrains.idea.maven.project.MavenProjectsManagerProjectActivity"/>
 
     <registryKey key="MAVEN.system.in.process" defaultValue="true"
