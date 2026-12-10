@@ -147,7 +147,7 @@ public final class IndentGuidePainter {
     if (isHiddenByFold(openingLine, indentOffset, endOffset)) {
       return;
     }
-    VisualPosition guideStart = guideStart(openingLine, indentOffset);
+    VisualPoint guideStart = guideStart(openingLine, indentOffset, indentVisualLine);
     paintLine(g, guideStart, indentOffset, indentVisualLine, endOffset, minY, maxY, zombie);
   }
 
@@ -166,7 +166,8 @@ public final class IndentGuidePainter {
       return;
     }
     int indentVisualLine = view.offsetToVisualLine(indentOffset, false);
-    paintLine(g, guideStart, indentOffset, indentVisualLine, endOffset, minY, maxY, false);
+    VisualPoint guideStartPoint = new VisualPoint(guideStart, (float)view.visualPositionToXY(guideStart).getX());
+    paintLine(g, guideStartPoint, indentOffset, indentVisualLine, endOffset, minY, maxY, false);
   }
 
   /**
@@ -197,7 +198,7 @@ public final class IndentGuidePainter {
    */
   private void paintLine(
     Graphics2D g,
-    VisualPosition guideStart,
+    VisualPoint guideStart,
     int indentOffset,
     int indentVisualLine,
     int endOffset,
@@ -205,11 +206,11 @@ public final class IndentGuidePainter {
     int maxY,
     boolean zombie
   ) {
-    int guideColumn = guideStart.column;
+    int guideColumn = guideStart.position().column;
     if (guideColumn < 0 || guideColumn == 0 && !virtualFormattingEnabled) {
       return;
     }
-    int columnX = (int)view.visualPositionToXY(guideStart).getX() + virtualFormattingShift(indentOffset);
+    int columnX = (int)guideStart.x() + virtualFormattingShift(indentOffset);
     int x = Math.max(0, columnX + shift);
     if (isLineOutsideClip(g, x)) {
       return;
@@ -312,16 +313,16 @@ public final class IndentGuidePainter {
   }
 
   /**
-   * Returns the visual position of the guide column on the opening line. When a collapsed fold region joins the opening line
-   * to an earlier visual line, the column is the indent of the opening line.
+   * Returns the guide column on the opening line and its x. When a collapsed fold region joins the opening line to an
+   * earlier visual line, the column is the indent of the opening line.
    */
-  private VisualPosition guideStart(int openingLine, int indentOffset) {
-    VisualPosition position = view.offsetToVisualPosition(indentOffset, false, false);
+  private VisualPoint guideStart(int openingLine, int indentOffset, int indentVisualLine) {
     int lineStart = document.lineStartOffset(openingLine);
     if (EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, lineStart, false) == lineStart) {
-      return position;
+      return view.offsetToVisualPoint(indentOffset);
     }
-    return new VisualPosition(position.line, viewSnapshot.offsetToLogicalPosition(indentOffset).column);
+    VisualPosition position = new VisualPosition(indentVisualLine, viewSnapshot.offsetToLogicalPosition(indentOffset).column);
+    return new VisualPoint(position, (float)view.visualPositionToXY(position).getX());
   }
 
   /**
