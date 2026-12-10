@@ -8,7 +8,13 @@
   </dependencies>
   <!-- endregion -->
 
-  <!-- The inspections of XML Core. The IDE and the language server load this descriptor, so the list has one home. -->
+  <!--
+  The inspections of XML Core. The IDE and the language server load this descriptor, so the list has one home.
+  The implementation classes located in a different module (xml-analysis-impl) as they:
+  1) Could cause a cyclic dependency without proper decoupling.
+  2) Require a large scale changes to move out some common code which is used in a different places.
+  See IJPL-264749 for mode information
+  -->
   <extensions defaultExtensionNs="com.intellij">
     <localInspection language="XML" shortName="CheckTagEmptyBody" enabledByDefault="true" level="WARNING"
                      bundle="messages.XmlAnalysisImplBundle" key="xml.inspections.check.tag.empty.body"
