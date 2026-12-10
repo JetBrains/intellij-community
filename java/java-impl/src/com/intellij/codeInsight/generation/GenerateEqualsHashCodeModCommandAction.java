@@ -37,8 +37,10 @@ import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiPrimitiveType;
+import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.SyntheticElement;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.util.JavaPsiRecordUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.indexing.DumbModeAccessType;
 import org.jetbrains.annotations.NotNull;
@@ -261,10 +263,16 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
   }
 
   /**
-   * @return the fields of the copy of the class that the updater edits
+   * @return the fields of the copy of the class that the updater edits;
+   * the copy of a record field, a light element, is found by its record component
    */
   private static PsiField @NotNull [] toFields(@NotNull List<PsiFieldMember> members, @NotNull ModPsiUpdater updater) {
-    return ContainerUtil.map2Array(members, PsiField.class, member -> updater.getWritable(member.getElement()));
+    return ContainerUtil.map2Array(members, PsiField.class, member -> {
+      PsiField field = member.getElement();
+      PsiRecordComponent component = JavaPsiRecordUtil.getComponentForField(field);
+      if (component == null) return updater.getWritable(field);
+      return Objects.requireNonNull(JavaPsiRecordUtil.getFieldForComponent(updater.getWritable(component)));
+    });
   }
 
   /**

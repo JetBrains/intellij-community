@@ -25,6 +25,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -47,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
 public final class GenerateEqualsHashCodeModCommandActionTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_21);
   private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
 
   @Test
@@ -75,6 +76,51 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     assertTrue(text.contains("public boolean equals(Object"), text);
     assertTrue(text.contains("public int hashCode()"), text);
     assertEquals(1, StringUtil.getOccurrenceCount(text, "second"), text);
+  }
+
+  @Test
+  public void recordComponents() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    EqualsHashCodeTemplatesManager templatesManager = EqualsHashCodeTemplatesManager.getInstance();
+    CodeInsightSettings settings = CodeInsightSettings.getInstance();
+    boolean useInstanceof = settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER;
+    boolean useGetters = settings.USE_ACCESSORS_IN_EQUALS_HASHCODE;
+    try {
+      fixture.configureByText("Test.java", """
+        record Point3(int x, int y, int z) {
+            <caret>
+        }
+        """);
+      ActionContext context = createContext(fixture);
+      ModEditOptions<?> templateForm = ReadAction.computeBlocking(() -> findEditOptions(perform(context)));
+      ModEditOptions<?> fieldsForm = answer(templateForm, Map.of(
+        "template", EqualsHashCodeTemplatesManager.JAVA_UTIL_OBJECTS_EQUALS_AND_HASH_CODE,
+        "typeComparison", findTypeComparison(templateForm, "GET_CLASS"),
+        "useGetters", false));
+      execute(fixture, context, ReadAction.computeBlocking(() -> fieldsForm.applyOptions(Map.of())));
+      assertEquals("""
+                     import java.util.Objects;
+                     
+                     record Point3(int x, int y, int z) {
+                         @Override
+                         public boolean equals(Object o) {
+                             if (o == null || getClass() != o.getClass()) return false;
+                             Point3 point3 = (Point3) o;
+                             return x == point3.x && y == point3.y && z == point3.z;
+                         }
+                     
+                         @Override
+                         public int hashCode() {
+                             return Objects.hash(x, y, z);
+                         }
+                     }
+                     """, fixture.getEditor().getDocument().getText());
+    }
+    finally {
+      templatesManager.getState().defaultTemplateName = null;
+      settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER = useInstanceof;
+      settings.USE_ACCESSORS_IN_EQUALS_HASHCODE = useGetters;
+    }
   }
 
   @Test
