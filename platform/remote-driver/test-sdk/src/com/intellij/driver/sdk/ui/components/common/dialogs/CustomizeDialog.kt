@@ -34,8 +34,11 @@ class CustomizeDialog(data: ComponentData) : DialogUiComponent(data) {
       }
       if (customIcon != null) {
         if (customIcon.contains("/")) {
-          val arrowButton = x(xQuery { byClass("BasicArrowButton") })
-          arrowButton.click(point = Point(-arrowButton.component.width / 2, arrowButton.component.height / 2))
+          val iconComboBox = x(xQuery { byJavaClass("com.intellij.ide.ui.customization.BrowseIconsComboBox") })
+          val arrowButton = iconComboBox.x(xQuery { byType("javax.swing.plaf.basic.BasicArrowButton") })
+          val editor = iconComboBox.x(xQuery { byType("com.intellij.ui.components.fields.ExtendableTextField") })
+          // The browse extension is at the right end of the editor, next to the arrow button.
+          editor.click(point = Point(editor.component.width - arrowButton.component.width / 2, editor.component.height / 2))
           dialog(title = "Browse Icon") {
             textField().text = customIcon
             tree().should("$customIcon is selected in tree") {
