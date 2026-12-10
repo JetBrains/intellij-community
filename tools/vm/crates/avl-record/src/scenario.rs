@@ -19,6 +19,7 @@ use avl_trace::otlp::{
 use avl_trace::protocol::{CallCommand, CaptureSource, EndCommand, Failure, Launcher, ScenarioCommand, SpanCommand, Status, VideoCodec};
 
 use crate::allure::{ResultInput, write_result};
+use crate::attach::KeptPng;
 use crate::bundle::{BundleWriter, nanos, unique_bundle_dir, write_manifest};
 use crate::capture::{Frame, Source};
 use crate::frames::FrameLoop;
@@ -94,9 +95,9 @@ pub(crate) struct Scenario {
     /// a picture never names the file of a snapshot's still, and the last file of `snap/` by name stays the last
     /// snapshot's picture.
     pub(crate) attachment_pictures: Option<stills::Writer>,
-    /// The bytes and the bundle file of the previous PNG attachment that the bundle keeps as a PNG. `None` before the
-    /// first, and after a PNG attachment that became an AVIF picture or that the recorder could not move.
-    pub(crate) previous_png: Option<(Vec<u8>, String)>,
+    /// The previous PNG attachment that the bundle keeps. `None` before the first, and after a PNG attachment that the
+    /// recorder could not move.
+    pub(crate) previous_png: Option<KeptPng>,
     /// How the stills are encoded: lossy when the scenario started a video. The manifest names it, also when the video
     /// failed later.
     pub(crate) still_encoding: StillEncoding,
@@ -257,7 +258,7 @@ impl<W: Write> Session<W> {
         };
         scenario.stills = Some(stills::Writer::new(&scenario.dir, scenario.still_encoding, scenario.still_failed()));
         if scenario.still_encoding == StillEncoding::Lossy {
-            scenario.attachment_pictures = Some(stills::Writer::new(&scenario.dir, StillEncoding::Lossy, scenario.still_failed()));
+            scenario.attachment_pictures = Some(stills::Writer::for_attachments(&scenario.dir, scenario.still_failed()));
         }
         self.ack(true, None);
     }
@@ -651,11 +652,11 @@ impl Scenario {
 
     // --- the end -----------------------------------------------------------------------------------------------
 
-    /// Closes the bundle: open spans, the IDE's spans, the video, the stills, the log slice, the root span, the Allure
-    /// result when the hello asked for it and, last, the manifest. A truncated bundle names the innermost span that was
-    /// still running. `latest` reads the facts at the end, after the video and the stills are done, so a log that
-    /// rotated meanwhile is still found. `details` are the `done` command's message and trace, which only the Allure
-    /// result holds.
+    /// Ends the bundle at its `done`: the open spans, the IDE's spans, the video and the log slice. It answers the
+    /// [Closing] that writes the rest after the picture writers drain: the root span, the Allure result when the hello
+    /// asked for it and, last, the manifest. A truncated bundle names the innermost span that was still running.
+    /// `latest` reads the facts at the end, after the video is done, so a log that rotated meanwhile is still found.
+    /// `details` are the `done` command's message and trace, which only the Allure result holds.
     pub(crate) fn finish(
         mut self,
         status: BundleStatus,
@@ -663,7 +664,7 @@ impl Scenario {
         at_ms: i64,
         client: Option<&Client>,
         latest: &dyn Fn() -> Option<Facts>,
-    ) {
+    ) -> Closing {
         let innermost = self.stack.last().copied();
         let running = (status == BundleStatus::Truncated).then(|| span_id(innermost.unwrap_or(0)));
         if status != BundleStatus::Truncated && innermost.is_some() {
@@ -680,12 +681,6 @@ impl Scenario {
         self.write_ide_spans(at_ms);
 
         self.stop_video();
-        if let Some(stills) = self.stills.take() {
-            self.close_pictures(stills, "stills", "still encoders", at_ms);
-        }
-        if let Some(pictures) = self.attachment_pictures.take() {
-            self.close_pictures(pictures, "attachment pictures", "attachment picture encoders", at_ms);
-        }
         let log_dir = self.slicer.log_dir().map(Path::to_path_buf);
         let latest_facts = if self.sliced { latest() } else { None };
         if self.sliced
@@ -712,7 +707,7 @@ impl Scenario {
             BundleStatus::Aborted | BundleStatus::Truncated => Status::Aborted,
         };
         let at_ms = at_ms.max(self.started_ms);
-        self.writer.span(Span {
+        let root_span = Span {
             span_id: span_id(0),
             name: self.command.name.clone(),
             start_time_unix_nano: nanos(self.started_ms),
@@ -723,8 +718,7 @@ impl Scenario {
                 ..SpanStatus::default()
             }),
             ..Span::default()
-        });
-        self.writer.close();
+        };
 
         let source = source_kind(self.source.as_deref());
         let reason = match (source, self.capture_reason.as_str()) {
@@ -751,58 +745,21 @@ impl Scenario {
                 encoding: self.still_encoding,
             },
         };
-        if self.allure {
-            self.write_allure_result(&manifest, details);
-        }
-        if let Err(error) = write_manifest(&self.dir, &manifest) {
-            say!(self.diagnostics, "{}: {error:#}", self.dir.display());
-        }
-    }
-
-    /// Waits for a writer of pictures to drain, and reports what it did. `pictures` and `encoders` name its pictures and
-    /// its encoders in the report.
-    fn close_pictures(&self, writer: stills::Writer, pictures: &str, encoders: &str, at_ms: i64) {
-        let closed = writer.close();
-        if closed.panicked > 0 {
-            self.trace_error(
-                ERROR_SOURCE_STILL,
-                &format!("{} of the {encoders} ended with a panic", closed.panicked),
-                at_ms,
-            );
-        }
-        if closed.files + closed.repeats > 0 {
-            say!(
-                self.diagnostics,
-                "{}: {} {} {pictures} in {} files, {} of them a repeat of the previous one",
-                self.command.name,
-                closed.files + closed.repeats,
-                self.still_encoding,
-                closed.files,
-                closed.repeats
-            );
-        }
-    }
-
-    /// Writes the bundle's Allure result into the run's results directory. A result that cannot be written, or a file
-    /// it has to leave out, is a diagnostics line: the bundle is closed, and the result changes no verdict.
-    fn write_allure_result(&self, manifest: &Manifest, details: AllureStatusDetails) {
-        let run_dir = self.root.join(&*sanitize_name(&self.run_id));
-        let bundle = slash_path(self.dir.strip_prefix(&run_dir).unwrap_or(&self.dir));
-        let input = ResultInput {
+        Closing {
+            dir: self.dir,
+            writer: self.writer,
+            diagnostics: self.diagnostics,
+            root: self.root,
+            run_id: self.run_id,
+            host_name: self.host_name,
+            allure: self.allure.then_some(details),
+            command: self.command,
+            still_encoding: self.still_encoding,
+            stills: self.stills,
+            attachment_pictures: self.attachment_pictures,
+            root_span,
             manifest,
-            bundle: &bundle,
-            labels: &self.command.labels,
-            suite: self.command.suite.as_deref(),
-            host: &self.host_name,
-            details,
-        };
-        match write_result(&self.dir, &allure_results_dir(&self.root, &self.run_id), &input) {
-            Ok(problems) => {
-                for problem in problems {
-                    say!(self.diagnostics, "{}: {problem}", self.command.name);
-                }
-            }
-            Err(error) => say!(self.diagnostics, "{}: no Allure result: {error:#}", self.command.name),
+            at_ms,
         }
     }
 
@@ -887,6 +844,96 @@ impl Scenario {
         }
         attributes.push(KeyValue::string(attr::SPAN_STATUS, status.as_str()));
         attributes
+    }
+}
+
+/// What is left of a bundle after its `done`: the picture writers to drain, and the files that close the bundle after
+/// them. The session closes it on a thread of its own, so the `done` ack does not wait for the encoders.
+pub(crate) struct Closing {
+    dir: PathBuf,
+    writer: Arc<BundleWriter>,
+    diagnostics: Diagnostics,
+    /// The hello's root, under which the run's Allure results go.
+    root: PathBuf,
+    run_id: String,
+    host_name: String,
+    /// The `done` command's message and trace when the hello asked for the Allure result, which only that result holds.
+    allure: Option<AllureStatusDetails>,
+    command: ScenarioCommand,
+    still_encoding: StillEncoding,
+    stills: Option<stills::Writer>,
+    attachment_pictures: Option<stills::Writer>,
+    root_span: Span,
+    manifest: Manifest,
+    at_ms: i64,
+}
+
+impl Closing {
+    /// Waits for the stills and the attachment pictures, then writes the root span, the Allure result and, last, the
+    /// manifest.
+    pub(crate) fn close(mut self) {
+        if let Some(stills) = self.stills.take() {
+            self.close_pictures(stills, "stills", "still encoders");
+        }
+        if let Some(pictures) = self.attachment_pictures.take() {
+            self.close_pictures(pictures, "attachment pictures", "attachment picture encoders");
+        }
+        self.writer.span(std::mem::take(&mut self.root_span));
+        self.writer.close();
+        if let Some(details) = self.allure.take() {
+            self.write_allure_result(details);
+        }
+        if let Err(error) = write_manifest(&self.dir, &self.manifest) {
+            say!(self.diagnostics, "{}: {error:#}", self.dir.display());
+        }
+    }
+
+    /// Waits for a writer of pictures to drain, and reports what it did. `pictures` and `encoders` name its pictures and
+    /// its encoders in the report.
+    fn close_pictures(&self, writer: stills::Writer, pictures: &str, encoders: &str) {
+        let closed = writer.close();
+        if closed.panicked > 0 {
+            self.writer.trace_error_on(
+                0,
+                ERROR_SOURCE_STILL,
+                &format!("{} of the {encoders} ended with a panic", closed.panicked),
+                self.at_ms,
+            );
+        }
+        if closed.files + closed.repeats > 0 {
+            say!(
+                self.diagnostics,
+                "{}: {} {} {pictures} in {} files, {} of them a repeat of the previous one",
+                self.command.name,
+                closed.files + closed.repeats,
+                self.still_encoding,
+                closed.files,
+                closed.repeats
+            );
+        }
+    }
+
+    /// Writes the bundle's Allure result into the run's results directory. A result that cannot be written, or a file
+    /// it has to leave out, is a diagnostics line: the bundle is closed, and the result changes no verdict.
+    fn write_allure_result(&self, details: AllureStatusDetails) {
+        let run_dir = self.root.join(&*sanitize_name(&self.run_id));
+        let bundle = slash_path(self.dir.strip_prefix(&run_dir).unwrap_or(&self.dir));
+        let input = ResultInput {
+            manifest: &self.manifest,
+            bundle: &bundle,
+            labels: &self.command.labels,
+            suite: self.command.suite.as_deref(),
+            host: &self.host_name,
+            details,
+        };
+        match write_result(&self.dir, &allure_results_dir(&self.root, &self.run_id), &input) {
+            Ok(problems) => {
+                for problem in problems {
+                    say!(self.diagnostics, "{}: {problem}", self.command.name);
+                }
+            }
+            Err(error) => say!(self.diagnostics, "{}: no Allure result: {error:#}", self.command.name),
+        }
     }
 }
 

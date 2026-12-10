@@ -7,12 +7,17 @@
 //! scenario without a video, the stills are lossless, and the PNG stays a PNG: a lossless WebP of the encoder that the
 //! recorder links is larger than the PNG of the IDE. A PNG with the same bytes as the previous PNG attachment gets no
 //! file of its own, and its record names the file of the previous one.
+//!
+//! The lane sends the pictures of a part in a burst, right before the snapshot at the end of the part. So the command
+//! loop does not decode a PNG: it reads the file, compares it with the previous one, checks its header and queues it.
+//! The encoders of the writer decode it.
 
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
+use std::io::Cursor;
 use std::path::{Component, Path};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::SystemTime;
 
 use anyhow::Context;
 use avl_trace::bundle::{ATTACH_DIR, StillEncoding, attach_path, bundle_file};
@@ -20,7 +25,6 @@ use avl_trace::otlp::{KeyValue, attr, event};
 use avl_trace::protocol::AttachCommand;
 
 use crate::bundle::copy_into_place;
-use crate::capture::Frame;
 use crate::scenario::Scenario;
 use crate::{lock, unix_ms};
 
@@ -36,17 +40,26 @@ const MAX_EXTENSION_CHARS: usize = 16;
 /// The media type of a PNG attachment, which a scenario with a video keeps as an AVIF picture.
 const MIME_PNG: &str = "image/png";
 
+/// The previous PNG attachment that the bundle keeps, as a PNG or as an AVIF picture.
+pub(crate) struct KeptPng {
+    pub(crate) document: Vec<u8>,
+    /// The bundle file that holds it.
+    pub(crate) file: String,
+    /// Whether the file is a picture of the attachment writer.
+    pub(crate) picture: bool,
+}
+
 impl Scenario {
     /// Moves the lane's file into the bundle as [attach_path] and records an [event::ATTACHMENT] on its span.
     ///
     /// In a scenario with a video, a PNG becomes an AVIF picture instead, see [Scenario::attach_picture]. The record then
-    /// names `image/avif` and the picture's file. A PNG with the same bytes as the previous PNG attachment that the
-    /// bundle keeps as a PNG is not moved, and the record names the file of the previous one.
+    /// names `image/avif` and the picture's file. A PNG with the same bytes as the previous PNG attachment is not moved,
+    /// and the record names the file and the media type of the previous one.
     ///
     /// A span this scenario never opened, or a file outside `root`, is a lane mistake, and the answer says why. A file
     /// the recorder cannot move is evidence loss: an `air.trace.error` on the span says so, and the bundle has no
     /// record of the attachment.
-    pub(crate) fn attach(&mut self, command: &AttachCommand, root: &Path, at: SystemTime, budget: Duration) -> Result<(), String> {
+    pub(crate) fn attach(&mut self, command: &AttachCommand, root: &Path, at: SystemTime) -> Result<(), String> {
         if !self.opened.contains(&command.span) {
             return Err(format!(
                 "the attachment {:?} names the span {}, which this scenario never opened",
@@ -67,21 +80,38 @@ impl Scenario {
         let name = attach_path(self.attachments, &extension_of(file));
         let at_ms = unix_ms(at);
         let png = is_png(&command.mime);
-        if png && let Some(picture) = self.attach_picture(command, file, &name, Instant::now() + budget, at) {
-            self.previous_png = None;
-            self.record_attachment(command, StillEncoding::Lossy.mime(), &picture, at_ms);
-            return Ok(());
-        }
         let document = if png { read_regular_file(file).ok() } else { None };
-        if let (Some(document), Some((previous_document, previous))) = (&document, &self.previous_png)
-            && document == previous_document
+        if let (Some(document), Some(previous)) = (&document, &self.previous_png)
+            && *document == previous.document
         {
-            let previous = previous.clone();
+            let (file_of_previous, picture) = (previous.file.clone(), previous.picture);
             if let Err(error) = fs::remove_file(file) {
-                let message = format!("{previous}: the bundle holds the same PNG, and {} stays: {error}", command.file);
+                let message = format!(
+                    "{file_of_previous}: the bundle holds the same PNG, and {} stays: {error}",
+                    command.file
+                );
                 self.writer.trace_error_on(command.span, ERROR_SOURCE_ATTACH, &message, at_ms);
             }
-            self.record_attachment(command, &command.mime, &previous, at_ms);
+            let mime = if picture {
+                if let Some(pictures) = &self.attachment_pictures {
+                    pictures.count_repeat();
+                }
+                StillEncoding::Lossy.mime()
+            } else {
+                &command.mime
+            };
+            self.record_attachment(command, mime, &file_of_previous, at_ms);
+            return Ok(());
+        }
+        if let Some(document) = document.as_ref()
+            && let Some(picture) = self.attach_picture(command, file, document, &name, at)
+        {
+            self.record_attachment(command, StillEncoding::Lossy.mime(), &picture, at_ms);
+            self.previous_png = Some(KeptPng {
+                document: document.clone(),
+                file: picture,
+                picture: true,
+            });
             return Ok(());
         }
         match move_file(file, &bundle_file(&self.dir, &name)) {
@@ -100,41 +130,45 @@ impl Scenario {
             Ok(None) => {}
         }
         if png {
-            self.previous_png = document.map(|document| (document, name.clone()));
+            self.previous_png = document.map(|document| KeptPng {
+                document,
+                file: name.clone(),
+                picture: false,
+            });
         }
         self.record_attachment(command, &command.mime, &name, at_ms);
         Ok(())
     }
 
-    /// Queues the PNG `file` for the attachment writer as the lossy AVIF picture `attach/NNNN.avif`, and answers the
-    /// file that holds the picture. The writer follows the rules of a snapshot's still: off the lane's path, the
-    /// lossless fallback, and the previous picture's file for the same picture.
+    /// Queues the PNG `document` of the lane's `file` for the attachment writer as the lossy AVIF picture
+    /// `attach/NNNN.avif`, and answers the file that holds the picture. The writer follows the rules of a snapshot's
+    /// still: off the lane's path and the lossless fallback.
     ///
-    /// `None` keeps the lane file as the PNG `kept`. A scenario without a video has no attachment writer. A file that
-    /// cannot be read gets no other record here, because the move then fails and says why. A PNG that does not decode,
-    /// or a picture that the writer cannot queue before `deadline`, gets an `air.trace.error` on the span.
-    fn attach_picture(&self, command: &AttachCommand, file: &Path, kept: &str, deadline: Instant, at: SystemTime) -> Option<String> {
+    /// `None` keeps the lane file as the PNG `kept`. A scenario without a video has no attachment writer. A PNG whose
+    /// header does not decode, or a picture that the full queue refuses, gets an `air.trace.error` on the span. A PNG
+    /// that fails to decode after its header gets the `air.trace.error` of the writer, and the record names a file that
+    /// is not on disk.
+    fn attach_picture(&self, command: &AttachCommand, file: &Path, document: &[u8], kept: &str, at: SystemTime) -> Option<String> {
         let pictures = self.attachment_pictures.as_ref()?;
-        let document = read_regular_file(file).ok()?;
         let name = attach_path(self.attachments, StillEncoding::Lossy.extension());
-        let mut frame = Frame::default();
         let directory = bundle_file(&self.dir, ATTACH_DIR);
-        let queued = frame
-            .set_png(&document, at)
+        let queued = png::Decoder::new(Cursor::new(document))
+            .read_info()
+            .map(drop)
             .context("the PNG does not decode")
             .and_then(|()| fs::create_dir_all(&directory).with_context(|| format!("cannot create {}", directory.display())))
             .and_then(|()| {
                 lock(&self.still_spans).insert(name.clone(), command.span);
-                pictures.submit(deadline, name.clone(), frame)
+                pictures.submit_png(name.clone(), document.to_vec(), at)
             });
         let at_ms = unix_ms(at);
         match queued {
-            Ok(picture) => {
+            Ok(()) => {
                 if let Err(error) = fs::remove_file(file) {
-                    let message = format!("{picture}: the picture is queued, and {} stays: {error}", command.file);
+                    let message = format!("{name}: the picture is queued, and {} stays: {error}", command.file);
                     self.writer.trace_error_on(command.span, ERROR_SOURCE_ATTACH, &message, at_ms);
                 }
-                Some(picture)
+                Some(name)
             }
             Err(error) => {
                 lock(&self.still_spans).remove(&name);

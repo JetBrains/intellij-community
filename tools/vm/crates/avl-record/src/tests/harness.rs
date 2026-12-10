@@ -342,8 +342,16 @@ impl Harness {
         Session::new(options, self.acks.clone())
     }
 
-    /// Hands a session hand-written lines, each a millisecond after the previous one.
+    /// Hands a session hand-written lines, each a millisecond after the previous one, and waits until the bundle of a
+    /// `done` among them is closed.
     pub(crate) fn feed(&self, session: &mut Session<SharedBuffer>, lines: &[&str]) {
+        self.feed_unsettled(session, lines);
+        session.settle();
+    }
+
+    /// Hands a session hand-written lines, each a millisecond after the previous one, and leaves the bundle of a `done`
+    /// among them to its closing thread.
+    pub(crate) fn feed_unsettled(&self, session: &mut Session<SharedBuffer>, lines: &[&str]) {
         for line in lines {
             let at = self.clock.advance_ms(1);
             session.handle(line.as_bytes(), at);

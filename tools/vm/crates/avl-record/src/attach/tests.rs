@@ -1,14 +1,15 @@
 use std::fs;
 use std::path::Path;
 
-use avl_trace::bundle::{PARTIAL_SUFFIX, attach_path, bundle_file};
+use avl_trace::bundle::{MANIFEST_FILE, PARTIAL_SUFFIX, attach_path, bundle_file};
 use avl_trace::otlp::{LogRecord, attr, event, lookup_str, span_id};
 use avl_trace::protocol::{Command, encode_command};
 use pretty_assertions::assert_eq;
 
 use super::*;
 use crate::Options;
-use crate::stills::{QUEUE_DEPTH, Writer};
+use crate::capture::Frame;
+use crate::stills::{ATTACHMENT_QUEUE_DEPTH, Writer};
 use crate::tests::harness::*;
 use crate::video::Recording;
 
@@ -227,31 +228,58 @@ fn a_png_that_does_not_decode_is_kept_as_it_is_and_recorded() {
     );
 }
 
-/// A PNG that the writer cannot queue before the budget of the command is spent moves into the bundle as it is. One
-/// `air.trace.error` says why it is no AVIF picture.
+/// In a scenario with a video, a PNG whose header decodes is queued, and its record names the AVIF picture at once. The
+/// encoders decode the rest, so a PNG that breaks after its header has no picture, and the `air.trace.error` of the
+/// writer names the file.
+#[test]
+fn a_png_that_breaks_after_its_header_names_a_picture_that_the_writer_reports() {
+    let h = Harness::new();
+    let lane_dir = h.root.join("run-1").join("attach");
+    fs::create_dir_all(&lane_dir).unwrap();
+    let broken = lane_dir.join("1.png");
+    let document = png_of([0x10, 0x20, 0x30]);
+    fs::write(&broken, &document[..document.len() - 20]).unwrap();
+    let mut session = h.session(options_with_video(&h));
+    let line = attach_line("The chat", "image/png", &broken, 1);
+    h.feed(&mut session, &[&h.hello(false), SCENARIO, SPAN, &line, END, DONE]);
+
+    let bundle = h.example_bundle();
+    assert!(!broken.exists(), "the lane's file stays in the run's directory");
+    assert_eq!(attachments(&bundle), want(&[(1, "The chat", "image/avif", "attach/0001.avif")]));
+    assert!(!bundle.join(ATTACH_DIR).join("0001.avif").exists(), "a picture of a broken PNG");
+    let errors = events(&bundle, event::TRACE_ERROR);
+    assert_eq!(errors.len(), 1, "{:?}", trace_errors(&bundle));
+    assert_eq!(errors[0].span_id, span_id(1));
+    assert!(
+        trace_errors(&bundle)[0].starts_with("still: attach/0001.avif: the PNG does not decode: "),
+        "{:?}",
+        trace_errors(&bundle)
+    );
+}
+
+/// A PNG that the full queue of the writer refuses moves into the bundle as it is, at once. One `air.trace.error` says
+/// why it is no AVIF picture.
 #[test]
 fn a_png_that_the_full_queue_cannot_take_is_kept_as_it_is_and_recorded() {
     let h = Harness::new();
     let lane_dir = h.root.join("run-1").join("attach");
     fs::create_dir_all(&lane_dir).unwrap();
-    let files: Vec<_> = (1..=QUEUE_DEPTH + 1)
+    let files: Vec<_> = (1..=ATTACHMENT_QUEUE_DEPTH + 1)
         .map(|ordinal| lane_dir.join(format!("{ordinal}.png")))
         .collect();
     let documents: Vec<Vec<u8>> = (0_u8..).zip(&files).map(|(shade, _)| png_of([shade, shade, shade])).collect();
     for (file, document) in files.iter().zip(&documents) {
         fs::write(file, document).unwrap();
     }
-    let mut options = options_with_video(&h);
-    options.snap_budget = Duration::from_millis(1);
-    let mut session = h.session(options);
+    let mut session = h.session(options_with_video(&h));
     h.feed(&mut session, &[&h.hello(false), SCENARIO, SPAN]);
-    session.scenario.as_mut().expect("the scenario is open").attachment_pictures = Some(Writer::parked());
+    session.scenario.as_mut().expect("the scenario is open").attachment_pictures = Some(Writer::parked(ATTACHMENT_QUEUE_DEPTH));
     let lines: Vec<String> = files.iter().map(|file| attach_line("a step", "image/png", file, 1)).collect();
     h.feed(&mut session, &lines.iter().map(String::as_str).collect::<Vec<_>>());
     h.feed(&mut session, &[END, DONE]);
 
     let bundle = h.example_bundle();
-    let last = QUEUE_DEPTH + 1;
+    let last = ATTACHMENT_QUEUE_DEPTH + 1;
     let files: Vec<String> = attachments(&bundle)
         .into_iter()
         .map(|(_, _, mime, file)| format!("{mime} {file}"))
@@ -261,15 +289,44 @@ fn a_png_that_the_full_queue_cannot_take_is_kept_as_it_is_and_recorded() {
     assert_eq!(files, want_files);
     assert_eq!(
         fs::read(bundle.join(ATTACH_DIR).join(format!("{last:04}.png"))).unwrap(),
-        documents[QUEUE_DEPTH]
+        documents[ATTACHMENT_QUEUE_DEPTH]
     );
     assert_eq!(
         trace_errors(&bundle),
         [format!(
-            "attach: attach/{last:04}.png: the attachment stays a PNG and is no AVIF picture: the still encoders are \
-             {QUEUE_DEPTH} pictures behind and the budget of the command is spent"
+            "attach: attach/{last:04}.png: the attachment stays a PNG and is no AVIF picture: the picture encoders are \
+             {ATTACHMENT_QUEUE_DEPTH} pictures behind"
         )]
     );
+}
+
+/// The `done` ack does not wait for the encoders of the attachment pictures. A thread of the session closes the bundle
+/// after them, and the end of the session waits for that thread.
+#[test]
+fn the_done_ack_does_not_wait_for_the_attachment_pictures() {
+    let h = Harness::new();
+    let lane_dir = h.root.join("run-1").join("attach");
+    fs::create_dir_all(&lane_dir).unwrap();
+    let picture = lane_dir.join("1.png");
+    fs::write(&picture, png_of([0x10, 0x20, 0x30])).unwrap();
+    let mut session = h.session(options_with_video(&h));
+    h.feed(&mut session, &[&h.hello(false), SCENARIO, SPAN]);
+    let bundle = h.example_bundle();
+    let (open, gate) = crossbeam_channel::bounded(1);
+    session.scenario.as_mut().expect("the scenario is open").attachment_pictures = Some(Writer::gated(&bundle, gate));
+    let line = attach_line("after open", "image/png", &picture, 1);
+    h.feed_unsettled(&mut session, &[&line, END, DONE]);
+
+    let done = h.ack_lines().last().cloned().expect("an ack");
+    assert_eq!((done["ok"] == true, done["line"].as_u64()), (true, Some(6)), "{done}");
+    assert!(
+        !bundle.join(MANIFEST_FILE).exists(),
+        "the bundle closed before its picture was written"
+    );
+    open.send(()).unwrap();
+    session.close("the test ended");
+    assert_eq!(attach_files(&bundle), ["0001.avif"]);
+    assert!(bundle.join(MANIFEST_FILE).is_file(), "the end of the session left the bundle open");
 }
 
 /// A file outside the trace root, or a span the scenario never opened, is a lane mistake: a negative ack and a

@@ -332,10 +332,20 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - In a scenario with a video, an `attach` of the media type `image/png` becomes the lossy AVIF picture
   `attach/NNNN.avif`. The recorder removes the lane file. The record names `image/avif` and the picture's file.
   The picture follows the rules of a snapshot's picture. It is encoded off the lane's path, and it falls back to
-  lossless. The same picture as the previous one names the file of the previous one. The attachment pictures have a
-  writer of their own, so a picture and a still never name the file of the other.
+  lossless. A PNG with the same bytes as the previous PNG attachment names the file of the previous one. The
+  attachment pictures have a writer of their own, so a picture and a still never name the file of the other.
   [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_attachment_becomes_a_lossy_avif_picture_in_a_scenario_with_a_video`)
   [@test] ../crates/avl-record/src/attach/tests.rs (`equal_consecutive_png_attachments_name_one_file`)
+
+- The encoders of the attachment pictures decode the PNG too. The command loop only reads the file and checks its
+  header, so a burst of attachments does not hold up the snapshot after it. A PNG whose header does not decode stays
+  a PNG. A PNG that breaks after its header has no picture, and an `air.trace.error` from `still` names the file.
+  [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_that_does_not_decode_is_kept_as_it_is_and_recorded`)
+  [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_that_breaks_after_its_header_names_a_picture_that_the_writer_reports`)
+
+- The queue of the attachment pictures holds 64 PNG documents and never waits. A PNG past a full queue stays a PNG,
+  and an `air.trace.error` says why.
+  [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_that_the_full_queue_cannot_take_is_kept_as_it_is_and_recorded`)
 
 - In a scenario without a video, a PNG attachment stays a PNG. A lossless WebP of the recorder is larger than the PNG
   of the IDE. A PNG with the same bytes as the previous PNG attachment that the bundle keeps as a PNG
@@ -479,9 +489,14 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   [@test] ../crates/avl-record/src/session/tests.rs (`a_snapshot_names_the_time_of_each_of_its_parts`)
   [@test] ../crates/avl-record/src/session/tests.rs (`a_session_without_a_bridge_still_takes_pictures`)
 
-- The encoding of a picture runs after the ack, on a bounded writer. `done` waits for every still before it writes
-  the manifest.
+- The encoding of a picture runs after the ack, on a bounded writer. The recorder waits for every picture of a bundle
+  before it writes the manifest.
   [@test] ../crates/avl-record/src/stills/tests.rs
+
+- The `done` ack follows the spans, the video and the log slice. It does not wait for the encoders: a thread of the
+  recorder closes the bundle after them. The next `done` and the end of the input wait for that thread, so the
+  encoders are at most one scenario behind the lane.
+  [@test] ../crates/avl-record/src/attach/tests.rs (`the_done_ack_does_not_wait_for_the_attachment_pictures`)
 
 - The writer runs one encoder per two cores, at least 1 and at most 4, over one queue. The encoders take the queued
   pictures at once. A picture's file name is fixed when the snapshot is taken, so the order of the writes does not

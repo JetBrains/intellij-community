@@ -68,7 +68,7 @@ fn a_build_without_libaom_refuses_an_avif_picture() {
 fn a_spent_budget_drops_a_still_only_when_the_queue_is_full() {
     let spent = Instant::now().checked_sub(Duration::from_millis(1)).unwrap();
     // Nothing drains the queue, so it holds what was submitted.
-    let writer = Writer::parked();
+    let writer = Writer::parked(QUEUE_DEPTH);
     // A screen per slot, since a still of the previous screen names that still's file and takes no slot.
     for slot in 0..QUEUE_DEPTH {
         let name = format!("{slot}.webp");
@@ -178,7 +178,7 @@ fn every_picture_panics(_: &Frame, picture: Picture) -> anyhow::Result<Vec<u8>> 
 fn a_still_whose_lossy_encoder_panics_is_written_lossless() {
     let dir = tempfile::tempdir().unwrap();
     let (failed, failures) = collecting();
-    let writer = Writer::with_encoder(dir.path(), StillEncoding::Lossy, Arc::new(lossy_panics), 2, failed);
+    let writer = Writer::with_encoder(dir.path(), StillEncoding::Lossy, Arc::new(lossy_panics), 2, QUEUE_DEPTH, failed);
     let deadline = Instant::now() + Duration::from_secs(10);
     for (name, accent) in [("a", 0x10), ("b", 0x90)] {
         let named = writer.submit(deadline, format!("{name}.avif"), ui_frame(32, 16, accent)).unwrap();
@@ -215,6 +215,7 @@ fn a_still_that_every_encoder_panics_on_is_reported_and_not_named_again() {
         StillEncoding::Lossy,
         Arc::new(every_picture_panics),
         2,
+        QUEUE_DEPTH,
         Box::new(move |name, error| {
             let _ = reported.send(format!("{name}: {error:#}"));
         }),
@@ -260,6 +261,7 @@ fn a_lossless_still_whose_encoder_panics_is_reported() {
         StillEncoding::Lossless,
         Arc::new(every_picture_panics),
         1,
+        QUEUE_DEPTH,
         Box::new(move |name, error| {
             let _ = reported.send(format!("{name}: {error:#}"));
         }),
@@ -298,7 +300,7 @@ fn the_encoders_run_at_once_and_close_waits_for_every_still() {
         })
     };
     let (failed, failures) = collecting();
-    let writer = Writer::with_encoder(dir.path(), StillEncoding::Lossless, encoder, WORKERS, failed);
+    let writer = Writer::with_encoder(dir.path(), StillEncoding::Lossless, encoder, WORKERS, QUEUE_DEPTH, failed);
     let deadline = Instant::now() + Duration::from_secs(10);
     for slot in 0..=WORKERS {
         let name = format!("{slot}.webp");
