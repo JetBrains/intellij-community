@@ -12,7 +12,12 @@ import org.jetbrains.annotations.Nullable;
 final class ProjectFileDirectoryRule {
   static @Nullable VirtualFile getData(@NotNull DataMap dataProvider) {
     Project project = dataProvider.get(CommonDataKeys.PROJECT);
-    // the directory of a project with ProjectFrameCapability.SUPPRESS_OWN_LOCATION is no location for the user
-    return project == null || ProjectFrameCapabilitiesKt.isOwnLocationSuppressed(project) ? null : project.getBaseDir();
+    if (project == null) {
+      return null;
+    }
+    // the own directory of a project with ProjectFrameCapability.SUPPRESS_OWN_LOCATION is no location for the user, another one stays
+    return ProjectFrameCapabilitiesKt.isOwnLocationSuppressed(project)
+           ? ProjectFrameCapabilitiesKt.guessProjectDirForUser(project)
+           : project.getBaseDir();
   }
 }
