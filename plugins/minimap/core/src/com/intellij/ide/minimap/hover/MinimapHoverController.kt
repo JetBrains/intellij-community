@@ -126,10 +126,24 @@ class MinimapHoverController(
     hoverStateMachine.reset()
   }
 
+  /**
+   * Ends the drag at [point].
+   * Hides the hover when [point] is outside the panel or off the shown entry.
+   * A new hover waits for the next pointer move.
+   */
   @RequiresEdt
   fun stopDragging(point: Point?) {
     dragging = false
-    updateHover(point)
+    if (point == null || !panel.contains(point)) {
+      updateHover(null)
+      return
+    }
+
+    lastMousePoint = Point(point)
+    val snapshot = lastSnapshot
+    if (hoverEnabled && snapshot != null) {
+      updateActiveTargetForPoint(snapshot, point)
+    }
   }
 
   @RequiresEdt
