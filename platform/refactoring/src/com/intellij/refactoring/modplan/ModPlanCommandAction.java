@@ -114,13 +114,16 @@ public class ModPlanCommandAction implements ModCommandAction {
   @Override
   public final @NotNull ModCommand perform(@NotNull ActionContext context) {
     if (getAnchor() == null) return ModCommand.nop();
-    Function<ModPlanChainBuilder, ModPlanChain<ModCommand>> chainFunction = chainBuilder ->
-      myRefactoring.chain(chainBuilder)
+    Function<ModPlanChainBuilder, ModPlanChain<ModCommand>> chainFunction = chainBuilder -> {
+      return myRefactoring.chain(chainBuilder)
         .andThen((afterPlan, planStep) -> {
           // The step of the plan runs here, at the end of the chain, after every question.
           ModPlan plan = planStep.run(afterPlan.getRequest());
           PsiElement currentAnchor = getAnchor();
           if (!(plan instanceof ModPlan.AcceptedPlan readyPlan) || currentAnchor == null) {
+            if (plan instanceof ModPlan.RefusedPlan refusedPlan) {
+              return afterPlan.passValue(ModCommand.error(RefactoringBundle.getCannotRefactorMessage(refusedPlan.getMessage())));
+            }
             return afterPlan.passValue(ModCommand.error(RefactoringBundle.message("cannot.perform.refactoring")));
           }
           return afterPlan.passValue(ModCommand.showConflictsAtPlaces(
@@ -128,6 +131,7 @@ public class ModPlanCommandAction implements ModCommandAction {
                                        .andThen(readyPlan.getExecution().getCommand())
                                        .andThen(new ModTriggerFeatureUsed(getFeatureId())));
         });
+    };
     return ModPlanCommandInterpreter.interpret(myRefactoring.title(), myRequest, myLoadsRememberedValues, chainFunction);
   }
 
