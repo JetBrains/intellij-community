@@ -1,16 +1,26 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.notification
 
+import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.notification.impl.NotificationsConfigurationImpl
 import com.intellij.notification.impl.ui.NotificationsUtil
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.writeIntentReadAction
+import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.useProjectAsync
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 
 /**
  * @author Alexander Lobas
@@ -86,5 +96,35 @@ class NotificationTest {
     assertTrue(NotificationLocation.BOTTOM_LEFT.isLeft)
     assertFalse(NotificationLocation.BOTTOM_RIGHT.isTop)
     assertFalse(NotificationLocation.BOTTOM_RIGHT.isLeft)
+  }
+
+  @Test
+  fun testNotificationExpiresWhenProjectClosesDuringDelivery(@TempDir projectDir: Path): Unit = timeoutRunBlocking {
+    val projectManager = ProjectManagerEx.getInstanceEx()
+    val project = projectManager.newProjectAsync(projectDir, OpenProjectTask {
+      isNewProject = true
+      runConfigurators = false
+      projectName = "notification-disposal"
+    })
+    project.useProjectAsync {
+      val notification = Notification("IDE-errors", "Title", "Content", NotificationType.ERROR)
+      project.messageBus.connect().subscribe(Notifications.TOPIC, object : Notifications {
+        override fun notify(notification: Notification) {
+          assertFalse(project.isDisposed)
+          assertTrue(projectManager.forceCloseProject(project, save = false))
+        }
+      })
+      try {
+        withContext(Dispatchers.EDT) {
+          writeIntentReadAction {
+            notification.notify(project)
+          }
+        }
+        assertTrue(project.isDisposed)
+      }
+      finally {
+        notification.expire()
+      }
+    }
   }
 }

@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.notification;
 
 import com.intellij.openapi.Disposable;
@@ -6,6 +6,7 @@ import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.serviceContainer.AlreadyDisposedException;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.messages.Topic;
 import org.jetbrains.annotations.ApiStatus;
@@ -64,9 +65,6 @@ public interface Notifications {
       notification.assertHasTitleOrContent();
       Application app = ApplicationManager.getApplication();
       if (app.isUnitTestMode() || app.isDispatchThread()) {
-        if (project != null && project.isDisposed()) {
-          return;
-        }
         doNotify(notification, project);
       }
       else if (project == null) {
@@ -78,16 +76,31 @@ public interface Notifications {
     }
 
     private static void doNotify(Notification notification, @Nullable Project project) {
-      if (project != null && !project.isDisposed() && !project.isDefault()) {
-        project.getMessageBus().syncPublisher(TOPIC).notify(notification);
-        Disposable notificationDisposable = () -> notification.expire();
-        Disposer.register(project, notificationDisposable);
-        notification.whenExpired(() -> Disposer.dispose(notificationDisposable));
-      }
-      else {
-        Application app = ApplicationManager.getApplication();
+      Application app = ApplicationManager.getApplication();
+      if (project == null || project.isDefault()) {
         if (!app.isDisposed()) {
           app.getMessageBus().syncPublisher(TOPIC).notify(notification);
+        }
+      }
+      else if (!project.isDisposed()) {
+        Notifications publisher;
+        try {
+          publisher = project.getMessageBus().syncPublisher(TOPIC);
+        }
+        catch (AlreadyDisposedException e) {
+          if (app.isUnitTestMode()) {
+            // may happen in the unit test mode when `Notification#notify` is called on a BGT
+            return;
+          }
+          else {
+            throw e;
+          }
+        }
+        publisher.notify(notification);
+        if (!app.isUnitTestMode() && !notification.isExpired()) {
+          Disposable notificationDisposable = () -> notification.expire();
+          Disposer.register(project, notificationDisposable);
+          notification.whenExpired(() -> Disposer.dispose(notificationDisposable));
         }
       }
     }
