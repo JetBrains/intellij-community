@@ -148,9 +148,9 @@ if not exist "%USER_CACHE%" mkdir "%USER_CACHE%"
 REM One %RANDOM% read, reused: two reads give two different names.
 set "STEM=%CACHE%.%RANDOM%"
 pushd "%ROOT%"
-call bazel.cmd cquery --ui_event_filters=-info --noshow_progress --output=files "%LABEL%" > "%STEM%.files"
+call "%ROOT%\bazel.cmd" cquery --ui_event_filters=-info --noshow_progress --output=files "%LABEL%" > "%STEM%.files"
 set "STATUS=%ERRORLEVEL%"
-if "%STATUS%"=="0" call bazel.cmd info output_base > "%STEM%.base"
+if "%STATUS%"=="0" call "%ROOT%\bazel.cmd" info output_base > "%STEM%.base"
 if "%STATUS%"=="0" set "STATUS=%ERRORLEVEL%"
 popd
 

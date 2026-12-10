@@ -77,12 +77,12 @@ REM `--config=bt` (`community/common.bazelrc`) keeps the progress and result lin
 REM build reaches stdout, which a wrapper may answer on.
 pushd "%ROOT%"
 if /I "%POLYGLOT_OUTPUT%"=="log" goto :BUILDLOG
-call bazel.cmd build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" 1>&2
+call "%ROOT%\bazel.cmd" build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" 1>&2
 set "POLYGLOT_STATUS=%ERRORLEVEL%"
 popd
 goto :BUILT
 :BUILDLOG
-call bazel.cmd build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" >"%POLYGLOT_LOG%" 2>&1
+call "%ROOT%\bazel.cmd" build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" >"%POLYGLOT_LOG%" 2>&1
 set "POLYGLOT_STATUS=%ERRORLEVEL%"
 popd
 if not "%POLYGLOT_STATUS%"=="0" type "%POLYGLOT_LOG%" 1>&2

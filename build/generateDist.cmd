@@ -20,7 +20,7 @@ call "%~dp0jpsModelToBazelCommunityOnly.cmd"
 IF %ERRORLEVEL% NEQ 0 EXIT /B %ERRORLEVEL%
 
 pushd "%~dp0.."
-call "bazel.cmd" run //build:dist_generator -- %* <nul
+call ".\bazel.cmd" run //build:dist_generator -- %* <nul
 set _exit_code=%ERRORLEVEL%
 popd
 EXIT /B %_exit_code%

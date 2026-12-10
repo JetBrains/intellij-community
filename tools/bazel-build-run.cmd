@@ -140,7 +140,7 @@ goto :PARSEARGS
 
 pushd "%ROOT%"
 REM `<nul` keeps Bazel off the console stdin, which the binary below may need.
-call "bazel.cmd" build "%LABEL%" <nul
+call "%ROOT%\bazel.cmd" build "%LABEL%" <nul
 set "_exit_code=%ERRORLEVEL%"
 if not "%_exit_code%"=="0" goto :BUILDFAILED
 if not exist "%BINARY%" goto :NOBINARY
