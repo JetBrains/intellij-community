@@ -1006,6 +1006,7 @@ c:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_RUNTIME_CHECKABLE:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_RUNTIME_CHECKABLE_EXT:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_RUNTIME_EXT:com.jetbrains.python.psi.PyKnownDecorator
+- sf:TYPING_TYPE_CHECK_ONLY:com.jetbrains.python.psi.PyKnownDecorator
 - sf:UNITTEST_EXPECTED_FAILURE:com.jetbrains.python.psi.PyKnownDecorator
 - sf:UNITTEST_MOCK_PATCH:com.jetbrains.python.psi.PyKnownDecorator
 - sf:UNITTEST_SKIP:com.jetbrains.python.psi.PyKnownDecorator
