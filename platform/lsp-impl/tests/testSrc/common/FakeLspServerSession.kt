@@ -32,6 +32,13 @@ internal abstract class FakeLspServerSession : ServerSessionProtocolScope() {
    */
   abstract fun <Params : Any> receivedRequests(method: ClientToServerLspRequest<Params, *>): List<Params>
 
+  /**
+   * The text of [file] as the server has it: the text of `didOpen` with the `didChange` notifications after it applied, or `null`
+   * when the file is not open. The server reads the messages in order. So in the predicate of a request, it is the text that the
+   * client had when it sent the request. The editor document can be newer than that.
+   */
+  abstract fun documentText(file: VirtualFile): String?
+
   abstract fun <Params : Any> expectNotification(
     method: ClientToServerLspNotification<Params>,
     predicate: (Params) -> Boolean = { true },
@@ -142,6 +149,8 @@ internal class FakeLspServerSessionImpl(
 
   override fun <Params : Any> receivedRequests(method: ClientToServerLspRequest<Params, *>): List<Params> =
     server.getReceivedRequests(method.method).map { method.paramsClass.cast(it) }
+
+  override fun documentText(file: VirtualFile): String? = server.getDocumentText(fileUri(file))
 
   override fun <Params : Any> expectNotification(
     method: ClientToServerLspNotification<Params>,

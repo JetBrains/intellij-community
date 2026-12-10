@@ -12,6 +12,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.common.FakeLspServerSession
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeVisionFixture
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.CodeLens
 import org.eclipse.lsp4j.CodeLensOptions
+import org.eclipse.lsp4j.CodeLensParams
 import org.eclipse.lsp4j.CodeLensRegistrationOptions
 import org.eclipse.lsp4j.Command
 import org.eclipse.lsp4j.Position
@@ -79,7 +81,7 @@ class LspCodeLensTest {
       val serverSession = fakeLspIntegration.serverSession(virtualFile)
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && editorFixture.get().document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), Command("Run", "run"), null)
@@ -103,7 +105,7 @@ class LspCodeLensTest {
       val serverSession = fakeLspIntegration.serverSession(virtualFile)
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && editorFixture.get().document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), Command("Run", "run"), null),
@@ -128,7 +130,7 @@ class LspCodeLensTest {
       val serverSession = fakeLspIntegration.serverSession(virtualFile)
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && editorFixture.get().document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), Command("$(play) Run", "run"), null),
@@ -167,7 +169,7 @@ class LspCodeLensTest {
       }
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && editorFixture.get().document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), null, "lens-data")
@@ -203,7 +205,7 @@ class LspCodeLensTest {
       }
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && editorFixture.get().document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), null, "lens-data")
@@ -234,7 +236,7 @@ class LspCodeLensTest {
 
       // A lens without a command needs a resolve.
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(CodeLens(Range(Position(0, 0), Position(0, 1)), null, "lens-data"))
       }
@@ -276,7 +278,7 @@ class LspCodeLensTest {
       val document = codeInsight.editor.document
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), Command("$(play) Run", GUTTER_LENS_COMMAND), null),
@@ -328,7 +330,7 @@ class LspCodeLensTest {
       val document = codeInsight.editor.document
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), Command("$(play) Run", GUTTER_LENS_COMMAND), null),
@@ -353,7 +355,7 @@ class LspCodeLensTest {
       val document = codeInsight.editor.document
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(CodeLens(Range(Position(0, 0), Position(0, 1)), Command("Run", GUTTER_LENS_COMMAND), null))
       }
@@ -389,7 +391,7 @@ class LspCodeLensTest {
       val serverSession = fakeLspIntegration.serverSession(virtualFile)
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && editorFixture.get().document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(
           CodeLens(Range(Position(0, 0), Position(0, 1)), Command("Run", GUTTER_LENS_COMMAND), null),
@@ -425,7 +427,7 @@ class LspCodeLensTest {
       val document = codeInsight.editor.document
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
-        it.textDocument.uri == serverSession.fileUri(virtualFile) && document.textLength > 0
+        serverSession.isForTestText(it, virtualFile)
       }) {
         listOf(CodeLens(Range(Position(0, 0), Position(0, 1)), Command("Run", GUTTER_LENS_COMMAND), null))
       }
@@ -475,6 +477,15 @@ private fun CodeInsightTestFixture.configureLspFile(name: String): VirtualFile {
   (this as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
   return configureByText(name, "").virtualFile
 }
+
+/**
+ * Tells a code lens request for the text of the test from a request for the empty document that the file opens with.
+ *
+ * The client may pull the lenses of the empty document right after `didOpen`, and the server may read that request only after
+ * the test has set the text. So the check reads the text that the server has, not the editor document.
+ */
+private fun FakeLspServerSession.isForTestText(params: CodeLensParams, file: VirtualFile): Boolean =
+  params.textDocument.uri == fileUri(file) && !documentText(file).isNullOrEmpty()
 
 private suspend fun CodeInsightTestFixture.gutterTooltips(): List<String?> {
   // findAllGutters runs highlighting itself, so it must stay outside the read action.

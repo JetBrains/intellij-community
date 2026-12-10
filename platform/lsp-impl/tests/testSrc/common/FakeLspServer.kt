@@ -2,6 +2,7 @@ package com.intellij.platform.lsp.common
 
 import com.intellij.execution.process.SelfKiller
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.concurrency.AppExecutorUtil
 import kotlinx.coroutines.CancellationException
@@ -11,9 +12,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.future.future
+import org.eclipse.lsp4j.DidChangeTextDocumentParams
+import org.eclipse.lsp4j.DidCloseTextDocumentParams
+import org.eclipse.lsp4j.DidOpenTextDocumentParams
 import org.eclipse.lsp4j.InitializeResult
 import org.eclipse.lsp4j.ServerCapabilities
 import org.eclipse.lsp4j.ServerInfo
+import org.eclipse.lsp4j.TextDocumentContentChangeEvent
 import org.eclipse.lsp4j.TextDocumentSyncKind
 import org.eclipse.lsp4j.TextDocumentSyncOptions
 import org.eclipse.lsp4j.jsonrpc.Endpoint
@@ -35,6 +40,7 @@ import java.io.PipedOutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
@@ -116,6 +122,15 @@ internal open class FakeLspServer(
 
   /** The params of every [method] request, with or without an expectation. The server records a request before it answers. */
   fun getReceivedRequests(method: String): List<Any?> = receivedRequests.filter { it.first == method }.map { it.second }
+
+  /** The text of each open document by its URI, from `didOpen` and the `didChange` notifications that follow it. */
+  private val documentTexts = ConcurrentHashMap<String, String>()
+
+  /**
+   * The text of the document at [uri] as the server has it, or `null` when the document is not open.
+   * The message thread updates the text, so a predicate sees the text of the client's messages that came before its message.
+   */
+  fun getDocumentText(uri: String): String? = documentTexts[uri]
 
   protected val clientInputStream: PipedInputStream = PipedInputStream()
   protected val clientOutputStream: PipedOutputStream = PipedOutputStream()
@@ -238,6 +253,18 @@ internal open class FakeLspServer(
         "initialized" -> {
           initialized = true
         }
+        "textDocument/didOpen" -> {
+          val textDocument = (parameter as DidOpenTextDocumentParams).textDocument
+          documentTexts[textDocument.uri] = textDocument.text
+        }
+        "textDocument/didChange" -> {
+          val params = parameter as DidChangeTextDocumentParams
+          // computeIfPresent drops the text when a change does not apply, so the text is unknown then
+          documentTexts.computeIfPresent(params.textDocument.uri) { _, text -> applyContentChanges(text, params.contentChanges) }
+        }
+        "textDocument/didClose" -> {
+          documentTexts.remove((parameter as DidCloseTextDocumentParams).textDocument.uri)
+        }
         "textDocument/didSave" -> {
           didSaveNotificationCount.incrementAndGet()
         }
@@ -257,6 +284,23 @@ internal open class FakeLspServer(
 }
 
 private val LIFECYCLE_NOTIFICATIONS = setOf("initialized", "exit")
+
+/** Applies the full and the incremental changes of `textDocument/didChange` to [text]. Returns `null` for a range outside the text. */
+private fun applyContentChanges(text: String, changes: List<TextDocumentContentChangeEvent>): String? {
+  var result = text
+  for (change in changes) {
+    val range = change.range
+    if (range == null) {
+      result = change.text
+      continue
+    }
+    val start = StringUtil.lineColToOffset(result, range.start.line, range.start.character)
+    val end = StringUtil.lineColToOffset(result, range.end.line, range.end.character)
+    if (start !in 0..end || end > result.length) return null
+    result = result.replaceRange(start, end, change.text)
+  }
+  return result
+}
 
 private val WHITESPACE = Regex("\\s+")
 
