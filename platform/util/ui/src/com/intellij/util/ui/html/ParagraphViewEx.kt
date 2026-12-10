@@ -2,6 +2,7 @@
 package com.intellij.util.ui.html
 
 import com.intellij.util.asSafely
+import java.awt.Font
 import java.awt.Shape
 import java.awt.Toolkit
 import java.util.IdentityHashMap
@@ -64,13 +65,18 @@ open class ParagraphViewEx(elem: Element) : ParagraphView(elem) {
   }
 
   override fun calculateMinorAxisRequirements(axis: Int, r: SizeRequirements?): SizeRequirements {
-    val font = document.asSafely<StyledDocument>()?.getFont(attributes)
-               ?: container?.font
-    font
-      ?.let { container?.getFontMetrics(it) ?: Toolkit.getDefaultToolkit().getFontMetrics(font) }
-      .let { fontLineHeight = it?.height }
+    fontLineHeight = paragraphFont()?.let(::fontHeight)
     return super.calculateMinorAxisRequirements(axis, r)
   }
+
+  /** The font of the paragraph: the font of its attributes in a styled document, else the font of the container. */
+  internal fun paragraphFont(): Font? =
+    document.asSafely<StyledDocument>()?.getFont(attributes)
+    ?: container?.font
+
+  /** The height of [font] in the container. A scaled CSS `line-height` is a multiple of it, see [fontLineHeight]. */
+  internal fun fontHeight(font: Font): Int =
+    (container?.getFontMetrics(font) ?: Toolkit.getDefaultToolkit().getFontMetrics(font)).height
 
   override fun createRow(): View {
     return ParagraphRow(element)
