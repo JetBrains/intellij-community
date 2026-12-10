@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.ApplyKind
+import org.eclipse.lsp4j.Command
 import org.eclipse.lsp4j.CompletionApplyKind
 import org.eclipse.lsp4j.CompletionItem
 import org.eclipse.lsp4j.CompletionItemDefaults
@@ -38,6 +39,7 @@ import org.eclipse.lsp4j.CompletionList
 import org.eclipse.lsp4j.CompletionOptions
 import org.eclipse.lsp4j.CompletionRegistrationOptions
 import org.eclipse.lsp4j.CompletionTriggerKind
+import org.eclipse.lsp4j.InsertReplaceEdit
 import org.eclipse.lsp4j.InsertReplaceRange
 import org.eclipse.lsp4j.InsertTextFormat
 import org.eclipse.lsp4j.InsertTextMode
@@ -250,6 +252,86 @@ internal class LspCompletionTest {
         autoPopupTester.typeWithPauses("|")
       }
       serverSession.awaitExpected()
+    }
+  }
+
+  @Nested
+  inner class AutoPopup {
+    private val fakeLspIntegration by completionIntegrationFixture()
+
+    @Test
+    fun `a template command with an empty edit opens automatically`(): Unit = timeoutRunBlocking {
+      checkCommandAutoPopup("main")
+    }
+
+    @Test
+    fun `an override command with an empty edit opens automatically`(): Unit = timeoutRunBlocking {
+      checkCommandAutoPopup("override fun run() {...}")
+    }
+
+    @Test
+    fun `a fully typed plain item does not open automatically`(): Unit = timeoutRunBlocking {
+      checkAutoPopup("main", CompletionItem("main"), shouldShow = false)
+    }
+
+    @Test
+    fun `an empty edit without a command opens automatically`(): Unit = timeoutRunBlocking {
+      val position = Position(0, 3)
+      checkAutoPopup("mai", CompletionItem("main").apply {
+        textEdit = Either.forLeft(TextEdit(Range(position, position), ""))
+      })
+    }
+
+    private suspend fun checkCommandAutoPopup(label: String) {
+      val prefix = label.take(3)
+      val position = Position(0, prefix.length)
+      val range = Range(position, position)
+      checkAutoPopup(prefix, CompletionItem(label).apply {
+        textEdit = Either.forRight(InsertReplaceEdit("", range, range))
+        command = Command("Apply completion", "applyCompletion")
+      })
+    }
+
+    private suspend fun checkAutoPopup(
+      prefix: String,
+      item: CompletionItem,
+      expectedText: String = prefix,
+      shouldShow: Boolean = true,
+    ) {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", "${prefix.dropLast(1)}<caret>").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val position = Position(0, prefix.length)
+
+      serverSession.expectRequest(serverSession.COMPLETION, {
+        it.textDocument.uri == serverSession.fileUri(virtualFile) && it.position == position
+      }) {
+        Either.forLeft(listOf(item))
+      }
+
+      val autoPopupTester = CompletionAutoPopupTester(codeInsightFixture)
+      autoPopupTester.runWithAutoPopupEnabled {
+        autoPopupTester.typeWithPauses(prefix.takeLast(1))
+      }
+      serverSession.awaitExpected()
+
+      val lookup = withContext(Dispatchers.EDT) { autoPopupTester.lookup }
+      if (!shouldShow) {
+        assertNull(lookup)
+        return
+      }
+      assertNotNull(lookup)
+      assertTrue(withContext(Dispatchers.EDT) { lookup!!.isShown })
+      assertEquals(item.label, LookupElementPresentation.renderElement(lookup!!.items.single()).itemText)
+
+      if (item.command != null) {
+        serverSession.expectRequest(serverSession.EXECUTE_COMMAND, { it.command == item.command.command }) { }
+      }
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.finishLookup(Lookup.NORMAL_SELECT_CHAR)
+        codeInsightFixture.checkResult("$expectedText<caret>")
+      }
+      serverSession.awaitExpected()
+      assertEquals(if (item.command != null) 1 else 0, serverSession.receivedRequests(serverSession.EXECUTE_COMMAND).size)
     }
   }
 

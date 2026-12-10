@@ -812,11 +812,13 @@ public final class CompletionProgressIndicator extends ProgressIndicatorBase imp
   }
 
   private boolean isAlreadyInTheEditor(@NotNull LookupElement item) {
+    String lookupString = item.getLookupString();
+    if (lookupString.isEmpty()) return false;
+
     Editor editor = lookup.getEditor();
     int start = editor.getCaretModel().getOffset() - lookup.itemPattern(item).length();
     Document document = editor.getDocument();
-    return start >= 0 && StringUtil.startsWith(document.getImmutableCharSequence().subSequence(start, document.getTextLength()),
-                                               item.getLookupString());
+    return start >= 0 && StringUtil.startsWith(document.getImmutableCharSequence().subSequence(start, document.getTextLength()), lookupString);
   }
 
   void restorePrefix(@NotNull Runnable customRestore) {
