@@ -337,6 +337,7 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
    * The copy holds no UI component, editor or file editor, so the run content does not retain them.
    * A rerun of this environment gets the copy.
    * The method reads the values in a background read action, because a data rule can supply a value.
+   * The read action ends with the project.
    *
    * @return the promise that resolves when the environment holds the copy
    */
@@ -347,6 +348,7 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
       return Promises.resolvedPromise();
     }
     return ReadAction.nonBlocking(() -> createRerunDataContext(context))
+      .expireWith(myProject)
       .submit(AppExecutorUtil.getAppExecutorService())
       .then(rerunContext -> {
         synchronized (this) {
