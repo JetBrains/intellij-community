@@ -2,6 +2,7 @@
 @file:ApiStatus.Internal
 package org.intellij.plugins.markdown.extensions.jcef.commandRunner
 
+import org.intellij.plugins.markdown.injection.aliases.CodeFenceLanguageGuesser
 import org.jetbrains.annotations.ApiStatus
 
 fun trimMarkdownCommandPrompt(cmd: String, language: String = ""): String {
@@ -14,7 +15,7 @@ fun trimMarkdownCommandPrompt(cmd: String, language: String = ""): String {
 }
 
 private fun isConsole(language: String): Boolean {
-  return language.trim().takeWhile { !it.isWhitespace() }.equals("console", ignoreCase = true)
+  return CodeFenceLanguageGuesser.languageOf(language).equals("console", ignoreCase = true)
 }
 
 private fun shellCommands(lines: List<String>): List<String> {

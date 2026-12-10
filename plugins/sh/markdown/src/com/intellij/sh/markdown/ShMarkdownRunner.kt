@@ -11,6 +11,7 @@ import com.intellij.sh.run.ShCommandTitleUtil
 import com.intellij.sh.run.ShSelectedTerminalRunner
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.MarkdownCodeFenceRunner
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.MarkdownRunnerContext
+import org.intellij.plugins.markdown.injection.aliases.CodeFenceLanguageGuesser
 import org.intellij.plugins.markdown.service.runMarkdownCommandIfTrusted
 
 internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
@@ -22,7 +23,7 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
     return runMarkdownCommandIfTrusted(project) {
       val title = ShCommandTitleUtil.getTitle(command)
       val sourceFileUrl = context.sourceFileUrl
-      val shell = context.fenceLanguage?.trim()?.takeWhile { !it.isWhitespace() }?.lowercase()
+      val shell = context.fenceLanguage?.let(CodeFenceLanguageGuesser::languageOf)?.lowercase()
         ?.takeIf { it == "bash" || it == "sh" || it == "zsh" }
       fun createTerminal(workingDirectory: String) {
         selectedTerminalRunner.createNewTerminal(project, command, workingDirectory, title, sourceFileUrl, shell)

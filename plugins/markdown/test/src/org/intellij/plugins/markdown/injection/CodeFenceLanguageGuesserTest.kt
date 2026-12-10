@@ -35,6 +35,20 @@ internal class CodeFenceLanguageGuesserTest {
   }
 
   @Test
+  @TestFor(issues = ["IJPL-99091"])
+  fun `language lookup removes modifiers after a colon or a brace`() {
+    for (alias in listOf("markdown", "md", "Markdown")) {
+      for (suffix in listOf(":title=demo.md", ":a=b&b=d", "{highlight-lines:3}", "{1,3}", ":title=demo live", " {1,3}")) {
+        val infoString = "$alias$suffix"
+        assertSame(MarkdownLanguage.INSTANCE, CodeFenceLanguageGuesser.findLanguage(infoString), infoString)
+        assertSame(MarkdownLanguage.INSTANCE, CodeFenceLanguageGuesser.guessLanguageForInjection(infoString), infoString)
+      }
+    }
+    assertNull(CodeFenceLanguageGuesser.findLanguage("unknown-fence:title=demo"))
+    assertNull(CodeFenceLanguageGuesser.findLanguage(":markdown"))
+  }
+
+  @Test
   fun `language lookup preserves language names with spaces`(@TestDisposable disposable: Disposable) {
     val expected = object : Language("Code Fence Test"), InjectableLanguage {}
     Disposer.register(disposable) {
@@ -52,7 +66,7 @@ internal class CodeFenceLanguageGuesserTest {
     assertNull(Language.findLanguageByID("PowerShell"))
 
     for (alias in listOf("powershell", "posh", "pwsh", "PowerShell", "POSH", "PwSh")) {
-      for (suffix in listOf("", " title=demo live", "\ttitle=demo")) {
+      for (suffix in listOf("", " title=demo live", "\ttitle=demo", ":title=demo")) {
         val infoString = " \t$alias$suffix "
         assertEquals("PowerShell", CodeFenceLanguageGuesser.guessLanguageForExecution(infoString)?.id, infoString)
       }

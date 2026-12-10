@@ -70,11 +70,27 @@ object CodeFenceLanguageGuesser {
       if (language != null) {
         return language
       }
-      val index = name.indexOfLast { it.isWhitespace() }
-      if (index == -1) {
+      val index = name.indexOfLast(::isModifierSeparator)
+      if (index <= 0) {
         return null
       }
       name = name.substring(0, index).trimEnd()
     }
   }
+
+  /**
+   * The language part of [infoString]: the trimmed text before the first modifier separator.
+   * For example, `js title=app.js`, `js:title=app.js` and `js{1,3}` all give `js`.
+   * A separator at the start does not count, so `{python}` gives `{python}`.
+   */
+  @JvmStatic
+  @ApiStatus.Internal
+  fun languageOf(infoString: String): String {
+    val trimmed = infoString.trim()
+    val end = (1 until trimmed.length).firstOrNull { isModifierSeparator(trimmed[it]) } ?: trimmed.length
+    return trimmed.substring(0, end)
+  }
+
+  /** The Jewel bridge has the same set in its own `CodeFenceLanguageGuesser`. Keep the two sets equal. */
+  private fun isModifierSeparator(char: Char): Boolean = char.isWhitespace() || char == ':' || char == '{'
 }

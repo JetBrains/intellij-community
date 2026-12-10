@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.markdown.highlighting
 
+import com.intellij.idea.TestFor
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
@@ -55,6 +56,31 @@ class MarkdownTextMateHighlightingTests {
     readAction {
       assertSame(TextMateLanguage.LANGUAGE, myFixture.file.language)
       assertTrue(myFixture.file.name.endsWith(".bicep"))
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-99091"])
+  fun `test textmate fence with modifiers keeps the extension`() {
+    for (infoString in listOf("bicep title=main.bicep", "bicep:title=main.bicep", "bicep{1,3}", " Bicep:a=b ")) {
+      val guessed = CodeFenceLanguageGuesser.guessLanguageWithExtensionForInjection(infoString)
+      assertSame(TextMateLanguage.LANGUAGE, guessed?.first, infoString)
+      assertEquals("bicep", guessed?.second, infoString)
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-99091"])
+  fun `test native language fence with modifiers is not handled by textmate`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("test.md", """
+      ```xml:title=my-file.xml
+      <div><caret></div>
+      ```
+    """.trimIndent())
+
+    readAction {
+      assertFalse(myFixture.file.language.isKindOf(MarkdownLanguage.INSTANCE))
+      assertNotSame(TextMateLanguage.LANGUAGE, myFixture.file.language)
     }
   }
 

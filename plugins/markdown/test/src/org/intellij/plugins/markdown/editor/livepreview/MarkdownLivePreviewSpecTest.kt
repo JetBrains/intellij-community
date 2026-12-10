@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.markdown.editor.livepreview
 
+import com.intellij.idea.TestFor
 import com.intellij.ide.rpc.DocumentPatchVersion
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.readAction
@@ -299,6 +300,14 @@ class MarkdownLivePreviewSpecTest {
     assertEquals(listOf("```"), concealed("```kotlin\nopen\n"))
     assertEquals(listOf("```", " title=\"123\"", "```"), concealed("```java title=\"123\"\ncode\n```"))
     assertEquals(listOf("``` ", "```"), concealed("``` bash\necho one\n```"))
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-99091"])
+  fun testCodeFenceConcealsModifiersAfterAColonOrABrace() {
+    assertEquals(listOf("```", ":title=demo.kt", "```"), concealed("```kotlin:title=demo.kt\ncode\n```"))
+    assertEquals(listOf("```", "{highlight-lines:3}", "```"), concealed("```js{highlight-lines:3}\ncode\n```"))
+    assertEquals(listOf("```", "```"), concealed("```{python}\nprint(1)\n```"))
   }
 
   @Test

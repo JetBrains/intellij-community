@@ -145,6 +145,15 @@ internal class CodeFenceLanguageGuesserTest {
     }
 
     @Test
+    fun `should remove the modifiers after a colon or a brace in the info string`() {
+        maskResolvers()
+
+        for (infoString in listOf("html:title=x.html", "html:a=b&b=d", "html{highlight-lines:3}", "html{1,3}")) {
+            assertEquals(html, CodeFenceLanguageGuesser.guessLanguageForInjection(infoString)?.language, infoString)
+        }
+    }
+
+    @Test
     fun `should return null for an empty or blank info string`() {
         maskResolvers()
 

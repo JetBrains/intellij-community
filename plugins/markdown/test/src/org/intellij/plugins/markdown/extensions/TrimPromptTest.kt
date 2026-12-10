@@ -99,6 +99,7 @@ class TrimPromptTest {
 
   @Test fun `console info string ignores case and attributes`() {
     assertEquals(" whoami", strip("# whoami\nroot", " Console\ttitle=demo"))
+    assertEquals(" whoami", strip("# whoami\nroot", "console:title=demo"))
   }
 
   @Test fun `shell fence keeps a hash line as a comment`() {

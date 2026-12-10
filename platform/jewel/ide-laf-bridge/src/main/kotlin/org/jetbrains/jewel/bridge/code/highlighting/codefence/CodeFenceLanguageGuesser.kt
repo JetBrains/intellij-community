@@ -11,8 +11,9 @@ import com.intellij.lang.LanguageUtil
  * 1. The registered [CodeFenceLanguageResolver] extensions. The guesser gives each resolver the info string without
  *    changes.
  * 2. The alias table of the guesser. The guesser lowercases and trims the info string, and maps an alias, such as `kt`,
- *    to a language ID. When no registered language has that ID, it removes the last word and tries again. For example,
- *    `kotlin title=demo` gives the Kotlin language.
+ *    to a language ID. When no registered language has that ID, it removes the last modifier and tries again. A
+ *    whitespace, a `:` or a `{` starts a modifier. For example, `kotlin title=demo`, `kotlin:title=demo` and
+ *    `kotlin{1,3}` give the Kotlin language.
  *
  * The guesser returns `null` when no source gives an injectable language.
  */
@@ -54,11 +55,17 @@ internal object CodeFenceLanguageGuesser {
             if (language != null) {
                 return language
             }
-            val index = name.indexOfLast { it.isWhitespace() }
-            if (index == -1) {
+            val index = name.indexOfLast(::isModifierSeparator)
+            if (index <= 0) {
                 return null
             }
             name = name.substring(0, index).trimEnd()
         }
     }
+
+    /**
+     * Tells if [char] separates the language from a modifier in an info string. The Markdown plugin has the same set in
+     * `org.intellij.plugins.markdown.injection.aliases.CodeFenceLanguageGuesser`. Keep the two sets equal.
+     */
+    private fun isModifierSeparator(char: Char): Boolean = char.isWhitespace() || char == ':' || char == '{'
 }

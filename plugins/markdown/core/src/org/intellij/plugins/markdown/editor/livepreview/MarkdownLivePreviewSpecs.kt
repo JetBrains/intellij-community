@@ -21,6 +21,7 @@ import org.intellij.plugins.markdown.editor.tables.TableUtils
 import org.intellij.plugins.markdown.editor.tables.TableUtils.separatorRow
 import org.intellij.plugins.markdown.editor.fence.collectCodeSpanBackground
 import org.intellij.plugins.markdown.injection.MarkdownCodeFenceUtils
+import org.intellij.plugins.markdown.injection.aliases.CodeFenceLanguageGuesser
 import org.intellij.plugins.markdown.lang.MarkdownElementTypes
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypeSets
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
@@ -407,12 +408,11 @@ private fun PsiElement.toFenceSpecs(): List<MarkdownLivePreviewSpec> {
   )
 }
 
-/** The first word of the info string of a fence. The info token can start with the spaces after the marker. */
+/** The language of the info string of a fence. The info token can start with the spaces after the marker. */
 private fun fenceLanguageRange(info: ASTNode): TextRange {
   val text = info.text
-  val start = text.length - text.trimStart().length
-  val end = (start until text.length).firstOrNull { text[it].isWhitespace() } ?: text.length
-  return TextRange(info.startOffset + start, info.startOffset + end)
+  val start = info.startOffset + text.length - text.trimStart().length
+  return TextRange(start, start + CodeFenceLanguageGuesser.languageOf(text).length)
 }
 
 private fun codeFontRange(token: ASTNode): TextRange {

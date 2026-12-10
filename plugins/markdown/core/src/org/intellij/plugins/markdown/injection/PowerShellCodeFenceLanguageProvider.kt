@@ -5,11 +5,11 @@ import com.intellij.codeInsight.completion.CompletionParameters
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.lang.Language
 import org.intellij.plugins.markdown.injection.aliases.CodeFenceLanguageAliases
+import org.intellij.plugins.markdown.injection.aliases.CodeFenceLanguageGuesser
 
 internal class PowerShellCodeFenceLanguageProvider : CodeFenceLanguageProvider {
   override fun getLanguageByInfoString(infoString: String): Language? {
-    val name = infoString.trim().takeWhile { !it.isWhitespace() }
-    if (CodeFenceLanguageAliases.findRegisteredEntry(name) == "PowerShell") {
+    if (CodeFenceLanguageAliases.findRegisteredEntry(CodeFenceLanguageGuesser.languageOf(infoString)) == "PowerShell") {
       return PowerShellRunnerLanguage
     }
     return null
