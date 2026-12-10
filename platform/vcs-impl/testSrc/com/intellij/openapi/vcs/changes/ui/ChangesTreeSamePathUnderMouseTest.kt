@@ -7,10 +7,14 @@ import com.intellij.openapi.vcs.changes.CurrentContentRevision
 import com.intellij.openapi.vcs.changes.LocalChangeListImpl
 import com.intellij.platform.vcs.changes.ChangesUtil
 import com.intellij.platform.vcs.impl.changes.changesViewFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.ui.ClientProperty
+import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.tree.TreeUtil
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -22,6 +26,7 @@ import java.awt.event.MouseListener
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreePath
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A changes view refresh makes new nodes for the same items. A click that crosses the refresh reaches
@@ -115,11 +120,13 @@ internal class ChangesTreeSamePathUnderMouseTest {
   }
 
   /**
-   * Waits until the one-shot `TreeAutoscrollUnblock` timer that a press on a [com.intellij.ui.treeStructure.Tree] starts fires.
+   * Waits until the one-shot `TreeAutoscrollUnblock` timer that a press on a [Tree] starts fires.
    * The test framework fails a test that leaves a Swing timer pending.
    */
-  private fun awaitAutoScrollUnblockTimer() {
-    Thread.sleep(700)
+  private fun awaitAutoScrollUnblockTimer() = timeoutRunBlocking {
+    waitUntil("the tree ends its autoscroll block", 5.seconds) {
+      ClientProperty.get(view, Tree.AUTO_SCROLL_FROM_SOURCE_BLOCKED) == null
+    }
   }
 
   private fun checkBoxPoint(path: TreePath): Point {
