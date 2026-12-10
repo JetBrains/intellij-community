@@ -2,9 +2,9 @@
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <plugin id="com.intellij.modules.xml"/>
-    <module name="intellij.platform.backend"/>
     <plugin id="com.intellij.platform.images"/>
     <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.backend.baseline"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
@@ -35,12 +35,16 @@
 
     <completion.contributor language="Markdown"
                             implementationClass="org.intellij.plugins.markdown.images.editor.completion.MarkdownImageTagCompletionContributor"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <codeInsight.lineMarkerProvider language="HTML"
                                     implementationClass="org.intellij.plugins.markdown.images.editor.ConfigureHtmlImageLineMarkerProvider"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <codeInsight.lineMarkerProvider language="Markdown"
                                     implementationClass="org.intellij.plugins.markdown.images.editor.ConfigureMarkdownImageLineMarkerProvider"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <codeInsight.lineMarkerProvider language="Markdown"
                                     implementationClass="org.intellij.plugins.markdown.images.editor.ConfigureTextHtmlImageLineMarkerProvider"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <intentionAction>
       <language>Markdown</language>
       <className>org.intellij.plugins.markdown.images.editor.MarkdownConfigureImageIntention</className>

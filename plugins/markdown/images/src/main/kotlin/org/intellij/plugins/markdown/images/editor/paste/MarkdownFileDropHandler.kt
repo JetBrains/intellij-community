@@ -114,6 +114,7 @@ class MarkdownFileDropHandler : FileDropHandler {
       }
     }
 
+    @Suppress("SplitModeApiUsage")
     private fun findFirstHeaderText(path: Path, project: Project): String? {
       val virtualFile = VirtualFileManager.getInstance().findFileByNioPath(path) ?: return null
       val markdownFile = PsiManager.getInstance(project).findFile(virtualFile) as? MarkdownFile ?: return null

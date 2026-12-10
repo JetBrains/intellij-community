@@ -56,6 +56,7 @@ import com.intellij.openapi.application.impl.InternalUICustomization;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.CustomFoldRegion;
 import com.intellij.openapi.editor.EditorBundle;
+import com.intellij.openapi.editor.EditorDropHandler;
 import com.intellij.openapi.editor.EditorGutterAction;
 import com.intellij.openapi.editor.EditorKind;
 import com.intellij.openapi.editor.EditorSettings;
@@ -411,7 +412,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
         }
         else if (attachedObject instanceof DnDNativeTarget.EventInfo dndEventInfo && settings().isDndEnabled()) {
           Transferable transferable = dndEventInfo.getTransferable();
-          if (transferable != null && transferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
+          if (transferable != null && canDrop(transferable)) {
             success = EditorImpl.handleDrop(myEditor, transferable, e.getAction().getActionId());
           }
         }
@@ -434,7 +435,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
         }
         else if (attachedObject instanceof DnDNativeTarget.EventInfo dragEventInfo && settings().isDndEnabled()) {
           Transferable transferable = dragEventInfo.getTransferable();
-          if (transferable != null && transferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
+          if (transferable != null && canDrop(transferable)) {
             int line = convertPointToLineNumber(e.getPoint());
             if (line != -1) {
               e.setDropPossible(true);
@@ -453,6 +454,12 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       })
       .enableAsNativeTarget() // required to accept dragging from editor (as editor component doesn't use DnDSupport to implement drag-n-drop)
       .install();
+  }
+
+  private boolean canDrop(@NotNull Transferable transferable) {
+    EditorDropHandler dropHandler = myEditor.getDropHandler();
+    return dropHandler != null && dropHandler.canHandleDrop(transferable.getTransferDataFlavors()) ||
+           transferable.isDataFlavorSupported(DataFlavor.stringFlavor);
   }
 
   @NotNull Image getDragImage(@NotNull GutterMark renderer) {
