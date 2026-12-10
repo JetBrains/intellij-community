@@ -6,6 +6,7 @@ import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.psi.PyKnownDecorator
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
@@ -333,6 +334,31 @@ class PyAttributeAndDescriptorTypeTest : PyCodeInsightTestCase() {
 
   @Nested
   inner class AttributeTypeInference {
+    @Test
+    @TestFor(classes = [PyKnownDecorator::class])
+    fun `overloads of descriptor get with type_check_only choose by the access`() = test("""
+      from mod import Model
+
+      on_class = Model.field
+      #└ TYPE int
+      on_instance = Model().field
+      #└ TYPE str
+      """.trimIndent(),
+      "mod.pyi" to """
+        from typing import Any, overload, type_check_only
+
+        class Field:
+            @overload
+            @type_check_only
+            def __get__(self, instance: None, owner: Any) -> int: ...
+            @overload
+            @type_check_only
+            def __get__(self, instance: object, owner: Any) -> str: ...
+
+        class Model:
+            field: Field
+        """.trimIndent())
+
     @Test
     @TestFor(issues = ["PY-7040"])
     fun `instance attribute shadows class attribute of different type`() = test("""

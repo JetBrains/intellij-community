@@ -35,6 +35,7 @@ class PyStdKnownDecoratorProvider : PyKnownDecoratorProvider {
       PyKnownDecorator.TYPING_DEPRECATED,
       PyKnownDecorator.TYPING_NO_TYPE_CHECK,
       PyKnownDecorator.TYPING_NO_TYPE_CHECK_EXT,
+      PyKnownDecorator.TYPING_TYPE_CHECK_ONLY,
       PyKnownDecorator.TYPING_DATACLASS_TRANSFORM,
       PyKnownDecorator.TYPING_DATACLASS_TRANSFORM_EXT,
       PyKnownDecorator.WARNING_DEPRECATED,
