@@ -55,7 +55,9 @@ import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.sdk.ModuleOrProject
 import org.jetbrains.annotations.ApiStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.TestOnly
 import java.awt.BorderLayout
 import java.awt.Cursor
 import java.awt.Dimension
@@ -317,6 +319,9 @@ class PyPackagesTreePane(
   /** Cached package manager for [currentInterpreter]; kept alongside so the loader / reload paths do not resolve it twice. */
   private var currentManager: PythonPackageManager? = null
 
+  /** The load of the shown packages that runs now, see [loadInterpreter] and [refreshCurrentInterpreter]. */
+  private var loadJob: Job? = null
+
   init {
     project.messageBus.connect(parentDisposable).subscribe(
       PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC,
@@ -325,8 +330,34 @@ class PyPackagesTreePane(
           if (interpreter != currentInterpreter) return
           ApplicationManager.getApplication().invokeLater({ reloadCurrentInterpreter() }, project.disposed)
         }
+
+        override fun declaredPackagesChanged(interpreter: PythonInterpreter) {
+          PyPackageCoroutine.launch(project, Dispatchers.EDT) {
+            if (interpreter == currentInterpreter) refreshCurrentInterpreter()
+          }
+        }
       },
     )
+  }
+
+  /** Shows the packages of [currentInterpreter] again, and keeps the shown rows until the new rows are ready. */
+  private fun refreshCurrentInterpreter() {
+    val interpreter = currentInterpreter ?: return
+    // A load without a manager has not read the packages yet, so it shows the new state itself.
+    val manager = currentManager ?: return
+    loadJob?.cancel()
+    loadJob = PyPackageCoroutine.launch(project, Dispatchers.IO) {
+      val uiState = safeLoadPackageTree(manager)
+      withContext(Dispatchers.EDT) {
+        if (currentInterpreter == interpreter) applyUiState(uiState)
+      }
+    }
+  }
+
+  /** Waits until the pane shows the packages of the last load. */
+  @TestOnly
+  internal suspend fun awaitPackagesShown() {
+    withContext(Dispatchers.EDT) { loadJob }?.join()
   }
 
   /**
@@ -378,7 +409,8 @@ class PyPackagesTreePane(
     currentManager = null
     applyUiState(PackageTreeUiState.loading())
 
-    PyPackageCoroutine.launch(project, Dispatchers.IO) {
+    loadJob?.cancel()
+    loadJob = PyPackageCoroutine.launch(project, Dispatchers.IO) {
       val manager = PythonPackageManager.forPythonInterpreter(interpreter)
       if (invalidateCache) manager.treeProvider?.invalidateCache()
       val stillCurrent = withContext(Dispatchers.EDT) {
