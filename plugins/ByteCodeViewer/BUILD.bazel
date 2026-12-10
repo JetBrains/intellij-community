@@ -108,7 +108,9 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/lang-api:lang",
         "//platform/testFramework",
-        "//libraries/junit4",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.java.byteCodeViewer.tests` end

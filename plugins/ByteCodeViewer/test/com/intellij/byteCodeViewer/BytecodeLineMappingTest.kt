@@ -1,16 +1,26 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.byteCodeViewer
 
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.testNameFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-internal class BytecodeLineMappingTest : BasePlatformTestCase() {
+@TestApplication
+internal class BytecodeLineMappingTest {
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private val testName by testNameFixture(lowerCaseFirstLetter = false)
+
   private fun getSelectionFromSource(text: String): Pair<Int, Int> {
-    myFixture.configureByText(getTestName(false) + ".java", text)
+    myFixture.configureByText("$testName.java", text)
     val sourceDocument = myFixture.editor.document
 
-    val sourceStartOffset = myFixture.editor.selectionModel.selectionStart
-    val sourceEndOffset = myFixture.editor.selectionModel.selectionEnd
+    val sourceStartOffset = runReadActionBlocking { myFixture.editor.selectionModel.selectionStart }
+    val sourceEndOffset = runReadActionBlocking { myFixture.editor.selectionModel.selectionEnd }
 
     val startLine = sourceDocument.getLineNumber(sourceStartOffset)
     val endLine = sourceDocument.getLineNumber(sourceEndOffset)
@@ -43,6 +53,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
                  bytecode.lines().subList(fromIndex = bytecodeSelectionStartLine, toIndex = bytecodeSelectionEndLine).joinToString("\n"))
   }
 
+  @Test
   fun `test removeDebugInfo`() {
     val actualStrippedBytecode = removeDebugInfo(simple1.bytecodeWithDebugInfo)
     val expectedStrippedBytecode = """
@@ -81,6 +92,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     assertEquals(expectedStrippedBytecode, simple1.bytecode)
   }
 
+  @Test
   fun `test simple 1 method body start`() {
 
     val source = """
@@ -104,6 +116,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 method body start (show debug info)`() {
 
     val source = """
@@ -127,6 +140,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 method body - single line selected`() {
     val source = """
       package simple1;
@@ -153,6 +167,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 method body - single line selected (show debug info)`() {
     val source = """
       package simple1;
@@ -178,6 +193,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 method body - from brace to brace`() {
     val source = """
       package simple1;
@@ -204,6 +220,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 method body - from brace to brace (show debug info)`() {
     val source = """
       package simple1;
@@ -232,6 +249,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 method body end`() {
     val source = """
       package simple1;
@@ -255,6 +273,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
   }
 
 
+  @Test
   fun `test simple 1 method body end (show debug info)`() {
     val source = """
       package simple1;
@@ -278,6 +297,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 class`() {
     val source = """
       package simple1;
@@ -302,6 +322,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 1 class (show debug info)`() {
     val source = """
       package simple1;
@@ -327,6 +348,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 2 - single field selected`() {
     val source = """
       package simple2;
@@ -355,6 +377,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 2 - single field selected (show debug info)`() {
     val source = """
       package simple2;
@@ -384,6 +407,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 2 - two fields selected`() {
     val source = """
       package simple2;
@@ -418,6 +442,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 2 - two fields selected (show debug info)`() {
     val source = """
       package simple2;
@@ -453,6 +478,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 2 method body - two lines selected`() {
     val source = """
       package simple2;
@@ -486,6 +512,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 2 method body - two lines selected (show debug info)`() {
     val source = """
       package simple2;
@@ -521,6 +548,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 3 - conditional jumps (1)`() {
     val source = """
       package simple3;
@@ -577,6 +605,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 3 - conditional jumps (1) (show debug info)`() {
     val source = """
       package simple3;
@@ -635,6 +664,7 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test simple 3 - conditional jumps (2)`() {
     val source = """
       package simple3;
@@ -699,6 +729,8 @@ internal class BytecodeLineMappingTest : BasePlatformTestCase() {
    * Bytecode without debug info were created with [removeDebugInfo].
    */
   companion object Fixtures {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+
     data class Fixture(
       val source: String,
       val bytecode: String,
