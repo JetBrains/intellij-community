@@ -115,7 +115,6 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     push(PropertyInitializer)
     push(FieldAnnotations)
     push(SourceAnnotation)
-    push(QuotedAnnotationArguments)
     push(QuotedEnumEntry)
     push(AnonymousObjectType)
 }
@@ -283,22 +282,6 @@ private object SourceAnnotation : KaPieceRenderer<Pair<KaAnnotation, AnnotationU
         if (target != null) output.append(target.renderName, KaTextAttribute.Keyword).punctuation(":")
         output.append(name?.render() ?: "ERROR_ANNOTATION", KotlinQuickDocTextAttribute.ERROR)
         render(annotation, KaPiece.AnnotationValues)
-        return true
-    }
-}
-
-/** Keeps backticks around annotation argument names that need them. */
-private object QuotedAnnotationArguments : KaPieceRenderer<KaAnnotation>(KaPiece.AnnotationValues) {
-    context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
-    override fun render(value: KaAnnotation, next: () -> Unit): Boolean {
-        if (value.arguments.none { it.name.render() != it.name.asString() }) return false
-        output.punctuation("(")
-        value.arguments.forEachIndexed { index, argument ->
-            if (index > 0) output.punctuation(",").space()
-            output.append(argument.name.render(), KaTextAttribute.Identifier).space().punctuation("=").space()
-            render(argument.expression, KaPiece.AnnotationValue)
-        }
-        output.punctuation(")")
         return true
     }
 }
