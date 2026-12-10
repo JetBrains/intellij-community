@@ -8,8 +8,22 @@ from testing import HelpersTestCase
 from testing import _helpers_pycharm_root
 from testing import python3_only
 
+class _RunnerToolsTestCase(HelpersTestCase):
+    def _write(self, name, content):
+        with open(self.resolve_in_temp_dir(name), "w") as f:
+            f.write(textwrap.dedent(content))
+
+    def _run(self, args):
+        env = os.environ.copy()
+        env.pop("JB_UNITTEST_RUNNER_SCRIPT", None)
+        env.pop("JB_USE_PARALLEL_TREE_MANAGER", None)
+        env["PWD"] = self.temp_dir
+        env["PYTHONPATH"] = _helpers_pycharm_root
+        return subprocess.run([sys.executable] + args, cwd=self.temp_dir, env=env, capture_output=True, text=True)
+
+
 @python3_only
-class JBRunnerToolsSubtestTest(HelpersTestCase):
+class JBRunnerToolsSubtestTest(_RunnerToolsTestCase):
     def test_serial_mode_subtests(self):
         self._write("test_sub.py", """\
             import unittest
@@ -80,18 +94,6 @@ class JBRunnerToolsSubtestTest(HelpersTestCase):
             },
         )
 
-    def _write(self, name, content):
-        with open(self.resolve_in_temp_dir(name), "w") as f:
-            f.write(textwrap.dedent(content))
-
-    def _run(self, args):
-        env = os.environ.copy()
-        env.pop("JB_UNITTEST_RUNNER_SCRIPT", None)
-        env.pop("JB_USE_PARALLEL_TREE_MANAGER", None)
-        env["PWD"] = self.temp_dir
-        env["PYTHONPATH"] = _helpers_pycharm_root
-        return subprocess.run([sys.executable] + args, cwd=self.temp_dir, env=env, capture_output=True, text=True)
-
     @staticmethod
     def _test_tree(output):
         """
@@ -116,3 +118,38 @@ class JBRunnerToolsSubtestTest(HelpersTestCase):
             elif event == "testIgnored":
                 results[attributes["nodeId"]] = "ignored"
         return {names[node_id]: (names[parents[node_id]], result) for node_id, result in results.items()}
+
+
+@python3_only
+class JBRunnerToolsMessageTest(_RunnerToolsTestCase):
+    def test_message_without_name_is_passed_on(self):
+        # With pytest-cov, the pytest plugin reports the coverage statistics, and an error of that report, after the tests
+        self._write("report.py", """\
+            import sys
+
+            import _jb_runner_tools
+
+            _jb_runner_tools.start_protocol()
+            messages = _jb_runner_tools.NewTeamcityServiceMessages(sys.stdout)
+            messages.buildStatisticLinesCovered(5)
+            messages.customMessage("Coverage statistics reporting failed", "ERROR", errorDetails="details")
+        """)
+
+        result = self._run([self.resolve_in_temp_dir("report.py")])
+
+        self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+        events = []
+        for line in result.stdout.splitlines():
+            match = re.match(r"##teamcity\[(\w+) ", line)
+            if match:
+                attributes = dict(re.findall(r" (\w+)='((?:[^'|]|\|.)*)'", line))
+                attributes.pop("timestamp", None)
+                events.append((match.group(1), attributes))
+        # The first event is the enteredTheMatrix of start_protocol
+        self.assertEqual(
+            events[1:],
+            [
+                ("buildStatisticValue", {"key": "CodeCoverageAbsLCovered", "value": "5"}),
+                ("message", {"text": "Coverage statistics reporting failed", "status": "ERROR", "errorDetails": "details"}),
+            ],
+        )
