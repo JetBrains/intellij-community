@@ -2,8 +2,8 @@
 package com.jetbrains.python.psi.resolve
 
 import com.intellij.psi.PsiErrorElement
-import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiWhiteSpace
+import com.intellij.psi.impl.source.resolve.FileContextUtil
 import com.intellij.psi.util.QualifiedName
 import com.intellij.psi.util.siblings
 import com.jetbrains.python.psi.PyClass
@@ -22,7 +22,7 @@ class PyIPythonBuiltinReferenceResolveProvider : PyReferenceResolveProvider {
   private val underscoreRegex = "_[0-9]*".toRegex()
 
   override fun resolveName(element: PyQualifiedExpression, context: TypeEvalContext): List<RatedResolveResult> {
-    if (!needToResolve(context)) return emptyList()
+    if (!isInJupyterFile(element)) return emptyList()
     val name = element.referencedName ?: return emptyList()
     if (name matches underscoreRegex) {
       return resolveOut(element, context)
@@ -46,14 +46,14 @@ class PyIPythonBuiltinReferenceResolveProvider : PyReferenceResolveProvider {
   }
 
   /**
-  We resolve IPython built-ins in PyCharm PRO in Jupyter files only.
+   * Tells if [element] is in a Jupyter notebook, where the IPython built-ins resolve.
+   * For a code fragment or an injected fragment, the file of its context decides.
    */
-  private fun needToResolve(context: TypeEvalContext): Boolean {
-    val psiFile = context.origin ?: return false
-    return isJupyterFile(psiFile)
+  private fun isInJupyterFile(element: PyQualifiedExpression): Boolean {
+    val file = element.containingFile ?: return false
+    val contextFile = FileContextUtil.getContextFile(file) ?: file
+    return contextFile.originalFile.virtualFile?.extension == "ipynb"
   }
-
-  private fun isJupyterFile(element: PsiFile): Boolean = element.virtualFile?.extension == "ipynb"
 
   private fun resolveDisplay(element: PyQualifiedExpression): List<RatedResolveResult> {
     val resolveContext = fromFoothold(element)
