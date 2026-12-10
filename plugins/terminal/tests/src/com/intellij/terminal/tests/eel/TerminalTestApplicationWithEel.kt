@@ -7,7 +7,11 @@ import com.intellij.platform.testFramework.junit5.eel.params.api.SshTest
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.platform.testFramework.junit5.eel.params.api.WslTest
 import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.condition.OS
+
+@TestOnly
+const val TERMINAL_EEL_TEST_TAG: String = "eel-terminal"
 
 /**
  * Builds an Ubuntu 24.04 image with the shells, process tools, and UTF-8 locale that the Terminal tests require.
@@ -29,10 +33,10 @@ class TerminalDockerTestImageProvider : DockerTestImageProvider {
  * Ultimate runs execute on the environment that `-Deel.test.fixtures` selects.
  *
  * `osesMayNotHaveRemoteEels` includes all host OSes until https://youtrack.jetbrains.com/issue/MRI-4594 is resolved.
- * Local runs without `IJent` binaries (see https://youtrack.jetbrains.com/issue/IJPL-197291) or remote providers skip unavailable environments.
  */
 @TestOnly
 @Target(AnnotationTarget.CLASS)
+@Tag(TERMINAL_EEL_TEST_TAG)
 @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
 @DockerTest(imageProvider = TerminalDockerTestImageProvider::class, mandatory = false)
 @WslTest(mandatory = false)
