@@ -2,9 +2,12 @@
 package com.intellij.python.pyproject.model.evolution
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.extensions.TechnologyFilter
+import com.intellij.openapi.extensions.TechnologyFilterListener
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.fileLogger
@@ -51,7 +54,9 @@ import com.jetbrains.python.project.isMain
 import com.jetbrains.python.project.project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -250,6 +255,7 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
       merge(
         WorkspaceModel.getInstance(project).eventLog.filter { it.affectsPyProjects() }.map { },
         interpreterChanges(),
+        technologyChanges(),
       )
         .onStart { emit(Unit) }
         .conflate()
@@ -329,6 +335,17 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
 
   private suspend fun selectedFile(): VirtualFile? = withContext(Dispatchers.UI) {
     FileEditorManager.getInstance(project).selectedFiles.firstOrNull()
+  }
+
+  /**
+   * An event for each change of the technologies that apply to [project]. The Python technology makes the root module a
+   * Python project in a product with technologies, see `com.intellij.python.pyproject.model.internal.pyProject.create`.
+   */
+  private fun technologyChanges(): Flow<Unit> = callbackFlow {
+    ApplicationManager.getApplication().messageBus.connect(this).subscribe(TechnologyFilter.TOPIC, TechnologyFilterListener { changed ->
+      if (changed == project) trySend(Unit)
+    })
+    awaitClose()
   }
 
   /**

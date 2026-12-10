@@ -6,7 +6,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -18,6 +17,7 @@ import com.jetbrains.python.project.impl.PyProjectService
 import com.jetbrains.python.venvReader.Directory
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
+import java.nio.file.Path
 
 /**
  * Python project which currently sits on top of [Module], but that might be changed soon.
@@ -104,7 +104,11 @@ fun Project.pyProjectChanges(): Flow<Unit> =
  */
 @get:ApiStatus.Internal
 val PyProject.isMain: Boolean
-  get() = project.basePath?.let(FileUtil::toSystemIndependentName) == FileUtil.toSystemIndependentName(baseDir.toString())
+  get() = project.isBaseDir(baseDir)
+
+/** Whether [dir] is the base dir of this project. The main [PyProject] is at it, see [PyProject.isMain]. */
+@ApiStatus.Internal
+fun Project.isBaseDir(dir: Directory): Boolean = basePath?.let { Path.of(it) } == dir
 
 /**
  * This module as a [PyProject] at its content root, also when it is no Python project yet: [PyProject.asPyProject] is
