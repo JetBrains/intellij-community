@@ -10,6 +10,7 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.Ref;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.JavaPsiFacade;
@@ -23,6 +24,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementFactory;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiLambdaExpression;
 import com.intellij.psi.PsiLiteralExpression;
 import com.intellij.psi.PsiManager;
@@ -36,9 +38,11 @@ import com.intellij.psi.PsiNewExpression;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiReferenceExpression;
+import com.intellij.psi.PsiSuperExpression;
 import com.intellij.psi.PsiThisExpression;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiVariable;
+import com.intellij.psi.SyntaxTraverser;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.javadoc.PsiDocTagValue;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -62,11 +66,13 @@ import com.intellij.usageView.UsageViewDescriptor;
 import com.intellij.usageView.UsageViewUtil;
 import com.intellij.util.CommonJavaRefactoringUtil;
 import com.intellij.util.IncorrectOperationException;
+import com.intellij.util.ObjectUtils;
 import com.intellij.util.VisibilityUtil;
 import com.intellij.util.containers.MultiMap;
 import com.siyeh.ig.psiutils.ExpressionUtils;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,12 +179,38 @@ public class MoveInstanceMethodProcessor extends BaseRefactoringProcessor{
       }
     }
 
+    PsiSuperExpression superExpression = findOuterSuperExpression();
+    if (superExpression != null) {
+      String message = JavaRefactoringBundle.message("move.method.super.reference.conflict",
+                                                     RefactoringUIUtil.getDescription(myMethod, true),
+                                                     RefactoringUIUtil.getDescription(myTargetClass, false));
+      conflicts.putValue(superExpression, StringUtil.capitalize(message));
+    }
+
     try {
       ConflictsUtil.checkMethodConflicts(myTargetClass, myMethod, getPatternMethod(), conflicts);
     }
     catch (IncorrectOperationException ignored) {}
 
     return showConflicts(conflicts, usages);
+  }
+
+  /**
+   * @return the first {@code super} expression in the method body that refers to a class outside the method, or null if there is none.
+   * Such an expression has no equivalent in the target class.
+   */
+  private @Nullable PsiSuperExpression findOuterSuperExpression() {
+    PsiCodeBlock body = myMethod.getBody();
+    if (body == null) return null;
+    return SyntaxTraverser.psiTraverser(body).filter(PsiSuperExpression.class).find(expression -> {
+      PsiJavaCodeReferenceElement qualifier = expression.getQualifier();
+      PsiClass contextClass = qualifier == null ? null : ObjectUtils.tryCast(qualifier.resolve(), PsiClass.class);
+      if (contextClass == null || contextClass.isInterface()) {
+        // Interface.super.m() refers to a superinterface of the enclosing class
+        contextClass = PsiUtil.getContainingClass(expression);
+      }
+      return contextClass != null && !PsiTreeUtil.isAncestor(myMethod, contextClass, true);
+    });
   }
 
   /**

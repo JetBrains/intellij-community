@@ -15,10 +15,14 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.VisibilityUtil;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaTestDescriptor;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @TestApplication
 public class MoveInstanceMethodTest {
@@ -185,6 +189,27 @@ public class MoveInstanceMethodTest {
   @Test
   public void testParameterMethodReference() {
     BaseRefactoringProcessor.ConflictsInTestsException.withIgnoredConflicts(()->doTest(true, 0));
+  }
+
+  @Test
+  public void testSuperCall() {
+    BaseRefactoringProcessor.ConflictsInTestsException exception =
+      assertThrows(BaseRefactoringProcessor.ConflictsInTestsException.class, () -> doTest(true, 0));
+    assertEquals(List.of("Method C.m(B) uses 'super'. This reference is not valid in class B."),
+                 List.copyOf(exception.getMessages()));
+  }
+
+  @Test
+  public void testSuperCallInAnonymousClassArgument() {
+    BaseRefactoringProcessor.ConflictsInTestsException exception =
+      assertThrows(BaseRefactoringProcessor.ConflictsInTestsException.class, () -> doTest(true, 0));
+    assertEquals(List.of("Method C.m(B) uses 'super'. This reference is not valid in class B."),
+                 List.copyOf(exception.getMessages()));
+  }
+
+  @Test
+  public void testSuperCallInAnonymousClass() {
+    doTest(true, 0);
   }
 
   private void doTest(boolean isTargetParameter, int targetIndex) {

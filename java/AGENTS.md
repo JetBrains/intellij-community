@@ -57,6 +57,13 @@ monorepo only. A community checkout cannot run the check, but the rule holds the
   code-placement worker of the `remote-dev` skill before you move code between them.
 - `intellij.java.tests` owns `testSrc` and `testData`.
 
+## PSI
+
+- To find the class that contains an element, use `PsiUtil.getContainingClass`. Do not use
+  `PsiTreeUtil.getParentOfType(element, PsiClass.class)`. The argument list of an anonymous class
+  is a child of that class in the PSI tree. But its expressions run in the outer class, and only
+  `PsiUtil.getContainingClass` skips the anonymous class there.
+
 ## Tests
 
 ```bash

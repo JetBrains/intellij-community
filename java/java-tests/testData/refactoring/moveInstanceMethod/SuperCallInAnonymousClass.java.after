@@ -1,0 +1,12 @@
+public class A {
+}
+class B {
+    public String m() {
+        return new Object() {
+            @Override
+            public String toString() {
+                return super.toString();
+            }
+        }.toString();
+    }
+}
