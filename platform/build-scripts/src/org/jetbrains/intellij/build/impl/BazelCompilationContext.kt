@@ -235,13 +235,15 @@ val bazelOutputRoot: Path? by lazy {
 
   val path = Path.of(URI.create(url.path.substringBefore("!/")))
 
-  if (path.none { it.pathString == "bazel-out" }) {
+  // A launcher can address the jar through the `out/bazel-bin` symlink; only the real path holds `bazel-out`.
+  val realPath = path.toRealPath()
+
+  if (realPath.none { it.pathString == "bazel-out" }) {
     // not running from bazel out
     return@lazy null
   }
 
-  // resolving all symlinks should lead to the bazel output directory
-  val outputRoot = cutBazelOutputRoot(path.toRealPath()) {
+  val outputRoot = cutBazelOutputRoot(realPath) {
     "Unable to find 'execroot' directory in the path: $it. class output: url=$url, path=$path"
   }
   Span.current().addEvent("Bazel output root: $outputRoot")
