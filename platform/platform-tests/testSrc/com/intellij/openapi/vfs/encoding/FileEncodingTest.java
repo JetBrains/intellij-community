@@ -905,10 +905,12 @@ public class FileEncodingTest implements TestDialog {
     assertEquals(WINDOWS_1251, file.getCharset());
 
     Document document = requireNonNull(ReadAction.computeBlocking(() -> documentManager.getDocument(file)));
-    change(file, StandardCharsets.UTF_8);
-    assertEquals(StandardCharsets.UTF_8, file.getCharset());
-
-    globalUndo();
+    // The change queues a document reload. One EDT event for the change and the undo runs that reload after the undo.
+    runInEdtAndWait(() -> {
+      change(file, StandardCharsets.UTF_8);
+      assertEquals(StandardCharsets.UTF_8, file.getCharset());
+      globalUndo();
+    });
     runInEdtAndWait(PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue);
 
     assertEquals(WINDOWS_1251, file.getCharset());
