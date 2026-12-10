@@ -166,6 +166,7 @@ fun useAnon() = "abc".anon()
 ```
 
 More issues: KTIJ-40484, KTIJ-41382, KTIJ-41406, KTIJ-41488, KTIJ-41111.
+KTIJ-41510: "Convert to 'value class'" adds `value` to a data class, and the two modifiers are incompatible.
 
 ### Types
 
@@ -373,6 +374,45 @@ class Square(val side: Int) : Shape {
 ```
 
 More issues: KTIJ-41490, KTIJ-41491, KTIJ-41492, KTIJ-41110.
+
+### Expect and actual declarations
+
+An action that changes an `expect` declaration must also change each `actual` declaration, because each platform compilation checks it.
+Vary the form of the `actual` declaration:
+- an `actual` class;
+- an `actual typealias` to a class in the project sources, and the superclasses of that class;
+- an `actual typealias` to a class that the action cannot change, for example a library class or an `open` class;
+- an `actual typealias` to a class that already has the change.
+
+Check each platform file in the result, not only the common file.
+
+KTIJ-41509, quick fix "Add '@WillBecomeValue' annotation". The fix marks the `expect` class, but not the class behind the `actual typealias`.
+
+```kotlin
+// common
+expect abstract class Base()
+@OptIn(ExperimentalValueClassesApi::class) @WillBecomeValue
+class Child(val v: Int) : <caret>Base()
+// jvm
+abstract class JvmBase
+actual typealias Base = JvmBase
+// Expected: JvmBase gets @WillBecomeValue and @OptIn, or the fix is not available
+// Actual:   only the expect class changes, and the JVM compilation still fails
+```
+
+Write the case as a multi-module test in `multiModuleQuickFix`, with a directory for each module.
+The `COMPILER_ARGUMENTS` directive of the file with `<caret>` applies to one module only.
+When each module needs a compiler argument, for example `-XXLanguage:+FullValueClasses`, describe the modules in `dependencies.txt`:
+
+```text
+MODULE common { platform=[JVM, JS, Native]; root=common; additionalCompilerArgs=-Xexpect-actual-classes -XXLanguage:+FullValueClasses }
+MODULE jvm { platform=[JVM]; root=jvm; additionalCompilerArgs=-Xexpect-actual-classes -XXLanguage:+FullValueClasses }
+
+jvm -> common { kind=DEPENDS_ON }
+
+common -> STDLIB_COMMON, KOTLIN_SDK { kind=DEPENDENCY }
+jvm -> STDLIB_JVM, MOCK_JDK { kind=DEPENDENCY }
+```
 
 ### Indirect usages
 
