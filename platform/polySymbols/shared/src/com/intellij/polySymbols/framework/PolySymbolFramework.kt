@@ -9,6 +9,7 @@ import com.intellij.polySymbols.context.PolyContext
 import com.intellij.polySymbols.framework.PolySymbolFramework.Companion.KIND_FRAMEWORK
 import com.intellij.polySymbols.query.PolySymbolNamesProvider
 import com.intellij.psi.PsiElement
+import org.jetbrains.annotations.Nls
 import javax.swing.Icon
 
 typealias FrameworkId = String
@@ -26,6 +27,7 @@ abstract class PolySymbolFramework {
     this.id = id
   }
 
+  @get:Nls
   abstract val displayName: String
 
   open val icon: Icon?
