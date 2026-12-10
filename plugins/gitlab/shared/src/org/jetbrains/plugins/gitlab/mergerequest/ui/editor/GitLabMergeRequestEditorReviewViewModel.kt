@@ -51,6 +51,7 @@ import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
 import org.jetbrains.plugins.gitlab.mergerequest.GitLabReviewSettings
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryUtil
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestParsedChanges
 import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabInlayDiffDataUtil
@@ -148,7 +149,7 @@ class GitLabMergeRequestEditorReviewViewModel(
       (it as? ChangesState.Loaded)?.changes?.commits?.map { it.sha }
     }.distinctUntilChanged().transformLatest {
       if (it == null) emit(null)
-      else localRepository.hasIncomingCommits(it).collect(this)
+      else GitLabLocalRepositoryUtil.observe(localRepository) { ComputedResult.compute { hasIncomingCommits(it) } }.collect(this)
     }.stateIn(cs, SharingStarted.Eagerly, null)
   }
 

@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.mergerequest.data
 
 import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
-import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.diff.requests.DiffRequest
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
@@ -71,10 +70,11 @@ interface GitLabLocalRepository {
   suspend fun loadPatches(baseRev: String, headRev: String, paths: List<String>): List<TextFilePatch>
 
   /**
-   * Whether the local branch misses some of the [commits] of the merge request, re-emitted when the repository changes.
-   * The flow emits `null` while this is unknown.
+   * Whether the local branch misses some of the [commits] of the merge request.
+   * The last of [commits] is the head of the merge request. It is `false` when the head of the repository has no commit.
+   * The check runs a git command when the head is not one of [commits].
    */
-  fun hasIncomingCommits(commits: List<String>): Flow<ComputedResult<Boolean>?>
+  suspend fun hasIncomingCommits(commits: List<String>): Boolean
 
   /**
    * Fetches the source branch of the merge request and checks it out.
@@ -188,10 +188,10 @@ interface GitLabLocalRepository {
   suspend fun isBranchProtected(branchName: String): Boolean
 
   /**
-   * Whether the commit [sha] is an ancestor of the head, re-emitted when the head changes.
-   * The flow emits `null` while this is unknown. The check runs a git command.
+   * Whether the commit [sha] is an ancestor of the head and not the head itself.
+   * It is `false` when the head has no commit or git fails. The check runs a git command.
    */
-  fun isInCurrentHistory(sha: String): Flow<Boolean?>
+  suspend fun isInCurrentHistory(sha: String): Boolean
 
   /**
    * Fetches the base branch of [request], checks out its head branch, and rebases or merges it by [method].

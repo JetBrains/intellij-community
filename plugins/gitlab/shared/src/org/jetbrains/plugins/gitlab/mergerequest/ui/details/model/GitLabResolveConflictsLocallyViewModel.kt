@@ -90,11 +90,9 @@ private class GitLabResolveConflictsLocallyViewModelImpl(
    * The base commit is in the current history, and the current branch tracks the head branch.
    * The upstream is read only while the base commit is in the history.
    */
-  @OptIn(ExperimentalCoroutinesApi::class)
   private fun isResolvedLocally(check: ResolvedLocallyCheck): Flow<Boolean> =
-    localRepository.isInCurrentHistory(check.baseSha).map { it ?: false }.distinctUntilChanged().flatMapLatest { isBaseInHistory ->
-      if (!isBaseInHistory) flowOf(false)
-      else GitLabLocalRepositoryUtil.observe(localRepository) { isCurrentBranchTracking(check.headRemote, check.headBranch) }
+    GitLabLocalRepositoryUtil.observe(localRepository) {
+      isInCurrentHistory(check.baseSha) && isCurrentBranchTracking(check.headRemote, check.headBranch)
     }
 
   override fun performResolveConflicts(chooseMethod: suspend () -> ResolveConflictsMethod?) {

@@ -3,9 +3,8 @@ package org.jetbrains.plugins.gitlab.mergerequest.data
 
 import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.ui.codereview.commits.toCodeReviewCommit
-import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
-import com.intellij.collaboration.util.map
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.diff.requests.DiffRequest
 import com.intellij.dvcs.repo.Repository
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
@@ -42,8 +41,6 @@ import git4idea.remote.hosting.HostedGitRepositoryRemote
 import git4idea.remote.hosting.findFirstRemoteBranchTrackedByCurrent
 import git4idea.remote.hosting.gitRemotesFlow
 import git4idea.remote.hosting.infoFlow
-import git4idea.remote.hosting.isInCurrentHistory
-import git4idea.remote.hosting.localCommitsSyncStatus
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
 import git4idea.remote.hosting.ui.ResolveConflictsMethod
@@ -51,7 +48,6 @@ import git4idea.validators.GitRefNameValidator
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
@@ -98,8 +94,13 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
   override suspend fun loadPatches(baseRev: String, headRev: String, paths: List<String>): List<TextFilePatch> =
     GitCodeReviewUtils.loadPatches(repository, baseRev, headRev, paths)
 
-  override fun hasIncomingCommits(commits: List<String>): Flow<ComputedResult<Boolean>?> =
-    flowOf(commits).localCommitsSyncStatus(repository).map { result -> result?.map { it?.incoming == true } }
+  override suspend fun hasIncomingCommits(commits: List<String>): Boolean {
+    val currentRevision = repository.info.currentRevision ?: return false
+    val headSha = commits.last()
+    if (currentRevision == headSha) return false
+    if (commits.contains(currentRevision)) return true
+    return !GitCodeReviewUtils.testIsAncestor(repository, headSha, "HEAD")
+  }
 
   override suspend fun fetchAndCheckoutBranch(details: GitLabMergeRequestFullDetails) {
     GitLabMergeRequestBranchUtil.fetchAndCheckoutBranch(remote, details)
@@ -193,7 +194,17 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
   override suspend fun isBranchProtected(branchName: String): Boolean =
     GitSharedSettings.getInstance(repository.project).isBranchProtected(branchName)
 
-  override fun isInCurrentHistory(sha: String): Flow<Boolean?> = repository.isInCurrentHistory(flowOf(sha))
+  override suspend fun isInCurrentHistory(sha: String): Boolean {
+    val currentRevision = repository.info.currentRevision ?: return false
+    if (currentRevision == sha) return false
+    return try {
+      GitCodeReviewUtils.testIsAncestor(repository, sha, currentRevision)
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      false
+    }
+  }
 
   override suspend fun resolveConflicts(request: ResolveConflictsLocallyCoordinates, method: ResolveConflictsMethod) {
     ResolveConflictsLocallyViewModelUtil.resolveConflicts(repository.project, repository, request, method)
