@@ -561,7 +561,6 @@ public open class VirtualFileIndex internal constructor(
 
     public companion object {
       private val LOG = logger<MutableVirtualFileIndex>()
-      private const val DEFAULT_COLLECTION_SIZE = 2
 
       internal const val VIRTUAL_FILE_INDEX_ENTITY_SOURCE_PROPERTY = "entitySource"
       internal fun from(other: VirtualFileIndex): MutableVirtualFileIndex {

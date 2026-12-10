@@ -48,17 +48,7 @@ open class VirtualFileUrlWatcher(val project: Project) {
     LibraryRootFileWatcher(),
     // Sdk roots
     SdkRootFileWatcher(),
-    // Library excluded roots
-    EntityVirtualFileUrlWatcher(
-      LibraryEntity::class, LibraryEntityBuilder::class,
-      propertyName = LibraryEntity::excludedRoots.name,
-      modificator = { oldVirtualFileUrl, newVirtualFileUrl ->
-        val newUrls = excludedRoots.toMutableList()
-        newUrls.removeIf { it.url == oldVirtualFileUrl }
-        newUrls.add(ExcludeUrlEntity(newVirtualFileUrl, entitySource))
-        excludedRoots = newUrls
-      }
-    ),
+    // excluded
     EntityVirtualFileUrlWatcher(
       ExcludeUrlEntity::class, ExcludeUrlEntityBuilder::class,
       propertyName = ExcludeUrlEntity::url.name,
@@ -73,17 +63,6 @@ open class VirtualFileUrlWatcher(val project: Project) {
       ContentRootEntity::class, ContentRootEntityBuilder::class,
       propertyName = ContentRootEntity::url.name,
       modificator = { _, newVirtualFileUrl -> url = newVirtualFileUrl }
-    ),
-    // Content root excluded urls
-    EntityVirtualFileUrlWatcher(
-      ContentRootEntity::class, ContentRootEntityBuilder::class,
-      propertyName = ContentRootEntity::excludedUrls.name,
-      modificator = { oldVirtualFileUrl, newVirtualFileUrl ->
-        val newUrls = excludedUrls.toMutableList()
-        newUrls.removeIf { it.url == oldVirtualFileUrl }
-        newUrls.add(ExcludeUrlEntity(newVirtualFileUrl, entitySource))
-        excludedUrls = newUrls
-      }
     ),
     // Source roots
     EntityVirtualFileUrlWatcher(
