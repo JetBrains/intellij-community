@@ -359,6 +359,24 @@ internal class FileBasedStorageTest {
   }
 
   @Test
+  fun `VFS save recreates a cached directory deleted through NIO`(): Unit = timeoutRunBlocking {
+    val file = projectDir.resolve("projects/default/cache-state.xml")
+    val storage = createFileStorage(file)
+    storage.saveState("old")
+    val fileManager = VirtualFileManager.getInstance()
+    val cachedFile = checkNotNull(fileManager.findFileByNioPath(file))
+    Files.delete(file)
+    Files.delete(file.parent)
+    assertThat(cachedFile.isValid).isTrue()
+
+    storage.saveState("new")
+
+    assertThat(file.readText()).contains("value=\"new\"")
+    val savedFile = checkNotNull(fileManager.findFileByNioPath(file))
+    assertThat(savedFile.contentsToByteArray().decodeToString()).isEqualTo(file.readText())
+  }
+
+  @Test
   fun `VFS save deletes a file created through NIO before refresh`(): Unit = timeoutRunBlocking {
     val fileManager = VirtualFileManager.getInstance()
     val root = fileManager.refreshAndFindFileByNioPath(projectDir)!!

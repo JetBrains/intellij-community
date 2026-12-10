@@ -5,6 +5,7 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream
 import com.intellij.openapi.vfs.LargeFileWriteRequestor
 import com.intellij.openapi.vfs.SafeWriteRequestor
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.isTooLarge
@@ -40,17 +41,21 @@ internal class VfsStorageFileWriter : NioStorageFileWriter() {
     }
   }
 
-  /** Refreshes the nearest existing path for each pending VFS operation if the VFS has no entry for it. */
+  /** Refreshes cached entries that disappeared from disk and loads paths that appeared on disk. */
   internal fun refreshVfsEntries() {
     val fileManager = VirtualFileManager.getInstance()
     for (operation in vfsOperations) {
-      var path: Path? = operation.localPath()
-      while (path != null && fileManager.findFileByNioPath(path) == null) {
-        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
-          findFileByNioPathRefreshIfNeeded(path, operation.requestor)
-          break
-        }
+      var path = operation.localPath()
+      var missingRoot: Path? = null
+      while (path.parent != null && Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
+        missingRoot = path
         path = path.parent
+      }
+      if (missingRoot != null) {
+        fileManager.findFileByNioPath(missingRoot)?.let { VfsUtil.markDirtyAndRefresh(false, false, false, it) }
+      }
+      if (fileManager.findFileByNioPath(path) == null) {
+        findFileByNioPathRefreshIfNeeded(path, operation.requestor)
       }
     }
   }
