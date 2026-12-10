@@ -24,7 +24,6 @@ import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyClass;
-import com.jetbrains.python.psi.PyElement;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyReferenceExpression;
@@ -137,7 +136,7 @@ public class PyStructureViewTest {
 
   private static List<String> childNames(TreeElement element) {
     return Arrays.stream(element.getChildren())
-      .map(node -> ((PyElement)((PyStructureViewElement)node).getValue()).getName())
+      .map(node -> ((PyStructureViewElement)node).getValue().getName())
       .toList();
   }
 
