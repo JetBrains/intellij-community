@@ -55,11 +55,33 @@ private const val STALE_PARTIAL_DIR_MS = 24 * 60 * 60 * 1000L
 
 private val SHA256_LINE = Regex("([0-9a-fA-F]{64})(?:\\s+\\*?\\S.*)?")
 
+/** The step of the migration install that fails. */
+@ApiStatus.Internal
+enum class MigrationInstallFailure {
+  /** A URL, or the final URL after the redirects, is not allowed. */
+  URL_NOT_ALLOWED,
+  /** The download of the checksum file or of the distribution fails. */
+  DOWNLOAD,
+  /** The checksum file is not valid, or the checksum does not match. */
+  CHECKSUM,
+  /** A downloaded file fails the signature check, or the check cannot run. */
+  SIGNATURE,
+  /** The install folder exists, and it is not a trusted install of the product. */
+  ALREADY_EXISTS,
+  /** Another step of the install fails. */
+  INSTALL,
+}
+
 /**
  * A failure of the migration install. The notification shows [userMessage]. The log gets the exception message.
  */
 @ApiStatus.Internal
-class MigrationInstallException(val userMessage: @Nls String, logMessage: String, cause: Throwable? = null) : Exception(logMessage, cause)
+class MigrationInstallException(
+  val kind: MigrationInstallFailure,
+  val userMessage: @Nls String,
+  logMessage: String,
+  cause: Throwable? = null,
+) : Exception(logMessage, cause)
 
 /**
  * Returns the lower-case SHA-256 hex from the first non-blank line of a checksum file, or `null` for a bad format.
@@ -110,7 +132,8 @@ fun downloadAndVerify(
   isAllowedFinalUrl: (String) -> Boolean = { isAllowedFinalContentUrl(it) },
 ): Path {
   if (!isAllowedUrl(url)) {
-    throw MigrationInstallException(IdeBundle.message("updates.migration.content.invalid"), "the distribution URL is not allowed: ${url}")
+    throw MigrationInstallException(MigrationInstallFailure.URL_NOT_ALLOWED, IdeBundle.message("updates.migration.content.invalid"),
+                                    "the distribution URL is not allowed: ${url}")
   }
 
   indicator.text = IdeBundle.message("updates.migration.progress.checksum")
@@ -118,11 +141,18 @@ fun downloadAndVerify(
   val checksumText = try {
     download(checksumUrl, indicator, isAllowedUrl, isAllowedFinalUrl).toString(Charsets.UTF_8)
   }
+  catch (e: MigrationUrlNotAllowedException) {
+    throw checksumError(MigrationInstallFailure.URL_NOT_ALLOWED, "cannot load ${checksumUrl}: ${e.message}", e)
+  }
+  catch (e: IOException) {
+    throw checksumError(MigrationInstallFailure.DOWNLOAD, "cannot load ${checksumUrl}: ${e.message}", e)
+  }
   catch (e: Exception) {
     rethrowControlFlowException(e)
-    throw checksumError("cannot load ${checksumUrl}: ${e.message}", e)
+    throw checksumError(MigrationInstallFailure.CHECKSUM, "cannot load ${checksumUrl}: ${e.message}", e)
   }
-  val expected = parseSha256File(checksumText) ?: throw checksumError("invalid checksum file ${checksumUrl}", cause = null)
+  val expected = parseSha256File(checksumText)
+                 ?: throw checksumError(MigrationInstallFailure.CHECKSUM, "invalid checksum file ${checksumUrl}", cause = null)
 
   indicator.text = IdeBundle.message("updates.migration.progress.download")
   val target = workDir.resolve(migrationDownloadFileName())
@@ -131,11 +161,13 @@ fun downloadAndVerify(
     connectToAllowedUrl(url, isAllowedUrl, isAllowedFinalUrl) { it.saveToFile(target, indicator, true) }
   }
   catch (e: MigrationUrlNotAllowedException) {
-    throw MigrationInstallException(IdeBundle.message("updates.migration.content.invalid"), "cannot download ${url}: ${e.message}", e)
+    throw MigrationInstallException(MigrationInstallFailure.URL_NOT_ALLOWED, IdeBundle.message("updates.migration.content.invalid"),
+                                    "cannot download ${url}: ${e.message}", e)
   }
   catch (e: IOException) {
     val reason = e.message ?: e.toString()
-    throw MigrationInstallException(IdeBundle.message("updates.migration.error.download", reason), "cannot download ${url}: ${reason}", e)
+    throw MigrationInstallException(MigrationInstallFailure.DOWNLOAD, IdeBundle.message("updates.migration.error.download", reason),
+                                    "cannot download ${url}: ${reason}", e)
   }
 
   indicator.checkCanceled()
@@ -144,7 +176,8 @@ fun downloadAndVerify(
   indicator.isIndeterminate = true
   val actual = sha256Hex(target)
   if (actual != expected) {
-    throw checksumError("the checksum of ${url} does not match: expected ${expected}, actual ${actual}", cause = null)
+    throw checksumError(MigrationInstallFailure.CHECKSUM, "the checksum of ${url} does not match: expected ${expected}, actual ${actual}",
+                        cause = null)
   }
   return target
 }
@@ -303,7 +336,7 @@ private fun copyApp(
     copy(app, copied)
     indicator.text = IdeBundle.message("updates.migration.progress.verify")
     if (!isTrusted(copied)) {
-      throw installError("${copied} fails the signature check")
+      throw signatureError("${copied} fails the signature check")
     }
     try {
       // the rename replaces an empty folder, and it fails for a folder with content
@@ -373,7 +406,7 @@ fun isTrustedMacApp(
     LOG.info("the signature check of ${app} is off: -D${ALLOW_UNSIGNED_PROPERTY}=true")
     return true
   }
-  val team = runningTeam() ?: throw installError("the running IDE has no team ID, so the signature of ${app} cannot be checked")
+  val team = runningTeam() ?: throw signatureError("the running IDE has no team ID, so the signature of ${app} cannot be checked")
   return macCodeSatisfies(app, macCodeRequirement(team), indicator)
 }
 
@@ -387,7 +420,7 @@ private fun macCodeSatisfies(app: Path, requirement: String, indicator: Progress
       LOG.info("${app} fails the signature check: exit code ${output.exitCode}, ${output.stderr.trim()}")
       false
     }
-    else -> throw commandError(command.commandLineString, output)
+    else -> throw commandError(command.commandLineString, output, MigrationInstallFailure.SIGNATURE)
   }
 }
 
@@ -404,7 +437,7 @@ private fun runningAppBundle(): Path? {
 private fun runCommand(command: GeneralCommandLine, indicator: ProgressIndicator) {
   val output = runProcess(command, indicator)
   if (output.exitCode != 0) {
-    throw commandError(command.commandLineString, output)
+    throw commandError(command.commandLineString, output, MigrationInstallFailure.INSTALL)
   }
 }
 
@@ -431,13 +464,14 @@ internal fun runProcess(handler: CapturingProcessHandler, commandLine: String, i
     throw ProcessCanceledException()
   }
   if (output.isTimeout) {
-    throw commandError(commandLine, output)
+    throw commandError(commandLine, output, MigrationInstallFailure.INSTALL)
   }
   return output
 }
 
-private fun commandError(commandLine: String, output: ProcessOutput): MigrationInstallException =
-  installError("${commandLine} failed: exit code ${output.exitCode}, timeout ${output.isTimeout}, ${output.stderr.trim()}")
+private fun commandError(commandLine: String, output: ProcessOutput, kind: MigrationInstallFailure): MigrationInstallException =
+  MigrationInstallException(kind, IdeBundle.message("updates.migration.error.install"),
+                            "${commandLine} failed: exit code ${output.exitCode}, timeout ${output.isTimeout}, ${output.stderr.trim()}")
 
 private fun detach(mountPoint: Path) {
   try {
@@ -488,11 +522,16 @@ internal fun deleteStalePartialDirs(parent: Path) {
   }
 }
 
-private fun checksumError(logMessage: String, cause: Throwable?): MigrationInstallException =
-  MigrationInstallException(IdeBundle.message("updates.migration.error.checksum"), logMessage, cause)
+private fun checksumError(kind: MigrationInstallFailure, logMessage: String, cause: Throwable?): MigrationInstallException =
+  MigrationInstallException(kind, IdeBundle.message("updates.migration.error.checksum"), logMessage, cause)
 
 internal fun installError(reason: String, cause: Throwable? = null): MigrationInstallException =
-  MigrationInstallException(IdeBundle.message("updates.migration.error.install"), reason, cause)
+  MigrationInstallException(MigrationInstallFailure.INSTALL, IdeBundle.message("updates.migration.error.install"), reason, cause)
+
+/** The user message is the one of [installError]. */
+internal fun signatureError(reason: String): MigrationInstallException =
+  MigrationInstallException(MigrationInstallFailure.SIGNATURE, IdeBundle.message("updates.migration.error.install"), reason)
 
 internal fun existsError(target: Path, logMessage: String): MigrationInstallException =
-  MigrationInstallException(IdeBundle.message("updates.migration.error.exists", target.toString()), logMessage)
+  MigrationInstallException(MigrationInstallFailure.ALREADY_EXISTS, IdeBundle.message("updates.migration.error.exists", target.toString()),
+                            logMessage)

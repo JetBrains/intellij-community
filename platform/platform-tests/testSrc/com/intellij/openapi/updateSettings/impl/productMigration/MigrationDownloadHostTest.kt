@@ -55,6 +55,7 @@ class MigrationDownloadHostTest {
 
     val error = assertThrows<MigrationInstallException> { download("/ok/a.dmg") }
     assertThat(error.userMessage).isEqualTo(IdeBundle.message("updates.migration.content.invalid"))
+    assertThat(error.kind).isEqualTo(MigrationInstallFailure.URL_NOT_ALLOWED)
     assertThat(error.message).contains("${server.url}/ok/a.dmg", "${server.url}/bad/a.dmg")
     assertThat(workDir.listDirectoryEntries()).isEmpty()
   }
@@ -67,6 +68,7 @@ class MigrationDownloadHostTest {
 
     val error = assertThrows<MigrationInstallException> { download("/ok/a.dmg") }
     assertThat(error.userMessage).isEqualTo(IdeBundle.message("updates.migration.error.checksum"))
+    assertThat(error.kind).isEqualTo(MigrationInstallFailure.URL_NOT_ALLOWED)
     assertThat(requests).doesNotContainKey("/ok/a.dmg")
     assertThat(workDir.listDirectoryEntries()).isEmpty()
   }
@@ -78,6 +80,7 @@ class MigrationDownloadHostTest {
 
     val error = assertThrows<MigrationInstallException> { download("/bad/a.dmg") }
     assertThat(error.userMessage).isEqualTo(IdeBundle.message("updates.migration.content.invalid"))
+    assertThat(error.kind).isEqualTo(MigrationInstallFailure.URL_NOT_ALLOWED)
     assertThat(requests).isEmpty()
     assertThat(workDir.listDirectoryEntries()).isEmpty()
   }
@@ -99,6 +102,7 @@ class MigrationDownloadHostTest {
 
     val error = assertThrows<MigrationInstallException> { download("/mirror/a.dmg") }
     assertThat(error.userMessage).isEqualTo(IdeBundle.message("updates.migration.content.invalid"))
+    assertThat(error.kind).isEqualTo(MigrationInstallFailure.URL_NOT_ALLOWED)
     assertThat(requests).isEmpty()
   }
 

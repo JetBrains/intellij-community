@@ -87,6 +87,7 @@ class MigrationWindowsSignatureTest {
       isTrustedWindowsFile(FILE, allowUnsigned = false, runningPublisher = { null }, filePublisher = { JETBRAINS })
     }
     assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
+    assertEquals(MigrationInstallFailure.SIGNATURE, error.kind)
   }
 
   @Test

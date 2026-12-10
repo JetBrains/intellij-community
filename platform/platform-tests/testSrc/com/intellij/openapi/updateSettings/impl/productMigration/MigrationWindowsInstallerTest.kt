@@ -181,6 +181,7 @@ class MigrationWindowsInstallerTest {
       install(target = spaced, isTrusted = { error("no check") }, download = { error("no download") }, runInstaller = { _, _ -> error("no installer") })
     }
     assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
+    assertEquals(MigrationInstallFailure.INSTALL, error.kind)
     assertFalse(spaced.exists())
     assertEquals(emptyList<Path>(), removed)
   }
@@ -191,6 +192,7 @@ class MigrationWindowsInstallerTest {
       install(isTrusted = { false }, runInstaller = { _, _ -> error("no installer") })
     }
     assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
+    assertEquals(MigrationInstallFailure.SIGNATURE, error.kind)
     assertFalse(target.exists())
     assertEquals(emptyList<Path>(), removed)
   }
@@ -238,6 +240,7 @@ class MigrationWindowsInstallerTest {
   private fun assertFailedInstall(installerResult: () -> Int) {
     val error = assertThrows(MigrationInstallException::class.java) { install(runInstaller = { _, _ -> installerResult() }) }
     assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
+    assertEquals(MigrationInstallFailure.INSTALL, error.kind)
     assertEquals(listOf(target), removed)
   }
 
@@ -247,6 +250,7 @@ class MigrationWindowsInstallerTest {
       install(isTrusted = isTrusted, download = { error("no download") }, runInstaller = { _, _ -> error("no installer") })
     }
     assertEquals(IdeBundle.message("updates.migration.error.exists", target.toString()), error.userMessage)
+    assertEquals(MigrationInstallFailure.ALREADY_EXISTS, error.kind)
     assertEquals(before, snapshot(target))
     assertEquals(emptyList<Path>(), removed)
   }

@@ -109,7 +109,7 @@ fun installWindowsApp(
   val installer = download()
   indicator.text = IdeBundle.message("updates.migration.progress.verify")
   if (!isTrusted(installer)) {
-    throw installError("${installer} fails the signature check")
+    throw signatureError("${installer} fails the signature check")
   }
 
   indicator.text = IdeBundle.message("updates.migration.progress.install")

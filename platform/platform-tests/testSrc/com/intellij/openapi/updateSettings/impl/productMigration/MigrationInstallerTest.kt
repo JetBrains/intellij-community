@@ -95,7 +95,7 @@ class MigrationInstallerTest {
   @Test
   fun `missing checksum stops before the download`() {
     val workDir = workDir()
-    assertChecksumError { downloadFile(url(source()), workDir, indicator()) }
+    assertChecksumError(MigrationInstallFailure.DOWNLOAD) { downloadFile(url(source()), workDir, indicator()) }
     assertEquals(emptyList<Path>(), workDir.listDirectoryEntries())
   }
 
@@ -104,8 +104,26 @@ class MigrationInstallerTest {
     val source = source()
     checksumOf(source).writeText("not a checksum")
     val workDir = workDir()
-    assertChecksumError { downloadFile(url(source), workDir, indicator()) }
+    assertChecksumError(MigrationInstallFailure.CHECKSUM) { downloadFile(url(source), workDir, indicator()) }
     assertEquals(emptyList<Path>(), workDir.listDirectoryEntries())
+  }
+
+  @Test
+  fun `checksum file that is too large stops before the download`() {
+    val source = source()
+    checksumOf(source).writeText(HEX + " ".repeat(600 * 1024))
+    val workDir = workDir()
+    assertChecksumError(MigrationInstallFailure.CHECKSUM) { downloadFile(url(source), workDir, indicator()) }
+    assertEquals(emptyList<Path>(), workDir.listDirectoryEntries())
+  }
+
+  @Test
+  fun `distribution that does not load gives the download error`() {
+    val source = source()
+    checksumOf(source).writeText(sha256Hex(source))
+    Files.delete(source)
+    val error = assertThrows(MigrationInstallException::class.java) { downloadFile(url(source), workDir(), indicator()) }
+    assertEquals(MigrationInstallFailure.DOWNLOAD, error.kind)
   }
 
   @Test
@@ -113,7 +131,7 @@ class MigrationInstallerTest {
     val source = source()
     checksumOf(source).writeText(HEX)
     val workDir = tempDir.resolve("work")
-    assertChecksumError { withMigrationWorkDir(workDir) { downloadFile(url(source), it, indicator()) } }
+    assertChecksumError(MigrationInstallFailure.CHECKSUM) { withMigrationWorkDir(workDir) { downloadFile(url(source), it, indicator()) } }
     assertFalse(workDir.exists())
   }
 
@@ -126,6 +144,7 @@ class MigrationInstallerTest {
       downloadAndVerify(url(source), workDir, indicator(), isAllowedUrl = { isAllowedContentUrl(it, allowFileUrls = false) })
     }
     assertEquals(IdeBundle.message("updates.migration.content.invalid"), error.userMessage)
+    assertEquals(MigrationInstallFailure.URL_NOT_ALLOWED, error.kind)
     assertEquals(emptyList<Path>(), workDir.listDirectoryEntries())
   }
 
@@ -230,6 +249,7 @@ class MigrationInstallerTest {
       isTrustedMacApp(app, indicator(), allowUnsigned = false, runningTeam = { null })
     }
     assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
+    assertEquals(MigrationInstallFailure.SIGNATURE, error.kind)
   }
 
   @Test
@@ -245,6 +265,7 @@ class MigrationInstallerTest {
       }
     }
     assertEquals(IdeBundle.message("updates.migration.error.exists", target.toString()), error.userMessage)
+    assertEquals(MigrationInstallFailure.ALREADY_EXISTS, error.kind)
     assertEquals(target, checked)
     assertEquals(before, snapshot(target))
     assertEquals(listOf(target), applications.listDirectoryEntries())
@@ -257,7 +278,8 @@ class MigrationInstallerTest {
     val before = snapshot(target)
     val error = assertThrows(MigrationInstallException::class.java) {
       installMountedApp(mountedApp(), applications, "JB", indicator(), copy = { _, _ -> error("no copy") }) {
-        throw MigrationInstallException(IdeBundle.message("updates.migration.error.install"), "the running IDE has no team ID")
+        throw MigrationInstallException(MigrationInstallFailure.SIGNATURE, IdeBundle.message("updates.migration.error.install"),
+                                        "the running IDE has no team ID")
       }
     }
     assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
@@ -277,6 +299,7 @@ class MigrationInstallerTest {
       }
     }
     assertEquals(IdeBundle.message("updates.migration.error.exists", target.toString()), error.userMessage)
+    assertEquals(MigrationInstallFailure.ALREADY_EXISTS, error.kind)
     assertFalse(checked)
     assertEquals(before, snapshot(target))
   }
@@ -429,6 +452,7 @@ class MigrationInstallerTest {
       }) { true }
     }
     assertEquals(IdeBundle.message("updates.migration.error.exists", target.toString()), error.userMessage)
+    assertEquals(MigrationInstallFailure.ALREADY_EXISTS, error.kind)
     assertEquals(before, snapshot(target))
     assertEquals(listOf(target), applications.listDirectoryEntries())
   }
@@ -436,7 +460,8 @@ class MigrationInstallerTest {
   @Test
   fun `failure and cancel of the copy leave no partial folder`() {
     val applications = tempDir.resolve("Applications").createDirectory()
-    val failure = MigrationInstallException(IdeBundle.message("updates.migration.error.install"), "ditto failed")
+    val failure = MigrationInstallException(MigrationInstallFailure.INSTALL, IdeBundle.message("updates.migration.error.install"),
+                                            "ditto failed")
     val error = assertThrows(MigrationInstallException::class.java) {
       installMountedApp(fullApp(), applications, "JB", indicator(), copy = { _, to -> to.createDirectories(); throw failure }) { true }
     }
@@ -455,6 +480,7 @@ class MigrationInstallerTest {
       installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to -> copyTree(from, to) }) { false }
     }
     assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
+    assertEquals(MigrationInstallFailure.SIGNATURE, error.kind)
     assertEquals(emptyList<Path>(), applications.listDirectoryEntries())
   }
 
@@ -524,8 +550,9 @@ class MigrationInstallerTest {
 
   private fun url(source: Path): String = source.toUri().toString()
 
-  private fun assertChecksumError(action: () -> Unit) {
+  private fun assertChecksumError(kind: MigrationInstallFailure, action: () -> Unit) {
     val error = assertThrows(MigrationInstallException::class.java) { action() }
     assertEquals(IdeBundle.message("updates.migration.error.checksum"), error.userMessage)
+    assertEquals(kind, error.kind)
   }
 }

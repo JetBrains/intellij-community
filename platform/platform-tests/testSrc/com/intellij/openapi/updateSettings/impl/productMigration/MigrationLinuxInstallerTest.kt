@@ -122,6 +122,7 @@ class MigrationLinuxInstallerTest {
     val before = snapshot(parent)
     val e = assertThrows(MigrationInstallException::class.java) { install() }
     assertEquals(IdeBundle.message("updates.migration.error.exists", target.toString()), e.userMessage)
+    assertEquals(MigrationInstallFailure.ALREADY_EXISTS, e.kind)
     assertEquals(before, snapshot(parent))
   }
 
@@ -140,6 +141,7 @@ class MigrationLinuxInstallerTest {
       content(source.createDirectories())
       val e = assertThrows(MigrationInstallException::class.java, { install() }, "case ${index}")
       assertEquals(IdeBundle.message("updates.migration.error.install"), e.userMessage, "case ${index}")
+      assertEquals(MigrationInstallFailure.INSTALL, e.kind, "case ${index}")
       assertEquals(emptyList<String>(), names(parent), "case ${index}")
     }
   }
@@ -149,7 +151,8 @@ class MigrationLinuxInstallerTest {
     assertThrows(MigrationInstallException::class.java) {
       install(unpack = { _, target ->
         target.resolve("part").writeText("a part")
-        throw MigrationInstallException(IdeBundle.message("updates.migration.error.install"), "the unpack fails")
+        throw MigrationInstallException(MigrationInstallFailure.INSTALL, IdeBundle.message("updates.migration.error.install"),
+                                        "the unpack fails")
       })
     }
     assertEquals(emptyList<String>(), names(parent))
@@ -234,6 +237,7 @@ class MigrationLinuxInstallerTest {
       root.resolve("link").createSymbolicLinkPointingTo(Path.of(link))
       val e = assertThrows(MigrationInstallException::class.java, { install(download = { tar(source, ROOT) }, unpack = ::unpack) }, link)
       assertEquals(IdeBundle.message("updates.migration.error.install"), e.userMessage, link)
+      assertEquals(MigrationInstallFailure.INSTALL, e.kind, link)
       assertEquals(emptyList<String>(), names(parent), link)
     }
 
@@ -244,6 +248,7 @@ class MigrationLinuxInstallerTest {
       install(download = { tar(source.resolve(ROOT), ".", "../evil.txt") }, unpack = ::unpack)
     }
     assertEquals(IdeBundle.message("updates.migration.error.install"), e.userMessage)
+    assertEquals(MigrationInstallFailure.INSTALL, e.kind)
     assertEquals(emptyList<String>(), names(parent))
     assertEquals(listOf("JetBrains"), names(parent.parent))
   }

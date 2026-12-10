@@ -73,7 +73,7 @@ fun isTrustedWindowsFile(
     return true
   }
   val expected = runningPublisher()
-                 ?: throw installError("the running IDE has no valid signature, so the signature of ${file} cannot be checked")
+                 ?: throw signatureError("the running IDE has no valid signature, so the signature of ${file} cannot be checked")
   val publisher = filePublisher(file) ?: return false
   if (publisher != expected) {
     LOG.info("${file} has the publisher ${publisher}, expected ${expected}")
