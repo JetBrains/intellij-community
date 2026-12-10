@@ -27,8 +27,8 @@
 - java.lang.Enum
 - sf:ENVIRONMENTAL:com.intellij.platform.settings.v2.KeyLocality
 - sf:SHAREABLE:com.intellij.platform.settings.v2.KeyLocality
+- sf:TEAM_WRITTEN:com.intellij.platform.settings.v2.KeyLocality
 - f:accepts(com.intellij.platform.settings.v2.LayerLocality):Z
-- f:getDefaultLayer():com.intellij.platform.settings.v2.LayerLocality
 - s:getEntries():kotlin.enums.EnumEntries
 - f:getWritePreference():java.util.List
 - s:valueOf(java.lang.String):com.intellij.platform.settings.v2.KeyLocality

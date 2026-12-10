@@ -16,7 +16,7 @@ the git path, cannot live in a shared or VCS config at all.
 
 **`LayerLocality` is a layer's exclusive identity: `TEAM`, `LOCAL`, `ENVIRONMENTAL`. `KeyLocality` is a key's
 routing policy: `ENVIRONMENTAL` (environmental layers only) or `SHAREABLE` (team or local). `KeyLocality` holds the
-relation: `accepts(layer)` and `defaultLayer` (`SHAREABLE → LOCAL`, `ENVIRONMENTAL → ENVIRONMENTAL`).** A
+relation: the localities that a key reads, and the localities that a write of the key may land in.** A
 provider is tagged with its `LayerLocality`, and its `accepts` consults the key's policy.
 
 ## Consequences

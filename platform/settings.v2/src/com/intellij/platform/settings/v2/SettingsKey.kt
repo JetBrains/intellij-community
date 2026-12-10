@@ -100,10 +100,11 @@ open class SettingsKey<T>(
    */
   val validator: (T) -> String? = { null },
   /**
-   * Tells which layer localities this key may live in. The default is `SHAREABLE`, team or local. `ENVIRONMENTAL` is
-   * for a value of one machine or one checkout, such as a tool path. A value that must never go to VCS needs
-   * `ENVIRONMENTAL`. A read and a write consider only the layers whose [LayerLocality] it accepts. A plain write lands
-   * in [KeyLocality.defaultLayer]. See [KeyLocality] for how to pick the policy.
+   * Tells which layer localities this key may live in. The default is `SHAREABLE`, team or local. `TEAM_WRITTEN`
+   * reads team or local, but a write lands only in a team layer. `ENVIRONMENTAL` is for a value of one machine or one
+   * checkout, such as a tool path. A value that must never go to VCS needs `ENVIRONMENTAL`. A read considers only the
+   * layers whose [LayerLocality] it accepts, and a write tries only the localities of [KeyLocality.writePreference].
+   * See [KeyLocality] for how to pick the policy.
    */
   val locality: KeyLocality = KeyLocality.SHAREABLE,
   /**

@@ -54,8 +54,13 @@ A locality is defined by where its value travels.
 
 - A layer must have exactly one locality: team, local, or environmental.
   See [ADR 0076](../adr/0076-settings-have-three-localities-a-write-goes-to-local-by-default-and-team-editing-is-a-per-machine-mode.md).
-- A key must declare `SHAREABLE` (team or local, the default) or `ENVIRONMENTAL` (environmental only).
-  See [ADR 0074](../adr/0074-a-layers-locality-and-a-keys-locality-are-two-enums.md).
+- A key must declare `SHAREABLE` (team or local, the default), `TEAM_WRITTEN` (a read from team or local, a write
+  only to team) or `ENVIRONMENTAL` (environmental only).
+  See [ADR 0074](../adr/0074-a-layers-locality-and-a-keys-locality-are-two-enums.md) and
+  [ADR 0159O3](../adr/0159O3-a-team-written-key-reads-as-a-shareable-key-and-its-write-lands-only-in-the-team-layer.md).
+- A team-written key must resolve as a shareable key does: its local layer over its team layer, and from no local
+  layer while `EDIT_TEAM_LAYER` is `true` at the read context.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamWrittenKeyTest.kt
 - A key must resolve only from layers of the localities it accepts.
   See [ADR 0126](../adr/0126-a-key-reads-only-from-the-layers-of-the-localities-it-accepts.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsLocalityTest.kt
@@ -89,6 +94,15 @@ A locality is defined by where its value travels.
   land in a team layer at a narrower context, not in a local layer at a wider one.
   See [Settings Writes](settings-writes.spec.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsLocalityTest.kt
+- A write of a team-written key must land only in a team layer, also when a local layer of the same context holds
+  a value of the key.
+  See [ADR 0159O3](../adr/0159O3-a-team-written-key-reads-as-a-shareable-key-and-its-write-lands-only-in-the-team-layer.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamWrittenKeyTest.kt
+- A team-written write must not fall back to a local layer. At a context that offers no team layer, it must go to
+  the wider context.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamWrittenKeyTest.kt
+- A team-written write must land in the team file of a file-backed layer.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamWrittenKeyTest.kt
 - A write of an environmental key must land only in an environmental layer.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFileLocalityTest.kt
 - When `EDIT_TEAM_LAYER` is `true` at the write context, a shareable write must try only the team locality. It

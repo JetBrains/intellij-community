@@ -29,8 +29,8 @@ interface SettingsVault {
    * The list skips a chain node that the [contextFilter][SettingsKey.contextFilter] of [key] rejects, and a locality
    * that its [locality][SettingsKey.locality] rejects. It also skips a provider that the
    * [layerFilter][SettingsKey.layerFilter] of [key] rejects, or whose [key filter][LayerProvider.acceptsKey] rejects
-   * [key]. While [EDIT_TEAM_LAYER] resolves `true` at [context], the list of a shareable [key] skips every local layer
-   * of the chain.
+   * [key]. While [EDIT_TEAM_LAYER] resolves `true` at [context], the list of a shareable or a team-written [key] skips
+   * every local layer of the chain.
    */
   fun snapshot(context: SettingsContext, key: SettingsKey<*>): List<SettingsValue.MapValue>
 

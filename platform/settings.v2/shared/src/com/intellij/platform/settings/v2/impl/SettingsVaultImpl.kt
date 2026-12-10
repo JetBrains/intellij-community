@@ -638,15 +638,16 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
   /**
    * Returns the localities whose layers a key of [keyLocality] uses at [context]: for a read, a write and a slot
-   * operation. They are the localities that [keyLocality] accepts. While [EDIT_TEAM_LAYER] resolves `true` at
-   * [context], a [KeyLocality.SHAREABLE] key uses no [LayerLocality.LOCAL] layer. This is the team-editing mode
-   * (ADR 00OB5G). A [KeyLocality.ENVIRONMENTAL] key does not read the mode. The mode is environmental itself, so its
-   * read does not recurse.
+   * operation. They are the localities that [keyLocality] accepts. A write tries only the ones of its
+   * [KeyLocality.writePreference] ([writeLocalities]). While [EDIT_TEAM_LAYER] resolves `true` at [context], a
+   * [KeyLocality.SHAREABLE] or a [KeyLocality.TEAM_WRITTEN] key uses no [LayerLocality.LOCAL] layer. This is the
+   * team-editing mode (ADR 00OB5G, ADR 0159O3). A [KeyLocality.ENVIRONMENTAL] key does not read the mode.
+   * The mode is environmental itself, so its read does not recurse.
    */
   private fun activeLocalities(keyLocality: KeyLocality, context: SettingsContext): Set<LayerLocality> {
     val accepted = LayerLocality.entries.filterTo(LinkedHashSet()) { keyLocality.accepts(it) }
     val isTeamEditing = when (keyLocality) {
-      KeyLocality.SHAREABLE -> EDIT_TEAM_LAYER[context]
+      KeyLocality.SHAREABLE, KeyLocality.TEAM_WRITTEN -> EDIT_TEAM_LAYER[context]
       KeyLocality.ENVIRONMENTAL -> false
     }
     return if (isTeamEditing) accepted - LayerLocality.LOCAL else accepted
@@ -821,8 +822,8 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * context ([LayerProvider.availableLocalities]). So it skips a read-only layer too. It ignores the
    * [locality][SettingsKey.locality] of the map key on purpose: a map key is a storage dimension, not a localized
    * value (ADR 0077). So it decides by the locality of each layer. It acts on a layer whose locality is
-   * [active][activeLocalities] for a [KeyLocality] at the context. A local layer holds only shareable values, so it
-   * skips the local layers in the team-editing mode (ADR 00OB5G). Call under [vaultWriteMutex].
+   * [active][activeLocalities] for a [KeyLocality] at the context. A local layer holds only shareable and team-written
+   * values, so it skips the local layers in the team-editing mode (ADR 00OB5G). Call under [vaultWriteMutex].
    *
    * @return [batchModel] with the slot operation applied; the caller publishes it once for the whole batch
    */
@@ -926,7 +927,8 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   /**
    * Returns the localities that a write of [key] at [context] tries, in order: the [KeyLocality.writePreference] of
    * the key, without a locality that is not [active][activeLocalities] at [context]. So in the team-editing mode a
-   * shareable write tries only `TEAM`, with no fallback to `LOCAL` (ADR 00OB5G).
+   * shareable write tries only `TEAM`, with no fallback to `LOCAL` (ADR 00OB5G). A team-written write tries only
+   * `TEAM` in each mode (ADR 0159O3).
    */
   private fun writeLocalities(key: SettingsKey<*>, context: SettingsContext): List<LayerLocality> {
     val localities = activeLocalities(key.locality, context)
@@ -1555,12 +1557,12 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
     /**
      * Returns the identities that a change to this key depends on: its own identity and the identity of every
-     * discriminator up its storage chain. A [KeyLocality.SHAREABLE] key also depends on [EDIT_TEAM_LAYER], because the
-     * team-editing mode turns its local layers off (ADR 00OB5G).
+     * discriminator up its storage chain. A [KeyLocality.SHAREABLE] or a [KeyLocality.TEAM_WRITTEN] key also depends
+     * on [EDIT_TEAM_LAYER], because the team-editing mode turns its local layers off (ADR 00OB5G).
      */
     private fun SettingsKey<*>.dependencyRoots(): Set<String> {
       val modeIdentities = when (locality) {
-        KeyLocality.SHAREABLE -> sequenceOf(EDIT_TEAM_LAYER.identity)
+        KeyLocality.SHAREABLE, KeyLocality.TEAM_WRITTEN -> sequenceOf(EDIT_TEAM_LAYER.identity)
         KeyLocality.ENVIRONMENTAL -> emptySequence()
       }
       return (sequenceOf(identity) + storageChain().map { it.discriminatorKey.identity } + modeIdentities).toCollection(LinkedHashSet())
