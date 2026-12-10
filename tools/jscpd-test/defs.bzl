@@ -329,6 +329,7 @@ def code_gates(
         size = None,
         target_compatible_with = None,
         tags = [],
+        duplicate_code_tags = [],
         **kwargs):
     """Declares the code gates of a system: `<name>-duplicate-code_test`, `<name>-unused-code_test`, and
     `<name>-code-rules_test` when `code_rules` is true.
@@ -357,6 +358,7 @@ def code_gates(
       size: the size of the copy-paste test.
       target_compatible_with: the constraints of the copy-paste test, such as one against Windows for a hermetic one.
       tags: the tags of all tests.
+      duplicate_code_tags: the tags of the copy-paste test only, such as `manual` when a CI step runs it by its label.
       **kwargs: the other common attributes of all tests.
     """
     jscpd_test(
@@ -370,7 +372,7 @@ def code_gates(
         facts = facts,
         size = size,
         target_compatible_with = target_compatible_with,
-        tags = tags,
+        tags = tags + duplicate_code_tags,
         **kwargs
     )
     accio_unused_test(
