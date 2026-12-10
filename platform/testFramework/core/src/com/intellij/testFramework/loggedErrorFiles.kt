@@ -13,7 +13,7 @@ private val reportsDir: Path? by lazy { LoggedTestErrorFiles.reportsDir() }
 
 /**
  * Writes [error] as one [LoggedTestErrorRecord] into the reports directory, if the build has one.
- * A build step after the tests then reports it.
+ * A build step after the tests then reports it. [LoggedTestErrorFiles.reportSaved] makes TeamCity run that step.
  * The record keeps the trace of [LoggedError.cause], because the trace of [error] only adds the place of the log call.
  * The test still fails. After a failed write, the JVM writes no more records.
  */
@@ -27,6 +27,7 @@ internal fun writeLoggedErrorRecord(error: LoggedError, message: String, testNam
       testName = testName,
       testClass = TestLoggerFactory.getCurrentTestClass()?.name,
     ))
+    LoggedTestErrorFiles.reportSaved()
   }
   catch (t: Throwable) {
     rethrowControlFlowException(t)

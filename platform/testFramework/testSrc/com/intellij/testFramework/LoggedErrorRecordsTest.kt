@@ -29,7 +29,7 @@ class LoggedErrorRecordsTest {
     assertThat(record.testName).isEqualTo(TEST_NAME)
     assertThat(record.testClass).isEqualTo(LoggedErrorRecordsTest::class.java.name)
     assertThat(record.stacktrace).startsWith("java.lang.IllegalStateException: cause").doesNotContain("Caused by")
-    assertThat(output).contains("##teamcity[testFailed name='$SYNTHETIC_TEST_NAME'")
+    assertThat(output).contains("##teamcity[testFailed name='$SYNTHETIC_TEST_NAME'").contains(SAVED_MESSAGE)
   }
 
   @Test
@@ -52,7 +52,7 @@ class LoggedErrorRecordsTest {
   fun writesNoRecordWithoutTheVariable(@TempDir directory: Path) {
     for (variable in listOf(null, "relative")) {
       val output = runChild(directory, reportsDir = variable)
-      assertThat(output).contains("##teamcity[testFailed name='$SYNTHETIC_TEST_NAME'")
+      assertThat(output).contains("##teamcity[testFailed name='$SYNTHETIC_TEST_NAME'").doesNotContain(SAVED_MESSAGE)
     }
     assertThat(recordsIn(directory)).isEmpty()
   }
@@ -65,6 +65,7 @@ class LoggedErrorRecordsTest {
     assertThat(output)
       .containsPattern("java\\.nio\\.file\\.\\w+Exception: \\S*reports")
       .contains("##teamcity[testFailed name='$SYNTHETIC_TEST_NAME'")
+      .doesNotContain(SAVED_MESSAGE)
   }
 
   private fun runChild(
@@ -108,6 +109,7 @@ class LoggedErrorRecordsTest {
 
   companion object {
     private const val MESSAGE = "Colored \u001b[31mfailure"
+    private const val SAVED_MESSAGE = "##teamcity[setParameter name='${LoggedTestErrorFiles.SAVED_PARAMETER}' value='true']"
     private const val TEST_NAME = "(IdeException Colored \u001b[<NUM>mfailure)"
     private const val SYNTHETIC_TEST_NAME = "(IdeException Colored \u001b|[<NUM>mfailure)"
 

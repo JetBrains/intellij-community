@@ -7,11 +7,13 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Properties
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The records of the errors that unit tests log, in the reports directory of [REPORTS_DIR_ENV].
+ * The reports directory of the tests, [REPORTS_DIR_ENV], and the records of the errors that unit tests log in it.
  * The test JVM writes one [LoggedTestErrorRecord] for each error, and a build step after the tests reports it.
  * A record is a [Properties] file, so this module needs no serialization library.
+ * Other test frameworks can save their own reports in the directory. They also call [reportSaved].
  */
 @ApiStatus.Internal
 object LoggedTestErrorFiles {
@@ -20,6 +22,14 @@ object LoggedTestErrorFiles {
   const val FILE_PREFIX: String = "logged-error-"
   const val FILE_SUFFIX: String = ".properties"
   const val PART_SUFFIX: String = ".part"
+
+  /**
+   * The build parameter that [reportSaved] sets to `true`. The build step after the tests runs only then.
+   * A Bazel test prints the `setParameter` message into its `test.log`, and the Bazel runner streams the `test.log` into the build log.
+   */
+  const val SAVED_PARAMETER: String = "intellij.test.error.reports.saved"
+
+  private val savedReported = AtomicBoolean()
 
   private const val MESSAGE = "message"
   private const val STACKTRACE = "stacktrace"
@@ -37,6 +47,13 @@ object LoggedTestErrorFiles {
     if (path.isAbsolute) return path
     val outputsDir = getenv("TEST_UNDECLARED_OUTPUTS_DIR")?.ifBlank { null } ?: return null
     return Path.of(outputsDir).resolve(path)
+  }
+
+  /** Tells TeamCity, once for each JVM, that the reports directory holds a report: sets [SAVED_PARAMETER] to `true`. */
+  fun reportSaved() {
+    if (savedReported.compareAndSet(false, true)) {
+      println(TeamCityReporter.serviceMessage("setParameter", mapOf("name" to SAVED_PARAMETER, "value" to "true")))
+    }
   }
 
   fun isRecordFile(fileName: String): Boolean = fileName.startsWith(FILE_PREFIX) && fileName.endsWith(FILE_SUFFIX)
