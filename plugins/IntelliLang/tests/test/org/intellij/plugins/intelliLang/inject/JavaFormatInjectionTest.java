@@ -3,7 +3,7 @@ package org.intellij.plugins.intelliLang.inject;
 
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.testFramework.fixtures.InjectionTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -17,7 +17,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 @TestApplication
 public class JavaFormatInjectionTest {
   private static final TestFixture<LightJavaProject> projectFixture =
-    lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_21);
+    lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_21);
   private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
 
   @Test

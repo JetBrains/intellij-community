@@ -13,6 +13,7 @@ import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Document
@@ -37,26 +38,41 @@ import com.intellij.psi.impl.ResolveScopeManager
 import com.intellij.psi.injection.Injectable
 import com.intellij.psi.util.parentOfType
 import com.intellij.testFramework.LeakHunter
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.assertNothingLogged
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
 import com.intellij.testFramework.fixtures.InjectionTestFixture
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaSharedModuleProjectFixture
+import com.intellij.testFramework.javaSourceRootCodeInsightFixture
+import com.intellij.testFramework.junit5.RunInEdt
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.SmartList
 import com.intellij.util.ui.UIUtil
-import junit.framework.TestCase
+import org.assertj.core.api.Assertions.assertThat
 import org.intellij.plugins.intelliLang.StoringFixPresenter
 import org.intellij.plugins.intelliLang.inject.InjectLanguageAction
 import org.intellij.plugins.intelliLang.inject.UnInjectLanguageAction
 import org.jetbrains.uast.expressions.UStringConcatenationsFacade
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
-
-  override fun setUp() {
-    super.setUp()
-    ModuleRootModificationUtil.updateModel(module, DefaultLightProjectDescriptor::addJetBrainsAnnotations)
+@TestApplication
+@RunInEdt(writeIntent = true)
+class JavaInjectedFileChangesHandlerTest {
+  companion object {
+    private val projectFixture = javaSharedModuleProjectFixture { module ->
+      ModuleRootModificationUtil.updateModel(module, DefaultLightProjectDescriptor::addJetBrainsAnnotations)
+    }
   }
 
+  private val myFixture by javaSourceRootCodeInsightFixture(projectFixture, PathManager.getHomePath())
+
+  private val project get() = myFixture.project
+
+  @Test
   fun `test edit multiline in fragment-editor`() {
     with(myFixture) {
 
@@ -70,7 +86,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       val fragmentFile = injectAndOpenInFragmentEditor("JSON")
-      TestCase.assertEquals("{\"bca\": \n1}", fragmentFile.text)
+      assertEquals("{\"bca\": \n1}", fragmentFile.text)
 
       fragmentFile.edit { insertString(text.indexOf(":"), "\n") }
       checkResult("""
@@ -88,6 +104,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test ModCommand edit within one line keeps the spaces around the host`() {
     with(myFixture) {
 
@@ -122,6 +139,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     }
   }
 
+  @Test
   fun `test temp injection survive on host death and no edit in uninjected`() {
     with(myFixture) {
 
@@ -141,7 +159,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       val quickEditHandler = QuickEditAction().invokeImpl(project, editor, file)
       val fragmentFile = quickEditHandler.newFile
 
-      TestCase.assertEquals("{\"bca\": \n1}", fragmentFile.text)
+      assertEquals("{\"bca\": \n1}", fragmentFile.text)
       injectionTestFixture.assertInjectedLangAtCaret("JSON")
 
       fragmentFile.edit { insertString(text.indexOf(":"), "\n") }
@@ -158,7 +176,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       UnInjectLanguageAction.invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
       injectionTestFixture.assertInjectedLangAtCaret(null)
 
-      TestCase.assertFalse(quickEditHandler.isValid)
+      assertFalse(quickEditHandler.isValid)
       fragmentFile.edit { insertString(text.indexOf(":"), "       ") }
       checkResult("""
           class A {
@@ -172,6 +190,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     }
   }
 
+  @Test
   fun `test delete in multiple hosts`() {
     with(myFixture) {
 
@@ -186,7 +205,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       val fragmentFile = injectAndOpenInFragmentEditor("HTML")
-      TestCase.assertEquals("<html>line\nanotherline\nfinalLine</html>", fragmentFile.text)
+      assertEquals("<html>line\nanotherline\nfinalLine</html>", fragmentFile.text)
 
       fragmentFile.edit {
         findAndDelete("ne\nanot")
@@ -206,6 +225,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test edit multipart in 4 steps`() {
     with(myFixture) {
 
@@ -218,7 +238,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       val fragmentFile = injectAndOpenInFragmentEditor("JSON")
-      TestCase.assertEquals("{\"a\": 1}", fragmentFile.text)
+      assertEquals("{\"a\": 1}", fragmentFile.text)
 
       fragmentFile.edit { insertString(text.indexOf("a"), "bc") }
       checkResult("""
@@ -256,7 +276,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
           }
       """.trimIndent(), true)
       injectionTestFixture.assertInjectedLangAtCaret("JSON")
-      TestCase.assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
+      assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
       fragmentFile.edit { deleteString(0, textLength) }
       checkResult("""
           import org.intellij.lang.annotations.Language;
@@ -272,6 +292,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test delete-insert-delete`() {
     with(myFixture) {
 
@@ -289,7 +310,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
       val quickEditHandler = QuickEditAction().invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
       val fragmentFile = quickEditHandler.newFile
-      TestCase.assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
+      assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
       fragmentFile.edit { deleteString(0, textLength) }
       checkResult("""
           import org.intellij.lang.annotations.Language;
@@ -300,7 +321,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
             }
           }
       """.trimIndent(), true)
-      TestCase.assertEquals("", fragmentFile.text)
+      assertEquals("", fragmentFile.text)
       fragmentFile.edit { insertString(0, "{\"bca\"\n: \n1}") }
       checkResult("""
           import org.intellij.lang.annotations.Language;
@@ -313,7 +334,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
             }
           }
       """.trimIndent(), true)
-      TestCase.assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
+      assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
       fragmentFile.edit { deleteString(0, textLength) }
       checkResult("""
           import org.intellij.lang.annotations.Language;
@@ -324,7 +345,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
             }
           }
       """.trimIndent(), true)
-      TestCase.assertEquals("", fragmentFile.text)
+      assertEquals("", fragmentFile.text)
       fragmentFile.edit { insertString(0, "{\"bca\"\n: \n1}") }
       checkResult("""
           import org.intellij.lang.annotations.Language;
@@ -337,7 +358,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
             }
           }
       """.trimIndent(), true)
-      TestCase.assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
+      assertEquals("{\"bca\"\n: \n1}", fragmentFile.text)
       fragmentFile.edit { deleteString(0, textLength) }
       checkResult("""
           import org.intellij.lang.annotations.Language;
@@ -352,6 +373,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test complex insert-commit-broken-reformat`() {
     with(myFixture) {
 
@@ -378,7 +400,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
       val quickEditHandler = QuickEditAction().invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
       val fragmentFile = quickEditHandler.newFile
-      TestCase.assertEquals("{\n" +
+      assertEquals("{\n" +
                             "  \"field1\": 1,\n" +
                             "  \"innerMap1\": {\n" +
                             "    \"field2\": 1,\n" +
@@ -429,7 +451,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
           }
       """.trimIndent(), true)
 
-      TestCase.assertEquals("""
+      assertEquals("""
           {
             "field1": 1,
             "innerMap1": {
@@ -449,6 +471,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test indented update`() {
     myFixture.configureByText("Test.java", """
       import org.intellij.lang.annotations.*;
@@ -468,7 +491,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
     val quickEditHandler = QuickEditAction().invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
     val fragmentFile = quickEditHandler.newFile
-    TestCase.assertEquals("""
+    assertEquals("""
       class Foo {
         static void foo(int a) {}
         static void foo(int a, int b) {}
@@ -480,7 +503,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     myFixture.editor.caretModel.moveToOffset(fragmentFile.text.indexAfter("foo(int a) {}"))
     myFixture.type("\n\n\n")
 
-    TestCase.assertEquals("""
+    assertEquals("""
       class Foo {
         static void foo(int a) {}
 
@@ -490,7 +513,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent(), myFixture.editor.document.text.replace(Regex("[ \t]+\n"), "\n"))
 
-    TestCase.assertEquals("""
+    assertEquals("""
           import org.intellij.lang.annotations.*;
         
           class Hello {
@@ -510,6 +533,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
         }""".trimIndent(), originalEditor.document.text)
   }
 
+  @Test
   fun `test suffix-prefix-edit-reformat`() {
     with(myFixture) {
 
@@ -529,7 +553,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
       val quickEditHandler = QuickEditAction().invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
       val fragmentFile = quickEditHandler.newFile
-      TestCase.assertEquals("""
+      assertEquals("""
         {
           "field1": 1,
           "container": {
@@ -544,7 +568,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       type("\n\"anotherInnerField\": 3")
       PsiDocumentManager.getInstance(project).commitAllDocuments()
 
-      TestCase.assertEquals("""
+      assertEquals("""
         {
           "field1": 1,
           "container": {
@@ -573,7 +597,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
             }
           }
       """.trimIndent(), true)
-      TestCase.assertEquals("""
+      assertEquals("""
         {
           "field1": 1,
           "container": {
@@ -587,6 +611,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test text block trim indent`() {
     with(myFixture) {
       configureByText("classA.java", """
@@ -608,7 +633,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
       val quickEditHandler = QuickEditAction().invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
       val fragmentFile = quickEditHandler.newFile
-      TestCase.assertEquals(
+      assertEquals(
         """|<html>
            |  <body>
            |    <h1>title</h1>
@@ -620,6 +645,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     }
   }
 
+  @Test
   fun `test text block tab in fragment editor`() {
     with(myFixture) {
       configureByText("classA.java", """
@@ -639,7 +665,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       fe.performEditorAction(IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET)
       fe.performEditorAction(IdeActions.ACTION_EDITOR_INDENT_SELECTION)
       PsiDocumentManager.getInstance(project).commitAllDocuments()
-      TestCase.assertEquals("""
+      assertEquals("""
            |<html>
            |    <p></p>
            |</html>
@@ -659,6 +685,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     }
   }
 
+  @Test
   fun `test resolve scope of fragment-editor file copy`() {
     with(myFixture) {
       configureByText("classA.java", """
@@ -682,6 +709,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     }
   }
 
+  @Test
   fun `test delete-commit-delete`() {
     with(myFixture) {
 
@@ -703,7 +731,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
       val quickEditHandler = QuickEditAction().invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
       val fragmentFile = quickEditHandler.newFile
-      TestCase.assertEquals("""
+      assertEquals("""
           {
             "field1": 1,
             "container": {
@@ -734,7 +762,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
             }
           }
       """.trimIndent(), true)
-      TestCase.assertEquals("""
+      assertEquals("""
           {
             "field1": 1,
           }
@@ -744,6 +772,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test delete empty line`() {
     with(myFixture) {
 
@@ -758,7 +787,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       val fragmentFile = injectAndOpenInFragmentEditor("HTML")
-      TestCase.assertEquals("<html>line\n\nfinalLine</html>", fragmentFile.text)
+      assertEquals("<html>line\n\nfinalLine</html>", fragmentFile.text)
 
       fragmentFile.edit {
         findAndDelete("\n")
@@ -790,6 +819,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test type new lines in fe then delete`() {
     with(myFixture) {
 
@@ -802,7 +832,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       val fragmentFile = injectAndOpenInFragmentEditor("HTML")
-      TestCase.assertEquals("<html></html>", fragmentFile.text)
+      assertEquals("<html></html>", fragmentFile.text)
 
       openFileInEditor(fragmentFile.virtualFile)
       assertHostIsReachable(hostFile, file)
@@ -841,11 +871,12 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
   }
 
   private fun assertHostIsReachable(hostFile: PsiFile, injectedFile: PsiFile) {
-    TestCase.assertEquals("host file should be reachable from the context",
-                          hostFile.virtualFile,
-                          injectedFile.context?.containingFile?.virtualFile)
+    assertEquals(hostFile.virtualFile,
+                 injectedFile.context?.containingFile?.virtualFile,
+                 "host file should be reachable from the context")
   }
 
+  @Test
   fun `test edit with guarded blocks`() {
     with(myFixture) {
 
@@ -859,7 +890,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       val fragmentFile = injectAndOpenInFragmentEditor("HTML")
-      TestCase.assertEquals("<html><head>someText1</head><body>missingValue</body></html>", fragmentFile.text)
+      assertEquals("<html><head>someText1</head><body>missingValue</body></html>", fragmentFile.text)
 
       fragmentFile.edit { insertString(text.indexOf("<body>"), "someInner") }
       checkResult("""
@@ -889,6 +920,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test edit guarded blocks ending`() {
     with(myFixture) {
 
@@ -902,7 +934,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       val fragmentFile = injectAndOpenInFragmentEditor("HTML")
-      TestCase.assertEquals("<html><head></head><body>missingValue</body></html>", fragmentFile.text)
+      assertEquals("<html><head></head><body>missingValue</body></html>", fragmentFile.text)
 
       fragmentFile.edit { findAndDelete("</body></html>") }
       checkResult("""
@@ -932,6 +964,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test sequential add in fragment editor undo-repeat`() {
     with(myFixture) {
 
@@ -1008,6 +1041,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test edit inner within multiple injections`() {
     with(myFixture) {
 
@@ -1024,8 +1058,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
       injectionTestFixture.getAllInjections().map { it.second }.distinct().let { allInjections ->
-        UsefulTestCase.assertContainsElements(
-          allInjections.map { it.text },
+        assertThat(allInjections.map { it.text }).contains(
           "{\\n  \\\"html\\\": \\\"HTML\\\"\\n}",
           "<html></html>")
       }
@@ -1034,7 +1067,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       val quickEditHandler = QuickEditAction().invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
       val fragmentFile = quickEditHandler.newFile
 
-      TestCase.assertEquals("<html></html>", fragmentFile.text)
+      assertEquals("<html></html>", fragmentFile.text)
 
       fragmentFile.edit { insertString(text.indexOf("</html>"), " ") }
       checkResult("""
@@ -1063,6 +1096,7 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
   }
 
+  @Test
   fun `test copy of physical single-root injection is nonphysical`() {
     with(myFixture) {
       configureByText("classA.java", """
@@ -1089,14 +1123,17 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     }
   }
 
+  @Test
   fun `test prefix change releases old injected editor`() {
     checkInjectionReplacedOnAffixChange { injector -> injector.prefix = "/* header */\n" }
   }
 
+  @Test
   fun `test suffix change releases old injected editor`() {
     checkInjectionReplacedOnAffixChange { injector -> injector.suffix = "\n/* footer */" }
   }
 
+  @Test
   fun `test unchanged prefix keeps injected file`() {
     with(myFixture) {
       val injector = AffixJsonInjector()

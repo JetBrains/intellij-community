@@ -3,10 +3,23 @@ package org.intellij.plugins.intelliLang
 
 import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaSharedModuleProjectFixture
+import com.intellij.testFramework.javaSourceRootCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
+import org.junit.jupiter.api.Test
 
-class InjectedActionTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class InjectedActionTest {
+  companion object {
+    private val projectFixture = javaSharedModuleProjectFixture()
+  }
+
+  private val myFixture by javaSourceRootCodeInsightFixture(projectFixture, PathManager.getHomePath())
+
+  @Test
   fun testCallCopyReference() {
     // language="JAVA"
     myFixture.configureByText(JavaFileType.INSTANCE, """
@@ -19,10 +32,12 @@ class InjectedActionTest : JavaCodeInsightFixtureTestCase() {
         }""${'"'};
       }
       """.trimIndent())
-    myFixture.performEditorAction(IdeActions.ACTION_COPY_REFERENCE)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    runInEdtAndWait {
+      myFixture.performEditorAction(IdeActions.ACTION_COPY_REFERENCE)
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    }
     myFixture.checkResult("""
       class AB {
         @org.intellij.lang.annotations.Language("Java") String ac = ""${'"'}

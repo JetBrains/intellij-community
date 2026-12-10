@@ -19,7 +19,7 @@ import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.NeedsIndex
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test
 @TestApplication
 class JavaCommandsCompletionInjectedTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_21)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_21)
   }
 
   private val completion by lightCompletionFixture(projectFixture)

@@ -9,7 +9,7 @@ import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.modcompletion.CommonCompletionItem
 import com.intellij.modcompletion.ModCompletionItem
 import com.intellij.openapi.command.CommandProcessor
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 @TestApplication
 class CommonCompletionItemInjectedTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_21)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_21)
   }
 
   private val codeInsightFixture = lightJavaCodeInsightFixture(projectFixture)
