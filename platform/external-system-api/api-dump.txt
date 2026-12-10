@@ -110,8 +110,10 @@ f:com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTracker$Co
 com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings
 - sf:Companion:com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$Companion
 - a:getAutoReloadType():com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
+- a:getAutoReloadType(com.intellij.openapi.externalSystem.model.ProjectSystemId):com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
 - s:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings
 - a:setAutoReloadType(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):V
+- a:setAutoReloadType(com.intellij.openapi.externalSystem.model.ProjectSystemId,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):V
 e:com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
 - java.lang.Enum
 - sf:ALL:com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType

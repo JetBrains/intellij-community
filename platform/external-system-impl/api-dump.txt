@@ -52,21 +52,29 @@ f:com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSetting
 - sf:Companion:com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$Companion
 - <init>():V
 - getAutoReloadType():com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
+- getAutoReloadType(com.intellij.openapi.externalSystem.model.ProjectSystemId):com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
 - getState():com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State
 - loadState(com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State):V
 - setAutoReloadType(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):V
+- setAutoReloadType(com.intellij.openapi.externalSystem.model.ProjectSystemId,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):V
 f:com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$Companion
 f:com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State
 - <init>():V
-- <init>(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):V
-- b:<init>(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- <init>(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,java.util.Map):V
+- b:<init>(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,java.util.Map,I,kotlin.jvm.internal.DefaultConstructorMarker):V
 - f:component1():com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
-- f:copy(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State
-- bs:copy$default(com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,I,java.lang.Object):com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State
+- f:component2():com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
+- f:component3():java.util.Map
+- f:copy(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,java.util.Map):com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State
+- bs:copy$default(com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType,java.util.Map,I,java.lang.Object):com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings$State
 - equals(java.lang.Object):Z
 - f:getAutoReloadType():com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
+- f:getBuildToolAutoReloadTypes():java.util.Map
+- f:getDefaultAutoReloadType():com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType
 - hashCode():I
 - f:setAutoReloadType(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):V
+- f:setBuildToolAutoReloadTypes(java.util.Map):V
+- f:setDefaultAutoReloadType(com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$AutoReloadType):V
 a:com.intellij.openapi.externalSystem.dependency.analyzer.AbstractDependencyAnalyzerAction
 - com.intellij.openapi.externalSystem.dependency.analyzer.DependencyAnalyzerAction
 - <init>():V

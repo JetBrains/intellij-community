@@ -286,7 +286,7 @@ class AutoImportProjectTracker(
       return true
     }
 
-    val autoReloadType = settings.autoReloadType
+    val autoReloadType = settings.getAutoReloadType(projectId.systemId)
     val modificationType = projectData.getModificationType()
     val isDisabledAutoReload = when (autoReloadType) {
       AutoReloadType.ALL -> when (modificationType) {
@@ -326,6 +326,7 @@ class AutoImportProjectTracker(
     val projectData = ProjectData(projectStatus, activationProperty, reloadOperation, projectAware, settingsTracker, parentDisposable)
 
     projectDataMap[projectId] = projectData
+    settings.registerBuildTool(projectId.systemId, parentDisposable)
 
     settingsTracker.beforeApplyChanges(parentDisposable) { reloadOperation.traceStart() }
     settingsTracker.afterApplyChanges(parentDisposable) { reloadOperation.traceFinish() }
@@ -466,7 +467,7 @@ class AutoImportProjectTracker(
         LOG.debug("Detected project lookup finish event")
         scheduleChangeProcessing()
       }
-      settings.autoReloadTypeProperty.whenPropertyChanged(serviceDisposable) {
+      settings.autoReloadTypesProperty.whenPropertyChanged(serviceDisposable) {
         LOG.debug("Detected project reload type change event")
         scheduleChangeProcessing()
       }

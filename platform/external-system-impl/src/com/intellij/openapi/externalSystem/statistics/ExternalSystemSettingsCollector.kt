@@ -6,6 +6,7 @@ import com.intellij.internal.statistic.eventLog.EventLogGroup
 import com.intellij.internal.statistic.eventLog.events.EventFields
 import com.intellij.internal.statistic.service.fus.collectors.ProjectUsagesCollector
 import com.intellij.openapi.externalSystem.ExternalSystemModulePropertyManager
+import com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTrackerSettings
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.module.ModuleManager
@@ -18,8 +19,9 @@ internal class ExternalSystemSettingsCollector : ProjectUsagesCollector() {
   override fun getMetrics(project: Project): Set<MetricEvent> {
     val usages = mutableSetOf<MetricEvent>()
 
-    val trackerSettings = ExternalSystemProjectTrackerSettings.getInstance(project)
-    usages.add(AUTO_RELOAD_TYPE.metric(trackerSettings.autoReloadType))
+    for ([systemId, autoReloadType] in AutoImportProjectTrackerSettings.getInstance(project).autoReloadTypes) {
+      usages.add(AUTO_RELOAD_TYPE.metric(autoReloadType, getAnonymizedSystemId(systemId)))
+    }
 
     usages.add(HAS_SHARED_SOURCES.metric(HasSharedSourcesUtil.hasSharedSources(project)))
 
@@ -46,13 +48,14 @@ internal class ExternalSystemSettingsCollector : ProjectUsagesCollector() {
     return usages
   }
 
-  private val GROUP = EventLogGroup("build.tools.state", 5)
+  private val GROUP = EventLogGroup("build.tools.state", 6)
+  private val EXTERNAL_SYSTEM_ID = EventFields.StringValidatedByEnum("externalSystemId", "build_tools")
   private val AUTO_RELOAD_TYPE = GROUP.registerEvent("autoReloadType",
                                                      EventFields.Enum("value",
                                                                       ExternalSystemProjectTrackerSettings.AutoReloadType::class.java) {
                                                        it.name.lowercase(Locale.ENGLISH)
-                                                     })
-  private val EXTERNAL_SYSTEM_ID = EventFields.StringValidatedByEnum("externalSystemId", "build_tools")
+                                                     },
+                                                     EXTERNAL_SYSTEM_ID)
   private val NUMBER_OF_LINKED_PROJECT = GROUP.registerEvent("numberOfLinkedProject", EventFields.Count, EXTERNAL_SYSTEM_ID)
   private val USE_QUALIFIED_MODULE_NAMES = GROUP.registerEvent("useQualifiedModuleNames", EventFields.Enabled, EXTERNAL_SYSTEM_ID)
   private val MODULES_COUNT = GROUP.registerEvent("modules.count", EventFields.RoundedInt("count_rounded"), EXTERNAL_SYSTEM_ID)

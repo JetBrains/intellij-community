@@ -650,6 +650,44 @@ class AutoReloadTest {
   }
 
   @Test
+  fun `test auto-reload type of each build tool`(): Unit = with(autoReload) {
+    val projectId1 = ExternalSystemProjectId(ProjectSystemId("External System 1"), projectPath)
+    val projectId2 = ExternalSystemProjectId(ProjectSystemId("External System 2"), "$projectPath/sub-project")
+    val projectAware1 = mockProjectAware(projectId1)
+    val projectAware2 = mockProjectAware(projectId2)
+
+    initialize()
+
+    register(projectAware1)
+    register(projectAware2)
+    assertStateAndReset(projectAware1, numReload = 1, notified = false, event = "register project 1 without cache")
+    assertStateAndReset(projectAware2, numReload = 1, notified = false, event = "register project 2 without cache")
+
+    registerSettingsFile(projectAware1, "settings.groovy")
+    registerSettingsFile(projectAware2, "sub-project/settings.groovy")
+    val settingsFile1 = createIoFile("settings.groovy")
+    val settingsFile2 = createIoFile("sub-project/settings.groovy")
+    assertStateAndReset(projectAware1, numReload = 0, notified = false, event = "externally create empty settings file 1")
+    assertStateAndReset(projectAware2, numReload = 0, notified = false, event = "externally create empty settings file 2")
+
+    setAutoReloadType(projectId1.systemId, ALL)
+    settingsFile1.replaceContent("println 'hello'")
+    settingsFile2.replaceContent("println 'hello'")
+    assertStateAndReset(projectAware1, numReload = 1, notified = false, event = "internal modification of project 1 with any changes")
+    assertStateAndReset(projectAware2, numReload = 0, notified = true, event = "internal modification of project 2 with external changes")
+
+    setAutoReloadType(projectId2.systemId, ALL)
+    assertStateAndReset(projectAware1, numReload = 0, notified = false, event = "enable any changes for project 2")
+    assertStateAndReset(projectAware2, numReload = 1, notified = false, event = "enable any changes for modified project 2")
+
+    setAutoReloadType(projectId1.systemId, NONE)
+    settingsFile1.replaceStringInIoFile("hello", "hi")
+    settingsFile2.replaceStringInIoFile("hello", "hi")
+    assertStateAndReset(projectAware1, numReload = 0, notified = true, event = "external modification of project 1 with disabled auto-reload")
+    assertStateAndReset(projectAware2, numReload = 1, notified = false, event = "external modification of project 2 with any changes")
+  }
+
+  @Test
   fun `test enabling-disabling internal-external changes importing`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.modify(INTERNAL)

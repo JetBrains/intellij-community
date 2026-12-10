@@ -265,7 +265,12 @@ class AutoReloadFixture internal constructor(
   fun markDirty(projectId: ExternalSystemProjectId) = projectTracker.markDirty(projectId)
 
   fun setAutoReloadType(type: AutoReloadType) {
+    @Suppress("DEPRECATION")
     projectTrackerSettings.autoReloadType = type
+  }
+
+  fun setAutoReloadType(systemId: ProjectSystemId, type: AutoReloadType) {
+    projectTrackerSettings.setAutoReloadType(systemId, type)
   }
 
   fun initialize() = projectTracker.initializeComponent()
@@ -288,7 +293,7 @@ class AutoReloadFixture internal constructor(
     activated: Boolean? = null,
     event: String,
   ) {
-    assertProjectTrackerSettings(autoReloadType, event)
+    assertProjectTrackerSettings(projectAware.projectId, autoReloadType, event)
 
     assertCountEventAndReset(projectAware.projectId, numReload, projectAware.reloadCounter, "project reload", event)
     assertCountEventAndReset(projectAware.projectId, numSettingsAccess, projectAware.settingsAccessCounter, "access to settings", event)
@@ -318,14 +323,14 @@ class AutoReloadFixture internal constructor(
     }
   }
 
-  fun assertProjectTrackerSettings(autoReloadType: AutoReloadType?, event: String) {
+  fun assertProjectTrackerSettings(projectId: ExternalSystemProjectId, autoReloadType: AutoReloadType?, event: String) {
     if (autoReloadType != null) {
       val message = when (autoReloadType) {
         ALL -> "Auto reload must be enabled"
         SELECTIVE -> "Auto reload must be enabled"
         NONE -> "Auto reload must be disabled"
       }
-      assertEquals(autoReloadType, projectTrackerSettings.autoReloadType, "$message when $event")
+      assertEquals(autoReloadType, projectTrackerSettings.getAutoReloadType(projectId.systemId), "$message when $event")
     }
   }
 
@@ -605,7 +610,7 @@ class AutoReloadFixture internal constructor(
       autoReloadType: AutoReloadType? = null,
       event: String,
     ) {
-      assertProjectTrackerSettings(autoReloadType, event)
+      assertProjectTrackerSettings(projectAware.projectId, autoReloadType, event)
 
       assertCountEventAndReset(projectAware.projectId, numReload, projectAware.reloadCounter, "project reload", event)
       assertCountEventAndReset(projectAware.projectId, numReloadStarted, projectAware.startReloadCounter, "project before reload", event)

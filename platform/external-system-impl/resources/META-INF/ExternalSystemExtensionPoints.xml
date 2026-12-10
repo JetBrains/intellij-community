@@ -93,8 +93,8 @@
                     dynamic="true" />
     <extensionPoint qualifiedName="com.intellij.externalSystemTaskProgressIndicatorUpdater"
                     interface="com.intellij.openapi.externalSystem.service.ExternalSystemTaskProgressIndicatorUpdater" dynamic="true"/>
-    <extensionPoint qualifiedName="com.intellij.openapi.externalSystem.autoimport.autoReloadTypeProviderExtension"
-                    interface="com.intellij.openapi.externalSystem.autoimport.DefaultAutoReloadTypeProvider"
+    <extensionPoint qualifiedName="com.intellij.externalSystem.defaultAutoReloadType"
+                    interface="com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings$DefaultAutoReloadType"
                     dynamic="true" />
     <extensionPoint qualifiedName="com.intellij.externalSystemRecoveryContributor"
                     interface="com.intellij.openapi.externalSystem.service.project.manage.ExternalSystemRecoveryContributor$Factory"
