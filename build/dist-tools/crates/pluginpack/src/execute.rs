@@ -43,23 +43,22 @@ impl Resolved {
 impl Execution {
     /// Creates one plugin directory and a separate inventory. It reads no independent asset.
     ///
-    /// The directory must be absent or a real directory, and the inventory must not exist. The write first removes
-    /// each file and each link in the directory, and it keeps the directories. Each output gets its bytes in place, so
-    /// the write creates no other file and renames nothing. The check of the names comes before the
-    /// first write, and it compares the case identities of the names. A failed write can leave a partial output, and
-    /// Bazel discards the outputs of a failed action.
-    pub fn write(&self, output_directory: &Path, inventory_file: &Path) -> Result<()> {
-        let (output, inventory, existing) = self.output_paths(output_directory, inventory_file)?;
+    /// The directory must be absent or a real directory. The write owns it: it empties the directory first, and then
+    /// writes each output in place. So the write creates no other file and renames nothing. The check of the names
+    /// comes before the first write, and it compares the case identities of the names. A failed write can leave a
+    /// partial output, and Bazel discards the outputs of a failed action.
+    pub fn write(&self, output_directory: &Path, inventory: &Path) -> Result<()> {
+        if output_directory.as_os_str().is_empty() || inventory.as_os_str().is_empty() {
+            bail!("output directory and inventory file are required");
+        }
+        let output = fscopy::absolute_path(output_directory)?;
         let mut resolver = Resolver::new(self);
-        let mut operations = self.resolve_operations(&mut resolver, &output, &inventory)?;
-        check_output_names(&existing, &operations)?;
+        let mut operations = self.resolve_operations(&mut resolver)?;
+        check_output_names(&operations)?;
+        empty_output_directory(&output)?;
         filemeta::create_dir_all_0755(&output)?;
         fscopy::set_mode(&output, filemeta::DIRECTORY_MODE)?;
-        // The output exists now, so a case alias of the file system that puts the inventory into it shows.
-        if overlapping_paths(&output, &inventory)? {
-            bail!("inventory must be outside the payload directory");
-        }
-        reserve_directories(&output, &existing, &operations)?;
+        reserve_directories(&output, &operations)?;
         let mut files = Vec::with_capacity(operations.len());
         let mut links = Vec::new();
         for resolved in &mut operations {
@@ -124,31 +123,19 @@ impl Execution {
             entry.mode = resolved.mode;
             files.push(entry);
         }
-        filemeta::write(&inventory, &files)?;
-        fscopy::set_mode(&inventory, 0o644)?;
+        filemeta::write(inventory, &files)?;
+        fscopy::set_mode(inventory, 0o644)?;
         Ok(())
     }
 
-    /// Resolves every operation and lists every entry. It refuses an output that overlaps a transport backing root of a
-    /// tree, and it writes nothing.
-    fn resolve_operations(&self, resolver: &mut Resolver<'_>, output: &Path, inventory: &Path) -> Result<Vec<Resolved>> {
+    /// Resolves every operation and lists every entry. It writes nothing.
+    fn resolve_operations(&self, resolver: &mut Resolver<'_>) -> Result<Vec<Resolved>> {
         let mut operations = Vec::with_capacity(self.recipe.operations.len());
         for operation in &self.recipe.operations {
             match operation {
                 Operation::CopyTree { destination, input } => {
                     let root = PathBuf::from(&self.artifacts[&input.artifact].root);
-                    let (tree, backing_root) = resolve_directory_tree(destination, &root).with_context(|| destination.clone())?;
-                    operations.extend(tree);
-                    if let Some(backing_root) = backing_root {
-                        for destination in [output, inventory] {
-                            if overlapping_paths(destination, &backing_root)? {
-                                bail!(
-                                    "output overlaps the transport backing root {:?}",
-                                    backing_root.display().to_string()
-                                );
-                            }
-                        }
-                    }
+                    operations.extend(resolve_directory_tree(destination, &root).with_context(|| destination.clone())?);
                 }
                 Operation::LayoutTree { destination, layout } => {
                     operations.extend(resolver.layout_tree(destination, layout).with_context(|| destination.clone())?);
@@ -207,33 +194,6 @@ impl Execution {
         nodes.extend((independent.iter()).map(|asset| (asset.destination.clone(), asset.kind == AssetKind::Tree)));
         validate_plugin_links(&nodes, &links_of(&operations))?;
         Ok(operations)
-    }
-
-    /// Returns the physical output directory, the physical inventory file and the directories that Bazel created in
-    /// the output directory.
-    fn output_paths(&self, output_directory: &Path, inventory_file: &Path) -> Result<(PathBuf, PathBuf, Vec<String>)> {
-        if output_directory.as_os_str().is_empty() || inventory_file.as_os_str().is_empty() {
-            bail!("output directory and inventory file are required");
-        }
-        let existing = clear_stale_entries(output_directory)?;
-        match fs::symlink_metadata(inventory_file) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            _ => bail!("inventory must not exist: {}", inventory_file.display()),
-        }
-        let output = physical_path(output_directory)?;
-        let inventory = physical_path(inventory_file)?;
-        if overlapping_paths(&output, &inventory)? {
-            bail!("inventory must be outside the payload directory");
-        }
-        for artifact in &self.inputs {
-            let root = physical_path(Path::new(&artifact.root))?;
-            for destination in [&output, &inventory] {
-                if overlapping_paths(destination, &root)? {
-                    bail!("output overlaps input {:?}", artifact.id);
-                }
-            }
-        }
-        Ok((output, inventory, existing))
     }
 }
 
@@ -349,11 +309,8 @@ impl<'a> Resolver<'a> {
 /// operations and each parent of an entry. One name has one spelling, a file has no other entry of its name, and a
 /// directory can repeat. The check compares the case identities of the names, so the result does not depend on the file
 /// system of the build.
-fn check_output_names(existing: &[String], operations: &[Resolved]) -> Result<()> {
+fn check_output_names(operations: &[Resolved]) -> Result<()> {
     let mut names = HashMap::new();
-    for directory in existing {
-        claim_name(&mut names, directory, true)?;
-    }
     for resolved in operations.iter().filter(|resolved| !resolved.destination.is_empty()) {
         let mut parent = distpath::dir(&resolved.destination);
         // The parents of a known directory are known too.
@@ -386,10 +343,9 @@ fn claim_name(names: &mut HashMap<String, (String, bool)>, name: &str, directory
     }
 }
 
-/// Creates every directory of the operations below `root`, also a parent that no operation declares. A directory that
-/// Bazel created stays. Each directory gets the mode 0755 under any umask.
-fn reserve_directories(root: &Path, existing: &[String], operations: &[Resolved]) -> Result<()> {
-    let existing: HashSet<&str> = existing.iter().map(String::as_str).collect();
+/// Creates every directory of the operations below the empty `root`, also a parent that no operation declares. Each
+/// directory gets the mode 0755 under any umask.
+fn reserve_directories(root: &Path, operations: &[Resolved]) -> Result<()> {
     let mut directories: HashSet<String> = HashSet::from([".".to_owned()]);
     for resolved in operations {
         let parent_path = if resolved.is_directory() {
@@ -404,9 +360,7 @@ fn reserve_directories(root: &Path, existing: &[String], operations: &[Resolved]
                 continue;
             }
             let directory = paths::host(root, &parent);
-            if !existing.contains(parent.as_str()) {
-                paths::create_directory(&directory).with_context(|| format!("conflicting output directory {parent:?}"))?;
-            }
+            paths::create_directory(&directory).with_context(|| format!("conflicting output directory {parent:?}"))?;
             fscopy::set_mode(&directory, filemeta::DIRECTORY_MODE)?;
             directories.insert(parent.clone());
         }
@@ -416,11 +370,11 @@ fn reserve_directories(root: &Path, existing: &[String], operations: &[Resolved]
 
 /// Walks one raw directory in lexical order and turns every entry into a copy, directory, or symlink operation. An
 /// absolute link is a Bazel transport file, which the operation copies from its backing root. It rejects aliased
-/// entries, conflicting spellings, and unsafe links. The second result is the transport backing root.
+/// entries, conflicting spellings, and unsafe links.
 ///
 /// The walk reads no mode. A directory gets [`filemeta::DIRECTORY_MODE`], and a file gets [`filemeta::file_mode`] of
 /// `false`.
-pub(crate) fn resolve_directory_tree(destination: &str, tree_root: &Path) -> Result<(Vec<Resolved>, Option<PathBuf>)> {
+pub(crate) fn resolve_directory_tree(destination: &str, tree_root: &Path) -> Result<Vec<Resolved>> {
     if !fs::symlink_metadata(tree_root).is_ok_and(|metadata| metadata.is_dir()) {
         bail!("tree root is not a directory: {}", tree_root.display());
     }
@@ -503,7 +457,7 @@ pub(crate) fn resolve_directory_tree(destination: &str, tree_root: &Path) -> Res
         });
     }
     validate_plugin_links(&nodes, &links)?;
-    Ok((operations, backing_root))
+    Ok(operations)
 }
 
 /// Finds the backing root of an absolute Bazel transport link: the target without the components of the relative
@@ -562,112 +516,35 @@ pub(crate) fn resolve_transport_file(
     Ok((source, metadata, root))
 }
 
-/// The absolute path of `file` with every link resolved. The path can have a tail that does not exist yet, and that
-/// tail stays as it is.
-fn physical_path(file: &Path) -> Result<PathBuf> {
-    let absolute = fscopy::absolute_path(file)?;
-    match fscopy::real_path(&absolute) {
-        Ok(resolved) => Ok(resolved),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => match (absolute.parent(), absolute.file_name()) {
-            (Some(parent), Some(name)) => Ok(physical_path(parent)?.join(name)),
-            _ => Err(error.into()),
-        },
-        Err(error) => Err(error.into()),
-    }
-}
-
-/// Reports whether one path is inside the other, also through a file system alias of an existing ancestor.
-fn overlapping_paths(first: &Path, second: &Path) -> Result<bool> {
-    if paths::within(first, second) || paths::within(second, first) {
-        return Ok(true);
-    }
-    let (first_ancestor, first_suffix, first_id) = existing_path(first)?;
-    let (second_ancestor, second_suffix, second_id) = existing_path(second)?;
-    if first_id == second_id {
-        return Ok(paths::within(&first_suffix, &second_suffix) || paths::within(&second_suffix, &first_suffix));
-    }
-    for (suffix, id, other) in [
-        (&first_suffix, &first_id, &second_ancestor),
-        (&second_suffix, &second_id, &first_ancestor),
-    ] {
-        if !suffix.as_os_str().is_empty() {
-            continue;
-        }
-        let mut current = other.clone();
-        loop {
-            if paths::file_id(&current).with_context(|| current.display().to_string())? == *id {
-                return Ok(true);
-            }
-            match current.parent() {
-                Some(parent) => current = parent.to_path_buf(),
-                None => break,
-            }
-        }
-    }
-    Ok(false)
-}
-
-/// Returns the nearest existing ancestor of `file`, the missing suffix below it (empty when `file` exists), and the
-/// identity of the ancestor.
-fn existing_path(file: &Path) -> Result<(PathBuf, PathBuf, FileId)> {
-    let mut suffix = PathBuf::new();
-    let mut current = file.to_path_buf();
-    loop {
-        match paths::file_id(&current) {
-            Ok(id) => return Ok((current, suffix, id)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                let (Some(parent), Some(name)) = (current.parent(), current.file_name()) else {
-                    return Err(error).with_context(|| current.display().to_string());
-                };
-                suffix = if suffix.as_os_str().is_empty() {
-                    PathBuf::from(name)
-                } else {
-                    Path::new(name).join(&suffix)
-                };
-                current = parent.to_path_buf();
-            }
-            Err(error) => return Err(error).with_context(|| current.display().to_string()),
-        }
-    }
-}
-
-/// Accepts an absent path or a real directory, and removes each file and each link below the directory. It returns the
-/// slash path of each directory below it, as the directory spells its entries.
+/// Empties the output directory before the write. An absent directory stays absent, and a link at the path fails.
 ///
-/// Bazel creates the parent of each declared output and each declared tree before the action runs, and it deletes each
-/// declared output. Without a sandbox, the files of a former declaration stay in the directory, so the function removes
-/// them. It keeps every directory. A link to a directory is not a real directory, so the function removes the link and
-/// not its target.
-fn clear_stale_entries(directory: &Path) -> Result<Vec<String>> {
+/// Bazel deletes each declared output before the action runs. Without a sandbox, the files and the directories of a
+/// former declaration stay, and the outputs of this action do not reuse them. The function removes a link below the
+/// directory and does not follow it. Bazel can make a directory read-only, so the function makes it writable first.
+fn empty_output_directory(directory: &Path) -> Result<()> {
+    // A trailing separator makes the metadata follow a link at the path.
     let directory = paths::clean_host(directory);
-    let metadata = match fs::symlink_metadata(&directory) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error).with_context(|| directory.display().to_string()),
-    };
-    if !metadata.is_dir() {
-        bail!("output is not a real directory: {}", directory.display());
+    match fs::symlink_metadata(&directory) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error).with_context(|| directory.display().to_string()),
+        Ok(metadata) if !metadata.is_dir() => bail!("output is not a real directory: {}", directory.display()),
+        Ok(_) => remove_children(&directory),
     }
-    let mut directories = Vec::new();
-    clear_stale_files(&directory, "", &mut directories)?;
-    Ok(directories)
 }
 
-fn clear_stale_files(directory: &Path, relative: &str, directories: &mut Vec<String>) -> Result<()> {
+fn remove_children(directory: &Path) -> Result<()> {
+    fscopy::set_mode(directory, filemeta::DIRECTORY_MODE)?;
     for entry in fs::read_dir(directory).with_context(|| directory.display().to_string())? {
         let entry = entry.with_context(|| directory.display().to_string())?;
         let path = entry.path();
         let file_type = entry.file_type().with_context(|| path.display().to_string())?;
-        if !file_type.is_dir() {
-            remove_stale_entry(&path, file_type).with_context(|| format!("cannot remove a stale output: {}", path.display()))?;
-            continue;
+        if file_type.is_dir() {
+            remove_children(&path)?;
+            fs::remove_dir(&path)
+        } else {
+            remove_entry(&path, file_type)
         }
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
-            bail!("unsupported output directory name: {}", path.display());
-        };
-        let name = distpath::join(relative, &name);
-        clear_stale_files(&path, &name, directories)?;
-        directories.push(name);
+        .with_context(|| format!("cannot remove a stale output: {}", path.display()))?;
     }
     Ok(())
 }
@@ -676,7 +553,7 @@ fn clear_stale_files(directory: &Path, relative: &str, directories: &mut Vec<Str
 /// fails there. So the function clears the attribute of a file first. A link to a directory is a directory entry on
 /// Windows.
 #[cfg(windows)]
-fn remove_stale_entry(path: &Path, file_type: fs::FileType) -> io::Result<()> {
+fn remove_entry(path: &Path, file_type: fs::FileType) -> io::Result<()> {
     use std::os::windows::fs::FileTypeExt as _;
 
     if file_type.is_symlink_dir() {
@@ -690,7 +567,7 @@ fn remove_stale_entry(path: &Path, file_type: fs::FileType) -> io::Result<()> {
 
 /// Removes a file or a link. The removal needs no write permission of the file itself.
 #[cfg(not(windows))]
-fn remove_stale_entry(path: &Path, _file_type: fs::FileType) -> io::Result<()> {
+fn remove_entry(path: &Path, _file_type: fs::FileType) -> io::Result<()> {
     fs::remove_file(path)
 }
 

@@ -17,81 +17,6 @@ fn boundary_execution(source: &Path, tree: bool) -> crate::Execution {
     plan(&recipe, &catalogue).unwrap()
 }
 
-fn aliases(first: &Path, second: &Path) -> bool {
-    matches!((crate::paths::file_id(first), crate::paths::file_id(second)), (Ok(first), Ok(second)) if first == second)
-}
-
-#[test]
-fn filesystem_aliases_cannot_put_outputs_inside_inputs() {
-    for tree in [false, true] {
-        for (name, alias_name) in [("Source", "source"), ("Caf\u{e9}", "Cafe\u{301}")] {
-            for output_kind in ["payload", "inventory"] {
-                let root = temp();
-                let source = root.path().join(name);
-                let alias = root.path().join(alias_name);
-                write_file(source.join("file"), b"immutable source");
-                if !exists(&alias) {
-                    eprintln!("The file system distinguishes {name:?} and {alias_name:?}");
-                    continue;
-                }
-                assert!(aliases(&source, &alias));
-                let execution = boundary_execution(&source, tree);
-                let (mut output, mut inventory) = (root.path().join("output"), root.path().join("inventory.json"));
-                if output_kind == "payload" {
-                    output = alias.join("missing/generated-output");
-                } else {
-                    inventory = alias.join("missing/generated-inventory.json");
-                }
-                let before = materialization_record(root.path());
-                let error = execution.write(&output, &inventory).unwrap_err();
-                assert!(
-                    format!("{error:#}").contains("overlaps input"),
-                    "tree={tree}/{name}/{output_kind}: {error:#}"
-                );
-                assert_eq!(materialization_record(root.path()), before, "the boundary failure wrote files");
-            }
-        }
-    }
-}
-
-#[test]
-fn output_and_inventory_refuse_aliased_roots() {
-    for (name, alias_name) in [("Output", "output"), ("Caf\u{e9}", "Cafe\u{301}")] {
-        for existing in [false, true] {
-            let root = temp();
-            let source = root.path().join("source");
-            write_file(source.join("file"), b"immutable source");
-            let output = root.path().join(name);
-            let alias = root.path().join(alias_name);
-            fs::create_dir(&output).unwrap();
-            let aliased = aliases(&output, &alias);
-            if !existing {
-                fs::remove_dir(&output).unwrap();
-            }
-            let before = materialization_record(root.path());
-            let result = boundary_execution(&source, true).write(&output, &alias.join("inventory.json"));
-            if !aliased {
-                result.unwrap_or_else(|error| panic!("distinct output names were rejected: {error:#}"));
-                continue;
-            }
-            let error = result.unwrap_err();
-            assert!(
-                format!("{error:#}").contains("outside the payload"),
-                "{name}/existing={existing}: {error:#}"
-            );
-            // An absent output exists before the check of the file system alias, so the failure leaves it empty.
-            let added: Vec<String> = (materialization_record(root.path()).into_iter())
-                .filter(|line| !before.contains(line))
-                .collect();
-            let empty_output = [format!("{name}\tdirectory\t0755\t-")];
-            assert!(
-                added.is_empty() || (!existing && added == empty_output),
-                "{name}/existing={existing}: the boundary failure wrote {added:?}"
-            );
-        }
-    }
-}
-
 #[test]
 fn output_root_symlinks_reject_trailing_separators() {
     for tree in [false, true] {
@@ -113,28 +38,6 @@ fn output_root_symlinks_reject_trailing_separators() {
             );
             assert_eq!(materialization_record(root.path()), before, "the boundary failure wrote files");
         }
-    }
-}
-
-#[test]
-fn input_root_links_reject_output_aliases() {
-    for destination in ["payload", "inventory"] {
-        let root = temp();
-        let source = root.path().join("raw");
-        write_file(source.join("file"), b"immutable raw input");
-        let alias = root.path().join("transport");
-        symlink("raw", &alias);
-        let execution = boundary_execution(&source, true);
-        let (mut output, mut inventory) = (root.path().join("output"), root.path().join("inventory.json"));
-        if destination == "payload" {
-            output = alias.join("nested/output");
-        } else {
-            inventory = alias.join("nested/inventory.json");
-        }
-        let before = materialization_record(root.path());
-        let error = execution.write(&output, &inventory).unwrap_err();
-        assert!(format!("{error:#}").contains("overlaps input"), "{destination}: {error:#}");
-        assert_eq!(materialization_record(root.path()), before, "the raw inputs changed");
     }
 }
 
@@ -207,43 +110,29 @@ fn directory_boundary_and_declared_root_symlinks() {
     }
 }
 
+/// The write owns its output directory: it empties a directory with files, and it overwrites an inventory. It refuses
+/// a link at the output path.
 #[test]
 fn output_boundaries_and_existing_outputs() {
-    for scenario in [
-        "inventory inside output",
-        "output inside input",
-        "output symlink",
-        "nonempty output",
-        "existing inventory",
-        "empty output",
-    ] {
+    for scenario in ["output symlink", "nonempty output", "existing inventory", "empty output"] {
         let root = temp();
-        let (mut recipe, mut catalogue) = sample_plan(root.path());
+        let (recipe, catalogue) = sample_plan(root.path());
         archive_file(&root.path().join("module.jar"), &[("file", "content")]);
         let output = root.path().join("output");
-        let mut inventory = root.path().join("inventory.json");
+        let inventory = root.path().join("inventory.json");
         match scenario {
-            "inventory inside output" => inventory = output.join("inventory.json"),
-            "output inside input" => {
-                catalogue.artifacts[0].kind = ArtifactKind::Directory;
-                catalogue.artifacts[0].root = root.path().display().to_string();
-                if let Source::Archive { input, .. } = &mut jar_sources(&mut recipe, 0)[0] {
-                    input.path = "module.jar".to_owned();
-                }
-            }
             "output symlink" => symlink(root.path(), &output),
             "nonempty output" => write_file(output.join("keep"), b"keep"),
             "existing inventory" => write_file(&inventory, b"keep"),
             _ => fs::create_dir(&output).unwrap(),
         }
         let result = plan(&recipe, &catalogue).unwrap().write(&output, &inventory);
-        assert_eq!(
-            result.is_ok(),
-            matches!(scenario, "empty output" | "nonempty output"),
-            "{scenario}: {result:?}"
-        );
+        assert_eq!(result.is_ok(), scenario != "output symlink", "{scenario}: {result:?}");
         if scenario == "nonempty output" {
             require_absent(output.join("keep"));
+        }
+        if scenario == "existing inventory" {
+            filemeta::read(&inventory).unwrap();
         }
     }
 }

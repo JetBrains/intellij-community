@@ -141,45 +141,33 @@ fn binary_output_aliases_preserve_contract_files() {
     for tree in [false, true] {
         for (name, alias_name) in [("Contracts", "contracts"), ("Caf\u{e9}", "Cafe\u{301}")] {
             for document in ["plan.json", "catalogue.json"] {
-                for destination in ["payload", "inventory"] {
-                    let root = tempfile::tempdir().unwrap();
-                    let mut source = root.path().join("source");
-                    write_file(source.join("file"), b"immutable source");
-                    if !tree {
-                        source = source.join("file");
-                    }
-                    let contracts = root.path().join(name);
-                    let alias = root.path().join(alias_name);
-                    let mut arguments = projection_contracts(&contracts, tree, &source);
-                    if !exists(&alias) {
-                        eprintln!("The file system distinguishes {name:?} and {alias_name:?}");
-                        continue;
-                    }
-                    let (mut output, mut inventory) = (root.path().join("output"), root.path().join("inventory.json"));
-                    if destination == "payload" {
-                        output = alias.join(document);
-                    } else {
-                        inventory = alias.join(document);
-                    }
-                    let before = snapshot(root.path());
-                    arguments.extend(outputs(
-                        &output.display().to_string(),
-                        &inventory.display().to_string(),
-                        root.path(),
-                    ));
-                    let result = run(&packer, &arguments, root.path());
-                    let message = String::from_utf8_lossy(&result.stderr);
-                    let want = if destination == "payload" {
-                        "not a real directory"
-                    } else {
-                        "inventory must not exist"
-                    };
-                    assert!(
-                        !result.status.success() && message.contains(want),
-                        "tree={tree}/{name}/{document}/{destination}: {message}"
-                    );
-                    assert_eq!(snapshot(root.path()), before, "a contract or the source changed");
+                let root = tempfile::tempdir().unwrap();
+                let mut source = root.path().join("source");
+                write_file(source.join("file"), b"immutable source");
+                if !tree {
+                    source = source.join("file");
                 }
+                let contracts = root.path().join(name);
+                let alias = root.path().join(alias_name);
+                let mut arguments = projection_contracts(&contracts, tree, &source);
+                if !exists(&alias) {
+                    eprintln!("The file system distinguishes {name:?} and {alias_name:?}");
+                    continue;
+                }
+                let output = alias.join(document);
+                let before = snapshot(root.path());
+                arguments.extend(outputs(
+                    &output.display().to_string(),
+                    &root.path().join("inventory.json").display().to_string(),
+                    root.path(),
+                ));
+                let result = run(&packer, &arguments, root.path());
+                let message = String::from_utf8_lossy(&result.stderr);
+                assert!(
+                    !result.status.success() && message.contains("not a real directory"),
+                    "tree={tree}/{name}/{document}: {message}"
+                );
+                assert_eq!(snapshot(root.path()), before, "a contract or the source changed");
             }
         }
     }

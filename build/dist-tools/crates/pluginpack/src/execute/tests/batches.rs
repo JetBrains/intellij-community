@@ -431,62 +431,46 @@ fn default_field_recipe_plans_and_writes() {
     assert_eq!(written.inventory.len(), 1);
 }
 
-/// Bazel creates the parent of each declared output and each declared tree before the action runs. The packer writes
-/// into these empty directories, removes none of them, and gives the inventory of a write without them. It refuses a
-/// file that a former run left there.
+/// Bazel creates the parent of each declared output and each declared tree before the action runs. Without a sandbox,
+/// the files and the directories of a former declaration stay there, read-only. The write empties the directory, so
+/// the output and the inventory are the same as those of a write into an absent directory.
 #[test]
-fn write_accepts_the_directories_that_bazel_created_and_removes_a_stale_file() {
+fn write_empties_the_output_directory_first() {
     let root = temp();
     let source = root.path().join("source");
     write_file(source.join("bin/tool"), b"executable");
     let (recipe, catalogue) = tree_plan(&source);
     let execution = plan(&recipe, &catalogue).unwrap();
-
     let fresh = (root.path().join("fresh"), root.path().join("fresh.json"));
     execution.write(&fresh.0, &fresh.1).unwrap();
+
     let output = root.path().join("plugin");
     fs::create_dir_all(output.join("kotlinc/bin")).unwrap();
     fs::create_dir_all(output.join("lib/modules")).unwrap();
+    write_file(output.join("lib/modules/old.jar"), b"stale");
+    chmod(&output.join("lib/modules/old.jar"), 0o444);
+    chmod(&output.join("lib/modules"), 0o555);
+    write_file(output.join("kotlinc/bin/tool"), b"stale tool");
+    fs::create_dir_all(output.join("former/bin")).unwrap();
+    let target = root.path().join("link-target");
+    write_file(target.join("kept.txt"), b"kept");
+    symlink(&target, &output.join("lib/linked"));
     let inventory = root.path().join("metadata.json");
     execution.write(&output, &inventory).unwrap();
-    assert!(exists(&output.join("kotlinc/bin/tool")));
-    assert!(
-        exists(&output.join("lib/modules")),
-        "the write removed a directory that Bazel created"
-    );
+
+    assert_eq!(materialization_record(&output), materialization_record(&fresh.0));
     assert_eq!(
         read_bytes(&inventory),
         read_bytes(&fresh.1),
-        "the directories of Bazel changed the inventory"
+        "the former files changed the inventory"
     );
-    assert_mode(&output.join("kotlinc/bin"), 0o755);
-
-    // Without a sandbox, Bazel leaves the outputs of a former declaration. Bazel makes an output read-only.
-    let stale = root.path().join("stale");
-    write_file(stale.join("lib/modules/old.jar"), b"stale");
-    chmod(&stale.join("lib/modules/old.jar"), 0o444);
-    write_file(stale.join("kotlinc/bin/tool"), b"stale tool");
-    let target = root.path().join("link-target");
-    write_file(target.join("kept.txt"), b"kept");
-    symlink(&target, &stale.join("lib/linked"));
-    let stale_inventory = root.path().join("stale-metadata.json");
-    execution.write(&stale, &stale_inventory).unwrap();
-    require_absent(stale.join("lib/modules/old.jar"));
-    require_absent(stale.join("lib/linked"));
-    assert!(exists(&stale.join("lib/modules")), "the write removed a directory");
     assert_eq!(read_bytes(target.join("kept.txt")), b"kept", "the write followed a link");
-    assert_eq!(read_bytes(stale.join("kotlinc/bin/tool")), b"executable");
-    assert_eq!(
-        read_bytes(&stale_inventory),
-        read_bytes(&fresh.1),
-        "the stale files changed the inventory"
-    );
+    assert_mode(&output.join("kotlinc/bin"), 0o755);
 }
 
-/// A directory that Bazel created has one spelling, and an entry with another spelling of its name fails before the
-/// first write.
+/// A directory of a former declaration can spell a name of this write in another case. The write removes it first.
 #[test]
-fn write_refuses_another_spelling_of_a_directory_that_bazel_created() {
+fn write_replaces_another_spelling_of_a_former_directory() {
     let root = temp();
     let source = root.path().join("source");
     write_file(source.join("bin/tool"), b"executable");
@@ -494,12 +478,11 @@ fn write_refuses_another_spelling_of_a_directory_that_bazel_created() {
     let output = root.path().join("plugin");
     fs::create_dir_all(output.join("Kotlinc")).unwrap();
     let inventory = root.path().join("metadata.json");
-    let error = plan(&recipe, &catalogue).unwrap().write(&output, &inventory).unwrap_err();
-    assert_eq!(format!("{error:#}"), r#"conflicting output destinations "Kotlinc" and "kotlinc""#);
-    assert_eq!(
-        materialization_record(&output),
-        ["Kotlinc\tdirectory\t0755\t-"],
-        "the refusal wrote files"
-    );
-    assert!(!exists(&inventory), "the refusal wrote the inventory");
+    plan(&recipe, &catalogue).unwrap().write(&output, &inventory).unwrap();
+    let names: Vec<String> = fs::read_dir(&output)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(names, ["kotlinc"]);
+    assert_eq!(read_bytes(output.join("kotlinc/bin/tool")), b"executable");
 }
