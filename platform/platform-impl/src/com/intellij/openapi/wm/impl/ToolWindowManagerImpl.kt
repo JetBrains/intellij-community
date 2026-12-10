@@ -777,6 +777,10 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
       return
     }
 
+    val stripeTitle = getStripeTitleSupplier(id = bean.id, project = project, pluginDescriptor = plugin)
+    // the first call reads the bundle here, off the EDT, see getStripeTitleSupplier
+    stripeTitle?.get()
+
     withContext(Dispatchers.EDT) {
       if (idToEntry.containsKey(bean.id) || !TechnologyFilter.getInstance().isApplicable(bean.pluginDescriptor, project)) {
         return@withContext
@@ -792,7 +796,7 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
         canCloseContent = bean.canCloseContents,
         shouldBeAvailable = factory.shouldBeAvailable(project),
         contentFactory = factory,
-        stripeTitle = getStripeTitleSupplier(id = bean.id, project = project, pluginDescriptor = plugin),
+        stripeTitle = stripeTitle,
         pluginDescriptor = plugin,
       )
 

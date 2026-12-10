@@ -691,6 +691,9 @@ private fun beanToTask(
   plugin: PluginDescriptor,
   factory: ToolWindowFactory,
 ): RegisterToolWindowTaskData {
+  val stripeTitle = getStripeTitleSupplier(id = bean.id, project = project, pluginDescriptor = plugin)
+  // the first call reads the bundle here, off the EDT, see getStripeTitleSupplier
+  stripeTitle?.get()
   return RegisterToolWindowTaskData(
     id = bean.id,
     icon = findIconFromBean(bean = bean, factory = factory, pluginDescriptor = plugin),
@@ -700,7 +703,7 @@ private fun beanToTask(
     canWorkInDumbMode = DumbService.isDumbAware(factory),
     shouldBeAvailable = factory.shouldBeAvailable(project),
     contentFactory = factory,
-    stripeTitle = getStripeTitleSupplier(id = bean.id, project = project, pluginDescriptor = plugin),
+    stripeTitle = stripeTitle,
     pluginDescriptor = plugin,
   )
 }

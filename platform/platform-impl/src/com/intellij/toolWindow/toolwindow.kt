@@ -17,6 +17,7 @@ import com.intellij.openapi.wm.WINDOW_INFO_DEFAULT_TOOL_WINDOW_PANE_ID
 import com.intellij.openapi.wm.impl.ToolWindowManagerImpl
 import com.intellij.ui.IdeUICustomization
 import com.intellij.ui.icons.findIconByPath
+import com.intellij.util.DefaultBundleService
 import com.intellij.util.ui.EmptyIcon
 import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
@@ -45,11 +46,15 @@ enum class ToolWindowEventSource {
   InspectionsWidget
 }
 
+/**
+ * The supplier reads the stripe title from a bundle on the first call and keeps it.
+ * The first call can read the bundle file, so make it off the EDT.
+ */
 fun getStripeTitleSupplier(id: String, project: Project, pluginDescriptor: PluginDescriptor): Supplier<@NlsContexts.TabTitle String>? {
   if (id == "Project") {
     val weakProjectRef = WeakReference(project)
-    return Supplier {
-      val unwrappedProject = weakProjectRef.get()?.takeUnless { it.isDisposed } ?: return@Supplier ""
+    return KeptStripeTitle {
+      val unwrappedProject = weakProjectRef.get()?.takeUnless { it.isDisposed } ?: return@KeptStripeTitle ""
       IdeUICustomization.getInstance().getProjectViewTitle(unwrappedProject)
     }
   }
@@ -60,7 +65,7 @@ fun getStripeTitleSupplier(id: String, project: Project, pluginDescriptor: Plugi
     else -> pluginDescriptor.resourceBundleBaseName ?: return null
   }
 
-  return Supplier {
+  return KeptStripeTitle {
     try {
       val bundle = DynamicBundle.getResourceBundle(classLoader, bundleName)
       val key = "toolwindow.stripe.${id}".replace(" ", "_")
@@ -72,6 +77,23 @@ fun getStripeTitleSupplier(id: String, project: Project, pluginDescriptor: Plugi
       logger<ToolWindowManagerImpl>().warn("Missing bundle $bundleName at $classLoader", e)
       ""
     }
+  }
+}
+
+/**
+ * Gives the title that [read] returns on the first call, and keeps it for the next calls.
+ * In the mode of [DefaultBundleService], each call goes to [read] and keeps nothing.
+ * That mode reads the English title, and the kept title is the localized one.
+ */
+private class KeptStripeTitle(private val read: () -> @NlsContexts.TabTitle String) : Supplier<@NlsContexts.TabTitle String> {
+  @Volatile
+  private var title: @NlsContexts.TabTitle String? = null
+
+  override fun get(): @NlsContexts.TabTitle String {
+    if (DefaultBundleService.isDefaultBundle()) {
+      return read()
+    }
+    return title ?: read().also { title = it }
   }
 }
 
