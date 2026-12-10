@@ -17,7 +17,6 @@ import com.intellij.driver.sdk.waitNotNull
 import com.intellij.driver.sdk.ui.DEFAULT_FIND_TIMEOUT
 import com.intellij.driver.sdk.ui.Finder
 import com.intellij.driver.sdk.ui.clickForFocus
-import com.intellij.driver.sdk.ui.clickTitleForFocus
 import com.intellij.driver.sdk.ui.ensureWindowFocused
 import com.intellij.driver.sdk.ui.ideHasInputFocus
 import com.intellij.driver.sdk.ui.isOwnerlessOrTitled
@@ -41,7 +40,6 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.tools.ide.util.common.logOutput
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Frame
-import java.awt.Point
 import javax.swing.JFrame
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -110,7 +108,7 @@ private fun Driver.focusIde(restoreMinimized: Boolean): Boolean = withoutPauseOn
   val window = utility(Window::class).getWindows()
                  .lastOrNull { it.isShowing() && it.isFocusableWindow() && isOwnerlessOrTitled(it) }
                ?: return@withoutPauseOnIndicators false
-  ensureWindowFocused(window, ui.robot) { clickTitleForFocus(window, ui.robot) }
+  ensureWindowFocused(window, ui.robot)
   logOutput("No project is open, and a window of the IDE has the focus and the IDE has the input focus")
   true
 }
@@ -302,12 +300,12 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     }
   }
 
-  /** Clicks the frame for the focus at an empty place of the main toolbar, else at the middle of the top edge. */
+  /** Clicks the frame for the focus at an empty place of the main toolbar, else as each window does. */
   override fun clickForFocus() {
     val toolbar = mainToolbar
     val freePoint = if (toolbar.present()) toolbar.emptyAreaPointOrNull() else null
-    val target = if (freePoint != null) toolbar.component else component
-    driver.clickForFocus(target, freePoint ?: Point(target.width / 2, 0), robot)
+    if (freePoint == null) super.clickForFocus()
+    else driver.clickForFocus(toolbar.component, freePoint, robot)
   }
 
   fun isMinimized(): Boolean = ideaFrameComponent.getState() == Frame.ICONIFIED

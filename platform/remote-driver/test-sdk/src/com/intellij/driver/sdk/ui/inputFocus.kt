@@ -45,9 +45,9 @@ internal fun Driver.clickForFocus(component: Component, point: Point, robot: Rob
 
 /**
  * Gives the focus to [window] with [click] if the focus owner is not in [window] or in a window that [window] owns,
- * or if the IDE does not have the input focus. Then waits until it has it.
+ * or if the IDE does not have the input focus. Then waits until it has it. By default [click] clicks the title of [window].
  */
-internal fun Driver.ensureWindowFocused(window: Component, robot: Robot, click: () -> Unit) {
+internal fun Driver.ensureWindowFocused(window: Component, robot: Robot, click: () -> Unit = { clickTitleForFocus(window, robot) }) {
   if (hasInputFocusIn(window, robot)) return
   click()
   waitFor("The window of the IDE has the input focus") { hasInputFocusIn(window, robot) }
