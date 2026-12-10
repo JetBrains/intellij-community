@@ -4,7 +4,6 @@ package com.intellij.configurationStore
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.actions.ImportSettingsFilenameFilter
-import com.intellij.ide.plugins.PluginManager
 import com.intellij.ide.startup.StartupActionScriptManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -24,7 +23,6 @@ import com.intellij.openapi.fileChooser.PathValidationException
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.showOkCancelDialog
-import com.intellij.openapi.updateSettings.impl.UpdateSettings
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.ide.progress.ModalTaskOwner
@@ -146,8 +144,6 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
       StartupActionScriptManager.DeleteCommand(tempFile)
     ))
 
-    UpdateSettings.getInstance().forceCheckForUpdateAfterRestart()
-
     val message = ConfigurationStoreBundle.message("message.settings.imported.successfully", getRestartActionName(), ApplicationNamesInfo.getInstance().fullProductName)
     if (confirmRestart(message)) {
       restart()
@@ -186,7 +182,6 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
     for (item in chosenComponents) {
       result.add(item.fileSpec.relativePath)
     }
-    result.add(PluginManager.INSTALLED_TXT)
     return result
   }
 

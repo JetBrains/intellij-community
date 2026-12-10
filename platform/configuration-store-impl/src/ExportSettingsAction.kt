@@ -10,7 +10,6 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.actions.ImportSettingsFilenameFilter
 import com.intellij.ide.actions.RevealFileAction
-import com.intellij.ide.plugins.PluginManager
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -174,8 +173,6 @@ fun exportSettings(
         zip.addFile(fileSpec.relativePath, Files.readAllBytes(path))
       }
 
-      exportInstalledPlugins(zip)
-
       zip.addFile(ImportSettingsFilenameFilter.SETTINGS_JAR_MARKER, ArrayUtil.EMPTY_BYTE_ARRAY)
     }
 }
@@ -197,16 +194,6 @@ data class ExportableItem(
 
 @ApiStatus.Internal
 data class LocalExportableItem(@JvmField val file: Path, @JvmField val presentableName: String, @JvmField val roamingType: RoamingType = RoamingType.DEFAULT)
-
-private fun exportInstalledPlugins(zip: Compressor) {
-  val pluginIds = PluginManagerCore.loadedPlugins
-    .asSequence()
-    .filterNot { it.isBundled }
-    .joinToString("\n") { it.pluginId.idString }
-  if (pluginIds.isNotEmpty()) {
-    zip.addFile(PluginManager.INSTALLED_TXT, pluginIds.toByteArray())
-  }
-}
 
 @ApiStatus.Internal
 fun getExportableComponentsMap(

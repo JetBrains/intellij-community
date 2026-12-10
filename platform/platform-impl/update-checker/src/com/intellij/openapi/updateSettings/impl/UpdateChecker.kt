@@ -451,23 +451,6 @@ object UpdateChecker {
       .filter { PluginUtils.isUpdateable(it) }
       .associateByTo(updateable) { it.pluginId }
 
-    // plugins installed in an instance from which the settings were imported
-    val onceInstalled = UpdateCheckerPluginsFacade.getInstance().getOnceInstalledIfExists()
-    if (onceInstalled != null) {
-      try {
-        Files.readAllLines(onceInstalled).forEach { line ->
-          val id = PluginId.getId(line.trim { it <= ' ' })
-          updateable.putIfAbsent(id, null)
-        }
-      }
-      catch (e: IOException) {
-        LOG.error(onceInstalled.toString(), e)
-      }
-
-      @Suppress("SSBasedInspection")
-      onceInstalled.toFile().deleteOnExit()
-    }
-
     // excluding plugins that take care of their own updates
     if (excludedFromUpdateCheckPlugins.isNotEmpty() && !ApplicationManager.getApplication().isInternal) {
       excludedFromUpdateCheckPlugins.forEach {

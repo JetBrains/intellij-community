@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.updateSettings.impl;
 
 import com.intellij.ide.plugins.PluginManagementPolicy;
@@ -121,6 +121,7 @@ public class UpdateSettings implements PersistentStateComponentWithModificationT
     return getStoredPluginHosts();
   }
 
+  @SuppressWarnings("unused")
   public void forceCheckForUpdateAfterRestart() {
     myState.setLastTimeChecked(0);
   }

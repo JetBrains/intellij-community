@@ -319,8 +319,6 @@ internal class TestUpdateCheckerPluginsFacade : UpdateCheckerPluginsFacade {
     return descriptors.values
   }
 
-  override fun getOnceInstalledIfExists(): Path? = null
-
   override fun isDisabled(id: PluginId): Boolean {
     return plugins.find { it.id == id.idString }?.enabled == false
   }
