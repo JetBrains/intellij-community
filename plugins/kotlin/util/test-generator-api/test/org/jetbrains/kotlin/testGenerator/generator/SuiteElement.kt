@@ -271,8 +271,9 @@ class SuiteElement private constructor(
                 if (platformMethods.isNotEmpty()) {
                     append("\n\n")
                 }
+                val testAnnotation = if (className == "Test") "org.junit.jupiter.api.Test" else "Test"
                 appendList(methods.filterIsInstance<TestCaseMethod>(), separator = "\n\n") {
-                    with(it) { renderKotlin(model.testMethodName.takeIf { name -> name != DEFAULT_TEST_METHOD_NAME }) }
+                    with(it) { renderKotlin(model.testMethodName.takeIf { name -> name != DEFAULT_TEST_METHOD_NAME }, testAnnotation) }
                 }
             }
         }

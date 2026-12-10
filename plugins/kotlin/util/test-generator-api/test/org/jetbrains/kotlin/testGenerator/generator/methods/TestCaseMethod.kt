@@ -61,10 +61,11 @@ data class TestCaseMethod(
      * JUnit 5 counterpart of [render]: a `@Test fun` that delegates to the base's `runTest` bridge.
      * When [testMethodName] is set, the call also passes a reference to that method of the base.
      * Without [passTestDataPath], the method calls `performTest()` of the base, as [render] does.
+     * [testAnnotation] is the name of the `@Test` annotation in the generated class.
      */
-    fun Code.renderKotlin(testMethodName: String? = null) {
+    fun Code.renderKotlin(testMethodName: String? = null, testAnnotation: String = "Test") {
         if (ignored) return
-        appendLine("@Test")
+        appendLine("@$testAnnotation")
         appendLine("@TestMetadata(\"$localPath\")")
         appendBlock("fun $methodName()") {
             if (!passTestDataPath) {
