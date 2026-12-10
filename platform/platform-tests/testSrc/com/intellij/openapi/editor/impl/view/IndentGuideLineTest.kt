@@ -1,8 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.codeInsight.daemon.impl.indentGuide
+package com.intellij.openapi.editor.impl.view
 
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.paint.LinePainter2D
+import com.intellij.ui.scale.ScaleContext
 import org.junit.jupiter.api.Test
 import java.awt.BasicStroke
 import java.awt.Color
@@ -15,11 +16,6 @@ import kotlin.test.assertTrue
 internal class IndentGuideLineTest {
   @Test
   fun `a guide line paints the pixels of LinePainter2D`() {
-    val renderer = object : IndentGuideRenderer() {
-      fun draw(g: Graphics2D, x: Int, y1: Int, y2: Int) {
-        drawLine(g, x, y1, x, y2)
-      }
-    }
     val mismatches = ArrayList<String>()
     for (scale in doubleArrayOf(1.0, 1.25, 1.5, 2.0)) {
       for (antialiasing in ANTIALIASING) {
@@ -30,7 +26,7 @@ internal class IndentGuideLineTest {
                 LinePainter2D.paint(g, x.toDouble(), y1.toDouble(), x.toDouble(), y2.toDouble())
               }
               val actual = paint(scale, antialiasing, strokeWidth) { g ->
-                renderer.draw(g, x, y1, y2)
+                IndentGuidePainter.drawLine(g, x, y1, y2, ScaleContext.create(g))
               }
               if (!sameImages(expected, actual)) {
                 mismatches.add("scale=$scale antialiasing=$antialiasing stroke=$strokeWidth x=$x y=$y1..$y2")

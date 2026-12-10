@@ -6,6 +6,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.IndentGuideDescriptor
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable
 import com.intellij.openapi.editor.impl.IndentsModelImpl
+import com.intellij.openapi.editor.impl.view.IndentGuideHighlighterRenderer
 import com.intellij.openapi.editor.impl.zombie.CleaverNecromancer
 import com.intellij.openapi.editor.impl.zombie.Necromancer
 import com.intellij.openapi.editor.impl.zombie.NecromancerAwaker
@@ -46,7 +47,7 @@ private class IndentGuideNecromancer(
     recipe: SpawnRecipe,
     limbs: List<IndentGuideDescriptor>,
   ): (Editor) -> Unit {
-    val indentGuides = IndentGuides(recipe.document, IndentGuideZombieRenderer)
+    val indentGuides = IndentGuides(recipe.document, IndentGuideHighlighterRenderer.ZOMBIE)
     runReadActionBlocking {
       indentGuides.buildIndents(limbs)
     }

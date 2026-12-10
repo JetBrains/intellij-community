@@ -1,0 +1,470 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.openapi.editor.impl.view;
+
+import com.intellij.formatting.visualLayer.VirtualFormattingInlaysInfo;
+import com.intellij.openapi.editor.FoldRegion;
+import com.intellij.openapi.editor.FoldingModel;
+import com.intellij.openapi.editor.Inlay;
+import com.intellij.openapi.editor.InlayModel;
+import com.intellij.openapi.editor.VisualPosition;
+import com.intellij.openapi.editor.colors.EditorColors;
+import com.intellij.openapi.editor.colors.EditorColorsScheme;
+import com.intellij.openapi.editor.ex.DocumentText;
+import com.intellij.openapi.editor.ex.RangeHighlighterEx;
+import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.editor.impl.EditorImpl;
+import com.intellij.openapi.editor.markup.DefaultLineMarkerRenderer;
+import com.intellij.openapi.util.registry.Registry;
+import com.intellij.ui.ExperimentalUI;
+import com.intellij.ui.paint.LinePainter2D;
+import com.intellij.ui.paint.PaintUtil;
+import com.intellij.ui.scale.ScaleContext;
+import com.intellij.util.Processor;
+import com.intellij.util.text.CharArrayUtil;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Stroke;
+import java.awt.geom.Rectangle2D;
+
+/**
+ * Paints the indent guides of one paint of an editor.
+ * <p>
+ * A guide shows the indent of a block. Its range starts on the opening line of the block or on a blank line below it.
+ * The range ends at the start of the end line or at the document end. The guide covers the visual lines between the
+ * opening line and the end line, in the column of the first character of the opening line.
+ * <p>
+ * A painter reads the values that all guides share when it is made. Make one painter for each paint, and do not keep it.
+ */
+@ApiStatus.Internal
+public final class IndentGuidePainter {
+  private static final Stroke ZOMBIE_STROKE = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0f, new float[]{10f, 10f}, 0f);
+
+  private final EditorImpl editor;
+  private final EditorView view;
+  private final EditorViewSnapshot viewSnapshot;
+  private final DocumentText document;
+  private final CharSequence chars;
+  private final FoldingModel foldingModel;
+  private final InlayModel inlayModel;
+  private final SoftWrapRows softWrapRows;
+  private final Rectangle clip;
+  private final CaretGuideRule caretGuideRule;
+  private final int lineHeight;
+  private final int shift; // the x of a guide line from the x of its column
+  private final @Nullable Color guideColor;
+  private final @Nullable Color caretGuideColor;
+  private final @Nullable Color matchedBracesColor;
+  private final boolean lineMarkerColors; // a guide takes the color of a line marker on its opening line
+  private final boolean stickyPainting;
+  private final boolean zombieDebug;
+  private final VirtualFormattingInlaysInfo virtualFormatting;
+  private final boolean virtualFormattingEnabled;
+  private final LineMarkerFinder lineMarkerFinder = new LineMarkerFinder();
+  private int documentEndVisualLine = -1; // read at the first guide that needs it
+  private @Nullable ScaleContext scaleContext; // made at the first line
+
+  IndentGuidePainter(
+    EditorView view,
+    EditorViewSnapshot viewSnapshot,
+    DocumentText document,
+    EditorColorsScheme scheme,
+    Rectangle clip,
+    CaretGuideRule caretGuideRule
+  ) {
+    this.editor = view.getEditor();
+    this.view = view;
+    this.viewSnapshot = viewSnapshot;
+    this.document = document;
+    this.chars = document.luckyChars();
+    this.foldingModel = view.getFoldingModel();
+    this.inlayModel = view.getInlayModel();
+    this.softWrapRows = new SoftWrapRows(document, view, view.getSoftWrapModel().getRegisteredSoftWraps());
+    this.clip = clip;
+    this.caretGuideRule = caretGuideRule;
+    this.lineHeight = viewSnapshot.lineHeight();
+    this.shift = EditorPainter.getIndentGuideShift(viewSnapshot.metrics().editorFontSize());
+    this.guideColor = scheme.getColor(EditorColors.INDENT_GUIDE_COLOR);
+    this.caretGuideColor = scheme.getColor(EditorColors.SELECTED_INDENT_GUIDE_COLOR);
+    this.lineMarkerColors = ExperimentalUI.isNewUI();
+    this.matchedBracesColor = lineMarkerColors ? scheme.getColor(EditorColors.MATCHED_BRACES_INDENT_GUIDE_COLOR) : null;
+    this.stickyPainting = editor.isStickyLinePainting();
+    this.zombieDebug = Registry.is("cache.markup.debug", false);
+    this.virtualFormatting = VirtualFormattingInlaysInfo.getInstance();
+    this.virtualFormattingEnabled = virtualFormatting.isVirtualFormattingEnabled(editor);
+  }
+
+  /**
+   * Makes a painter for one call of a highlighter renderer. A paint of the editor makes its own painter.
+   */
+  public static IndentGuidePainter create(EditorImpl editor, Graphics2D g, CaretGuideRule caretGuideRule) {
+    EditorView view = editor.getView();
+    Rectangle clip = g.getClipBounds();
+    if (clip == null) {
+      clip = new Rectangle(0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
+    }
+    DocumentText document = view.getDocument().getDocumentText();
+    return new IndentGuidePainter(view, view.getSnapshot(), document, editor.getColorsScheme(), clip, caretGuideRule);
+  }
+
+  /**
+   * Returns the caret guide rule of the platform. A guide is the caret guide when the caret is in its column and in its
+   * range, and the indents model has a caret guide.
+   */
+  public static CaretGuideRule caretGuideRule(EditorImpl editor) {
+    return new CaretGuide(editor);
+  }
+
+  /**
+   * Paints the guide of the range from {@code startOffset} to {@code endOffset}. A zombie guide comes from the cache of the
+   * editor. With the registry key {@code cache.markup.debug}, its line is dashed.
+   */
+  public void paint(Graphics2D g, int startOffset, int endOffset, boolean zombie) {
+    if (startOffset >= document.length()) {
+      return;
+    }
+    int openingLine = document.lineNumber(startOffset);
+    int indentOffset = indentOffset(openingLine);
+    while (openingLine > 0 && isBlank(indentOffset)) {
+      openingLine--;
+      indentOffset = indentOffset(openingLine);
+    }
+    int indentVisualLine = view.offsetToVisualLine(indentOffset, false);
+    int minY = view.visualLineToY(indentVisualLine) + lineHeight;
+    if (minY >= clip.y + clip.height) {
+      return;
+    }
+    int maxY = visibleEndY(view.offsetToVisualLine(endOffset, false));
+    if (maxY <= minY) {
+      return;
+    }
+    if (isHiddenByFold(openingLine, indentOffset, endOffset)) {
+      return;
+    }
+    VisualPosition guideStart = guideStart(openingLine, indentOffset);
+    paintLine(g, guideStart, indentOffset, indentVisualLine, endOffset, minY, maxY, zombie);
+  }
+
+  /**
+   * Paints a part of a guide, from {@code guideStart} down to the visual line {@code endVisualLine}.
+   * {@code indentOffset} is the first character of the opening line, and {@code endOffset} is the end of the guide range.
+   * The caller gives the start, so it can paint a guide in parts that skip the text.
+   */
+  public void paintPart(Graphics2D g, VisualPosition guideStart, int endVisualLine, int indentOffset, int endOffset) {
+    int minY = view.visualLineToY(guideStart.line) + lineHeight;
+    int maxY = visibleEndY(endVisualLine);
+    if (maxY <= minY) {
+      return;
+    }
+    if (isHiddenByFold(document.lineNumber(indentOffset), indentOffset, endOffset)) {
+      return;
+    }
+    int indentVisualLine = view.offsetToVisualLine(indentOffset, false);
+    paintLine(g, guideStart, indentOffset, indentVisualLine, endOffset, minY, maxY, false);
+  }
+
+  /**
+   * Paints the pixels of {@link LinePainter2D#paint(Graphics2D, double, double, double, double)} for a vertical line from
+   * {@code y1} to {@code y2}. The line stays within the stroke width and one more pixel on either side of {@code x}.
+   */
+  @VisibleForTesting
+  static void drawLine(Graphics2D g, int x, int y1, int y2, ScaleContext scaleContext) {
+    if (!(g.getStroke() instanceof BasicStroke stroke) ||
+        stroke.getLineWidth() < 1 ||
+        g.getRenderingHint(RenderingHints.KEY_ANTIALIASING) == RenderingHints.VALUE_ANTIALIAS_ON) {
+      LinePainter2D.paint(g, x, y1, x, y2);
+      return;
+    }
+    double strokeWidth = stroke.getLineWidth();
+    double endY = y1 == y2 ? y2 + strokeWidth - 1 : y2;
+    double alignedX = PaintUtil.alignToInt(x, scaleContext);
+    double minY = PaintUtil.alignToInt(Math.min(y1, endY), scaleContext);
+    double maxY = Math.max(y1, endY);
+    double width = PaintUtil.alignToInt(strokeWidth, scaleContext);
+    g.fill(new Rectangle2D.Double(alignedX, minY, width, maxY + 1 - minY));
+  }
+
+  /**
+   * Paints the line of a guide from {@code minY} to {@code maxY}, both inside the clip.
+   * A guide that is not the caret guide skips the rows of the soft wraps with an indent left of the guide column. So it does
+   * not cross the wrapped text.
+   */
+  private void paintLine(
+    Graphics2D g,
+    VisualPosition guideStart,
+    int indentOffset,
+    int indentVisualLine,
+    int endOffset,
+    int minY,
+    int maxY,
+    boolean zombie
+  ) {
+    int guideColumn = guideStart.column;
+    if (guideColumn < 0 || guideColumn == 0 && !virtualFormattingEnabled) {
+      return;
+    }
+    int columnX = (int)view.visualPositionToXY(guideStart).getX() + virtualFormattingShift(indentOffset);
+    int x = Math.max(0, columnX + shift);
+    if (isLineOutsideClip(g, x)) {
+      return;
+    }
+    boolean caretGuide = caretGuideRule.isCaretGuide(indentOffset, endOffset, guideColumn);
+    Color color = guideColor(indentOffset, indentVisualLine, caretGuide);
+    if (color == null) {
+      return;
+    }
+    g.setColor(color);
+    if (caretGuide || !softWrapRows.hasSoftWraps()) {
+      drawLine(g, x, minY, maxY - 1, zombie);
+    } else {
+      drawLineAroundSoftWraps(g, x, guideColumn, minY, maxY, zombie);
+    }
+  }
+
+  private void drawLineAroundSoftWraps(Graphics2D g, int x, int guideColumn, int minY, int maxY, boolean zombie) {
+    int segmentY = Math.max(minY, clip.y);
+    softWrapRows.read(segmentY, maxY);
+    for (int i = softWrapRows.indexOf(segmentY); i < softWrapRows.size(); i++) {
+      int rowY = softWrapRows.y(i);
+      if (rowY >= maxY) {
+        break;
+      }
+      if (rowY >= segmentY && softWrapRows.indent(i) < guideColumn) {
+        if (segmentY < rowY) {
+          drawLine(g, x, segmentY, rowY - 1, zombie);
+        }
+        segmentY = rowY + lineHeight;
+      }
+    }
+    if (segmentY < maxY) {
+      drawLine(g, x, segmentY, maxY - 1, zombie);
+    }
+  }
+
+  private void drawLine(Graphics2D g, int x, int y1, int y2, boolean zombie) {
+    if (zombie && zombieDebug) {
+      Stroke stroke = g.getStroke();
+      g.setStroke(ZOMBIE_STROKE);
+      g.drawLine(x, y1, x, y2);
+      g.setStroke(stroke);
+      return;
+    }
+    if (scaleContext == null) {
+      scaleContext = ScaleContext.create(g);
+    }
+    drawLine(g, x, y1, y2, scaleContext);
+  }
+
+  /**
+   * Returns the offset of the first character of {@code line} that is not a space or a tab.
+   */
+  private int indentOffset(int line) {
+    return CharArrayUtil.shiftForward(chars, document.lineStartOffset(line), document.lineEndOffset(line), " \t");
+  }
+
+  /**
+   * Tells whether the indent offset of a line is at its line feed, so the line has no text.
+   */
+  private boolean isBlank(int indentOffset) {
+    return indentOffset < chars.length() && chars.charAt(indentOffset) == '\n';
+  }
+
+  /**
+   * Returns the bottom of a guide that ends on the visual line {@code endVisualLine}, cut at the bottom of the clip. A guide
+   * to the document end also covers the last line. Returns {@link Integer#MIN_VALUE} when the guide ends above the clip.
+   */
+  private int visibleEndY(int endVisualLine) {
+    int endY = view.visualLineToY(endVisualLine);
+    if (endVisualLine == documentEndVisualLine()) {
+      endY += lineHeight;
+    }
+    if (endY <= clip.y) {
+      return Integer.MIN_VALUE;
+    }
+    return Math.min(endY, clip.y + clip.height);
+  }
+
+  private int documentEndVisualLine() {
+    if (documentEndVisualLine < 0) {
+      documentEndVisualLine = view.offsetToVisualLine(document.length(), false);
+    }
+    return documentEndVisualLine;
+  }
+
+  /**
+   * Tells whether a collapsed fold region hides a guide. A fold hides it when it hides the indent of the opening line and
+   * goes on to a later line. One fold that covers the end of the opening line and the start of the end line also hides it.
+   */
+  private boolean isHiddenByFold(int openingLine, int indentOffset, int endOffset) {
+    FoldRegion indentFold = foldingModel.getCollapsedRegionAtOffset(indentOffset);
+    if (indentFold != null && document.lineNumber(indentFold.getEndOffset()) > openingLine) {
+      return true;
+    }
+    int endLineStart = document.lineStartOffset(document.lineNumber(endOffset));
+    FoldRegion endLineFold = foldingModel.getCollapsedRegionAtOffset(endLineStart);
+    return endLineFold != null && endLineFold == foldingModel.getCollapsedRegionAtOffset(document.lineEndOffset(openingLine));
+  }
+
+  /**
+   * Returns the visual position of the guide column on the opening line. When a collapsed fold region joins the opening line
+   * to an earlier visual line, the column is the indent of the opening line.
+   */
+  private VisualPosition guideStart(int openingLine, int indentOffset) {
+    VisualPosition position = view.offsetToVisualPosition(indentOffset, false, false);
+    int lineStart = document.lineStartOffset(openingLine);
+    if (EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, lineStart, false) == lineStart) {
+      return position;
+    }
+    return new VisualPosition(position.line, viewSnapshot.offsetToLogicalPosition(indentOffset).column);
+  }
+
+  /**
+   * Returns the width of the inline inlays of the virtual formatting at the indent offset. The visual position of the
+   * offset is before them, and the guide goes after them.
+   */
+  private int virtualFormattingShift(int indentOffset) {
+    if (virtualFormattingEnabled || !inlayModel.hasInlineElementsInRange(indentOffset, indentOffset)) {
+      return 0;
+    }
+    int width = 0;
+    for (Inlay<?> inlay : virtualFormatting.getVisualFormattingInlineInlays(editor, indentOffset, indentOffset)) {
+      width += inlay.getRenderer().calcWidthInPixels(inlay);
+    }
+    return width;
+  }
+
+  /**
+   * Tells whether the line of a guide at {@code x} paints no pixel of the clip. The line of {@link #drawLine} stays within
+   * its stroke width and one more pixel on either side of {@code x}.
+   */
+  private boolean isLineOutsideClip(Graphics2D g, int x) {
+    if (!(g.getStroke() instanceof BasicStroke stroke)) {
+      return false;
+    }
+    int reach = (int)Math.ceil(stroke.getLineWidth()) + 1;
+    return x + reach <= clip.x || x - reach >= clip.x + clip.width;
+  }
+
+  private @Nullable Color guideColor(int indentOffset, int indentVisualLine, boolean caretGuide) {
+    if (lineMarkerColors) {
+      Color markerColor = lineMarkerColor(indentOffset, indentVisualLine);
+      if (markerColor != null) {
+        return matchedBracesColor != null ? matchedBracesColor : markerColor;
+      }
+    }
+    if (stickyPainting && !caretGuide) {
+      return null;
+    }
+    return caretGuide ? caretGuideColor : guideColor;
+  }
+
+  /**
+   * Returns the color of a {@link DefaultLineMarkerRenderer} of the editor markup that starts on the visual line of the
+   * indent offset. Returns {@code null} when no such line marker has a color.
+   */
+  private @Nullable Color lineMarkerColor(int indentOffset, int indentVisualLine) {
+    int lineStart = EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, indentOffset, false);
+    int lineEnd = EditorUtil.getNotFoldedLineEndOffset(document, foldingModel, indentOffset, false);
+    return lineMarkerFinder.find(lineStart, lineEnd, indentVisualLine);
+  }
+
+  /**
+   * Tells whether {@code highlighter} comes before {@code other} in the snapshot storage of the markup. The order is by the
+   * start of the affected area, then by the layer from the top, then by the id.
+   */
+  private static boolean comesBefore(RangeHighlighterEx highlighter, RangeHighlighterEx other) {
+    if (highlighter.getAffectedAreaStartOffset() != other.getAffectedAreaStartOffset()) {
+      return highlighter.getAffectedAreaStartOffset() < other.getAffectedAreaStartOffset();
+    }
+    if (highlighter.getLayer() != other.getLayer()) {
+      return highlighter.getLayer() > other.getLayer();
+    }
+    return highlighter.getId() < other.getId();
+  }
+
+  /**
+   * Decides whether a guide is the caret guide. {@code indentOffset} is the first character of the opening line.
+   * {@code endOffset} is the end of the guide range, and {@code guideColumn} is the visual column of the guide.
+   */
+  @FunctionalInterface
+  public interface CaretGuideRule {
+    boolean isCaretGuide(int indentOffset, int endOffset, int guideColumn);
+  }
+
+  /**
+   * The caret guide rule of the platform for one paint.
+   */
+  private static final class CaretGuide implements CaretGuideRule {
+    private static final int UNKNOWN = 0;
+    private static final int PRESENT = 1;
+    private static final int ABSENT = 2;
+
+    private final EditorImpl editor;
+    private final int caretColumn;
+    private int caretOffset = -1; // read at the first guide in the caret column
+    private int modelGuide = UNKNOWN; // whether the indents model has a caret guide
+
+    CaretGuide(EditorImpl editor) {
+      this.editor = editor;
+      this.caretColumn = editor.getCaretModel().getLogicalPosition().column;
+    }
+
+    @Override
+    public boolean isCaretGuide(int indentOffset, int endOffset, int guideColumn) {
+      if (guideColumn != caretColumn) {
+        return false;
+      }
+      if (caretOffset < 0) {
+        caretOffset = editor.getCaretModel().getOffset();
+      }
+      if (caretOffset < indentOffset || caretOffset >= endOffset) {
+        return false;
+      }
+      if (modelGuide == UNKNOWN) {
+        modelGuide = editor.getIndentsModel().getCaretIndentGuide() != null ? PRESENT : ABSENT;
+      }
+      return modelGuide == PRESENT;
+    }
+  }
+
+  /**
+   * Finds the first line marker with a color that starts on one visual line, in the order of {@link #comesBefore}. One finder
+   * serves all guides of a paint.
+   */
+  private final class LineMarkerFinder implements Processor<RangeHighlighterEx> {
+    private int lineStart;
+    private int visualLine;
+    private @Nullable RangeHighlighterEx first;
+
+    @Nullable Color find(int lineStart, int lineEnd, int visualLine) {
+      this.lineStart = lineStart;
+      this.visualLine = visualLine;
+      first = null;
+      editor.getMarkupModel().processRangeHighlightersOverlappingWith(lineStart, lineEnd, this);
+      RangeHighlighterEx marker = first;
+      first = null;
+      if (marker == null) {
+        return null;
+      }
+      return ((DefaultLineMarkerRenderer)marker.getLineMarkerRenderer()).getColor();
+    }
+
+    @Override
+    public boolean process(RangeHighlighterEx highlighter) {
+      if (highlighter.getLineMarkerRenderer() instanceof DefaultLineMarkerRenderer renderer &&
+          renderer.getColor() != null &&
+          highlighter.getStartOffset() >= lineStart &&
+          view.offsetToVisualLine(highlighter.getStartOffset(), false) == visualLine &&
+          (first == null || comesBefore(highlighter, first))) {
+        first = highlighter;
+      }
+      return true;
+    }
+  }
+}

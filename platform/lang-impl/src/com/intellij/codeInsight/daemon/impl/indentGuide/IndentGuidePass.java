@@ -5,7 +5,7 @@ import com.intellij.codeHighlighting.TextEditorHighlightingPass;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.IndentGuideDescriptor;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
-import com.intellij.openapi.editor.markup.CustomHighlighterRenderer;
+import com.intellij.openapi.editor.impl.view.IndentGuideHighlighterRenderer;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
@@ -19,7 +19,6 @@ import java.util.List;
 
 public final class IndentGuidePass extends TextEditorHighlightingPass implements DumbAware {
   private static final Key<Long> LAST_TIME_INDENTS_BUILT = Key.create("LAST_TIME_INDENTS_BUILT");
-  private static final CustomHighlighterRenderer INDENT_RENDERER = new IndentGuideRenderer();
 
   private final Editor myEditor;
   private final PsiFile myPsiFile;
@@ -29,7 +28,7 @@ public final class IndentGuidePass extends TextEditorHighlightingPass implements
     super(project, editor.getDocument(), false);
     myEditor = editor;
     myPsiFile = psiFile;
-    myIndentGuides = new IndentGuides(editor.getDocument(), INDENT_RENDERER);
+    myIndentGuides = new IndentGuides(editor.getDocument(), IndentGuideHighlighterRenderer.GUIDE);
   }
 
   @Override

@@ -134,6 +134,13 @@ public final class EditorPainter implements TextDrawingCallback {
     return - Session.getTabGap(Session.getWhiteSpaceScale(editor)) / 2;
   }
 
+  /**
+   * Returns the result of {@link #getIndentGuideShift(Editor)} for an editor with the font size {@code editorFontSize}.
+   */
+  static int getIndentGuideShift(int editorFontSize) {
+    return -Session.getTabGap((float)editorFontSize / FontPreferences.DEFAULT_FONT_SIZE) / 2;
+  }
+
   @ApiStatus.Internal
   public static boolean isMarginShown(@NotNull Editor editor) {
     return isMarginShown(editor, editor.getSettings().isRightMarginShown(), EditorRegistry.current());
