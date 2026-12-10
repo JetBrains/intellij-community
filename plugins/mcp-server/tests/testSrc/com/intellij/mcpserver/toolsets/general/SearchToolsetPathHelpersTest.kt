@@ -1,11 +1,15 @@
 package com.intellij.mcpserver.toolsets.general
 
 import com.intellij.mcpserver.McpExpectedError
+import com.intellij.mcpserver.util.relativizeIfPossible
+import com.intellij.mock.MockVirtualFileSystem
+import com.intellij.openapi.vfs.newvfs.impl.StubVirtualFile
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 
 class SearchToolsetPathHelpersTest {
@@ -86,5 +90,43 @@ class SearchToolsetPathHelpersTest {
   fun `buildPathScope returns null for blank patterns`() {
     val projectDir = tempDir.resolve("project")
     assertThat(buildPathScope(projectDir, listOf("", "  "))).isNull()
+  }
+
+  @Test
+  fun `relativizeInProject skips a file whose name has no NIO path`() {
+    val projectDir = tempDir.resolve("project")
+    val file = fileWithoutNioPath("$projectDir/Obj/Store/Отчёт Generated/Model.cs")
+
+    assertThat(relativizeInProject(listOf(projectDir), projectDir, file)).isNull()
+  }
+
+  @Test
+  fun `relativizeIfPossible answers the VFS path of a file whose name has no NIO path`() {
+    val projectDir = tempDir.resolve("project")
+    // Path.of refuses a NUL character on each OS, so the fallback of relativizeIfPossible fails too.
+    val vfsPath = "$projectDir/Obj/Store/\u0000 Generated/Model.cs"
+
+    assertThat(projectDir.relativizeIfPossible(fileWithoutNioPath(vfsPath))).isEqualTo(vfsPath)
+  }
+
+  @Test
+  fun `relativizeInProject returns the path relative to the project directory`() {
+    val projectDir = tempDir.resolve("project")
+    val file = nioPathFile { projectDir.resolve("src").resolve("Model.cs") }
+
+    assertThat(relativizeInProject(listOf(projectDir), projectDir, file)).isEqualTo(Path.of("src", "Model.cs"))
+  }
+
+  private fun nioPathFile(nioPath: () -> Path): StubVirtualFile = object : StubVirtualFile(MockVirtualFileSystem()) {
+    override fun toNioPath(): Path = nioPath()
+  }
+
+  /**
+   * A file whose name has no NIO path, as `LocalFileSystem` answers for a non-ASCII name under `LANG=C`.
+   */
+  private fun fileWithoutNioPath(vfsPath: String): StubVirtualFile = object : StubVirtualFile(MockVirtualFileSystem()) {
+    override fun toNioPath(): Path = throw InvalidPathException(vfsPath, "Malformed input or input contains unmappable characters")
+
+    override fun getPath(): String = vfsPath
   }
 }

@@ -16,6 +16,7 @@ import com.intellij.mcpserver.McpServerBundle
 import com.intellij.mcpserver.project
 import com.intellij.mcpserver.util.projectDirectory
 import com.intellij.mcpserver.util.relativizeIfPossible
+import com.intellij.mcpserver.util.toNioPathIfValid
 import com.intellij.navigation.NavigationItem
 import com.intellij.navigation.PsiElementNavigationItem
 import com.intellij.openapi.Disposable
@@ -34,7 +35,6 @@ import com.intellij.openapi.util.Segment
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.DelegatingGlobalSearchScope
@@ -179,7 +179,7 @@ private class PathFilteredGlobalSearchScope(
   @Suppress("RedundantIf")
   override fun contains(file: VirtualFile): Boolean {
     if (!super.contains(file)) return false
-    val filePath = file.toNioPathOrNull() ?: return false
+    val filePath = file.toNioPathIfValid() ?: return false
     val relativePath = try {
       projectDir.relativize(filePath)
     }

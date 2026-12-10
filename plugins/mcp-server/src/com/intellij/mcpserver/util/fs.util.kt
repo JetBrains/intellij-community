@@ -207,10 +207,22 @@ private fun Project.matchingDirectories(targetNormalizedPath: Path): List<Projec
 }
 
 /**
+ * The NIO path of the file, or `null` when the file has none.
+ * Also `null` when the file name is not a valid NIO path, for example a non-ASCII name under a POSIX locale.
+ */
+fun VirtualFile.toNioPathIfValid(): Path? =
+  try {
+    toNioPathOrNull()
+  }
+  catch (_: InvalidPathException) {
+    null
+  }
+
+/**
  * Tries to relativize [virtualFile]'s path relatively to [Path].
  */
 fun Path.relativizeIfPossible(virtualFile: VirtualFile): String {
-  val nioPath = virtualFile.toNioPathOrNull()
+  val nioPath = virtualFile.toNioPathIfValid()
                 ?: try {
                   Path.of(virtualFile.path)
                 }

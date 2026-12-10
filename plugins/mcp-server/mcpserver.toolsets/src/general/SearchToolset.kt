@@ -22,6 +22,7 @@ import com.intellij.mcpserver.util.projectDirectories
 import com.intellij.mcpserver.util.projectDirectory
 import com.intellij.mcpserver.util.relativizeIfPossible
 import com.intellij.mcpserver.util.resolveInProject
+import com.intellij.mcpserver.util.toNioPathIfValid
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.serviceAsync
@@ -42,7 +43,6 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.VirtualFileVisitor
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile
-import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
@@ -315,9 +315,11 @@ suspend fun searchInFiles(
 
 /**
  * The path a hit is matched and reported by, or `null` when the file is not part of the project.
+ * Also `null` when the file name has no NIO path, for example a non-ASCII name under a POSIX locale.
  */
-private fun relativizeInProject(projectDirectories: List<Path>, projectDir: Path, file: VirtualFile): Path? {
-  val filePath = file.toNioPathOrNull() ?: return null
+@ApiStatus.Internal
+fun relativizeInProject(projectDirectories: List<Path>, projectDir: Path, file: VirtualFile): Path? {
+  val filePath = file.toNioPathIfValid() ?: return null
   if (projectDirectories.none { filePath.startsWith(it) }) return null
   return try {
     projectDir.relativize(filePath)
