@@ -87,6 +87,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jdom.Element
+import java.awt.Point
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
@@ -558,7 +559,9 @@ internal class ProjectViewToolWindowServiceImpl(
       paneState?.paneKind == ProjectViewPaneKind.LIGHT &&
       pane.descriptorImpl.kind == ProjectViewPaneKind.BACKEND
     val restoreSelection = isLightToSmartMigration || paneState?.restoreSelection == true
-    pane.safeRestoreStateFrom(paneState?.element, RestorePaneStateOptionsImpl(restoreSelection = restoreSelection))
+    val viewPosition = paneState?.viewPosition?.takeIf { isLightToSmartMigration }
+    val options = RestorePaneStateOptionsImpl(restoreSelection = restoreSelection, viewPosition = viewPosition)
+    pane.safeRestoreStateFrom(paneState?.element, options)
     LOG.debug { "Applied the loaded state for ${pane.id}" }
   }
   
@@ -570,7 +573,8 @@ internal class ProjectViewToolWindowServiceImpl(
     }
     val paneElement = createPaneElement(pane.id, pane.descriptorImpl.presentableName)
     if (pane.safeSaveStateTo(paneElement)) {
-      persistentState.putPaneState(pane.id, PaneState(paneElement, pane.descriptorImpl.kind))
+      val viewPosition = (pane as? TreeBasedFrontendProjectViewPane)?.viewPosition
+      persistentState.putPaneState(pane.id, PaneState(paneElement, pane.descriptorImpl.kind, viewPosition = viewPosition))
       LOG.debug { "Saved the last state for ${pane.id}" }
     }
     else {
@@ -1039,6 +1043,13 @@ private data class PaneState(
    * It is not persisted, as it's only used in-process.
    */
   val restoreSelection: Boolean = false,
+  /**
+   * The view position of the tree of the saved pane, or `null` if the pane has no tree.
+   *
+   * Only the light to smart switch restores it, because only then the new pane shows the same rows at once.
+   * It is not persisted, as it's only used in-process.
+   */
+  val viewPosition: Point? = null,
 )
 
 private fun defaultSelectedPaneId(): ProjectViewPaneId =

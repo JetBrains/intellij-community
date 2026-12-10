@@ -8,6 +8,7 @@ import com.intellij.platform.projectView.pane.ProjectViewPaneId
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
+import java.awt.Point
 import javax.swing.JComponent
 
 @ApiStatus.Experimental
@@ -62,6 +63,13 @@ interface RestorePaneStateOptions {
 @ApiStatus.Internal
 data class RestorePaneStateOptionsImpl(
   override val restoreSelection: Boolean,
+  /**
+   * The view position of the tree to restore, or `null` to keep the view position.
+   *
+   * The view position wins over the selection: the pane does not scroll to the restored selection.
+   * A pane without a tree ignores it.
+   */
+  val viewPosition: Point? = null,
 ) : RestorePaneStateOptions
 
 @get:ApiStatus.Internal

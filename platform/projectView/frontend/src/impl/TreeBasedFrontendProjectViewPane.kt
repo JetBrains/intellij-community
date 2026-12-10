@@ -31,6 +31,7 @@ import com.intellij.platform.projectView.actions.ProjectViewActionSupport
 import com.intellij.platform.projectView.frontend.actions.SelectInSplitProjectViewImpl
 import com.intellij.platform.projectView.frontend.pane.FrontendProjectViewPane
 import com.intellij.platform.projectView.frontend.pane.RestorePaneStateOptions
+import com.intellij.platform.projectView.frontend.pane.RestorePaneStateOptionsImpl
 import com.intellij.platform.projectView.frontend.pane.id
 import com.intellij.platform.projectView.frontend.window.ProjectViewToolWindowServiceImpl
 import com.intellij.platform.projectView.pane.PROJECT_VIEW_SELECTED_NODE_IDS_KEY
@@ -47,8 +48,9 @@ import com.intellij.platform.projectView.runSafelyCancellable
 import com.intellij.platform.projectView.settings.ProjectViewPaneOptionDTO
 import com.intellij.ui.AutoScrollToSourceHandler
 import com.intellij.ui.ClientProperty
-import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.components.JBScrollPane
+import com.intellij.ui.components.JBViewport
 import com.intellij.ui.stripe.ErrorStripe
 import com.intellij.ui.stripe.ErrorStripePainter
 import com.intellij.ui.stripe.TreeUpdater
@@ -59,7 +61,9 @@ import com.intellij.ui.treeStructure.TreeStateListener
 import com.intellij.util.EditSourceOnDoubleClickHandler
 import com.intellij.util.EditSourceOnEnterKeyHandler
 import com.intellij.util.asDisposable
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.containers.nullize
+import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.initOnShow
 import com.intellij.util.ui.launchOnShow
 import com.intellij.util.ui.tree.TreeUtil
@@ -81,10 +85,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jdom.Element
+import java.awt.Point
 import java.util.function.BiFunction
 import javax.swing.JComponent
 import javax.swing.JScrollPane
 import javax.swing.JTree
+import javax.swing.JViewport
 import javax.swing.event.TreeExpansionEvent
 import javax.swing.event.TreeExpansionListener
 import javax.swing.tree.TreePath
@@ -106,7 +112,7 @@ internal class TreeBasedFrontendProjectViewPane(
 ) : FrontendProjectViewPane, UiDataProvider {
   private val paneTreeModel = FrontendProjectViewPaneTreeModel(project, descriptor)
   private val tree = FrontendProjectViewTree(paneTreeModel.treeModel)
-  private val scrollPane = ScrollPaneFactory.createScrollPane(tree, true)
+  private val scrollPane = TreeScrollPane(tree)
   private val expandRequests = MutableSharedFlow<ExpandRequest>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   private val treeExpander = ProjectViewTreeExpander(tree, expandRequests)
   private val autoscrollToSourceHandler = MyAutoscrollToSourceHandler(project)
@@ -145,6 +151,13 @@ internal class TreeBasedFrontendProjectViewPane(
 
   val requestChannel: ReceiveChannel<ProjectViewPaneRequest>
     get() = paneTreeModel.requestChannel
+
+  /**
+   * The position of the visible part of the tree.
+   * [RestorePaneStateOptionsImpl.viewPosition] restores it.
+   */
+  val viewPosition: Point
+    @RequiresEdt get() = scrollPane.viewport.viewPosition
 
   override var isCurrent: Boolean = false
     set(value) {
@@ -507,8 +520,15 @@ internal class TreeBasedFrontendProjectViewPane(
 
   override fun restoreStateFrom(element: Element?, options: RestorePaneStateOptions) {
     val treeState = TreeState.createFrom(element)
+    // The position is only valid for the saved rows, and only the cached presentation shows them at once.
+    val viewPosition = (options as? RestorePaneStateOptionsImpl)?.viewPosition?.takeIf {
+      !treeState.isEmpty && treeState.cachedPresentationData != null
+    }
     if (!treeState.isEmpty) {
       singleRootExpandRequest.value = SingleRootExpand.NOT_NEEDED
+      if (viewPosition != null) {
+        treeState.setScrollToSelection(false)
+      }
       treeState.applyTo(tree, options.restoreSelection)
       lateTopLevelCachedPresentation.stateRestored(treeState.cachedPresentationData)
     }
@@ -520,6 +540,61 @@ internal class TreeBasedFrontendProjectViewPane(
       LOG.debug { "The pane $id has no initial selection, selecting the first row" }
       tree.selectionPath = tree.getPathForRow(0)
     }
+    if (viewPosition != null) {
+      LOG.debug { "Restoring the view position $viewPosition of the pane $id" }
+      scrollPane.treeViewport.restoreViewPosition(viewPosition)
+    }
+  }
+}
+
+/**
+ * The scroll pane of the tree, with the empty borders of `ScrollPaneFactory.createScrollPane(view, true)`.
+ */
+private class TreeScrollPane(tree: JTree) : JBScrollPane(tree) {
+  init {
+    border = JBUI.Borders.empty()
+    viewportBorder = JBUI.Borders.empty()
+  }
+
+  val treeViewport: TreeViewport
+    get() = viewport as TreeViewport
+
+  override fun createViewport(): JViewport = TreeViewport()
+}
+
+/**
+ * The viewport of the tree, which can restore a view position before the first paint.
+ *
+ * A position that is set before the first layout can get lost.
+ * For example, a scroll of a tree that has no size yet moves the view to the start.
+ * So [restoreViewPosition] sets the position again after the next layout with a non-empty size.
+ */
+private class TreeViewport : JBViewport() {
+  private var pendingViewPosition: Point? = null
+
+  /**
+   * Sets the view position now, and again after the next layout with a non-empty size.
+   * That layout comes before the next paint.
+   * A position after the end of the view becomes the end of the view.
+   */
+  @RequiresEdt
+  fun restoreViewPosition(position: Point) {
+    pendingViewPosition = Point(position)
+    viewPosition = position
+    revalidate() // the layout must come also if the position is the same
+  }
+
+  override fun doLayout() {
+    super.doLayout()
+    val position = pendingViewPosition ?: return
+    if (width <= 0 || height <= 0) return
+    pendingViewPosition = null
+    val view = viewSize
+    val extent = extentSize
+    viewPosition = Point(
+      position.x.coerceAtMost(view.width - extent.width).coerceAtLeast(0),
+      position.y.coerceAtMost(view.height - extent.height).coerceAtLeast(0),
+    )
   }
 }
 
