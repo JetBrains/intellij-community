@@ -13,6 +13,7 @@ import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.undo.UndoManager
@@ -39,14 +40,15 @@ import com.intellij.psi.injection.Injectable
 import com.intellij.psi.util.parentOfType
 import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.assertNothingLogged
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
 import com.intellij.testFramework.fixtures.InjectionTestFixture
 import com.intellij.testFramework.javaSharedModuleProjectFixture
 import com.intellij.testFramework.javaSourceRootCodeInsightFixture
-import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.SmartList
 import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.plugins.intelliLang.StoringFixPresenter
 import org.intellij.plugins.intelliLang.inject.InjectLanguageAction
@@ -60,7 +62,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 @TestApplication
-@RunInEdt(writeIntent = true)
 class JavaInjectedFileChangesHandlerTest {
   companion object {
     private val projectFixture = javaSharedModuleProjectFixture { module ->
@@ -73,7 +74,7 @@ class JavaInjectedFileChangesHandlerTest {
   private val project get() = myFixture.project
 
   @Test
-  fun `test edit multiline in fragment-editor`() {
+  fun `test edit multiline in fragment-editor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -105,7 +106,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test ModCommand edit within one line keeps the spaces around the host`() {
+  fun `test ModCommand edit within one line keeps the spaces around the host`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -140,7 +141,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test temp injection survive on host death and no edit in uninjected`() {
+  fun `test temp injection survive on host death and no edit in uninjected`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -191,7 +192,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test delete in multiple hosts`() {
+  fun `test delete in multiple hosts`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -226,7 +227,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test edit multipart in 4 steps`() {
+  fun `test edit multipart in 4 steps`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -293,7 +294,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test delete-insert-delete`() {
+  fun `test delete-insert-delete`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -374,7 +375,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test complex insert-commit-broken-reformat`() {
+  fun `test complex insert-commit-broken-reformat`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -472,7 +473,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test indented update`() {
+  fun `test indented update`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     myFixture.configureByText("Test.java", """
       import org.intellij.lang.annotations.*;
 
@@ -534,7 +535,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test suffix-prefix-edit-reformat`() {
+  fun `test suffix-prefix-edit-reformat`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -612,7 +613,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test text block trim indent`() {
+  fun `test text block trim indent`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       configureByText("classA.java", """
         import org.intellij.lang.annotations.Language;
@@ -646,7 +647,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test text block tab in fragment editor`() {
+  fun `test text block tab in fragment editor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       configureByText("classA.java", """
         import org.intellij.lang.annotations.Language;
@@ -686,7 +687,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test resolve scope of fragment-editor file copy`() {
+  fun `test resolve scope of fragment-editor file copy`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       configureByText("classA.java", """
           import org.intellij.lang.annotations.Language;
@@ -710,7 +711,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test delete-commit-delete`() {
+  fun `test delete-commit-delete`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -773,7 +774,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test delete empty line`() {
+  fun `test delete empty line`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       configureByText("classA.java", """
@@ -820,7 +821,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test type new lines in fe then delete`() {
+  fun `test type new lines in fe then delete`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       val hostFile = configureByText("classA.java", """
@@ -877,7 +878,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test edit with guarded blocks`() {
+  fun `test edit with guarded blocks`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       myFixture.configureByText("classA.java", """
@@ -921,7 +922,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test edit guarded blocks ending`() {
+  fun `test edit guarded blocks ending`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       myFixture.configureByText("classA.java", """
@@ -965,7 +966,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test sequential add in fragment editor undo-repeat`() {
+  fun `test sequential add in fragment editor undo-repeat`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       val fileName = "classA.java"
@@ -1042,7 +1043,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test edit inner within multiple injections`() {
+  fun `test edit inner within multiple injections`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
 
       InjectedLanguageManager.getInstance(project).registerMultiHostInjector(JsonMultiInjector(), testRootDisposable)
@@ -1097,7 +1098,7 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test copy of physical single-root injection is nonphysical`() {
+  fun `test copy of physical single-root injection is nonphysical`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       configureByText("classA.java", """
           import org.intellij.lang.annotations.Language;
@@ -1124,17 +1125,17 @@ class JavaInjectedFileChangesHandlerTest {
   }
 
   @Test
-  fun `test prefix change releases old injected editor`() {
+  fun `test prefix change releases old injected editor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     checkInjectionReplacedOnAffixChange { injector -> injector.prefix = "/* header */\n" }
   }
 
   @Test
-  fun `test suffix change releases old injected editor`() {
+  fun `test suffix change releases old injected editor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     checkInjectionReplacedOnAffixChange { injector -> injector.suffix = "\n/* footer */" }
   }
 
   @Test
-  fun `test unchanged prefix keeps injected file`() {
+  fun `test unchanged prefix keeps injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       val injector = AffixJsonInjector()
       InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
