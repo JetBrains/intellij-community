@@ -130,7 +130,6 @@ private fun documentationModifiers(symbol: KaDeclarationSymbol, modifiers: List<
         if (klass?.hasModifier(KtTokens.VALUE_KEYWORD) == true) result.add(KtTokens.VALUE_KEYWORD)
     }
     if (symbol is KaConstructorSymbol) {
-        if (symbol.isActual) result.add(KtTokens.ACTUAL_KEYWORD)
         if (symbol.isExpect) result.add(KtTokens.EXPECT_KEYWORD)
         when (symbol.visibility) {
             KaSymbolVisibility.PRIVATE -> result.add(KtTokens.PRIVATE_KEYWORD)
