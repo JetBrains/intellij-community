@@ -32,9 +32,9 @@ internal class ShShellExecutableTest {
   }
 
   @Test
-  fun `the terminal shell of the requested name gives its executable without the terminal arguments`() {
+  fun `the terminal shell of the requested name gives its executable`() {
     val bash = executable("bash")
-    setTerminalShell("$bash --login -i")
+    setTerminalShell(bash.toString())
 
     assertThat(resolve("bash")).isEqualTo(bash.toString())
   }
@@ -44,6 +44,13 @@ internal class ShShellExecutableTest {
     setTerminalShell(executable("zsh").toString())
 
     assertThat(resolve("sh")).endsWith("/sh").doesNotStartWith(tempDir.toString())
+  }
+
+  @Test
+  fun `a terminal shell without an executable falls back to the PATH`() {
+    setTerminalShell(null)
+
+    assertThat(resolve("bash")).endsWith("/bash").doesNotStartWith(tempDir.toString())
   }
 
   @Test
@@ -69,10 +76,13 @@ internal class ShShellExecutableTest {
 
   private fun resolve(shellName: String): String? = resolveShellExecutableBlocking(project, LocalEelDescriptor, shellName)
 
-  private fun setTerminalShell(shellPath: String) {
+  /** The provider gives the executable of the terminal shell. Its own test covers how the terminal settings give it. */
+  private fun setTerminalShell(executable: String?) {
     @Suppress("DEPRECATION")
     val provider = object : ShDefaultShellPathProvider {
-      override fun getDefaultShell(): String = shellPath
+      override fun getDefaultShell(): String = executable.orEmpty()
+
+      override fun getDefaultShellExecutable(): String? = executable
     }
     project.registerOrReplaceServiceInstance(ShDefaultShellPathProvider::class.java, provider, disposable)
   }

@@ -8,7 +8,6 @@ import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.util.io.FileUtilRt
-import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asNioPath
@@ -18,11 +17,7 @@ import com.intellij.platform.eel.provider.toEelApiBlocking
 import com.intellij.sh.ShBundle
 import com.intellij.util.PathUtil
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
-import com.intellij.util.execution.ParametersListUtil
-import com.intellij.util.system.LowLevelLocalMachineAccess
-import com.intellij.util.system.OS
 import org.jetbrains.annotations.ApiStatus
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -91,20 +86,11 @@ private suspend fun resolveShellExecutable(project: Project, eelDescriptor: EelD
 /**
  * The executable of the shell of the terminal settings when its name is [shellName], without the startup arguments of the terminal.
  * The terminal settings give a host path, so the function returns `null` for an environment that is not local.
+ * The [ShDefaultShellPathProvider] reads the executable from the terminal settings.
  */
-@OptIn(LowLevelLocalMachineAccess::class)
 private fun terminalShellExecutable(project: Project, eelDescriptor: EelDescriptor, shellName: String): String? {
   if (eelDescriptor != LocalEelDescriptor) return null
-  val shellPathProvider = project.getService(ShDefaultShellPathProvider::class.java) ?: return null
-  @Suppress("DEPRECATION")
-  val shellPath = shellPathProvider.defaultShell
-  val executable = if (isExistingAbsoluteFile(shellPath)) shellPath
-                   else ParametersListUtil.parse(shellPath, false, OS.CURRENT != OS.Windows).firstOrNull() ?: return null
+  val executable = project.getService(ShDefaultShellPathProvider::class.java)?.defaultShellExecutable ?: return null
   val executableName = FileUtilRt.getNameWithoutExtension(PathUtil.getFileName(executable))
   return executable.takeIf { executableName.equals(shellName, ignoreCase = true) }
-}
-
-private fun isExistingAbsoluteFile(path: String): Boolean {
-  val file = NioFiles.toPath(path)
-  return file != null && file.isAbsolute && Files.isRegularFile(file)
 }

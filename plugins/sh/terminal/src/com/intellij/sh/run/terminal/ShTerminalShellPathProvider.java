@@ -5,10 +5,13 @@ import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.sh.run.ShDefaultShellPathProvider;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider;
+import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 final class ShTerminalShellPathProvider implements ShDefaultShellPathProvider {
   private final Project myProject;
@@ -25,6 +28,12 @@ final class ShTerminalShellPathProvider implements ShDefaultShellPathProvider {
       return shellPathWithoutDefault;
     }
     return findDefaultShellPath();
+  }
+
+  @Override
+  public @Nullable String getDefaultShellExecutable() {
+    List<String> shellCommand = LocalTerminalStartCommandBuilder.convertShellPathToCommand(getDefaultShell());
+    return shellCommand.isEmpty() ? null : shellCommand.get(0);
   }
 
   private static @NotNull String findDefaultShellPath() {
