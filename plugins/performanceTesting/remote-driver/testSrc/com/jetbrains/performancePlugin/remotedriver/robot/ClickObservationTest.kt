@@ -2,6 +2,7 @@
 package com.jetbrains.performancePlugin.remotedriver.robot
 
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -392,5 +393,37 @@ internal class ClickObservationTest {
     assertTrue(warnings.single().contains("Last event of each type: none"))
     assertTrue(warnings.single().contains("Last queue event of each type: none"))
     assertThrows(IllegalStateException::class.java) { click.verify(true, warnings::add) }
+  }
+
+  @Test
+  fun `a modal context that opens after the press confirms the click`() {
+    val click = observe()
+    click.dispatch(MOUSE_PRESSED)
+    click.beforeModalityStateChanged(true, Any())
+    click.verify(true) { error("Unexpected warning: $it") }
+    assertTrue(click.delivered)
+    assertFalse(click.missed)
+    val reason = click.modalConfirmation!!
+    assertTrue(reason.contains("Confirmed the click on javax.swing.JButton@"))
+    assertTrue(reason.contains("the modal context of java.lang.Object opened"))
+  }
+
+  @Test
+  fun `a modal context before the press cannot confirm the click`() {
+    val click = observe()
+    click.beforeModalityStateChanged(true, Any())
+    click.dispatch(MOUSE_PRESSED)
+    assertFalse(click.delivered)
+    assertNull(click.modalConfirmation)
+    assertThrows(IllegalStateException::class.java) { click.verify(true) { error("Unexpected warning") } }
+  }
+
+  @Test
+  fun `a modal context cannot confirm a strict click`() {
+    val click = observe(strict = true)
+    click.dispatch(MOUSE_PRESSED)
+    click.beforeModalityStateChanged(true, Any())
+    assertFalse(click.delivered)
+    assertNull(click.modalConfirmation)
   }
 }

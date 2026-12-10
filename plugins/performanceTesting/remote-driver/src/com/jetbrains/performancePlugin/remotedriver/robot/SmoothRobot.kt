@@ -6,6 +6,7 @@ import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.dnd.DnDAware
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.ModalityStateListener
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.Disposer
 import com.intellij.util.ui.UIUtil
@@ -144,6 +145,7 @@ internal class SmoothRobot(
   override fun doClick(component: Component, where: Point?, mouseButton: MouseButton, clickCount: Int) {
     val observation = clickAndObserve(component, where, mouseButton, clickCount, strict = false)
     observation.verify(System.getProperty("driver.robot.fail.on.unconfirmed.click") != "false", logger::warn)
+    observation.modalConfirmation?.let { logger.info(it) }
   }
 
   override fun strictClick(component: Component, point: Point?) {
@@ -182,6 +184,7 @@ internal class SmoothRobot(
       @Suppress("DEPRECATION")
       IdeEventQueue.getInstance()
         .addPostprocessor(IdeEventQueue.EventDispatcher { observation.queueDispatchFinished(it); false }, queueObservation)
+      ApplicationManager.getApplication().messageBus.connect(queueObservation).subscribe(ModalityStateListener.TOPIC, observation)
       basicRobot.click(observation.screenPoint, button, count)
       observation.awaitDelivery(CLICK_DELIVERY_TIMEOUT)
       if (!observation.delivered) performOnEdt { observation.confirmIfTargetGone() }

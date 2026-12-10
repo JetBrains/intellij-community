@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.performancePlugin.remotedriver.robot
 
+import com.intellij.openapi.application.ModalityStateListener
 import java.awt.AWTEvent
 import java.awt.Component
 import java.awt.Dialog
@@ -36,6 +37,10 @@ private const val POINT_TOLERANCE = 2
  * The loop delivers the release and the clicked event before the press reaches the component.
  * The press then confirms the click if it reaches the recipient of these events before its queue dispatch ends.
  *
+ * A modal context that opens after the press owns the release, and a modal progress pump consumes it before the dispatch.
+ * Such a modal entry confirms a click that is not strict when the press reached the target and no release reached the IDE.
+ * [modalConfirmation] names that modal entry.
+ *
  * @param deepestComponentAt finds the deepest component under the point of a queue event.
  * @param isOverDnDSelection tells if the point of a queue event is over the selection of a `DnDAware` component.
  */
@@ -48,7 +53,7 @@ internal class ClickObservation(
   private val deepestComponentAt: (MouseEvent) -> Component?,
   private val isOverDnDSelection: (MouseEvent) -> Boolean,
   private val isTargetShowing: () -> Boolean = target::isShowing,
-) : AWTEventListener {
+) : AWTEventListener, ModalityStateListener {
   private val targetName = describe(target)
   private val context = with(KeyboardFocusManager.getCurrentKeyboardFocusManager()) {
     val window = target as? Window ?: SwingUtilities.getWindowAncestor(target)
@@ -77,6 +82,11 @@ internal class ClickObservation(
   private var pressedOnTarget = false
   private var sawTargetEvent = false
   private var otherRecipient: String? = null
+
+  /** The reason of a click that a modal entry confirmed. It is `null` when the mouse events confirmed the click. */
+  var modalConfirmation: String? = null
+    @Synchronized get
+    private set
 
   val delivered: Boolean get() = completed.count == 0L
 
@@ -139,6 +149,18 @@ internal class ClickObservation(
       SwingUtilities.isDescendingFrom(source, menu) ||
       (releaseWindow != null && releaseWindow === SwingUtilities.getWindowAncestor(menu) &&
        releaseWindow !== SwingUtilities.getWindowAncestor(press))
+    }
+  }
+
+  @Synchronized
+  override fun beforeModalityStateChanged(entering: Boolean, modalEntity: Any) {
+    if (entering && !strict && pressedOnTarget && MouseEvent.MOUSE_RELEASED !in queued && MouseEvent.MOUSE_RELEASED !in received) {
+      if (!delivered) {
+        val entity = if (modalEntity is Component) describe(modalEntity) else modalEntity.javaClass.name
+        modalConfirmation = "Confirmed the click on $targetName without its release. The press reached the target, " +
+                            "and the modal context of $entity opened before the IDE event queue dispatched the release"
+      }
+      completed.countDown()
     }
   }
 

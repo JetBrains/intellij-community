@@ -89,6 +89,7 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/junit6",
+        "//platform/core-api:core",
     ],
 )
 ### auto-generated section `build intellij.performanceTesting.remoteDriver.tests` end
