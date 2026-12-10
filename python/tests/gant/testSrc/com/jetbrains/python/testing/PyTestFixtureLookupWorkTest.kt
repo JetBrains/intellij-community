@@ -103,7 +103,11 @@ class PyTestFixtureLookupWorkTest : PyCodeInsightTestCase() {
   }
 
   private fun fixtureScansOfParameterTypes(): Long {
-    val file = myFixture.configureByText("test_numbers.py", "class TestNumbers:\n    def number(self): ...\n    def test_number(self, number): ...\n")
+    val file = myFixture.configureByText("test_numbers.py", """
+      class TestNumbers:
+          def number(self): ...
+          def test_number(self, number): ...
+    """.trimIndent())
     IdempotenceChecker.disableRandomChecksUntil(myFixture.testRootDisposable)
     val counts = PyCodeInsightCounters.countOnCurrentThread {
       runReadActionBlocking {
