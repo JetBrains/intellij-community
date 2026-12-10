@@ -43,6 +43,10 @@ public interface CustomFoldRegion extends FoldRegion {
   /**
    * Current height of fold region placeholder in editor. Height is defined at fold region's creation using information provided by region's
    * renderer, and is re-evaluated on calling {@link #update()}.
+   * <p>
+   * The visual line of a collapsed region has this height.
+   * Its text row is the top {@link Editor#getLineHeight()} pixels, and the rest is its padding below.
+   * See {@link Editor#visualLineToYRange(int)}.
    *
    * @see CustomFoldRegionRenderer#calcHeightInPixels(CustomFoldRegion)
    */

@@ -183,7 +183,10 @@ public interface Editor extends UserDataHolder {
    */
   @NotNull EditorColorsScheme getColorsScheme();
 
-  /** Returns the height of a single line of text in the current editor font, in pixels. */
+  /**
+   * Returns the height of the text row of a visual line, in pixels.
+   * A visual line can be taller than its text row, see {@link #visualLineToYRange(int)}.
+   */
   int getLineHeight();
 
   /**
@@ -317,6 +320,10 @@ public interface Editor extends UserDataHolder {
     return visualPositionToXY(new VisualPosition(visualLine, 0)).y;
   }
 
+  /**
+   * Returns the visual line at {@code y}.
+   * A y in the whole line, see {@link #visualLineToYRange(int)}, or in the block inlays above or below it gives that line.
+   */
   default int yToVisualLine(int y) {
     return xyToVisualPosition(new Point(0, y)).line;
   }
@@ -325,10 +332,23 @@ public interface Editor extends UserDataHolder {
    * Returns the y range of the whole {@code visualLine}, without the block inlays above and below it.
    * Use it for something that covers the whole line, such as a background, a hit test or a repaint.
    * <p>
-   * The range can be larger than the text row of the line, see {@link #visualLineToY(int)}.
-   * Its start is never below {@code visualLineToY(visualLine)}, but it can be above it.
-   * For example, the line of a collapsed {@link CustomFoldRegion} takes the height of the region.
-   * Its range then ends {@link CustomFoldRegion#getHeightInPixels()} pixels below its start, not {@link #getLineHeight()} pixels.
+   * The whole line holds the text row of the line, see {@link #visualLineToY(int)}, and a padding above and below it:
+   * <pre>
+   * +-----------------+  visualLineToYRange(line)[0]
+   * | padding above   |
+   * +=================+  visualLineToY(line)                    -+
+   * | ascent          |                                          |
+   * +- - baseline - - +  visualLineToY(line) + getAscent()       |- text row, getLineHeight() pixels
+   * | descent         |                                          |
+   * +=================+  visualLineToY(line) + getLineHeight()  -+
+   * | padding below   |
+   * +-----------------+  visualLineToYRange(line)[1]
+   * </pre>
+   * The ascent and the descent split the text row at the baseline, see {@link #getAscent()}.
+   * The paddings are outside the text row.
+   * A regular line has no paddings, so its range is the text row.
+   * The line of a collapsed {@link CustomFoldRegion} has no padding above.
+   * Its padding below makes the line {@link CustomFoldRegion#getHeightInPixels()} pixels tall.
    *
    * @return an array of two values: the start y of the line, inclusive, and its end y, exclusive
    */
@@ -450,10 +470,10 @@ public interface Editor extends UserDataHolder {
   }
 
   /**
-   * The vertical distance, in pixels, between the top of the visual line
+   * The vertical distance, in pixels, between the top of the text row of a visual line
    * and the baseline of the text in that visual line.
    * <p>
-   * To get the top of the visual line, see {@link #visualLineToY(int)}, {@link #visualPositionToXY(VisualPosition)}, etc.
+   * To get the top of the text row, see {@link #visualLineToY(int)}, {@link #visualPositionToXY(VisualPosition)}, etc.
    */
   default int getAscent() {
     // The actual implementation in EditorImpl is a bit more complex, but this gives an idea of how it's constructed.
