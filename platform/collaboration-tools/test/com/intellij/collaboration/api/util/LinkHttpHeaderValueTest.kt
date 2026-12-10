@@ -1,8 +1,9 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.api.util
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class LinkHttpHeaderValueTest {
   @Test
@@ -81,8 +82,10 @@ class LinkHttpHeaderValueTest {
     ), result)
   }
 
-  @Test(expected = IllegalStateException::class)
+  @Test
   fun `test incorrect header`() {
-    LinkHttpHeaderValue.parse("abirvalg")
+    assertThrows<IllegalStateException> {
+      LinkHttpHeaderValue.parse("abirvalg")
+    }
   }
 }

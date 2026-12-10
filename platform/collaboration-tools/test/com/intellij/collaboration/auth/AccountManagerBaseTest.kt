@@ -5,15 +5,12 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-@RunWith(JUnit4::class)
 class AccountManagerBaseTest {
 
   private val accountsRepository = object : ObservableAccountsRepository<MockAccount> {
@@ -48,7 +45,7 @@ class AccountManagerBaseTest {
   private val account2 = MockAccount()
   private val account3 = MockAccount()
 
-  @Before
+  @BeforeEach
   fun setUp() {
     manager = object : AccountManagerBase<MockAccount, String>(mockk(relaxUnitFun = true)) {
       override fun accountsRepository() = accountsRepository
@@ -57,7 +54,7 @@ class AccountManagerBaseTest {
   }
 
   @Test
-  fun `test list state`() = runTest {
+  fun `test list state`(): Unit = runTest {
     val state = manager.accountsState
     manager.updateAccount(account, "test")
     assertEquals(1, state.value.size)
@@ -79,13 +76,13 @@ class AccountManagerBaseTest {
   }
 
   @Test
-  fun `test account usable after addition`() = runTest {
+  fun `test account usable after addition`(): Unit = runTest {
     manager.updateAccount(account, "test")
     assertNotNull(manager.findCredentials(account))
   }
 
   @Test
-  fun `test external account changes available in manager`() = runTest {
+  fun `test external account changes available in manager`(): Unit = runTest {
     val state = manager.accountsState
 
     manager.updateAccount(account, "test")

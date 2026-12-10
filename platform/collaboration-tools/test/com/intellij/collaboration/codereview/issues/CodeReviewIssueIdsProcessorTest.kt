@@ -5,12 +5,22 @@ import com.intellij.collaboration.ui.codereview.issues.processIssueIdsInHtmlText
 import com.intellij.collaboration.ui.codereview.issues.processIssueIdsMarkdown
 import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import com.intellij.openapi.vcs.IssueNavigationLink
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-internal class CodeReviewIssueIdsProcessorTest : HeavyPlatformTestCase() {
+@TestApplication
+internal class CodeReviewIssueIdsProcessorTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  override fun setUp() {
-    super.setUp()
+  private val project get() = projectFixture.get()
+
+  @BeforeEach
+  fun setUp() {
     // setup youtrack issues handling like IDEA-1234
     IssueNavigationConfiguration.getInstance(project).links = listOf(
       IssueNavigationLink("[A-Z]+\\-\\d+", "https://youtrack.jetbrains.com/issue/\$0")
@@ -18,6 +28,7 @@ internal class CodeReviewIssueIdsProcessorTest : HeavyPlatformTestCase() {
   }
 
   // IDEA-261255
+  @Test
   fun `test youtrack issue substitute`() {
     val issueId = "IDEA-1234"
     val markdown = "Check youtrack issue: $issueId. Should be link"
@@ -26,12 +37,14 @@ internal class CodeReviewIssueIdsProcessorTest : HeavyPlatformTestCase() {
   }
 
   // IDEA-278800
+  @Test
   fun `test markdown with links should stay same`() {
     val markdown = "Link [hello](https://google.com) should be the same"
 
     markdown shouldBeConvertedTo markdown
   }
 
+  @Test
   fun `test markdown with links and youtrack issue`() {
     val issueId = "IDEA-1234"
     val markdown = "Link [hello](https://google.com). Youtrack issue: $issueId"
@@ -39,6 +52,7 @@ internal class CodeReviewIssueIdsProcessorTest : HeavyPlatformTestCase() {
     markdown shouldBeConvertedTo "Link [hello](https://google.com). Youtrack issue: [$issueId](https://youtrack.jetbrains.com/issue/$issueId)"
   }
 
+  @Test
   fun `test link with issue inside should stay same`() {
     val issueId = "IDEA-1234"
     val markdown = "Link with issue inside: [hello](https://google.com/$issueId)"
@@ -55,6 +69,7 @@ internal class CodeReviewIssueIdsProcessorTest : HeavyPlatformTestCase() {
     markdown shouldBeConvertedTo markdown
   }
 
+  @Test
   fun `test html text issue substitute`() {
     val html = "<body><p>Check IDEA-1234 and IDEA-5678.</p></body>"
 
@@ -64,18 +79,21 @@ internal class CodeReviewIssueIdsProcessorTest : HeavyPlatformTestCase() {
       processIssueIdsInHtmlText(project, html))
   }
 
+  @Test
   fun `test html link with issue inside should stay same`() {
     val html = "<body><p><a href=\"https://youtrack.jetbrains.com/issue/IDEA-1234\">IDEA-1234</a> fixed</p></body>"
 
     assertEquals(html, processIssueIdsInHtmlText(project, html))
   }
 
+  @Test
   fun `test html code with issue inside should stay same`() {
     val html = "<body><p><code>IDEA-1234</code></p><pre><code>IDEA-5678\n</code></pre></body>"
 
     assertEquals(html, processIssueIdsInHtmlText(project, html))
   }
 
+  @Test
   fun `test html text issue is escaped`() {
     val html = "<p>&lt;IDEA-1234&gt;</p>"
 

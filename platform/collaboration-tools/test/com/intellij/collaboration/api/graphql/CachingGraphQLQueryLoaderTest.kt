@@ -2,12 +2,13 @@
 package com.intellij.collaboration.api.graphql
 
 import com.intellij.util.io.createParentDirectories
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.exists
 import kotlin.io.path.inputStream
@@ -15,23 +16,22 @@ import kotlin.io.path.writeText
 
 class CachingGraphQLQueryLoaderTest {
 
-  @Rule
-  @JvmField
-  val testDataRule = TemporaryFolder()
+  @TempDir
+  lateinit var testDataRoot: Path
 
   private lateinit var loader: CachingGraphQLQueryLoader
   private lateinit var queryFile: File
   private lateinit var fragmentFolder: File
 
-  @Before
+  @BeforeEach
   fun setUp() {
     loader = CachingGraphQLQueryLoader(getFileStream = {
-      val path = testDataRule.root.toPath().resolve(it)
+      val path = testDataRoot.resolve(it)
       if (path.exists()) path.inputStream() else null
     })
-    testDataRule.newFolder("graphql", "query")
-    fragmentFolder = testDataRule.newFolder("graphql", "fragment")
-    queryFile = testDataRule.newFile("graphql/query/q.graphql")
+    testDataRoot.resolve("graphql/query").createDirectories()
+    fragmentFolder = testDataRoot.resolve("graphql/fragment").createDirectories().toFile()
+    queryFile = testDataRoot.resolve("graphql/query/q.graphql").createFile().toFile()
   }
 
 

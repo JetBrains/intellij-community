@@ -137,7 +137,6 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//platform/diff-api:diff",
         "//platform/diff-impl",
-        "//libraries/junit4",
         "//platform/testFramework",
         "//platform/vcs-impl",
         "//platform/platform-util-io:ide-util-io",

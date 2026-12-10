@@ -7,15 +7,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountUrlAuthenticationFailuresHolderTest {
 
   @Test
-  fun `test not failed on token change`() = runTest(UnconfinedTestDispatcher()) {
+  fun `test not failed on token change`(): Unit = runTest(UnconfinedTestDispatcher()) {
     val credsFlow = MutableSharedFlow<String>()
     val accountManager = mockk<AccountManager<Account, String>> {
       every { getCredentialsFlow(any()) } returns credsFlow

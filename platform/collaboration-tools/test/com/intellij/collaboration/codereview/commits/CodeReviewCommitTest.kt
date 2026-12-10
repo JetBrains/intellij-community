@@ -2,7 +2,7 @@
 package com.intellij.collaboration.codereview.commits
 
 import com.intellij.collaboration.ui.codereview.commits.splitCommitMessage
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 internal class CodeReviewCommitTest {
