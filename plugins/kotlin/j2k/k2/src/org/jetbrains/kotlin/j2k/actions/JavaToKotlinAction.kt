@@ -14,6 +14,7 @@ import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -180,7 +181,7 @@ private suspend fun convertFilesInteractively(
         ) == Messages.YES
     }
 
-    val result = withModalProgress(project, KotlinJ2kBundle.message("j2k.phase.converting")) {
+    (val convertedFiles, val failed) = withModalProgress(project, KotlinJ2kBundle.message("j2k.phase.converting")) {
         reportRawProgress { progress ->
             project.service<JavaToKotlinService>().convert(
                 files = files,
@@ -192,13 +193,12 @@ private suspend fun convertFilesInteractively(
         }
     }
 
-    for (failure in result.failed) {
+    for (failure in failed) {
         MessagesEx.error(project, failure.presentableMessage()).showLater()
     }
-    result.converted.singleOrNull()?.let { converted ->
-        withContext(Dispatchers.EDT) {
-            FileEditorManager.getInstance(project).openFile(converted.kotlinFile, true)
-        }
+
+    for (file in convertedFiles) {
+        FileEditorManager.getInstance(project).openFile(file.kotlinFile, FileEditorOpenRequest.defaults())
     }
 }
 

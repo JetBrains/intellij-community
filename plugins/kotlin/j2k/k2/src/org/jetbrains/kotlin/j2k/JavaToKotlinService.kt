@@ -93,7 +93,7 @@ class JavaToKotlinService(val project: Project) {
 
         edtWriteAction { FileDocumentManager.getInstance().saveAllDocuments() }
         return J2kConversionResult(
-            converted = converted,
+            convertedFiles = converted,
             failed = conversion.notTranslated + failedToPrepare + failedToWrite,
             // The converted files themselves pick up `@JvmField`/`@JvmStatic` from the same pass; they are already
             // reported as converted, so this list is what changed *besides* them.
@@ -215,9 +215,9 @@ data class J2kFailedFile(val javaFile: VirtualFile, val reason: J2kFailureReason
 
 @ApiStatus.Internal
 data class J2kConversionResult(
-    val converted: List<J2kConvertedFile>,
+    val convertedFiles: List<J2kConvertedFile>,
     val failed: List<J2kFailedFile>,
-    /** Files outside [converted] that reference a converted declaration: the list to verify, not the edits that landed. */
+    /** Files outside [convertedFiles] that reference a converted declaration: the list to verify, not the edits that landed. */
     val externalUsageFiles: List<VirtualFile> = emptyList(),
 )
 

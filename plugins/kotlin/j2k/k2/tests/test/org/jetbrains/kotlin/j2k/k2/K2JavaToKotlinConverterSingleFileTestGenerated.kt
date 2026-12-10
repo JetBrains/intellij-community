@@ -3512,6 +3512,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("referenceToStaticMethodOfObject.java")
+        fun testReferenceToStaticMethodOfObject() {
+            runTest("../../shared/tests/testData/newJ2k/function/referenceToStaticMethodOfObject.java")
+        }
+
+        @Test
         @TestMetadata("synchronizedMethod.java")
         fun testSynchronizedMethod() {
             runTest("../../shared/tests/testData/newJ2k/function/synchronizedMethod.java")

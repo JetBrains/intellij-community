@@ -101,7 +101,7 @@ class J2kMcpToolset : McpToolset {
         // whenever the caller passed an absolute path, which reads as two unrelated files.
         val projectDirectory = project.projectDirectory
         return ConvertJavaToKotlinResult(
-            converted = result.converted.map {
+            converted = result.convertedFiles.map {
                 ConvertedFile(
                     javaPath = projectDirectory.relativizeIfPossible(Path.of(it.javaPath)),
                     kotlinPath = projectDirectory.relativizeIfPossible(it.kotlinFile),

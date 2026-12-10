@@ -3,7 +3,6 @@
 package org.jetbrains.kotlin.j2k.conversions
 
 import com.intellij.lang.jvm.JvmModifier.STATIC
-import com.intellij.psi.PsiModifier
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.j2k.ConverterContext
@@ -20,10 +19,10 @@ import org.jetbrains.kotlin.j2k.symbols.JKUniverseClassSymbol
 import org.jetbrains.kotlin.j2k.symbols.JKUniverseMethodSymbol
 import org.jetbrains.kotlin.j2k.symbols.JKUnresolvedMethod
 import org.jetbrains.kotlin.j2k.symbols.KtClassImplicitConstructorSymbol
+import org.jetbrains.kotlin.j2k.symbols.isStaticMember
 import org.jetbrains.kotlin.j2k.tree.JKArgumentImpl
 import org.jetbrains.kotlin.j2k.tree.JKArgumentList
 import org.jetbrains.kotlin.j2k.tree.JKCallExpressionImpl
-import org.jetbrains.kotlin.j2k.tree.JKClass
 import org.jetbrains.kotlin.j2k.tree.JKClassAccessExpression
 import org.jetbrains.kotlin.j2k.tree.JKExpressionStatement
 import org.jetbrains.kotlin.j2k.tree.JKFieldAccessExpression
@@ -43,7 +42,6 @@ import org.jetbrains.kotlin.j2k.types.JKNoType
 import org.jetbrains.kotlin.j2k.types.JKType
 import org.jetbrains.kotlin.j2k.types.JKTypeParameterType
 import org.jetbrains.kotlin.j2k.types.applyRecursive
-import org.jetbrains.kotlin.psi.KtObjectDeclaration
 
 private const val RECEIVER_NAME: String = "obj"
 
@@ -109,8 +107,7 @@ class MethodReferenceToLambdaConversion(context: ConverterContext) : RecursiveCo
         methodReference: JKMethodReferenceExpression,
         parameterTypesByFunctionalInterface: List<JKType>?
     ): JKParameter? {
-        val methodSymbol = methodReference.identifier as? JKMethodSymbol
-        if (methodSymbol?.isStatic != false || methodReference.isConstructorCall) return null
+        if (methodReference.isConstructorCall || methodReference.identifier.isStaticMember) return null
 
         val type = when (val qualifierExpression = methodReference.qualifier.nullIfStubExpression()) {
             is JKTypeQualifierExpression -> qualifierExpression.type
@@ -156,15 +153,6 @@ class MethodReferenceToLambdaConversion(context: ConverterContext) : RecursiveCo
             else -> null
         }
     }
-
-    private val JKMethodSymbol.isStatic: Boolean
-        get() = when (this) {
-            is JKMultiverseFunctionSymbol -> target.parent is KtObjectDeclaration
-            is JKMultiverseMethodSymbol -> target.hasModifierProperty(PsiModifier.STATIC)
-            is JKUniverseMethodSymbol -> (target.parent?.parent as? JKClass)?.classKind == JKClass.ClassKind.COMPANION
-            is JKUnresolvedMethod -> false
-            is KtClassImplicitConstructorSymbol -> false
-        }
 
     private val JKMethodSymbol.parameterNames: List<String>?
         get() = when (this) {
