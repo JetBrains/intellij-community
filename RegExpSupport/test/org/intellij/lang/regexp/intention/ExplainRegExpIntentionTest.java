@@ -1,20 +1,40 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.lang.regexp.intention;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.lang.annotations.Language;
 import org.intellij.lang.regexp.RegExpFileType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.tree.TreeNode;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Bas Leijdekkers
  */
-public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
+@TestApplication
+public final class ExplainRegExpIntentionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private CodeInsightTestFixture myFixture;
 
+  @BeforeEach
+  void setUp() {
+    myFixture = codeInsightFixture.get();
+  }
+
+  @Test
   public void testSimple() {
     doTest("faceteous|hackneyed",
            """
@@ -42,6 +62,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
              """);
   }
   
+  @Test
   public void testEscapes() {
     doTest("\041 \u0032\\041 \\u0032\\n\\w\\c@\\x61\\e",
            """
@@ -60,6 +81,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
              """);
   }
 
+  @Test
   public void testJustCharacters() {
     doTest("\\(vitreous humour\\)",
            """
@@ -86,6 +108,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
              """);
   }
 
+  @Test
   public void testAlternation() {
     doTest("(\\( \\b|\\b \\))",
            """
@@ -102,6 +125,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
              """);
   }
 
+  @Test
   public void testNegatedRange() {
     doTest("[^.-^]",
            """
@@ -110,6 +134,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
              """);
   }
 
+  @Test
   public void testExactlyNTimes() {
     Registry.get("explain.regexp.intention.nested.quantifiers").setValue(true, myFixture.getTestRootDisposable());
     doTest("[0-9]{3}-[0-9]{4}",
@@ -125,6 +150,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
              """);
   }
 
+  @Test
   public void testExactlyNTimesFlat() {
     Registry.get("explain.regexp.intention.nested.quantifiers").setValue(false, myFixture.getTestRootDisposable());
     doTest("[0-9]{3}-[0-9]{4}",
@@ -140,6 +166,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
              """);
   }
 
+  @Test
   public void testComment() {
     doTest("(?x)  implausible# inconceivable",
            """
@@ -164,7 +191,7 @@ public final class ExplainRegExpIntentionTest extends BasePlatformTestCase {
 
   private void doTest(@Language("RegExp") String regexp, String result) {
     PsiFile file = myFixture.configureByText(RegExpFileType.INSTANCE, regexp);
-    assertEquals(result, toString(ExplainRegExpIntention.buildExplanationTree(file)));
+    assertEquals(result, toString(ReadAction.compute(() -> ExplainRegExpIntention.buildExplanationTree(file))));
   }
 
   private static String toString(TreeNode node) {

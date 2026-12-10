@@ -15,42 +15,50 @@
  */
 package org.intellij.lang.regexp.inspection;
 
-import com.intellij.codeInspection.LocalInspectionTool;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.lang.regexp.inspection.RegExpInspectionFixtureKt.regExpInspectionFixture;
 
 /**
  * @author Bas Leijdekkers
  */
+@TestApplication
 @SuppressWarnings("RegExpSingleCharAlternation")
-public class EmptyAlternationBranchInspectionTest extends RegExpInspectionTestCase {
+public class EmptyAlternationBranchInspectionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<RegExpInspectionFixture> inspectionFixture = regExpInspectionFixture(projectFixture, EmptyAlternationBranchInspection::new);
 
+  @Test
   public void testVeryEmpty() {
-    quickfixTest("<warning descr=\"Empty branch in alternation\">|</warning>", "", "Remove empty branch");
+    inspectionFixture.get().quickfixTest("<warning descr=\"Empty branch in alternation\">|</warning>", "", "Remove empty branch");
   }
 
+  @Test
   public void testEmptyLeft() {
-    highlightTest("|right");
+    inspectionFixture.get().highlightTest("|right");
   }
 
+  @Test
   public void testEmptyRight() {
-    highlightTest("left|");
+    inspectionFixture.get().highlightTest("left|");
   }
 
+  @Test
   public void testEmptyLeftAndRight() {
-    quickfixTest("|m<warning descr=\"Empty branch in alternation\">|<caret></warning>", "|m", "Remove empty branch");
+    inspectionFixture.get().quickfixTest("|m<warning descr=\"Empty branch in alternation\">|<caret></warning>", "|m", "Remove empty branch");
   }
 
+  @Test
   public void testEmptyMiddle() {
-    quickfixTest("a<warning descr=\"Empty branch in alternation\"><caret>|</warning>|b", "a|b", "Remove empty branch");
+    inspectionFixture.get().quickfixTest("a<warning descr=\"Empty branch in alternation\"><caret>|</warning>|b", "a|b", "Remove empty branch");
   }
 
+  @Test
   public void testLogbackUnit() {
-    highlightTest("(|kb|mb|gb)s?");
-  }
-
-  @NotNull
-  @Override
-  protected LocalInspectionTool getInspection() {
-    return new EmptyAlternationBranchInspection();
+    inspectionFixture.get().highlightTest("(|kb|mb|gb)s?");
   }
 }

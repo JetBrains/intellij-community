@@ -15,39 +15,44 @@
  */
 package org.intellij.lang.regexp.inspection;
 
-import com.intellij.codeInspection.LocalInspectionTool;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.lang.regexp.inspection.RegExpInspectionFixtureKt.regExpInspectionFixture;
 
 /**
  * @author Bas Leijdekkers
  */
+@TestApplication
 @SuppressWarnings("RegExpRedundantEscape")
-public class EscapedMetaCharacterInspectionTest extends RegExpInspectionTestCase {
+public class EscapedMetaCharacterInspectionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<RegExpInspectionFixture> inspectionFixture = regExpInspectionFixture(projectFixture, EscapedMetaCharacterInspection::new);
 
+  @Test
   public void testSimple() {
-    quickfixTest("<warning descr=\"Escaped meta character '.'\">\\.</warning>", "[.]", "Replace with '[.]'");
+    inspectionFixture.get().quickfixTest("<warning descr=\"Escaped meta character '.'\">\\.</warning>", "[.]", "Replace with '[.]'");
   }
 
+  @Test
   public void testNoWarn() {
-    highlightTest("\\[\\^\\]");
+    inspectionFixture.get().highlightTest("\\[\\^\\]");
   }
 
+  @Test
   public void testHighlighting() {
-    highlightTest("<warning descr=\"Escaped meta character '{'\">\\{</warning>" +
-                  "\\}" + // already has redundant character escape warning
-                  "<warning descr=\"Escaped meta character '('\">\\(</warning>" +
-                  "<warning descr=\"Escaped meta character ')'\">\\)</warning>" +
-                  "<warning descr=\"Escaped meta character '.'\">\\.</warning>" +
-                  "<warning descr=\"Escaped meta character '*'\">\\*</warning>" +
-                  "<warning descr=\"Escaped meta character '+'\">\\+</warning>" +
-                  "<warning descr=\"Escaped meta character '?'\">\\?</warning>" +
-                  "<warning descr=\"Escaped meta character '|'\">\\|</warning>" +
-                  "<warning descr=\"Escaped meta character '$'\">\\$</warning>");
-  }
-
-  @NotNull
-  @Override
-  protected LocalInspectionTool getInspection() {
-    return new EscapedMetaCharacterInspection();
+    inspectionFixture.get().highlightTest("<warning descr=\"Escaped meta character '{'\">\\{</warning>" +
+                                          "\\}" + // already has redundant character escape warning
+                                          "<warning descr=\"Escaped meta character '('\">\\(</warning>" +
+                                          "<warning descr=\"Escaped meta character ')'\">\\)</warning>" +
+                                          "<warning descr=\"Escaped meta character '.'\">\\.</warning>" +
+                                          "<warning descr=\"Escaped meta character '*'\">\\*</warning>" +
+                                          "<warning descr=\"Escaped meta character '+'\">\\+</warning>" +
+                                          "<warning descr=\"Escaped meta character '?'\">\\?</warning>" +
+                                          "<warning descr=\"Escaped meta character '|'\">\\|</warning>" +
+                                          "<warning descr=\"Escaped meta character '$'\">\\$</warning>");
   }
 }

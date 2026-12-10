@@ -2,16 +2,40 @@
 package org.intellij.lang.regexp;
 
 import com.intellij.codeInsight.lookup.LookupElement;
-import com.intellij.testFramework.UsefulTestCase;
-import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public class RegExpCompletionTest extends CodeInsightFixtureTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestApplication
+public class RegExpCompletionTest {
+    private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+    private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+    private CodeInsightTestFixture myFixture;
+    private String testName;
+
+    @BeforeEach
+    void setUp(TestInfo testInfo) {
+      myFixture = codeInsightFixture.get();
+      testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+    }
+
+    @Test
     public void testNamedCharacter() {
       myFixture.configureByText(RegExpFileType.INSTANCE, "\\N{SMILE<caret>}");
       final LookupElement[] elements = myFixture.completeBasic();
@@ -36,7 +60,7 @@ public class RegExpCompletionTest extends CodeInsightFixtureTestCase {
         "CHORASMIAN LETTER PE", "CHORASMIAN LETTER RESH", "CHORASMIAN LETTER SAMEKH",
         "CHORASMIAN LETTER SHIN", "CHORASMIAN LETTER SMALL ALEPH", "CHORASMIAN LETTER TAW",
         "CHORASMIAN LETTER WAW", "CHORASMIAN LETTER YODH", "CHORASMIAN LETTER ZAYIN");
-      assertTrue(completion.toString(), completion.containsAll(alwaysPresent));
+      assertTrue(completion.containsAll(alwaysPresent), completion.toString());
       List<String> other = new ArrayList<>(completion);
       other.removeAll(alwaysPresent);
       List<String> maybePresent = Arrays.asList(
@@ -44,9 +68,10 @@ public class RegExpCompletionTest extends CodeInsightFixtureTestCase {
         "LATIN SMALL LETTER D WITH MID-HEIGHT LEFT HOOK", "LATIN SMALL LETTER L WITH MID-HEIGHT LEFT HOOK",
         "LATIN SMALL LETTER N WITH MID-HEIGHT LEFT HOOK", "LATIN SMALL LETTER R WITH MID-HEIGHT LEFT HOOK",
         "LATIN SMALL LETTER S WITH MID-HEIGHT LEFT HOOK", "LATIN SMALL LETTER T WITH MID-HEIGHT LEFT HOOK");
-      assertTrue(other.toString(), maybePresent.containsAll(other));
+      assertTrue(maybePresent.containsAll(other), other.toString());
     }
 
+    @Test
     public void testBackSlashVariants() {
         List<String> expected =
           new ArrayList<>(Arrays.asList("d", "D", "s", "S", "w", "W", "b", "B", "A", "G", "Z", "z", "Q", "E",
@@ -54,27 +79,30 @@ public class RegExpCompletionTest extends CodeInsightFixtureTestCase {
         for (String[] stringArray : DefaultRegExpPropertiesProvider.getInstance().getAllKnownProperties()) {
             expected.add("p{" + stringArray[0] + "}");
         }
-        myFixture.configureByText(getTestName(false) + ".regexp", "[0-9]\\<caret>\n");
+        myFixture.configureByText(testName + ".regexp", "[0-9]\\<caret>\n");
         myFixture.completeBasic();
-        UsefulTestCase.assertSameElements(myFixture.getLookupElementStrings(), expected);
+        assertThat(myFixture.getLookupElementStrings()).containsExactlyInAnyOrderElementsOf(expected);
     }
 
+    @Test
     public void testPropertyVariants() {
       List<String> expected =
         ContainerUtil.map(DefaultRegExpPropertiesProvider.getInstance().getAllKnownProperties(), p -> "{" + p[0] + "}");
-      myFixture.configureByText(getTestName(false) + ".regexp", "[0-9].*\\p<caret>\n");
+      myFixture.configureByText(testName + ".regexp", "[0-9].*\\p<caret>\n");
       myFixture.completeBasic();
-      UsefulTestCase.assertSameElements(myFixture.getLookupElementStrings(), expected);
+      assertThat(myFixture.getLookupElementStrings()).containsExactlyInAnyOrderElementsOf(expected);
     }
 
+    @Test
     public void testPropertyAlpha() {
       myFixture.configureByText(RegExpFileType.INSTANCE, "\\P{Alp<caret>}");
       myFixture.completeBasic();
       myFixture.checkResult("\\P{Alpha<caret>}");
     }
     
+    @Test
     public void testNoWeirdCompletion() {
-      myFixture.configureByText(getTestName(false) + ".regexp", "N<caret>");
+      myFixture.configureByText(testName + ".regexp", "N<caret>");
       assertEquals(0, myFixture.completeBasic().length);
     }
 }

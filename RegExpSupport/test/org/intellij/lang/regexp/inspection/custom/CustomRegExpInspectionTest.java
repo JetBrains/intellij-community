@@ -6,23 +6,45 @@ import com.intellij.codeInspection.ex.InspectionProfileImpl;
 import com.intellij.codeInspection.ex.InspectionToolWrapper;
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper;
 import com.intellij.find.FindModel.SearchContext;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.profile.codeInspection.InspectionProfileManager;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.InspectionTestUtil;
 import com.intellij.testFramework.InspectionsKt;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.impl.GlobalInspectionContextForTests;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.List;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
 /**
  * @author Bas Leijdekkers
  */
-public class CustomRegExpInspectionTest extends BasePlatformTestCase {
-  
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community")
+public class CustomRegExpInspectionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private CodeInsightTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = codeInsightFixture.get();
+    myFixture.enableInspections(CustomRegExpInspection.class);
+  }
+
+  @Test
   public void testFixAllIntention() {
     configureCustomRegExpInspection("override->overwrite", "override", "overwrite");
     
@@ -43,6 +65,7 @@ public class CustomRegExpInspectionTest extends BasePlatformTestCase {
                             """);
   }
 
+  @Test
   public void testMultipleCustomInspections() {
     CustomRegExpInspection inspection = configureCustomRegExpInspection("one", "one", null);
 
@@ -68,6 +91,7 @@ public class CustomRegExpInspectionTest extends BasePlatformTestCase {
     myFixture.testHighlighting(true, true, true);
   }
 
+  @Test
   public void testBatchInspectionTree() {
     configureCustomRegExpInspection("one", "one", null);
     CustomRegExpInspection inspection = configureCustomRegExpInspection("two", "two", null);
@@ -76,17 +100,11 @@ public class CustomRegExpInspectionTest extends BasePlatformTestCase {
     List<LocalInspectionToolWrapper> children = inspection.getChildren();
     String path = "RegExpSupport/testData/inspections/custom";
     VirtualFile sourceDir = myFixture.copyDirectoryToProject(new File(path, "src").getPath(), "");
-    AnalysisScope scope = new AnalysisScope(myFixture.getPsiManager().findDirectory(sourceDir));
+    AnalysisScope scope = new AnalysisScope(ReadAction.compute(() -> myFixture.getPsiManager().findDirectory(sourceDir)));
     GlobalInspectionContextForTests context = InspectionsKt.createGlobalContextForTool(scope, myFixture.getProject(), List.of(toolWrapper));
-    InspectionTestUtil.runTool(toolWrapper, scope, context);
+    EdtTestUtil.runInEdtAndWait(() -> InspectionTestUtil.runTool(toolWrapper, scope, context));
     InspectionTestUtil.compareToolResults(context, false, new File(myFixture.getTestDataPath(), path).getPath(), 
                                           List.of(children.get(0), children.get(1))); // check results come from children
-  }
-
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myFixture.enableInspections(CustomRegExpInspection.class);
   }
 
   private CustomRegExpInspection configureCustomRegExpInspection(String name, String pattern, String replacement) {
@@ -99,10 +117,5 @@ public class CustomRegExpInspectionTest extends BasePlatformTestCase {
     inspection.addConfiguration(one);
     CustomRegExpInspection.addInspectionToProfile(project, profile, one);
     return inspection;
-  }
-
-  @Override
-  protected boolean isCommunity() {
-    return true;
   }
 }
