@@ -591,23 +591,26 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
     project.messageBus.connect(serviceScope)
       .subscribe(PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC, object : PythonPackageManagementListener {
         override fun packagesChanged(interpreter: PythonInterpreter) {
-          val context = interpreterContext ?: return
-          if (context.interpreter == interpreter) {
-            serviceScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
-              refreshInstalledPackages()
-            }
-          }
+          refreshIfBound(interpreter, showIndicator = true)
         }
 
         override fun outdatedPackagesChanged(interpreter: PythonInterpreter) {
-          val context = interpreterContext ?: return
-          if (context.interpreter == interpreter) {
-            serviceScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
-              refreshInstalledPackages(showIndicator = false)
-            }
-          }
+          refreshIfBound(interpreter, showIndicator = false)
+        }
+
+        override fun declaredPackagesChanged(interpreter: PythonInterpreter) {
+          refreshIfBound(interpreter, showIndicator = false)
         }
       })
+  }
+
+  /** Refreshes the installed packages in the background when this view shows [interpreter]. */
+  private fun refreshIfBound(interpreter: PythonInterpreter, showIndicator: Boolean) {
+    val context = interpreterContext ?: return
+    if (context.interpreter != interpreter) return
+    serviceScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
+      refreshInstalledPackages(showIndicator)
+    }
   }
 
 
