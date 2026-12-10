@@ -10,6 +10,7 @@ import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.FUSEventSou
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.PluginSuggestion
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.PluginSuggestionProvider
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.EditorNotifications
 import com.jetbrains.python.PyBundle
@@ -23,6 +24,7 @@ private const val PYTHON_DAP_SUGGESTION_DISMISSED_KEY = "python.dap.suggestion.d
 
 internal class PythonDapPluginSuggestionProvider : PluginSuggestionProvider {
   override fun getSuggestion(project: Project, file: VirtualFile): PluginSuggestion? {
+    if (!PythonTechnology.isEnabled(project)) return null
     if (!file.isPythonOrNotebook()) return null
     if (isPyCharm()) return null
     if (isDismissed()) return null

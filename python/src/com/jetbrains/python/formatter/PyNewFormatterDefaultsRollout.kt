@@ -30,6 +30,7 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.codeStyle.CodeStyleSchemes
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageEditorUtil
+import com.intellij.python.community.common.PythonTechnology
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.PythonLanguage
 import java.util.concurrent.atomic.AtomicBoolean
@@ -87,6 +88,7 @@ internal class PyNewFormatterDefaultsReformatListener : AnActionListener {
     if (!isMigrationPending()) return
 
     val project = event.project ?: return
+    if (!PythonTechnology.isEnabled(project)) return
     val editor = event.getData(CommonDataKeys.EDITOR) ?: return
     val isFormattedByPyCharm = runReadActionBlocking {
       // The action uses the injected context, so the editor can belong to an injected fragment.

@@ -16,6 +16,7 @@ import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.createTryUl
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.tryUltimateIsDisabled
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
+import com.intellij.python.community.common.PythonTechnology
 import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.EditorNotifications
 import com.jetbrains.python.PyBundle
@@ -38,6 +39,7 @@ private val PACKAGES_TO_ADVERTISE = hashSetOf("pytorch", "sklearn", "pandas",
 internal class PycharmProSuggestionProvider : PluginSuggestionProvider {
 
   override fun getSuggestion(project: Project, file: VirtualFile): PluginSuggestion? {
+    if (!PythonTechnology.isEnabled(project)) return null
     if (!file.isPythonFile()
         || isDismissed()
         || tryUltimateIsDisabled()
