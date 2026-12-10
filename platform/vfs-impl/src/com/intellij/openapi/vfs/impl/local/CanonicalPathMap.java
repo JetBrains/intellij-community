@@ -1,11 +1,10 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs.impl.local;
 
 import com.intellij.execution.process.ProcessIOExecutorService;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.Pair;
-import com.intellij.openapi.util.io.FileSystemUtil;
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.io.OSAgnosticPathUtil;
 import com.intellij.util.SmartList;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.containers.MultiMap;
@@ -13,7 +12,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -62,9 +61,14 @@ public final class CanonicalPathMap {
     var canonicalPathMappings = new ConcurrentHashMap<String, String>();
     var futures = Stream.concat(myOptimizedRecursiveWatchRoots.stream(), myOptimizedFlatWatchRoots.stream())
       .map(root -> CompletableFuture.runAsync(() -> {
-        var canonicalRoot = FileSystemUtil.resolveSymLink(root);
-        if (canonicalRoot != null && OSAgnosticPathUtil.COMPARATOR.compare(canonicalRoot, root) != 0) {
-          canonicalPathMappings.put(root, canonicalRoot);
+        try {
+          var canonicalRoot = Path.of(root).toRealPath().toString();
+          if (!root.equals(canonicalRoot)) {
+            canonicalPathMappings.put(root, canonicalRoot);
+          }
+        }
+        catch (Exception e) {
+          Logger.getInstance(CanonicalPathMap.class).infoWithDebug(e);
         }
       }, ourExecutor))
       .toArray(CompletableFuture[]::new);
@@ -105,7 +109,7 @@ public final class CanonicalPathMap {
 
     for (var mapping: myInitialPathMappings) {
       var currentMapping = mapping.first;
-      // If mappings are sorted, the below check should improve performance by avoiding unnecessary gets from the concurrent multi-map.
+      // If mappings are sorted, the below check should improve performance by avoiding unnecessary gets from the concurrent multimap.
       if (!currentMapping.equals(lastMapping) || lastCollection == null) {
         lastMapping = mapping.first;
         lastCollection = myPathMappings.getModifiable(lastMapping);
@@ -183,7 +187,8 @@ public final class CanonicalPathMap {
     }
 
     var results = new SmartList<>(reportedPath);
-    WatchRootsUtil.forEachPathSegment(reportedPath, File.separatorChar, path -> {
+    //noinspection IO_FILE_USAGE,UnnecessaryFullyQualifiedName
+    WatchRootsUtil.forEachPathSegment(reportedPath, java.io.File.separatorChar, path -> {
       myPathMappings.get(path).forEach(mapped -> results.add(mapped + reportedPath.substring(path.length())));
       return true;
     });
