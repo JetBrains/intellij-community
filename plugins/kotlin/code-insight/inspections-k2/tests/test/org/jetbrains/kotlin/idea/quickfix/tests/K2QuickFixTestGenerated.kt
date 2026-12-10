@@ -3063,6 +3063,12 @@ abstract class K2QuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("LateinitVals_2_5.kt")
+        fun testLateinitVals_2_5() {
+            runTest("../../../idea/tests/testData/quickfix/unsupportedFeature/LateinitVals_2_5.kt")
+        }
+
+        @Test
         @TestMetadata("MultiDollarInterpolation_2_0.kt")
         fun testMultiDollarInterpolation_2_0() {
             runTest("../../../idea/tests/testData/quickfix/unsupportedFeature/MultiDollarInterpolation_2_0.kt")
