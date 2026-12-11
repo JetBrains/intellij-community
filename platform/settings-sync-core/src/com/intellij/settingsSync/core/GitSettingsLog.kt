@@ -585,20 +585,28 @@ class GitSettingsLog(private val settingsSyncStorage: Path,
     if (mergeBase == null) {
       return null
     }
-    return getFileContentInBranch(pluginJson, mergeBase)
+    // Both branches can add the file. Then the merge base does not hold it, and the merge has no base state.
+    return findFileContentInCommit(pluginJson, mergeBase)
   }
 
   private fun findMergeBase(commit1: RevCommit, commit2: RevCommit): RevCommit? {
     RevWalk(repository).use { walk ->
       walk.revFilter = RevFilter.MERGE_BASE
-      walk.markStart(repository.parseCommit(commit1.toObjectId()))
-      walk.markStart(repository.parseCommit(commit2.toObjectId()))
+      // The walk must parse both commits itself. A commit that comes from another walk holds the flags of that walk,
+      // and markStart skips such a commit. The walk then has no start commit and finds no merge base.
+      walk.markStart(walk.parseCommit(commit1))
+      walk.markStart(walk.parseCommit(commit2))
       return walk.next()
     }
   }
 
   private fun getFileContentInBranch(file: String, branchTip: RevCommit): String {
-    TreeWalk.forPath(repository, file, branchTip.tree).use { treeWalk ->
+    return findFileContentInCommit(file, branchTip) ?: error("Commit ${branchTip.short} does not hold the file $file")
+  }
+
+  private fun findFileContentInCommit(file: String, commit: RevCommit): String? {
+    val treeWalk = TreeWalk.forPath(repository, file, commit.tree) ?: return null
+    treeWalk.use {
       val blobId = treeWalk.getObjectId(0)
       repository.newObjectReader().use { objectReader ->
         val objectLoader = objectReader.open(blobId)

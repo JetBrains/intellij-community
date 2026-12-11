@@ -2,6 +2,7 @@ package com.intellij.settingsSync.core
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.FileUtil
@@ -10,6 +11,7 @@ import com.intellij.settingsSync.core.communicator.SettingsSyncUserData
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.registerExtension
 import com.intellij.util.io.createParentDirectories
 import com.intellij.util.io.write
 import org.eclipse.jgit.api.Git
@@ -482,6 +484,110 @@ internal class GitSettingsLogTest {
   }
 
   @Test
+  @TestFor(issues = ["IJPL-264647"])
+  fun `merge conflict in plugins-json should be resolved against the common state`() {
+    val editorXml = (configDir / "options" / "editor.xml").write("Editor Initial")
+    val settingsLog = initializeGitSettingsLog(editorXml)
+    settingsLog.applyIdeState(
+      settingsSnapshot {
+        plugin("A", true)
+        plugin("B", true)
+      }, "Local"
+    )
+    settingsLog.setCloudPosition(settingsLog.advanceMaster())
+
+    settingsLog.applyIdeState(
+      settingsSnapshot {
+        plugin("B", false)
+      }, "Local"
+    )
+    settingsLog.applyCloudState(
+      settingsSnapshot {
+        plugin("A", true)
+        plugin("B", true)
+        plugin("C", true)
+      }, "Remote"
+    )
+
+    settingsLog.advanceMaster()
+
+    settingsLog.collectCurrentSnapshot().assertSettingsSnapshot {
+      fileState("options/editor.xml", "Editor Initial")
+      // The common state holds A, and only the IDE removed it. With no common state, A comes back from the cloud.
+      plugin("B", false)
+      plugin("C", true)
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-264647"])
+  fun `merge conflict in the file of a settings provider should be resolved against the common state`() {
+    val provider = registerNamedValuesProvider()
+    val editorXml = (configDir / "options" / "editor.xml").write("Editor Initial")
+    val settingsLog = initializeGitSettingsLog(editorXml)
+    val commonState = mapOf("a" to "common", "b" to "common", "c" to "common")
+    settingsLog.applyIdeState(
+      settingsSnapshot {
+        provided(provider.id, commonState)
+      }, "Local"
+    )
+    settingsLog.setCloudPosition(settingsLog.advanceMaster())
+
+    // Both sides change b, so the merge of the file as text has a conflict.
+    settingsLog.applyIdeState(
+      settingsSnapshot {
+        provided(provider.id, mapOf("a" to "ide", "b" to "ide", "c" to "common"))
+      }, "Local"
+    )
+    settingsLog.applyCloudState(
+      settingsSnapshot {
+        provided(provider.id, mapOf("a" to "common", "b" to "cloud", "c" to "cloud"))
+      }, "Remote"
+    )
+
+    settingsLog.advanceMaster()
+
+    assertEquals(listOf<Map<String, String>?>(commonState), provider.mergeBases, "The provider must get the common state as the base")
+    settingsLog.collectCurrentSnapshot().assertSettingsSnapshot {
+      fileState("options/editor.xml", "Editor Initial")
+      provided(provider.id, mapOf("a" to "ide", "b" to "ide", "c" to "cloud"))
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-264647"])
+  fun `merge conflict in the file of a settings provider has no base when the common state has no such file`() {
+    val provider = registerNamedValuesProvider()
+    val editorXml = (configDir / "options" / "editor.xml").write("Editor Initial")
+    val settingsLog = initializeGitSettingsLog(editorXml)
+
+    settingsLog.applyIdeState(
+      settingsSnapshot {
+        provided(provider.id, mapOf("a" to "ide"))
+      }, "Local"
+    )
+    settingsLog.applyCloudState(
+      settingsSnapshot {
+        provided(provider.id, mapOf("a" to "cloud", "b" to "cloud"))
+      }, "Remote"
+    )
+
+    settingsLog.advanceMaster()
+
+    assertEquals(listOf<Map<String, String>?>(null), provider.mergeBases)
+    settingsLog.collectCurrentSnapshot().assertSettingsSnapshot {
+      fileState("options/editor.xml", "Editor Initial")
+      provided(provider.id, mapOf("a" to "ide", "b" to "cloud"))
+    }
+  }
+
+  private fun registerNamedValuesProvider(): NamedValuesSettingsProvider {
+    val provider = NamedValuesSettingsProvider()
+    ApplicationManager.getApplication().registerExtension(SettingsProvider.SETTINGS_PROVIDER_EP, provider, disposable)
+    return provider
+  }
+
+  @Test
   fun `merge conflict should be resolved as last modified for the particular file`() {
     val editorXml = (configDir / "options" / "editor.xml").write("Editor Initial")
     val lafXml = (configDir / "options" / "laf.xml").write("LaF Initial")
@@ -809,6 +915,37 @@ internal class GitSettingsLogTest {
         walk.dispose()
         walk.close()
       }
+    }
+  }
+
+  /**
+   * Stores one value per name, as one `name=value` line each. Its merge takes the value of the side that changed it
+   * since the base, so it needs the base to tell which side that is. When both sides changed a value, the newer side wins.
+   */
+  private class NamedValuesSettingsProvider : SettingsProvider<Map<String, String>> {
+    /** Holds the base of each merge, in the order of the calls. */
+    val mergeBases = mutableListOf<Map<String, String>?>()
+
+    override val id: String = "testNamedValues"
+    override val fileName: String = "values.txt"
+
+    override fun collectCurrentSettings(): Map<String, String>? = null
+
+    override fun applyNewSettings(newSettings: Map<String, String>) {}
+
+    override fun serialize(settings: Map<String, String>): String = settings.entries.joinToString("\n") { "${it.key}=${it.value}" }
+
+    override fun deserialize(text: String): Map<String, String> =
+      text.lines().filter { it.isNotEmpty() }.associate { it.substringBefore('=') to it.substringAfter('=') }
+
+    override fun mergeStates(base: Map<String, String>?, older: Map<String, String>, newer: Map<String, String>): Map<String, String> {
+      mergeBases.add(base)
+      val result = LinkedHashMap<String, String>()
+      for (name in older.keys + newer.keys) {
+        val value = if (newer[name] == base?.get(name)) older[name] else newer[name]
+        if (value != null) result[name] = value
+      }
+      return result
     }
   }
 }
