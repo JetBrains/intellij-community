@@ -14,6 +14,7 @@ import com.intellij.openapi.util.Ref;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiUtilBase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
 import org.jetbrains.annotations.NotNull;
@@ -31,7 +32,8 @@ public class RehighlightAllEditors implements MadTestingAction {
   @Override
   public void performCommand(@NotNull Environment env) {
     env.logMessage(toString());
-    for (FileEditor editor : FileEditorManager.getInstance(myProject).getAllEditors()) {
+    FileEditor[] editors = EdtTestUtil.runInEdtAndGet(() -> FileEditorManager.getInstance(myProject).getAllEditors());
+    for (FileEditor editor : editors) {
       if (editor instanceof TextEditor te) {
         highlightEditor(te.getEditor(), myProject);
       }
@@ -44,11 +46,14 @@ public class RehighlightAllEditors implements MadTestingAction {
   }
 
   public static @NotNull List<HighlightInfo> highlightEditor(Editor editor, Project project) {
-    FileDocumentManager.getInstance().saveAllDocuments(); // to avoid async document changes on automatic save during highlighting
-    PsiDocumentManager.getInstance(project).commitAllDocuments();
-    PsiUtilBase.assertEditorAndProjectConsistent(project, editor);
-    PsiFile file = EditorContextManager.getPsiFileForEditor(editor, project);
-    PsiTestUtil.checkStubsMatchText(file);
+    PsiFile file = EdtTestUtil.runInEdtAndGet(() -> {
+      FileDocumentManager.getInstance().saveAllDocuments(); // to avoid async document changes on automatic save during highlighting
+      PsiDocumentManager.getInstance(project).commitAllDocuments();
+      PsiUtilBase.assertEditorAndProjectConsistent(project, editor);
+      PsiFile psiFile = EditorContextManager.getPsiFileForEditor(editor, project);
+      PsiTestUtil.checkStubsMatchText(psiFile);
+      return psiFile;
+    });
     
     String text = editor.getDocument().getText();
     try {

@@ -5,6 +5,7 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.optionalToIf.OptionalToIfInspection;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
@@ -75,32 +76,31 @@ public class OptionalToIfConversionPropertyTest {
                            void foo() {
                            }
                          }""");
-    EdtTestUtil.runInEdtAndWait(() -> {
-      PropertyChecker.customized()
-        .checkScenarios(() -> this::doTestCompilabilityAfterConversion);
-    });
+    EdtTestUtil.runInEdtAndWait(
+      () -> PropertyChecker.customized().checkScenarios(() -> env -> doTestCompilabilityAfterConversion(env)), false);
   }
 
   private void doTestCompilabilityAfterConversion(@NotNull Environment env) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    PsiClass psiClass = JavaPsiFacade.getInstance(myFixture.getProject()).findClass("com.jetbrains.A", GlobalSearchScope.allScope(myFixture.getProject()));
-    assertNotNull(psiClass);
-    myFixture.openFileInEditor(psiClass.getContainingFile().getVirtualFile());
-    Context context = new Context(env);
-    String methodText = context.generateOptionalCall(true);
-    String afterStepText = context.afterStep;
-    PsiMethod newMethod = replaceMethod(psiClass, methodText);
-    SmartPointerManager smartPointerManager = SmartPointerManager.getInstance(myFixture.getProject());
-    PsiStatement lastStatement = addLastStatement(afterStepText, newMethod);
-    SmartPsiElementPointer<PsiStatement> lastStatementPtr = lastStatement == null ?
-                                                            null : smartPointerManager.createSmartPsiElementPointer(lastStatement);
-    env.logMessage("Code before conversion:\n" + psiClass.getText());
+    record GeneratedMethod(PsiClass containingClass, PsiMethod method, SmartPsiElementPointer<PsiStatement> lastStatement) {}
+    GeneratedMethod generated = EdtTestUtil.runInEdtAndGet(() -> {
+      Project project = myFixture.getProject();
+      PsiClass psiClass = JavaPsiFacade.getInstance(project).findClass("com.jetbrains.A", GlobalSearchScope.allScope(project));
+      assertNotNull(psiClass);
+      myFixture.openFileInEditor(psiClass.getContainingFile().getVirtualFile());
+      Context context = new Context(env);
+      PsiMethod method = replaceMethod(psiClass, context.generateOptionalCall(true));
+      PsiStatement lastStatement = addLastStatement(context.afterStep, method);
+      SmartPsiElementPointer<PsiStatement> pointer = lastStatement == null ? null : SmartPointerManager.createPointer(lastStatement);
+      env.logMessage("Code before conversion:\n" + psiClass.getText());
+      return new GeneratedMethod(psiClass, method, pointer);
+    });
 
     Editor editor = myFixture.getEditor();
-    applyConversion(newMethod, editor);
-    env.logMessage("Code after conversion:\n" + psiClass.getText());
+    applyConversion(generated.method(), editor);
+    env.logMessage("Code after conversion:\n" + ReadAction.computeBlocking(() -> generated.containingClass().getText()));
 
-    assertFalse(hasErrors(newMethod, editor, lastStatementPtr));
+    assertFalse(hasErrors(generated.method(), editor, generated.lastStatement()));
   }
 
   private @Nullable PsiStatement addLastStatement(@Nullable String statementText, @NotNull PsiMethod method) {
@@ -127,10 +127,11 @@ public class OptionalToIfConversionPropertyTest {
 
   private void applyConversion(@NotNull PsiMethod psiMethod, @NotNull Editor editor) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    PsiExpression expression = PsiTreeUtil.findChildOfType(psiMethod, PsiExpression.class);
-    assertNotNull(expression);
-    int offset = expression.getTextRange().getEndOffset();
-    editor.getCaretModel().moveToOffset(offset);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiExpression expression = PsiTreeUtil.findChildOfType(psiMethod, PsiExpression.class);
+      assertNotNull(expression);
+      editor.getCaretModel().moveToOffset(expression.getTextRange().getEndOffset());
+    });
     String hint = "Replace Optional chain with if statements";
     List<IntentionAction> actions = myFixture.filterAvailableIntentions(hint);
     assertThat(actions).hasSize(1);
@@ -140,13 +141,13 @@ public class OptionalToIfConversionPropertyTest {
   private boolean hasErrors(PsiMethod psiMethod, @NotNull Editor editor, @Nullable SmartPsiElementPointer<PsiStatement> afterStatementPtr) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     if (afterStatementPtr != null) {
-      PsiStatement[] statements = psiMethod.getBody().getStatements();
-      int nStatements = statements.length;
-      assertTrue(nStatements >= 1 && statements[nStatements - 1] == afterStatementPtr.dereference());
-      if (nStatements >= 2) {
-        PsiStatement lastConverted = statements[nStatements - 2];
-        if (lastConverted instanceof PsiThrowStatement) return false;
-      }
+      boolean endsInThrow = ReadAction.computeBlocking(() -> {
+        PsiStatement[] statements = psiMethod.getBody().getStatements();
+        int nStatements = statements.length;
+        assertTrue(nStatements >= 1 && statements[nStatements - 1] == afterStatementPtr.dereference());
+        return nStatements >= 2 && statements[nStatements - 2] instanceof PsiThrowStatement;
+      });
+      if (endsInThrow) return false;
     }
     List<HighlightInfo> infos = RehighlightAllEditors.highlightEditor(editor, myFixture.getProject());
     return infos.stream().anyMatch(i -> i.getSeverity() == HighlightSeverity.ERROR);

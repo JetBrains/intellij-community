@@ -69,52 +69,58 @@ public class MakeClassSealedPropertyTest {
 
     EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.customized()
       .withIterationCount(30)
-      .checkScenarios(() -> this::doTestMakeClassSealed));
+      .checkScenarios(() -> env -> doTestMakeClassSealed(env)), false);
   }
 
   private void doTestMakeClassSealed(@NotNull ImperativeCommand.Environment env) {
     Project project = univocity.get().getProject();
     Generator<PsiJavaFile> javaFiles = univocity.get().psiJavaFiles();
-    PsiJavaFile psiFile = env.generateValue(javaFiles, "Open %s in editor");
+    PsiJavaFile psiFile = EdtTestUtil.runInEdtAndGet(() -> env.generateValue(javaFiles, "Open %s in editor"));
 
     ModCommandAction makeSealedAction = new SealClassAction();
-    FileEditorManager editorManager = FileEditorManager.getInstance(project);
-    Editor editor = editorManager.openTextEditor(new OpenFileDescriptor(project, psiFile.getVirtualFile()), true);
+    Editor editor = EdtTestUtil.runInEdtAndGet(() ->
+      FileEditorManager.getInstance(project).openTextEditor(new OpenFileDescriptor(project, psiFile.getVirtualFile()), true));
 
-    Collection<PsiClass> classes = PsiTreeUtil.findChildrenOfType(psiFile, PsiClass.class);
-    List<PsiClass> psiClasses = ContainerUtil.filter(classes, psiClass -> canConvertToSealedClass(editor, makeSealedAction, psiClass));
+    List<PsiClass> psiClasses = EdtTestUtil.runInEdtAndGet(() -> {
+      Collection<PsiClass> classes = PsiTreeUtil.findChildrenOfType(psiFile, PsiClass.class);
+      return ContainerUtil.filter(classes, psiClass -> canConvertToSealedClass(editor, makeSealedAction, psiClass));
+    });
     if (psiClasses.isEmpty()) {
       env.logMessage("Haven't found any suitable classes, skipping");
       return;
     }
 
     MadTestingUtil.changeAndRevert(project, () -> {
-      PsiClass psiClass = env.generateValue(Generator.sampledFrom(psiClasses), "Converting class: %s");
-      PsiIdentifier classIdentifier = Objects.requireNonNull(psiClass.getNameIdentifier());
-      editor.getCaretModel().moveToOffset(classIdentifier.getTextOffset());
+      Set<PsiFile> relatedFiles = EdtTestUtil.runInEdtAndGet(() -> {
+        PsiClass psiClass = env.generateValue(Generator.sampledFrom(psiClasses), "Converting class: %s");
+        PsiIdentifier classIdentifier = Objects.requireNonNull(psiClass.getNameIdentifier());
+        editor.getCaretModel().moveToOffset(classIdentifier.getTextOffset());
+        if (!convertToSealedClass(editor, makeSealedAction, classIdentifier)) {
+          env.logMessage("Failed to convert to sealed class, skipping");
+          return null;
+        }
 
-      boolean convertedToSealed = convertToSealedClass(editor, makeSealedAction, classIdentifier);
-      if (!convertedToSealed) {
-        env.logMessage("Failed to convert to sealed class, skipping");
-        return;
-      }
-
-      PsiDocumentManager.getInstance(project).commitAllDocuments();
-      Set<PsiFile> relatedFiles = new HashSet<>();
-      relatedFiles.add(psiFile);
-      DirectClassInheritorsSearch.search(psiClass).mapping(PsiElement::getContainingFile).forEach(e -> {
-        relatedFiles.add(e);
-        return true;
+        PsiDocumentManager.getInstance(project).commitAllDocuments();
+        Set<PsiFile> files = new HashSet<>();
+        files.add(psiFile);
+        DirectClassInheritorsSearch.search(psiClass).mapping(element -> element.getContainingFile()).forEach(file -> {
+          files.add(file);
+          return true;
+        });
+        files.forEach(file -> assertFalse(MadTestingUtil.containsErrorElements(file.getViewProvider())));
+        return files;
       });
-      relatedFiles.forEach(f -> assertFalse(MadTestingUtil.containsErrorElements(f.getViewProvider())));
+      if (relatedFiles == null) return;
 
-      PsiFile fileToChange = env.generateValue(Generator.sampledFrom(relatedFiles.toArray(PsiFile.EMPTY_ARRAY)),
-                                               "Invoking intention in %s");
+      PsiFile fileToChange = EdtTestUtil.runInEdtAndGet(() ->
+        env.generateValue(Generator.sampledFrom(relatedFiles.toArray(PsiFile.EMPTY_ARRAY)), "Invoking intention in %s"));
       env.executeCommands(IntDistribution.uniform(1, 5),
                           Generator.constant(new InvokeIntention(fileToChange, new JavaGreenIntentionPolicy())));
-      PsiDocumentManager.getInstance(project).commitAllDocuments();
-      relatedFiles.forEach(f -> assertFalse(MadTestingUtil.containsErrorElements(f.getViewProvider()),
-                                            "File " + f.getName() + " should not contain error elements."));
+      EdtTestUtil.runInEdtAndWait(() -> {
+        PsiDocumentManager.getInstance(project).commitAllDocuments();
+        relatedFiles.forEach(f -> assertFalse(MadTestingUtil.containsErrorElements(f.getViewProvider()),
+                                              "File " + f.getName() + " should not contain error elements."));
+      });
     });
   }
 

@@ -22,7 +22,6 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
-import com.intellij.testFramework.propertyBased.ActionOnFile;
 import com.intellij.testFramework.propertyBased.IntentionPolicy;
 import com.intellij.testFramework.propertyBased.InvokeIntention;
 import com.intellij.testFramework.propertyBased.MadTestingAction;
@@ -45,6 +44,7 @@ import java.util.regex.Pattern;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static com.intellij.testFramework.propertyBased.MadTestingUtil.withWriteIntent;
 
 @SkipSlowTestLocally
 @TestApplication
@@ -59,17 +59,17 @@ public class JavaFeatureSpecificSanityTest {
 
   @Test
   public void testSwitchExpressionSpecific() {
-    checkScenarios(JavaFeatureSpecificSanityTest::getSwitchGenerator, Pattern.compile(" switch"));
+    checkScenarios(file -> getSwitchGenerator(file), Pattern.compile(" switch"));
   }
 
   @Test
   public void testPatternInstanceOfSpecific() {
-    checkScenarios(JavaFeatureSpecificSanityTest::getPatternInstanceOfGenerator, Pattern.compile(" instanceof"));
+    checkScenarios(file -> getPatternInstanceOfGenerator(file), Pattern.compile(" instanceof"));
   }
 
   @Test
   public void testPatternIfCanBeSwitchSpecific() {
-    checkScenarios(JavaFeatureSpecificSanityTest::getIfCanBeSwitchGenerator, Pattern.compile(" if \\(\\w+ instanceof .+") );
+    checkScenarios(file -> getIfCanBeSwitchGenerator(file), Pattern.compile(" if \\(\\w+ instanceof .+") );
   }
 
   private void checkScenarios(@NotNull Function<PsiFile, Generator<? extends MadTestingAction>> fileActions,
@@ -80,7 +80,7 @@ public class JavaFeatureSpecificSanityTest {
       PropertyChecker
         .customized().withIterationCount(30)
         .checkScenarios(createChooser(fileActions, pattern));
-    });
+    }, false);
   }
 
   private void enableInspections() {
@@ -104,7 +104,7 @@ public class JavaFeatureSpecificSanityTest {
   }
 
   @Contract(pure = true)
-  private static @NotNull Generator<ActionOnFile> getSwitchGenerator(@NotNull PsiFile file) {
+  private static @NotNull Generator<MadTestingAction> getSwitchGenerator(@NotNull PsiFile file) {
     InvokeIntention anyIntentionInSwitchRange = new InvokeIntentionAtElement(
       file, new JavaIntentionPolicy(), PsiSwitchBlock.class, Function.identity());
 
@@ -113,13 +113,13 @@ public class JavaFeatureSpecificSanityTest {
       protected boolean shouldSkipIntention(@NotNull String actionText) {
         return !"Replace with 'switch' expression".equals(actionText) && !"Replace with enhanced 'switch' statement".equals(actionText);
       }
-    }, PsiSwitchBlock.class, PsiSwitchBlock::getFirstChild);
+    }, PsiSwitchBlock.class, block -> block.getFirstChild());
 
-    return Generator.sampledFrom(anyIntentionInSwitchRange, replaceToEnhancedSwitchIntention, new StripTestDataMarkup(file));
+    return Generator.sampledFrom(anyIntentionInSwitchRange, replaceToEnhancedSwitchIntention, withWriteIntent(new StripTestDataMarkup(file)));
   }
 
   @Contract(pure = true)
-  private static @NotNull Generator<ActionOnFile> getPatternInstanceOfGenerator(@NotNull PsiFile file) {
+  private static @NotNull Generator<MadTestingAction> getPatternInstanceOfGenerator(@NotNull PsiFile file) {
     InvokeIntention anyIntentionAroundInstanceOf = new InvokeIntentionAtElement(
       file, new JavaIntentionPolicy(), PsiInstanceOfExpression.class, stmt -> {
       PsiCodeBlock codeBlock = PsiTreeUtil.getParentOfType(stmt, PsiCodeBlock.class);
@@ -148,7 +148,7 @@ public class JavaFeatureSpecificSanityTest {
       return targets;
     });
 
-    return Generator.sampledFrom(anyIntentionAroundInstanceOf, replaceToPattern, new StripTestDataMarkup(file));
+    return Generator.sampledFrom(anyIntentionAroundInstanceOf, replaceToPattern, withWriteIntent(new StripTestDataMarkup(file)));
   }
 
   @Contract(pure = true)

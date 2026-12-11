@@ -64,45 +64,51 @@ public class JavaOutOfClassDefinitionPropertyTest {
   public void testMoveMethodOutOfClassAndBack() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
-      IdeaTestUtil.withLevel(myFixture.getModule(), LanguageLevel.JDK_17, () -> {
-        Supplier<MadTestingAction> fileAction =
-          MadTestingUtil.performOnFileContents(myFixture, PathManager.getHomePath(), f -> f.getName().endsWith(".java"),
-                                               this::doTestMoveMethodOutOfClassAndBack);
-        PropertyChecker
-          .checkScenarios(fileAction);
-      });
+      IdeaTestUtil.setProjectLanguageLevel(myFixture.getProject(), LanguageLevel.JDK_17, myFixture.getTestRootDisposable());
+      IdeaTestUtil.setModuleLanguageLevel(myFixture.getModule(), LanguageLevel.JDK_17, myFixture.getTestRootDisposable());
     });
+    Supplier<MadTestingAction> fileAction =
+      MadTestingUtil.performOnFileContents(myFixture, PathManager.getHomePath(), f -> f.getName().endsWith(".java"),
+                                           (env, file) -> doTestMoveMethodOutOfClassAndBack(env, file));
+    EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.checkScenarios(fileAction), false);
   }
 
   private void doTestMoveMethodOutOfClassAndBack(@NotNull ImperativeCommand.Environment env, @NotNull VirtualFile file) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    Project project = myFixture.getProject();
-    if (!isCompilable(project, file)) return;
-    myFixture.openFileInEditor(file);
-    PsiJavaFile psiJavaFile = ObjectUtils.tryCast(myFixture.getFile(), PsiJavaFile.class);
-    if (psiJavaFile == null) return;
-    PsiClass psiClass = findClass(file, psiJavaFile);
-    // enum, implicit classes and annotation fields are not supported
-    if (psiClass == null || psiClass.isEnum() || psiClass.isAnnotationType() || psiClass instanceof PsiImplicitClass) return;
-    List<PsiMember> members = findMembers(psiClass);
-    int nMembers = members.size();
-    if (nMembers == 0) return;
-    PsiMember psiMember = env.generateValue(Generator.sampledFrom(members.toArray(PsiMember.EMPTY_ARRAY)), "Selected member %s");
-    SmartPsiElementPointer<PsiClass> classPtr = SmartPointerManager.createPointer(psiClass);
-    if (!moveMemberFromClass(project, psiClass, psiMember)) return;
-    psiClass = Objects.requireNonNull(classPtr.getElement());
-    PsiMember memberInImplicitClass = Objects.requireNonNull(PsiTreeUtil.getPrevSiblingOfType(psiClass, PsiMember.class));
-    int outerMemberOffset = memberInImplicitClass.getTextOffset();
-    assertTrue(outerMemberOffset != -1, "Failed to find member after moving it out of a class");
-    moveMemberToClass(outerMemberOffset);
-    psiClass = classPtr.getElement();
-    if (psiClass == null) return;
-    assertThat(findMembers(psiClass)).hasSize(nMembers);
+    record MovedMember(SmartPsiElementPointer<PsiClass> containingClass, int memberCount, int offset) {}
+    MovedMember moved = EdtTestUtil.runInEdtAndGet(() -> {
+      Project project = myFixture.getProject();
+      if (!isCompilable(project, file)) return null;
+      myFixture.openFileInEditor(file);
+      PsiJavaFile psiJavaFile = ObjectUtils.tryCast(myFixture.getFile(), PsiJavaFile.class);
+      if (psiJavaFile == null) return null;
+      PsiClass psiClass = findClass(file, psiJavaFile);
+      if (psiClass == null || psiClass.isEnum() || psiClass.isAnnotationType() || psiClass instanceof PsiImplicitClass) return null;
+      List<PsiMember> members = findMembers(psiClass);
+      if (members.isEmpty()) return null;
+      PsiMember psiMember = env.generateValue(Generator.sampledFrom(members.toArray(PsiMember.EMPTY_ARRAY)), "Selected member %s");
+      SmartPsiElementPointer<PsiClass> classPtr = SmartPointerManager.createPointer(psiClass);
+      if (!moveMemberFromClass(project, psiClass, psiMember)) return null;
+      PsiClass restoredClass = Objects.requireNonNull(classPtr.getElement());
+      PsiMember memberInImplicitClass = Objects.requireNonNull(PsiTreeUtil.getPrevSiblingOfType(restoredClass, PsiMember.class));
+      int offset = memberInImplicitClass.getTextOffset();
+      assertTrue(offset != -1, "Failed to find member after moving it out of a class");
+      return new MovedMember(classPtr, members.size(), offset);
+    });
+    if (moved == null) return;
+
+    moveMemberToClass(moved.offset());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiClass psiClass = moved.containingClass().getElement();
+      if (psiClass != null) {
+        assertThat(findMembers(psiClass)).hasSize(moved.memberCount());
+      }
+    });
   }
 
   private void moveMemberToClass(int offset) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    myFixture.getEditor().getCaretModel().moveToOffset(offset);
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.getEditor().getCaretModel().moveToOffset(offset));
     IntentionAction intention = myFixture.findSingleIntention("Move member into class");
     myFixture.launchAction(intention);
     NonBlockingReadActionImpl.waitForAsyncTaskCompletion();

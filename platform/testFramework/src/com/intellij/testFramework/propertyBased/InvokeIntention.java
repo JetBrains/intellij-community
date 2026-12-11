@@ -34,16 +34,17 @@ import com.intellij.openapi.roots.impl.PushedFilePropertiesUpdater;
 import com.intellij.openapi.util.Conditions;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Pair;
+import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtilBase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
 import com.intellij.ui.UiInterceptors;
@@ -64,6 +65,8 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
+
 public class InvokeIntention extends ActionOnFile {
   private static final Logger LOG = Logger.getInstance(InvokeIntention.class);
   private final IntentionPolicy myPolicy;
@@ -75,10 +78,12 @@ public class InvokeIntention extends ActionOnFile {
 
   @Override
   public void performCommand(@NotNull Environment env) {
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-
-    int offset = generateDocOffset(env, null);
-    env.logMessage("Go to " + MadTestingUtil.getPositionDescription(offset, getDocument()));
+    int offset = EdtTestUtil.runInEdtAndGet(() -> {
+      PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+      int position = generateDocOffset(env, null);
+      env.logMessage("Go to " + MadTestingUtil.getPositionDescription(position, getDocument()));
+      return position;
+    });
 
     doInvokeIntention(offset, env);
     NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
@@ -97,25 +102,57 @@ public class InvokeIntention extends ActionOnFile {
 
   protected void doInvokeIntention(int offset, Environment env) {
     Project project = getProject();
-    Editor editor = FileEditorManager.getInstance(project).openTextEditor(new OpenFileDescriptor(project, getVirtualFile(), offset), true);
+    Editor editor = EdtTestUtil.runInEdtAndGet(() ->
+      FileEditorManager.getInstance(project).openTextEditor(new OpenFileDescriptor(project, getVirtualFile(), offset), true));
     assert editor != null;
 
-    FileViewProvider viewProvider = getFile().getViewProvider();
-    boolean containsErrorElements = MadTestingUtil.containsErrorElements(viewProvider);
+    boolean containsErrorElements = EdtTestUtil.runInEdtAndGet(() -> MadTestingUtil.containsErrorElements(getFile().getViewProvider()));
+    boolean hasErrors = !highlightErrors(project, editor).isEmpty() || containsErrorElements;
 
-    List<HighlightInfo> errors = highlightErrors(project, editor);
-    boolean hasErrors = !errors.isEmpty() || containsErrorElements;
-
-    PsiFile file = PsiUtilBase.getPsiFileInEditor(editor, getProject());
+    PsiFile file = EdtTestUtil.runInEdtAndGet(() -> PsiUtilBase.getPsiFileInEditor(editor, project));
     assert file != null;
-    List<IntentionAction> intentions = getAvailableIntentions(editor, file);
-    // Do not reuse originally passed offset here, sometimes it's adjusted by Editor
-    PsiElement currentElement = file.findElementAt(editor.getCaretModel().getOffset());
-    if (!containsErrorElements) {
-      intentions = wrapAndCheck(env, editor, currentElement, hasErrors, intentions);
-    }
-    IntentionAction intention = chooseIntention(env, intentions);
+    List<IntentionAction> intentions = EdtTestUtil.runInEdtAndGet(() -> getAvailableIntentions(editor, file));
+    List<IntentionAction> available = containsErrorElements ? intentions : wrapAndCheck(env, editor, file, hasErrors, intentions);
+    IntentionAction intention = EdtTestUtil.runInEdtAndGet(() -> chooseIntention(env, available));
     if (intention == null) return;
+
+    Disposable disposable = Disposer.newDisposable();
+    Ref<String> textBefore = Ref.create();
+    try {
+      IntentionResult result = EdtTestUtil.runInEdtAndGet(() ->
+        invokeAndCheck(offset, env, editor, file, intention, containsErrorElements, hasErrors, disposable, textBefore));
+      if (result == null) return;
+      if (result.checkHighlighting()) {
+        checkNoNewErrors(project, editor, result.description(), myPolicy);
+      }
+      if (result.comments() != null) {
+        EdtTestUtil.runInEdtAndWait(() -> {
+          List<String> fileComments = extractCommentsReformattedToSingleWhitespace(file);
+          for (String comment : result.comments()) {
+            if (!fileComments.contains(comment)) {
+              throw new AssertionError("Lost comment '" + comment + "' during " + result.description());
+            }
+          }
+        });
+      }
+    }
+    catch (Throwable error) {
+      rethrowControlFlowException(error);
+      LOG.debug("Error occurred, text before intention invocation:\n" + textBefore.get());
+      env.logMessage("Error happened, the file's text before invoking printed to the debug log, search for 'text before intention invocation' there");
+      throw error;
+    }
+    finally {
+      EdtTestUtil.runInEdtAndWait(() -> Disposer.dispose(disposable));
+    }
+  }
+
+  private record IntentionResult(String description, boolean checkHighlighting, @Nullable Collection<String> comments) { }
+
+  private @Nullable IntentionResult invokeAndCheck(int offset, Environment env, Editor editor, PsiFile file, IntentionAction intention,
+                                                   boolean containsErrorElements, boolean hasErrors, Disposable disposable,
+                                                   Ref<String> textBefore) {
+    Project project = getProject();
     if (myPolicy.shouldCheckPreview(intention) && intention.getElementToMakeWritable(file) == file) {
       checkPreview(intention, editor);
     }
@@ -126,11 +163,11 @@ public class InvokeIntention extends ActionOnFile {
                                                                    .getParentOfType(file.findElementAt(offset), PsiComment.class, false) == null;
     Collection<String> comments = checkComments
                                   ? extractCommentsReformattedToSingleWhitespace(file)
-                                  : Collections.emptyList();
+                                  : null;
 
     boolean mayBreakCode = myPolicy.mayBreakCode(intention, editor, file);
     Document changedDocument = getDocumentToBeChanged(intention);
-    String textBefore = changedDocument == null ? null : changedDocument.getText();
+    textBefore.set(changedDocument == null ? null : changedDocument.getText());
     Long stampBefore = changedDocument == null ? null : changedDocument.getModificationStamp();
 
     var r = new Runnable() {
@@ -182,64 +219,43 @@ public class InvokeIntention extends ActionOnFile {
       }
     };
 
-    Disposable disposable = Disposer.newDisposable();
-    try {
-      UiInterceptors.register(new RandomActivityInterceptor(env, disposable));
-      if (containsErrorElements) {
-        Registry.get("ide.check.structural.psi.text.consistency.in.tests").setValue(false, disposable);
-        Disposer.register(disposable, this::restoreAfterPotentialPsiTextInconsistency);
-      }
-
-      Pair<PsiFile, Editor> pair = ShowIntentionActionsHandler.chooseFileForAction(file, editor, intention);
-      if (pair != null && pair.second instanceof EditorWindow) {
-        // intentions too often break wildly when invoked inside injection :(
-        // todo remove return when IDEA-187613, IDEA-187427, IDEA-194969 are fixed
-        return;
-      }
-
-      if (changedDocument != null) {
-        MadTestingUtil.restrictChangesToDocument(changedDocument, r);
-      } else {
-        r.run();
-      }
-
-      if (changedDocument != null &&
-          PsiDocumentManager.getInstance(project).isDocumentBlockedByPsi(changedDocument)) {
-        throw new AssertionError("Document is left blocked by PSI");
-      }
-      if (!hasErrors && !r.actionSuppressed && stampBefore != null &&
-          stampBefore.equals(changedDocument.getModificationStamp())) {
-        String message = "No change was performed in the document";
-        if (intention.startInWriteAction()) {
-          message += ".\nIf it's by design that " + intentionString + " doesn't change source files, " +
-                     "it should return false from 'startInWriteAction'";
-        }
-        throw new AssertionError(message);
-      }
-
-      PsiTestUtil.checkPsiStructureWithCommit(getFile(), PsiTestUtil::checkStubsMatchText);
-
-      if (!mayBreakCode && !hasErrors) {
-        checkNoNewErrors(project, editor, intentionString, myPolicy);
-      }
-
-      if (checkComments) {
-        List<String> fileComments = extractCommentsReformattedToSingleWhitespace(file);
-        for (String comment : comments) {
-          if (!fileComments.contains(comment)) {
-            throw new AssertionError("Lost comment '" + comment + "' during " + intentionString);
-          }
-        }
-      }
+    UiInterceptors.register(new RandomActivityInterceptor(env, disposable));
+    if (containsErrorElements) {
+      Registry.get("ide.check.structural.psi.text.consistency.in.tests").setValue(false, disposable);
+      Disposer.register(disposable, () -> restoreAfterPotentialPsiTextInconsistency());
     }
-    catch (Throwable error) {
-      LOG.debug("Error occurred, text before intention invocation:\n" + textBefore);
-      env.logMessage("Error happened, the file's text before invoking printed to the debug log, search for 'text before intention invocation' there");
-      throw error;
+
+    Pair<PsiFile, Editor> pair = ShowIntentionActionsHandler.chooseFileForAction(file, editor, intention);
+    if (pair != null && pair.second instanceof EditorWindow) {
+      // intentions too often break wildly when invoked inside injection :(
+      // todo remove return when IDEA-187613, IDEA-187427, IDEA-194969 are fixed
+      return null;
     }
-    finally {
-      Disposer.dispose(disposable);
+
+    if (changedDocument != null) {
+      MadTestingUtil.restrictChangesToDocument(changedDocument, r);
     }
+    else {
+      r.run();
+    }
+
+    if (changedDocument != null &&
+        PsiDocumentManager.getInstance(project).isDocumentBlockedByPsi(changedDocument)) {
+      throw new AssertionError("Document is left blocked by PSI");
+    }
+    if (!hasErrors && !r.actionSuppressed && stampBefore != null &&
+        stampBefore.equals(changedDocument.getModificationStamp())) {
+      String message = "No change was performed in the document";
+      if (intention.startInWriteAction()) {
+        message += ".\nIf it's by design that " + intentionString + " doesn't change source files, " +
+                   "it should return false from 'startInWriteAction'";
+      }
+      throw new AssertionError(message);
+    }
+
+    PsiTestUtil.checkPsiStructureWithCommit(getFile(), psiFile -> PsiTestUtil.checkStubsMatchText(psiFile));
+
+    return new IntentionResult(intentionString, !mayBreakCode && !hasErrors, comments);
   }
 
   private void checkPreview(IntentionAction intention, Editor editor) {
@@ -267,13 +283,31 @@ public class InvokeIntention extends ActionOnFile {
     //       may require explicit formatting
   }
 
-  private @NotNull List<IntentionAction> wrapAndCheck(Environment env,
-                                                      Editor editor,
-                                                      PsiElement currentElement,
-                                                      boolean hasErrors,
-                                                      List<IntentionAction> intentions) {
-    if (currentElement == null) return intentions;
+  private @NotNull List<IntentionAction> wrapAndCheck(Environment env, Editor editor, PsiFile file, boolean hasErrors,
+                                                     List<IntentionAction> intentions) {
+    Wrapping wrapping = EdtTestUtil.runInEdtAndGet(() -> wrapElement(env, editor, file, intentions));
+    if (wrapping == null) return intentions;
+
+    List<String> messages = new ArrayList<>();
+    if (EdtTestUtil.runInEdtAndGet(() -> MadTestingUtil.containsErrorElements(getFile().getViewProvider()))) {
+      messages.add("File contains parse errors after wrapping");
+    }
+    else {
+      boolean newHasErrors = !highlightErrors(getProject(), editor).isEmpty();
+      if (newHasErrors != hasErrors) {
+        messages.add(newHasErrors ? "File contains errors after wrapping" : "File errors were fixed after wrapping");
+      }
+    }
+    return EdtTestUtil.runInEdtAndGet(() -> checkWrappedIntentions(editor, wrapping, messages));
+  }
+
+  private record Wrapping(PsiFile file, int offset, TextRange range, String prefix, String suffix,
+                          Map<String, IntentionAction> originalActions) { }
+
+  private @Nullable Wrapping wrapElement(Environment env, Editor editor, PsiFile file, List<IntentionAction> intentions) {
     int offset = editor.getCaretModel().getOffset();
+    PsiElement currentElement = file.findElementAt(offset);
+    if (currentElement == null) return null;
     /*
      * When start offset of the element exactly equals to offset in the editor, we have a dubious situation
      * which we'd like to avoid: sometimes intention looks what's on the left of caret, but we add a parenthesis there and things changed.
@@ -282,10 +316,11 @@ public class InvokeIntention extends ActionOnFile {
      */
     List<PsiElement> elementsToWrap = ContainerUtil.filter(myPolicy.getElementsToWrap(currentElement),
                                                            e -> e.getTextRange().getStartOffset() != offset);
-    if (elementsToWrap.isEmpty()) return intentions;
+    if (elementsToWrap.isEmpty()) return null;
 
     Project project = getProject();
-    Map<String, IntentionAction> names = intentions.stream().collect(Collectors.toMap(IntentionAction::getText, Function.identity(), (a, b) -> a));
+    Map<String, IntentionAction> names = intentions.stream()
+      .collect(Collectors.toMap(action -> action.getText(), Function.identity(), (a, b) -> a));
     PsiElement elementToWrap = env.generateValue(Generator.sampledFrom(elementsToWrap).noShrink(), null);
     String text = elementToWrap.getText();
     String prefix = myPolicy.getWrapPrefix();
@@ -293,25 +328,21 @@ public class InvokeIntention extends ActionOnFile {
     env.logMessage("Wrap '" + StringUtil.shortenTextWithEllipsis(text.replaceAll("\\s+", " "), 50, 10) +
                    "' with '" + prefix + "..." + suffix + "' and rerun daemon");
     TextRange range = elementToWrap.getTextRange();
-    PsiFile file = currentElement.getContainingFile();
+    PsiFile containingFile = currentElement.getContainingFile();
     WriteCommandAction.runWriteCommandAction(project, () -> {
       getDocument().insertString(range.getEndOffset(), suffix);
       getDocument().insertString(range.getStartOffset(), prefix);
       editor.getCaretModel().moveToOffset(offset + prefix.length());
     });
-    List<String> messages = new ArrayList<>();
+    return new Wrapping(containingFile, offset, range, prefix, suffix, names);
+  }
 
-    boolean newContainsErrorElements = MadTestingUtil.containsErrorElements(getFile().getViewProvider());
-    if (newContainsErrorElements) {
-      messages.add("File contains parse errors after wrapping");
-    }
-    else {
-      boolean newHasErrors = !highlightErrors(project, editor).isEmpty();
-      if (newHasErrors != hasErrors) {
-        messages.add(newHasErrors ? "File contains errors after wrapping" : "File errors were fixed after wrapping");
-      }
-    }
-    intentions = getAvailableIntentions(editor, file);
+  private @NotNull List<IntentionAction> checkWrappedIntentions(Editor editor, Wrapping wrapping, List<String> messages) {
+    String prefix = wrapping.prefix();
+    String suffix = wrapping.suffix();
+    TextRange range = wrapping.range();
+    Map<String, IntentionAction> names = wrapping.originalActions();
+    List<IntentionAction> intentions = getAvailableIntentions(editor, wrapping.file());
     Map<String, IntentionAction> namesWithParentheses = intentions.stream().collect(Collectors.toMap(IntentionAction::getText, Function.identity(), (a, b) -> a));
     Map<String, IntentionAction> added = new HashMap<>(namesWithParentheses);
     added.keySet().removeAll(names.keySet());
@@ -333,12 +364,12 @@ public class InvokeIntention extends ActionOnFile {
       messages.add("Intentions removed after parenthesizing:\n" + describeIntentions(removed));
     }
     if (!messages.isEmpty()) {
-      WriteCommandAction.runWriteCommandAction(project, () -> {
+      WriteCommandAction.runWriteCommandAction(getProject(), () -> {
         getDocument().deleteString(range.getStartOffset(), range.getStartOffset() + prefix.length());
         getDocument().deleteString(range.getEndOffset(), range.getEndOffset() + suffix.length());
-        editor.getCaretModel().moveToOffset(offset);
+        editor.getCaretModel().moveToOffset(wrapping.offset());
       });
-      intentions = getAvailableIntentions(editor, file);
+      intentions = getAvailableIntentions(editor, wrapping.file());
       Map<String, IntentionAction> namesBackAgain = intentions.stream().collect(Collectors.toMap(IntentionAction::getText, Function.identity(), (a, b) -> a));
       if (!namesBackAgain.keySet().equals(names.keySet())) {
         if (namesBackAgain.keySet().equals(namesWithParentheses.keySet())) {
@@ -349,7 +380,7 @@ public class InvokeIntention extends ActionOnFile {
             .add(0, "Unstable result: intentions changed after parenthesizing, but restored in a different way when parentheses removed");
         }
       }
-      LOG.debug("Error occurred, file text before adding parentheses:\n" + file.getText());
+      LOG.debug("Error occurred, file text before adding parentheses:\n" + wrapping.file().getText());
       throw new AssertionError(String.join("\n", messages));
     }
     return intentions;

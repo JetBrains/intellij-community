@@ -40,6 +40,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiPlainTextFile;
 import com.intellij.psi.SyntaxTraverser;
 import com.intellij.psi.impl.source.PostprocessReformattingAspect;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.InspectionsKt;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.RunAll;
@@ -141,7 +142,7 @@ public final class MadTestingUtil {
   }
 
   public static void changeAndRevert(Project project, Runnable r) {
-    Label label = LocalHistory.getInstance().putUserLabel(project, "changeAndRevert");
+    Label label = EdtTestUtil.runInEdtAndGet(() -> LocalHistory.getInstance().putUserLabel(project, "changeAndRevert"));
     boolean failed = false;
     try {
       r.run();
@@ -151,7 +152,8 @@ public final class MadTestingUtil {
       throw e;
     }
     finally {
-      restoreEverything(label, failed, project);
+      boolean actionFailed = failed;
+      EdtTestUtil.runInEdtAndWait(() -> restoreEverything(label, actionFailed, project));
     }
   }
 
@@ -291,8 +293,7 @@ public final class MadTestingUtil {
   public static @NotNull Supplier<MadTestingAction> actionsOnFileContents(CodeInsightTestFixture fixture, String rootPath,
                                                                  FileFilter fileFilter,
                                                                  Function<? super PsiFile, ? extends Generator<? extends MadTestingAction>> actions) {
-    return performOnFileContents(fixture, rootPath, fileFilter, (env, vFile) ->
-      env.executeCommands(Generator.from(data -> data.generate(actions.apply(fixture.getPsiManager().findFile(vFile))))));
+    return actionsOnFileContents(fixture, rootPath, fileFilter, null, actions);
   }
 
   /**
@@ -305,7 +306,12 @@ public final class MadTestingUtil {
                                                                  @Nullable Predicate<PsiFile> psiFileFilter,
                                                                  Function<? super PsiFile, ? extends Generator<? extends MadTestingAction>> actions) {
     return performOnFileContents(fixture, rootPath, fileFilter, psiFileFilter,(env, vFile) ->
-      env.executeCommands(Generator.from(data -> data.generate(actions.apply(fixture.getPsiManager().findFile(vFile))))));
+      env.executeCommands(Generator.from(data -> EdtTestUtil.runInEdtAndGet(() ->
+        data.generate(actions.apply(fixture.getPsiManager().findFile(vFile)))))));
+  }
+
+  public static @NotNull MadTestingAction withWriteIntent(@NotNull MadTestingAction action) {
+    return env -> EdtTestUtil.runInEdtAndWait(() -> action.performCommand(env));
   }
 
   /**
@@ -336,24 +342,26 @@ public final class MadTestingUtil {
     return () -> assertNoErrorLoggedIn(env -> new RunAll(
       () -> {
         File ioFile = env.generateValue(randomFiles, "Working with %s");
-        VirtualFile vFile = copyFileToProject(ioFile, fixture, rootPath);
-        PsiFile psiFile = fixture.getPsiManager().findFile(vFile);
-        if (psiFile instanceof PsiBinaryFile || psiFile instanceof PsiPlainTextFile) {
-          //noinspection UseOfSystemOutOrSystemErr
-          System.err.println("Can't check " + vFile + " due to incorrect file type: " + psiFile + " of " + psiFile.getClass());
-          return;
+        VirtualFile vFile = EdtTestUtil.runInEdtAndGet(() -> {
+          VirtualFile copy = copyFileToProject(ioFile, fixture, rootPath);
+          PsiFile psiFile = fixture.getPsiManager().findFile(copy);
+          if (psiFile instanceof PsiBinaryFile || psiFile instanceof PsiPlainTextFile) {
+            //noinspection UseOfSystemOutOrSystemErr
+            System.err.println("Can't check " + copy + " due to incorrect file type: " + psiFile + " of " + psiFile.getClass());
+            return null;
+          }
+          return psiFileFilter == null || psiFileFilter.test(psiFile) ? copy : null;
+        });
+        if (vFile != null) {
+          action.accept(env, vFile);
         }
-        if (psiFileFilter != null && !psiFileFilter.test(psiFile)) {
-          return;
-        }
-        action.accept(env, vFile);
       },
-      () -> WriteAction.run(() -> {
+      () -> EdtTestUtil.runInEdtAndWait(() -> WriteAction.run(() -> {
         for (VirtualFile file : Objects.requireNonNull(fixture.getTempDirFixture().getFile("")).getChildren()) {
           file.delete(fixture);
         }
-      }),
-      () -> PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments(),
+      })),
+      () -> EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments()),
       () -> UIUtil.dispatchAllInvocationEvents()
     ).run())::performCommand;
   }

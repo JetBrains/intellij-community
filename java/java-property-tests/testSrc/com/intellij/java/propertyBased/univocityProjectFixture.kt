@@ -142,7 +142,9 @@ class UnivocityProject internal constructor(val project: Project) {
    * Generates the Java files of the project, sorted by path.
    */
   fun psiJavaFiles(): Generator<PsiJavaFile> {
-    return javaFiles().map { PsiManager.getInstance(project).findFile(it) as PsiJavaFile }
+    return javaFiles().map { file ->
+      ReadAction.computeBlocking<PsiJavaFile, RuntimeException> { PsiManager.getInstance(project).findFile(file) as PsiJavaFile }
+    }
   }
 
   private fun javaFiles(): Generator<VirtualFile> {

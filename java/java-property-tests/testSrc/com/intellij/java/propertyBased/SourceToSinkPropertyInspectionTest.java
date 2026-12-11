@@ -5,6 +5,7 @@ import com.intellij.analysis.JvmAnalysisBundle;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInspection.sourceToSink.SourceToSinkFlowInspection;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Computable;
@@ -99,25 +100,25 @@ public class SourceToSinkPropertyInspectionTest {
                              static String foo(String... a) { return a.length==0? "bar" : a[0]; }
                              static @Untainted String safe() { return "safe"; }
                          }""");
-    EdtTestUtil.runInEdtAndWait(() -> {
-      PropertyChecker.customized()
-        .checkScenarios(() -> this::doTestSinkToSourceFlowIsReported);
-    });
+    PropertyChecker.customized()
+      .checkScenarios(() -> env -> doTestSinkToSourceFlowIsReported(env));
   }
 
   private void doTestSinkToSourceFlowIsReported(ImperativeCommand.Environment env) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     JavaPsiFacadeEx facade = myFixture.getJavaFacade();
     Project project = myFixture.getProject();
-    PsiClass psiClass = Objects.requireNonNull(facade.findClass("com.jetbrains.A", GlobalSearchScope.allScope(project)));
-    myFixture.openFileInEditor(psiClass.getContainingFile().getVirtualFile());
     MethodBody methodBody = MethodBody.generate(env);
-    PsiClass aClass = WriteCommandAction.runWriteCommandAction(project,
-                                                               (Computable<PsiClass>)() -> recreateClass(facade.getElementFactory(),
-                                                                                                         psiClass));
-    JavaContext javaContext = JavaContext.create(aClass, facade);
-    WriteCommandAction.runWriteCommandAction(project, () -> methodBody.add(javaContext));
-    env.logMessage("A class:\n" + aClass.getText());
+    JavaContext javaContext = EdtTestUtil.runInEdtAndGet(() -> {
+      PsiClass psiClass = Objects.requireNonNull(facade.findClass("com.jetbrains.A", GlobalSearchScope.allScope(project)));
+      myFixture.openFileInEditor(psiClass.getContainingFile().getVirtualFile());
+      PsiClass aClass = WriteCommandAction.runWriteCommandAction(
+        project, (Computable<PsiClass>)() -> recreateClass(facade.getElementFactory(), psiClass));
+      JavaContext context = JavaContext.create(aClass, facade);
+      WriteCommandAction.runWriteCommandAction(project, () -> methodBody.add(context));
+      env.logMessage("A class:\n" + aClass.getText());
+      return context;
+    });
     TaintState taintState = methodBody.taintState();
     List<HighlightInfo> infos = myFixture.doHighlighting(HighlightSeverity.WEAK_WARNING);
     if (infos.size() == 1) {
@@ -131,9 +132,9 @@ public class SourceToSinkPropertyInspectionTest {
     }
     else {
       assertThat(infos).hasSize(1);
-      PsiElement sinkArgument = javaContext.getSinkCallArgument();
+      int sinkOffset = ReadAction.computeBlocking(() -> javaContext.getSinkCallArgument().getTextRange().getStartOffset());
       HighlightInfo info = infos.get(0);
-      assertEquals(sinkArgument.getTextRange().getStartOffset(), info.getActualStartOffset());
+      assertEquals(sinkOffset, info.getActualStartOffset());
       String description = JvmAnalysisBundle.message(taintState == TaintState.TAINTED ?
                                                      "jvm.inspections.source.to.sink.flow.passed.unsafe" :
                                                      "jvm.inspections.source.to.sink.flow.passed.unknown");
