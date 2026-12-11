@@ -35,11 +35,6 @@ class BuildViewProblemsListenerRegistrar : BuildProgressListenerRegistrar {
 @ApiStatus.Internal
 @Service(Service.Level.PROJECT)
 class BuildViewProblemsService(override val project: Project) : ProblemsProvider {
-  override fun dispose() {
-    buildIdToFileProblems.clear()
-    workingDirToBuildId.clear()
-  }
-
   private val workingDirToBuildId: MutableMap<String, Any> = mutableMapOf()
   private val buildIdToFileProblems: MutableMap<Any, MutableSet<FileBuildProblem>> = mutableMapOf()
 
