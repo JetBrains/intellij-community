@@ -570,7 +570,8 @@ class CombinedDiffViewer(
   }
 
   private fun createToolbarActions(): List<AnAction> {
-    return listOf(CombinedToggleExpandByDefaultAction(TextDiffViewerUtil.getTextSettings(context), ::foldingModels),
+    return listOf(combinedEditorSettingsAction.ignorePolicyToolbarSelector,
+                  CombinedToggleExpandByDefaultAction(TextDiffViewerUtil.getTextSettings(context), ::foldingModels),
                   combinedEditorSettingsAction)
   }
 

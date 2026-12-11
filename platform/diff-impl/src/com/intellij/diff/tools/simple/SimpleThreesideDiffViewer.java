@@ -98,7 +98,10 @@ public class SimpleThreesideDiffViewer extends ThreesideTextDiffViewerEx {
     diffActions.add(new MyToggleAutoScrollAction());
     myEditorSettingsAction.setSettingsActions(diffActions, myTextDiffProvider.getDiffSettingsActions());
 
-    return List.of(new MyToggleExpandByDefaultAction(), myEditorSettingsAction);
+    List<AnAction> group = new ArrayList<>(myTextDiffProvider.getToolbarActions());
+    group.add(new MyToggleExpandByDefaultAction());
+    group.add(myEditorSettingsAction);
+    return group;
   }
 
   @Override

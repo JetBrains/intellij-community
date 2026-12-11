@@ -169,6 +169,9 @@ internal class CombinedEditorSettingsActionGroup(
   private val settings: TextDiffSettingsHolder.TextDiffSettings,
   editors: () -> List<Editor>,
 ) : SetEditorSettingsActionGroup(settings, editors) {
+  private val ignorePolicySettingAction = CombinedIgnorePolicySettingAction(settings)
+
+  val ignorePolicyToolbarSelector: AnAction get() = ignorePolicySettingAction.toolbarSelector
 
   override fun getChildren(e: AnActionEvent?): Array<AnAction> {
     val isRightToolbarPlace = e != null && e.place.endsWith(ActionPlaces.DIFF_RIGHT_TOOLBAR)
@@ -177,9 +180,7 @@ internal class CombinedEditorSettingsActionGroup(
         add(ActionManager.getInstance().getAction(IdeActions.GROUP_DIFF_EDITOR_MODES))
         add(ActionManager.getInstance().getAction(IdeActions.GROUP_DIFF_VIEWER_SETTINGS))
       }
-      add(CombinedIgnorePolicySettingAction(settings).actions.apply {
-        add(Separator.create(message("option.ignore.policy.group.name")), Constraints.FIRST)
-      })
+      add(ignorePolicySettingAction.menuActions)
       add(Separator.getInstance())
       add(CombinedHighlightPolicySettingAction(settings).actions.apply {
         add(Separator.create(message("option.highlighting.policy.group.name")), Constraints.FIRST)

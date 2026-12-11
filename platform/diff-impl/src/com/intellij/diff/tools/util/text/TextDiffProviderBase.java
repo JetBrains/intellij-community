@@ -37,9 +37,7 @@ public class TextDiffProviderBase implements TextDiffProvider {
   @Override
   public @NotNull List<AnAction> getDiffSettingsActions() {
     List<AnAction> actions = new ArrayList<>();
-    var ignorePolicyGroup = myIgnorePolicySettingAction.getActions();
-    ignorePolicyGroup.add(Separator.create(DiffBundle.message("option.ignore.policy.group.name")), Constraints.FIRST);
-    actions.add(ignorePolicyGroup);
+    actions.add(myIgnorePolicySettingAction.getMenuActions());
 
     actions.add(Separator.getInstance());
 
@@ -47,6 +45,11 @@ public class TextDiffProviderBase implements TextDiffProvider {
     highlightPolicyGroup.add(Separator.create(DiffBundle.message("option.highlighting.policy.group.name")), Constraints.FIRST);
     actions.add(highlightPolicyGroup);
     return actions;
+  }
+
+  @Override
+  public @NotNull List<AnAction> getToolbarActions() {
+    return List.of(myIgnorePolicySettingAction.getToolbarSelector());
   }
 
   public @NotNull IgnorePolicy getIgnorePolicy() {
@@ -82,6 +85,13 @@ public class TextDiffProviderBase implements TextDiffProvider {
       String text = TextDiffProviderBase.this.getText(option);
       if (text != null) return text;
       return super.getText(option);
+    }
+
+    @Override
+    protected @NotNull String getShortText(@NotNull IgnorePolicy option) {
+      String text = TextDiffProviderBase.this.getText(option);
+      if (text != null) return text;
+      return super.getShortText(option);
     }
   }
 

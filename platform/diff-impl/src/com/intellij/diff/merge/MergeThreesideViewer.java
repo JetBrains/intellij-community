@@ -255,7 +255,10 @@ public class MergeThreesideViewer extends ThreesideTextDiffViewerEx {
     diffActions.add(ActionManager.getInstance().getAction("Vcs.Diff.ResolveConflictsInImports"));
     myEditorSettingsAction.setSettingsActions(diffActions, myTextDiffProvider.getDiffSettingsActions());
 
-    return List.of(new MyToggleExpandByDefaultAction(), myEditorSettingsAction);
+    List<AnAction> group = new ArrayList<>(myTextDiffProvider.getToolbarActions());
+    group.add(new MyToggleExpandByDefaultAction());
+    group.add(myEditorSettingsAction);
+    return group;
   }
 
   @Override

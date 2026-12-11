@@ -27,6 +27,7 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.Presentation;
+import com.intellij.openapi.actionSystem.Separator;
 import com.intellij.openapi.actionSystem.ToggleAction;
 import com.intellij.openapi.actionSystem.Toggleable;
 import com.intellij.openapi.actionSystem.ex.ComboBoxAction;
@@ -301,8 +302,8 @@ public final class TextDiffViewerUtil {
 
     public EnumPolicySettingAction(T @NotNull [] policies) {
       assert policies.length > 0;
-      myPolicies = policies;
 
+      myPolicies = policies;
     }
 
     @Override
@@ -381,6 +382,8 @@ public final class TextDiffViewerUtil {
 
   public static class IgnorePolicySettingAction extends EnumPolicySettingAction<IgnorePolicy> {
     protected final @NotNull TextDiffSettings mySettings;
+    private @Nullable ActionGroup myMenuActions;
+    private @Nullable AnAction myToolbarSelector;
 
     public IgnorePolicySettingAction(@NotNull TextDiffSettings settings,
                                      IgnorePolicy @NotNull ... policies) {
@@ -414,6 +417,47 @@ public final class TextDiffViewerUtil {
     @Override
     protected @Nls @NotNull String getText(@NotNull IgnorePolicy option) {
       return option.getText();
+    }
+
+    /**
+     * Gives the text of {@code option} that follows the "Ignore:" label in the toolbar selector.
+     */
+    protected @Nls @NotNull String getShortText(@NotNull IgnorePolicy option) {
+      return switch (option) {
+        case DEFAULT -> DiffBundle.message("option.ignore.policy.short.none");
+        case TRIM_WHITESPACES -> DiffBundle.message("option.ignore.policy.short.trim");
+        case IGNORE_WHITESPACES -> DiffBundle.message("option.ignore.policy.short.whitespaces");
+        case IGNORE_WHITESPACES_CHUNKS -> DiffBundle.message("option.ignore.policy.short.whitespaces.empty.lines");
+        case FORMATTING -> DiffBundle.message("option.ignore.policy.short.formatting");
+        case IGNORE_LANGUAGE_SPECIFIC_CHANGES -> DiffBundle.message("option.ignore.policy.short.language.specific.changes");
+      };
+    }
+
+    /**
+     * Returns the Ignore Differences part of a settings menu: the title, the options,
+     * and the toggle that shows {@link #getToolbarSelector()} in the toolbar.
+     */
+    public @NotNull ActionGroup getMenuActions() {
+      if (myMenuActions == null) {
+        DefaultActionGroup group = new DefaultActionGroup();
+        group.add(Separator.create(DiffBundle.message("option.ignore.policy.group.name")));
+        group.add(getActions());
+        group.addSeparator();
+        group.add(new ShowIgnorePolicyInToolbarAction(mySettings));
+        myMenuActions = group;
+      }
+      return myMenuActions;
+    }
+
+    /**
+     * Returns the toolbar selector of the ignore policy.
+     * It shows only after the user turns it on in {@link #getMenuActions()}.
+     */
+    public @NotNull AnAction getToolbarSelector() {
+      if (myToolbarSelector == null) {
+        myToolbarSelector = new IgnorePolicyToolbarSelector(this, mySettings);
+      }
+      return myToolbarSelector;
     }
   }
 

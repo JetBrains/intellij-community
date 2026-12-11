@@ -1442,6 +1442,7 @@ f:com.intellij.diff.tools.util.base.TextDiffSettingsHolder$TextDiffSettings
 - f:isExpandByDefault():Z
 - f:isReadOnlyLock():Z
 - f:isShowGutterIcons():Z
+- f:isShowIgnorePolicyInToolbar():Z
 - f:isShowIndentLines():Z
 - f:isShowLineNumbers():Z
 - f:isShowWhitespaces():Z
@@ -1459,6 +1460,7 @@ f:com.intellij.diff.tools.util.base.TextDiffSettingsHolder$TextDiffSettings
 - f:setIgnorePolicy(com.intellij.diff.tools.util.base.IgnorePolicy):V
 - f:setReadOnlyLock(Z):V
 - f:setShowGutterIcons(Z):V
+- f:setShowIgnorePolicyInToolbar(Z):V
 - f:setShowIndentLines(Z):V
 - f:setShowLineNumbers(Z):V
 - f:setShowWhitespaces(Z):V

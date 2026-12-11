@@ -25,4 +25,10 @@ import java.util.List;
 public interface TextDiffProvider {
   @NotNull
   List<AnAction> getDiffSettingsActions();
+
+  /**
+   * Returns the actions that the viewer puts in its toolbar, after the viewer switcher.
+   */
+  @NotNull
+  List<AnAction> getToolbarActions();
 }

@@ -38,6 +38,8 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
     var MERGE_LST_GUTTER_MARKERS: Boolean = true,
     var ENABLE_ALIGNING_CHANGES_MODE: Boolean = false
   ) {
+    var SHOW_IGNORE_POLICY_IN_TOOLBAR: Boolean = false
+
     @Transient
     val eventDispatcher: EventDispatcher<TextDiffSettings.Listener> = EventDispatcher.create(TextDiffSettings.Listener::class.java)
   }
@@ -99,6 +101,8 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
       }
 
     var ignorePolicy: IgnorePolicy by placeDelegate(PlaceSettings::IGNORE_POLICY) { ignorePolicyChanged() }
+
+    var isShowIgnorePolicyInToolbar: Boolean by sharedDelegate(SharedSettings::SHOW_IGNORE_POLICY_IN_TOOLBAR)
 
     //
     // Merge
