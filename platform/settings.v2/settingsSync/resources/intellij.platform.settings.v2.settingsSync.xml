@@ -12,4 +12,7 @@
     <module name="intellij.settingsSync.core"/>
   </dependencies>
   <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <settingsSync.settingsProvider implementation="com.intellij.platform.settings.v2.settingsSync.AppSettingsSyncProvider"/>
+  </extensions>
 </idea-plugin>

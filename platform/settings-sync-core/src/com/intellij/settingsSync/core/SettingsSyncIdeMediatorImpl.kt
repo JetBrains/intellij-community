@@ -7,13 +7,13 @@ import com.intellij.configurationStore.getExportableComponentsMap
 import com.intellij.configurationStore.getExportableItemsFromLocalStorage
 import com.intellij.configurationStore.getFileRelativeToRootConfig
 import com.intellij.configurationStore.reloadComponents
-import com.intellij.idea.AppMode
 import com.intellij.openapi.application.PathManager.OPTIONS_DIRECTORY
 import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.editor.colors.impl.EditorColorsManagerImpl
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.settingsSync.core.SettingsSnapshot.MetaInfo
 import com.intellij.settingsSync.core.notification.NotificationService
 import com.intellij.settingsSync.core.plugins.SettingsSyncPluginManager
@@ -89,7 +89,7 @@ internal class SettingsSyncIdeMediatorImpl(private val componentStore: Component
       SettingsSyncPluginManager.getInstance().pushChangesToIde(snapshot.plugins)
     }
 
-    if (!AppMode.isRemoteDevHost()) {
+    if (!IdeProductMode.isBackend) {
       // 3. after that update the rest of changed settings
       val regularFileStates = snapshot.fileStates.filter { it != settingsSyncFileState }
       writeStatesToAppConfig(regularFileStates)

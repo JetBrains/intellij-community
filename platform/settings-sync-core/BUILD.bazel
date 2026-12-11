@@ -130,6 +130,7 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/editor-ui-api:editor-ui",
         "//platform/platform-api:ide",
+        "//platform/productMode",
         "//platform/configuration-store-impl:configurationStore-impl",
         "//platform/projectModel-api:projectModel",
         "//platform/projectModel-impl",
@@ -159,6 +160,9 @@ jvm_library(
         "//platform/lang-api:lang",
         "//libraries/junit6",
         "//libraries/junit6-params",
+        "//platform/settings.v2",
+        "//platform/settings.v2/shared",
+        "//platform/settings.v2/settingsSync",
     ],
 )
 ### auto-generated section `build intellij.settingsSync.core.tests` end
