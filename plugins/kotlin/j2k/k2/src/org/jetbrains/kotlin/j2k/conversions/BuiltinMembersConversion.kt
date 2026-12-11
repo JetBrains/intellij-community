@@ -512,6 +512,10 @@ private class ConversionsHolder(private val symbolProvider: JKSymbolProvider, pr
             "kotlin.collections.MutableCollection.replaceAll",
             canMoveLambdaOutsideParentheses = true
         ),
+        Method("java.util.SequencedCollection.getFirst") convertTo Method("kotlin.collections.first")
+                withFilter { (it as? JKCallExpression)?.identifier?.fqName == "java.util.List.getFirst" },
+        Method("java.util.SequencedCollection.getLast") convertTo Method("kotlin.collections.last")
+                withFilter { (it as? JKCallExpression)?.identifier?.fqName == "java.util.List.getLast" },
         Method("java.util.Map.Entry.getKey") convertTo Field("kotlin.collections.Map.Entry.key"),
         Method("java.util.Map.Entry.getValue") convertTo Field("kotlin.collections.Map.Entry.value"),
 

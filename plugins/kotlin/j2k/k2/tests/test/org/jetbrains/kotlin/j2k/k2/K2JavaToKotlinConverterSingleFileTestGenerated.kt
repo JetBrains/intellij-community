@@ -5087,6 +5087,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("listGetFirstGetLast.java")
+        fun testListGetFirstGetLast() {
+            runTest("../../shared/tests/testData/newJ2k/methodCallExpression/listGetFirstGetLast.java")
+        }
+
+        @Test
         @TestMetadata("parameterToReceiver.java")
         fun testParameterToReceiver() {
             runTest("../../shared/tests/testData/newJ2k/methodCallExpression/parameterToReceiver.java")
