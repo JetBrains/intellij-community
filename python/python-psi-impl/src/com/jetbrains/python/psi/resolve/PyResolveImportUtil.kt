@@ -5,6 +5,8 @@
 package com.jetbrains.python.psi.resolve
 
 import com.google.common.base.Preconditions
+import com.intellij.python.pyproject.model.api.RootVisitor
+import com.intellij.python.pyproject.model.api.RootVisitorHost
 import com.intellij.python.sdk.backend.skeletonsDirectory
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.application.ApplicationManager

@@ -1,9 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.jetbrains.python.psi.resolve;
+package com.intellij.python.pyproject.model.api;
 
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.python.sdk.backend.PyInterpreterLibraryKt;
+import com.intellij.ide.scratch.ScratchUtil;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
@@ -19,7 +20,9 @@ import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.jetbrains.python.PythonRuntimeService;
+import com.intellij.psi.util.PsiUtilCore;
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
+import com.intellij.python.sdk.backend.evolution.EvoPyProject;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectKt;
 import com.jetbrains.python.project.PyProjectRootsKt;
@@ -42,7 +45,7 @@ public final class RootVisitorHost {
       visitRoots(module, false, visitor);
     }
     else {
-      if (PythonRuntimeService.getInstance().isInScratchFile(elt)) {
+      if (ScratchUtil.isScratch(PsiUtilCore.getVirtualFile(elt))) {
         visitRootsInAllModules(elt.getProject(), visitor);
       }
       final PsiFile containingFile = elt.getContainingFile();
@@ -119,7 +122,7 @@ public final class RootVisitorHost {
     return PyInterpreterLibraryKt.isPyInterpreterLibrary(entry) && !module.equals(entry.getOwnerModule());
   }
 
-  static void visitSdkRoots(PsiFile file, RootVisitor visitor) {
+  public static void visitSdkRoots(PsiFile file, RootVisitor visitor) {
     // formality
     final VirtualFile elt_vfile = file.getOriginalFile().getVirtualFile();
     List<OrderEntry> orderEntries = null;
@@ -138,7 +141,8 @@ public final class RootVisitorHost {
 
     // out-of-project file or non-file(e.g. console) - use roots of the main PyProject's interpreter
     if (orderEntries == null) {
-      final PythonInterpreter interpreter = MainPythonSdkKt.mainPythonInterpreter(file.getProject());
+      final EvoPyProject mainPyProject = EvoPyProjectModelKt.findMainEvoPyProjectIfReady(file.getProject());
+      final PythonInterpreter interpreter = mainPyProject != null ? mainPyProject.getInterpreter() : null;
       if (interpreter != null) {
         visitInterpreterRoots(file.getProject(), interpreter, visitor);
       }
