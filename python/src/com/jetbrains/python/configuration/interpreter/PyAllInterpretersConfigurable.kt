@@ -299,7 +299,7 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
   override fun reset() {
     projectSdksModel.reset(project)
     perRowSdkModified = false
-    reloadList()
+    reloadList(forceRefresh = true)
   }
 
   override fun apply() {
@@ -310,12 +310,12 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
     projectSdksModel.disposeUIResources()
   }
 
-  private fun reloadList() {
+  private fun reloadList(forceRefresh: Boolean = false) {
     val previouslySelected = selectedRow()?.selectionKey
     PyPackageCoroutine.launch(project, Dispatchers.IO) {
       // The interpreters a project uses: this page is a history of environments, so they cannot be removed here.
       val snapshot = EvoPyProjectModel.getInstance(project).snapshot()
-      val rows = PythonInterpreterRegistry.getInstance(project).allInterpreters().map { interpreter ->
+      val rows = PythonInterpreterRegistry.getInstance(project).allInterpreters(forceRefresh).map { interpreter ->
         PyInterpreterRow(interpreter, inUse = snapshot.isInUse(interpreter), owner = snapshot.ownerNameOf(interpreter))
       }
       val moduleBasePaths = project.getPyProjects().mapTo(HashSet()) { it.baseDir }

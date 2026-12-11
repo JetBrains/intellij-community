@@ -615,8 +615,9 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
    * See [com.intellij.python.sdk.backend.PythonInterpreterRegistry.allInterpreters]: the interpreters of the SDKs of this
    * project that it can use. An SDK that names no interpreter is not listed.
    */
-  suspend fun allInterpreters(): List<PythonInterpreter> =
-    ModuleOrProject.ProjectOnly(project).filterAssignablePythonSdks(projectSdks()).mapNotNull { it.pythonInterpreterResultAsync(project).successOrNull }
+  suspend fun allInterpreters(forceRefresh: Boolean): List<PythonInterpreter> =
+    ModuleOrProject.ProjectOnly(project).filterAssignablePythonSdks(projectSdks())
+      .mapNotNull { it.pythonInterpreterResultAsync(project, forceRefresh).successOrNull }
 
   /**
    * The Python SDKs of the SDK table that name no interpreter, see [interpreterRefOf]: an SDK without the SDK data, without

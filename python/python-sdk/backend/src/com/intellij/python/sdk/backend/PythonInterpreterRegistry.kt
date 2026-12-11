@@ -133,8 +133,11 @@ class PythonInterpreterRegistry(project: Project, scope: CoroutineScope) {
   /**
    * The interpreters of all the [PyProject]s of this project, for All Interpreters. That page shows them as a history.
    * An SDK that names no interpreter is not in the list. For the interpreters of one [PyProject], use [interpreters].
+   *
+   * @param forceRefresh detect the environment of each native interpreter again. The detection reads only files, so
+   * it finds a deleted environment and a new version of a virtualenv or a conda environment. A target keeps its state.
    */
-  suspend fun allInterpreters(): List<PythonInterpreter> = store.allInterpreters()
+  suspend fun allInterpreters(forceRefresh: Boolean = false): List<PythonInterpreter> = store.allInterpreters(forceRefresh)
 
   companion object {
     @JvmStatic
