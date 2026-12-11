@@ -8,8 +8,8 @@
 #   . "$self_dir/polyglot-wrapper.sh"
 #   polyglot_hand_off_to_cmd "$0" "$@"
 #   polyglot_find_roots "$self_dir"
-#   polyglot_exec_override bt AIR_BT_BIN 6 "$@"
-#   polyglot_build_binary bt "$target" 6 bt
+#   polyglot_exec_override vm AIR_VM_BIN 78 "$@"
+#   polyglot_build_binary vm "$target" 78 vm log
 #   exec "$resolved" "$@"
 #
 # `polyglot_real_path` is the fifth step. `polyglot_build_binary` calls it, and `jscpd.cmd` calls it on its own.
@@ -148,8 +148,8 @@ polyglot_bazel_build() {
 # deletion of 430,000 to 487,000 Skyframe nodes, and the next lane build analyzed the whole graph again (7.5 to 23 s).
 # The build names its outputs in the build event file, which `polyglot_built_file` reads. `--config=bt`
 # (`community/common.bazelrc`) keeps the progress and result lines of Bazel short, and nothing of the build reaches
-# stdout, which a wrapper may answer on. Every invocation builds: the binary comes from working-copy sources, and the
-# build is the freshness guarantee (note 1 of bt.cmd).
+# stdout, which a wrapper may answer on. Every call of this step builds: the binary comes from working-copy sources,
+# and the build is the freshness guarantee (note 1 of vm.cmd). `polyglot_cached_build` puts a cache in front of it.
 polyglot_build_binary() {
   local name="$1" target="$2" code="$3" basename="$4" output="${5:-stderr}"
   mkdir -p "$root/out/air"
@@ -185,9 +185,12 @@ polyglot_build_binary() {
 
 # The key of the files under `$@`, paths relative to the Community root: the CRC and the length that `cksum` gives
 # for their sorted paths and their contents, with no space. A `target` directory is left out. The key answers the
-# empty string when a step fails, and the caller then builds.
+# empty string when a path is missing or a step fails, and the caller then builds.
 polyglot_source_key() {
-  local files key
+  local files key path
+  for path in "$@"; do
+    [ -e "$community_root/$path" ] || return 0
+  done
   files="$(cd "$community_root" && find "$@" -name target -prune -o -type f -print | LC_ALL=C sort)" || return 0
   [ -n "$files" ] || return 0
   key="$(cd "$community_root" && { printf '%s\n' "$files"; printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 cat; } | cksum)" ||
@@ -206,9 +209,11 @@ polyglot_source_key() {
 # server of the checkout for the build only. The step keeps the build only when the key after the build is the key
 # before it, so a source that changes during the build does not get the binary of other sources.
 #
-# A source that the arguments do not name, such as a toolchain in `MODULE.bazel`, is not in the key. `bt.cmd` builds
-# on each run for that reason; a wrapper uses this step only when such a source cannot change the answer of its
-# binary.
+# A source that the arguments do not name is not in the key, so a wrapper names every file that can change the answer
+# of its binary. `bt.cmd` names the toolchain files too (its note 1).
+#
+# A store also removes each entry of the wrapper that no store changed for 7 days, so the edits of the sources do not
+# fill the cache. A removed entry that is still in use only builds again.
 polyglot_cached_build() {
   local name="$1" target="$2" code="$3" basename="$4"
   shift 4
@@ -226,6 +231,7 @@ polyglot_cached_build() {
   [ "$(polyglot_source_key "$@")" = "$key" ] || return 0
   if mkdir -p "${entry%/*}" && cp "$resolved" "$entry.$$" && mv -f "$entry.$$" "$entry"; then
     resolved="$entry"
+    find "$user_cache" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} + 2>/dev/null || true
   else
     rm -f "$entry.$$"
   fi

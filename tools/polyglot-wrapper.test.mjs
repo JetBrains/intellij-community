@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 // The bash half of the polyglot wrappers, without Bazel: the Git Bash hand-off, the roots in both checkout layouts,
-// the override, the user cache, the build step and the cached build step against a stand-in `bazel.cmd`, and the jscpd
-// paths that need no Bazel.
+// the override, the user cache, the build step and the cached build steps of bt and code-gates against a stand-in
+// `bazel.cmd`, and the jscpd paths that need no Bazel.
 // The event file reader of the CMD half runs when a PowerShell is on PATH.
 // Run with `node --test community/tools/polyglot-wrapper.test.mjs`.
 
@@ -10,7 +10,7 @@ import {after, before, describe, it} from "node:test"
 import {deepEqual, equal, match} from "node:assert/strict"
 import {spawnSync} from "node:child_process"
 import {existsSync} from "node:fs"
-import {chmod, copyFile, mkdir, mkdtemp, readdir, realpath, rm, writeFile} from "node:fs/promises"
+import {chmod, copyFile, mkdir, mkdtemp, readdir, realpath, rm, utimes, writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {dirname, join} from "node:path"
 import process from "node:process"
@@ -325,13 +325,13 @@ describe("the build step", () => {
     deepEqual(result.stdout.split("\n"), ["/out/b/bt", "", ""])
   })
 
-  it("bt runs the binary the event file names, with the build noise on stderr", async () => {
+  it("bt runs the binary the event file names, and keeps the build noise off a piped stderr", async () => {
     const {root, tools} = await checkout("build-ok", ["bt.cmd"])
     const binary = await fakeBinary("build-ok", "bt", 'echo "$BUILD_WORKSPACE_DIRECTORY"; for a in "$@"; do printf "%s\\n" "$a"; done')
     const result = bash([join(tools, "bt.cmd"), "x", "y z"], {env: {STUB_BAZEL_EVENTS: namedSetOfFiles([binary])}})
     equal(result.status, 0, result.stderr)
     deepEqual(result.stdout.split("\n").filter(Boolean), [root, "x", "y z"])
-    equal(result.stderr, "bazel noise\n")
+    equal(result.stderr, "")
   })
 
   it("bt gets the wall time of its build from the build metrics, and an empty value without them", async () => {
@@ -429,6 +429,100 @@ describe("the build step", () => {
     equal(bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_TOUCH: source}}).status, 0)
     const missed = bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_FAIL: "1"}})
     equal(missed.status, 78)
+  })
+
+  /**
+   * A checkout for `bt.cmd` with every source path of its key (note 1 of `bt.cmd`), and a home of its own for the
+   * user cache. The binary prints the value of `BT_SELF_BUILD_MS`.
+   * @param {string} name
+   */
+  async function btCheckout(name) {
+    const {root, tools} = await checkout(name, ["bt.cmd"])
+    const community = join(root, "community")
+    const files = [
+      "tools/bt/bins/bt/src/main.rs",
+      "build/dist-tools/crates/distpath/src/lib.rs",
+      "build/dist-tools/Cargo.toml",
+      "build/dist-tools/Cargo.lock",
+      "build/dist-tools/.cargo/config.toml",
+      "build/dist-tools/BUILD.bazel",
+      "build/dist-tools/defs.bzl",
+      "build/rust-tools/defs.bzl",
+      "build/rules_rs-0.2.2-a.patch",
+      "build/rules_rust-b.patch",
+      "MODULE.bazel",
+      ".bazelrc",
+      "common.bazelrc",
+      ".bazelversion",
+    ]
+    for (const file of files) {
+      await mkdir(dirname(join(community, file)), {recursive: true})
+      await writeFile(join(community, file), `${file}\n`)
+    }
+    await writeFile(join(root, ".bazelrc"), "import %workspace%/community/common.bazelrc\n")
+    await writeFile(join(root, ".bazelversion"), "9.3.1\n")
+    const binary = await fakeBinary(name, "bt", 'printf "[%s]\\n" "${BT_SELF_BUILD_MS-unset}"')
+    const metrics = '{"id":{"buildMetrics":{}},"buildMetrics":{"timingMetrics":{"wallTimeInMs":"2150"}}}'
+    const home = join(scratch, name, "home")
+    const env = {HOME: home, STUB_BAZEL_EVENTS: [namedSetOfFiles([binary]), metrics].join("\n")}
+    return {root, tools, community, home, env}
+  }
+
+  it("bt runs a cached copy with no Bazel once a build put it there, and names no build time", async () => {
+    const {tools, env} = await btCheckout("bt-hit")
+    const built = bash([join(tools, "bt.cmd")], {env})
+    equal(built.status, 0, built.stderr)
+    equal(built.stdout, "[2150]\n")
+    const cached = bash([join(tools, "bt.cmd")], {env: {...env, STUB_BAZEL_FAIL: "1", BT_SELF_BUILD_MS: "999"}})
+    equal(cached.status, 0, cached.stderr)
+    equal(cached.stdout, "[unset]\n")
+    equal(cached.stderr, "")
+  })
+
+  it("bt builds again after an edit of its sources, of the distpath crate, of a patch or of a root toolchain file", async () => {
+    const {root, tools, community, env} = await btCheckout("bt-miss")
+    equal(bash([join(tools, "bt.cmd")], {env}).status, 0)
+    const changes = [
+      () => writeFile(join(community, "tools/bt/bins/bt/src/main.rs"), "// a comment\n"),
+      () => writeFile(join(community, "build/dist-tools/crates/distpath/src/lib.rs"), "// a comment\n"),
+      () => writeFile(join(community, "build/rules_rust-c.patch"), ""),
+      () => writeFile(join(community, "MODULE.bazel"), 'rust_toolchains.toolchain(version = "1.99.2")\n'),
+      () => writeFile(join(root, "MODULE.bazel"), 'rust_toolchains.toolchain(version = "1.99.2")\n'),
+      () => writeFile(join(root, ".bazelversion"), "9.3.2\n"),
+    ]
+    for (const change of changes) {
+      await change()
+      const missed = bash([join(tools, "bt.cmd")], {env: {...env, STUB_BAZEL_FAIL: "1"}})
+      equal(missed.status, 6, `${change}`)
+      match(missed.stderr, /bt: could not build @community\/\/tools\/bt:bt/)
+      equal(bash([join(tools, "bt.cmd")], {env}).status, 0)
+    }
+  })
+
+  it("bt builds on each run when a source path of its key is missing", async () => {
+    const {community, tools, env} = await btCheckout("bt-missing-source")
+    await rm(join(community, ".bazelversion"))
+    equal(bash([join(tools, "bt.cmd")], {env}).status, 0)
+    const missed = bash([join(tools, "bt.cmd")], {env: {...env, STUB_BAZEL_FAIL: "1"}})
+    equal(missed.status, 6)
+  })
+
+  it("a store removes each entry of the wrapper that no store changed for 7 days", async () => {
+    const {tools, home, env} = await btCheckout("bt-prune")
+    const cache = join(home, process.platform === "darwin" ? "Library/Caches" : ".cache", "JetBrains/monorepo-tools/bt")
+    const old = join(cache, "1-1-old")
+    const recent = join(cache, "2-2-recent")
+    for (const dir of [old, recent]) {
+      await mkdir(dir, {recursive: true})
+      await writeFile(join(dir, "bt"), "")
+    }
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 3600 * 1000)
+    await utimes(old, eightDaysAgo, eightDaysAgo)
+    equal(bash([join(tools, "bt.cmd")], {env}).status, 0)
+    const entries = await readdir(cache)
+    equal(entries.includes("1-1-old"), false, `${entries}`)
+    equal(entries.includes("2-2-recent"), true, `${entries}`)
+    equal(entries.length, 2, `${entries}`)
   })
 
   it("code-gates runs CODE_GATES_BIN and asks no Bazel", async () => {

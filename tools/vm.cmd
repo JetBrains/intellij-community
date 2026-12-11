@@ -6,13 +6,13 @@ GOTO :CMDSCRIPT
 # `vm` - the Air UI-lane controller, running the Rust binary Bazel builds
 # (`@community//tools/vm:vm`, one file, always optimized).
 #
-# Same dual sh/CMD polyglot shape as bt.cmd. Seven decisions shape it: bt.cmd shares 1 and 2, and 3 to 7
+# Same dual sh/CMD polyglot shape as bt.cmd. Seven decisions shape it: bt.cmd shares 2, and 1 and 3 to 7
 # are where the two differ. Each is a decision, not a simplification:
 #
-# 1. **No cache, and no version key**, as in bt.cmd since it stopped wrapping a pinned bun. This wrapper
-#    resolves a binary built from working-copy sources, which change on every edit and are keyed by
-#    nothing. There is no honest cache key, and the
-#    failure a wrong one produces is this port's worst case: a silently stale controller judging a lane
+# 1. **No cache, and no version key.** bt.cmd keys a cache by its sources and toolchain files (its note 1). This
+#    wrapper resolves a binary built from working-copy sources, which change on every edit and are keyed by
+#    nothing here. A wrong key fails silently, and that
+#    failure is this port's worst case: a silently stale controller judging a lane
 #    and reporting a verdict about code it did not run.
 #    `vm/openspec/changes/archive/2026-09-26-the-ui-lane-tooling-is-rust/design.md` (the port to Rust)
 #    records the same trap already paid for once - an `lstat`-based freshness check on a `go_cross_binary`

@@ -26,7 +26,9 @@ the Air UI-lane workspace. The spec of a Rust tool workspace is `community/build
 ## The binaries
 
 `BUILD.bazel` declares `:bt`, which `community/tools/bt.cmd` runs: `@community//tools/bt:bt` from an ultimate root and
-`//tools/bt:bt` from a community root. `windows_clippy_tests` of the core declares the Windows targets.
+`//tools/bt:bt` from a community root. On macOS and Linux the wrapper keeps a copy of the binary in the cache of the user,
+keyed by the content of its sources and of the toolchain files. A call with a known key starts that copy with no Bazel.
+Note 1 of `bt.cmd` names the paths of the key. The Windows half builds on each call. `windows_clippy_tests` of the core declares the Windows targets.
 `:bt-windows-x86_64` and `:bt-windows-arm64` are compile checks you build by hand (`manual`), and
 `:clippy-windows-x86_64` and `:clippy-windows-arm64` lint the `cfg(windows)` code from a Unix host.
 
@@ -182,7 +184,7 @@ no more shards than its top-level classes. When one more shard cannot help, beca
 shards or one class fills a shard alone, the line says to raise the timeout or to split the class.
 
 The digest of a test run ends with a `time` line: the build of bt by `bt.cmd` (`BT_SELF_BUILD_MS`, from the build
-metrics of its `bazel build`), and the bazel commands with the analysis phase that
+metrics of its `bazel build`, absent when the cache of the wrapper had the binary), and the bazel commands with the analysis phase that
 bazel reports. A narrow cached run is almost all of that, so the line shows where its time went without a profile. A
 part of 10 s or more gets a `note` line with its cause and what to do.
 
