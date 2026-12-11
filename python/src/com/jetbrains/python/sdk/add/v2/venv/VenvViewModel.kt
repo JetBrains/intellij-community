@@ -20,6 +20,9 @@ class VenvViewModel<P : PathHolder>(
   val backProperty: ObservableMutableProperty<ValidatedPath.Folder<P>?> = propertyGraph.property(null)
   val inheritSitePackages: GraphProperty<Boolean> = propertyGraph.property(false)
 
+  /** The name that the terminal prompt shows while the new environment is active. Blank keeps the default of virtualenv. */
+  val prompt: GraphProperty<String> = propertyGraph.property("")
+
   val venvValidator: FolderValidator<P> = FolderValidator(
     fileSystem = fileSystem,
     backProperty = backProperty,

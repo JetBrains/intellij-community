@@ -96,7 +96,8 @@ internal class PythonSdkPanelBuilderAndSdkCreator(
     when (get) {
       PROJECT_VENV -> venvHint.set(message("sdk.create.simple.venv.hint", projectPath))
       BASE_CONDA -> venvHint.set(message("sdk.create.simple.conda.hint"))
-      PROJECT_UV -> venvHint.set(message("sdk.create.simple.uv.hint", projectPath))
+      // The uv section shows the location in its own field.
+      PROJECT_UV -> venvHint.set("")
       CUSTOM -> venvHint.set("")
     }
   }

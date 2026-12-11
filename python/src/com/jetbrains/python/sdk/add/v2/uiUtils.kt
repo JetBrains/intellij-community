@@ -31,12 +31,15 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.fields.ExtendableTextComponent
 import com.intellij.ui.components.fields.ExtendableTextField
 import com.intellij.ui.dsl.builder.Align
+import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.Cell
 import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.RowsRange
+import com.intellij.ui.dsl.builder.TopGap
 import com.intellij.ui.dsl.builder.bindItem
 import com.intellij.ui.dsl.builder.components.ValidationType
 import com.intellij.ui.dsl.builder.components.validationTooltip
+import com.intellij.ui.dsl.builder.impl.CollapsibleTitledSeparatorImpl
 import com.intellij.util.SystemProperties
 import com.intellij.util.ui.JBUI
 import com.jetbrains.python.PyBundle.message
@@ -545,3 +548,13 @@ internal fun <P : PathHolder> createInstallCondaFix(model: PythonAddInterpreterM
 internal val Dimension.withAdjustedWidth: Dimension
   get() =
     Dimension(JBUI.size(this).width, height)
+
+/**
+ * The collapsed "Advanced settings" rows of a page that creates an environment. Unlike `collapsibleGroup`, which builds a
+ * grid of its own, the rows stay in the grid of this panel, so their labels and fields line up with the rows above.
+ */
+internal fun Panel.advancedSettings(init: Panel.() -> Unit): RowsRange {
+  val separator = CollapsibleTitledSeparatorImpl(message("sdk.create.custom.venv.advanced")).apply { expanded = false }
+  row { cell(separator).align(AlignX.FILL) }.topGap(TopGap.MEDIUM)
+  return rowsRange(init).visibleIf(separator.expandedProperty)
+}

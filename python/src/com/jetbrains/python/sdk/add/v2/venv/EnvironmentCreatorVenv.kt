@@ -12,6 +12,7 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.bindSelected
+import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.components.validationTooltip
 import com.jetbrains.python.PyBundle.message
 import com.jetbrains.python.errorProcessing.PyResult
@@ -28,6 +29,7 @@ import com.jetbrains.python.sdk.add.v2.PythonSupportedEnvironmentManagers
 import com.jetbrains.python.sdk.add.v2.ValidatedPath
 import com.jetbrains.python.sdk.add.v2.ValidatedPathField
 import com.jetbrains.python.sdk.add.v2.VenvAlreadyExistsError
+import com.jetbrains.python.sdk.add.v2.advancedSettings
 import com.jetbrains.python.sdk.add.v2.errorOrNull
 import com.jetbrains.python.sdk.add.v2.pathHolder
 import com.jetbrains.python.sdk.add.v2.pythonInterpreterComboBox
@@ -105,9 +107,19 @@ class EnvironmentCreatorVenv<P : PathHolder>(model: PythonMutableTargetAddInterp
           .align(Align.FILL)
       }.visibleIf(venvAlreadyExistsError.isNotNull())
 
-      row("") {
-        checkBox(message("sdk.create.custom.inherit.packages"))
-          .bindSelected(model.venvViewModel.inheritSitePackages)
+      // The options that most users never change stay collapsed, so the page shows only the base Python and the location.
+      advancedSettings {
+        row(message("sdk.create.custom.venv.prompt")) {
+          textField()
+            .bindText(model.venvViewModel.prompt)
+            .comment(message("sdk.create.custom.venv.prompt.comment"))
+            .align(Align.FILL)
+        }
+
+        row("") {
+          checkBox(message("sdk.create.custom.inherit.packages"))
+            .bindSelected(model.venvViewModel.inheritSitePackages)
+        }
       }
     }
   }

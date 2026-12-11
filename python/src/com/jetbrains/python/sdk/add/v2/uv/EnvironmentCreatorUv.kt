@@ -50,6 +50,7 @@ import com.jetbrains.python.sdk.add.v2.ValidatedPath
 import com.jetbrains.python.sdk.add.v2.ValidatedPathField
 import com.jetbrains.python.sdk.add.v2.VenvAlreadyExistsError
 import com.jetbrains.python.sdk.add.v2.VenvExistenceValidationState
+import com.jetbrains.python.sdk.add.v2.advancedSettings
 import com.jetbrains.python.sdk.add.v2.errorOrNull
 import com.jetbrains.python.sdk.add.v2.pathHolder
 import com.jetbrains.python.sdk.add.v2.successOrNull
@@ -210,15 +211,23 @@ internal class EnvironmentCreatorUv<P : PathHolder>(
         }
       }
 
-      row("") {
-        checkBox(message("sdk.create.custom.inherit.packages"))
-          .bindSelected(model.uvViewModel.inheritSitePackages)
-          .comment(message("sdk.create.custom.uv.inherit.packages.comment"))
+      // The options that most users never change stay collapsed, as on the Virtualenv page.
+      advancedSettings {
+        row("") {
+          checkBox(message("sdk.create.custom.inherit.packages"))
+            .bindSelected(model.uvViewModel.inheritSitePackages)
+            .comment(message("sdk.create.custom.uv.inherit.packages.comment"))
+        }
+        when (context) {
+          InterpreterCreationContext.ADD_INTERPRETER -> uvProjectModeRow(model.uvViewModel)
+          InterpreterCreationContext.NEW_PROJECT_WIZARD -> Unit
+        }
       }
 
+      // The banner informs, so it stays visible.
       when (context) {
         InterpreterCreationContext.NEW_PROJECT_WIZARD -> uvProjectBannerRow(model.uvViewModel)
-        InterpreterCreationContext.ADD_INTERPRETER -> uvProjectModeRow(model.uvViewModel)
+        InterpreterCreationContext.ADD_INTERPRETER -> Unit
       }
     }
   }

@@ -64,17 +64,26 @@ suspend fun createVenv(
   return Result.success(venvPython)
 }
 
+/**
+ * Creates a virtual environment in [venvDir] with [python]. [prompt] is the name that the terminal prompt shows while the
+ * environment is active. `null` keeps the default of virtualenv, the name of [venvDir].
+ */
 @Internal
 @CheckReturnValue
 suspend fun createVenv(
   python: BinaryToExec,
   venvDir: @OsPath String,
   inheritSitePackages: Boolean = false,
+  prompt: String? = null,
 ): PyResult<Unit> {
   val execService = ExecService()
   val args = buildList {
     if (inheritSitePackages) {
       add("--system-site-packages")
+    }
+    if (prompt != null) {
+      add("--prompt")
+      add(prompt)
     }
     add(venvDir)
   }
