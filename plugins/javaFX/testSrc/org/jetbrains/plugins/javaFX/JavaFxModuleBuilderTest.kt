@@ -9,7 +9,7 @@ import com.intellij.ide.starters.shared.JAVA_STARTER_LANGUAGE
 import com.intellij.ide.starters.shared.JUNIT_TEST_RUNNER
 import com.intellij.ide.starters.shared.KOTLIN_STARTER_LANGUAGE
 import com.intellij.ide.starters.shared.MAVEN_PROJECT
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_11
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_11
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

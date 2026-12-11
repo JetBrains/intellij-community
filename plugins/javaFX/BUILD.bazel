@@ -182,7 +182,6 @@ jvm_library(
         "//java/java-impl-refactorings:impl-refactorings",
         "//xml/xml-analysis-api:analysis",
         "//java/compiler/openapi:java-compiler",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
     ],
