@@ -319,9 +319,9 @@ fn a_program_id_reaches_the_scenarios_that_run_it() {
 /// A checkout that the fake accio answers: one generated suite, so the catalog reads, and the authored class
 /// `AirFlowSmokeTest` in the module of the jcp lane.
 fn accio_runtime() -> bt_core::fake::FakeRuntime {
-    let catalog = air_area().catalog().expect("the Air lane table names a catalog");
+    let catalog = avl_affected::fixture::catalog_table();
     let fake = bt_core::fake::FakeRuntime::new([(
-        format!("{}/rename-session.json", catalog.flow_profile_dir).as_str(),
+        format!("{}/rename-session.json", catalog.flow_profile_dir()).as_str(),
         avl_affected::fixture::suite_document_text("rename-session", "UI", "AirRenameSessionGeneratedFlowUiTest", "flow-rename-session")
             .as_str(),
     )]);

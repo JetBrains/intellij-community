@@ -8,15 +8,15 @@ fn lanes() -> &'static Lanes {
     air_area().lanes()
 }
 
-/// `bt` declares the integration lanes with the label of each. A lane `bt` declares without it would silently be one
-/// a VM worker cannot run.
+/// `bt` declares each integration lane with one target, its label. A lane with several targets would silently be one
+/// that a VM worker cannot run.
 #[test]
 fn every_integration_lane_bt_declares_is_runnable() {
     crate::bridge::install_fixture();
     assert_eq!(
         ui_lane_names(),
         lanes().integration_lane_names(),
-        "an integration lane of bt has no testLabel in plugins/air/tests/integration/lanes.json"
+        "an integration lane of bt names more than one target in plugins/air/tests/integration/lanes.json"
     );
 }
 
@@ -58,7 +58,7 @@ fn only_the_live_perf_and_jcp_lanes_are_explicit_only() {
     crate::bridge::install_fixture();
     assert_eq!(explicit_only_lane_names(), ["ui-live", "ui-perf", "jcp"]);
     for lane in ui_lanes() {
-        let spec = lanes().get(lane.name).expect("a UI lane is a lane");
-        assert_eq!(lane.explicit_only, spec.catalog_lane.is_none(), "{}", lane.name);
+        let catalog_lane = air_catalog().catalog_lane(lane.name);
+        assert_eq!(lane.explicit_only, catalog_lane.is_none(), "{}", lane.name);
     }
 }

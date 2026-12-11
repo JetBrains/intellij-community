@@ -1,7 +1,7 @@
 //! What a `--lane` or a selector becomes. The UI lanes themselves are `avl_affected::lanes`.
 
 use avl_affected::catalog::{SuiteDocument, documents_of_class, read_suite_documents};
-use avl_affected::{air_area, air_areas, ui_lane, ui_lane_of_label, ui_lanes};
+use avl_affected::{air_areas, air_catalog, ui_lane, ui_lane_of_label, ui_lanes};
 use avl_base::{Config, Exit, Refusal, Reporter};
 use bt_core::modules::MODULE_NOT_MIGRATED;
 use bt_core::runtime::read_dir_or_none;
@@ -107,16 +107,15 @@ pub(crate) fn resolve_selector_selection_in(runtime: &dyn Runtime, selector: &st
 /// method, as the filter. `None` for a class that no document names, and for a catalog directory that holds no
 /// document yet. Two documents of one simple name are a usage refusal that names both.
 fn documented_class_selection(runtime: &dyn Runtime, selector: &Selector) -> Result<Option<Selection>, Refusal> {
-    let area = air_area();
-    let catalog = area.catalog().map_err(as_usage)?;
-    let holds_documents = read_dir_or_none(runtime, catalog.flow_profile_dir)
+    let table = air_catalog();
+    let holds_documents = read_dir_or_none(runtime, table.flow_profile_dir())
         .is_some_and(|entries| entries.iter().any(|entry| !entry.is_dir && entry.name.ends_with(".json")));
     if !holds_documents {
         return Ok(None);
     }
-    let documents = read_suite_documents(runtime, area).map_err(as_usage)?;
+    let documents = read_suite_documents(runtime, table).map_err(as_usage)?;
     let lane_label = |document: &SuiteDocument| -> Result<&'static str, Refusal> {
-        let lane = document.lane_name(area.lanes()).ok_or_else(|| {
+        let lane = document.lane_name(table).ok_or_else(|| {
             Refusal::usage(format!(
                 "the suite {} of {} declares the lane {}, which no UI lane runs",
                 document.suite,

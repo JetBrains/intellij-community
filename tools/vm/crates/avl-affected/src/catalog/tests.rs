@@ -1,7 +1,12 @@
 use pretty_assertions::assert_eq;
 
 use super::*;
-use bt_core::fake::lanes;
+use crate::bridge::{air_catalog, install_fixture};
+
+fn table() -> &'static CatalogTable {
+    install_fixture();
+    air_catalog()
+}
 
 /// One document with a setup, two steps and ids that repeat or are empty, as the generator writes them.
 const DOCUMENT: &str = r#"{
@@ -54,12 +59,12 @@ fn a_profile_answers_every_id_of_its_program_setups_included() {
 #[test]
 fn a_documents_lane_is_the_controllers_lane_name() {
     let document = parse_suite_document(DOCUMENT.as_bytes()).expect("the document parses");
-    assert_eq!(document.lane_name(lanes()), Some("ui-real"));
+    assert_eq!(document.lane_name(table()), Some("ui-real"));
     let unknown = SuiteDocument {
         lane: "HEADLESS".to_owned(),
         ..document
     };
-    assert_eq!(unknown.lane_name(lanes()), None);
+    assert_eq!(unknown.lane_name(table()), None);
 }
 
 /// A document is one only with its suite, its lane and its test class, and bytes that are no JSON are refused as

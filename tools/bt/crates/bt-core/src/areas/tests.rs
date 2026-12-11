@@ -70,24 +70,6 @@ fn a_lane_two_areas_declare_is_refused() {
     assert!(single.lane("slow").expect("no refusal").is_none());
 }
 
-/// An area without a suite catalog refuses the catalog readers.
-#[test]
-fn an_area_without_a_catalog_refuses_its_readers() {
-    let areas = Areas::new(vec![Area::new("a", "a/lanes.json", table(""))]);
-    let area = areas.iter().next().expect("one area");
-    assert!(
-        refusal(area.catalog()).message.contains("names no suite catalog"),
-        "an area without a catalog refuses the catalog readers"
-    );
-}
-
-/// A catalog is all three paths or none: a table with one of them would answer from a directory nobody writes.
-#[test]
-fn a_partial_catalog_is_malformed() {
-    let reason = Lanes::parse(r#"{ "flowProfileDir": "p", "lanes": [] }"#).expect_err("refused");
-    assert!(reason.contains("together"), "{reason}");
-}
-
 /// `target` holds one target or several; a lane of several runs as a multi-target run.
 #[test]
 fn a_lane_target_is_a_string_or_a_list() {

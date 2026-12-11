@@ -25,12 +25,6 @@ mod reports;
 
 use fixture::{Repo, documents_or_skip, fixture_repo, lane_word, run_git, suite_documents, zip_of};
 
-/// The Air area of the fixture, which this suite installs before its first use.
-fn air_area() -> &'static bt_core::Area {
-    avl_affected::bridge::install_fixture();
-    avl_affected::air_area()
-}
-
 /// The areas of the fixture, which this suite installs before its first use.
 fn air_areas() -> &'static bt_core::Areas {
     avl_affected::bridge::install_fixture();

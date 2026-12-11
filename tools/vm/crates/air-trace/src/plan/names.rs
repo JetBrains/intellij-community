@@ -69,11 +69,8 @@ impl Planner<'_> {
     /// Whether the checkout has the flow's text, which is how a flow with no scenario at all is still recognized as
     /// a flow rather than as an unknown name.
     fn flow_text_exists(&self, flow: &str) -> bool {
-        let Ok(catalog) = avl_affected::air_area().catalog() else {
-            return false;
-        };
-        catalog
-            .flow_text_dir
+        avl_affected::air_catalog()
+            .flow_text_dir()
             .split('/')
             .fold(self.repo_root.clone(), |path, segment| path.join(segment))
             .join(format!("{flow}.txt"))

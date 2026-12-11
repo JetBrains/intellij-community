@@ -3,8 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use bt_core::fake::lanes;
-
+use crate::catalog_table::CatalogTable;
 use crate::suites::Affected;
 
 /// The `lane/class` of each affected suite, joined by commas.
@@ -110,10 +109,15 @@ pub fn base_suite_fixtures() -> BTreeMap<&'static str, SuiteFixture> {
     .collect()
 }
 
+/// The fixture suite catalog table, installed with the fixture areas.
+pub fn catalog_table() -> &'static CatalogTable {
+    crate::bridge::install_fixture();
+    crate::bridge::air_catalog()
+}
+
 /// The path of a suite's document in the tree.
 pub fn document_path(suite: &str) -> String {
-    let catalog = lanes().catalog().expect("the fixture lane table names a catalog");
-    format!("{}/{suite}.json", catalog.flow_profile_dir)
+    format!("{}/{suite}.json", catalog_table().flow_profile_dir())
 }
 
 /// Restates what one suite of the base catalog reaches. The generator writes both facts on the suite document, so

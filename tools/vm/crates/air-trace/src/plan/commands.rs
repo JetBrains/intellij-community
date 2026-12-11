@@ -42,7 +42,7 @@ pub(crate) struct GuestInput {
     pub(crate) source: String,
 }
 
-/// Whether the lane runs only when a caller names it: the lane table gives it no catalog lane.
+/// Whether the lane runs only when a caller names it: the suite catalog table gives it no catalog lane.
 pub(crate) fn explicit_only(lane: &str) -> bool {
     avl_affected::ui_lane(lane).is_ok_and(|lane| lane.explicit_only)
 }
@@ -80,10 +80,11 @@ impl Planner<'_> {
     /// a document, or whose document states no live context, has none. A document that the planner cannot read gives a
     /// note, and its lane no input, so its guest run then fails and names the input.
     pub(crate) fn guest_inputs(&mut self) -> BTreeMap<String, GuestInput> {
-        let Some(directory) = air_area()
-            .catalog()
-            .ok()
-            .and_then(|catalog| self.repo_root.join(catalog.flow_profile_dir).parent().map(PathBuf::from))
+        let Some(directory) = self
+            .repo_root
+            .join(avl_affected::air_catalog().flow_profile_dir())
+            .parent()
+            .map(PathBuf::from)
             .map(|root| root.join(LANE_DOCUMENT_DIRECTORY))
         else {
             return BTreeMap::new();

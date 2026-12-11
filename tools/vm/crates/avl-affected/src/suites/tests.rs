@@ -1,8 +1,8 @@
-use bt_core::fake::{FakeRuntime, area, lanes, refusal};
+use bt_core::fake::{FakeRuntime, area, refusal};
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::fixture::{SuiteFixture, classes_of, document_path, flow_catalog_tree, reaching};
+use crate::fixture::{SuiteFixture, catalog_table, classes_of, document_path, flow_catalog_tree, reaching};
 
 fn catalog() -> FakeRuntime {
     FakeRuntime::with_tree(&flow_catalog_tree())
@@ -50,7 +50,7 @@ fn a_flow_id_and_a_suite_id_are_read_from_their_spelling() {
 /// A flow names the suites whose scenarios walk it, each with its lane and one class filter.
 #[test]
 fn a_flow_names_the_suites_that_walk_it() {
-    let affected = named_suites(&catalog(), area(), &selector("flow-new-session-terminal")).expect("named");
+    let affected = named_suites(&catalog(), catalog_table(), &selector("flow-new-session-terminal")).expect("named");
     assert_eq!(classes_of(&affected), "ui-real/AirNewSessionTerminalGeneratedFlowUiTest");
     assert_eq!(affected.suites[0].via, ["flow:flow-new-session-terminal"]);
     assert_eq!(
@@ -66,7 +66,7 @@ fn a_flow_names_the_suites_that_walk_it() {
 #[test]
 fn a_flow_of_two_lanes_is_refused_until_lane_settles_it() {
     let flow = selector("flow-manage-launch-preset");
-    let affected = named_suites(&catalog(), area(), &flow).expect("named");
+    let affected = named_suites(&catalog(), catalog_table(), &flow).expect("named");
     let subject = describe_named(&flow);
     let failure = refusal(choose_lane(area(), &affected, None, &subject));
     assert_eq!((failure.code.as_ref(), failure.exit), ("affected_lanes_ambiguous", exit::USAGE));
@@ -103,7 +103,7 @@ fn a_flow_of_two_lanes_is_refused_until_lane_settles_it() {
 /// A suite id names that one suite, on its own lane, whatever else its flow reaches.
 #[test]
 fn a_suite_id_names_its_one_suite() {
-    let affected = named_suites(&catalog(), area(), &selector("manage-launch-preset")).expect("named");
+    let affected = named_suites(&catalog(), catalog_table(), &selector("manage-launch-preset")).expect("named");
     assert_eq!(classes_of(&affected), "gui-chat/AirManageLaunchPresetGeneratedFlowUiTest");
     assert_eq!(affected.suites[0].via, ["suite:manage-launch-preset"]);
 }
@@ -130,14 +130,14 @@ fn catalog_with_a_perf_suite() -> FakeRuntime {
 #[test]
 fn no_flow_or_suite_id_reaches_a_suite_of_an_explicit_only_lane() {
     let fake = catalog_with_a_perf_suite();
-    let flow = named_suites(&fake, area(), &selector("flow-manage-launch-preset")).expect("the flow names suites");
+    let flow = named_suites(&fake, catalog_table(), &selector("flow-manage-launch-preset")).expect("the flow names suites");
     assert!(
         flow.suites.iter().all(|suite| suite.suite != "long-session-performance"),
         "{:?}",
         flow.suites
     );
     assert!(!flow.lanes.iter().any(|lane| lane == "ui-perf"), "{:?}", flow.lanes);
-    let refused = refusal(named_suites(&fake, area(), &selector("long-session-performance")));
+    let refused = refusal(named_suites(&fake, catalog_table(), &selector("long-session-performance")));
     assert_eq!(refused.code, "explicit_only_lane");
     assert_eq!(
         refused.message,
@@ -159,7 +159,7 @@ fn an_implementation_flow_selects_the_suites_of_its_story_flows() {
     );
     let affected = named_suites(
         &FakeRuntime::with_tree(&tree),
-        area(),
+        catalog_table(),
         &NamedSelector::new(NamedKind::Flow, "flow-new-session-launch"),
     )
     .expect("named");
@@ -172,13 +172,13 @@ fn an_implementation_flow_selects_the_suites_of_its_story_flows() {
 #[test]
 fn an_unknown_id_names_the_nearest_and_an_uncovered_flow_says_no_suite_tests_it() {
     let mut tree = flow_catalog_tree();
-    let text_dir = lanes().catalog().expect("a catalog").flow_text_dir;
+    let text_dir = catalog_table().flow_text_dir();
     tree.insert(format!("{text_dir}/flow-java-to-kotlin.txt"), "Java to Kotlin\n".to_owned());
     tree.insert(format!("{text_dir}/index.txt"), "flows\n".to_owned());
     let flow_hint = format!("(no similar id; a flow id is a story flow under {text_dir}");
     let suite_hint = format!(
         "(no similar id; a suite id is the name of a document under {}",
-        lanes().catalog().expect("a catalog").flow_profile_dir
+        catalog_table().flow_profile_dir()
     );
     for (raw, fragment) in [
         ("flow-manage-launch-prest", "did you mean  flow-manage-launch-preset"),
@@ -188,14 +188,14 @@ fn an_unknown_id_names_the_nearest_and_an_uncovered_flow_says_no_suite_tests_it(
         ("nothing-like-it", suite_hint.as_str()),
     ] {
         let fake = FakeRuntime::with_tree(&tree);
-        let failure = refusal(named_suites(&fake, area(), &selector(raw)));
+        let failure = refusal(named_suites(&fake, catalog_table(), &selector(raw)));
         assert_eq!((failure.code.as_ref(), failure.exit), ("usage", exit::USAGE), "{raw}");
         assert!(failure.message.contains(fragment), "{raw}: {}", failure.message);
     }
 
     let failure = refusal(named_suites(
         &FakeRuntime::with_tree(&tree),
-        area(),
+        catalog_table(),
         &selector("flow-java-to-kotlin"),
     ));
     assert_eq!((failure.code.as_ref(), failure.exit), ("no_affected_suite", exit::USAGE));
@@ -215,7 +215,7 @@ fn an_unknown_id_names_the_nearest_and_an_uncovered_flow_says_no_suite_tests_it(
 /// The listing shows every lane a flow reaches, before `--lane` narrows it.
 #[test]
 fn list_names_every_suite_of_a_flow() {
-    let affected = named_suites(&catalog(), area(), &selector("flow-manage-launch-preset")).expect("named");
+    let affected = named_suites(&catalog(), catalog_table(), &selector("flow-manage-launch-preset")).expect("named");
     let text = affected_text(&affected);
     for expected in [
         "gui-chat AirManageLaunchPresetGeneratedFlowUiTest (manage-launch-preset) via flow:flow-manage-launch-preset",
@@ -280,12 +280,12 @@ fn the_no_suite_refusal_names_the_first_paths_and_counts_the_rest() {
 /// A settled answer is its one lane, and the counts follow the declared lane order rather than the sorted one.
 #[test]
 fn one_lane_is_chosen_and_the_counts_follow_the_declared_order() {
-    let affected = named_suites(&catalog(), area(), &selector("flow-manage-launch-preset")).expect("named");
+    let affected = named_suites(&catalog(), catalog_table(), &selector("flow-manage-launch-preset")).expect("named");
     assert_eq!(affected.lanes, ["gui-chat", "ui"]);
     let counts = lane_counts(area(), &affected);
     assert_eq!(lane_counts_text(&counts), "ui 1, gui-chat 1");
     assert_eq!(counted_lane_names(&counts), ["ui", "gui-chat"]);
-    let single = named_suites(&catalog(), area(), &selector("new-session-terminal")).expect("named");
+    let single = named_suites(&catalog(), catalog_table(), &selector("new-session-terminal")).expect("named");
     assert_eq!(choose_lane(area(), &single, None, "x"), Ok("ui-real".to_owned()));
     assert_eq!(choose_lane(area(), &affected, Some("gui-chat"), "x"), Ok("gui-chat".to_owned()));
 }
@@ -293,7 +293,7 @@ fn one_lane_is_chosen_and_the_counts_follow_the_declared_order() {
 /// An answer reads back as the answer it was, so a caller that parses the JSON sees every field.
 #[test]
 fn an_answer_reads_back_from_its_json() {
-    let affected = named_suites(&catalog(), area(), &selector("flow-manage-launch-preset")).expect("named");
+    let affected = named_suites(&catalog(), catalog_table(), &selector("flow-manage-launch-preset")).expect("named");
     let read: Affected = serde_json::from_str(&serde_json::to_string(&affected).expect("serializes")).expect("reads back");
     assert_eq!(read, affected);
 }

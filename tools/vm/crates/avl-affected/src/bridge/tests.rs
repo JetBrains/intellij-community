@@ -62,7 +62,8 @@ fn the_fixture_is_the_air_area() {
 #[test]
 fn areas_without_the_air_area_are_refused() {
     let areas: &'static Areas = Box::leak(Box::new(Areas::default()));
-    let refused = install_areas(areas).expect_err("no Air area");
+    let catalog = CatalogTable::parse(CATALOG_FIXTURE_TEXT).expect("the fixture parses");
+    let refused = install_air(areas, Box::leak(Box::new(catalog))).expect_err("no Air area");
     assert_eq!((refused.code.as_ref(), refused.exit), ("air_area_missing", Exit::DATA_ERR));
     assert!(refused.message.contains("bt.json"), "{}", refused.message);
 }

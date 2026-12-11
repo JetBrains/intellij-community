@@ -14,13 +14,9 @@ use std::process::{Command, Output};
 use avl_affected::catalog::{SuiteDocument, parse_suite_document};
 use tempfile::TempDir;
 
-/// Where the Air lane table says the suite documents are.
+/// Where the suite catalog table says the suite documents are.
 fn flow_profile_dir() -> &'static str {
-    avl_affected::bridge::install_fixture();
-    avl_affected::air_area()
-        .catalog()
-        .expect("the Air lane table names a catalog")
-        .flow_profile_dir
+    avl_affected::fixture::catalog_table().flow_profile_dir()
 }
 
 /// Every committed suite document, by file name, or `None` where this run cannot reach them.
@@ -53,7 +49,7 @@ fn committed_root() -> Option<PathBuf> {
         }
         assert!(
             directory.ends_with(avl_wire::program::SUITE_DOCUMENT_DIRECTORY),
-            "the Air lane table names {} as the directory of the suite documents",
+            "the suite catalog table names {} as the directory of the suite documents",
             directory.display()
         );
         directory.parent().expect("the suite documents have a resource root").to_owned()
@@ -83,9 +79,8 @@ pub(super) fn suite_documents(documents: &BTreeMap<String, Vec<u8>>) -> Vec<Suit
 
 /// The controller's spelling of a document's lane, as `vm.cmd --lane` takes it.
 pub(super) fn lane_word(document: &SuiteDocument) -> &'static str {
-    avl_affected::bridge::install_fixture();
     document
-        .lane_name(avl_affected::air_area().lanes())
+        .lane_name(avl_affected::fixture::catalog_table())
         .unwrap_or_else(|| panic!("{} declares no UI lane", document.suite))
 }
 

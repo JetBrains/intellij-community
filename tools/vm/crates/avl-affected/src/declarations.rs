@@ -5,7 +5,7 @@
 //!
 //! The test bridge holds the drivers of every suite, so a path of its module was the harness of every lane. One
 //! changed bridge function selected 86 suites in three lanes on 2026-10-27, and a commit that only added the driver
-//! functions of one new suite selected every UI suite. Most bridge declarations serve a few suites. The lane table
+//! functions of one new suite selected every UI suite. Most bridge declarations serve a few suites. The suite catalog table
 //! names the module in `declarationReach`, and this relation answers for its Kotlin sources.
 //!
 //! # The reach
@@ -62,12 +62,11 @@ pub(crate) mod kotlin;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 
-use bt_core::areas::Area;
 use bt_core::runtime::{Runtime, par_map, repo_file};
 use serde_json::Value;
 
 use crate::catalog::{SuiteDocument, read_suite_documents};
-use crate::harness::{DeclarationReach, Harness};
+use crate::catalog_table::{CatalogTable, DeclarationReach};
 use crate::{regex, walk_dirs};
 use kotlin::{Kind, Source};
 
@@ -715,14 +714,13 @@ impl DeclarationReport {
     ///
     /// # Errors
     ///
-    /// A module that the lane table joins by no declaration, a catalog that cannot be read, or a source that cannot be
-    /// read.
-    pub fn read(runtime: &dyn Runtime, area: &Area, module: &str) -> Result<Self, String> {
-        let harness = Harness::of(area).map_err(|refused| refused.message)?;
-        let reach = harness
+    /// A module that the suite catalog table joins by no declaration, a catalog that cannot be read, or a source that
+    /// cannot be read.
+    pub fn read(runtime: &dyn Runtime, table: &CatalogTable, module: &str) -> Result<Self, String> {
+        let reach = table
             .declaration_reach(module)
-            .ok_or_else(|| format!("the lane table joins no source of {module} by declaration"))?;
-        let documents = read_suite_documents(runtime, area).map_err(|refused| refused.message)?;
+            .ok_or_else(|| format!("the suite catalog table joins no source of {module} by declaration"))?;
+        let documents = read_suite_documents(runtime, table).map_err(|refused| refused.message)?;
         let requests = par_map(&documents, |document| SuiteRequests::read(runtime, document));
         DeclarationIndex::build(runtime, reach, &documents, &requests).map(|index| Self { index })
     }

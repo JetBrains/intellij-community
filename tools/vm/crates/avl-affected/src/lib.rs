@@ -7,10 +7,10 @@
 pub mod affected;
 pub mod bridge;
 pub mod catalog;
+pub mod catalog_table;
 pub mod checkout;
 mod declarations;
 pub mod fixture;
-pub mod harness;
 pub mod lanes;
 mod specs;
 pub mod suites;
@@ -50,10 +50,10 @@ pub(crate) fn walk_dirs(runtime: &dyn Runtime, roots: Vec<String>, mut visit: im
 }
 
 pub use affected::{VIA_LANE_WIDE, affected_suites, reason};
-pub use bridge::{air_area, air_areas, refusal};
+pub use bridge::{air_area, air_areas, air_catalog, refusal};
+pub use catalog_table::{AIR_CATALOG_FILE, CatalogLane, CatalogTable, DeclarationReach};
 pub use checkout::{Checkout, DiskCheckout};
 pub use declarations::{Baseline, DeclarationReport, VIA_DECLARATION, VIA_VOCABULARY};
-pub use harness::Harness;
 pub use lanes::{UiLane, explicit_only_lane_names, ui_lane, ui_lane_names, ui_lane_of_label, ui_lanes};
 pub use suites::{
     Affected, AffectedSuite, CHANGED_PATHS_SUBJECT, LaneCount, NamedKind, NamedSelector, REASON_NO_SUITE_TESTS_FLOW, ScenarioFlows,

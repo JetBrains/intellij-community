@@ -320,90 +320,17 @@ fn the_two_tag_axes_are_disjoint_and_every_lane_tag_names_a_real_lane() {
         assert_eq!(described.axis, TagAxis::Lane, "{tag} is a category, not a lane tag");
         // Every lane is an IDE-launching one, so its target carries the one category CI excludes for a display.
         assert_eq!(described.category.as_deref(), Some("air-integration-ui"), "lane tag {tag}");
-        // The controller and the trace planner read the test label instead of a table of their own, and a lane
-        // without it is one a VM worker cannot run.
-        let label = spec.test_label.as_deref().unwrap_or_default();
+        // An IDE-launching lane runs one target, so a resolved label names its lane.
         assert!(
-            label.starts_with("//plugins/air/tests/integration/") && label.ends_with("_test"),
-            "the integration lane {} has no test label: {label:?}",
-            spec.name
-        );
-    }
-    for spec in lanes().iter().filter(|spec| spec.integration_tag.is_none()) {
-        assert!(
-            spec.test_label.is_none(),
-            "{} runs no IDE, so no VM worker selects it by label",
-            spec.name
+            !spec.is_multi_target(),
+            "the integration lane {} runs {:?}",
+            spec.name,
+            spec.targets
         );
     }
     assert_eq!(
         lanes().integration_lane_names(),
         ["ui", "ui-real", "ui-live", "ui-perf", "jcp", "gui-chat", "ui-light"]
-    );
-}
-
-/// An integration lane without a catalog name is explicit-only: the suite join maps lanes through the catalog, so no
-/// flow, suite or changed path reaches it, and it runs only when a caller names it. Its one target is a label, never a
-/// pattern, so no wildcard a caller spells reaches it through the lane either. `ui-live` spends billed turns,
-/// `ui-perf` takes hours, and `jcp` drives a real preprod account.
-#[test]
-fn an_integration_lane_without_a_catalog_name_is_explicit_only() {
-    let explicit: Vec<&str> = lanes()
-        .iter()
-        .filter(|spec| spec.integration_tag.is_some() && spec.catalog_lane.is_none())
-        .map(|spec| spec.name.as_str())
-        .collect();
-    assert_eq!(explicit, ["ui-live", "ui-perf", "jcp"]);
-    for name in ["ui-live", "ui-perf", "jcp"] {
-        let spec = lane(name);
-        assert!(!spec.is_multi_target(), "{:?}", spec.targets);
-        assert_eq!(spec.test_label.as_deref(), Some(spec.targets[0].as_str()));
-    }
-    // The suites of ui-live and ui-perf have documents, so their lanes name the document lane; jcp has none.
-    for (suite_lane, name) in [("UI_LIVE", Some("ui-live")), ("UI_PERF", Some("ui-perf")), ("JCP", None)] {
-        assert_eq!(
-            lanes().by_suite_lane(suite_lane).map(|spec| spec.name.as_str()),
-            name,
-            "{suite_lane}"
-        );
-    }
-    assert_eq!(lanes().by_suite_lane("UI").map(|spec| spec.name.as_str()), Some("ui"));
-}
-
-/// A lane is reached through its catalog lane or explicit-only with a document lane, never both. A document lane
-/// belongs to an IDE-launching lane, and no two lanes name one suite lane.
-#[test]
-fn the_parser_refuses_a_document_lane_that_contradicts_its_lane() {
-    let category = r#"{ "name": "air-integration-ui", "axis": "category", "excludedFromBroadRuns": "ci", "description": "x" }"#;
-    let tag = |name: &str| format!(r#"{{ "name": "{name}", "axis": "lane", "category": "air-integration-ui", "description": "x" }}"#);
-    let refused = |tags: &[&str], lanes: &str| {
-        let tags: Vec<String> = tags.iter().map(|name| tag(name)).collect();
-        let text = format!(r#"{{ "tags": [{category}, {}], "lanes": [{lanes}] }}"#, tags.join(", "));
-        Lanes::parse(&text).expect_err("the table parses, and it must not")
-    };
-    let perf = |extra: &str| {
-        format!(
-            r#"{{ "name": "ui-perf", "target": "//perf:perf_test", "extra": [], "integrationTag": "t", {extra}"documentLane": "UI_PERF" }}"#
-        )
-    };
-    assert_eq!(
-        refused(&["t"], &perf(r#""catalogLane": "UI_PERF", "#)),
-        "the lane ui-perf states catalogLane and documentLane; a lane is reached or explicit-only, never both"
-    );
-    assert_eq!(
-        refused(
-            &["t"],
-            &format!(
-                r#"{}, {{ "name": "perf", "target": "//perf:other_test", "extra": [], "documentLane": "UI_OTHER" }}"#,
-                perf("")
-            )
-        ),
-        "the lane perf states the documentLane UI_OTHER and launches no IDE"
-    );
-    let ui = r#"{ "name": "ui", "target": "//ui:ui_test", "extra": [], "integrationTag": "u", "catalogLane": "UI_PERF" }"#;
-    assert_eq!(
-        refused(&["t", "u"], &format!("{ui}, {}", perf(""))),
-        "two lanes name the suite lane UI_PERF"
     );
 }
 
@@ -575,23 +502,9 @@ fn bep_override_adopts_the_callers_path() {
     assert_eq!(over(&["--build_event_json_file"]), None);
 }
 
-/// The file parses, and the key the Kotlin guard reads is where the generator writes.
+/// The table holds the keys of bt alone, so a key of another tool is refused as unknown.
 #[test]
-fn the_lane_table_parses_with_the_paths_the_join_reads() {
-    assert_eq!(
-        lanes().catalog(),
-        Some(Catalog {
-            flow_profile_dir: "plugins/air/tests/integration/flow-profiles/resources/flow-profiles",
-            flow_text_dir: "plugins/air/docs/flows",
-        })
-    );
-    assert_eq!(lanes().catalog_lane_names(), ["GUI_CHAT", "UI", "UI_LIGHT", "UI_REAL"]);
-}
-
-/// The table keeps its text for the controller, which reads the keys that this crate accepts and does not read.
-#[test]
-fn the_lane_table_keeps_its_text_for_the_keys_of_the_controller() {
-    assert_eq!(lanes().text(), crate::fake::LANES_TEXT);
-    let misspelled = Lanes::parse(r#"{ "laneWideModule": {}, "lanes": [] }"#).expect_err("an unknown key is refused");
-    assert!(misspelled.contains("laneWideModule"), "{misspelled}");
+fn a_key_that_bt_does_not_read_is_refused() {
+    let misspelled = Lanes::parse(r#"{ "laneWideModules": {}, "lanes": [] }"#).expect_err("an unknown key is refused");
+    assert!(misspelled.contains("laneWideModules"), "{misspelled}");
 }

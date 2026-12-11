@@ -115,9 +115,9 @@ fn a_selector_inside_a_lane_resolves_to_its_filter() {
 #[test]
 fn a_class_that_a_suite_document_names_resolves_to_its_lane_with_no_test_target() {
     avl_affected::bridge::install_fixture();
-    let catalog = air_area().lanes().catalog().expect("the Air lane table names a catalog");
+    let catalog = avl_affected::fixture::catalog_table();
     let fake = FakeRuntime::new([(
-        format!("{}/rename-session.json", catalog.flow_profile_dir).as_str(),
+        format!("{}/rename-session.json", catalog.flow_profile_dir()).as_str(),
         r#"{"suite": "rename-session", "lane": "GUI_CHAT", "testClassName": "AirRenameSessionUiTest",
   "labels": [{"name": "testClass", "value": "com.intellij.air.integration.acp.AirRenameSessionUiTest"}], "profiles": []}"#,
     )]);
@@ -149,10 +149,10 @@ fn a_class_that_a_suite_document_names_resolves_to_its_lane_with_no_test_target(
 #[test]
 fn two_documented_classes_of_one_simple_name_are_refused_by_the_simple_name() {
     avl_affected::bridge::install_fixture();
-    let catalog = air_area().lanes().catalog().expect("the Air lane table names a catalog");
+    let catalog = avl_affected::fixture::catalog_table();
     let document = |suite: &str, lane: &str, fqn: &str| {
         (
-            format!("{}/{suite}.json", catalog.flow_profile_dir),
+            format!("{}/{suite}.json", catalog.flow_profile_dir()),
             format!(
                 r#"{{"suite": "{suite}", "lane": "{lane}", "testClassName": "AirRenameUiTest",
   "labels": [{{"name": "testClass", "value": "{fqn}"}}], "profiles": []}}"#

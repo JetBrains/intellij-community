@@ -1,8 +1,8 @@
 use pretty_assertions::assert_eq;
 
-use bt_core::fake::{FakeRuntime, area};
+use bt_core::fake::FakeRuntime;
 
-use crate::fixture::{base_suite_fixtures, classes_of, document_path, flow_catalog_tree};
+use crate::fixture::{base_suite_fixtures, catalog_table, classes_of, document_path, flow_catalog_tree};
 use crate::suites::{Affected, UnmappedPath};
 
 use super::*;
@@ -164,12 +164,12 @@ data class AirFlowActionAuthoredStep(val suite: String, val key: String) : AirUi
     for (path, text) in files {
         tree.insert(path, text);
     }
-    // The lane table names more source directories and descriptors of the module. Each one that the tree does not hold
+    // The suite catalog table names more source directories and descriptors of the module. Each one that the tree does not hold
     // gets a stub, so that the index can read it.
-    let harness = Harness::of(area()).expect("the fixture lane table holds valid keys of the join");
+    let harness = catalog_table();
     let reach = harness
         .declaration_reach(MODULE)
-        .expect("the lane table joins the bridge by declaration");
+        .expect("the suite catalog table joins the bridge by declaration");
     for (index, source) in reach.sources.iter().enumerate() {
         let prefix = format!("{source}/");
         if !tree.keys().any(|path| path.starts_with(&prefix)) {
@@ -217,7 +217,7 @@ fn affected_of(fake: &FakeRuntime, path: &str) -> Affected {
 }
 
 fn affected_in(checkout: &FakeCheckout<'_>, fake: &FakeRuntime, path: &str) -> Affected {
-    affected_suites_in(fake, checkout, area(), &[path.to_owned()], Baseline::Upstream)
+    affected_suites_in(fake, checkout, catalog_table(), &[path.to_owned()], Baseline::Upstream)
         .unwrap_or_else(|failure| panic!("the join refused: {failure}"))
 }
 
@@ -337,7 +337,7 @@ fn a_named_revision_is_the_baseline() {
     let affected = affected_suites_in(
         &fake,
         &FakeCheckout::new(&fake),
-        area(),
+        catalog_table(),
         &[DRIVER.to_owned()],
         Baseline::Revision("older"),
     )
@@ -446,7 +446,7 @@ fn a_file_outside_the_kotlin_sources_and_an_unreadable_source_stay_lane_wide() {
 #[test]
 fn the_report_names_the_unresolved_suites_and_the_suites_of_a_declaration() {
     let fake = bridge_tree();
-    let report = DeclarationReport::read(&fake, area(), MODULE).expect("the report reads the sources");
+    let report = DeclarationReport::read(&fake, catalog_table(), MODULE).expect("the report reads the sources");
     assert_eq!(report.unresolved_suites(), Vec::<String>::new());
     assert_eq!(
         report.suites_reaching(DRIVER, "Driver.openPreset"),

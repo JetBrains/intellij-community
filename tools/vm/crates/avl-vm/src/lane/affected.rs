@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use avl_affected::{
     Affected, AffectedSuite, Baseline, CHANGED_PATHS_SUBJECT, LaneCount, NamedSelector, UnmappedPath, affected_suites, affected_text,
-    air_area, choose_lane, classes_of_lane, counted_lane_names, describe_named, lane_counts, lane_counts_text, named_suites,
+    air_area, air_catalog, choose_lane, classes_of_lane, counted_lane_names, describe_named, lane_counts, lane_counts_text, named_suites,
     suite_class_filters,
 };
 use avl_base::{Config, Exit, Outcome, Refusal, Reporter};
@@ -138,13 +138,14 @@ pub(crate) fn resolve_changed_suites(
     })
 }
 
-/// The resource root of the lane documents of the checkout: the directory above the suite documents that the catalog
-/// names, `None` for an area without a catalog.
+/// The resource root of the lane documents of the checkout: the directory above the suite documents that the suite
+/// catalog table names, `None` for a directory without a parent.
 pub(crate) fn lane_document_root(settings: &Config) -> Result<Option<PathBuf>, Refusal> {
-    let Some(catalog) = air_area().lanes().catalog() else {
-        return Ok(None);
-    };
-    Ok(settings.host_repo()?.join(catalog.flow_profile_dir).parent().map(Path::to_path_buf))
+    Ok(settings
+        .host_repo()?
+        .join(air_catalog().flow_profile_dir())
+        .parent()
+        .map(Path::to_path_buf))
 }
 
 /// The live context of the committed lane document of `lane` below the resource root `documents`, or `None` for a lane
@@ -177,11 +178,11 @@ pub(crate) fn lane_live_context(documents: &Path, lane: &str) -> Result<Option<L
 /// suites. The lane daemon plans each one, so a suite that it cannot run is a failed container and never an omission.
 pub(crate) fn lane_classes(settings: &Config, lane: &str, reporter: &Reporter) -> Result<Vec<LaneClass>, Refusal> {
     let runtime = bt_runtime(settings.host_repo()?, reporter);
-    let area = air_area();
-    let mut classes: Vec<LaneClass> = avl_affected::catalog::read_suite_documents(&runtime, area)
+    let table = air_catalog();
+    let mut classes: Vec<LaneClass> = avl_affected::catalog::read_suite_documents(&runtime, table)
         .map_err(as_usage)?
         .into_iter()
-        .filter(|document| document.lane_name(area.lanes()) == Some(lane))
+        .filter(|document| document.lane_name(table) == Some(lane))
         .map(|document| LaneClass {
             suite: document.suite,
             test_class_name: document.test_class_name,
@@ -199,7 +200,7 @@ pub(crate) fn resolve_named_suites(settings: &Config, selector: &str, reporter: 
     let classified = NamedSelector::classify(selector)
         .map_err(as_usage)?
         .ok_or_else(|| Refusal::usage(format!("{selector} is no flow id and no suite id")))?;
-    let affected = named_suites(&runtime, air_area(), &classified).map_err(as_usage)?;
+    let affected = named_suites(&runtime, air_catalog(), &classified).map_err(as_usage)?;
     Ok(Reached {
         affected,
         subject: describe_named(&classified),
@@ -248,7 +249,7 @@ pub(crate) fn resolve_affected(
     reporter: &Reporter,
 ) -> Result<Affected, Refusal> {
     let runtime = bt_runtime(settings.host_repo()?, reporter);
-    affected_suites(&runtime, air_area(), paths, baseline).map_err(as_usage)
+    affected_suites(&runtime, air_catalog(), paths, baseline).map_err(as_usage)
 }
 
 // --- the read-only command ------------------------------------------------------------------------------------

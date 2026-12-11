@@ -8,7 +8,6 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use refusal::Refusal;
-use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
 
 use crate::areas::Areas;
@@ -20,8 +19,7 @@ use crate::selector::Resolution;
 /// One lane table, a flat object. Only `lanes` is required:
 ///
 /// - `lanes`: every lane in declared order, which is the order a caller sees in the "Known lanes" refusal. Each
-///   is a [`LaneSpec`]. An IDE-launching lane also carries its catalog name and its test label, which the tools of
-///   the area read instead of a table of their own.
+///   is a [`LaneSpec`].
 /// - `tags`: every Bazel tag a test target of the area may carry, each a [`TagSpec`]. It is the one description of
 ///   them. The area's own tests hold the BUILD files to it, and [`Lanes::parse`] refuses a table whose lanes and
 ///   tags disagree. The categories with an exclusion reason, in table order, are what a lane with all of them
@@ -30,20 +28,10 @@ use crate::selector::Resolution;
 ///   `dedicated-suite` category before its build configuration exists would leave the suite running nowhere.
 /// - `integrationRoot`: the target pattern prefix of the integration tree. A multi-target run the caller spelled
 ///   out inside it is asking for exactly those tests, so [`wildcard_guards`] keeps their tags.
-/// - The suite catalog, both or none ([`Catalog`]): `flowProfileDir`, where the flow catalog generator writes
-///   one document per generated suite; `flowTextDir`, where the flow text generator writes one plain-text rendering
-///   per story flow.
-/// - `specDir`, `laneWideModules`, `laneWidePaths` and `declarationReach`: what a tool of the area joins a changed
-///   path through. That tool reads them from [`Lanes::text`]. This crate reads none of them, and accepts
-///   them so that an unknown key stays a refusal.
 /// - `affected`: what `--affected` reads beside the Bazel graph, an [`AffectedInputs`].
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Lanes {
-    #[serde(default)]
-    flow_profile_dir: Option<String>,
-    #[serde(default)]
-    flow_text_dir: Option<String>,
     #[serde(default)]
     integration_root: Option<String>,
     #[serde(default)]
@@ -51,17 +39,6 @@ pub struct Lanes {
     #[serde(default)]
     affected: AffectedInputs,
     lanes: Vec<LaneSpec>,
-    #[serde(default, rename = "specDir")]
-    _spec_dir: IgnoredAny,
-    #[serde(default, rename = "laneWideModules")]
-    _lane_wide_modules: IgnoredAny,
-    #[serde(default, rename = "laneWidePaths")]
-    _lane_wide_paths: IgnoredAny,
-    #[serde(default, rename = "declarationReach")]
-    _declaration_reach: IgnoredAny,
-    /// The table as [`Lanes::parse`] got it.
-    #[serde(skip)]
-    text: String,
 }
 
 /// What a lane run with `--affected` reads beside the Bazel graph, see [`crate::affected_targets`].
@@ -77,13 +54,6 @@ pub struct AffectedInputs {
     /// segments. A changed path that a glob matches selects the target.
     #[serde(default)]
     pub checkout_readers: BTreeMap<String, Vec<String>>,
-}
-
-/// The suite catalog of a lane table: the two paths the suite join reads, both repo-relative.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Catalog<'a> {
-    pub flow_profile_dir: &'a str,
-    pub flow_text_dir: &'a str,
 }
 
 /// One lane: the targets it runs and the flags that are its definition.
@@ -113,18 +83,6 @@ pub struct LaneSpec {
     /// `JB_TEST_JUNIT5_FILTERS` anywhere.
     #[serde(default)]
     pub integration_tag: Option<String>,
-    /// The flow catalog's name for this lane (`UI_REAL`), for an IDE-launching lane.
-    #[serde(default)]
-    pub catalog_lane: Option<String>,
-    /// The flow catalog's name for the suites of an explicit-only lane (`UI_PERF`). A suite document of this lane
-    /// belongs to the lane, and no changed path, flow or suite id reaches it (decision 2026-10-04-the-live-lane-runs-real-agents-in-a-linux-guest). A lane states this or
-    /// [`LaneSpec::catalog_lane`], never both.
-    #[serde(default)]
-    pub document_lane: Option<String>,
-    /// The one test target of an IDE-launching lane, for a caller that has a resolved label and asks whose lane
-    /// it is.
-    #[serde(default)]
-    pub test_label: Option<String>,
 }
 
 /// One Bazel tag of the area's test targets, as the lane table describes it.
@@ -199,18 +157,13 @@ fn one_or_many<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>
 impl Lanes {
     /// Parses a lane table, and answers why it is not one otherwise.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let mut lanes: Self = serde_json::from_str(text).map_err(|error| error.to_string())?;
-        text.clone_into(&mut lanes.text);
-        if lanes.flow_profile_dir.is_some() != lanes.flow_text_dir.is_some() {
-            return Err("a suite catalog names flowProfileDir and flowTextDir together".to_owned());
-        }
+        let lanes: Self = serde_json::from_str(text).map_err(|error| error.to_string())?;
         for lane in &lanes.lanes {
             if let Some(budget) = &lane.class_time_budget {
                 budget.validate()?;
             }
         }
         lanes.check_tags()?;
-        lanes.check_document_lanes()?;
         lanes.check_affected()?;
         Ok(lanes)
     }
@@ -236,34 +189,6 @@ impl Lanes {
                 return Err(format!(
                     "the checkout reader {label} names `{glob}`, which is no repo-relative glob"
                 ));
-            }
-        }
-        Ok(())
-    }
-
-    /// Refuses a lane that is reached and explicit-only at once, a document lane of a lane that launches no IDE, and a
-    /// suite lane that two lanes name.
-    fn check_document_lanes(&self) -> Result<(), String> {
-        let mut named = BTreeSet::new();
-        for lane in &self.lanes {
-            if let Some(document_lane) = &lane.document_lane {
-                if lane.catalog_lane.is_some() {
-                    return Err(format!(
-                        "the lane {} states catalogLane and documentLane; a lane is reached or explicit-only, never both",
-                        lane.name
-                    ));
-                }
-                if lane.integration_tag.is_none() {
-                    return Err(format!(
-                        "the lane {} states the documentLane {document_lane} and launches no IDE",
-                        lane.name
-                    ));
-                }
-            }
-            for suite_lane in lane.catalog_lane.iter().chain(&lane.document_lane) {
-                if !named.insert(suite_lane.as_str()) {
-                    return Err(format!("two lanes name the suite lane {suite_lane}"));
-                }
             }
         }
         Ok(())
@@ -350,37 +275,9 @@ impl Lanes {
             .collect()
     }
 
-    /// The lane of a suite document whose lane is `suite_lane`: a catalog lane, or the document lane of an
-    /// explicit-only lane.
-    pub fn by_suite_lane(&self, suite_lane: &str) -> Option<&LaneSpec> {
-        self.lanes
-            .iter()
-            .find(|lane| lane.catalog_lane.as_deref() == Some(suite_lane) || lane.document_lane.as_deref() == Some(suite_lane))
-    }
-
-    /// Every catalog lane name, sorted.
-    pub fn catalog_lane_names(&self) -> Vec<&str> {
-        let mut names: Vec<&str> = self.lanes.iter().filter_map(|lane| lane.catalog_lane.as_deref()).collect();
-        names.sort_unstable();
-        names
-    }
-
-    /// The suite catalog, or `None` for a table that names none.
-    pub fn catalog(&self) -> Option<Catalog<'_>> {
-        Some(Catalog {
-            flow_profile_dir: self.flow_profile_dir.as_deref()?,
-            flow_text_dir: self.flow_text_dir.as_deref()?,
-        })
-    }
-
     /// What `--affected` reads beside the Bazel graph.
     pub const fn affected(&self) -> &AffectedInputs {
         &self.affected
-    }
-
-    /// The table as [`Lanes::parse`] got it, for a reader of the keys that this crate does not read.
-    pub fn text(&self) -> &str {
-        &self.text
     }
 
     pub fn integration_root(&self) -> Option<&str> {

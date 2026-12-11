@@ -32,7 +32,6 @@ use std::fmt;
 use bt_core::Refusal;
 use bt_core::areas::Area;
 use bt_core::exit::{self, fail_infra, fail_usage};
-use bt_core::lanes::Catalog;
 use bt_core::runtime::{Runtime, repo_file};
 use bt_core::selector::suggest_names;
 use bt_junit::simple_class_name_pattern;
@@ -40,6 +39,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::catalog::{SuiteDocument, read_suite_documents};
+use crate::catalog_table::{AIR_CATALOG_FILE, CatalogTable};
 use crate::regex;
 
 /// The words a refusal uses for a known flow that no suite covers.
@@ -174,23 +174,26 @@ pub fn note_via(via: &mut Via, suite: usize, reason: String) {
 ///
 /// The one place an answer is assembled. The changed-path join and [`named_suites`] both end here, so a suite a
 /// path reaches and a suite a flow names are the same entry, sorted the same way.
-pub fn affected_answer(area: &Area, documents: &[SuiteDocument], via: &Via, unmapped: Vec<UnmappedPath>) -> Result<Affected, Refusal> {
-    let lanes = area.lanes();
+pub fn affected_answer(
+    table: &CatalogTable,
+    documents: &[SuiteDocument],
+    via: &Via,
+    unmapped: Vec<UnmappedPath>,
+) -> Result<Affected, Refusal> {
     let mut suites = Vec::with_capacity(via.len());
     let mut lane_names = BTreeSet::new();
     for (&index, reasons) in via {
         let document = &documents[index];
         // A changed path or a flow never reaches a suite of an explicit-only lane (decision 2026-10-04-the-live-lane-runs-real-agents-in-a-linux-guest).
-        if document.is_explicit_only(lanes) {
+        if document.is_explicit_only(table) {
             continue;
         }
-        let Some(lane) = document.lane_name(lanes) else {
+        let Some(lane) = document.lane_name(table) else {
             return Err(fail_infra(format!(
-                "suite {} declares lane {}, which the lane table {} does not declare; it declares {}",
+                "suite {} declares lane {}, which the suite catalog table {AIR_CATALOG_FILE} does not declare; it declares {}",
                 document.suite,
                 document.lane,
-                area.lanes_file(),
-                lanes.catalog_lane_names().join(", ")
+                table.catalog_lane_names().join(", ")
             )));
         };
         lane_names.insert(lane.to_owned());
@@ -350,9 +353,8 @@ impl ScenarioFlows {
 /// of an [`Affected`] reads this answer unchanged. It never answers an empty selection: an unknown id is a usage
 /// refusal that names the nearest known ids, and a story flow no suite covers is `no_affected_suite` with
 /// [`REASON_NO_SUITE_TESTS_FLOW`].
-pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &NamedSelector) -> Result<Affected, Refusal> {
-    let catalog = area.catalog()?;
-    let documents = read_suite_documents(runtime, area)?;
+pub fn named_suites(runtime: &dyn Runtime, table: &CatalogTable, selector: &NamedSelector) -> Result<Affected, Refusal> {
+    let documents = read_suite_documents(runtime, table)?;
     let by_suite = suites_by_id(&documents);
     let mut via = Via::new();
     if selector.kind == NamedKind::Suite {
@@ -363,12 +365,12 @@ pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &NamedSelector
                 "suite",
                 &selector.name,
                 known,
-                &format!("a suite id is the name of a document under {}", catalog.flow_profile_dir),
+                &format!("a suite id is the name of a document under {}", table.flow_profile_dir()),
             ));
         };
         let document = &documents[suite];
-        if document.is_explicit_only(area.lanes()) {
-            let lane = document.lane_name(area.lanes()).unwrap_or_default();
+        if document.is_explicit_only(table) {
+            let lane = document.lane_name(table).unwrap_or_default();
             return Err(Refusal::new(
                 "explicit_only_lane",
                 exit::USAGE,
@@ -380,7 +382,7 @@ pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &NamedSelector
             ));
         }
         note_via(&mut via, suite, format!("suite:{}", selector.name));
-        return affected_answer(area, &documents, &via, Vec::new());
+        return affected_answer(table, &documents, &via, Vec::new());
     }
 
     let by_flow = suites_by_flow(&documents);
@@ -388,14 +390,14 @@ pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &NamedSelector
         .get(&selector.name)
         .into_iter()
         .flatten()
-        .filter(|&&suite| !documents[suite].is_explicit_only(area.lanes()));
+        .filter(|&&suite| !documents[suite].is_explicit_only(table));
     for &suite in reached {
         note_via(&mut via, suite, format!("flow:{}", selector.name));
     }
     if !via.is_empty() {
-        return affected_answer(area, &documents, &via, Vec::new());
+        return affected_answer(table, &documents, &via, Vec::new());
     }
-    let story_flows = committed_story_flows(runtime, &catalog);
+    let story_flows = committed_story_flows(runtime, table);
     if story_flows.contains(&selector.name) {
         return Err(Refusal::new(
             "no_affected_suite",
@@ -421,7 +423,7 @@ pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &NamedSelector
         known,
         &format!(
             "a flow id is a story flow under {} or a flow a generated suite walks",
-            catalog.flow_text_dir
+            table.flow_text_dir()
         ),
     ))
 }
@@ -450,8 +452,8 @@ fn unknown_id(what: &str, wanted: &str, known: Vec<&str>, hint: &str) -> Refusal
 /// The id of every story flow with committed text, sorted, or nothing when the directory cannot be read. Only a
 /// refusal reads it, and a missing directory makes that refusal say "unknown" rather than "not covered", which is
 /// the safe direction.
-fn committed_story_flows(runtime: &dyn Runtime, catalog: &Catalog<'_>) -> Vec<String> {
-    let Ok(entries) = runtime.read_dir(&repo_file(runtime, catalog.flow_text_dir)) else {
+fn committed_story_flows(runtime: &dyn Runtime, table: &CatalogTable) -> Vec<String> {
+    let Ok(entries) = runtime.read_dir(&repo_file(runtime, table.flow_text_dir())) else {
         return Vec::new();
     };
     let mut flows: Vec<String> = entries

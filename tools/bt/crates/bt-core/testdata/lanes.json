@@ -1,7 +1,4 @@
 {
-  "flowProfileDir": "plugins/air/tests/integration/flow-profiles/resources/flow-profiles",
-  "flowTextDir": "plugins/air/docs/flows",
-  "specDir": "plugins/air/spec",
   "integrationRoot": "//plugins/air/tests/integration",
   "tags": [
     {
@@ -76,50 +73,6 @@
       "description": "The JCP cloud-task e2e, `jcp_test`. `BT --lane jcp` selects it."
     }
   ],
-  "laneWideModules": {
-    "intellij.air.integrationTests.bridge": [],
-    "intellij.air.integrationTests.bridge.plugin": [],
-    "intellij.air.integrationTests.bridge.resident": [],
-    "intellij.air.integrationTests.bridge.resident.plugin": [],
-    "intellij.air.integrationTests.bridge.acpControl": [],
-    "intellij.air.integrationTests.testSupport": []
-  },
-  "laneWidePaths": {
-    "community/tools/vm": [],
-    "plugins/air/tests/integration/BUILD.bazel": [],
-    "plugins/air/tests/integration/air_lane_test.bzl": [],
-    "plugins/air/tests/integration/air_ui_daemon_runtime.bzl": [],
-    "plugins/air/tests/integration/bridge_plugin_dir_test.bzl": [],
-    "plugins/air/tests/integration/gui-chat": [],
-    "plugins/air/tests/integration/lanes.json": [],
-    "plugins/air/tests/integration/testData": [],
-    "plugins/air/tests/integration/ui": [],
-    "plugins/air/tests/integration/ui-light": [],
-    "plugins/air/tests/integration/ui-live": [],
-    "plugins/air/tests/integration/ui-perf": [],
-    "plugins/air/tests/integration/ui-real": [],
-    "plugins/air/tests/integration/ui_lane_ide.bzl": [],
-    "plugins/air/tests/integration/vm-contract": []
-  },
-  "declarationReach": {
-    "intellij.air.integrationTests.bridge": {
-      "sources": [
-        "plugins/air/tests/integration/bridge/tests",
-        "plugins/air/tests/integration/bridge/testGen",
-        "plugins/air/tests/integration/bridge/backend/tests",
-        "plugins/air/tests/integration/bridge/genui/tests",
-        "plugins/air/tests/integration/bridge/unifiedIde/tests"
-      ],
-      "descriptors": [
-        "plugins/air/tests/integration/bridge/resources/intellij.air.integrationTests.bridge.xml",
-        "plugins/air/tests/integration/bridge/backend/resources/intellij.air.integrationTests.bridge.backend.xml",
-        "plugins/air/tests/integration/bridge/genui/resources/intellij.air.integrationTests.bridge.genui.xml",
-        "plugins/air/tests/integration/bridge/unifiedIde/resources/intellij.air.integrationTests.bridge.unifiedIde.xml"
-      ],
-      "requestType": "AirUiTestRequest",
-      "vocabulary": "plugins/air/tests/integration/bridge/resources/flow-vocabulary.json"
-    }
-  },
   "affected": {
     "toolchainPaths": [
       "community/build/jvm-rules",
@@ -217,9 +170,7 @@
       "target": "//plugins/air/tests/integration/ui:ui_lane_test",
       "extra": [],
       "shards": 1,
-      "integrationTag": "air-integration-ui-flow",
-      "catalogLane": "UI",
-      "testLabel": "//plugins/air/tests/integration/ui:ui_lane_test"
+      "integrationTag": "air-integration-ui-flow"
     },
     {
       "name": "ui-real",
@@ -227,9 +178,7 @@
       "target": "//plugins/air/tests/integration/ui-real:ui-real_lane_test",
       "extra": [],
       "shards": 1,
-      "integrationTag": "air-integration-ui-real",
-      "catalogLane": "UI_REAL",
-      "testLabel": "//plugins/air/tests/integration/ui-real:ui-real_lane_test"
+      "integrationTag": "air-integration-ui-real"
     },
     {
       "name": "ui-live",
@@ -237,9 +186,7 @@
       "target": "//plugins/air/tests/integration/ui-live:ui-live_lane_test",
       "extra": [],
       "shards": 1,
-      "integrationTag": "air-integration-ui-live",
-      "documentLane": "UI_LIVE",
-      "testLabel": "//plugins/air/tests/integration/ui-live:ui-live_lane_test"
+      "integrationTag": "air-integration-ui-live"
     },
     {
       "name": "ui-perf",
@@ -247,9 +194,7 @@
       "target": "//plugins/air/tests/integration/ui-perf:ui-perf_lane_test",
       "extra": [],
       "shards": 1,
-      "integrationTag": "air-integration-ui-perf",
-      "documentLane": "UI_PERF",
-      "testLabel": "//plugins/air/tests/integration/ui-perf:ui-perf_lane_test"
+      "integrationTag": "air-integration-ui-perf"
     },
     {
       "name": "jcp",
@@ -257,8 +202,7 @@
       "target": "//plugins/air/tests/integration/jcp:jcp_test",
       "extra": [],
       "shards": 1,
-      "integrationTag": "air-integration-jcp",
-      "testLabel": "//plugins/air/tests/integration/jcp:jcp_test"
+      "integrationTag": "air-integration-jcp"
     },
     {
       "name": "gui-chat",
@@ -266,9 +210,7 @@
       "target": "//plugins/air/tests/integration/gui-chat:gui-chat_lane_test",
       "extra": [],
       "shards": 1,
-      "integrationTag": "air-integration-gui-chat",
-      "catalogLane": "GUI_CHAT",
-      "testLabel": "//plugins/air/tests/integration/gui-chat:gui-chat_lane_test"
+      "integrationTag": "air-integration-gui-chat"
     },
     {
       "name": "ui-light",
@@ -276,9 +218,7 @@
       "target": "//plugins/air/tests/integration/ui-light:ui-light_lane_test",
       "extra": [],
       "shards": 1,
-      "integrationTag": "air-integration-ui-light",
-      "catalogLane": "UI_LIGHT",
-      "testLabel": "//plugins/air/tests/integration/ui-light:ui-light_lane_test"
+      "integrationTag": "air-integration-ui-light"
     },
     {
       "name": "headless",

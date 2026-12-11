@@ -11,12 +11,11 @@
 use std::collections::BTreeSet;
 
 use bt_core::Refusal;
-use bt_core::areas::Area;
 use bt_core::exit::fail_infra;
-use bt_core::lanes::{Catalog, Lanes};
 use bt_core::runtime::{Runtime, par_map, repo_file};
 use serde::Deserialize;
 
+use crate::catalog_table::CatalogTable;
 use crate::suites::ScenarioFlows;
 
 /// One suite: a committed suite document.
@@ -91,9 +90,9 @@ pub struct Instruction {
 
 impl SuiteDocument {
     /// The lane table's name for the suite's lane (`ui-real` for `UI_REAL`, `ui-perf` for `UI_PERF`), or `None` for a
-    /// lane it does not declare.
-    pub fn lane_name<'l>(&self, lanes: &'l Lanes) -> Option<&'l str> {
-        lanes.by_suite_lane(&self.lane).map(|lane| lane.name.as_str())
+    /// lane that the catalog table does not declare.
+    pub fn lane_name<'t>(&self, table: &'t CatalogTable) -> Option<&'t str> {
+        table.lane_of_suite(&self.lane)
     }
 
     /// The fully qualified name of the suite's class: the value of its `testClass` label, or the simple name when the
@@ -107,8 +106,8 @@ impl SuiteDocument {
 
     /// Whether the suite belongs to an explicit-only lane, whose suites no changed path, flow or suite id reaches
     /// (decision 2026-10-04-the-live-lane-runs-real-agents-in-a-linux-guest).
-    pub fn is_explicit_only(&self, lanes: &Lanes) -> bool {
-        lanes.by_suite_lane(&self.lane).is_some_and(|lane| lane.document_lane.is_some())
+    pub fn is_explicit_only(&self, table: &CatalogTable) -> bool {
+        table.is_document_lane(&self.lane)
     }
 }
 
@@ -167,19 +166,18 @@ pub fn parse_suite_document(content: &[u8]) -> Result<SuiteDocument, String> {
     Ok(document)
 }
 
-/// Every committed suite document of the area's catalog in name order.
-pub fn read_suite_documents(runtime: &dyn Runtime, area: &Area) -> Result<Vec<SuiteDocument>, Refusal> {
-    read_generated_suites(runtime, &area.catalog()?)
+/// Every committed suite document of the catalog that `table` names, in name order.
+pub fn read_suite_documents(runtime: &dyn Runtime, table: &CatalogTable) -> Result<Vec<SuiteDocument>, Refusal> {
+    read_generated_suites(runtime, table.flow_profile_dir())
 }
 
-/// Every committed suite document under the flow profile directory, in name order.
+/// Every committed suite document under the repo-relative flow profile directory `relative`, in name order.
 ///
 /// A test runtime loads each document by its exact resource name, so a listing is the only consumer that treats
 /// the directory as a set: a document whose name it cannot read is one nothing else misses. A document that cannot
 /// be read is refused rather than skipped: a reader that silently drops a suite answers "nothing covers this" for a
 /// suite that exists.
-pub fn read_generated_suites(runtime: &dyn Runtime, catalog: &Catalog<'_>) -> Result<Vec<SuiteDocument>, Refusal> {
-    let relative = catalog.flow_profile_dir;
+pub fn read_generated_suites(runtime: &dyn Runtime, relative: &str) -> Result<Vec<SuiteDocument>, Refusal> {
     let directory = repo_file(runtime, relative);
     let entries = runtime
         .read_dir(&directory)

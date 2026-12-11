@@ -18,8 +18,8 @@
 use refusal::Refusal;
 use serde::Deserialize;
 
-use crate::exit::{fail_infra, fail_usage};
-use crate::lanes::{Catalog, LaneSpec, Lanes};
+use crate::exit::fail_infra;
+use crate::lanes::{LaneSpec, Lanes};
 use crate::runtime::{Runtime, repo_file};
 
 /// The file that lists the areas, relative to the repository root.
@@ -55,16 +55,6 @@ impl Area {
 
     pub const fn lanes(&self) -> &Lanes {
         &self.lanes
-    }
-
-    /// The suite catalog the lane table names, or the refusal for an area that names none.
-    pub fn catalog(&self) -> Result<Catalog<'_>, Refusal> {
-        self.lanes.catalog().ok_or_else(|| {
-            fail_usage(format!(
-                "the lane table {} of area {} names no suite catalog",
-                self.lanes_file, self.dir
-            ))
-        })
     }
 
     /// Whether a repo-relative path is the area's directory or a path under it.

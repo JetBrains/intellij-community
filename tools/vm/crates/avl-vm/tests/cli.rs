@@ -20,10 +20,15 @@ fn vm() -> PathBuf {
     std::path::absolute(path).unwrap()
 }
 
-/// A checkout with the fixture `bt.json` and its lane table, the files that `vm` reads before it parses.
+/// A checkout with the fixture `bt.json`, its lane table and the suite catalog table, the files that `vm` reads before
+/// it parses.
 fn checkout() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
-    for (path, text) in bt_core::fake::area_files() {
+    let catalog = (
+        avl_affected::AIR_CATALOG_FILE.to_owned(),
+        avl_affected::bridge::CATALOG_FIXTURE_TEXT.to_owned(),
+    );
+    for (path, text) in bt_core::fake::area_files().into_iter().chain([catalog]) {
         let file = root.path().join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();

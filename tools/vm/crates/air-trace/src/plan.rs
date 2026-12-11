@@ -24,8 +24,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use avl_affected::air_areas;
 use avl_affected::catalog::{SuiteDocument, SuiteProfile};
-use avl_affected::{air_area, air_areas};
 use avl_base::sync::lock;
 use avl_trace_tools::discover::{Bundle, Root, RootState, Scanner, Summary};
 use bt_core::{OsRuntime, ResolutionInputs, Runtime};
@@ -495,7 +495,12 @@ impl<'r> Planner<'r> {
             return Ok(());
         }
         let loaded = self.catalog()?;
-        let affected = avl_affected::affected_suites(self.runtime, air_area(), &self.paths, avl_affected::Baseline::Upstream)?;
+        let affected = avl_affected::affected_suites(
+            self.runtime,
+            avl_affected::air_catalog(),
+            &self.paths,
+            avl_affected::Baseline::Upstream,
+        )?;
         let mut unmapped_paths = BTreeSet::new();
         for entry in &affected.unmapped {
             unmapped_paths.insert(entry.path.clone());
@@ -513,7 +518,7 @@ impl<'r> Planner<'r> {
                 anyhow::bail!(
                     "bt reached the suite {}, which the planner's read of {} does not hold",
                     reached.suite,
-                    air_area().catalog()?.flow_profile_dir
+                    avl_affected::air_catalog().flow_profile_dir()
                 );
             };
             for scenario in &owner.profiles {

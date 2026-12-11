@@ -15,7 +15,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use bt_core::Area;
+use avl_affected::CatalogTable;
 use bt_core::runtime::Runtime;
 use serde::Serialize;
 
@@ -119,7 +119,7 @@ pub(crate) fn of_build(build: &Build, repo: Option<&Path>, workspace: Option<&Pa
     })?;
     avl_affected::bridge::install(root).map_err(|refused| format!("{}: {}; {no_document}", refused.code, refused.message))?;
     let runtime = bt_core::OsRuntime::resolver(root, |_| {});
-    affected(&runtime, avl_affected::air_area(), revision, &files).map(Some)
+    affected(&runtime, avl_affected::air_catalog(), revision, &files).map(Some)
 }
 
 /// The changed files of the file that TeamCity writes, in its order. A blank line is skipped. A line that is not
@@ -149,7 +149,12 @@ pub(crate) fn parse_changed_files(text: &str) -> Result<Vec<ChangedFile>, String
 
 /// The document of the changed files `files` of the build at `revision`: one commit for each revision of the files,
 /// in the order that the files first name it. A refusal of the join refuses the document.
-pub(crate) fn affected(runtime: &dyn Runtime, area: &Area, revision: &str, files: &[ChangedFile]) -> Result<AffectedDocument, String> {
+pub(crate) fn affected(
+    runtime: &dyn Runtime,
+    table: &CatalogTable,
+    revision: &str,
+    files: &[ChangedFile],
+) -> Result<AffectedDocument, String> {
     let mut commits: Vec<(&str, Vec<&ChangedFile>)> = Vec::new();
     for file in files {
         match commits.iter_mut().find(|(known, _)| *known == file.revision) {
@@ -157,7 +162,6 @@ pub(crate) fn affected(runtime: &dyn Runtime, area: &Area, revision: &str, files
             None => commits.push((&file.revision, vec![file])),
         }
     }
-    let lanes = area.lanes();
     let mut document = AffectedDocument {
         schema: SCHEMA,
         revision: revision.to_owned(),
@@ -172,7 +176,7 @@ pub(crate) fn affected(runtime: &dyn Runtime, area: &Area, revision: &str, files
         } else {
             avl_affected::Baseline::Revision(&parent)
         };
-        let joined = avl_affected::affected_suites(runtime, area, &paths, baseline).map_err(|refused| {
+        let joined = avl_affected::affected_suites(runtime, table, &paths, baseline).map_err(|refused| {
             format!(
                 "the suite join refused the files of {commit}: {}: {}",
                 refused.code, refused.message
@@ -191,10 +195,7 @@ pub(crate) fn affected(runtime: &dyn Runtime, area: &Area, revision: &str, files
                 .suites
                 .into_iter()
                 .map(|suite| ReachedSuite {
-                    lane: lanes
-                        .get(&suite.lane)
-                        .and_then(|lane| lane.catalog_lane.clone())
-                        .unwrap_or(suite.lane),
+                    lane: table.catalog_lane(&suite.lane).map_or(suite.lane, str::to_owned),
                     suite: suite.suite,
                     test_class_name: suite.class,
                     via: suite.via,

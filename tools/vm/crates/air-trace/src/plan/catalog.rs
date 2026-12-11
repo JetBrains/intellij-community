@@ -22,8 +22,7 @@ pub(crate) struct Catalog {
 /// A document that cannot be read is an error rather than a skipped suite, for the reason `bt` refuses one: a
 /// planner that silently drops a suite answers "no scenario covers this" for a scenario that exists.
 pub(crate) fn read_catalog(runtime: &dyn Runtime) -> Result<Catalog, Refusal> {
-    let catalog = avl_affected::air_area().catalog().map_err(from_bt)?;
-    let suites = read_generated_suites(runtime, &catalog).map_err(from_bt)?;
+    let suites = read_generated_suites(runtime, avl_affected::air_catalog().flow_profile_dir()).map_err(from_bt)?;
     for suite in &suites {
         checked_lane(suite).map_err(|mut refused| {
             refused.message = format!("suite {}: {}", suite.suite, refused.message);
@@ -35,7 +34,7 @@ pub(crate) fn read_catalog(runtime: &dyn Runtime) -> Result<Catalog, Refusal> {
 
 /// A suite's lane in the words `vm.cmd --lane` takes, or why a suite document declares none of them.
 pub(crate) fn checked_lane(suite: &SuiteDocument) -> Result<&'static str, Refusal> {
-    suite.lane_name(avl_affected::air_area().lanes()).ok_or_else(|| {
+    suite.lane_name(avl_affected::air_catalog()).ok_or_else(|| {
         Refusal::new(
             "suite_lane_unknown",
             Exit::Broken,
@@ -51,7 +50,7 @@ pub(crate) fn checked_lane(suite: &SuiteDocument) -> Result<&'static str, Refusa
 /// A suite's lane in the words `vm.cmd --lane` takes. Every suite the planner holds has one: [read_catalog] and
 /// the dropped-document reader refuse a document without it.
 pub(crate) fn lane_of(suite: &SuiteDocument) -> &'static str {
-    suite.lane_name(avl_affected::air_area().lanes()).unwrap_or_default()
+    suite.lane_name(avl_affected::air_catalog()).unwrap_or_default()
 }
 
 impl Catalog {
