@@ -105,6 +105,7 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.ui.ClientProperty;
+import com.intellij.ui.ErrorNotificationPanel;
 import com.intellij.ui.JBAutoScroller;
 import com.intellij.ui.PopupHandler;
 import com.intellij.ui.components.JBLayeredPane;

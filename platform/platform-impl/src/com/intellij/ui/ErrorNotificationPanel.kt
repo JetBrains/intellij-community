@@ -1,8 +1,9 @@
-package com.intellij.database.run.ui
+package com.intellij.ui
 
-import com.intellij.database.DataGridBundle
+import com.intellij.CommonBundle
 import com.intellij.icons.AllIcons
 import com.intellij.ide.CopyProvider
+import com.intellij.ide.IdeBundle
 import com.intellij.ide.TextCopyProvider
 import com.intellij.openapi.MnemonicHelper
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -13,15 +14,16 @@ import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.ide.CopyPasteManager
+import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.ui.MessageType
 import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.ui.ComponentWithMnemonics
 import com.intellij.ui.components.ActionLink
 import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
@@ -40,6 +42,7 @@ import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JTextArea
+import javax.swing.KeyStroke
 import javax.swing.UIManager
 
 private const val HORIZONTAL_LAYOUT_THRESHOLD = 2
@@ -49,13 +52,8 @@ private const val HORIZONTAL_MARGINS = 16
 
 /**
  * Notification panel displayed at the bottom of the editor when execution fails.
- *
- * To provide custom fixes, implement the
- * [com.intellij.database.connection.throwable.info.RuntimeErrorActionProvider]
- * extension point and register it in your `plugin.xml` under the
- * `database.runtimeErrorFixProvider` key.
  */
-
+@ApiStatus.Internal
 class ErrorNotificationPanel private constructor(
   htmlErrorMessage: String?,
   items: List<PanelItem>,
@@ -73,14 +71,6 @@ class ErrorNotificationPanel private constructor(
     textPane = htmlErrorMessage?.let { createTextPanel(htmlErrorMessage, horizontalLayout) }
     initComponent(items, horizontalLayout)
   }
-
-  @ApiStatus.ScheduledForRemoval
-  @Deprecated("This method is deprecated and will be deleted soon." +
-              " To provide custom fixes to notification panel, implement the" +
-              " [com.intellij.database.connection.throwable.info.RuntimeErrorActionProvider]" +
-              " extension point and declare it in your plugin.xml using the" +
-              " 'database.runtimeErrorFixProvider' key")
-  fun getContent(): JComponent? = content
 
   private fun initComponent(items: List<PanelItem>, horizontalLayout: Boolean) {
     val buttonsGravity = if (horizontalLayout) { BorderLayout.EAST } else { BorderLayout.NORTH }
@@ -131,7 +121,7 @@ class ErrorNotificationPanel private constructor(
   }
 
   private fun addSubscribers(textPane: JTextArea?) {
-    object : DumbAwareAction(DataGridBundle.message("action.close.text")) {
+    object : DumbAwareAction(CommonBundle.message("action.text.close")) {
       override fun actionPerformed(e: AnActionEvent) {
         hideErrorAction?.run()
       }
@@ -200,26 +190,27 @@ class ErrorNotificationPanel private constructor(
         else -> error.message
       }
 
-      return addLink(DataGridBundle.message("action.details.text")) {
-        ErrorNotificationPopup(DataGridBundle.message("dialog.title.query.error"), null, message).show()
+      return addLink(IdeBundle.message("show.details")) {
+        ErrorNotificationPopup(CommonBundle.getErrorTitle(), null, message).show()
       }
     }
 
     fun addCopyButton(): Builder {
-      return addLink(DataGridBundle.message("action.copy.text"), KeyEvent.VK_Y) {
+      return addLink(UIUtil.removeMnemonic(IdeBundle.message("action.text.copy")), KeyEvent.VK_Y) {
         CopyPasteManager.copyTextToClipboard(message ?: errorMessage ?: "")
       }
     }
 
     fun addFullMessageButton(): Builder {
-      return addLink(DataGridBundle.message("action.full.message.text"), KeyEvent.VK_F) {
-        ErrorNotificationPopup(DataGridBundle.message("action.full.message.text"), error, message).show()
+      return addLink(IdeBundle.message("error.notification.full.message"), KeyEvent.VK_F) {
+        ErrorNotificationPopup(IdeBundle.message("error.notification.full.message"), error, message).show()
       }
     }
 
     fun addCloseButton(action: Runnable?): Builder {
       hideErrorAction = action
-      return addIconLink(DataGridBundle.message("tooltip.close.esc"), AllIcons.Actions.Close, action)
+      val escape = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0))
+      return addIconLink("${CommonBundle.message("action.text.close")} ($escape)", AllIcons.Actions.Close, action)
     }
 
     fun build(): ErrorNotificationPanel {
@@ -229,8 +220,7 @@ class ErrorNotificationPanel private constructor(
 
     @Suppress("HardCodedStringLiteral")
     private fun getNormalizedMessage(error: Throwable): @NlsContexts.NotificationContent String {
-      var sourceMessage = StringUtil.notNullize(error.message, DataGridBundle.message(
-        "notification.content.unknown.problem.occurred.see.details"))
+      var sourceMessage = StringUtil.notNullize(error.message, IdeBundle.message("unknown.error"))
       // In some cases a source message contains a stacktrace inside. Let's chop it
       val divPos = sourceMessage.indexOf("\n\tat ")
       if (divPos != -1) {
