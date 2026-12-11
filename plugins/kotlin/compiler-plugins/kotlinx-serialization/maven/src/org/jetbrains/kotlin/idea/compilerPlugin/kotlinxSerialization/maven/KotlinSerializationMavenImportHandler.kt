@@ -7,6 +7,7 @@ import org.jetbrains.idea.maven.project.MavenProject
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifacts
 import org.jetbrains.kotlin.idea.compilerPlugin.CompilerPluginSetup
 import org.jetbrains.kotlin.idea.maven.compilerPlugin.AbstractMavenImportHandler
+import org.jetbrains.kotlin.idea.maven.compilerPlugin.MAVEN_PLUGIN_DSL_RELEASE_VERSION
 import java.nio.file.Path
 
 class KotlinSerializationMavenImportHandler(project: Project) : AbstractMavenImportHandler(project) {
@@ -16,6 +17,16 @@ class KotlinSerializationMavenImportHandler(project: Project) : AbstractMavenImp
     override val pluginJarFileFromIdea: Path
         get() = KotlinArtifacts.kotlinxSerializationCompilerPluginPath
     override val embeddableArtifactId: String = "kotlin-serialization-compiler-plugin-embeddable"
+
+    override fun mapDslToCompilerPluginsConfiguration(
+        configuration: MavenPluginConfiguration
+    ): ImplicitCompilerPluginConfiguration? {
+        if (configuration.kotlinVersion.compare(MAVEN_PLUGIN_DSL_RELEASE_VERSION) < 0) return null
+
+        if (!configuration.hasPlugin("serialization")) return null
+
+        return ImplicitCompilerPluginConfiguration(setOf("kotlinx-serialization"), emptySet())
+    }
 
     override fun getOptions(
         mavenProject: MavenProject,

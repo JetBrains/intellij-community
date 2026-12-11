@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.allopen.AllOpenPluginNames.SUPPORTED_PRESETS
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifacts
 import org.jetbrains.kotlin.idea.compilerPlugin.CompilerPluginSetup.PluginOption
 import org.jetbrains.kotlin.idea.maven.compilerPlugin.AbstractMavenImportHandler
+import org.jetbrains.kotlin.idea.maven.compilerPlugin.MAVEN_PLUGIN_DSL_RELEASE_VERSION
 import org.jetbrains.kotlin.idea.maven.getKotlinPlugin
 import java.nio.file.Path
 
@@ -20,6 +21,24 @@ class AllOpenMavenProjectImportHandler(project: Project) : AbstractMavenImportHa
     override val mavenPluginArtifactName: String = "kotlin-maven-allopen"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.allopenCompilerPluginPath
     override val embeddableArtifactId: String = "kotlin-allopen-compiler-plugin-embeddable"
+
+    override fun mapDslToCompilerPluginsConfiguration(
+        configuration: MavenPluginConfiguration
+    ): ImplicitCompilerPluginConfiguration? {
+        if (configuration.kotlinVersion.compare(MAVEN_PLUGIN_DSL_RELEASE_VERSION) < 0) return null
+
+        val compilerPlugins = buildSet {
+            if (configuration.hasPlugin("allOpen")) {
+                add("all-open")
+            }
+            addAll(listOf("spring", "jpa").filter(configuration::hasPlugin))
+            // if spring/jpa are specified as presets, then still add them as a compiler plugin
+            addAll(configuration.getValues("allOpen", "presets"))
+        }
+        val pluginOptions = configuration.getValues("allOpen", "annotations")
+            .mapTo(mutableSetOf()) { "$ANNOTATION_PARAMETER_PREFIX$it" }
+        return ImplicitCompilerPluginConfiguration(compilerPlugins, pluginOptions)
+    }
 
     override fun getOptions(
         mavenProject: MavenProject,

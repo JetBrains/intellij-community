@@ -7,6 +7,7 @@ import org.jetbrains.idea.maven.project.MavenProject
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifacts
 import org.jetbrains.kotlin.idea.compilerPlugin.CompilerPluginSetup.PluginOption
 import org.jetbrains.kotlin.idea.maven.compilerPlugin.AbstractMavenImportHandler
+import org.jetbrains.kotlin.idea.maven.compilerPlugin.MAVEN_PLUGIN_DSL_RELEASE_VERSION
 import org.jetbrains.kotlin.lombok.LombokPluginNames.CONFIG_OPTION_NAME
 import org.jetbrains.kotlin.lombok.LombokPluginNames.PLUGIN_ID
 import java.io.File
@@ -18,6 +19,17 @@ class LombokMavenProjectImportHandler(project: Project) : AbstractMavenImportHan
     override val mavenPluginArtifactName: String = "kotlin-maven-lombok"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.lombokCompilerPluginPath
     override val embeddableArtifactId: String = "kotlin-lombok-compiler-plugin-embeddable"
+
+    override fun mapDslToCompilerPluginsConfiguration(
+        configuration: MavenPluginConfiguration
+    ): ImplicitCompilerPluginConfiguration? {
+        if (configuration.kotlinVersion.compare(MAVEN_PLUGIN_DSL_RELEASE_VERSION) < 0) return null
+
+        if (!configuration.hasPlugin("lombok")) return null
+
+        val configOption = configuration.getValue("lombok", "config")?.let { "$CONFIG_FILE_PREFIX$it" }
+        return ImplicitCompilerPluginConfiguration(setOf(MAVEN_SUBPLUGIN_NAME), setOfNotNull(configOption))
+    }
 
     override fun getOptions(
         mavenProject: MavenProject,

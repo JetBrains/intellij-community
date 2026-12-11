@@ -7,6 +7,7 @@ import org.jetbrains.idea.maven.project.MavenProject
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifacts
 import org.jetbrains.kotlin.idea.compilerPlugin.CompilerPluginSetup.PluginOption
 import org.jetbrains.kotlin.idea.maven.compilerPlugin.AbstractMavenImportHandler
+import org.jetbrains.kotlin.idea.maven.compilerPlugin.MAVEN_PLUGIN_DSL_RELEASE_VERSION
 import org.jetbrains.kotlin.noarg.NoArgPluginNames.ANNOTATION_OPTION_NAME
 import org.jetbrains.kotlin.noarg.NoArgPluginNames.INVOKE_INITIALIZERS_OPTION_NAME
 import org.jetbrains.kotlin.noarg.NoArgPluginNames.PLUGIN_ID
@@ -19,6 +20,27 @@ class NoArgMavenProjectImportHandler(project: Project) : AbstractMavenImportHand
     override val mavenPluginArtifactName: String = "kotlin-maven-noarg"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.noargCompilerPluginPath
     override val embeddableArtifactId: String = "kotlin-noarg-compiler-plugin-embeddable"
+
+    override fun mapDslToCompilerPluginsConfiguration(
+        configuration: MavenPluginConfiguration
+    ): ImplicitCompilerPluginConfiguration? {
+        if (configuration.kotlinVersion.compare(MAVEN_PLUGIN_DSL_RELEASE_VERSION) < 0) return null
+
+        val compilerPlugins = buildSet {
+            if (configuration.hasPlugin("noArg")) {
+                add("no-arg")
+            }
+            if (configuration.hasPlugin("jpa")) {
+                add("jpa")
+            }
+            addAll(configuration.getValues("noArg", "presets"))
+        }
+        val annotationOptions = configuration.getValues("noArg", "annotations")
+            .mapTo(mutableSetOf()) { "$ANNOTATION_PARAMETER_PREFIX$it" }
+        val invokeInitializers = configuration.getValue("noArg", "invokeInitializers")?.let { "$INVOKEINITIALIZERS_PARAMETER_PREFIX$it" }
+        val pluginOptions = annotationOptions + setOfNotNull(invokeInitializers)
+        return ImplicitCompilerPluginConfiguration(compilerPlugins, pluginOptions)
+    }
 
     override fun getOptions(
         mavenProject: MavenProject,

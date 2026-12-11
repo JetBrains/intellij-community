@@ -51,19 +51,29 @@ abstract class AbstractMavenImportHandler(protected val project: Project) : Mave
         val enabledCompilerPlugins = configuration.getElement("compilerPlugins")
             ?.getElements()
             ?.flatMap { plugin -> plugin.content.mapNotNull { (it as? Text)?.text } }
-            ?: emptyList()
+            ?.toSet()
+            .orEmpty()
 
         val compilerPluginOptions = configuration.getElement("pluginOptions")
             ?.getElements()
             ?.flatMap { it.content }
-            ?.mapTo(mutableListOf()) { (it as Text).text }
-            ?: mutableListOf<String>()
+            ?.map { (it as Text).text }
+            ?.toSet()
+            .orEmpty()
+
+        val dslConfiguration = kotlinPlugin.version?.let(IdeKotlinVersion::opt)?.let { kotlinVersion ->
+            mapDslToCompilerPluginsConfiguration(MavenPluginConfiguration(configuration, kotlinVersion))
+        }
 
         val layoutService = KotlinPluginLayoutService.getInstance(project)
         // resolve to remote kotlinc could take some time (e.g. copying files), and it is worth having it on the import phase
         layoutService.resolveRelativeToRemoteKotlinc(pluginJarFileFromIdea)
 
-        val options = getOptions(mavenProject, enabledCompilerPlugins, compilerPluginOptions) ?: return null
+        val options = getOptions(
+            mavenProject,
+            (enabledCompilerPlugins + dslConfiguration?.compilerPlugins.orEmpty()).toList(),
+            (compilerPluginOptions + dslConfiguration?.pluginOptions.orEmpty()).toList()
+        ) ?: return null
         return CompilerPluginSetup(options, listOf(pluginClasspathEntry()))
     }
 
@@ -76,10 +86,36 @@ abstract class AbstractMavenImportHandler(protected val project: Project) : Mave
         )?.toString() ?: bundledJarPath
     }
 
-    private fun Element.getElement(name: String) = content.firstOrNull { it is Element && it.name == name } as? Element
+    /**
+     * In 2.5.20 in KT-92371 we introduced DSL for Kotlin compiler plugins. Here we backport them as compilerPlugins/pluginOptions so that
+     * they work with IDE import and JPS build as before.
+     */
+    protected open fun mapDslToCompilerPluginsConfiguration(
+        configuration: MavenPluginConfiguration
+    ): ImplicitCompilerPluginConfiguration? = null
 
-    private fun Element.getElements() = content.filterIsInstance<Element>()
+    protected class ImplicitCompilerPluginConfiguration(
+        val compilerPlugins: Set<String>,
+        val pluginOptions: Set<String>
+    )
+
+    protected class MavenPluginConfiguration internal constructor(
+        private val configuration: Element,
+        val kotlinVersion: IdeKotlinVersion
+    ) {
+        fun hasPlugin(pluginTag: String): Boolean = configuration.getElement(pluginTag) != null
+
+        fun getValue(pluginTag: String, optionTag: String): String? =
+            configuration.getElement(pluginTag)?.getElement(optionTag)?.textTrim
+
+        fun getValues(pluginTag: String, optionTag: String): List<String> =
+            configuration.getElement(pluginTag)?.getElement(optionTag)?.getElements().orEmpty().map { it.textTrim }
+    }
 }
+
+private fun Element.getElement(name: String) = content.firstOrNull { it is Element && it.name == name } as? Element
+
+private fun Element.getElements() = content.filterIsInstance<Element>()
 
 /*
  * Bundled Kotlin compiler plugin uses Paths of bundled kotlinc into IntelliJ for build.
@@ -96,3 +132,5 @@ fun Path.toJpsVersionAgnosticKotlinBundledPath(): String {
     val relativePath = this.relativeTo(kotlincDirectory)
     return $$"$KOTLIN_BUNDLED$/$$relativePath"
 }
+
+const val MAVEN_PLUGIN_DSL_RELEASE_VERSION: String = "2.5.20-Beta1"
