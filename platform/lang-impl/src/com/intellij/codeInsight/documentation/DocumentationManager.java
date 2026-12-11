@@ -1824,6 +1824,7 @@ public class DocumentationManager extends DockablePopupManager<DocumentationComp
     );
     DocumentationHtmlUtil.addParagraphsIfNeeded$intellij_platform_lang_impl(
       document, "." + CLASS_CONTENT + ", table." + CLASS_SECTIONS + " td[valign=top]");
+    DocumentationHtmlUtil.wrapInlineContentNextToParagraphs$intellij_platform_lang_impl(document);
     DocumentationHtmlUtil.addExternalLinkIcons$intellij_platform_lang_impl(document);
     document.outputSettings().prettyPrint(false);
     return document.html();

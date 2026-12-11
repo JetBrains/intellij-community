@@ -30,7 +30,6 @@ import org.jsoup.nodes.TextNode
 import org.jsoup.parser.Parser
 import org.jsoup.parser.TagSet
 import org.jsoup.select.QueryParser
-import java.util.Locale
 import java.util.function.Function
 import javax.swing.Icon
 import javax.swing.text.html.StyleSheet
@@ -163,7 +162,7 @@ object DocumentationHtmlUtil {
     document.select(selector).forEach { element ->
       var child = element.firstChild()
       val toWrap = SmartList<Node>()
-      while (child != null && !isBlockElement(child)) {
+      while (child != null && !isOrHoldsBlockElement(child)) {
         if (child !is Comment) {
           toWrap.add(child)
         }
@@ -177,23 +176,68 @@ object DocumentationHtmlUtil {
     }
   }
 
+  /**
+   * Wraps each run of inline content into a `<p>` when its parent also holds a `<p>`, e.g., the first paragraph of a Javadoc.
+   * Swing puts such content into an implied paragraph, which does not get the styles of `<p>`, like the line height.
+   * The parent can be an inline element, e.g., a `<span>` that holds a `<p>`.
+   * An element that is or holds a block element ends a run. An element without a `<p>` child, e.g., plain text, stays unchanged.
+   */
+  @JvmStatic
+  internal fun wrapInlineContentNextToParagraphs(document: Document) {
+    document.select(pElementQuery)
+      .mapNotNullTo(LinkedHashSet()) { it.parent() }
+      .forEach { parent ->
+        if (!parent.nameIs("pre")) {
+          wrapInlineRuns(parent)
+        }
+      }
+  }
+
+  private fun wrapInlineRuns(parent: Element) {
+    val run = mutableListOf<Node>()
+    for (child in parent.childNodes().toList()) {
+      if (isOrHoldsBlockElement(child)) {
+        wrapInParagraph(run)
+        run.clear()
+      }
+      else {
+        run.add(child)
+      }
+    }
+    wrapInParagraph(run)
+  }
+
+  /**
+   * Wraps [run] into a `<p>` without its leading and trailing white space.
+   * A run of only `<br>`, comments and white space stays unwrapped, because an empty paragraph adds space.
+   */
+  private fun wrapInParagraph(run: List<Node>) {
+    val first = run.indexOfFirst { !it.isBlankText() }
+    if (first < 0) return
+    val content = run.subList(first, run.indexOfLast { !it.isBlankText() } + 1)
+    if (content.none { it is TextNode || it is Element && !it.nameIs("br") }) return
+    val paragraph = Element("p")
+    content.first().before(paragraph)
+    paragraph.appendChildren(content.toList())
+  }
+
+  private fun Node.isBlankText(): Boolean =
+    this is TextNode && isBlank
+
   private val sectionsClassQuery = QueryParser.parse(".$CLASS_SECTIONS")
   private val aElementQuery = QueryParser.parse("a")
+  private val pElementQuery = QueryParser.parse("p")
   private val externalLinkIconQuery = QueryParser.parse("icon[src=AllIcons.Ide.External_link_arrow]")
 
-  private fun isBlockElement(node: Node): Boolean {
-    if (node is Element) {
-      val tagName = node.tagName().lowercase(Locale.US)
-      return tagName == "p"
-             || tagName == "div"
-             || tagName == "pre"
-             || tagName == "table"
-             || tagName == "blockquote"
-             || tagName == "ol"
-             || tagName == "ul"
-             || tagName == "dl"
-             || (tagName.startsWith("h") && tagName.length == 2 && Character.isDigit(tagName[1]))
-    }
-    return false
-  }
+  private val blockElementNames = setOf("p", "div", "pre", "table", "blockquote", "ol", "ul", "li", "dl", "dt", "dd", "hr",
+                                        "details", "summary", "h1", "h2", "h3", "h4", "h5", "h6")
+
+  /**
+   * Returns `true` when [node] is a block element or holds one, e.g., a `<span>` with a `<ul>`.
+   */
+  private fun isOrHoldsBlockElement(node: Node): Boolean =
+    node is Element && node.allElements.any { isBlockElement(it) }
+
+  private fun isBlockElement(element: Element): Boolean =
+    element.normalName() in blockElementNames
 }

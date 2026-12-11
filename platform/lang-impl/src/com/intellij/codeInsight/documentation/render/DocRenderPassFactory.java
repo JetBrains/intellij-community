@@ -140,6 +140,7 @@ public final class DocRenderPassFactory implements TextEditorHighlightingPassFac
     DocumentationHtmlUtil.removeEmptySections$intellij_platform_lang_impl(document);
     DocumentationHtmlUtil.addParagraphsIfNeeded$intellij_platform_lang_impl(
       document, "table." + CLASS_SECTIONS + " td[valign=top]");
+    DocumentationHtmlUtil.wrapInlineContentNextToParagraphs$intellij_platform_lang_impl(document);
     DocumentationHtmlUtil.addExternalLinkIcons$intellij_platform_lang_impl(document);
     document.outputSettings().prettyPrint(false);
     return document.html();
