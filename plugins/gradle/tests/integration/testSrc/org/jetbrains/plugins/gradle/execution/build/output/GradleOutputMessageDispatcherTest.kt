@@ -86,7 +86,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("task output\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -139,7 +139,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("task2 output\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent1)
           event(startEvent2)
           event(finishEvent1)
@@ -164,7 +164,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
     val startEvent = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
     val finishEvent = FinishEvent.builder(startEvent.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
     val multicaster = RecordingBuildEventMulticaster()
@@ -189,7 +189,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("output after finish event\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -204,11 +204,11 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test up to date task with no output closes cleanly`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val startEvent = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
-    val finishEvent = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val startEvent = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent = FinishEvent.builder(startEvent.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
     val multicaster = RecordingBuildEventMulticaster()
@@ -227,7 +227,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           event(startBuildEvent)
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -238,13 +238,13 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test task re-invocation both outputs parsed under task name`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val startEvent1 = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
-    val finishEvent1 = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
-    val startEvent2 = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
-    val finishEvent2 = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val startEvent1 = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent1 = FinishEvent.builder(startEvent1.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val startEvent2 = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent2 = FinishEvent.builder(startEvent2.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
     val multicaster = RecordingBuildEventMulticaster()
@@ -276,7 +276,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("second run\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent1)
           event(finishEvent1)
           event(startEvent2)
@@ -297,9 +297,9 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test output before any start event falls back to root reader`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
     val multicaster = RecordingBuildEventMulticaster()
@@ -327,11 +327,11 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test output after build successful goes to root reader`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val startEvent = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
-    val finishEvent = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val startEvent = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent = FinishEvent.builder(startEvent.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
     val multicaster = RecordingBuildEventMulticaster()
@@ -361,7 +361,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("2 actionable tasks: 2 executed\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -376,11 +376,11 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test parser-generated events are re-parented to task event id`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val startEvent = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
-    val finishEvent = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val startEvent = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent = FinishEvent.builder(startEvent.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = BuildOutputParser { _, reader, messageConsumer ->
       reader.readAllLines()
@@ -410,7 +410,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("task output\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -426,11 +426,11 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test output arrives before start event has correct parentEventId`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val startEvent = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
-    val finishEvent = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val startEvent = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent = FinishEvent.builder(startEvent.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val multicaster = RecordingBuildEventMulticaster()
     GradleOutputMessageDispatcher(buildId, multicaster, emptyList(), settings).use { dispatcher ->
@@ -450,7 +450,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("task output\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -465,11 +465,11 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test output after configure line goes to root reader`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("", DefaultBuildDescriptor(buildId, "", "", 0L)).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "", SuccessResultImpl()).build()
-    val startEvent = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
-    val finishEvent = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "", SuccessResultImpl()).build()
+    val startEvent = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent = FinishEvent.builder(startEvent.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
 
     val parser = RecordingBuildOutputParser()
     val multicaster = RecordingBuildEventMulticaster()
@@ -499,7 +499,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("configure output\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -520,7 +520,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
     val startEvent = StartEvent.builder(StartId(), ":test").withParentId(startBuildEvent.id).build()
-    val finishEvent = FinishEvent.builder(startEvent.id, ":test", SuccessResultImpl()).withParentId(startEvent.parentId).build()
+    val finishEvent = FinishEvent.builder(startEvent.id, ":test", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
     val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
@@ -545,7 +545,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           event(startBuildEvent)
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           event(startEvent)
           event(finishEvent)
         }
@@ -561,9 +561,9 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test output during close is ignored and parser events of the flush pass`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     lateinit var dispatcher: GradleOutputMessageDispatcher
 
@@ -601,7 +601,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           rootOutput("root output 2\n")
           event(finishBuildEvent)
         }
-        node(buildId) {
+        node(startBuildEvent.id) {
           messageEvent(MessageEvent.Kind.ERROR, "late message")
         }
       },
@@ -611,10 +611,10 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
 
   @Test
   fun `test calls after close are ignored`() {
-    val buildId = Any()
+    val buildId = BuildId()
     val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
-    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
-    val lateStartEvent = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
+    val lateStartEvent = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
     val completionCounter = AtomicInteger()
 
     val parser = RecordingBuildOutputParser()
