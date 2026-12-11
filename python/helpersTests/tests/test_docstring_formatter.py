@@ -109,9 +109,10 @@ class DocstringFormatterTest(HelpersTestCase):
         args = [sys.executable, helper_path, '--format', self.docstring_format]
         if self.fragments_mode:
             args.append('--fragments')
+        # No PYTHONPATH: the helper finds the bundled docutils itself (PY-94822).
         result = self.run_process(args,
                                   input=stdin,
-                                  env={'PYTHONPATH': docutils_root})
+                                  env={'PYTHONPATH': None})
         if result.stderr:
             raise AssertionError("Non-empty stderr for docstring_formatter.py:\n"
                                  "{}".format(result.stderr))

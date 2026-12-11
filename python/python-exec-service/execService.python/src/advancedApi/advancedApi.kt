@@ -7,22 +7,18 @@ import com.intellij.python.community.execService.ExecOptions
 import com.intellij.python.community.execService.ExecService
 import com.intellij.python.community.execService.ExecuteGetProcessError
 import com.intellij.python.community.execService.HowToReportFile.AnArgument
-import com.intellij.python.community.execService.HowToReportFile.EnvVar
 import com.intellij.python.community.execService.ProcessInteractiveHandler
 import com.intellij.python.community.execService.ProcessOutputTransformer
 import com.intellij.python.community.execService.PyProcessListener
 import com.intellij.python.community.execService.impl.transformerToHandler
-import com.intellij.python.community.execService.RelativePath
 import com.intellij.python.community.execService.python.PyHelper
 import com.intellij.python.community.execService.python.StdInProvider
 import com.intellij.python.community.execService.python.impl.asChannelConsumer
 import com.intellij.python.community.execService.reportOutputAsProgress
 import com.intellij.python.community.helpersLocator.PythonHelpersLocator
 import com.jetbrains.python.PYTHONIOENCODING
-import com.jetbrains.python.PYTHONPATH
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
-import com.jetbrains.python.impl.PY3_HELPER_DEPENDENCIES_DIR
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,14 +84,15 @@ suspend fun ExecService.executeHelperGetProcess(
   )
 
 /**
- * Adds [helper] as an argument, and the helper dependencies directory to `PYTHONPATH`.
- * The full helpers directory is copied to the remote system if necessary.
+ * Adds [helper] as an argument. The full helpers directory is copied to the remote system if necessary.
+ *
+ * It does not change `PYTHONPATH`, so the helper sees the one of the user. A helper that needs a bundled library adds
+ * its directory to `sys.path` itself.
  */
 private suspend fun Args.addHelper(helper: PyHelper): Args =
   withContext(Dispatchers.IO) {
     addLocalDir(PythonHelpersLocator.getCommunityHelpersRoot()) {
       findChild(helper, andReport = { it to AnArgument })
-      findChild(RelativePath(PY3_HELPER_DEPENDENCIES_DIR), andReport = { it to EnvVar(PYTHONPATH) })
     }
   }
 
