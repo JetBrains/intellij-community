@@ -3,6 +3,13 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+jps_test(
+    name = "buildView-tests_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":buildView-tests_test_lib"],
+)
+### skip generation section `test intellij.platform.buildView.tests`
+
 ### auto-generated section `dev intellij.platform.buildView` start
 content_module_jar(module = ":buildView")
 ### auto-generated section `dev intellij.platform.buildView` end
@@ -127,10 +134,3 @@ jps_module(
     target = "buildView-tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.buildView.tests` end
-
-### auto-generated section `test intellij.platform.buildView.tests` start
-jps_test(
-    name = "buildView-tests_test",
-    runtime_deps = [":buildView-tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.buildView.tests` end
