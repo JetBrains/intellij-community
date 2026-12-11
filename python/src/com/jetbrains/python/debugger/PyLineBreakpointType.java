@@ -51,7 +51,7 @@ public class PyLineBreakpointType extends XLineBreakpointTypeBase {
     new Class[]{PsiWhiteSpace.class, PsiComment.class, PyAstGlobalStatement.class, PyAstNonlocalStatement.class};
 
   public PyLineBreakpointType() {
-    super(ID, PyBundle.message("debugger.line.breakpoint.type"), PyDebuggerFacade.getInstance().createEditorsProvider());
+    super(ID, PyBundle.message("debugger.line.breakpoint.type"), PyDebuggerFacade.getInstance().createEditorsProvider(null));
   }
 
   public PyLineBreakpointType(final @NotNull String id, final @NotNull @Nls String title, @Nullable XDebuggerEditorsProvider editorsProvider) {

@@ -547,7 +547,8 @@ public final class PythonConsoleView extends LanguageConsoleImpl implements Obse
     Project project = getProject();
     PyStackFrame stackFrame = new PyStackFrame(project, consoleCommunication, new PyStackFrameInfo("", "", "", null), null);
     stackFrame.restoreChildrenDescriptors(myDescriptorsCache);
-    final XStandaloneVariablesView view = new XStandaloneVariablesView(project, PyDebuggerFacade.getInstance().createEditorsProvider(), stackFrame);
+    final XStandaloneVariablesView view =
+      new XStandaloneVariablesView(project, PyDebuggerFacade.getInstance().createEditorsProvider(null), stackFrame);
     consoleCommunication.addCommunicationListener(new ConsoleCommunicationListener() {
       @Override
       public void commandExecuted(boolean more) {

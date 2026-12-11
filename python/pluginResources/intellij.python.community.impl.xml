@@ -263,6 +263,8 @@
                         serviceImplementation="com.jetbrains.python.run.PyCommonOptionsFormFactoryImpl"/>
     <completion.contributor language="Python" id="pythonConsoleCompletionBlocking" order="first"
                             implementationClass="com.jetbrains.python.console.completion.PythonConsoleCompletionBlockingContributor"/>
+    <completion.contributor language="Python" id="pyDebuggerRuntimeCompletion" order="first, after pythonConsoleCompletionBlocking"
+                            implementationClass="com.jetbrains.python.debugger.PyDebuggerRuntimeCompletionContributor"/>
 
     <projectService serviceInterface="com.jetbrains.python.codeInsight.completion.runtime.patProvider.RemoteFilePathRetrievalService"
                     open="true"

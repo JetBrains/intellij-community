@@ -89,7 +89,7 @@ public final class PyExceptionBreakpointType
   @Override
   public @Nullable XDebuggerEditorsProvider getEditorsProvider(@NotNull XBreakpoint<PyExceptionBreakpointProperties> breakpoint,
                                                                @NotNull Project project) {
-    return PyDebuggerFacade.getInstance().createEditorsProvider();
+    return PyDebuggerFacade.getInstance().createEditorsProvider(null);
   }
 
   @Override

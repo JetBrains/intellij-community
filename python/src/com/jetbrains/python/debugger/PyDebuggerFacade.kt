@@ -8,6 +8,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.util.LocalTimeCounter
+import com.intellij.xdebugger.XDebugSession
 import com.intellij.xdebugger.XSourcePosition
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProviderBase
@@ -23,7 +24,11 @@ interface PyDebuggerFacade {
 
   fun createSourcePositionResolver(frame: XStackFrame, project: Project): PySourcePositionResolverBase?
 
-  fun createEditorsProvider(): XDebuggerEditorsProvider
+  /**
+   * Creates the editors provider of the debugger expressions.
+   * When [process] is set, the provider of the LSP mode completes the expressions with the names that [process] knows at runtime.
+   */
+  fun createEditorsProvider(process: PyDebugProcess?): XDebuggerEditorsProvider
 
   fun createConfigureTypeRendererLink(typeRendererId: String?, project: Project?, debugValue: PyDebugValue?): XDebuggerTreeNodeHyperlink?
 
@@ -49,7 +54,8 @@ internal class PyDefaultDebuggerFacade : PyDebuggerFacade {
 
   override fun createSourcePositionResolver(frame: XStackFrame, project: Project): PySourcePositionResolverBase? = null
 
-  override fun createEditorsProvider(): XDebuggerEditorsProvider = PyPlainDebuggerEditorsProvider
+  override fun createEditorsProvider(process: PyDebugProcess?): XDebuggerEditorsProvider =
+    PyPlainDebuggerEditorsProvider(process?.session, process)
 
   override fun createConfigureTypeRendererLink(typeRendererId: String?, project: Project?, debugValue: PyDebugValue?): XDebuggerTreeNodeHyperlink? =
     null
@@ -61,11 +67,18 @@ internal class PyDefaultDebuggerFacade : PyDebuggerFacade {
 
 /**
  * Edits an expression as a plain Python file, without a context in the debugged code.
+ * When [session] and [process] are set, [PyDebuggerRuntimeCompletionContributor] completes the expression through [process].
  */
-private object PyPlainDebuggerEditorsProvider : XDebuggerEditorsProviderBase() {
+internal class PyPlainDebuggerEditorsProvider(
+  private val session: XDebugSession?,
+  private val process: PyDebugProcessWithConsole?,
+) : XDebuggerEditorsProviderBase() {
   override fun getFileType(): FileType = PythonFileType.INSTANCE
 
-  override fun createExpressionCodeFragment(project: Project, text: String, context: PsiElement?, isPhysical: Boolean): PsiFile =
-    PsiFileFactory.getInstance(project)
+  override fun createExpressionCodeFragment(project: Project, text: String, context: PsiElement?, isPhysical: Boolean): PsiFile {
+    val fragment = PsiFileFactory.getInstance(project)
       .createFileFromText("fragment.py", PythonFileType.INSTANCE, text, LocalTimeCounter.currentTime(), isPhysical)
+    if (session != null && process != null) PyDebuggerRuntimeCompletionContributor.bindProcess(fragment, session, process)
+    return fragment
+  }
 }

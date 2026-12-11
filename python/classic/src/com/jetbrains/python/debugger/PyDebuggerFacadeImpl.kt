@@ -24,7 +24,7 @@ internal class PyDebuggerFacadeImpl : PyDebuggerFacade {
   override fun createSourcePositionResolver(frame: XStackFrame, project: Project): PySourcePositionResolverBase =
     PySourcePositionResolver(frame, project)
 
-  override fun createEditorsProvider(): XDebuggerEditorsProvider = PyDebuggerEditorsProvider()
+  override fun createEditorsProvider(process: PyDebugProcess?): XDebuggerEditorsProvider = PyDebuggerEditorsProvider()
 
   override fun createConfigureTypeRendererLink(typeRendererId: String?, project: Project?, debugValue: PyDebugValue?): XDebuggerTreeNodeHyperlink =
     ConfigureTypeRenderersHyperLink(typeRendererId, project, debugValue)

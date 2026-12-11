@@ -201,7 +201,7 @@ public class PyDebugProcess extends XDebugProcess
     }
     myBreakpointHandlers = breakpointHandlers.toArray(XBreakpointHandler.EMPTY_ARRAY);
 
-    myEditorsProvider = PyDebuggerFacade.getInstance().createEditorsProvider();
+    myEditorsProvider = PyDebuggerFacade.getInstance().createEditorsProvider(this);
     myProcessHandler = processHandler;
     myExecutionConsole = executionConsole;
     if (myProcessHandler != null) {
