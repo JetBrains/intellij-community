@@ -1,6 +1,8 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.externalSystem.service.project.manage;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl;
 import com.intellij.openapi.externalSystem.model.DataNode;
 import com.intellij.openapi.externalSystem.model.Key;
@@ -13,12 +15,15 @@ import com.intellij.openapi.externalSystem.util.Order;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.Ref;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.RunAll;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ConcurrencyUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,7 +36,20 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
-public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class ProjectDataManagerImplTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<Disposable> testDisposable = disposableFixture();
+
+  @Test
   public void testDataServiceIsCalledIfNoNodes() {
     final List<String> callTrace = new ArrayList<>();
 
@@ -40,11 +58,12 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
         new DataNode<>(ProjectKeys.PROJECT, new ProjectData(ProjectSystemId.IDE,
                                                             "externalName",
                                                             "externalPath",
-                                                            "linkedPath"), null), myProject);
+                                                            "linkedPath"), null), projectFixture.get());
 
-    assertContainsElements(callTrace, "computeOrphanData");
+    assertThat(callTrace).contains("computeOrphanData");
   }
 
+  @Test
   public void testDataServiceKeyOrdering() {
     final List<String> callTrace = new ArrayList<>();
 
@@ -53,9 +72,9 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
         new DataNode<>(ProjectKeys.PROJECT, new ProjectData(ProjectSystemId.IDE,
                                                             "externalName",
                                                             "externalPath",
-                                                            "linkedPath"), null), myProject);
+                                                            "linkedPath"), null), projectFixture.get());
 
-    assertOrderedEquals(callTrace,
+    assertThat(callTrace).containsExactly(
                         "importData",
                         "computeOrphanData",
                         "removeData",
@@ -64,6 +83,7 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
                         "removeDataAfter");
   }
 
+  @Test
   public void testConcurrentDataServiceAccess() {
     int n = 100;
     final List<String> callTrace = new ArrayList<>();
@@ -109,6 +129,7 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
   }
 
 
+  @Test
   public void testConcurrentDataImport() {
     ProjectDataManagerImpl dataManager = ProjectDataManagerImpl.getInstance();
     ConcurrentDetectingDataService detectingService = new ConcurrentDetectingDataService();
@@ -125,7 +146,7 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
         @SuppressWarnings("SSBasedInspection")
         var t = new Thread(
           new RunAll(() -> testStart.await(),
-                     () -> dataManager.importData(p, myProject),
+                     () -> dataManager.importData(p, projectFixture.get()),
                      () -> unfinishedImportsCount.decrementAndGet()));
         t.start();
         return t;
@@ -133,12 +154,13 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
 
     testStart.countDown();
 
-    PlatformTestUtil.waitWithEventsDispatching("Project Data Import did not finish in time",
-                                               () -> unfinishedImportsCount.get() == 0, 5);
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitWithEventsDispatching("Project Data Import did not finish in time",
+                                                                                 () -> unfinishedImportsCount.get() == 0, 5));
     joinAll(threads, 100);
-    assertFalse("DataNodes must not be processed concurrently", detectingService.wasConcurrentRunDetected());
+    assertFalse(detectingService.wasConcurrentRunDetected(), "DataNodes must not be processed concurrently");
   }
 
+  @Test
   public void testDataImportExtensionLifecycleOrdering() {
     final List<String> callTrace = Collections.synchronizedList(new ArrayList<>());
 
@@ -153,7 +175,7 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
         callTrace.add("finalizeImportData");
       }
     };
-    com.intellij.testFramework.ExtensionTestUtil.maskExtensions(ProjectDataManager.ProjectDataImportExtension.EP_NAME, Collections.singletonList(extension), getTestRootDisposable());
+    com.intellij.testFramework.ExtensionTestUtil.maskExtensions(ProjectDataManager.ProjectDataImportExtension.EP_NAME, Collections.singletonList(extension), testDisposable.get());
 
     TestDataService serviceWithPostProcess = new TestDataService(callTrace) {
       @Override
@@ -166,9 +188,9 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
     };
     maskProjectDataServices(serviceWithPostProcess);
 
-    new ProjectDataManagerImpl().importData(createProjectDataStub(), myProject);
+    new ProjectDataManagerImpl().importData(createProjectDataStub(), projectFixture.get());
 
-    assertOrderedEquals(callTrace,
+    assertThat(callTrace).containsExactly(
                         "prepareImportData",
                         "importData",
                         "computeOrphanData",
@@ -212,7 +234,7 @@ public class ProjectDataManagerImplTest extends HeavyPlatformTestCase {
 
   private void maskProjectDataServices(TestDataService... services) {
     ((ExtensionPointImpl<ProjectDataService<?,?>>)ProjectDataService.EP_NAME.getPoint()).maskAll(Arrays.asList(services),
-                                                                                                 getTestRootDisposable(),
+                                                                                                 testDisposable.get(),
                                                                                                  false);
   }
 

@@ -174,7 +174,7 @@ jvm_library(
         "//platform/structuralsearch:structuralSearch",
         "//platform/structuralsearch/plugin",
         "//platform/todo/plugin",
-        "//libraries/junit4",
+        "//libraries/hamcrest",
         "//libraries/assertj-core",
         "//libraries/mockito",
         "//libraries/mockito-kotlin",

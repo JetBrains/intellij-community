@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.externalSystem.service.execution
 
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.USE_INTERNAL_JAVA
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.USE_JAVA_HOME
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.USE_PROJECT_JDK
@@ -25,39 +25,38 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.RunAll
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.EnvironmentUtil
 import com.intellij.util.SystemProperties
 import com.intellij.util.lang.JavaVersion
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 
-class ExternalSystemJdkUtilTest : UsefulTestCase() {
+@TestApplication
+class ExternalSystemJdkUtilTest {
 
-  lateinit var testFixture: IdeaProjectTestFixture
-  lateinit var project: Project
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val project: Project get() = projectFixture.get()
 
-  override fun setUp() {
-    super.setUp()
-    testFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name, true).fixture
-    testFixture.setUp()
-    project = testFixture.project
+  private val tempDir by tempPathFixture()
 
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
     allowJavaHomeAccess()
-  }
-
-  override fun tearDown() {
-    RunAll(
-      { testFixture.tearDown() },
-      { super.tearDown() }
-    ).run()
   }
 
   private fun allowJavaHomeAccess() {
@@ -66,7 +65,7 @@ class ExternalSystemJdkUtilTest : UsefulTestCase() {
   }
 
   @Test
-  fun testGetJdk() {
+  fun testGetJdk(): Unit = timeoutRunBlocking {
     assertThat(getJdk(project, null)).isNull()
 
     assertThat(resolveJdkName(null as Sdk?, USE_INTERNAL_JAVA)?.homePath)
@@ -82,8 +81,8 @@ class ExternalSystemJdkUtilTest : UsefulTestCase() {
     }
 
     val sdk = IdeaTestUtil.getMockJdk9()
-    WriteAction.run<Throwable> {
-      ProjectJdkTable.getInstance(project).addJdk(sdk, testFixture.testRootDisposable)
+    edtWriteAction {
+      ProjectJdkTable.getInstance(project).addJdk(sdk, testRootDisposable)
       ProjectRootManager.getInstance(project).projectSdk = sdk
     }
 
@@ -124,23 +123,23 @@ class ExternalSystemJdkUtilTest : UsefulTestCase() {
   }
 
   @Test
-  fun testGetAvailableJdkChoosesLatestSdk() {
+  fun testGetAvailableJdkChoosesLatestSdk(): Unit = timeoutRunBlocking {
 
     val sdk8 = createMockJdk(JavaVersion.compose(8))
     val sdk9 = createMockJdk(JavaVersion.compose(9))
 
-    WriteAction.run<Throwable> {
+    edtWriteAction {
       val jdkTable = ProjectJdkTable.getInstance(project)
-      jdkTable.addJdk(sdk8, testFixture.testRootDisposable)
-      jdkTable.addJdk(sdk9, testFixture.testRootDisposable)
+      jdkTable.addJdk(sdk8, testRootDisposable)
+      jdkTable.addJdk(sdk9, testRootDisposable)
     }
 
     assertThat(getAvailableJdk(project).second).isEqualTo(sdk9)
   }
 
   @Test
-  fun testGetAvailableJdkPrefersProjectSDKDependency() {
-    SdkType.EP_NAME.point.registerExtension(TestJavaDependentSdkType.getInstance(), testFixture.testRootDisposable)
+  fun testGetAvailableJdkPrefersProjectSDKDependency(): Unit = timeoutRunBlocking {
+    SdkType.EP_NAME.point.registerExtension(TestJavaDependentSdkType.getInstance(), testRootDisposable)
 
     val sdk8 = createMockJdk(JavaVersion.compose(8))
     val sdk9 = createMockJdk(JavaVersion.compose(9))
@@ -150,13 +149,13 @@ class ExternalSystemJdkUtilTest : UsefulTestCase() {
     sdkModificator.versionString = "1.0"
     sdkModificator.homePath = "fake/path"
     sdkModificator.sdkAdditionalData = TestJavaDependentAdditionalData(sdk8.name)
-    ApplicationManager.getApplication().runWriteAction { sdkModificator.commitChanges() }
+    edtWriteAction { sdkModificator.commitChanges() }
 
-    WriteAction.run<Throwable> {
+    edtWriteAction {
       with(ProjectJdkTable.getInstance(project)) {
-        addJdk(sdk8, testFixture.testRootDisposable)
-        addJdk(sdk9, testFixture.testRootDisposable)
-        addJdk(dependentSDK, testFixture.testRootDisposable)
+        addJdk(sdk8, testRootDisposable)
+        addJdk(sdk9, testRootDisposable)
+        addJdk(dependentSDK, testRootDisposable)
       }
       ProjectRootManager.getInstance(project).projectSdk = dependentSDK
     }
@@ -166,13 +165,13 @@ class ExternalSystemJdkUtilTest : UsefulTestCase() {
 
 
   @Test
-  fun testIsSdkRegisteredInSdkTable() {
+  fun testIsSdkRegisteredInSdkTable(): Unit = timeoutRunBlocking {
     val sdk = createMockJdk(JavaVersion.compose(21))
 
     assertThat(ExternalSystemJdkUtil.isSdkRegisteredInSdkTable(project, sdk)).isFalse()
 
-    WriteAction.run<Throwable> {
-      ProjectJdkTable.getInstance(project).addJdk(sdk, testFixture.testRootDisposable)
+    edtWriteAction {
+      ProjectJdkTable.getInstance(project).addJdk(sdk, testRootDisposable)
     }
 
     assertThat(ExternalSystemJdkUtil.isSdkRegisteredInSdkTable(project, sdk)).isTrue()
@@ -180,7 +179,7 @@ class ExternalSystemJdkUtilTest : UsefulTestCase() {
 
   private fun createMockJdk(jdkVersion: JavaVersion): Sdk {
     val jdkVersionStr = jdkVersion.toString()
-    val jdkDir = FileUtil.createTempDirectory(jdkVersionStr, null)
+    val jdkDir = Files.createTempDirectory(tempDir, jdkVersionStr).toFile()
     listOf("bin/javac",
            "bin/java",
            "jre/lib/rt.jar")

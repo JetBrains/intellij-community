@@ -8,13 +8,14 @@ import com.intellij.openapi.externalSystem.model.Key
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.model.internal.InternalExternalProjectInfo
 import com.intellij.openapi.externalSystem.model.project.ProjectData
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
+import com.intellij.openapi.project.Project
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.io.createParentDirectories
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.BDDAssertions.then
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.IOException
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteIfExists
@@ -24,30 +25,14 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.reflect.jvm.jvmName
 
-class ExternalProjectsDataStorageTest : UsefulTestCase() {
-  lateinit var myFixture: IdeaProjectTestFixture
-
-  override fun setUp() {
-    super.setUp()
-    myFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name).fixture
-    myFixture.setUp()
-  }
-
-  override fun tearDown() {
-    try {
-      myFixture.tearDown()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
-  }
+@TestApplication
+class ExternalProjectsDataStorageTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val project: Project get() = projectFixture.get()
 
   @Test
   fun `test external project data is saved and loaded`() = runBlocking<Unit> {
-    val dataStorage = ExternalProjectsDataStorage(myFixture.project)
+    val dataStorage = ExternalProjectsDataStorage(project)
 
     val testSystemId = ProjectSystemId("Test")
     val externalName = "external_name"
@@ -68,7 +53,7 @@ class ExternalProjectsDataStorageTest : UsefulTestCase() {
 
   @Test
   fun `test external project data updated before storage initialization is not lost`() = runBlocking<Unit> {
-    val dataStorage = ExternalProjectsDataStorage(myFixture.project)
+    val dataStorage = ExternalProjectsDataStorage(project)
 
     val testSystemId = ProjectSystemId("Test")
     val externalName1 = "external_name1"
@@ -97,7 +82,8 @@ class ExternalProjectsDataStorageTest : UsefulTestCase() {
     thenList.anyMatch { it.externalProjectStructure?.data?.externalName == externalName2 }
   }
 
-  fun `test external project data is marked as broken after invalidating`() = runBlocking {
+  @Test
+  fun `test external project data is marked as broken after invalidating`(): Unit = runBlocking {
     val brokenMarkerPath = PathManager.getSystemDir().resolve("external_build_system").resolve(".broken")
 
     val brokenContent: String? = try {
@@ -111,7 +97,7 @@ class ExternalProjectsDataStorageTest : UsefulTestCase() {
       brokenMarkerPath.deleteIfExists()
       brokenMarkerPath.parent.deleteIfExists()
       InvalidateCacheService.invalidateCaches { true }
-      assertTrue("Broken marker should exists after invalidating caches", brokenMarkerPath.exists())
+      assertTrue(brokenMarkerPath.exists(), "Broken marker should exists after invalidating caches")
     }
     finally {
       if (brokenContent != null) {

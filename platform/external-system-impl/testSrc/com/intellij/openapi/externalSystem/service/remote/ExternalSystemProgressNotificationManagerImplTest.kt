@@ -1,6 +1,7 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.externalSystem.service.remote
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
@@ -11,34 +12,33 @@ import com.intellij.openapi.externalSystem.service.remote.ExternalSystemProgress
 import com.intellij.openapi.externalSystem.service.remote.ExternalSystemProgressNotificationManagerImpl.Companion.getListeners
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.RunAll
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class ExternalSystemProgressNotificationManagerImplTest : UsefulTestCase() {
+@TestApplication
+class ExternalSystemProgressNotificationManagerImplTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  lateinit var testFixture: IdeaProjectTestFixture
-  lateinit var project: Project
+  private val project: Project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   lateinit var notificationManager: ExternalSystemProgressNotificationManager
 
-  override fun setUp() {
-    super.setUp()
-
-    testFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name).fixture
-    testFixture.setUp()
-    project = testFixture.project
+  @BeforeEach
+  fun setUp() {
     notificationManager = ExternalSystemProgressNotificationManager.getInstance()
   }
 
-  override fun tearDown() {
-    RunAll(
-      { testFixture.tearDown() },
-      { super.tearDown() }
-    ).run()
-  }
-
+  @Test
   fun `test listener cleanup`() {
     val existingListeners = getListeners()
     val disposable = Disposer.newDisposable(testRootDisposable, "test task listener cleanup")

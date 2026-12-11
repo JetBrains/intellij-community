@@ -58,15 +58,14 @@ import com.intellij.platform.workspace.jps.entities.exModuleOptions
 import com.intellij.platform.workspace.storage.MutableEntityStorage.Companion.from
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.createProjectAndUseInLoadComponentStateMode
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.io.FileTextMatcher
 import com.intellij.util.io.assertMatches
@@ -81,37 +80,26 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.serialization.SerializationConstants
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.invariantSeparatorsPathString
 
+@TestApplication
 class ExternalSystemStorageTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
-  }
-
-  @JvmField
-  @Rule
-  val disposableRule = DisposableRule()
-
-  @JvmField
-  @Rule
-  val tempDirManager = TemporaryDirectory()
+  private val tempDir by tempPathFixture()
 
   @Test
   fun `save single mavenized module`() = saveProjectInExternalStorageAndCheckResult("singleModule") { project, projectDir ->
@@ -142,7 +130,7 @@ class ExternalSystemStorageTest {
 
   @Test
   fun `applying external system options twice`() {
-    createProjectAndUseInLoadComponentStateMode(tempDirManager, directoryBased = true, useDefaultProjectSettings = false) { project ->
+    createProjectAndUseInLoadComponentStateMode(tempDir, directoryBased = true, useDefaultProjectSettings = false) { project ->
       runBlocking {
         edtWriteAction {
           val projectDir = project.stateStore.directoryStorePath!!.parent
@@ -737,7 +725,8 @@ class ExternalSystemStorageTest {
     suppressLogs {
       loadModifySaveAndCheck("multipleModulesWithSameNameDifferentCase", "multipleModulesWithSameNameDifferentCaseFixed") {
         val modules = ModuleManager.getInstance(it).modules
-        val module = assertOneElement(modules)
+        assertEquals(1, modules.size, modules.contentToString())
+        val module = modules.single()
         assertEquals("test", module.name)
       }
     }
@@ -816,7 +805,7 @@ class ExternalSystemStorageTest {
     }
   }
 
-  @Test(expected = Test.None::class)
+  @Test
   fun `get modifiable models of renamed module`() = loadProjectAndCheckResults("singleModuleWithImportedSubFacet") { project ->
     runWriteActionAndWait {
       val newModule = ModuleManager.getInstance(project).newModule("myModule", EmptyModuleType.EMPTY_MODULE)
@@ -864,11 +853,11 @@ class ExternalSystemStorageTest {
     if (subFacetSource != null) assertEquals(subFacetSource.id, subFacet.externalSource!!.id)
   }
 
-  @Before
+  @BeforeEach
   fun registerFacetType() {
     WriteAction.runAndWait<RuntimeException> {
-      FacetType.EP_NAME.point.registerExtension(MockFacetType(), disposableRule.disposable)
-      FacetType.EP_NAME.point.registerExtension(MockSubFacetType(), disposableRule.disposable)
+      FacetType.EP_NAME.point.registerExtension(MockFacetType(), disposable)
+      FacetType.EP_NAME.point.registerExtension(MockSubFacetType(), disposable)
     }
   }
 
@@ -888,7 +877,7 @@ class ExternalSystemStorageTest {
                                         storeExternally: Boolean,
                                         setupProject: (Project, Path) -> Unit) {
     runBlocking {
-      createProjectAndUseInLoadComponentStateMode(tempDirManager, directoryBased = true, useDefaultProjectSettings = false) { project ->
+      createProjectAndUseInLoadComponentStateMode(tempDir, directoryBased = true, useDefaultProjectSettings = false) { project ->
         ExternalProjectsManagerImpl.getInstance(project).setStoreExternally(storeExternally)
         val projectDir = project.stateStore.directoryStorePath!!.parent
         val cacheDir = ExternalProjectsDataStorage.getProjectConfigurationDir(project)
@@ -912,13 +901,13 @@ class ExternalSystemStorageTest {
 
   private fun saveAndCompare(project: Project, dataDirNameToCompareWith: String) {
     val cacheDir = ExternalProjectsDataStorage.getProjectConfigurationDir(project)
-    Disposer.register(disposableRule.disposable, Disposable { cacheDir.delete() })
+    Disposer.register(disposable, Disposable { cacheDir.delete() })
 
     runBlocking {
       project.stateStore.save()
     }
 
-    val expectedDir = tempDirManager.newPath("expectedStorage")
+    val expectedDir = Files.createTempDirectory(tempDir, "expectedStorage")
     FileUtil.copyDir(testDataRoot.resolve("common").toFile(), expectedDir.toFile())
     val originalExpectedDir = testDataRoot.resolve(dataDirNameToCompareWith)
     FileUtil.copyDir(originalExpectedDir.toFile(), expectedDir.toFile())
@@ -932,7 +921,7 @@ class ExternalSystemStorageTest {
                                       FileTextMatcher.ignoreBlankLines()) // ignoreBlankLines ignores separators too
     }
     else {
-      assertTrue("$cacheDir doesn't exist", !Files.exists(cacheDir) || isFolderWithoutFiles(cacheDir.toFile()))
+      assertTrue(!Files.exists(cacheDir) || isFolderWithoutFiles(cacheDir.toFile()), "$cacheDir doesn't exist")
     }
   }
 
@@ -970,7 +959,7 @@ class ExternalSystemStorageTest {
     }
     doNotEnableExternalStorageByDefaultInTests {
       runBlocking {
-        createOrLoadProject(tempDirManager, ::copyProjectFiles, loadComponentState = true, useDefaultProjectSettings = false) {
+        createOrLoadProject(tempDir, ::copyProjectFiles, loadComponentState = true, useDefaultProjectSettings = false) {
           checkProject(it)
         }
       }

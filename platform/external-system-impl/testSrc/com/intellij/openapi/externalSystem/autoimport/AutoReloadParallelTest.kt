@@ -4,11 +4,21 @@ package com.intellij.openapi.externalSystem.autoimport
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemModificationType.EXTERNAL
 import com.intellij.openapi.externalSystem.util.Parallel.Companion.parallel
 import com.intellij.openapi.vfs.writeText
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 
-class AutoReloadParallelTest : AutoReloadParallelTestCase() {
+@TestApplication
+class AutoReloadParallelTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  fun `test merge started project reloads from explicit reload`() {
+  private val autoReload by autoReloadFixture(projectFixture, parallel = true)
+
+  @Test
+  fun `test merge started project reloads from explicit reload`(): Unit = with(autoReload) {
     test {
       parallel {
         thread {
@@ -28,7 +38,8 @@ class AutoReloadParallelTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test merge project reloads from external modification`() {
+  @Test
+  fun `test merge project reloads from external modification`(): Unit = with(autoReload) {
     test { settingsFile ->
       parallel {
         thread {
@@ -46,7 +57,8 @@ class AutoReloadParallelTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test merge project reloads from batch modification`() {
+  @Test
+  fun `test merge project reloads from batch modification`(): Unit = with(autoReload) {
     test { settingsFile ->
       waitForAllProjectActivities {
         modification {
@@ -57,7 +69,8 @@ class AutoReloadParallelTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test merge project reloads with different nature`() {
+  @Test
+  fun `test merge project reloads with different nature`(): Unit = with(autoReload) {
     test { settingsFile ->
       parallel {
         thread {
@@ -80,7 +93,8 @@ class AutoReloadParallelTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test merge sequent project reloads from explicit reload`() {
+  @Test
+  fun `test merge sequent project reloads from explicit reload`(): Unit = with(autoReload) {
     test {
       val threadNum = maxOf(Runtime.getRuntime().availableProcessors(), 10)
       parallel {
@@ -101,7 +115,8 @@ class AutoReloadParallelTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test force sync action during sync`() {
+  @Test
+  fun `test force sync action during sync`(): Unit = with(autoReload) {
     test {
       val expectedRefreshes = 10
       val latch = CountDownLatch(expectedRefreshes)
@@ -119,7 +134,8 @@ class AutoReloadParallelTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test settings file creating during sync`() {
+  @Test
+  fun `test settings file creating during sync`(): Unit = with(autoReload) {
     test { settingsFile ->
       waitForAllProjectActivities {
         settingsFile.delete()
@@ -143,7 +159,7 @@ class AutoReloadParallelTest : AutoReloadParallelTestCase() {
    * It means that files don't affect the auto-sync project status.
    * (These modifications ignored)
    */
-  fun `_test settings file modification during sync`() {
+  fun `_test settings file modification during sync`(): Unit = with(autoReload) {
     test { settingsFile ->
       val expectedRefreshes = 10
       whenReloading(expectedRefreshes - 1) {

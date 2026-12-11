@@ -2,10 +2,20 @@
 package com.intellij.openapi.externalSystem.autoimport
 
 import com.intellij.openapi.util.Ref
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Test
 
-class AutoReloadExternalSystemTest : AutoReloadExternalSystemTestCase() {
+@TestApplication
+class AutoReloadExternalSystemTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  fun `test modification tracking disabled by ES plugin`() {
+  private val autoReload by autoReloadFixture(projectFixture)
+
+  @Test
+  fun `test modification tracking disabled by ES plugin`(): Unit = with(autoReload) {
     val autoImportAwareCondition = Ref.create(true)
     testWithDummyExternalSystem(autoImportAwareCondition) { settingsFile ->
       settingsFile.appendString("println 'hello'")

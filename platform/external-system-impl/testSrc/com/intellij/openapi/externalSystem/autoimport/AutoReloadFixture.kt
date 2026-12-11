@@ -7,30 +7,44 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.ComponentManager
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.externalSystem.ExternalSystemAutoImportAware
+import com.intellij.openapi.externalSystem.ExternalSystemManager
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemModificationType.INTERNAL
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings.AutoReloadType
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings.AutoReloadType.ALL
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings.AutoReloadType.NONE
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings.AutoReloadType.SELECTIVE
 import com.intellij.openapi.externalSystem.autoimport.MockProjectAware.ReloadCollisionPassType
+import com.intellij.openapi.externalSystem.importing.ProjectResolverPolicy
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
+import com.intellij.openapi.externalSystem.service.project.autoimport.ProjectAware
+import com.intellij.openapi.externalSystem.service.remote.ExternalSystemProgressNotificationManagerImpl
 import com.intellij.openapi.externalSystem.util.AbstractCrcCalculator
 import com.intellij.openapi.externalSystem.util.ExternalSystemCrcCalculator
 import com.intellij.openapi.progress.util.BackgroundTaskUtil
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Computable
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.io.getResolvedPath
+import com.intellij.openapi.util.io.toCanonicalPath
 import com.intellij.openapi.util.use
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.findOrCreateDirectory
 import com.intellij.openapi.vfs.findOrCreateFile
 import com.intellij.openapi.vfs.readText
 import com.intellij.openapi.vfs.writeBytes
 import com.intellij.openapi.vfs.writeText
-import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestCase
+import com.intellij.platform.externalSystem.testFramework.TestExternalSystemManager
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.RunAll.Companion.runAll
+import com.intellij.testFramework.TestObservation
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.testFramework.refreshVfs
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.utils.editor.saveToDisk
@@ -40,52 +54,80 @@ import com.intellij.testFramework.utils.vfs.createFile
 import com.intellij.testFramework.utils.vfs.deleteRecursively
 import com.intellij.testFramework.utils.vfs.getFile
 import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.appendText
+import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Creates an [AutoReloadFixture] on the project of [projectFixture].
+ * Each test gets a new project root directory, a new project tracker, and new project tracker settings.
+ * When [parallel] is true, [AutoReloadFixture.test] enables the async auto-reload and runs its block [TEST_ATTEMPTS] times.
+ */
+fun autoReloadFixture(projectFixture: TestFixture<Project>, parallel: Boolean = false): TestFixture<AutoReloadFixture> = testFixture {
+  val project = projectFixture.init()
+  TestObservation.awaitConfiguration(project)
+  val tempDir = tempPathFixture().init()
+  val projectRoot = withContext(Dispatchers.IO) {
+    val projectDir = tempDir.resolve("project").createDirectories()
+    LocalFileSystem.getInstance().refreshAndFindFileByNioFile(projectDir)!!
+  }
+  val fixture = AutoReloadFixture(project, projectRoot, parallel)
+  initialized(fixture) {
+    fixture.tearDown()
+  }
+}
+
+/**
+ * The project tracker of a test, the files of its project root, and the checks of the auto-reload state.
+ * Get it from [autoReloadFixture].
+ */
 @Suppress("unused", "MemberVisibilityCanBePrivate", "SameParameterValue")
-abstract class AutoReloadTestCase : ExternalSystemTestCase() {
+class AutoReloadFixture internal constructor(
+  val project: Project,
+  val projectRoot: VirtualFile,
+  private val parallel: Boolean,
+) {
 
-  override fun runInDispatchThread() = false
+  val testDisposable: Disposable = Disposer.newDisposable()
 
-  override fun getTestsTempDir() = "tmp${System.currentTimeMillis()}"
+  private val notificationAware get() = AutoImportProjectNotificationAware.getInstance(project)
+  private val projectTracker get() = AutoImportProjectTracker.getInstance(project)
+  private val projectTrackerSettings get() = AutoImportProjectTrackerSettings.getInstance(project)
 
-  override fun getExternalSystemConfigFileName() = throw UnsupportedOperationException()
+  val projectPath: String get() = projectRoot.path
 
-  protected lateinit var testDisposable: Disposable
-  private val notificationAware get() = AutoImportProjectNotificationAware.getInstance(myProject)
-  private val projectTracker get() = AutoImportProjectTracker.getInstance(myProject)
-  private val projectTrackerSettings get() = AutoImportProjectTrackerSettings.getInstance(myProject)
-
-  protected val projectRoot: VirtualFile get() = myProjectRoot!!
-
-  protected val projectNioPath: Path get() = projectRoot.toNioPath()
+  val projectNioPath: Path get() = projectRoot.toNioPath()
 
   private fun <R> runWriteAction(update: () -> R): R =
-    WriteCommandAction.runWriteCommandAction(myProject, Computable { update() })
+    WriteCommandAction.runWriteCommandAction(project, Computable { update() })
 
-  protected fun pathsOf(vararg files: VirtualFile): Set<String> =
+  fun pathsOf(vararg files: VirtualFile): Set<String> =
     files.mapTo(LinkedHashSet()) { it.path }
 
-  protected fun createFile(relativePath: String): VirtualFile =
+  fun createFile(relativePath: String): VirtualFile =
     runWriteAction { projectRoot.createFile(relativePath) }
 
-  protected fun findOrCreateFile(relativePath: String): VirtualFile =
+  fun findOrCreateFile(relativePath: String): VirtualFile =
     runWriteAction { projectRoot.findOrCreateFile(relativePath) }
 
-  protected fun findOrCreateDirectory(relativePath: String): VirtualFile =
+  fun findOrCreateDirectory(relativePath: String): VirtualFile =
     runWriteAction { projectRoot.findOrCreateDirectory(relativePath) }
 
-  protected fun getFile(relativePath: String): VirtualFile =
+  fun getFile(relativePath: String): VirtualFile =
     runWriteAction { projectRoot.getFile(relativePath) }
 
-  protected fun createIoFileUnsafe(relativePath: String): Path =
+  fun createIoFileUnsafe(relativePath: String): Path =
     projectNioPath.createFile(relativePath)
 
-  protected fun createIoFile(relativePath: String): VirtualFile {
+  fun createIoFile(relativePath: String): VirtualFile {
     projectNioPath.refreshVfs(relativePath) // ensure that file is removed from VFS
     projectNioPath.createFile(relativePath)
     return projectNioPath.getResolvedPath(relativePath).refreshAndGetVirtualFile()
@@ -97,43 +139,43 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     path.refreshVfs() // ensure that file is updated in VFS
   }
 
-  protected fun VirtualFile.appendLineInIoFile(line: String) =
+  fun VirtualFile.appendLineInIoFile(line: String) =
     appendStringInIoFile(line + "\n")
 
-  protected fun VirtualFile.appendStringInIoFile(string: String) =
+  fun VirtualFile.appendStringInIoFile(string: String) =
     updateIoFile { it.appendText(string) }
 
-  protected fun VirtualFile.replaceContentInIoFile(content: String) =
+  fun VirtualFile.replaceContentInIoFile(content: String) =
     updateIoFile { it.writeText(content) }
 
-  protected fun VirtualFile.replaceStringInIoFile(old: String, new: String) =
+  fun VirtualFile.replaceStringInIoFile(old: String, new: String) =
     updateIoFile { it.writeText(it.readText().replace(old, new)) }
 
-  protected fun VirtualFile.deleteIoFile() =
+  fun VirtualFile.deleteIoFile() =
     updateIoFile { it.deleteRecursively() }
 
-  protected fun VirtualFile.rename(name: String) =
+  fun VirtualFile.rename(name: String) =
     runWriteAction { rename(null, name) }
 
-  protected fun VirtualFile.copy(name: String, parentRelativePath: String = "."): VirtualFile =
+  fun VirtualFile.copy(name: String, parentRelativePath: String = "."): VirtualFile =
     runWriteAction {
       val parent = projectRoot.findOrCreateDirectory(parentRelativePath)
       copy(null, parent, name)
     }
 
-  protected fun VirtualFile.move(parent: VirtualFile) =
+  fun VirtualFile.move(parent: VirtualFile) =
     runWriteAction { move(null, parent) }
 
-  protected fun VirtualFile.removeContent() =
+  fun VirtualFile.removeContent() =
     runWriteAction { getOutputStream(null).close() }
 
-  protected fun VirtualFile.replaceContent(content: ByteArray) =
+  fun VirtualFile.replaceContent(content: ByteArray) =
     runWriteAction { writeBytes(content) }
 
-  protected fun VirtualFile.replaceContent(content: String) =
+  fun VirtualFile.replaceContent(content: String) =
     runWriteAction { writeText(content) }
 
-  protected fun VirtualFile.insertString(offset: Int, string: String) =
+  fun VirtualFile.insertString(offset: Int, string: String) =
     runWriteAction {
       val text = readText()
       val before = text.substring(0, offset)
@@ -141,7 +183,7 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
       writeText(before + string + after)
     }
 
-  protected fun VirtualFile.insertStringAfter(prefix: String, string: String) =
+  fun VirtualFile.insertStringAfter(prefix: String, string: String) =
     runWriteAction {
       val text = readText()
       val offset = text.indexOf(prefix)
@@ -150,19 +192,19 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
       writeText(before + prefix + string + after)
     }
 
-  protected fun VirtualFile.appendLine(line: String) =
+  fun VirtualFile.appendLine(line: String) =
     appendString(line + "\n")
 
-  protected fun VirtualFile.appendString(string: String) =
+  fun VirtualFile.appendString(string: String) =
     runWriteAction { writeText(readText() + string) }
 
-  protected fun VirtualFile.replaceString(old: String, new: String) =
+  fun VirtualFile.replaceString(old: String, new: String) =
     runWriteAction { writeText(readText().replaceFirst(old, new)) }
 
-  protected fun VirtualFile.delete() =
+  fun VirtualFile.delete() =
     runWriteAction { deleteRecursively() }
 
-  protected fun VirtualFile.modify(modificationType: ExternalSystemModificationType = INTERNAL) {
+  fun VirtualFile.modify(modificationType: ExternalSystemModificationType = INTERNAL) {
     when (modificationType) {
       INTERNAL -> appendLine(SAMPLE_TEXT)
       ExternalSystemModificationType.EXTERNAL -> appendLineInIoFile(SAMPLE_TEXT)
@@ -171,36 +213,36 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     }
   }
 
-  protected fun VirtualFile.revert() =
+  fun VirtualFile.revert() =
     replaceString("$SAMPLE_TEXT\n", "")
 
-  protected fun Document.save() =
+  fun Document.save() =
     runWriteAction { saveToDisk() }
 
-  protected fun Document.replaceContent(content: String) =
+  fun Document.replaceContent(content: String) =
     runWriteAction { setText(content) }
 
-  protected fun Document.replaceString(old: String, new: String) =
+  fun Document.replaceString(old: String, new: String) =
     runWriteAction {
       val startOffset = text.indexOf(old)
       val endOffset = startOffset + old.length
       replaceString(startOffset, endOffset, new)
     }
 
-  protected fun Document.appendLine(line: String) =
+  fun Document.appendLine(line: String) =
     appendString(line + "\n")
 
-  protected fun Document.appendString(string: String) =
+  fun Document.appendString(string: String) =
     runWriteAction { setText(text + string) }
 
-  protected fun Document.modify() =
+  fun Document.modify() =
     appendLine(SAMPLE_TEXT)
 
-  protected fun registerSettingsFile(projectAware: MockProjectAware, relativePath: String) {
+  fun registerSettingsFile(projectAware: MockProjectAware, relativePath: String) {
     projectAware.registerSettingsFile(projectNioPath.getResolvedPath(relativePath))
   }
 
-  protected fun register(projectAware: ExternalSystemProjectAware, activate: Boolean = true, parentDisposable: Disposable? = null) {
+  fun register(projectAware: ExternalSystemProjectAware, activate: Boolean = true, parentDisposable: Disposable? = null) {
     if (parentDisposable != null) {
       projectTracker.register(projectAware, parentDisposable)
     }
@@ -210,32 +252,32 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     if (activate) activate(projectAware.projectId)
   }
 
-  protected fun activate(projectId: ExternalSystemProjectId) {
+  fun activate(projectId: ExternalSystemProjectId) {
     projectTracker.activate(projectId)
   }
 
-  protected fun remove(projectId: ExternalSystemProjectId) = projectTracker.remove(projectId)
+  fun remove(projectId: ExternalSystemProjectId) = projectTracker.remove(projectId)
 
-  protected fun scheduleProjectReload() = projectTracker.scheduleProjectRefresh()
+  fun scheduleProjectReload() = projectTracker.scheduleProjectRefresh()
 
-  protected fun scheduleChangeProcessing() = projectTracker.scheduleChangeProcessing()
+  fun scheduleChangeProcessing() = projectTracker.scheduleChangeProcessing()
 
-  protected fun markDirty(projectId: ExternalSystemProjectId) = projectTracker.markDirty(projectId)
+  fun markDirty(projectId: ExternalSystemProjectId) = projectTracker.markDirty(projectId)
 
-  protected fun setAutoReloadType(type: AutoReloadType) {
+  fun setAutoReloadType(type: AutoReloadType) {
     projectTrackerSettings.autoReloadType = type
   }
 
-  protected fun initialize() = projectTracker.initializeComponent()
+  fun initialize() = projectTracker.initializeComponent()
 
-  protected fun getState() = projectTracker.state to projectTrackerSettings.state
+  fun getState() = projectTracker.state to projectTrackerSettings.state
 
   private fun loadState(state: Pair<AutoImportProjectTracker.State, AutoImportProjectTrackerSettings.State>) {
     projectTracker.loadState(state.first)
     projectTrackerSettings.loadState(state.second)
   }
 
-  protected fun assertStateAndReset(
+  fun assertStateAndReset(
     projectAware: MockProjectAware,
     autoReloadType: AutoReloadType? = null,
     numReload: Int,
@@ -258,7 +300,7 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     assertActivationStatus(projectAware.projectId, activated, event)
   }
 
-  protected fun assertCountEventAndReset(
+  fun assertCountEventAndReset(
     projectId: ExternalSystemProjectId,
     expected: Int?,
     counter: AtomicInteger,
@@ -268,47 +310,47 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     if (expected != null) {
       val actual = counter.getAndSet(0)
       if (actual > expected) {
-        assertEquals("$projectId: Unexpected $countEvent event when $event", expected, actual)
+        assertEquals(expected, actual, "$projectId: Unexpected $countEvent event when $event")
       }
       if (actual < expected) {
-        assertEquals("$projectId: Expected $countEvent event when $event", expected, actual)
+        assertEquals(expected, actual, "$projectId: Expected $countEvent event when $event")
       }
     }
   }
 
-  protected fun assertProjectTrackerSettings(autoReloadType: AutoReloadType?, event: String) {
+  fun assertProjectTrackerSettings(autoReloadType: AutoReloadType?, event: String) {
     if (autoReloadType != null) {
       val message = when (autoReloadType) {
         ALL -> "Auto reload must be enabled"
         SELECTIVE -> "Auto reload must be enabled"
         NONE -> "Auto reload must be disabled"
       }
-      assertEquals("$message when $event", autoReloadType, projectTrackerSettings.autoReloadType)
+      assertEquals(autoReloadType, projectTrackerSettings.autoReloadType, "$message when $event")
     }
   }
 
-  protected fun assertActivationStatus(projectId: ExternalSystemProjectId, activated: Boolean?, event: String) {
+  fun assertActivationStatus(projectId: ExternalSystemProjectId, activated: Boolean?, event: String) {
     if (activated != null) {
       val activatedProjects = projectTracker.getActivatedProjects()
       when (activated) {
-        true -> assertContainsElements("Notification must be notified when $event", activatedProjects, projectId)
-        else -> assertDoesntContain("Auto reload must be deactivated when $event", activatedProjects, projectId)
+        true -> assertThat(activatedProjects).describedAs("Notification must be notified when $event").contains(projectId)
+        else -> assertThat(activatedProjects).describedAs("Auto reload must be deactivated when $event").doesNotContain(projectId)
       }
     }
   }
 
-  protected fun assertNotificationAware(projectId: ExternalSystemProjectId, notified: Boolean, event: String) {
+  fun assertNotificationAware(projectId: ExternalSystemProjectId, notified: Boolean, event: String) {
     val projectsWithNotification = notificationAware.getProjectsWithNotification()
     when (notified) {
-      true -> assertContainsElements("Notification must be notified when $event", projectsWithNotification, projectId)
-      else -> assertDoesntContain("Notification must be expired when $event", projectsWithNotification, projectId)
+      true -> assertThat(projectsWithNotification).describedAs("Notification must be notified when $event").contains(projectId)
+      else -> assertThat(projectsWithNotification).describedAs("Notification must be expired when $event").doesNotContain(projectId)
     }
   }
 
-  protected fun modification(action: () -> Unit) {
-    BackgroundTaskUtil.syncPublisher(BatchFileChangeListener.TOPIC).batchChangeStarted(myProject, "modification")
+  fun modification(action: () -> Unit) {
+    BackgroundTaskUtil.syncPublisher(BatchFileChangeListener.TOPIC).batchChangeStarted(project, "modification")
     action()
-    BackgroundTaskUtil.syncPublisher(BatchFileChangeListener.TOPIC).batchChangeCompleted(myProject)
+    BackgroundTaskUtil.syncPublisher(BatchFileChangeListener.TOPIC).batchChangeCompleted(project)
   }
 
   private fun <S : Any, R> ComponentManager.replaceService(aClass: Class<S>, service: S, action: () -> R): R {
@@ -318,24 +360,18 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     }
   }
 
-  override fun setUp() {
-    super.setUp()
-    testDisposable = Disposer.newDisposable()
+  init {
     AutoImportProjectTracker.enableAutoReloadInTests(testDisposable)
-    myProject.replaceService(ExternalSystemProjectTrackerSettings::class.java, AutoImportProjectTrackerSettings(), testDisposable)
-    myProject.replaceService(ExternalSystemProjectTracker::class.java, AutoImportProjectTracker(myProject), testDisposable)
+    project.replaceService(ExternalSystemProjectTrackerSettings::class.java, AutoImportProjectTrackerSettings(), testDisposable)
+    project.replaceService(ExternalSystemProjectTracker::class.java, AutoImportProjectTracker(project), testDisposable)
   }
 
-  override fun tearDown() {
-    try {
-      Disposer.dispose(testDisposable)
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+  internal fun tearDown() {
+    runAll(
+      { Disposer.dispose(testDisposable) },
+      { ExternalSystemProgressNotificationManagerImpl.assertListenersReleased() },
+      { ExternalSystemProgressNotificationManagerImpl.cleanupListeners() },
+    )
   }
 
   fun withProjectTracker(
@@ -343,8 +379,8 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
       AutoImportProjectTracker.State() to AutoImportProjectTrackerSettings.State(),
     test: (Disposable) -> Unit,
   ): Pair<AutoImportProjectTracker.State, AutoImportProjectTrackerSettings.State> {
-    return myProject.replaceService(ExternalSystemProjectTrackerSettings::class.java, AutoImportProjectTrackerSettings()) {
-      myProject.replaceService(ExternalSystemProjectTracker::class.java, AutoImportProjectTracker(myProject)) {
+    return project.replaceService(ExternalSystemProjectTrackerSettings::class.java, AutoImportProjectTrackerSettings()) {
+      project.replaceService(ExternalSystemProjectTracker::class.java, AutoImportProjectTracker(project)) {
         loadState(state)
         initialize()
         Disposer.newDisposable().use {
@@ -355,7 +391,7 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     }
   }
 
-  protected fun testProjectTrackerState(
+  fun testProjectTrackerState(
     projectAware: MockProjectAware,
     state: Pair<AutoImportProjectTracker.State, AutoImportProjectTrackerSettings.State> =
       AutoImportProjectTracker.State() to AutoImportProjectTrackerSettings.State(),
@@ -367,7 +403,29 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     }
   }
 
-  protected open fun test(relativePath: String = SETTINGS_FILE, test: SimpleTestBench.(VirtualFile) -> Unit) {
+  fun test(relativePath: String = SETTINGS_FILE, test: SimpleTestBench.(VirtualFile) -> Unit) {
+    if (parallel) {
+      testInParallel(relativePath, test)
+    }
+    else {
+      testOnce(relativePath, test)
+    }
+  }
+
+  private fun testInParallel(relativePath: String, test: SimpleTestBench.(VirtualFile) -> Unit) = testOnce(relativePath) { settingsFile ->
+    Disposer.newDisposable().use { disposable ->
+
+      AutoImportProjectTracker.enableAsyncAutoReloadInTests(disposable)
+      AutoImportProjectTracker.setMergingTimeSpan(MERING_SPAN.milliseconds, disposable)
+      AutoImportProjectTracker.setAutoReloadDelay(AUTO_RELOAD_DELAY.milliseconds, disposable)
+
+      repeat(TEST_ATTEMPTS) {
+        test(settingsFile)
+      }
+    }
+  }
+
+  private fun testOnce(relativePath: String, test: SimpleTestBench.(VirtualFile) -> Unit) {
     withProjectTracker {
       val projectAware = mockProjectAware()
 
@@ -392,7 +450,7 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     }
   }
 
-  protected fun createCustomCrcCalculator(additionalIsIgnoredTokenCheck: (CharSequence) -> Boolean) {
+  fun createCustomCrcCalculator(additionalIsIgnoredTokenCheck: (CharSequence) -> Boolean) {
     val crcCalculator = object: AbstractCrcCalculator() {
       override fun isApplicable(systemId: ProjectSystemId, file: VirtualFile): Boolean = true
       override fun isIgnoredToken(tokenType: IElementType, tokenText: CharSequence, parserDefinition: ParserDefinition): Boolean {
@@ -403,10 +461,10 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     ExtensionTestUtil.maskExtensions(ExternalSystemCrcCalculator.EP_NAME, listOf(crcCalculator), testDisposable)
   }
 
-  protected fun mockProjectAware(projectId: ExternalSystemProjectId = ExternalSystemProjectId(ProjectSystemId("External System"), projectPath)) =
-    MockProjectAware(projectId, myProject, testDisposable)
+  fun mockProjectAware(projectId: ExternalSystemProjectId = ExternalSystemProjectId(ProjectSystemId("External System"), projectPath)) =
+    MockProjectAware(projectId, project, testDisposable)
 
-  protected inner class SimpleTestBench(val projectAware: MockProjectAware) {
+  inner class SimpleTestBench(val projectAware: MockProjectAware) {
 
     fun markDirty() = markDirty(projectAware.projectId)
 
@@ -500,9 +558,69 @@ abstract class AutoReloadTestCase : ExternalSystemTestCase() {
     }
   }
 
-  companion object {
-    const val SAMPLE_TEXT = "println 'hello'"
+  fun testWithDummyExternalSystem(
+    autoImportAwareCondition: Ref<Boolean>? = null,
+    test: DummyExternalSystemTestBench.(VirtualFile) -> Unit,
+  ) {
+    val externalSystemManagers = ExternalSystemManager.EP_NAME.extensionList + TestExternalSystemManager(project)
+    ExtensionTestUtil.maskExtensions(ExternalSystemManager.EP_NAME, externalSystemManagers, testDisposable)
+    withProjectTracker {
+      val systemId = ProjectSystemId("External System")
+      val projectId = ExternalSystemProjectId(systemId, projectPath)
+      val autoImportAware = object : ExternalSystemAutoImportAware {
+        override fun getAffectedExternalProjectPath(changedFileOrDirPath: String, project: Project): String {
+          return projectNioPath.getResolvedPath(SETTINGS_FILE).toCanonicalPath()
+        }
 
-    const val SETTINGS_FILE = "settings.groovy"
+        override fun isApplicable(resolverPolicy: ProjectResolverPolicy?): Boolean {
+          return autoImportAwareCondition == null || autoImportAwareCondition.get()
+        }
+      }
+      val file = findOrCreateFile(SETTINGS_FILE)
+      val projectAware = ProjectAwareWrapper(ProjectAware(project, projectId, autoImportAware), it)
+      register(projectAware, parentDisposable = it)
+      DummyExternalSystemTestBench(projectAware).apply {
+        assertStateAndReset(
+          numReload = 1,
+          numReloadStarted = 1,
+          numReloadFinished = 1,
+          event = "register project without cache"
+        )
+
+        test(file)
+      }
+    }
   }
+
+  inner class DummyExternalSystemTestBench(
+    private val projectAware: ProjectAwareWrapper,
+  ) {
+
+    fun assertStateAndReset(
+      numReload: Int,
+      numReloadStarted: Int? = null,
+      numReloadFinished: Int? = null,
+      numSubscribing: Int? = null,
+      numUnsubscribing: Int? = null,
+      autoReloadType: AutoReloadType? = null,
+      event: String,
+    ) {
+      assertProjectTrackerSettings(autoReloadType, event)
+
+      assertCountEventAndReset(projectAware.projectId, numReload, projectAware.reloadCounter, "project reload", event)
+      assertCountEventAndReset(projectAware.projectId, numReloadStarted, projectAware.startReloadCounter, "project before reload", event)
+      assertCountEventAndReset(projectAware.projectId, numReloadFinished, projectAware.finishReloadCounter, "project after reload", event)
+      assertCountEventAndReset(projectAware.projectId, numSubscribing, projectAware.subscribeCounter, "subscribe", event)
+      assertCountEventAndReset(projectAware.projectId, numUnsubscribing, projectAware.unsubscribeCounter, "unsubscribe", event)
+    }
+  }
+
 }
+
+const val SAMPLE_TEXT = "println 'hello'"
+
+const val SETTINGS_FILE = "settings.groovy"
+
+const val MERING_SPAN = 10L //ms
+const val AUTO_RELOAD_DELAY = 100L //ms
+const val TEST_ATTEMPTS = 10

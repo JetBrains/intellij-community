@@ -1,31 +1,55 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.externalSystem.service.project.manage
 
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.WorkspaceModelChangeListener
 import com.intellij.platform.backend.workspace.WorkspaceModelTopics
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import com.intellij.platform.workspace.storage.VersionedStorageChange
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.moduleFixture
+import com.intellij.testFramework.junit5.fixture.pathInProjectFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_MODULE_ENTITY_TYPE_ID_NAME
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.BDDAssertions.then
 import org.jetbrains.jps.model.java.JavaSourceRootType
+import org.junit.jupiter.api.Test
 import java.io.File
+import java.nio.file.Files
+import kotlin.io.path.Path
 
-class SourceFolderManagerTest: HeavyPlatformTestCase() {
-  fun `test source folder is added to content root when created`() {
+@TestApplication
+class SourceFolderManagerTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val moduleFixture = projectFixture.moduleFixture(projectFixture.pathInProjectFixture(Path("module.iml")))
+  private val tempDirFixture = tempPathFixture()
+
+  private val project: Project get() = projectFixture.get()
+  private val module: Module get() = moduleFixture.get()
+
+  @Test
+  fun `test source folder is added to content root when created`(): Unit = timeoutRunBlocking {
     val rootManager = ModuleRootManager.getInstance(module)
     val modifiableModel = rootManager.modifiableModel
-    modifiableModel.addContentEntry(tempDir.createVirtualDir())
-    runWriteAction {
+    modifiableModel.addContentEntry(createVirtualDir("dir"))
+    runWriteActionAndWait {
       modifiableModel.commit()
     }
 
@@ -39,17 +63,20 @@ class SourceFolderManagerTest: HeavyPlatformTestCase() {
     val file = File(folderFile, "file.txt")
     FileUtil.writeToFile(file, "SomeContent")
 
-    StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath)
-    manager.consumeBulkOperationsState { PlatformTestUtil.waitForFuture(it, 1000)}
+    withContext(Dispatchers.EDT) {
+      StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath)
+      manager.consumeBulkOperationsState { PlatformTestUtil.waitForFuture(it, 1000)}
+    }
     then(rootManager.contentEntries[0].sourceFolders)
       .hasSize(1)
       .extracting("url")
       .containsExactly(folderUrl)
   }
 
-  fun `test new content root is created if source folder does not belong to existing one`() {
+  @Test
+  fun `test new content root is created if source folder does not belong to existing one`(): Unit = timeoutRunBlocking {
     val rootManager = ModuleRootManager.getInstance(module)
-    val dir = createTempDir("contentEntry")
+    val dir = createVirtualDir("contentEntry").toNioPath().toFile()
     createModuleWithContentRoot(dir)
 
     val manager:SourceFolderManagerImpl = SourceFolderManager.getInstance(project) as SourceFolderManagerImpl
@@ -61,8 +88,10 @@ class SourceFolderManagerTest: HeavyPlatformTestCase() {
     val file = File(folderFile, "file.txt")
     FileUtil.writeToFile(file, "SomeContent")
 
-    StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath)
-    manager.consumeBulkOperationsState { PlatformTestUtil.waitForFuture(it, 1000)}
+    withContext(Dispatchers.EDT) {
+      StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath)
+      manager.consumeBulkOperationsState { PlatformTestUtil.waitForFuture(it, 1000)}
+    }
 
     then(rootManager
            .contentEntries
@@ -71,11 +100,12 @@ class SourceFolderManagerTest: HeavyPlatformTestCase() {
       .containsExactly(folderUrl)
   }
 
-  fun `test update source folders execute within single storage diff`() {
+  @Test
+  fun `test update source folders execute within single storage diff`(): Unit = timeoutRunBlocking {
     val manager = SourceFolderManager.getInstance(project) as SourceFolderManagerImpl
-    val firstModuleFolder = createTempDir("foo")
+    val firstModuleFolder = Files.createTempDirectory(tempDirFixture.get(), "foo").toFile()
     val firstModule = createModuleWithContentRoot(firstModuleFolder, "foo")
-    val secondModuleFolder = createTempDir("bar")
+    val secondModuleFolder = Files.createTempDirectory(tempDirFixture.get(), "bar").toFile()
     val secondModule = createModuleWithContentRoot(secondModuleFolder, "bar")
 
     var folderFile = File(firstModuleFolder, "newFolder")
@@ -95,12 +125,19 @@ class SourceFolderManagerTest: HeavyPlatformTestCase() {
         notificationsCount++
       }
     })
-    StandardFileSystems.local().refresh(false)
-    manager.consumeBulkOperationsState { PlatformTestUtil.waitForFuture(it, 1000)}
+    withContext(Dispatchers.EDT) {
+      StandardFileSystems.local().refresh(false)
+      manager.consumeBulkOperationsState { PlatformTestUtil.waitForFuture(it, 1000)}
+    }
     then(notificationsCount).isEqualTo(1)
     then((WorkspaceModel.getInstance(project) as WorkspaceModelInternal).entityStorage.version)
       .describedAs("Check that storage version increased by 1")
       .isEqualTo(version + 1)
+  }
+
+  private suspend fun createVirtualDir(name: String): VirtualFile {
+    val root = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(tempDirFixture.get())!!
+    return edtWriteAction { root.createChildDirectory(SourceFolderManagerTest::class.java, name) }
   }
 
   private fun createModuleWithContentRoot(dir: File, moduleName: String = "topModule"): Module {
@@ -111,7 +148,7 @@ class SourceFolderManagerTest: HeavyPlatformTestCase() {
         modifiableModel.newModule(dir.toPath().resolve(moduleName).toAbsolutePath(), JAVA_MODULE_ENTITY_TYPE_ID_NAME)
       }
       finally {
-        runWriteAction {
+        runWriteActionAndWait {
           modifiableModel.commit()
         }
       }
@@ -120,7 +157,7 @@ class SourceFolderManagerTest: HeavyPlatformTestCase() {
     try {
       modifiableRootModel.addContentEntry(VfsUtilCore.pathToUrl(dir.absolutePath))
     } finally {
-      runWriteAction {
+      runWriteActionAndWait {
         modifiableRootModel.commit()
       }
     }

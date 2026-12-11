@@ -15,17 +15,30 @@ import com.intellij.openapi.externalSystem.autoimport.ExternalSystemSettingsFile
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemSettingsFilesModificationContext.ReloadStatus.IN_PROGRESS
 import com.intellij.openapi.externalSystem.autoimport.MockProjectAware.ReloadCollisionPassType
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.refreshVfs
 import com.intellij.testFramework.utils.editor.saveToDisk
 import com.intellij.testFramework.utils.vfs.getDocument
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.io.path.appendText
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeText
 
-class AutoReloadTest : AutoReloadTestCase() {
+@TestApplication
+class AutoReloadTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  fun `test simple modification tracking`() {
+  private val autoReload by autoReloadFixture(projectFixture)
+
+  @Test
+  fun `test simple modification tracking`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.appendString("println 'hello'")
       assertStateAndReset(numReload = 0, notified = true, event = "modification")
@@ -60,7 +73,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test simple modification tracking in xml`() {
+  @Test
+  fun `test simple modification tracking in xml`(): Unit = with(autoReload) {
     test {
       val settingsFile = createSettingsVirtualFile("settings.xml")
       assertStateAndReset(numReload = 0, notified = false, event = "empty settings files registered")
@@ -106,7 +120,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test unrecognized settings file`() {
+  @Test
+  fun `test unrecognized settings file`(): Unit = with(autoReload) {
     test {
       val settingsFile = createSettingsVirtualFile("settings.elvish")
       assertStateAndReset(numReload = 0, notified = false, event = "empty settings files registered")
@@ -132,7 +147,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test deletion tracking`() {
+  @Test
+  fun `test deletion tracking`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.modify(EXTERNAL)
       assertStateAndReset(numReload = 1, notified = false, event = "settings is externally modified")
@@ -160,7 +176,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test directory deletion tracking`() {
+  @Test
+  fun `test directory deletion tracking`(): Unit = with(autoReload) {
     test {
       val directory = findOrCreateDirectory("directory")
       val settingsFile1 = createSettingsVirtualFile("directory/settings.txt")
@@ -180,7 +197,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test modification tracking with several settings files`() {
+  @Test
+  fun `test modification tracking with several settings files`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.replaceContent("println 'hello'")
       assertStateAndReset(numReload = 0, notified = true, event = "settings file is modified")
@@ -214,7 +232,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test modification tracking with several sub projects`() {
+  @Test
+  fun `test modification tracking with several sub projects`(): Unit = with(autoReload) {
     val systemId1 = ProjectSystemId("External System 1")
     val systemId2 = ProjectSystemId("External System 2")
     val projectId1 = ExternalSystemProjectId(systemId1, projectPath)
@@ -262,7 +281,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     assertStateAndReset(projectAware2, numReload = 1, notified = false, event = "project refresh")
   }
 
-  fun `test project link-unlink`() {
+  @Test
+  fun `test project link-unlink`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.modify(INTERNAL)
       assertStateAndReset(numReload = 0, numSubscribing = 0, numUnsubscribing = 0, notified = true, event = "modification")
@@ -275,7 +295,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test external modification tracking`() {
+  @Test
+  fun `test external modification tracking`(): Unit = with(autoReload) {
     test {
       var settingsFile = it
 
@@ -351,7 +372,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test tracker store and restore`() {
+  @Test
+  fun `test tracker store and restore`(): Unit = with(autoReload) {
     val projectAware = mockProjectAware()
     val settingsFile = findOrCreateFile(SETTINGS_FILE)
     projectAware.registerSettingsFile(settingsFile)
@@ -397,7 +419,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test move and rename settings files`() {
+  @Test
+  fun `test move and rename settings files`(): Unit = with(autoReload) {
     test { settingsFile ->
       registerSettingsFile("script.groovy")
       registerSettingsFile("dir/script.groovy")
@@ -451,7 +474,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test document changes between save`() {
+  @Test
+  fun `test document changes between save`(): Unit = with(autoReload) {
     test { settingsFile ->
       val settingsDocument = runReadActionBlocking {
         settingsFile.getDocument()
@@ -477,7 +501,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test processing of failure refresh`() {
+  @Test
+  fun `test processing of failure refresh`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.replaceContentInIoFile("println 'hello'")
       assertStateAndReset(numReload = 1, notified = false, event = "external change")
@@ -503,7 +528,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test files generation during refresh`() {
+  @Test
+  fun `test files generation during refresh`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.appendString(SAMPLE_TEXT)
       assertStateAndReset(numReload = 0, notified = true, event = "settings file content filled")
@@ -535,7 +561,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test disabling of auto-import`() {
+  @Test
+  fun `test disabling of auto-import`(): Unit = with(autoReload) {
     val projectAware = mockProjectAware()
     val settingsFile = findOrCreateFile(SETTINGS_FILE)
     projectAware.registerSettingsFile(settingsFile)
@@ -576,7 +603,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test activation of auto-import`() {
+  @Test
+  fun `test activation of auto-import`(): Unit = with(autoReload) {
     val systemId = ProjectSystemId("External System")
     val projectId1 = ExternalSystemProjectId(systemId, projectPath)
     val projectId2 = ExternalSystemProjectId(systemId, "$projectPath/sub-project")
@@ -621,7 +649,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     assertStateAndReset(projectAware2, numReload = 1, notified = false, activated = true, event = "force refresh inactive project")
   }
 
-  fun `test enabling-disabling internal-external changes importing`() {
+  @Test
+  fun `test enabling-disabling internal-external changes importing`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.modify(INTERNAL)
       assertStateAndReset(numReload = 0, notified = true, autoReloadType = SELECTIVE, event = "internal modification")
@@ -668,7 +697,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test failure auto-reload with enabled auto-reload of any changes`() {
+  @Test
+  fun `test failure auto-reload with enabled auto-reload of any changes`(): Unit = with(autoReload) {
     test { settingsFile ->
       setAutoReloadType(ALL)
       setReloadStatus(FAILURE)
@@ -692,7 +722,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test up-to-date promise after modifications with enabled auto-import`() {
+  @Test
+  fun `test up-to-date promise after modifications with enabled auto-import`(): Unit = with(autoReload) {
     test { settingsFile ->
       for (collisionPassType in ReloadCollisionPassType.entries) {
         setReloadCollisionPassType(collisionPassType)
@@ -714,10 +745,11 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test providing explicit reload`() {
+  @Test
+  fun `test providing explicit reload`(): Unit = with(autoReload) {
     test { settingsFile ->
       onceWhenReloading {
-        assertFalse("implicit reload after external modification", it.isExplicitReload)
+        assertFalse(it.isExplicitReload, "implicit reload after external modification")
       }
       settingsFile.modify(EXTERNAL)
       assertStateAndReset(numReload = 1, notified = false, event = "external modification")
@@ -725,14 +757,15 @@ class AutoReloadTest : AutoReloadTestCase() {
       settingsFile.modify(INTERNAL)
       assertStateAndReset(numReload = 0, notified = true, event = "internal modification")
       onceWhenReloading {
-        assertTrue("explicit reload after explicit scheduling of project reload", it.isExplicitReload)
+        assertTrue(it.isExplicitReload, "explicit reload after explicit scheduling of project reload")
       }
       scheduleProjectReload()
       assertStateAndReset(numReload = 1, notified = false, event = "project reload")
     }
   }
 
-  fun `test settings files modification partition`() {
+  @Test
+  fun `test settings files modification partition`(): Unit = with(autoReload) {
     test {
       val settingsFile1 = createSettingsVirtualFile("settings1.groovy")
       val settingsFile2 = createSettingsVirtualFile("settings2.groovy")
@@ -782,7 +815,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test settings files cache`() {
+  @Test
+  fun `test settings files cache`(): Unit = with(autoReload) {
     test {
       val settings1File = createSettingsVirtualFile("settings1.groovy")
       val settings2File = createSettingsVirtualFile("settings2.groovy")
@@ -858,7 +892,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test configuration for unknown file type`() {
+  @Test
+  fun `test configuration for unknown file type`(): Unit = with(autoReload) {
     test("unknown") { settingsFile ->
       settingsFile.replaceContent(byteArrayOf(1, 2, 3))
       assertStateAndReset(numReload = 0, notified = true, event = "modification")
@@ -874,7 +909,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test settings file modification by java nio before sync`() {
+  @Test
+  fun `test settings file modification by java nio before sync`(): Unit = with(autoReload) {
     test { settingsFile ->
       val settingsPath = settingsFile.toNioPath()
 
@@ -895,7 +931,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test settings file modification by document before sync`() {
+  @Test
+  fun `test settings file modification by document before sync`(): Unit = with(autoReload) {
     test { settingsFile ->
       val settingsDocument = runReadActionBlocking {
         settingsFile.getDocument()
@@ -912,7 +949,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test settings file modification during sync`() {
+  @Test
+  fun `test settings file modification during sync`(): Unit = with(autoReload) {
     test { settingsFile ->
       whenReloading(1) {
         settingsFile.modify(EXTERNAL)
@@ -922,7 +960,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test force sync action during sync`() {
+  @Test
+  fun `test force sync action during sync`(): Unit = with(autoReload) {
     test {
       whenReloadStarted(1) {
         forceReloadProject()
@@ -932,7 +971,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test generation during reload`() {
+  @Test
+  fun `test generation during reload`(): Unit = with(autoReload) {
     test {
       onceWhenReloading {
         createSettingsVirtualFile("settings1.cfg")
@@ -953,7 +993,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test handle explicit settings files list change event`() {
+  @Test
+  fun `test handle explicit settings files list change event`(): Unit = with(autoReload) {
     initialize()
     setAutoReloadType(ALL)
 
@@ -975,7 +1016,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     assertStateAndReset(projectAware, numReload = 1, notified = false, event = "handle settings files list change event when file added")
   }
 
-  fun `test partial ignoring settings files modification events`() {
+  @Test
+  fun `test partial ignoring settings files modification events`(): Unit = with(autoReload) {
     test {
       ignoreSettingsFileWhen("ignored.groovy") { it.event == UPDATE }
       val ignoredSettingsFile = createSettingsVirtualFile("ignored.groovy")
@@ -1013,7 +1055,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test adjust modification type to hidden with any changes`() {
+  @Test
+  fun `test adjust modification type to hidden with any changes`(): Unit = with(autoReload) {
     test { settingsFile ->
       setAutoReloadType(ALL)
       setModificationTypeAdjustingRule { path, type ->
@@ -1053,7 +1096,8 @@ class AutoReloadTest : AutoReloadTestCase() {
 
   // TODO this test doesn't really test adjusting modification type when the reload type is SELECTIVE -
   //  the test passes with and without type adjustment
-  fun `test adjust modification type to hidden with external changes`() {
+  @Test
+  fun `test adjust modification type to hidden with external changes`(): Unit = with(autoReload) {
     test { settingsFile ->
       setModificationTypeAdjustingRule { path, type ->
         if (type == INTERNAL && path.endsWith(".hidden")) HIDDEN else type
@@ -1098,7 +1142,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun`test with custom CRC calculator`() {
+  @Test
+  fun `test with custom CRC calculator`(): Unit = with(autoReload) {
     test { settingsFile ->
       val forbiddenText = "forbidden_"
       createCustomCrcCalculator { tokenText ->
@@ -1138,7 +1183,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test settings file deletion by java nio`() {
+  @Test
+  fun `test settings file deletion by java nio`(): Unit = with(autoReload) {
     test { settingsFile ->
       settingsFile.appendString(SAMPLE_TEXT)
       assertStateAndReset(numReload = 0, notified = true, event = "settings file content filled")
@@ -1151,7 +1197,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test disabled reload state customisation`() {
+  @Test
+  fun `test disabled reload state customisation`(): Unit = with(autoReload) {
     test { settingsFile ->
       projectAware.setDisabledReload(true)
       assertStateAndReset(numReload = 0, notified = false, event = "disabled reload")
@@ -1179,7 +1226,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test disabled auto-reload state customisation`() {
+  @Test
+  fun `test disabled auto-reload state customisation`(): Unit = with(autoReload) {
     test { settingsFile ->
       projectAware.setDisabledAutoReload(true)
       assertStateAndReset(numReload = 0, notified = false, event = "disabled reload")
@@ -1207,7 +1255,8 @@ class AutoReloadTest : AutoReloadTestCase() {
     }
   }
 
-  fun `test reload is enabled during reload of other project`() {
+  @Test
+  fun `test reload is enabled during reload of other project`(): Unit = with(autoReload) {
     val systemId = ProjectSystemId("External System")
     val projectId1 = ExternalSystemProjectId(systemId, "$projectPath/project1")
     val projectId2 = ExternalSystemProjectId(systemId, "$projectPath/project2")

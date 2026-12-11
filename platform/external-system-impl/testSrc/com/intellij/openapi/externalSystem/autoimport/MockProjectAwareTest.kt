@@ -3,11 +3,21 @@ package com.intellij.openapi.externalSystem.autoimport
 
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemModificationType.EXTERNAL
 import com.intellij.openapi.externalSystem.util.Parallel.Companion.parallel
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Test
 
 // Test for the mock auto-sync test infrastructure
-class MockProjectAwareTest : AutoReloadParallelTestCase() {
+@TestApplication
+class MockProjectAwareTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  fun `test wait for single mock reload function (parallel)`() {
+  private val autoReload by autoReloadFixture(projectFixture, parallel = true)
+
+  @Test
+  fun `test wait for single mock reload function (parallel)`(): Unit = with(autoReload) {
     test {
       waitForAllProjectActivities {
         forceReloadProject()
@@ -16,7 +26,8 @@ class MockProjectAwareTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test wait for mock reload function (parallel)`() {
+  @Test
+  fun `test wait for mock reload function (parallel)`(): Unit = with(autoReload) {
     test {
       val threadNum = maxOf(Runtime.getRuntime().availableProcessors(), 10)
       parallel {
@@ -32,7 +43,8 @@ class MockProjectAwareTest : AutoReloadParallelTestCase() {
     }
   }
 
-  fun `test wait for indirect mock reload function (parallel)`() {
+  @Test
+  fun `test wait for indirect mock reload function (parallel)`(): Unit = with(autoReload) {
     test { settingsFile ->
       waitForAllProjectActivities {
         settingsFile.modify(EXTERNAL)

@@ -1,7 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.externalSystem.service
 
-import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.externalSystem.ExternalSystemManager
 import com.intellij.openapi.externalSystem.model.DataNode
 import com.intellij.openapi.externalSystem.model.ProjectKeys
@@ -16,50 +16,40 @@ import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestUtil
 import com.intellij.platform.externalSystem.testFramework.TestExternalSystemExecutionSettings
 import com.intellij.platform.externalSystem.testFramework.TestExternalSystemManager
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.RunAll
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.io.URLUtil
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 import java.net.URL
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import com.intellij.openapi.externalSystem.model.Key as DataNodeKey
 
-class ExternalSystemFacadeManagerTest : UsefulTestCase() {
+@TestApplication
+class ExternalSystemFacadeManagerTest {
+  private val projectFixture = projectFixture(
+    openProjectTask = createTestOpenProjectOptions(runPostStartUpActivities = false),
+    openAfterCreation = true,
+  )
+  private val project: Project get() = projectFixture.get()
 
-  lateinit var testFixture: IdeaProjectTestFixture
-  lateinit var project: Project
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
-  override fun setUp() {
-    super.setUp()
-
-    testFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name).fixture
-    testFixture.setUp()
-    project = testFixture.project
-  }
-
-  override fun tearDown() {
-    RunAll(
-      { ApplicationManager.getApplication().invokeAndWait { testFixture.tearDown() } },
-      { super.tearDown() }
-    ).run()
-  }
-
-  override fun runInDispatchThread(): Boolean {
-    return false
-  }
-
+  @Test
   fun `test remote resolve project info`() {
     ExtensionTestUtil.maskExtensions(ExternalSystemManager.EP_NAME, listOf(SimpleTestExternalSystemManager(project)), testRootDisposable)
 
     val facadeManager = ExternalSystemFacadeManager.getInstance()
-    TestCase.assertNotNull(facadeManager)
+    assertNotNull(facadeManager)
     val facade = facadeManager.getFacade(project, "fake/path", TEST_EXTERNAL_SYSTEM_ID)
     try {
-      TestCase.assertNotNull(facade)
+      assertNotNull(facade)
 
       val taskId = ExternalSystemTaskId.create(TEST_EXTERNAL_SYSTEM_ID, ExternalSystemTaskType.RESOLVE_PROJECT, project)
       val projectDataNode = facade.resolver.resolveProjectInfo(taskId, "fake/path", false, null, null)
@@ -72,6 +62,7 @@ class ExternalSystemFacadeManagerTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun `test remote resolve with custom classes`() {
     var libUrl = javaClass.classLoader.getResource("dataNodeTest/lib.jar")!!
 
@@ -96,7 +87,7 @@ class ExternalSystemFacadeManagerTest : UsefulTestCase() {
                                     testRootDisposable)
 
     val facadeManager = ExternalSystemFacadeManager.getInstance()
-    TestCase.assertNotNull(facadeManager)
+    assertNotNull(facadeManager)
     val facade = facadeManager.getFacade(project, "fake/path", TEST_EXTERNAL_SYSTEM_ID)
     try {
       val taskId = ExternalSystemTaskId.create(TEST_EXTERNAL_SYSTEM_ID, ExternalSystemTaskType.RESOLVE_PROJECT, project)

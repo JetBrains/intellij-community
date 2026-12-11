@@ -9,8 +9,8 @@ import com.intellij.util.io.URLUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.BDDAssertions.then
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.Serializable
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
@@ -33,7 +33,7 @@ class DataNodeTest {
     libUrl
   }
 
-  @Before
+  @BeforeEach
   fun setUp() {
     classLoader = URLClassLoader(arrayOf(libUrl), javaClass.classLoader)
   }

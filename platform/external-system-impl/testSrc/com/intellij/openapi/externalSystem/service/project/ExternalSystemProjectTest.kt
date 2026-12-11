@@ -2,8 +2,10 @@
 package com.intellij.openapi.externalSystem.service.project
 
 import com.intellij.compiler.CompilerConfiguration
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadAction
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.externalSystem.ExternalSystemManager
 import com.intellij.openapi.externalSystem.model.ProjectKeys
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType.EXCLUDED
@@ -12,6 +14,9 @@ import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceTyp
 import com.intellij.openapi.externalSystem.model.project.LibraryLevel
 import com.intellij.openapi.externalSystem.model.project.LibraryPathType
 import com.intellij.openapi.externalSystem.model.project.ModuleNameDeduplicationStrategy
+import com.intellij.openapi.externalSystem.model.ProjectSystemId
+import com.intellij.openapi.externalSystem.test.applyProjectModel
+import com.intellij.openapi.externalSystem.test.createProjectSubDirectory
 import com.intellij.openapi.externalSystem.test.javaModule
 import com.intellij.openapi.externalSystem.test.javaProject
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
@@ -35,22 +40,57 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
-import com.intellij.platform.externalSystem.testFramework.ExternalSystemProjectTestCase
+import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestUtil.TEST_EXTERNAL_SYSTEM_ID
 import com.intellij.platform.externalSystem.testFramework.Module
-import com.intellij.platform.externalSystem.testFramework.NioExternalSystemTestCase
+import com.intellij.platform.externalSystem.testFramework.TestExternalSystemManager
 import com.intellij.platform.externalSystem.testFramework.toDataNode
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ContentRootAssertions
 import com.intellij.pom.java.LanguageLevel
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IdeaTestUtil
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.PathUtil
-import junit.framework.TestCase
+import com.intellij.util.SmartList
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.io.File
+import java.io.IOException
 import kotlin.io.path.Path
 
-class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
+@TestApplication
+class ExternalSystemProjectTest {
+  private val projectFixture = projectFixture(
+    openProjectTask = createTestOpenProjectOptions(runPostStartUpActivities = false),
+    openAfterCreation = true,
+  )
+  private val project: com.intellij.openapi.project.Project get() = projectFixture.get()
+  private val projectPath: String get() = project.basePath!!
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    ExtensionTestUtil.addExtensions(ExternalSystemManager.EP_NAME, listOf(TestExternalSystemManager(project)), testRootDisposable)
+  }
+
+  private fun project(
+    name: String = "project",
+    projectPath: String = this.projectPath,
+    systemId: ProjectSystemId = TEST_EXTERNAL_SYSTEM_ID,
+    init: com.intellij.platform.externalSystem.testFramework.Project.() -> Unit,
+  ): com.intellij.platform.externalSystem.testFramework.Project {
+    return com.intellij.platform.externalSystem.testFramework.project(name, projectPath, systemId, init)
+  }
 
   @Test
   fun `test module names deduplication with the default strategy`() {
@@ -74,17 +114,17 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     }
 
     val modelsProvider = IdeModelsProviderImpl(project)
-    applyProjectModel(projectModel)
+    applyProjectModel(project, projectModel)
 
     val expectedNames = arrayOf(
       "root", "1.root",  "root.1.root", "temp.root.1.root", "root~1", "2.root", "3.root", "another.root", "notRoot.root", "root.root", "root.root.root", "yetanother.root.root",
       "group-root", "root.group-root", "group.root.group-root", "my-group.root.group-root"
     )
-    assertOrderedEquals(modelsProvider.modules.map { it.name }, *expectedNames)
+    assertThat(modelsProvider.modules.map { it.name }).containsExactly(*expectedNames)
 
     // check reimport with the same data
-    applyProjectModel(projectModel)
-    assertOrderedEquals(modelsProvider.modules.map { it.name }, *expectedNames)
+    applyProjectModel(project, projectModel)
+    assertThat(modelsProvider.modules.map { it.name }).containsExactly(*expectedNames)
   }
 
   @Test
@@ -113,17 +153,17 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     }
 
     val modelsProvider = IdeModelsProviderImpl(project)
-    applyProjectModel(projectModel)
+    applyProjectModel(project, projectModel)
 
     val expectedNames = arrayOf(
       "root", "1.root",  "root.1.root", "temp.root.1.root", "2.root", "3.root", "another.root", "root.root", "root.root.root", "yetanother.root.root",
       "group-root", "root.group-root", "group.root.group-root", "my-group.root.group-root"
     )
-    assertOrderedEquals(modelsProvider.modules.map { it.name }, *expectedNames)
+    assertThat(modelsProvider.modules.map { it.name }).containsExactly(*expectedNames)
 
     // check reimport with the same data
-    applyProjectModel(projectModel)
-    assertOrderedEquals(modelsProvider.modules.map { it.name }, *expectedNames)
+    applyProjectModel(project, projectModel)
+    assertThat(modelsProvider.modules.map { it.name }).containsExactly(*expectedNames)
   }
 
   @Test
@@ -148,17 +188,17 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     }
 
     val modelsProvider = IdeModelsProviderImpl(project)
-    applyProjectModel(projectModel)
+    applyProjectModel(project, projectModel)
 
     val expectedNames = arrayOf(
       "root", "root~1", "root~2", "root~3", "root~4", "root~5",
       "group-root", "group-root~1", "group-root~2", "group-root~3"
     )
-    assertOrderedEquals(modelsProvider.modules.map { it.name }, *expectedNames)
+    assertThat(modelsProvider.modules.map { it.name }).containsExactly(*expectedNames)
 
     // check reimport with the same data
-    applyProjectModel(projectModel)
-    assertOrderedEquals(modelsProvider.modules.map { it.name }, *expectedNames)
+    applyProjectModel(project, projectModel)
+    assertThat(modelsProvider.modules.map { it.name }).containsExactly(*expectedNames)
   }
 
   @Test
@@ -170,7 +210,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
       }
     }
 
-    applyProjectModel(projectModel, projectModel)
+    applyProjectModel(project, projectModel, projectModel)
 
     val modelsProvider = IdeModelsProviderImpl(project)
     val module = modelsProvider.findIdeModule("module")
@@ -193,7 +233,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
       }
     }
 
-    applyProjectModel(projectModel)
+    applyProjectModel(project, projectModel)
 
     val assertOrderEntries = {
       val modelsProvider = IdeModelsProviderImpl(project)
@@ -209,10 +249,10 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     with(ProjectDataManager.getInstance().createModifiableModelsProvider(project)) {
       val modifiableRootModel = getModifiableRootModel(findIdeModule("module2"))
       modifiableRootModel.orderEntries.filterIsInstance<ExportableOrderEntry>().forEach { it.scope = DependencyScope.TEST }
-      runWriteAction { commit() }
+      runWriteActionAndWait { commit() }
     }
 
-    applyProjectModel(projectModel)
+    applyProjectModel(project, projectModel)
     assertOrderEntries.invoke()
   }
 
@@ -239,7 +279,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
       }
     }
 
-    applyProjectModel(projectModel, projectModel)
+    applyProjectModel(project, projectModel, projectModel)
 
     val modelsProvider = IdeModelsProviderImpl(project)
     val projectNode = projectModel.toDataNode()
@@ -293,7 +333,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     contentRoots[TEST]!!.removeFirst()
     val projectModelRefreshed = buildProjectModel(contentRoots)
 
-    applyProjectModel(projectModelInitial, projectModelRefreshed)
+    applyProjectModel(project, projectModelInitial, projectModelRefreshed)
 
     val modelsProvider = IdeModelsProviderImpl(project)
     val module = modelsProvider.findIdeModule("module")!!
@@ -318,8 +358,8 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     )
     // note, dir.mkdirs() used at ExternalSystemProjectTestCase.createProjectSubDirectory -> FileUtil.ensureExists
     // will create "source2" instead of "source2 " on disk on Windows
-    contentRoots.forEach { (_, v) -> v.forEach { createProjectSubDirectory(it) } }
-    applyProjectModel(buildProjectModel(contentRoots), buildProjectModel(contentRoots))
+    contentRoots.forEach { (_, v) -> v.forEach { createProjectSubDirectory(project, it) } }
+    applyProjectModel(project, buildProjectModel(contentRoots), buildProjectModel(contentRoots))
     val modelsProvider = IdeModelsProviderImpl(project)
     val module = modelsProvider.findIdeModule("module")
     if (module == null) {
@@ -331,7 +371,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
         .flatMap { it.rootModel.contentEntries.asIterable() }
         .forEach { contentEntry -> folders.addAll(contentEntry.sourceFolders.map { File(it.url).name }) }
       val expected = if (SystemInfo.isWindows) contentRoots[SOURCE]!! - nameWithTrailingSpace else contentRoots[SOURCE]
-      TestCase.assertEquals(expected, folders)
+      assertEquals(expected, folders)
     }
   }
 
@@ -345,7 +385,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     contentRoots[EXCLUDED]!!.removeFirst()
     contentRoots[EXCLUDED]!!.add("newExclDir")
     val projectModelRefreshed = buildProjectModel(contentRoots)
-    applyProjectModel(projectModelInitial, projectModelRefreshed)
+    applyProjectModel(project, projectModelInitial, projectModelRefreshed)
 
     val modelsProvider = IdeModelsProviderImpl(project)
     val module = modelsProvider.findIdeModule("module")!!
@@ -369,6 +409,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     FileUtil.createDirectory(libDocPath)
 
     applyProjectModel(
+      project,
       project {
         module {
           lib("lib1", level = LibraryLevel.MODULE) {
@@ -414,7 +455,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
           assertTrue(docUrls.first().endsWith("doc_path"))
         }
         else {
-          fail()
+          fail(null as String?)
         }
       }
     }
@@ -423,8 +464,9 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
 
   @Test
   fun `test package prefix setup`() {
-    createProjectSubDirectory("src/main/java")
+    createProjectSubDirectory(project, "src/main/java")
     applyProjectModel(
+      project,
       project {
         module {
           contentRoot {
@@ -435,6 +477,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     )
     assertSourcePackagePrefix("module", "src/main/java", "org.example")
     applyProjectModel(
+      project,
       project {
         module {
           contentRoot {
@@ -446,6 +489,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
 
     assertSourcePackagePrefix("module", "src/main/java", "org.jetbrains")
     applyProjectModel(
+      project,
       project {
         module {
           contentRoot {
@@ -461,6 +505,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
   fun `test no content root in a module without content roots during a subsequent refresh`() {
     val contentRoot = "$projectPath/some/root"
     applyProjectModel(
+      project,
       project {
         module {
           contentRoot(contentRoot)
@@ -469,6 +514,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     )
     ContentRootAssertions.assertContentRoots(project, "module", Path(contentRoot))
     applyProjectModel(
+      project,
       project {
         module { }
       }
@@ -483,10 +529,10 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
 
     val allowedRoots = mutableListOf<String>()
     allowedRoots.add(myJdkHome)
-    allowedRoots.addAll(NioExternalSystemTestCase.collectRootsInside(myJdkHome))
+    allowedRoots.addAll(collectRootsInside(myJdkHome))
     VfsRootAccess.allowRootAccess(testRootDisposable, *allowedRoots.toTypedArray())
 
-    runWriteAction {
+    runWriteActionAndWait {
       val jdkTable = ProjectJdkTable.getInstance(project)
       val oldJdk = jdkTable.findJdk(myJdkName)
       if (oldJdk != null) {
@@ -494,11 +540,12 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
       }
       val jdkHomeDir = StandardFileSystems.local().refreshAndFindFileByPath(File(myJdkHome).absolutePath)!!
       val jdk = SdkConfigurationUtil.setupSdk(emptyArray(), jdkHomeDir, JavaSdk.getInstance(), true, null, myJdkName)
-      assertNotNull("Cannot create JDK for $myJdkHome", jdk)
+      assertNotNull(jdk, "Cannot create JDK for $myJdkHome")
       jdkTable.addJdk(jdk!!, project)
     }
 
     applyProjectModel(
+      project,
       project {
         javaProject(
           compileOutputPath = "$projectPath/out",
@@ -533,7 +580,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     val module = runReadAction {
       moduleManager.findModuleByName(moduleName)
     }
-    assertNotNull("Module $moduleName not found", module)
+    assertNotNull(module, "Module $moduleName not found")
     return module!!
   }
 
@@ -544,7 +591,7 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
   private fun assertSourcePackagePrefix(module: com.intellij.openapi.module.Module, sourcePath: String, packagePrefix: String) {
     val rootManger = ModuleRootManager.getInstance(module)
     val sourceFolder = findSourceFolder(rootManger, sourcePath)
-    assertNotNull("Source folder $sourcePath not found in module ${module.name}", sourceFolder)
+    assertNotNull(sourceFolder, "Source folder $sourcePath not found in module ${module.name}")
     assertEquals(packagePrefix, sourceFolder!!.packagePrefix)
   }
 
@@ -566,4 +613,20 @@ class ExternalSystemProjectTest : ExternalSystemProjectTestCase() {
     val path = VfsUtilCore.urlToPath(url)
     return FileUtil.toSystemIndependentName(path)
   }
+}
+private fun collectRootsInside(root: String): Collection<String> {
+  val roots = SmartList<String>()
+  roots.add(root)
+  FileUtil.processFilesRecursively(File(root)) { file ->
+    try {
+      val path = file.canonicalPath
+      if (!FileUtil.isAncestor(path, path, false)) {
+        roots.add(path)
+      }
+    }
+    catch (_: IOException) {
+    }
+    true
+  }
+  return roots
 }

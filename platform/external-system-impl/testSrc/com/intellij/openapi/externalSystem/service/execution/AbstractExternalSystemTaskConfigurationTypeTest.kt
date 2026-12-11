@@ -4,44 +4,28 @@ package com.intellij.openapi.externalSystem.service.execution
 import com.intellij.execution.ExecutionBundle
 import com.intellij.openapi.externalSystem.model.execution.ExternalSystemTaskExecutionSettings
 import com.intellij.openapi.project.Project
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
-import junit.framework.TestCase
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class AbstractExternalSystemTaskConfigurationTypeTest : UsefulTestCase() {
+@TestApplication
+class AbstractExternalSystemTaskConfigurationTypeTest {
 
-  private lateinit var myTestFixture: IdeaProjectTestFixture
-  private lateinit var myProject: Project
-
-  override fun setUp() {
-    super.setUp()
-    myTestFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name).fixture
-    myTestFixture.setUp()
-    myProject = myTestFixture.project
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  override fun tearDown() {
-    try {
-      myTestFixture.tearDown()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
-  }
+  private val myProject: Project get() = projectFixture.get()
 
   @Test
   fun `test correct name generated for empty task exec settings`() {
     val testSettings = ExternalSystemTaskExecutionSettings().apply {
       externalSystemIdString = "Test"
     }
-    TestCase.assertEquals(ExecutionBundle.message("run.configuration.unnamed.name.prefix"),
-                          AbstractExternalSystemTaskConfigurationType.generateName(myProject,
-                                                                                   testSettings)
+    assertEquals(ExecutionBundle.message("run.configuration.unnamed.name.prefix"),
+                 AbstractExternalSystemTaskConfigurationType.generateName(myProject,
+                                                                          testSettings)
     )
   }
 }
