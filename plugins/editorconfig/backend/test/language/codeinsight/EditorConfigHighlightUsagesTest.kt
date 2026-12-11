@@ -5,14 +5,13 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfoType.ELEMENT_UNDER_CARE
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType.ELEMENT_UNDER_CARET_WRITE
 import com.intellij.codeInsight.daemon.impl.IdentifierHighlighterPassFactory
 import com.intellij.codeInsight.daemon.impl.SeveritiesProvider
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
+import com.intellij.testFramework.runInEdtAndWait
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
@@ -44,12 +43,16 @@ class EditorConfigHighlightUsagesTest {
   private fun doTest() {
     SeveritiesProvider.EP_NAME.point.registerExtension(SEVERITIES_PROVIDER, myFixture.testRootDisposable)
     val name = testName
-    timeoutRunBlocking(context = Dispatchers.EDT) {
-      IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled (myFixture.project, Runnable {
-        myFixture.configureByFile("${name}/.editorconfig")
-        myFixture.setReadEditorMarkupModel(true)
-        myFixture.checkHighlighting()
-      })
+    timeoutRunBlocking {
+      runInEdtAndWait(writeIntent = false) {
+        IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project) {
+          runInEdtAndWait {
+            myFixture.configureByFile("${name}/.editorconfig")
+            myFixture.setReadEditorMarkupModel(true)
+          }
+          myFixture.checkHighlighting()
+        }
+      }
     }
   }
 
