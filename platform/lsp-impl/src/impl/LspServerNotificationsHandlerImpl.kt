@@ -208,7 +208,7 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
     if (needsInheritanceMarkersRefresh) {
       lspClient.forEachOpenedFile {
         lspClient.highlightingCacheRegistry.inheritanceMarkersCache.forceFullRepull(it)
-        LspFeaturesRefreshing.refreshLineMarkers(project, it)
+        LspFeaturesRefreshing.restartDaemonForFile(project, it)
       }
     }
 

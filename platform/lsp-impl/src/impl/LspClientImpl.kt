@@ -336,7 +336,7 @@ class LspClientImpl internal constructor(
           LspHighlightingApplier.getInstance(project).scheduleHighlightingRefresh(file)
           LspInlayApplier.getInstance(project).scheduleRefresh(file)
           if (inheritanceMarkersEnabled) {
-            LspFeaturesRefreshing.refreshLineMarkers(project, file)
+            LspFeaturesRefreshing.restartDaemonForFile(project, file)
           }
         }
       }

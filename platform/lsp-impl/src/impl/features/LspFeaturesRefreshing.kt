@@ -36,10 +36,10 @@ internal object LspFeaturesRefreshing {
   }
 
   /**
-   * Restarts the daemon for the file, so the next `LineMarkersPass` reads the fresh
-   * [LspInheritanceMarkersCache][com.intellij.platform.lsp.impl.features.lineMarkers.LspInheritanceMarkersCache] snapshot.
+   * Restarts the daemon for the file, so the next pass reads the fresh LSP cache snapshot.
+   * The line marker, code lens and folding passes read these caches.
    */
-  internal fun refreshLineMarkers(project: Project, file: VirtualFile) {
+  internal fun restartDaemonForFile(project: Project, file: VirtualFile) {
     runInEdt {
       if (project.isDisposed) return@runInEdt
       val psiFile = PsiManager.getInstance(project).findFile(file) ?: return@runInEdt

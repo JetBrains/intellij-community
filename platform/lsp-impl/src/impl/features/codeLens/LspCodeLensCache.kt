@@ -48,7 +48,7 @@ internal class LspCodeLensCache(private val lspClient: LspClientImpl) : LspHighl
     // An integration without an allowlist pays nothing: the default of gutterLensCommands is empty.
     val customizer = lspClient.descriptor.lspCustomization.codeLensCustomizer
     if (customizer is LspCodeLensSupport && customizer.gutterLensCommands.isNotEmpty()) {
-      LspFeaturesRefreshing.refreshLineMarkers(lspClient.project, file)
+      LspFeaturesRefreshing.restartDaemonForFile(lspClient.project, file)
     }
   }
 }

@@ -223,7 +223,14 @@ public final class CodeFoldingManagerImpl extends CodeFoldingManager implements 
   @Override
   public void scheduleAsyncFoldingUpdate(@NotNull Editor editor) {
     FoldingUpdate.clearFoldingCache(editor);
-    DaemonCodeAnalyzerEx.getInstanceEx(myProject).restart("CodeFoldingManagerImpl.scheduleAsyncFoldingUpdate");
+    // A restart of the editor's own file is enough; a project-wide restart would mark every open file dirty.
+    PsiFile psiFile = PsiDocumentManager.getInstance(myProject).getCachedPsiFile(editor.getDocument());
+    if (psiFile != null) {
+      DaemonCodeAnalyzerEx.getInstanceEx(myProject).restart(psiFile);
+    }
+    else {
+      DaemonCodeAnalyzerEx.getInstanceEx(myProject).restart("CodeFoldingManagerImpl.scheduleAsyncFoldingUpdate");
+    }
   }
 
   @Override

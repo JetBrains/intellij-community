@@ -222,7 +222,7 @@ internal class LspInheritanceMarkersCache(
   }
 
   override suspend fun onResponseReceived(file: VirtualFile) {
-    LspFeaturesRefreshing.refreshLineMarkers(lspClient.project, file)
+    LspFeaturesRefreshing.restartDaemonForFile(lspClient.project, file)
   }
 
   override fun clearAdditionalCache() {

@@ -79,7 +79,7 @@ internal class LspInheritanceMarkersTest {
 
   /**
    * A marker response can arrive while a test highlighting pass still runs.
-   * The daemon restart from [com.intellij.platform.lsp.impl.features.LspFeaturesRefreshing.refreshLineMarkers]
+   * The daemon restart from [com.intellij.platform.lsp.impl.features.LspFeaturesRefreshing.restartDaemonForFile]
    * then counts as a model change for the strict test assertion.
    * Allow it, like the other reactive LSP feature tests do.
    */
