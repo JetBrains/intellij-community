@@ -140,8 +140,8 @@ internal abstract class PyProjectTomlNamingTest {
   }
 
   /**
-   * Swapping [project].name values (A->B, B->A) gives both modules @1 suffixes
-   * because each target name is currently taken by another module.
+   * Swapping [project].name values (A->B, B->A) gives both modules @1 suffixes in the first build, because each target
+   * name is taken by another module. The same sync builds once more and drops them (PY-94839).
    */
   @Test
   fun `swapping module names produces suffixes`(): Unit = timeoutRunBlocking(30.seconds) {
@@ -158,7 +158,7 @@ internal abstract class PyProjectTomlNamingTest {
       ExpectedModule("root", contentRoot = "."),
     )
 
-    // Swap names — each target is taken, both get @1 suffix
+    // Swap names: each target is taken, so the first build gives both an @1 suffix, and the second build drops it
     edtWriteAction {
       f.root.findChild("a")!!.findChild(PY_PROJECT_TOML)!!.writeText("[project]\nname = \"beta\"")
       f.root.findChild("b")!!.findChild(PY_PROJECT_TOML)!!.writeText("[project]\nname = \"alpha\"")
@@ -166,8 +166,8 @@ internal abstract class PyProjectTomlNamingTest {
 
     f.reloadProject()
     f.assertProjectStructure(
-      ExpectedModule(if (f.mode == ModuleSyncMode.KEEPING) "beta" else "alpha@1", contentRoot = "b"),
-      ExpectedModule(if (f.mode == ModuleSyncMode.KEEPING) "alpha" else "beta@1", contentRoot = "a"),
+      ExpectedModule(if (f.mode == ModuleSyncMode.KEEPING) "beta" else "alpha", contentRoot = "b"),
+      ExpectedModule(if (f.mode == ModuleSyncMode.KEEPING) "alpha" else "beta", contentRoot = "a"),
       ExpectedModule("root", contentRoot = "."),
     )
   }
@@ -176,8 +176,8 @@ internal abstract class PyProjectTomlNamingTest {
    * Covers assignNames branch #8: an existing `name@N` suffix is dropped when the clean name
    * is no longer contested (no duplicates and not in usedNames).
    *
-   * First re-sync after rename keeps the suffix because the old "dup" name is still in allModuleNames.
-   * Second re-sync drops the suffix because "dup" is gone from allModuleNames.
+   * The first build after the rename keeps the suffix, because the old "dup" name is still in allModuleNames. The same
+   * sync builds once more and drops it (PY-94839). A later sync changes nothing.
    */
   @Test
   fun `suffix dropped when duplicates resolved`(): Unit = timeoutRunBlocking(30.seconds) {
@@ -204,17 +204,17 @@ internal abstract class PyProjectTomlNamingTest {
         .findChild(PY_PROJECT_TOML)!!.writeText("[project]\nname = \"other\"")
     }
 
-    // First re-sync: suffix kept because "dup" is still in allModuleNames (from old snapshot)
+    // The second build of the sync drops the suffix, because "dup" is free after the first one.
     f.reloadProject()
     // Outside PyCharm the model renames no module, so both keep their first names.
     val keeping = f.mode == ModuleSyncMode.KEEPING
     f.assertProjectStructure(
-      ExpectedModule("dup@1", contentRoot = "b"),
+      ExpectedModule(if (keeping) "dup@1" else "dup", contentRoot = "b"),
       ExpectedModule(if (keeping) "dup" else "other", contentRoot = "a"),
       ExpectedModule("root", contentRoot = "."),
     )
 
-    // Second re-sync: suffix dropped — "dup" no longer in allModuleNames
+    // A later sync keeps the names
     f.reloadProject()
     f.assertProjectStructure(
       ExpectedModule(if (keeping) "dup@1" else "dup", contentRoot = "b"),

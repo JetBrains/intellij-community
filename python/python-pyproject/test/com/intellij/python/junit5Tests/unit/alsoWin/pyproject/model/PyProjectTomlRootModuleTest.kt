@@ -42,10 +42,11 @@ internal abstract class PyProjectTomlRootModuleTest {
     movePyprojectTomlToSubDir()
 
     f.reloadProject()
-    // "root" is still taken by the module being moved when names are assigned, hence the "@1" suffix. Outside PyCharm the
-    // module "root" stays at the project root, and the subdirectory gets a new module.
+    // "root" is still taken by the module being moved when names are assigned, hence the "@1" suffix of the first build.
+    // The same sync builds once more and drops it (PY-94839). Outside PyCharm the module "root" stays at the project
+    // root, and the subdirectory gets a new module.
     f.assertProjectStructure(
-      ExpectedModule("root@1", contentRoot = "sub"),
+      ExpectedModule("root", contentRoot = "sub", keepingName = "root@1"),
       ExpectedModule(f.root.name, type = PYTHON, contentRoot = ".", keepingName = "root"),
     )
   }
@@ -53,6 +54,7 @@ internal abstract class PyProjectTomlRootModuleTest {
   /**
    * PY-94839: when the `[project] name` is the name of the project directory, the move frees that name. The recreated root
    * module must not take it in the same update, or the rename of the moved module fails with `SymbolicIdAlreadyExistsException`.
+   * The second build of the same sync then gives the freed name to the moved module.
    */
   @Test
   fun `recreated root module takes no name that the move frees`(): Unit = timeoutRunBlocking(30.seconds) {
@@ -65,7 +67,7 @@ internal abstract class PyProjectTomlRootModuleTest {
 
     f.reloadProject()
     f.assertProjectStructure(
-      ExpectedModule("$name@1", contentRoot = "sub"),
+      ExpectedModule(name, contentRoot = "sub", keepingName = "$name@1"),
       ExpectedModule("$name@2", type = PYTHON, contentRoot = ".", keepingName = name),
     )
   }

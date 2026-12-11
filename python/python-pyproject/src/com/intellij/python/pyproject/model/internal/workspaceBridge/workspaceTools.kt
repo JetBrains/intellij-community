@@ -112,10 +112,15 @@ internal suspend fun rebuildProjectModel(project: Project, files: FSWalkInfoWith
   changeWorkspaceMutex.withLock {
     for (attempt in 1..MODEL_UPDATE_ATTEMPTS) {
       val lastAttempt = attempt == MODEL_UPDATE_ATTEMPTS
-      if (tryRebuildProjectModel(project, files, lastAttempt)) {
-        // Flush .iml files to disk to make changes visible for VCS and to prevent races with VFS.
-        val saved = measureTime { saveSettings(project) }
-        logger.debug { "Saved the project settings in $saved" }
+      val outcome = tryRebuildProjectModel(project, files, lastAttempt)
+      if (outcome != BuildOutcome.NOT_APPLIED) {
+        saveProjectSettings(project)
+        if (outcome == BuildOutcome.SUFFIX_TO_DROP) {
+          // The platform has renamed the .iml files of this build by now, so the freed names are safe to take.
+          logger.debug { "A module keeps a suffix that the next build drops. One more build settles the names." }
+          tryRebuildProjectModel(project, files, lastAttempt = true)
+          saveProjectSettings(project)
+        }
         return@withLock
       }
       // The last attempt writes the model whatever the module set holds, so it never asks for a repeat.
@@ -124,6 +129,27 @@ internal suspend fun rebuildProjectModel(project: Project, files: FSWalkInfoWith
       logger.debug { "The module set changed during the build. Attempt $attempt of $MODEL_UPDATE_ATTEMPTS." }
     }
   }
+}
+
+/** Flushes the .iml files to disk, to make the changes visible for VCS and to prevent races with VFS. */
+private suspend fun saveProjectSettings(project: Project) {
+  val saved = measureTime { saveSettings(project) }
+  logger.debug { "Saved the project settings in $saved" }
+}
+
+/** What one build of [tryRebuildProjectModel] did. */
+private enum class BuildOutcome {
+  /** The platform changed the module set in the meantime, and the build wrote nothing. */
+  NOT_APPLIED,
+
+  /** The build wrote the model, and its names are final. */
+  APPLIED,
+
+  /**
+   * The build wrote the model, and a module of an entry has a suffix that the next build drops. A build cannot take a
+   * name that it frees itself, see [assignNames], so a module can keep `name@1` for one build (PY-94839).
+   */
+  SUFFIX_TO_DROP,
 }
 
 /**
@@ -288,14 +314,15 @@ internal suspend fun PyProject.getPythonDependenciesImpl(): Set<PyProject> {
  * the write cannot share one lock. The method compares the names again inside the update instead, and it asks
  * the caller for one more attempt when they differ.
  *
- * On [lastAttempt] the model is written with the names of that attempt, so the method returns true. A model
- * that lags one JPS change is better than no model at all, and the next VFS event starts a new build.
+ * On [lastAttempt] the model is written with the names of that attempt, so the method never returns
+ * [BuildOutcome.NOT_APPLIED]. A model that lags one JPS change is better than no model at all, and the next VFS event
+ * starts a new build.
  *
  * A contract of Kotlin cannot hold that rule. `implies` reads the return of a method and states a fact about
  * an argument, and this rule reads an argument and states a fact about the return. The caller therefore
  * checks the rule.
  */
-private suspend fun tryRebuildProjectModel(project: Project, files: FSWalkInfoWithToml, lastAttempt: Boolean): Boolean {
+private suspend fun tryRebuildProjectModel(project: Project, files: FSWalkInfoWithToml, lastAttempt: Boolean): BuildOutcome {
   val currentSnapshot = project.workspaceModel.currentSnapshot
 
   // All module names (Python and non-Python) — module names must be unique across the project.
@@ -316,7 +343,7 @@ private suspend fun tryRebuildProjectModel(project: Project, files: FSWalkInfoWi
     generatePyProjectTomlEntries(files, existingPythonNames, allModuleNames)
   }
 
-  var applied = true
+  var outcome = BuildOutcome.APPLIED
   var applyTime = Duration.ZERO
   var clashTime = Duration.ZERO
   val updateTime = measureTime {
@@ -325,12 +352,15 @@ private suspend fun tryRebuildProjectModel(project: Project, files: FSWalkInfoWi
         .filterNot { it.isStaleRegistration() }
         .map { it.name }.toSet()
       if (namesNow != allModuleNames && !lastAttempt) {
-        applied = false
+        outcome = BuildOutcome.NOT_APPLIED
         return@update
       }
       preserveRootModule(project, projectStorage) {
         applyTime = measureTime { applyProjectModel(entries, project, projectStorage) }
         clashTime = measureTime { ensureNoSrcIntersectsWithOtherRoots(projectStorage) }
+      }
+      if (modelOwnsModules() && hasSuffixToDrop(entries, projectStorage.entities<ModuleEntity>().mapTo(HashSet()) { it.name })) {
+        outcome = BuildOutcome.SUFFIX_TO_DROP
       }
     }
   }
@@ -339,7 +369,20 @@ private suspend fun tryRebuildProjectModel(project: Project, files: FSWalkInfoWi
     "Model apply: ${entries.size} entries in $entriesTime, " +
     "workspace update $updateTime (entities $applyTime, clash check $clashTime)"
   }
-  return applied
+  return outcome
+}
+
+/**
+ * Whether the next build renames the module of one of [entries], see [assignNames]: the entry has a suffix, and its
+ * natural name is not among [moduleNames] and belongs to no other entry. Only a model that owns its modules renames
+ * them, see [modelOwnsModules].
+ */
+private fun hasSuffixToDrop(entries: Set<PyProjectTomlBasedEntryImpl>, moduleNames: Set<String>): Boolean {
+  val naturalNameCounts = entries.groupingBy { it.pyProjectToml.project.name }.eachCount()
+  return entries.any { entry ->
+    val naturalName = entry.pyProjectToml.project.name
+    entry.name.name != naturalName && naturalName !in moduleNames && naturalNameCounts[naturalName] == 1
+  }
 }
 
 /**
