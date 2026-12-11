@@ -4,37 +4,36 @@ import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
 
 internal object TerminalTypeAheadOperations {
   fun insert(
-    state: TerminalTypeAheadEditableState,
+    state: TerminalTypeAheadPrediction,
     text: String,
-    hardEndPosition: TerminalLogicalPosition,
-    isAlternateBuffer: Boolean,
-  ): TerminalTypeAheadEditableState? {
+    hardRightBorder: TerminalLogicalPosition? = null,
+    isAlternateBuffer: Boolean = false,
+  ): TerminalTypeAheadPrediction? {
     TODO()
   }
 
   fun overwrite(
-    state: TerminalTypeAheadEditableState,
+    state: TerminalTypeAheadPrediction,
     text: String,
-    hardEndPosition: TerminalLogicalPosition,
-    isAlternateBuffer: Boolean,
-  ): TerminalTypeAheadEditableState? {
+    hardRightBorder: TerminalLogicalPosition? = null,
+    isAlternateBuffer: Boolean = false,
+  ): TerminalTypeAheadPrediction? {
     TODO()
   }
 
   fun backspace(
-    state: TerminalTypeAheadEditableState,
-    hardEndPosition: TerminalLogicalPosition,
-    isAlternateBuffer: Boolean,
-  ): TerminalTypeAheadEditableState? {
+    state: TerminalTypeAheadPrediction,
+    hardRightBorder: TerminalLogicalPosition? = null,
+    isAlternateBuffer: Boolean = false,
+  ): TerminalTypeAheadPrediction? {
     TODO()
   }
 
   fun delete(
-    state: TerminalTypeAheadEditableState,
-    hardEndPosition: TerminalLogicalPosition,
-    isAlternateBuffer: Boolean,
-  ): TerminalTypeAheadEditableState? {
+    state: TerminalTypeAheadPrediction,
+    hardRightBorder: TerminalLogicalPosition? = null,
+    isAlternateBuffer: Boolean = false,
+  ): TerminalTypeAheadPrediction? {
     TODO()
   }
-
 }
