@@ -7,8 +7,8 @@ import org.jetbrains.idea.svn.api.Revision.Companion.HEAD
 import org.jetbrains.idea.svn.api.Revision.Companion.PREV
 import org.jetbrains.idea.svn.api.Revision.Companion.UNDEFINED
 import org.jetbrains.idea.svn.api.Revision.Companion.WORKING
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter

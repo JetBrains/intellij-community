@@ -2,14 +2,14 @@
 package org.jetbrains.idea.svn.branchConfig;
 
 import org.jetbrains.idea.svn.commandLine.SvnBindException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
 import static org.jetbrains.idea.svn.SvnUtil.createUrl;
-import static org.junit.Assert.assertThat;
 
 public class SvnBranchConfigurationNewTest {
 

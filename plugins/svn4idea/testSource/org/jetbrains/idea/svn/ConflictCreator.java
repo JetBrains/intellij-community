@@ -25,7 +25,7 @@ import static com.intellij.openapi.util.io.FileUtil.ensureExists;
 import static com.intellij.openapi.util.io.FileUtil.writeToFile;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.Matchers.empty;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 // TODO Seems we could just apply corresponding patches with "svn patch" without custom code
 public class ConflictCreator {

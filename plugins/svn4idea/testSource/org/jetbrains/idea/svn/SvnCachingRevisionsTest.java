@@ -1,12 +1,16 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.idea.svn;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.changes.committed.ChangesBunch;
 import com.intellij.openapi.vcs.versionBrowser.CommittedChangeList;
-import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.idea.svn.api.Revision;
 import org.jetbrains.idea.svn.api.Url;
 import org.jetbrains.idea.svn.history.BunchFactory;
@@ -19,6 +23,9 @@ import org.jetbrains.idea.svn.history.Origin;
 import org.jetbrains.idea.svn.history.SvnChangeList;
 import org.jetbrains.idea.svn.history.SvnLogLoader;
 import org.jetbrains.idea.svn.history.SvnRepositoryLocation;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,13 +33,18 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static com.intellij.util.containers.ContainerUtil.map;
 import static com.intellij.util.containers.ContainerUtil.reverse;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
-public class SvnCachingRevisionsTest extends CodeInsightFixtureTestCase {
+@TestApplication
+public class SvnCachingRevisionsTest {
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
   private final static Url URL = SvnUtil.parseUrl("file:///C:/repo/trunk");
   private final static Url ROOT = SvnUtil.parseUrl("file:///C:/repo");
   private final static String AUTHOR = "author";
@@ -42,28 +54,16 @@ public class SvnCachingRevisionsTest extends CodeInsightFixtureTestCase {
   private SvnRepositoryLocation myLocation;
   private LoadedRevisionsCache myInternalManager;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myVcs = SvnVcs.getInstance(getProject());
+  @BeforeEach
+  void setUp() {
+    myVcs = SvnVcs.getInstance(projectFixture.get());
     myLocation = new SvnRepositoryLocation(URL);
-    myInternalManager = LoadedRevisionsCache.getInstance(myFixture.getProject());
+    myInternalManager = LoadedRevisionsCache.getInstance(projectFixture.get());
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myInternalManager = null;
-      myLocation = null;
-      myVcs = null;
-      FileUtil.delete(SvnApplicationSettings.getLoadedRevisionsDir(myFixture.getProject()));
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    FileUtil.delete(SvnApplicationSettings.getLoadedRevisionsDir(projectFixture.get()));
   }
 
   private SvnChangeList createList(final long revision) {
@@ -191,13 +191,13 @@ public class SvnCachingRevisionsTest extends CodeInsightFixtureTestCase {
     final CachedProvider internalProvider = internalRevisions.isEmpty() ? null :
                                             new MockCachedProvider(myInternalManager.iterator(myLocation.getURL()), Origin.INTERNAL);
 
-    final BunchFactory factory = new BunchFactory(internalProvider, committedProvider, liveProvider);
+    final BunchFactory factory = EdtTestUtil.runInEdtAndGet(() -> new BunchFactory(internalProvider, committedProvider, liveProvider));
     Ref<Boolean> myYoungestRead = new Ref<>(Boolean.FALSE);
     long i = endRevision;
     int pageStep = step * PAGE;
     for (; i >= startRevision; i -= pageStep) {
       assert (! Boolean.TRUE.equals(myYoungestRead.get()));
-      final List<Fragment> fragments = factory.goBack(PAGE, myYoungestRead);
+      final List<Fragment> fragments = EdtTestUtil.runInEdtAndGet(() -> factory.goBack(PAGE, myYoungestRead));
       checkFragments(i, internalRevisions, committedRevisions, fragments, step);
     }
     // otherwise end of live stream is not jet detected (additional request is required)
@@ -229,58 +229,69 @@ public class SvnCachingRevisionsTest extends CodeInsightFixtureTestCase {
     return myInternalManager.put(reverse(map(revisions, this::createList)), consistent, bindTo);
   }
 
+  @Test
   public void testJustLiveProvider() throws Exception {
     performTest(11, 2, null, emptyList(), 121);
   }
 
+  @Test
   public void testLiveAndSimpleInternalProvider() throws Exception {
     for (int i = 0; i < 2 * PAGE; i+=2) {
       performTest(11, 2, null, singletonList(new Pair<>(109L, 117L)), 121 + i);
     }
   }
 
+  @Test
   public void testLiveAndSimpleCommittedProvider() throws Exception {
     for (int i = 0; i < 2 * PAGE; i+=2) {
       performTest(11, 2, new Pair<>(19L, 117L), emptyList(), 121 + i);
     }
   }
 
+  @Test
   public void testLiveAndTwoInternalsProvider() throws Exception {
     for (int i = 0; i < 2 * PAGE; i+=2) {
       performTest(11, 2, null, asList(new Pair<>(101L, 111L), new Pair<>(113L, 117L)), 121 + i);
     }
   }
 
+  @Test
   public void testCommittedAndSeveralInternalsProvider() throws Exception {
     for (int i = 0; i < 2 * PAGE; i+=2) {
       performTest(11, 2, new Pair<>(11L, 17L), asList(new Pair<>(19L, 23L), new Pair<>(25L, 37L + i)), 37 + i);
     }
   }
 
+  @Test
   public void testAllThreeProviders() throws Exception {
     for (int i = 0; i < 2 * PAGE; i+=2) {
       performTest(11, 2, new Pair<>(11L, 17L), asList(new Pair<>(23L, 37L), new Pair<>(45L, 57L)), 87 + i);
     }
   }
 
+  @Test
   public void testShift() throws Exception {
     for (int i = 0; i < 2 * PAGE; i+=2) {
       performTest(11, 2, new Pair<>(11L, 15L), asList(new Pair<>(17L, 25L), new Pair<>(27L, 35L)), 37 + i);
     }
   }
 
+  @Test
   public void testShortLive() throws Exception {
     performTest(11, 2, null, emptyList(), 13);
   }
 
+  @Test
   public void testShortInternal() throws Exception {
     performTest(11, 2, null, singletonList(new Pair<>(11L, 15L)), 15);
   }
 
+  @Test
   public void testShortCommitted() throws Exception {
     performTest(11, 2, new Pair<>(11L, 15L), emptyList(), 15);
   }
 
+  @Test
   public void testThreeByOne() throws Exception {
     performTest(11, 2, new Pair<>(11L, 11L), singletonList(new Pair<>(13L, 13L)), 15);
   }
