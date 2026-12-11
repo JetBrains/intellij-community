@@ -49,6 +49,7 @@ jvm_library(
         "//platform/platform-impl/rpc",
         "//platform/kernel/rpc.backend",
         "//platform/util:util-ui",
+        "//platform/core-impl",
     ],
 )
 ### auto-generated section `build intellij.platform.recentFiles.tests` end

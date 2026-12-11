@@ -41,7 +41,8 @@ internal class RecentFilesModel(private val project: Project) {
 
   private fun applyChangesToModel(event: LocalRecentFilesEvent, targetFilesKind: RecentFileKind) {
     when (event) {
-      is LocalRecentFilesEvent.ItemsAdded -> modelState.addEvent(targetFilesKind, event.batch.map { it.virtualFile })
+      // An event of a file that an unload closed can come after removeFilesOfUnloadingPlugins, so the model adds no such file.
+      is LocalRecentFilesEvent.ItemsAdded -> modelState.addEvent(targetFilesKind, event.batch.map { it.virtualFile }.filterNot(::isFileOfUnloadingPlugin))
       is LocalRecentFilesEvent.ItemsUpdated -> modelState.updateEvent(targetFilesKind, event.batch.map { it.virtualFile }, event.putOnTop)
       is LocalRecentFilesEvent.ItemsRemoved -> modelState.removeEvent(targetFilesKind, event.batch)
       is LocalRecentFilesEvent.AllItemsRemoved -> modelState.removeAllEvent(targetFilesKind)

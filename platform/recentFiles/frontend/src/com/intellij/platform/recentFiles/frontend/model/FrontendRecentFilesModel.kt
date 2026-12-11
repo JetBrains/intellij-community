@@ -139,7 +139,7 @@ class FrontendRecentFilesModel(private val project: Project) {
    * A recently opened file stays in the list after its editor closes, so no event removes the file of an unloaded plugin.
    */
   fun removeFilesOfUnloadingPlugins() {
-    modelState.removeFromAllStates { fileModel -> fileModel.virtualFile?.let(::isFileOfUnloadingPlugin) == true }
+    modelState.removeFromAllStates { fileModel -> fileModel.isFileOfUnloadingPlugin() }
   }
 
   suspend fun fetchInitialData(targetFilesKind: RecentFileKind, project: Project) {
@@ -155,12 +155,15 @@ class FrontendRecentFilesModel(private val project: Project) {
 
   private suspend fun applyChangesToModel(event: RecentFilesEvent, targetFilesKind: RecentFileKind) {
     when (event) {
-      is RecentFilesEvent.ItemsAdded -> modelState.addEvent(targetFilesKind, event.batch.map { convertDtoToModel(it) })
+      // An event of a file that an unload closed can come after removeFilesOfUnloadingPlugins, so the model adds no such file.
+      is RecentFilesEvent.ItemsAdded -> modelState.addEvent(targetFilesKind, event.batch.map { convertDtoToModel(it) }.filterNot { it.isFileOfUnloadingPlugin() })
       is RecentFilesEvent.ItemsUpdated -> modelState.updateEvent(targetFilesKind, event.batch.map { convertDtoToModel(it) }, event.putOnTop)
       is RecentFilesEvent.ItemsRemoved -> modelState.removeEvent(targetFilesKind, event.batch.mapNotNull { convertVirtualFileIdToModel(it) })
       is RecentFilesEvent.AllItemsRemoved -> modelState.removeAllEvent(targetFilesKind)
     }
   }
+
+  private fun SwitcherVirtualFile.isFileOfUnloadingPlugin(): Boolean = virtualFile?.let(::isFileOfUnloadingPlugin) == true
 
   private fun convertDtoToModel(rpcDto: SwitcherRpcDto): SwitcherVirtualFile {
     return when (rpcDto) {
