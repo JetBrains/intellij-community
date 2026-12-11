@@ -16,24 +16,51 @@
 package org.jetbrains.jps.model;
 
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.jps.model.impl.JpsModelImpl;
 import org.jetbrains.jps.model.java.JpsJavaLibraryType;
 import org.jetbrains.jps.model.java.JpsJavaSdkType;
 import org.jetbrains.jps.model.library.JpsLibrary;
 import org.jetbrains.jps.model.library.JpsLibraryCollection;
 import org.jetbrains.jps.model.library.JpsOrderRootType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class JpsLibraryTest extends JpsModelTestCase {
+import java.util.ArrayList;
+import java.util.Collection;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class JpsLibraryTest {
+  private JpsProject myProject;
+
+  @BeforeEach
+  public void setUp() {
+    myProject = new JpsModelImpl().getProject();
+  }
+
+  @Test
   public void testAddLibrary() {
     JpsLibrary a = myProject.addLibrary("a", JpsJavaLibraryType.INSTANCE);
     JpsLibraryCollection collection = myProject.getLibraryCollection();
     assertSameElements(collection.getLibraries(), a);
     assertSameElements(ContainerUtil.newArrayList(collection.getLibraries(JpsJavaLibraryType.INSTANCE)), a);
-    assertEmpty(ContainerUtil.newArrayList(collection.getLibraries(JpsJavaSdkType.INSTANCE)));
+    assertThat(ContainerUtil.newArrayList(collection.getLibraries(JpsJavaSdkType.INSTANCE))).isEmpty();
   }
 
+  @Test
   public void testAddRoot() {
     final JpsLibrary library = myProject.addLibrary("a", JpsJavaLibraryType.INSTANCE);
     library.addRoot("file://my-url", JpsOrderRootType.COMPILED);
     assertEquals("file://my-url", assertOneElement(library.getRoots(JpsOrderRootType.COMPILED)).getUrl());
+  }
+
+  private static void assertSameElements(Collection<?> actual, Object... expected) {
+    assertThat(new ArrayList<Object>(actual)).containsExactlyInAnyOrder(expected);
+  }
+
+  private static <T> T assertOneElement(Collection<T> collection) {
+    assertThat(collection).hasSize(1);
+    return collection.iterator().next();
   }
 }

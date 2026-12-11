@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.jps.model
 
-import com.intellij.testFramework.rules.TempDirectory
 import com.intellij.util.lang.JavaVersion
 import com.intellij.util.system.CpuArch
 import org.jetbrains.jps.model.java.JdkVersionDetector
@@ -26,12 +25,16 @@ import org.jetbrains.jps.model.java.JdkVersionDetector.Variant.Semeru
 import org.jetbrains.jps.model.java.JdkVersionDetector.Variant.Temurin
 import org.jetbrains.jps.model.java.JdkVersionDetector.Variant.Unknown
 import org.jetbrains.jps.model.java.JdkVersionDetector.Variant.Zulu
-import org.junit.Assert.assertEquals
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import java.util.jar.Attributes
 import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
+import kotlin.io.path.createParentDirectories
+import kotlin.io.path.outputStream
+import kotlin.io.path.writeBytes
 
 @Suppress("SpellCheckingInspection")
 class JdkVariantDetectorTest {
@@ -419,7 +422,8 @@ class JdkVariantDetectorTest {
        |MODULES="java.base ..."
     """.trimMargin()
 
-  @Rule @JvmField val tempDir = TempDirectory()
+  @TempDir
+  lateinit var tempDir: Path
 
   @Test fun `Oracle OpenJDK 8`() = assertVariant(Unknown, RELEASE_ORACLE_OPEN_1_8_0_41, MANIFEST_ORACLE_OPEN_1_8_0_41)  // no vendor info
   @Test fun `Oracle Commercial 8`() = assertVariant(Oracle, RELEASE_ORACLE_1_8_0_291, MANIFEST_ORACLE_1_8_0_291)
@@ -459,15 +463,15 @@ class JdkVariantDetectorTest {
   )
 
   private fun assertVariant(expectedVariant: JdkVersionDetector.Variant, releaseText: String, manifestText: String = "") {
-    tempDir.newFile("release", releaseText.toByteArray())
+    tempDir.resolve("release").writeBytes(releaseText.toByteArray())
 
     if (manifestText.isNotEmpty()) {
       val manifest = Manifest()
       manifest.mainAttributes.putAll(manifestText.splitToSequence("\n").map { it.split(": ", limit = 2) }.map { Attributes.Name(it[0]) to it[1] })
-      JarOutputStream(tempDir.newFile("jre/lib/rt.jar").outputStream(), manifest).close()
+      JarOutputStream(tempDir.resolve("jre/lib/rt.jar").createParentDirectories().outputStream(), manifest).close()
     }
 
-    val versionInfo = JdkVersionDetector.getInstance().detectJdkVersionInfo(tempDir.rootPath.toString())
+    val versionInfo = JdkVersionDetector.getInstance().detectJdkVersionInfo(tempDir.toString())
     assertEquals(expectedVariant, versionInfo!!.variant)
   }
 }

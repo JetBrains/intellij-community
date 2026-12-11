@@ -15,7 +15,6 @@
  */
 package org.jetbrains.jps.model
 
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import org.jetbrains.jps.model.java.JavaResourceRootProperties
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JavaSourceRootProperties
@@ -65,7 +64,7 @@ class JpsJavaExtensionTest {
     javaService.getOrCreateDependencyExtension(dependency).scope = JpsJavaDependencyScope.TEST
     javaService.getOrCreateDependencyExtension(dependency).isExported = true
 
-    val dependencies = assertOneElement(project.modules).dependenciesList.dependencies
+    val dependencies = project.modules.single().dependenciesList.dependencies
     assertEquals(2, dependencies.size)
     val dep = dependencies[1]
     val extension = javaService.getDependencyExtension(dep)

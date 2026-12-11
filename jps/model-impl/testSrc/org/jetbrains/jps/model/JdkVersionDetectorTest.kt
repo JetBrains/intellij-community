@@ -8,7 +8,7 @@ import com.intellij.util.lang.JavaVersion
 import com.intellij.util.system.CpuArch
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.java.JdkVersionDetector
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class JdkVersionDetectorTest {
   @Test fun detectJdkVersion() {

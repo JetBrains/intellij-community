@@ -2,14 +2,16 @@
 package org.jetbrains.jps.model;
 
 import com.intellij.openapi.application.ex.PathManagerEx;
-import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.project.IntelliJProjectConfiguration;
+import org.jetbrains.jps.model.impl.JpsModelImpl;
 import org.jetbrains.jps.model.java.JavaSourceRootType;
 import org.jetbrains.jps.model.java.JpsAnnotationRootType;
 import org.jetbrains.jps.model.java.JpsJavaDependenciesEnumerator;
 import org.jetbrains.jps.model.java.JpsJavaDependenciesRootsEnumerator;
 import org.jetbrains.jps.model.java.JpsJavaDependencyScope;
 import org.jetbrains.jps.model.java.JpsJavaExtensionService;
+import org.jetbrains.jps.model.java.JpsJavaLibraryType;
+import org.jetbrains.jps.model.java.JpsJavaModuleType;
 import org.jetbrains.jps.model.java.JpsJavaSdkType;
 import org.jetbrains.jps.model.library.JpsLibrary;
 import org.jetbrains.jps.model.library.JpsOrderRootType;
@@ -17,21 +19,58 @@ import org.jetbrains.jps.model.library.JpsTypedLibrary;
 import org.jetbrains.jps.model.library.sdk.JpsSdk;
 import org.jetbrains.jps.model.module.JpsModule;
 import org.jetbrains.jps.util.JpsPathUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Collections;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.jetbrains.jps.model.java.JpsJavaExtensionService.dependencies;
 
-public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
+public class JpsDependenciesEnumeratorTest {
+  @TempDir
+  private Path myTempDir;
+  private JpsModel myModel;
+  private JpsProject myProject;
   private JpsModule myModule;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
+    myModel = new JpsModelImpl();
+    myProject = myModel.getProject();
     var jdk = addJdk("1.7");
     myModule = addModule();
     JpsModuleRootModificationUtil.setModuleSdk(myModule, jdk.getProperties());
+  }
+
+  private JpsModule addModule() {
+    return addModule("m");
+  }
+
+  private JpsModule addModule(String name) {
+    return myProject.addModule(name, JpsJavaModuleType.INSTANCE);
+  }
+
+  private JpsLibrary addLibrary() {
+    return addLibrary("l");
+  }
+
+  private JpsLibrary addLibrary(String name) {
+    return myProject.addLibrary(name, JpsJavaLibraryType.INSTANCE);
+  }
+
+  private static JpsJavaExtensionService getJavaService() {
+    return JpsJavaExtensionService.getInstance();
+  }
+
+  private static <T> T assertOneElement(Collection<T> collection) {
+    assertThat(collection).hasSize(1);
+    return collection.iterator().next();
   }
 
   private JpsTypedLibrary<JpsSdk<JpsDummyElement>> addJdk(String mockJdkVersion) {
@@ -42,6 +81,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     return jdk;
   }
 
+  @Test
   public void testLibrary() {
     JpsModuleRootModificationUtil.addDependency(myModule, createJDomLibrary());
 
@@ -93,6 +133,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     return library;
   }
 
+  @Test
   public void testModuleSources() {
     var srcRoot = addSourceRoot(myModule, false);
     var testRoot = addSourceRoot(myModule, true);
@@ -108,6 +149,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertEnumeratorRoots(dependencies(myModule).withoutSdk().productionOnly().classes().withoutSelfModuleOutput());
   }
 
+  @Test
   public void testLibraryScope() {
     var dependency = myModule.getDependenciesList().addLibraryDependency(createJDomLibrary());
     getJavaService().getOrCreateDependencyExtension(dependency).setScope(JpsJavaDependencyScope.RUNTIME);
@@ -118,6 +160,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertClassRoots(dependencies(myModule).withoutSdk().compileOnly());
   }
 
+  @Test
   public void testModuleDependency() {
     var dep = addModule("dep");
     var depSrcRoot = addSourceRoot(dep, false);
@@ -160,6 +203,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertEnumeratorRoots(dependencies(myModule).productionOnly().withoutModuleSourceEntries().withoutSdk().withoutDepModules().classes());
   }
 
+  @Test
   public void testModuleJpsJavaDependencyScope() {
     var dep = addModule("dep");
     JpsModuleRootModificationUtil.addDependency(dep, createJDomLibrary(), JpsJavaDependencyScope.COMPILE, true);
@@ -174,6 +218,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertClassRoots(dependencies(myProject).withoutSdk().productionOnly(), getFastUtilJar());
   }
 
+  @Test
   public void testNotExportedLibrary() {
     var dep = addModule("dep");
     JpsModuleRootModificationUtil.addDependency(dep, createJDomLibrary(), JpsJavaDependencyScope.COMPILE, false);
@@ -186,6 +231,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertClassRoots(dependencies(myModule).withoutSdk().exportedOnly().recursively());
   }
 
+  @Test
   public void testAnnotations() {
     var library = addLibrary();
     var libraryUrl = "temp:///library";
@@ -198,10 +244,12 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertEnumeratorRoots(dependencies(myModule).annotations(), moduleUrl, libraryUrl);
   }
 
+  @Test
   public void testJdkIsNotExported() {
     assertClassRoots(dependencies(myModule).exportedOnly());
   }
 
+  @Test
   public void testDoNotAddJdkRootsFromModuleDependency() {
     var dep = addModule("dep");
     var jdk8 = addJdk("1.8");
@@ -211,6 +259,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertClassRoots(dependencies(dep).recursively(), getRtJarJdk18());
   }
 
+  @Test
   public void testProject() {
     JpsModuleRootModificationUtil.addDependency(myModule, createJDomLibrary());
 
@@ -223,6 +272,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     assertSourceRoots(dependencies(myProject).withoutSdk(), srcRoot, testRoot, getFastUtilSources());
   }
 
+  @Test
   public void testModules() {
     JpsModuleRootModificationUtil.addDependency(myModule, createJDomLibrary());
 
@@ -241,6 +291,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     );
   }
 
+  @Test
   public void testIncludeTestsFromDependentModules() throws IOException {
     var depModule = addModule("dep");
     var depTestRoot = addSourceRoot(depModule, true);
@@ -265,7 +316,7 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
 
   private String setModuleOutput(JpsModule module, boolean tests) {
     try {
-      var file = FileUtil.createTempDirectory(module.getName(), tests ? "testSrc" : "src");
+      var file = Files.createTempDirectory(myTempDir, module.getName() + (tests ? "testSrc" : "src")).toFile();
       var extension = getJavaService().getOrCreateModuleExtension(module);
       var url = JpsPathUtil.getLibraryRootUrl(file);
       if (tests) {
@@ -281,9 +332,9 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
     }
   }
 
-  private static String addSourceRoot(JpsModule module, boolean tests) {
+  private String addSourceRoot(JpsModule module, boolean tests) {
     try {
-      var file = FileUtil.createTempDirectory(module.getName(), tests ? "testSrc" : "src");
+      var file = Files.createTempDirectory(myTempDir, module.getName() + (tests ? "testSrc" : "src")).toFile();
       return module.addSourceRoot(JpsPathUtil.getLibraryRootUrl(file), tests ? JavaSourceRootType.TEST_SOURCE : JavaSourceRootType.SOURCE).getUrl();
     }
     catch (IOException e) {
@@ -300,6 +351,6 @@ public class JpsDependenciesEnumeratorTest extends JpsJavaModelTestCase {
   }
 
   private static void assertEnumeratorRoots(JpsJavaDependenciesRootsEnumerator rootsEnumerator, String... urls) {
-    assertOrderedEquals(rootsEnumerator.getUrls(), urls);
+    assertThat(rootsEnumerator.getUrls()).containsExactly(urls);
   }
 }

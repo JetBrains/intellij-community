@@ -16,6 +16,7 @@
 package org.jetbrains.jps.model;
 
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.jps.model.impl.JpsModelImpl;
 import org.jetbrains.jps.model.java.JavaSourceRootProperties;
 import org.jetbrains.jps.model.java.JavaSourceRootType;
 import org.jetbrains.jps.model.java.JpsJavaExtensionService;
@@ -33,10 +34,30 @@ import org.jetbrains.jps.model.module.JpsModuleSourceRoot;
 import org.jetbrains.jps.model.module.JpsSdkDependency;
 import org.jetbrains.jps.model.module.JpsTypedModule;
 import org.jetbrains.jps.model.module.JpsTypedModuleSourceRoot;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
-public class JpsModuleTest extends JpsModelTestCase {
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+public class JpsModuleTest {
+  private JpsModel myModel;
+  private JpsProject myProject;
+
+  @BeforeEach
+  public void setUp() {
+    myModel = new JpsModelImpl();
+    myProject = myModel.getProject();
+  }
+
+  @Test
   public void testAddSourceRoot() {
     final JpsModule module = myProject.addModule("m", JpsJavaModuleType.INSTANCE);
     JavaSourceRootProperties properties = JpsJavaExtensionService.getInstance().createSourceRootProperties("com.xxx");
@@ -45,12 +66,13 @@ public class JpsModuleTest extends JpsModelTestCase {
     final JpsModuleSourceRoot root = assertOneElement(module.getSourceRoots());
     assertEquals("file://url", root.getUrl());
     assertSameElements(ContainerUtil.newArrayList(module.getSourceRoots(JavaSourceRootType.SOURCE)), root);
-    assertEmpty(ContainerUtil.newArrayList(module.getSourceRoots(JavaSourceRootType.TEST_SOURCE)));
+    assertThat(ContainerUtil.newArrayList(module.getSourceRoots(JavaSourceRootType.TEST_SOURCE))).isEmpty();
     JpsTypedModuleSourceRoot<JavaSourceRootProperties> typedRoot = root.asTyped(JavaSourceRootType.SOURCE);
     assertNotNull(typedRoot);
     assertEquals("com.xxx", typedRoot.getProperties().getPackagePrefix());
   }
 
+  @Test
   public void testGetModulesOfType() {
     JpsProject project = myProject;
     JpsModule module = project.addModule("m", JpsJavaModuleType.INSTANCE);
@@ -58,6 +80,7 @@ public class JpsModuleTest extends JpsModelTestCase {
     assertSameElements(ContainerUtil.newArrayList(modules), module);
   }
 
+  @Test
   public void testExcludedPatterns() {
     JpsModule module = myProject.addModule("m", JpsJavaModuleType.INSTANCE);
     module.addExcludePattern("file://url", "*.class");
@@ -66,6 +89,7 @@ public class JpsModuleTest extends JpsModelTestCase {
     assertEquals("*.class", pattern.getPattern());
   }
 
+  @Test
   public void testAddDependency() {
     final JpsModule module = myProject.addModule("m", JpsJavaModuleType.INSTANCE);
     final JpsLibrary library = myProject.addLibrary("l", JpsJavaLibraryType.INSTANCE);
@@ -75,11 +99,12 @@ public class JpsModuleTest extends JpsModelTestCase {
 
     final List<? extends JpsDependencyElement> dependencies = module.getDependenciesList().getDependencies();
     assertEquals(3, dependencies.size());
-    assertInstanceOf(dependencies.get(0), JpsModuleSourceDependency.class);
-    assertSame(library, assertInstanceOf(dependencies.get(1), JpsLibraryDependency.class).getLibrary());
-    assertSame(dep, assertInstanceOf(dependencies.get(2), JpsModuleDependency.class).getModule());
+    assertInstanceOf(JpsModuleSourceDependency.class, dependencies.get(0));
+    assertSame(library, assertInstanceOf(JpsLibraryDependency.class, dependencies.get(1)).getLibrary());
+    assertSame(dep, assertInstanceOf(JpsModuleDependency.class, dependencies.get(2)).getModule());
   }
 
+  @Test
   public void testSdkDependency() {
     JpsSdk<JpsDummyElement> sdk = myModel.getGlobal().addSdk("sdk", null, null, JpsJavaSdkType.INSTANCE).getProperties();
     final JpsModule module = myProject.addModule("m", JpsJavaModuleType.INSTANCE);
@@ -88,7 +113,16 @@ public class JpsModuleTest extends JpsModelTestCase {
 
     List<JpsDependencyElement> dependencies = module.getDependenciesList().getDependencies();
     assertEquals(2, dependencies.size());
-    final JpsSdkDependency dependency = assertInstanceOf(dependencies.get(1), JpsSdkDependency.class);
+    final JpsSdkDependency dependency = assertInstanceOf(JpsSdkDependency.class, dependencies.get(1));
     assertSame(sdk.getParent(), dependency.resolveSdk());
+  }
+
+  private static void assertSameElements(Collection<?> actual, Object... expected) {
+    assertThat(new ArrayList<Object>(actual)).containsExactlyInAnyOrder(expected);
+  }
+
+  private static <T> T assertOneElement(Collection<T> collection) {
+    assertThat(collection).hasSize(1);
+    return collection.iterator().next();
   }
 }
