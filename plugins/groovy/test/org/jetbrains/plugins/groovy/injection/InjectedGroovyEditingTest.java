@@ -5,6 +5,7 @@ import com.intellij.injected.editor.EditorWindow;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.impl.source.tree.injected.MyTestInjector;
@@ -43,22 +44,24 @@ public class InjectedGroovyEditingTest {
   @Test
   public void testBackspaceAfterQuoteInsideStringLiteral2() {
     JavaCodeInsightTestFixture fixture = groovy.get();
-    EdtTestUtil.runInEdtAndWait(() -> {
-      fixture.configureByFile("injected/groovy.java");
-      EditorWindow injectedEditor = assertInstanceOf(EditorWindow.class, fixture.getEditor());
-      assertThat(fixture.doHighlighting(HighlightSeverity.ERROR)).isEmpty();
+    fixture.configureByFile("injected/groovy.java");
+    EditorWindow injectedEditor = assertInstanceOf(EditorWindow.class, fixture.getEditor());
+    assertThat(fixture.doHighlighting(HighlightSeverity.ERROR)).isEmpty();
 
+    PsiFile hostFile = ReadAction.computeBlocking(
+      () -> InjectedLanguageManager.getInstance(fixture.getProject()).getTopLevelFile(fixture.getFile()));
+    String oldText = EdtTestUtil.runInEdtAndGet(() -> {
       // As bringRealEditorBack of the old base, the typing goes to the editor of the Java file.
-      PsiFile hostFile = InjectedLanguageManager.getInstance(fixture.getProject()).getTopLevelFile(fixture.getFile());
       fixture.openFileInEditor(hostFile.getVirtualFile());
       assertSame(injectedEditor.getDelegate(), fixture.getEditor());
-      String oldText = hostFile.getText();
+      String text = hostFile.getText();
       fixture.type("\"");
       PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments();
       fixture.performEditorAction(IdeActions.ACTION_EDITOR_BACKSPACE);
       PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments();
-      assertThat(fixture.doHighlighting(HighlightSeverity.ERROR)).isEmpty();
-      assertEquals(oldText, hostFile.getText());
+      return text;
     });
+    assertThat(fixture.doHighlighting(HighlightSeverity.ERROR)).isEmpty();
+    assertEquals(oldText, ReadAction.computeBlocking(() -> hostFile.getText()));
   }
 }
