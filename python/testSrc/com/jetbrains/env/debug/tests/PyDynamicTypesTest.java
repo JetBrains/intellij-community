@@ -79,7 +79,9 @@ public class PyDynamicTypesTest {
 
           EditorTestUtil.setCaretsAndSelection(myFixture.getEditor(), new EditorCaretTestUtil.CaretAndSelectionState(
             List.of(new EditorCaretTestUtil.CaretInfo(new LogicalPosition(0, 6), null)), null));
-          final IntentionAction action = myFixture.findSingleIntention(PyPsiBundle.message("INTN.insert.docstring.stub"));
+        });
+        IntentionAction action = myFixture.findSingleIntention(PyPsiBundle.message("INTN.insert.docstring.stub"));
+        EdtTestUtil.runInEdtAndWait(() -> {
           boolean saved = PyCodeInsightSettings.getInstance().INSERT_TYPE_DOCSTUB;
           try {
             PyCodeInsightSettings.getInstance().INSERT_TYPE_DOCSTUB = true;
@@ -88,7 +90,7 @@ public class PyDynamicTypesTest {
           } finally {
             PyCodeInsightSettings.getInstance().INSERT_TYPE_DOCSTUB = saved;
           }
-          });
+        });
       }
     });
   }
