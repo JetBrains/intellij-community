@@ -160,7 +160,7 @@ A local build MUST read the remote cache and write nothing to it.
 - A test link is a line of its own, two spaces in, under the last step of the scenario that the test proves:
   `[@test] <path from the repository root>`, then optionally the names of the tests in parentheses, each in backticks.
 - A path is from the repository root, because the archive copies the text of a delta two folders up.
-- No check reads the test names yet.
+- The docs-site kernel checks the test names: each name in the parentheses is a test that the linked file declares.
 
 ### Links
 
