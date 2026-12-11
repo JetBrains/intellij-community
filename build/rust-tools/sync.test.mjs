@@ -420,7 +420,7 @@ describe("runCli", () => {
     for (const args of [
       ["other/Cargo.toml", "clippy.toml", "/none/out"],
       ["plugins/air/native/Cargo.toml", "lints.toml", "/none/out"],
-      ["plugins/air/native/Cargo.toml", "air-host/clippy.toml", "/none/out"],
+      ["plugins/air/native/Cargo.toml", "air-ahp/clippy.toml", "/none/out"],
       ["plugins/air/native/Cargo.toml", "clippy.toml"],
       ["plugins/air/native/Cargo.toml", "clippy.toml", "/none/out", "--check"],
     ]) {
