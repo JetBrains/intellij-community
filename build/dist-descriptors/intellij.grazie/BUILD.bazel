@@ -79,7 +79,6 @@ dev_plugin(
             "@lib//:grazie-core-ai-grazie-client-ktor-jvm",
             "@lib//:grazie-core-ai-grazie-tasks-library-api-jvm",
             "@lib//:grazie-core-ai-grazie-tasks-library-model-jvm",
-            "@lib//:grazie-core-ai-grazie-gec-util",
             "@lib//:grazie-core-org-jetbrains-intellij-deps-languagetool-languagetool-core",
             "@lib//:grazie-core-org-jetbrains-intellij-deps-languagetool-language-en",
             "@lib//:grazie-core-net-loomchild-segment-2-0-1",
@@ -127,7 +126,6 @@ dev_plugin(
     libraries = [
         "@lib//:grazie-core-ai-grazie-api-gateway-client-jvm",
         "@lib//:grazie-core-ai-grazie-client-ktor-jvm",
-        "@lib//:grazie-core-ai-grazie-gec-util",
         "@lib//:grazie-core-ai-grazie-model-ner-jvm",
         "@lib//:grazie-core-ai-grazie-nlp-common-jvm",
         "@lib//:grazie-core-ai-grazie-tasks-library-api-jvm",

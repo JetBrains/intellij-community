@@ -29,19 +29,19 @@
     <orderEntry type="module" module-name="intellij.platform.ml.impl" />
     <orderEntry type="module-library">
       <library name="ai.grazie.spell.gec.engine.local.jvm" type="repository">
-        <properties include-transitive-deps="false" maven-id="ai.grazie.spell:gec-spell-engine-local:0.9.12">
+        <properties include-transitive-deps="false" maven-id="ai.grazie.spell:gec-spell-engine-local:0.9.13">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/ai/grazie/spell/gec-spell-engine-local/0.9.12/gec-spell-engine-local-0.9.12.jar">
-              <sha256sum>146b6c1f6b4c999b8d96d86a2afe7e4449a21f8560470e380082cafd6108e27f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/ai/grazie/spell/gec-spell-engine-local/0.9.13/gec-spell-engine-local-0.9.13.jar">
+              <sha256sum>f4c558616cbbd0d8fa1dd1c943f87a668d676c5a3359324f8aad8d35e9cf9217</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/ai/grazie/spell/gec-spell-engine-local/0.9.12/gec-spell-engine-local-0.9.12.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/ai/grazie/spell/gec-spell-engine-local/0.9.13/gec-spell-engine-local-0.9.13.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/ai/grazie/spell/gec-spell-engine-local/0.9.12/gec-spell-engine-local-0.9.12-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/ai/grazie/spell/gec-spell-engine-local/0.9.13/gec-spell-engine-local-0.9.13-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
