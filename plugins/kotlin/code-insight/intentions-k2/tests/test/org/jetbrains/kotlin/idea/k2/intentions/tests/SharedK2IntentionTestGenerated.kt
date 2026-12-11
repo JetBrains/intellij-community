@@ -1473,6 +1473,12 @@ abstract class SharedK2IntentionTestGenerated {
     @TestMetadata("testData/intentions/convertWillBecomeValueToValueClass")
     class ConvertWillBecomeValueToValueClass : AbstractSharedK2IntentionTest() {
         @Test
+        @TestMetadata("annotationGroup.kt")
+        fun testAnnotationGroup() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/annotationGroup.kt")
+        }
+
+        @Test
         @TestMetadata("backticks.kt")
         fun testBackticks() {
             runTest("testData/intentions/convertWillBecomeValueToValueClass/backticks.kt")
@@ -1560,6 +1566,12 @@ abstract class SharedK2IntentionTestGenerated {
         @TestMetadata("redundantOptIn.kt")
         fun testRedundantOptIn() {
             runTest("testData/intentions/convertWillBecomeValueToValueClass/redundantOptIn.kt")
+        }
+
+        @Test
+        @TestMetadata("redundantOptInGroup.kt")
+        fun testRedundantOptInGroup() {
+            runTest("testData/intentions/convertWillBecomeValueToValueClass/redundantOptInGroup.kt")
         }
 
         @Test

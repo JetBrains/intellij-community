@@ -502,6 +502,15 @@ fun KtAnnotation.removeAnnotationEntry(entry: KtAnnotationEntry) {
 }
 
 /**
+ * Deletes this annotation entry.
+ * When the entry is the only entry of an `@[...]` group, deletes the group, because an empty `@[]` is a syntax error.
+ */
+fun KtAnnotationEntry.deleteAnnotationEntry() {
+    val group = parent as? KtAnnotation
+    if (group != null) group.removeAnnotationEntry(this) else delete()
+}
+
+/**
  * Removes this primary constructor's redundant `constructor` keyword.
  */
 fun KtPrimaryConstructor.removeRedundantConstructorKeyword() {

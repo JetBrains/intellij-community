@@ -12141,6 +12141,18 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("inlineValueRemovesJvmInlineGroup.kt")
+            fun testInlineValueRemovesJvmInlineGroup() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValueRemovesJvmInlineGroup.kt")
+            }
+
+            @Test
+            @TestMetadata("inlineValueRemovesJvmInlineImport.kt")
+            fun testInlineValueRemovesJvmInlineImport() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineValueRemovesJvmInlineImport.kt")
+            }
+
+            @Test
             @TestMetadata("publicInlineClass.kt")
             fun testPublicInlineClass() {
                 runTest("../../../idea/tests/testData/quickfix/inlineClass/publicInlineClass.kt")
@@ -13335,6 +13347,12 @@ abstract class HighLevelQuickFixTestGenerated {
             @TestMetadata("jvmInline.kt")
             fun testJvmInline() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/jvmInline.kt")
+            }
+
+            @Test
+            @TestMetadata("jvmInlineGroup.kt")
+            fun testJvmInlineGroup() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/jvmInlineGroup.kt")
             }
 
             @Test
@@ -16264,6 +16282,12 @@ abstract class HighLevelQuickFixTestGenerated {
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/removeRedundantJvmInline")
     class RemoveRedundantJvmInline : AbstractHighLevelQuickFixTest() {
+        @Test
+        @TestMetadata("annotationGroup.kt")
+        fun testAnnotationGroup() {
+            runTest("../../../idea/tests/testData/quickfix/removeRedundantJvmInline/annotationGroup.kt")
+        }
+
         @Test
         @TestMetadata("fixAll.kt")
         fun testFixAll() {

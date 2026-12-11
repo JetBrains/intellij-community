@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.idea.base.psi.removeModifierKeyword
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.utils.StandardKotlinNames
+import org.jetbrains.kotlin.idea.codeinsight.utils.deleteJvmInlineAnnotation
 import org.jetbrains.kotlin.idea.util.addAnnotation
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
@@ -44,7 +45,7 @@ class InlineClassDeprecatedFix(
     ) {
         when (target) {
             Target.INLINE_VALUE -> {
-                KotlinPsiHeuristics.findAnnotation(element, StandardKotlinNames.Jvm.JvmInline)?.delete()
+                KotlinPsiHeuristics.findAnnotation(element, StandardKotlinNames.Jvm.JvmInline)?.deleteJvmInlineAnnotation()
                 element.addModifierKeyword(KtTokens.VALUE_KEYWORD)
             }
 

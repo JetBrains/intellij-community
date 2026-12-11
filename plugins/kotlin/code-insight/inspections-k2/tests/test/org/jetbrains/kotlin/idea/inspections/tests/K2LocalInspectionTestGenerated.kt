@@ -22508,6 +22508,12 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("replaceJvmInlineGroup.kt")
+            fun testReplaceJvmInlineGroup() {
+                runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/replaceJvmInlineGroup.kt")
+            }
+
+            @Test
             @TestMetadata("simple.kt")
             fun testSimple() {
                 runTest("testData/inspectionsLocal/implicitInlineValueClassMigration/simple.kt")
@@ -22867,6 +22873,12 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("alreadyInline.kt")
             fun testAlreadyInline() {
                 runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/alreadyInline.kt")
+            }
+
+            @Test
+            @TestMetadata("annotationGroup.kt")
+            fun testAnnotationGroup() {
+                runTest("testData/inspectionsLocal/jvmInlineValueClassToInlineValueClass/annotationGroup.kt")
             }
 
             @Test

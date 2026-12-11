@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
 import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
+import org.jetbrains.kotlin.idea.base.psi.deleteAnnotationEntry
 import org.jetbrains.kotlin.idea.base.psi.deleteValueArgument
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.collectUsedOptInMarkers
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
@@ -93,13 +94,13 @@ class WillBecomeValueConversion(
          */
         fun apply(classes: List<KtClass>, redundantOptInArguments: List<KtValueArgument>) {
             for (declaration in classes) {
-                declaration.findWillBecomeValueAnnotation()?.delete()
+                declaration.findWillBecomeValueAnnotation()?.deleteAnnotationEntry()
                 declaration.addModifierKeyword(KtTokens.VALUE_KEYWORD)
             }
             for (argument in redundantOptInArguments) {
                 val entry = argument.getStrictParentOfType<KtAnnotationEntry>() ?: continue
                 if (entry.valueArguments.size == 1) {
-                    entry.delete()
+                    entry.deleteAnnotationEntry()
                 } else {
                     entry.valueArgumentList?.deleteValueArgument(argument)
                 }

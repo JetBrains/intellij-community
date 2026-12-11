@@ -30,6 +30,7 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
 import org.jetbrains.kotlin.idea.codeinsight.utils.StandardKotlinNames
+import org.jetbrains.kotlin.idea.codeinsight.utils.deleteJvmInlineAnnotation
 import org.jetbrains.kotlin.idea.quickfix.RemoveModifierFixBase
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
 import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
@@ -240,7 +241,7 @@ internal object IdentityOperationOnValueClassFixFactories {
     ) : RemoveModifierFixBase(element, modifier, isRedundant = false) {
 
         override fun invoke(context: ActionContext, element: KtModifierListOwner, updater: ModPsiUpdater) {
-            KotlinPsiHeuristics.findAnnotation(element, StandardKotlinNames.Jvm.JvmInline)?.delete()
+            KotlinPsiHeuristics.findAnnotation(element, StandardKotlinNames.Jvm.JvmInline)?.deleteJvmInlineAnnotation()
             super.invoke(context, element, updater)
         }
     }
