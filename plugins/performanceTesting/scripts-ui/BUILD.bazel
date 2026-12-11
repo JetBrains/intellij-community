@@ -102,7 +102,6 @@ jvm_library(
         "//plugins/performanceTesting/scripts-ui:ui",
         "//platform/structure-view-impl/plugin",
         "//libraries/lucene.common",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
