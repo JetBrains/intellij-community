@@ -4,9 +4,8 @@ package com.intellij.compose.ide.plugin.resources.resolveExtensions
 import com.intellij.compose.ide.plugin.resources.ResourceType
 import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
 import com.intellij.compose.ide.plugin.resources.psi.ResourceAccessorItem
-import com.intellij.compose.ide.plugin.resources.psi.appendSingleAccessorFileText
-import com.intellij.compose.ide.plugin.resources.psi.composeResourcesResolveExtensionFileImportsText
-import com.intellij.compose.ide.plugin.resources.psi.uppercaseFirstChar
+import com.intellij.compose.ide.plugin.resources.psi.buildFileText
+import com.intellij.compose.ide.plugin.resources.psi.toAccessorFileChunks
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
@@ -23,13 +22,6 @@ internal const val COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY = "compose.r
 internal val isResolveExtensionFileGenerationEnabled: Boolean
   get() = Registry.`is`(COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY)
 
-private const val ITEMS_PER_RESOLVE_EXTENSION_FILE_LIMIT = 100
-
-/**
- * Generates the content of all ComposeResourcesResolveExtensionFile files.
- * Splits the accessors into files the same way as the Gradle plugin: one file per [ITEMS_PER_RESOLVE_EXTENSION_FILE_LIMIT] accessors of one type.
- * Puts the files in the cache entries of the modules that use [composeResourcesDirectoryPath], and invalidates these modules.
- */
 internal fun generateResolveExtensionFileContent(
   project: Project,
   sortedResources: TreeMap<ResourceType, TreeMap<String, List<ResourceAccessorItem>>>,
@@ -39,31 +31,14 @@ internal fun generateResolveExtensionFileContent(
   nameOfResClass: String,
   isPublicResClass: Boolean,
 ) {
-  val visibilityModifier = if (isPublicResClass) "public" else "internal"
-
-  val contents = sortedResources.flatMap { (type, idToResources) ->
-    idToResources.keys.chunked(ITEMS_PER_RESOLVE_EXTENSION_FILE_LIMIT).mapIndexed { index, resourceNames ->
-      val fileText = composeResourcesTracer.spanBuilder("compose.resources.buildLightClassText").use {
-        buildString {
-          appendLine(composeResourcesResolveExtensionFileImportsText(packageName, type))
-          appendLine()
-          resourceNames.forEach { resourceName ->
-            appendSingleAccessorFileText(
-              visibilityModifier,
-              nameOfResClass,
-              type,
-              resourceName,
-              idToResources.getValue(resourceName)
-            )
-          }
-        }
-      }
-      ComposeResourcesResolveExtensionFileCacheService.ComposeResourcesResolveExtensionFileCacheEntry(
-        fileName = type.accessorName.uppercaseFirstChar() + index + "." + sourceSetName + ".kt",
-        fileText = fileText,
-        callableNames = resourceNames.mapTo(mutableSetOf(), Name::identifier),
-      )
-    }
+  val contents = sortedResources.toAccessorFileChunks(sourceSetName).map { chunk ->
+    ComposeResourcesResolveExtensionFileCacheService.ComposeResourcesResolveExtensionFileCacheEntry(
+      fileName = chunk.fileName,
+      fileText = composeResourcesTracer.spanBuilder("compose.resources.buildLightClassText").use {
+        chunk.buildFileText(packageName, isPublicResClass, nameOfResClass)
+      },
+      callableNames = chunk.idToResources.keys.mapTo(mutableSetOf(), Name::identifier),
+    )
   }
 
   project.service<ComposeResourcesResolveExtensionFileCacheService>()
