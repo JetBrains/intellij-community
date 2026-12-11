@@ -14,6 +14,7 @@ jps_test(
     jvm_flags = [
         "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON,
     ],
+    tags = ["community-aggregator"],
     runtime_deps = [":monorepo-tests_test_lib"],
 )
 ### skip generation section `test intellij.platform.testFramework.monorepo.tests`
