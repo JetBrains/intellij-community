@@ -65,9 +65,9 @@ class PythonInterpreterRegistry(project: Project, scope: CoroutineScope) {
    * `PyProject.setPythonInterpreter` calls it. The [PyProject] that sets [interpreter] does not have to be its owner.
    *
    * When the owner already has an interpreter for the ref of [interpreter], the result is that interpreter. In the
-   * legacy flow, a local SDK of the same binary is adopted, when it has the same owner or no owner. When the setup of
-   * the paths fails, for example because the interpreter does not run, the registry removes the interpreter again and
-   * returns the failure.
+   * legacy flow, a local SDK of the same binary is adopted, when it has the same owner or no owner. When the read of
+   * its facts fails, see [PythonInterpreterFactsReader], the interpreter does not run. The registry then removes the
+   * interpreter again and returns the failure.
    */
   suspend fun register(interpreter: PythonInterpreter): PyResult<PythonInterpreter> = store.register(interpreter)
 

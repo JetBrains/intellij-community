@@ -390,7 +390,7 @@ public final class PythonSdkType extends SdkType {
   /**
    * Sets up a legacy SDK for the platform, which gives no project: it writes the version and the class roots straight
    * into the SDK, see {@link PythonInterpreterProbe#probeLegacySdkBlocking}. It does nothing in the interpreter library
-   * flow. The code of this plugin sets up an interpreter through its project instead, see {@code PythonInterpreterPathsSetup}.
+   * flow. The code of this plugin sets up an interpreter through its project instead, see {@code PythonInterpreterFactsReader}.
    */
   @Override
   public void setupSdkPaths(@NotNull Sdk sdk) {

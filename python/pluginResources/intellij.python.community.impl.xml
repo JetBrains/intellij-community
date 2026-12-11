@@ -343,8 +343,8 @@
 
     <projectService serviceInterface="com.jetbrains.python.packaging.management.PythonPackageManagerService"
                     serviceImplementation="com.jetbrains.python.packaging.management.PythonPackageManagerServiceImpl"/>
-    <projectService serviceInterface="com.intellij.python.sdk.backend.PythonInterpreterPathsSetup"
-                    serviceImplementation="com.jetbrains.python.sdk.PythonInterpreterFactsPathsSetup"/>
+    <projectService serviceInterface="com.intellij.python.sdk.backend.PythonInterpreterFactsReader"
+                    serviceImplementation="com.jetbrains.python.sdk.PythonInterpreterUpdaterFactsReader"/>
     <projectService serviceInterface="com.jetbrains.python.module.PyModuleService"
                     serviceImplementation="com.jetbrains.python.module.PyModuleServiceImpl"/>
 

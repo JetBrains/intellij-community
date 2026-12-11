@@ -23,7 +23,7 @@ import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterDetails
 import com.intellij.python.sdk.backend.PythonInterpreterKey
-import com.intellij.python.sdk.backend.PythonInterpreterPathsSetup
+import com.intellij.python.sdk.backend.PythonInterpreterFactsReader
 import com.intellij.python.sdk.backend.PythonInterpreterRecords
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.intellij.python.sdk.backend.PythonInterpreterSdks
@@ -288,8 +288,8 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
 
   /**
    * Adds the SDK of [interpreter] to the table, or adopts a local SDK whose owner directory passes [canAdopt], see
-   * [ownerDirectory]. An adopted SDK takes the data of [interpreter], and [interpreter] then holds it. When the setup of
-   * the paths fails, the SDK is removed again, and the result is the failure.
+   * [ownerDirectory]. An adopted SDK takes the data of [interpreter], and [interpreter] then holds it. When the read of
+   * its facts fails, the SDK is removed again, and the result is the failure.
    */
   private suspend fun registerInterpreter(interpreter: PythonInterpreter, canAdopt: (Path?) -> Boolean): PyResult<PythonInterpreter> {
     val sdk = interpreter.sdk
@@ -315,8 +315,8 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
       }
       addSdk(sdk)
     }
-    val setUp = try {
-      PythonInterpreterPathsSetup.getInstance(project).setUpPaths(registered)
+    val factsRead = try {
+      PythonInterpreterFactsReader.getInstance(project).readFacts(registered)
     }
     catch (e: Throwable) {
       // Do not leave a broken SDK in the table.
@@ -324,7 +324,7 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
       throw e
     }
     // An interpreter that does not run is not registered.
-    setUp.getOr { failure ->
+    factsRead.getOr { failure ->
       removeSdk(sdk)
       return failure
     }
