@@ -127,7 +127,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 import static com.intellij.codeInsight.daemon.impl.FileLevelComponentUtil.doAddFileLevelInfoComponent;
@@ -170,6 +169,8 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
    * When it happens that the future has started sooner than this stamp, it will re-schedule itself for later.
    */
   private long myScheduledUpdateTimestamp; // guarded by this
+  private long myUpdateRequestId; // guarded by this
+  private long myLastHandledRequestId; // includes discarded requests, guarded by this
   /**
    * The only possible transition: false -> true.
    * The first pass of the project runs without the autoreparse delay, because it has nothing to debounce.
@@ -251,7 +252,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     // avoid leak of highlight session via user data
     myUpdateProgress.clear();
     myUpdateRunnableFuture.cancel(true);
-    updateRequests.set(0);
+    myLastHandledRequestId = myUpdateRequestId;
   }
 
   private boolean processIndicators(@NotNull Processor<? super DaemonProgressIndicator> action) {
@@ -830,36 +831,15 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     }
   }
 
-  private final AtomicLong updateRequests = new AtomicLong(); // LSB: number of queued requests to run update; MSB: number of executed updates
-  // number of queued requests (calls to scheduleIfNotRunning)
-  private static long queuedRequests(long u) {
-    return u & 0x0000_0000_ffff_ffffL;
-  }
-  // number of executed requests (runUpdate() executions)
-  private static long executedRequests(long u) {
-    return (u >> 32) & 0x0000_0000_ffff_ffffL;
-  }
-  // return true if queued requests became greater than executed requests, and we need to schedule another update
-  private boolean incrementQueuedRequests() {
-    long u = updateRequests.getAndUpdate(l -> (executedRequests(l) << 32) | ((queuedRequests(l) + 1) & 0x0000_0000_ffff_ffffL));
-    return queuedRequests(u) == executedRequests(u);
-  }
-  // increase executed requests by delta and return new delta between written queued requests and executed requests (always >= 0)
-  private long incrementExecutedRequests(long delta) {
-    assert delta >= 0 : delta;
-    long u = updateRequests.updateAndGet(l -> (((executedRequests(l) + delta) & 0x0000_0000_ffff_ffffL) << 32)  | queuedRequests(l));
-    long newDelta = queuedRequests(u) - executedRequests(u);
-    assert newDelta >= 0: Long.toHexString(u);
-    return newDelta;
-  }
-
-  // number of queued requests not yet executed
-  private long getDelta() {
-    long u = updateRequests.get();
-    long diff = (queuedRequests(u) - executedRequests(u) + 0x1_0000_0000L/*Assume not more than one wraparound*/) & 0x0000_0000_ffff_ffffL;
-    //noinspection ConstantValue
-    assert diff >= 0 : diff + ":" + Long.toHexString(u);
-    return diff;
+  private synchronized void finishUpdate(long requestId) {
+    if (requestId <= myLastHandledRequestId) {
+      return;
+    }
+    myLastHandledRequestId = requestId;
+    if (requestId != myUpdateRequestId) {
+      myScheduledUpdateTimestamp = System.nanoTime();
+      scheduleUpdateRunnable();
+    }
   }
 
   /**
@@ -871,10 +851,12 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     myScheduledUpdateTimestamp = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delayMs);
     // optimization: this check is to avoid too many re-schedules in case of thousands of event spikes
     boolean isDone = myUpdateRunnableFuture.isDone();
+    boolean requestPending = myUpdateRequestId != myLastHandledRequestId;
     if (LOG.isDebugEnabled()) {
-      LOG.debug("Rescheduling highlighting: isDone: ", isDone+"; delta="+Long.toHexString(getDelta())+"; delayMs="+delayMs);
+      LOG.debug("Rescheduling highlighting: isDone=" + isDone + "; requestPending=" + requestPending + "; delayMs=" + delayMs);
     }
-    if (incrementQueuedRequests() || isDone || myScheduledUpdateTimestamp - previousTimestamp < 0) {
+    myUpdateRequestId++;
+    if (!requestPending || isDone || myScheduledUpdateTimestamp - previousTimestamp < 0) {
       scheduleUpdateRunnable();
     }
   }
@@ -1219,28 +1201,21 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
         return; // disposed
       }
       Project project = analyzer.myProject;
-      // take a number of queued requests to update and pretend we execute them all (they are all the same, so one is enough)
-      long requestDelta = analyzer.getDelta();
+      long requestId;
+      synchronized (analyzer) {
+        requestId = analyzer.myUpdateRequestId;
+      }
       try {
         if (!project.isDefault() && project.isInitialized() &&
             (!(project instanceof LightEditCompatible) || WelcomeScreenProjectProvider.isWelcomeScreenProject(project))) {
           String result = analyzer.runUpdate();
           if (LOG.isDebugEnabled()) {
-            LOG.debug("runUpdate result: " + result+"; requestDelta:"+requestDelta);
+            LOG.debug("runUpdate result: " + result + "; requestId=" + requestId);
           }
         }
       }
       finally {
-        long newDelta = analyzer.incrementExecutedRequests(requestDelta);
-        if (newDelta != 0) {
-          if (LOG.isDebugEnabled()) {
-            LOG.debug("runUpdate newDelta="+newDelta);
-          }
-          synchronized (analyzer) {
-            analyzer.myScheduledUpdateTimestamp = System.nanoTime();
-            analyzer.scheduleUpdateRunnable();
-          }
-        }
+        analyzer.finishUpdate(requestId);
       }
     }
   }

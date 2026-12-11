@@ -61,6 +61,7 @@ import com.intellij.testFramework.junit5.highlighting.fixture.highlightingFixtur
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -190,6 +191,46 @@ class DaemonCodeAnalyzerTest {
       withContext(Dispatchers.EDT) {
         fileEditorManager.closeFile(virtualFile)
         EditorHistoryManager.getInstance(project.get()).removeFile(virtualFile)
+      }
+    }
+  }
+
+  @Test
+  fun `clearing requests during an update lets the daemon restart`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    val analyzer = assertIs<DaemonCodeAnalyzerImpl>(highlighting.get())
+    val connection = project.get().messageBus.connect(disposable)
+    val wasUpdateByTimerEnabled = analyzer.isUpdateByTimerEnabled
+    val requestsCleared = CompletableDeferred<Unit>()
+    val daemonRestarted = CompletableDeferred<Unit>()
+    try {
+      withContext(Dispatchers.EDT) {
+        connection.subscribe(DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC, object : DaemonCodeAnalyzer.DaemonListener {
+          override fun daemonStarting(fileEditors: Collection<FileEditor>) {
+            if (requestsCleared.isCompleted) {
+              daemonRestarted.complete(Unit)
+              return
+            }
+            analyzer.setUpdateByTimerEnabled(false)
+            analyzer.clearReferences()
+            requestsCleared.complete(Unit)
+          }
+        })
+        analyzer.setUpdateByTimerEnabled(true)
+      }
+      requestsCleared.await()
+      withContext(Dispatchers.EDT) {
+        analyzer.setUpdateByTimerEnabled(true)
+      }
+      daemonRestarted.await()
+    }
+    finally {
+      withContext(NonCancellable) {
+        withContext(Dispatchers.EDT) {
+          connection.disconnect()
+          if (analyzer.isUpdateByTimerEnabled != wasUpdateByTimerEnabled) {
+            analyzer.setUpdateByTimerEnabled(wasUpdateByTimerEnabled)
+          }
+        }
       }
     }
   }
