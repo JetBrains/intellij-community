@@ -31,6 +31,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * @deprecated Use {@link FrameworkSupportFixtureKt#frameworkSupportFixture()} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class FrameworkSupportProviderTestCase extends JavaProjectTestCase {
   private FrameworkSupportModelBase myFrameworkSupportModel;
   private Map<FrameworkType, FrameworkSupportInModuleConfigurable> myConfigurables;
