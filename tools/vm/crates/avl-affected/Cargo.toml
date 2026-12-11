@@ -1,6 +1,6 @@
 [package]
 name = "avl-affected"
-description = "The changed-path join of the Air suites over BT's catalog, the UI lanes a VM worker runs, and the bridge from BT's crates to the controller."
+description = "The Air suite catalog and its changed-path join, the UI lanes a VM worker runs, and the bridge from BT's crates to the controller."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 avl-base.workspace = true
 bt-core.workspace = true
+bt-junit.workspace = true
 checkout-files.workspace = true
 distpath.workspace = true
 refusal.workspace = true

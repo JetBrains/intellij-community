@@ -1,9 +1,11 @@
 //! What a `--lane` or a selector becomes. The UI lanes themselves are `avl_affected::lanes`.
 
-use avl_affected::{air_areas, ui_lane, ui_lane_of_label, ui_lanes};
+use avl_affected::catalog::{SuiteDocument, documents_of_class, read_suite_documents};
+use avl_affected::{air_area, air_areas, ui_lane, ui_lane_of_label, ui_lanes};
 use avl_base::{Config, Exit, Refusal, Reporter};
 use bt_core::modules::MODULE_NOT_MIGRATED;
-use bt_core::{ResolutionInputs, Runtime, Selector, resolve_selector};
+use bt_core::runtime::read_dir_or_none;
+use bt_core::{ResolutionInputs, Runtime, Selector, SelectorKind, resolve_selector};
 
 use crate::daemon::run::selector_to_run_request;
 use crate::lane::runtime::bt_runtime;
@@ -47,8 +49,16 @@ pub(crate) fn resolve_selector_selection(settings: &Config, selector: &str, repo
 }
 
 /// [`resolve_selector_selection`] through a given runtime, which a test fakes.
+///
+/// A class of a suite document runs in the lane of its document. No source file declares a generated class, so the
+/// catalog answers it before `bt`'s resolver, which knows only the classes that a source file declares.
 pub(crate) fn resolve_selector_selection_in(runtime: &dyn Runtime, selector: &str) -> Result<Selection, Refusal> {
     let classified = Selector::classify(selector).map_err(as_usage)?;
+    if matches!(classified.kind, SelectorKind::SimpleName | SelectorKind::Fqn)
+        && let Some(selection) = documented_class_selection(runtime, &classified)?
+    {
+        return Ok(selection);
+    }
     let inputs = ResolutionInputs::new(runtime, air_areas());
     let resolution = match resolve_selector(runtime, &classified, &inputs) {
         Ok(resolution) => resolution,
@@ -91,6 +101,59 @@ pub(crate) fn resolve_selector_selection_in(runtime: &dyn Runtime, selector: &st
         selectors,
         junit5_filters,
     })
+}
+
+/// The selection of a class that a suite document names: the label of the lane of its document, and the class, or the
+/// method, as the filter. `None` for a class that no document names, and for a catalog directory that holds no
+/// document yet. Two documents of one simple name are a usage refusal that names both.
+fn documented_class_selection(runtime: &dyn Runtime, selector: &Selector) -> Result<Option<Selection>, Refusal> {
+    let area = air_area();
+    let catalog = area.catalog().map_err(as_usage)?;
+    let holds_documents = read_dir_or_none(runtime, catalog.flow_profile_dir)
+        .is_some_and(|entries| entries.iter().any(|entry| !entry.is_dir && entry.name.ends_with(".json")));
+    if !holds_documents {
+        return Ok(None);
+    }
+    let documents = read_suite_documents(runtime, area).map_err(as_usage)?;
+    let lane_label = |document: &SuiteDocument| -> Result<&'static str, Refusal> {
+        let lane = document.lane_name(area.lanes()).ok_or_else(|| {
+            Refusal::usage(format!(
+                "the suite {} of {} declares the lane {}, which no UI lane runs",
+                document.suite,
+                document.test_class(),
+                document.lane
+            ))
+        })?;
+        Ok(ui_lane(lane)?.label)
+    };
+    let document = match documents_of_class(&documents, &selector.name).as_slice() {
+        [] => return Ok(None),
+        [document] => *document,
+        several => {
+            return Err(Refusal::usage(format!(
+                "{} classes named {}; pass the fully-qualified name:\n{}",
+                several.len(),
+                selector.name,
+                several
+                    .iter()
+                    .map(|document| format!("  {}", document.test_class()))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            )));
+        }
+    };
+    let label = lane_label(document)?.to_owned();
+    let filter = match &selector.method {
+        Some(method) => format!("{}#{method}", document.test_class()),
+        None => document.test_class().to_owned(),
+    };
+    let (selectors, junit5_filters) = selector_to_run_request(&filter);
+    Ok(Some(Selection {
+        label,
+        lane: None,
+        selectors,
+        junit5_filters,
+    }))
 }
 
 /// The sentence of a refusal of a selector outside the UI lanes that names what a VM worker runs.

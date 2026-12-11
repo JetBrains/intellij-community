@@ -172,9 +172,6 @@ fn only_a_run_of_all_classes_records_the_class_times() {
     };
     assert!(runs_all_classes(&plan(&|_| {})));
     assert!(!runs_all_classes(&plan(
-        &|plan| plan.resolution.junit5_filters = vec!["include-class=com.A".to_owned()]
-    )));
-    assert!(!runs_all_classes(&plan(
         &|plan| plan.resolution.include_package = Some("com.a".to_owned())
     )));
     assert!(!runs_all_classes(&plan(&|plan| plan.resolution.filter = Some("com.A".to_owned()))));

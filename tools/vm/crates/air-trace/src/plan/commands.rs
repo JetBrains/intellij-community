@@ -156,10 +156,18 @@ impl Planner<'_> {
             if lane == LIVE_LANE {
                 continue;
             }
+            // Every lane of a plan is a UI lane: a class of any other target is unmapped.
+            let label = avl_affected::ui_lane(lane).map_or(lane.as_str(), |ui| ui.label);
             commands.push(Command {
                 kind: CommandKind::Host,
                 title: format!("the {lane} lane on this machine{kind} ({} class(es))", classes.len()),
-                lines: classes.iter().map(|class| host_run(class, &passthroughs)).collect(),
+                lines: classes
+                    .iter()
+                    .map(|class| {
+                        let fqn = self.class_fqns.get(*class).map_or(class.as_str(), String::as_str);
+                        host_run(label, fqn, &passthroughs)
+                    })
+                    .collect(),
                 warning: Some(if explicit {
                     format!("{HOST_WARNING}; {}", explicit_warning(lane))
                 } else {
@@ -203,9 +211,11 @@ pub(crate) fn vm_run(lane: &str, arguments: &[&str], input: Option<&GuestInput>)
     }
 }
 
-/// One `bt` run of a class on this machine, with the lane's passthroughs that one class has to name itself.
-fn host_run(class: &str, passthroughs: &[String]) -> String {
-    let mut parts = vec![format!("{BT_WRAPPER} {class}")];
+/// One `bt` run of a class on this machine: the test target of the lane, the class by its fully qualified name as the
+/// filter, and the lane's passthroughs that one class has to name itself. `bt` resolves no class of a suite document,
+/// because no source file declares it, so the line names the target itself.
+fn host_run(label: &str, fqn: &str, passthroughs: &[String]) -> String {
+    let mut parts = vec![format!("{BT_WRAPPER} {label} --filter {fqn}")];
     parts.extend(passthroughs.iter().cloned());
     parts.join(" ")
 }

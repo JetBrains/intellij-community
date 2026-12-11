@@ -1,15 +1,19 @@
-//! The Air side of BT's suite join: which suites a changed path reaches, through the flow tags, the specs, the
-//! lane harness and the JPS modules. BT's own crates, in `community/tools/bt`, know no Air path, so the join that
-//! reads Air's specs and `.iml` files lives here, and so does [`bridge`], where the controller meets BT. [`lanes`]
-//! holds the UI lanes a VM worker runs, which the controller and the trace planner both read.
+//! The Air suite catalog and its join: the committed suite documents ([`catalog`]), the suites a flow or a suite id
+//! names ([`suites`]), and which suites a changed path reaches, through the flow tags, the specs, the lane harness and
+//! the JPS modules ([`affected`]). BT's own crates, in `community/tools/bt`, know no Air path and no suite, so all of
+//! this lives here, and so does [`bridge`], where the controller meets BT. [`lanes`] holds the UI lanes a VM worker
+//! runs, which the controller and the trace planner both read.
 
 pub mod affected;
 pub mod bridge;
+pub mod catalog;
 pub mod checkout;
 mod declarations;
+pub mod fixture;
 pub mod harness;
 pub mod lanes;
 mod specs;
+pub mod suites;
 
 /// A `&'static Regex` compiled once, on first use.
 ///
@@ -51,3 +55,8 @@ pub use checkout::{Checkout, DiskCheckout};
 pub use declarations::{Baseline, DeclarationReport, VIA_DECLARATION, VIA_VOCABULARY};
 pub use harness::Harness;
 pub use lanes::{UiLane, explicit_only_lane_names, ui_lane, ui_lane_names, ui_lane_of_label, ui_lanes};
+pub use suites::{
+    Affected, AffectedSuite, CHANGED_PATHS_SUBJECT, LaneCount, NamedKind, NamedSelector, REASON_NO_SUITE_TESTS_FLOW, ScenarioFlows,
+    UnmappedPath, VIA_MODULE, affected_text, choose_lane, classes_of_lane, counted_lane_names, describe_named, lane_counts,
+    lane_counts_text, named_suites, reached_by_module_only, suite_class_filters,
+};

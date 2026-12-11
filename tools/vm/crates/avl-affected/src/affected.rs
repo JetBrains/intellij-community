@@ -97,19 +97,19 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use bt_core::areas::Area;
-use bt_core::catalog::{SuiteDocument, read_suite_documents};
 use bt_core::runtime::source_simple_name;
 use bt_core::runtime::{Platform, Runtime, par_map, repo_file};
-use bt_core::suites::{Affected, UnmappedPath, VIA_MODULE, Via, affected_answer, note_via, suites_by_flow, suites_by_id};
 use bt_core::{Refusal, fail_usage, paths};
 
+use crate::catalog::{SuiteDocument, read_suite_documents};
 use crate::checkout::{Checkout, DiskCheckout};
 use crate::declarations::{Baseline, BaselineText, DeclarationIndex, Reach, SuiteRequests};
 use crate::harness::Harness;
 use crate::regex;
 use crate::specs::{SpecLink, VIA_SPEC, read_spec_links};
+use crate::suites::{Affected, UnmappedPath, VIA_MODULE, Via, affected_answer, note_via, suites_by_flow, suites_by_id};
 
-/// The prefix an [`bt_core::AffectedSuite::via`] entry of the lane-wide relation carries.
+/// The prefix an [`crate::AffectedSuite::via`] entry of the lane-wide relation carries.
 pub const VIA_LANE_WIDE: &str = "lane-wide:";
 
 /// The reasons a named path reaches no suite. Each is a different next action for the caller, which is why they

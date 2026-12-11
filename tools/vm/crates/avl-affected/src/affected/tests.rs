@@ -3,11 +3,13 @@ use std::collections::BTreeMap;
 use pretty_assertions::assert_eq;
 
 use bt_core::exit;
-use bt_core::fake::{
-    FakeRuntime, REPO_ROOT, area, classes_of, document_path, flow_catalog_tree, kdoc, reaching, refusal, suite_document_text,
+use bt_core::fake::{FakeRuntime, REPO_ROOT, area, refusal};
+
+use crate::fixture::{classes_of, document_path, flow_catalog_tree, kdoc, reaching, suite_document_text};
+use crate::suites::{
+    AffectedSuite, NamedKind, NamedSelector, UNMAPPED_LINES_PER_REASON, affected_text, classes_of_lane, named_suites,
+    reached_by_module_only,
 };
-use bt_core::selector::{Selector, SelectorKind};
-use bt_core::suites::{AffectedSuite, UNMAPPED_LINES_PER_REASON, affected_text, classes_of_lane, named_suites, reached_by_module_only};
 
 use super::*;
 use crate::bridge::air_area;
@@ -697,7 +699,7 @@ fn a_suite_selector_names_an_authored_suite() {
     let affected = named_suites(
         &FakeRuntime::with_tree(&authored_tree()),
         area(),
-        &Selector::new(SelectorKind::Suite, "session-tool-window-composer"),
+        &NamedSelector::new(NamedKind::Suite, "session-tool-window-composer"),
     )
     .expect("named");
     assert_eq!(classes_of(&affected), "ui/AgentSessionToolWindowComposerUiTest");
@@ -834,15 +836,14 @@ fn a_spec_glob_matches_as_the_spec_gate_matches() {
 }
 
 /// The `unmapped` and `lanes` arrays are always present, `flows` and `module` only when they say
-/// something: the JSON the lane controller and the trace planner pass on verbatim. It crosses as text, because BT's
-/// crates link another build of `serde`.
+/// something: the JSON the lane controller and the trace planner pass on verbatim.
 #[test]
 fn the_answer_serializes_with_the_agent_facing_names() {
     let affected = affected_of(
         &FakeRuntime::with_tree(&authored_tree()),
         &[AUTHORED_SOURCE, "plugins/air/notes/src/Notes.kt"],
     );
-    let json: serde_json::Value = serde_json::from_str(&affected.to_json_text()).expect("the text is JSON");
+    let json = serde_json::to_value(&affected).expect("an answer serializes");
     assert_eq!(
         json,
         serde_json::json!({
@@ -853,5 +854,8 @@ fn the_answer_serializes_with_the_agent_facing_names() {
             "lanes": ["gui-chat"],
         })
     );
-    assert_eq!(Affected::default().to_json_text(), r#"{"suites":[],"unmapped":[],"lanes":[]}"#);
+    assert_eq!(
+        serde_json::to_string(&Affected::default()).expect("an answer serializes"),
+        r#"{"suites":[],"unmapped":[],"lanes":[]}"#
+    );
 }

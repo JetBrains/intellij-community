@@ -44,32 +44,11 @@ fn the_invocation_modes_are_refused_when_they_conflict() {
     }
 }
 
-/// `--lane` narrows only a flow or a suite selector. Beside any other selector it is still a second mode.
+/// `--lane` beside a selector is a second mode, whatever the selector.
 #[test]
-fn lane_beside_a_class_selector_is_still_refused() {
+fn lane_beside_a_class_selector_is_refused() {
     let failure = refusal(execute(["AgentThreadIdentityTest", "--lane", "ui", "--dry-run"], &fake_air_tree()));
     assert!(failure.message.contains("mutually exclusive"), "{}", failure.message);
-}
-
-/// A flow selector reaches `execute` as its lane narrowed to the flow's suites, and `--lane` beside it settles a
-/// two-lane flow instead of being a second mode.
-#[test]
-fn a_flow_selector_dry_runs_as_its_lane_and_lane_settles_it() {
-    let fake = with_areas(FakeRuntime::with_tree(&flow_catalog_tree()));
-    let settled = run(&["flow-manage-launch-preset", "--lane", "ui", "--dry-run"], &fake);
-    assert_mentions(
-        &settled.text,
-        &[
-            "label   //plugins/air/tests/integration/ui:ui_lane_test",
-            "suite   AirManageLaunchPresetQuickStartGeneratedFlowUiTest (manage-launch-preset-quick-start, lane ui)",
-            r"filter  include-classname=(^|.*\.)AirManageLaunchPresetQuickStartGeneratedFlowUiTest$",
-            "--test_sharding_strategy=disabled",
-        ],
-    );
-    assert!(!settled.text.contains("--test_filter"), "{}", settled.text);
-    let ambiguous = refusal(execute(["flow-manage-launch-preset", "--dry-run"], &fake));
-    assert_eq!(ambiguous.code, "affected_lanes_ambiguous");
-    assert_eq!(fake.spawned(), Vec::<Vec<String>>::new());
 }
 
 /// A label outside plugins/air is not resolved at all, which is what makes the wrapper usable for any target.

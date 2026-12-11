@@ -2,8 +2,7 @@
 //! them.
 //!
 //! An area is how a product tree joins `bt` without this crate naming any of its paths. `--lane` looks the lane up in
-//! every area's table, a flow or a suite selector reads the one area whose table names a suite catalog, and a module
-//! inside an area runs without the migrated list ([`Area::owns`]).
+//! every area's table, and a module inside an area runs without the migrated list ([`Area::owns`]).
 //!
 //! `bt.json` is a flat object with one key:
 //!
@@ -151,21 +150,6 @@ impl Areas {
     /// Every lane name of every area, in listed order.
     pub fn lane_names(&self) -> Vec<&str> {
         self.areas.iter().flat_map(|area| area.lanes.names()).collect()
-    }
-
-    /// The one area whose lane table names a suite catalog, which a flow or a suite selector reads.
-    pub fn with_catalog(&self) -> Result<&Area, Refusal> {
-        let found: Vec<&Area> = self.areas.iter().filter(|area| area.lanes.catalog().is_some()).collect();
-        match found.as_slice() {
-            [only] => Ok(only),
-            [] => Err(fail_usage(format!(
-                "no area of {AREAS_FILE} names a suite catalog, so a flow or a suite selector names nothing here"
-            ))),
-            _ => Err(fail_infra(format!(
-                "the areas {} each name a suite catalog; {AREAS_FILE} allows one",
-                found.iter().map(|area| area.dir.as_str()).collect::<Vec<_>>().join(", ")
-            ))),
-        }
     }
 }
 

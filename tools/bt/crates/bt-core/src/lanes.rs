@@ -580,10 +580,6 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     if let Some(filter) = resolution.filter.as_ref().or(resolution.include_package.as_ref()) {
         args.push(format!("--test_filter={filter}"));
     }
-    // One variable for every entry: a second `--test_env` of the same name would replace the first.
-    if !resolution.junit5_filters.is_empty() {
-        args.push(format!("--test_env=JB_TEST_JUNIT5_FILTERS={}", resolution.junit5_filters.join(";")));
-    }
     if plan.no_cache {
         args.push("--cache_test_results=no".to_owned());
     }

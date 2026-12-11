@@ -16,7 +16,7 @@ use regex::Regex;
 
 use crate::{regex, walk_dirs};
 
-/// The prefix an [`bt_core::AffectedSuite`] `via` entry of the spec relation carries.
+/// The prefix an [`crate::AffectedSuite`] `via` entry of the spec relation carries.
 pub(crate) const VIA_SPEC: &str = "spec:";
 
 /// One spec that links at least one suite: what it owns, and the suites it links (indices into the documents).

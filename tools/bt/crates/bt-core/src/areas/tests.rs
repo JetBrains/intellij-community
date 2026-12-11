@@ -70,13 +70,10 @@ fn a_lane_two_areas_declare_is_refused() {
     assert!(single.lane("slow").expect("no refusal").is_none());
 }
 
-/// A flow or a suite selector needs the one area with a suite catalog; with none it names nothing.
+/// An area without a suite catalog refuses the catalog readers.
 #[test]
-fn a_flow_selector_without_a_catalog_is_refused() {
+fn an_area_without_a_catalog_refuses_its_readers() {
     let areas = Areas::new(vec![Area::new("a", "a/lanes.json", table(""))]);
-    let failure = refusal(areas.with_catalog());
-    assert_eq!(failure.exit, exit::USAGE);
-    assert!(failure.message.contains("names a suite catalog"), "{}", failure.message);
     let area = areas.iter().next().expect("one area");
     assert!(
         refusal(area.catalog()).message.contains("names no suite catalog"),

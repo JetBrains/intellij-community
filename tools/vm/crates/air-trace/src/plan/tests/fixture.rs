@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use bt_core::catalog::{SuiteDocument, parse_suite_document};
+use avl_affected::catalog::{SuiteDocument, parse_suite_document};
 use tempfile::TempDir;
 
 /// Where the Air lane table says the suite documents are.

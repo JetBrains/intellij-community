@@ -29,7 +29,6 @@ use bt_core::selector::{
     resolve_selector,
 };
 use bt_core::shard_advice::{ShardAdvice, shard_advice};
-use bt_core::suites::resolve_suite_run;
 
 /// The labels of the last `--affected` run, one a line, relative to the checkout root. The test command reads them
 /// through `--target_pattern_file`.
@@ -282,11 +281,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     };
     let lane_name = args.lane.as_deref();
     match (&selector, lane_name) {
-        // A flow or a suite selector takes `--lane` as the answer to the two-lane refusal, which narrows the
-        // selector rather than naming a second run.
-        (Some(selector), Some(_)) if !selector.kind.names_suites() => {
-            return Err(fail_usage("A selector and --lane are mutually exclusive"));
-        }
+        (Some(_), Some(_)) => return Err(fail_usage("A selector and --lane are mutually exclusive")),
         (None, None) => return Err(fail_usage("Pass a selector, --module or --lane; see --help")),
         _ => {}
     }
@@ -336,9 +331,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                     "--filter is only valid with an explicit label (//pkg:target or @repo//pkg:target) or --module; a name selector already implies a filter",
                 ));
             }
-            let mut resolution = if selector.kind.names_suites() {
-                resolve_suite_run(runtime, areas.with_catalog()?, selector, lane_name)?
-            } else if selector.kind == SelectorKind::Module {
+            let mut resolution = if selector.kind == SelectorKind::Module {
                 // The class of the filter can pick another target of the module: one that includes a tag of the class.
                 resolve_module(runtime, &inputs, &selector.name, explicit_filter.and_then(filter_class))?
             } else {
@@ -356,19 +349,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                     (None, None) => {}
                 }
             }
-            let suite_lane = match resolution.lane.as_deref() {
-                Some(name) => {
-                    let area = areas.with_catalog()?;
-                    area.lanes().get(name).map(|spec| (area, spec))
-                }
-                None => None,
-            };
-            if let Some((area, spec)) = suite_lane {
-                // The lane the suites belong to owns the flags and the shard count, as `--lane` would: a UI lane
-                // launches one IDE, so it pins one shard.
-                lane = Some((area, spec));
-                extra = spec.extra.clone();
-            } else if resolution.multi_target {
+            if resolution.multi_target {
                 extra = wildcard_guards(areas, &resolution.labels);
             }
             resolution
@@ -545,14 +526,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     })
 }
 
-/// The test filter of a run as one value: a class or a method, a package, or the JUnit 5 filters of the suites.
+/// The test filter of a run as one value: a class or a method, or a package.
 fn filter_text(resolution: &Resolution) -> Option<String> {
-    match (&resolution.filter, &resolution.include_package) {
-        (Some(filter), _) => Some(filter.clone()),
-        (None, Some(package)) => Some(package.clone()),
-        (None, None) if !resolution.junit5_filters.is_empty() => Some(resolution.junit5_filters.join(";")),
-        (None, None) => None,
-    }
+    resolution.filter.clone().or_else(|| resolution.include_package.clone())
 }
 
 /// One bazel spawn, and what it produced.
@@ -600,12 +576,11 @@ fn names_a_sharding_strategy(passthrough: &[String]) -> bool {
     passthrough.iter().any(|argument| argument.starts_with("--test_sharding_strategy"))
 }
 
-/// Whether the run gives each target all its classes: no test filter of bt, of a suite or of the passthrough.
+/// Whether the run gives each target all its classes: no test filter of bt or of the passthrough.
 fn runs_all_classes(plan: &RunPlan) -> bool {
     let resolution = &plan.resolution;
     resolution.filter.is_none()
         && resolution.include_package.is_none()
-        && resolution.junit5_filters.is_empty()
         && !plan.test_env.iter().any(|name| name.starts_with("JB_TEST_JUNIT5_FILTERS"))
         && !plan
             .passthrough
@@ -653,14 +628,7 @@ fn dry_run_text(resolution: &Resolution, command: &[OsString]) -> String {
         count => format!(" (+{} more)", count - 1),
     };
     let filter = filter_text(resolution).unwrap_or_else(|| "(none)".to_owned());
-    let mut lines = vec![format!("label   {first}{suffix}")];
-    lines.extend(
-        resolution
-            .suites
-            .iter()
-            .map(|suite| format!("suite   {} ({}, lane {})", suite.class, suite.suite, suite.lane)),
-    );
-    lines.push(format!("filter  {filter}"));
+    let mut lines = vec![format!("label   {first}{suffix}"), format!("filter  {filter}")];
     lines.extend(resolution.notes.iter().map(|note| format!("note    {note}")));
     lines.push(format!("argv    {}", command_line(command)));
     lines.join("\n")

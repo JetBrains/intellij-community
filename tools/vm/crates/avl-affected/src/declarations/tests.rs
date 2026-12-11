@@ -1,7 +1,9 @@
 use pretty_assertions::assert_eq;
 
-use bt_core::fake::{FakeRuntime, area, base_suite_fixtures, classes_of, document_path, flow_catalog_tree};
-use bt_core::suites::{Affected, UnmappedPath};
+use bt_core::fake::{FakeRuntime, area};
+
+use crate::fixture::{base_suite_fixtures, classes_of, document_path, flow_catalog_tree};
+use crate::suites::{Affected, UnmappedPath};
 
 use super::*;
 use crate::affected::{affected_suites_in, reason};

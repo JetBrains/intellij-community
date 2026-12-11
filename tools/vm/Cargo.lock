@@ -170,6 +170,7 @@ dependencies = [
  "avl-base",
  "avl-testkit",
  "bt-core",
+ "bt-junit",
  "checkout-files",
  "distpath",
  "pretty_assertions",

@@ -1,17 +1,17 @@
 //! The committed suite documents, read as the scenarios they declare.
 //!
-//! The reading is `bt`'s, [bt_core::catalog], the one [avl_affected::affected_suites] joins through: this holds the
-//! generated suites and answers the planner's questions one level below the suite, because a trace is per
-//! scenario, and a flow id, a scenario name or a step of a program is only answerable from the profiles. Routes,
-//! variants and the rest of the flow model stay `docs/scripts/flowCatalog.ts`'s, which wrote these files.
+//! The reading is [avl_affected::catalog], the one [avl_affected::affected_suites] joins through: this holds the
+//! suites and answers the planner's questions one level below the suite, because a trace is per scenario, and a flow
+//! id, a scenario name or a step of a program is only answerable from the profiles. Routes, variants and the rest of
+//! the flow model stay `docs/scripts/flowCatalog.ts`'s, which wrote these files.
 
+use avl_affected::catalog::{SuiteDocument, SuiteProfile, read_generated_suites};
 use bt_core::Runtime;
-use bt_core::catalog::{SuiteDocument, SuiteProfile, read_generated_suites};
 
 use crate::{Exit, Refusal, from_bt};
 
-/// Every generated suite, in file-name order, the order `bt` reads them in too. An authored suite is not here: it
-/// has no profile, so a name that reaches one goes on to the selector, which plans it as a class.
+/// Every suite document, in file-name order, the order the suite join reads them in too. An authored suite has no
+/// profile, so a name that reaches one plans it as a class ([`Catalog::by_class`]).
 #[derive(Debug)]
 pub(crate) struct Catalog {
     pub suites: Vec<SuiteDocument>,

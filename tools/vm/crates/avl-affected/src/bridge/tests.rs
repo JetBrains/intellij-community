@@ -1,16 +1,18 @@
 use avl_base::{Exit, RefusalExt};
-use bt_core::WithDetails;
 use pretty_assertions::assert_eq;
 
 use super::*;
+use crate::suites::Affected;
 
-/// The details cross between the two builds of `serde_json` as text, and arrive as the same value.
+/// The details of a BT refusal are JSON text, and arrive as the same value.
 #[test]
 fn a_refusal_keeps_its_code_exit_message_and_details() {
-    let refused = bt_core::Refusal::new("no_affected_suite", bt_core::exit::USAGE, "no suite").with_details(bt_core::suites::Affected {
+    let affected = Affected {
         lanes: vec!["ui".to_owned()],
-        ..bt_core::suites::Affected::default()
-    });
+        ..Affected::default()
+    };
+    let refused = bt_core::Refusal::new("no_affected_suite", bt_core::exit::USAGE, "no suite")
+        .with_details_json_text(serde_json::to_string(&affected).expect("an answer serializes"));
     let converted = refusal(refused);
     assert_eq!(converted.code, "no_affected_suite");
     assert_eq!(converted.message, "no suite");

@@ -5,8 +5,8 @@
 //! A flow's e2e run used to be a lease script: warm the analysis, take a lease, pull the receipt out with `jq`, run
 //! each generated class, release. The class names were the only handle, and a reader who knows the flow had to look
 //! them up first. The committed suite documents already state which suites tell or walk a flow, so a flow id and a
-//! suite id answer that lookup here, and `vm.cmd run flow-rename-session` and `bt.cmd flow-rename-session` are one
-//! line each. Decision 2026-09-24-a-flow-is-a-test-selector records the decision.
+//! suite id answer that lookup here, and `vm.cmd run flow-rename-session` is one line. Decision
+//! 2026-09-24-a-flow-is-a-test-selector records the decision.
 //!
 //! # The flow relation has one owner
 //!
@@ -22,31 +22,95 @@
 //!
 //! # One lane per iteration
 //!
-//! [`choose_lane`] is the refusal `run --changed` has always given, shared by the host `bt` and the controller's
-//! `run`. A GUI-chat suite may drive the physical pointer, so an answer that spans two lanes is refused rather than
-//! chosen for the caller, and the refusal asks for `--lane`.
+//! [`choose_lane`] is the refusal `run --changed` has always given, shared by `run --changed` and a flow or a suite
+//! selector of `run`. A GUI-chat suite may drive the physical pointer, so an answer that spans two lanes is refused
+//! rather than chosen for the caller, and the refusal asks for `--lane`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt;
 
+use bt_core::Refusal;
+use bt_core::areas::Area;
+use bt_core::exit::{self, fail_infra, fail_usage};
+use bt_core::lanes::Catalog;
+use bt_core::runtime::{Runtime, repo_file};
+use bt_core::selector::suggest_names;
 use bt_junit::simple_class_name_pattern;
-use refusal::Refusal;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::areas::Area;
 use crate::catalog::{SuiteDocument, read_suite_documents};
-use crate::details::WithDetails;
-use crate::exit::{self, fail_infra, fail_usage};
-use crate::lanes::Catalog;
 use crate::regex;
-use crate::runtime::{Runtime, repo_file};
-use crate::selector::{Resolution, Selector, SelectorKind, is_flow_id, suggest_names};
 
 /// The words a refusal uses for a known flow that no suite covers.
 pub const REASON_NO_SUITE_TESTS_FLOW: &str = "no e2e suite tests this flow";
 
 /// How the refusals of `run --changed` name what the caller asked for.
 pub const CHANGED_PATHS_SUBJECT: &str = "the named path(s)";
+
+/// What a [`NamedSelector`] names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NamedKind {
+    /// A flow id, `flow-` and lower-case words joined by hyphens. It names every generated suite whose scenarios tell
+    /// or walk the flow.
+    Flow,
+    /// A generated or authored suite id, the base name of one committed suite document.
+    Suite,
+}
+
+impl fmt::Display for NamedKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Flow => "flow",
+            Self::Suite => "suite",
+        })
+    }
+}
+
+/// A flow id or a suite id: a selector that names suites rather than a test target.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedSelector {
+    pub kind: NamedKind,
+    pub name: String,
+}
+
+impl NamedSelector {
+    pub fn new(kind: NamedKind, name: impl Into<String>) -> Self {
+        Self { kind, name: name.into() }
+    }
+
+    /// Reads a flow id or a suite id from its spelling alone, or `None` for any other selector.
+    ///
+    /// Both are lower-case words joined by hyphens, and a suite id has at least two words. The hyphen keeps both apart
+    /// from every other selector: no class, FQN or package name can hold one, a label starts with `//`, and a
+    /// directory holds a separator. A flow id owns the `flow-` prefix, which no generated suite id carries.
+    ///
+    /// A suite runs all of its scenarios, so neither kind can select one method, and a `#method` is a usage refusal.
+    /// One scenario alone is left out on purpose: a suite's scenarios share one managed-agent chain
+    /// (decision 2026-10-16-a-ui-scenario-runs-a-resolved-program-or-an-authored-body).
+    pub fn classify(raw: &str) -> Result<Option<Self>, Refusal> {
+        let (head, method) = match raw.split_once('#') {
+            Some((head, method)) => (head, Some(method)),
+            None => (raw, None),
+        };
+        let kind = if is_flow_id(head) {
+            NamedKind::Flow
+        } else if regex!(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$").is_match(head) {
+            NamedKind::Suite
+        } else {
+            return Ok(None);
+        };
+        if method.is_some() {
+            return Err(fail_usage(format!("A {kind} selector cannot carry a #method")));
+        }
+        Ok(Some(Self::new(kind, head)))
+    }
+}
+
+/// Whether a value is a flow id: `flow-` and lower-case words joined by hyphens.
+pub fn is_flow_id(value: &str) -> bool {
+    regex!(r"^flow(?:-[a-z0-9]+)+$").is_match(value)
+}
 
 /// The prefix an [`AffectedSuite::via`] entry of the module relation carries. A constant because it is also read
 /// back, by [`reached_by_module_only`].
@@ -97,13 +161,6 @@ pub struct Affected {
     /// The distinct lanes of the suites, sorted. More than one lane is a caller decision rather than an answer:
     /// one iteration runs one lane, and a GUI-chat suite needs the guest the user chose.
     pub lanes: Vec<String>,
-}
-
-impl Affected {
-    /// The answer as JSON text in field order, for a caller that links another build of `serde`.
-    pub fn to_json_text(&self) -> String {
-        serde_json::to_string(self).unwrap_or_else(|error| json!({"unencodable": error.to_string()}).to_string())
-    }
 }
 
 /// Every reason each suite (an index into the documents) is in an answer.
@@ -293,18 +350,12 @@ impl ScenarioFlows {
 /// of an [`Affected`] reads this answer unchanged. It never answers an empty selection: an unknown id is a usage
 /// refusal that names the nearest known ids, and a story flow no suite covers is `no_affected_suite` with
 /// [`REASON_NO_SUITE_TESTS_FLOW`].
-pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &Selector) -> Result<Affected, Refusal> {
-    if !selector.kind.names_suites() {
-        return Err(fail_usage(format!(
-            "{} is a {} selector, which names no generated suite",
-            selector.name, selector.kind
-        )));
-    }
+pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &NamedSelector) -> Result<Affected, Refusal> {
     let catalog = area.catalog()?;
     let documents = read_suite_documents(runtime, area)?;
     let by_suite = suites_by_id(&documents);
     let mut via = Via::new();
-    if selector.kind == SelectorKind::Suite {
+    if selector.kind == NamedKind::Suite {
         let Some(&suite) = by_suite.get(selector.name.as_str()) else {
             let mut known: Vec<&str> = by_suite.keys().copied().collect();
             known.sort_unstable();
@@ -355,7 +406,7 @@ pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &Selector) -> 
                 selector.name
             ),
         )
-        .with_details(json!({"flow": selector.name, "reason": REASON_NO_SUITE_TESTS_FLOW})));
+        .with_details_json_text(json!({"flow": selector.name, "reason": REASON_NO_SUITE_TESTS_FLOW}).to_string()));
     }
     let mut known: Vec<&str> = story_flows
         .iter()
@@ -376,8 +427,8 @@ pub fn named_suites(runtime: &dyn Runtime, area: &Area, selector: &Selector) -> 
 }
 
 /// How a refusal names the suites of a flow or a suite selector, as a plural subject for [`choose_lane`].
-pub fn describe_named(selector: &Selector) -> String {
-    if selector.kind == SelectorKind::Flow {
+pub fn describe_named(selector: &NamedSelector) -> String {
+    if selector.kind == NamedKind::Flow {
         format!("the scenarios of {}", selector.name)
     } else {
         format!("the scenarios of suite {}", selector.name)
@@ -431,7 +482,7 @@ pub fn choose_lane(area: &Area, affected: &Affected, requested_lane: Option<&str
             exit::USAGE,
             format!("no {requested} suite covers {subject}; they reach {}", affected.lanes.join(", ")),
         )
-        .with_details(json!({"affected": affected})));
+        .with_details_json_text(json!({"affected": affected}).to_string()));
     }
     match affected.lanes.as_slice() {
         [] => Err(no_affected_suite(affected, subject)),
@@ -449,7 +500,7 @@ pub fn choose_lane(area: &Area, affected: &Affected, requested_lane: Option<&str
                     counted_lane_names(&counts).join(", ")
                 ),
             )
-            .with_details(json!({"affected": affected})))
+            .with_details_json_text(json!({"affected": affected}).to_string()))
         }
     }
 }
@@ -493,7 +544,7 @@ fn no_affected_suite(affected: &Affected, subject: &str) -> Refusal {
             reasons.join(", ")
         ),
     )
-    .with_details(json!({"affected": affected}))
+    .with_details_json_text(json!({"affected": affected}).to_string())
 }
 
 /// The number of reached suites one lane holds.
@@ -501,13 +552,6 @@ fn no_affected_suite(affected: &Affected, subject: &str) -> Refusal {
 pub struct LaneCount {
     pub lane: String,
     pub suites: usize,
-}
-
-impl LaneCount {
-    /// The count as JSON text in field order, for a caller that links another build of `serde`.
-    pub fn to_json_text(&self) -> String {
-        serde_json::to_string(self).unwrap_or_else(|error| json!({"unencodable": error.to_string()}).to_string())
-    }
 }
 
 /// Each reached lane with the number of suites it holds, in the declared lane order.
@@ -566,36 +610,6 @@ pub fn suite_class_filters(classes: &[String], lane: &str) -> Result<Vec<String>
             Ok(format!("include-classname={}", simple_class_name_pattern(class)))
         })
         .collect()
-}
-
-/// What the host `bt` runs for a flow or a suite selector: one lane, narrowed to the classes of the suites the
-/// selector names.
-///
-/// The lane's own spec is the target and the flags, so a flow run is `--lane <lane>` with a class filter and pins
-/// the lane's one shard. The filters travel as `JB_TEST_JUNIT5_FILTERS`, which `JUnit5BazelRunner` reads with the
-/// syntax the controller's daemon reads.
-pub fn resolve_suite_run(
-    runtime: &dyn Runtime,
-    area: &Area,
-    selector: &Selector,
-    requested_lane: Option<&str>,
-) -> Result<Resolution, Refusal> {
-    let affected = named_suites(runtime, area, selector)?;
-    let lane = choose_lane(area, &affected, requested_lane, &describe_named(selector))?;
-    let junit5_filters = suite_class_filters(&classes_of_lane(&affected, &lane), &lane)?;
-    // Every lane a suite can carry is one the table knows: the answer refuses a catalog lane it has no lane for.
-    let spec = area
-        .lanes()
-        .get(&lane)
-        .ok_or_else(|| fail_infra(format!("lane {lane} is not in the lane table")))?;
-    Ok(Resolution {
-        labels: spec.targets.clone(),
-        junit5_filters,
-        suites: affected.suites.into_iter().filter(|suite| suite.lane == lane).collect(),
-        multi_target: spec.is_multi_target(),
-        lane: Some(lane),
-        ..Resolution::default()
-    })
 }
 
 #[cfg(test)]

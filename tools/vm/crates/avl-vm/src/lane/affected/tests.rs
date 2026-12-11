@@ -2,11 +2,11 @@ use avl_host_testkit::{path_runner, quiet, refusal};
 use std::fs;
 use std::path::Path;
 
+use avl_affected::VIA_MODULE;
 use avl_affected::air_area;
 use avl_base::format::words as paths;
 use avl_base::{Backend, Exit, GuestOs};
 use avl_host_sys::Ctx;
-use bt_core::VIA_MODULE;
 use bt_core::lanes::Catalog;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -445,7 +445,7 @@ fn a_flow_refusal_keeps_bts_own_code() {
     let uncovered = refusal(resolve_named_suite_selection(&settings, "flow-uncovered", None, &quiet()));
     assert_eq!((uncovered.code.as_ref(), uncovered.exit), ("no_affected_suite", Exit::USAGE));
     assert!(
-        uncovered.message.contains(bt_core::REASON_NO_SUITE_TESTS_FLOW),
+        uncovered.message.contains(avl_affected::REASON_NO_SUITE_TESTS_FLOW),
         "{}",
         uncovered.message
     );

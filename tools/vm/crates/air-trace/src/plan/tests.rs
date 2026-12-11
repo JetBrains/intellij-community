@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use avl_affected::catalog::SuiteDocument;
 use avl_testkit::traces::{example_bundle, example_file};
 use avl_trace::bundle::{BundleStatus, MANIFEST_FILE, Manifest, ROOT_DIR_NAME, SPANS_FILE, bundle_path, decode_manifest};
 use avl_trace_tools::discover::{SourceKind, Status};
 use avl_wire::report::{self, Failure, FailureKind, RunReport, TraceArchive};
 use bt_core::ResolutionInputs;
-use bt_core::catalog::SuiteDocument;
 use clap::Parser;
 use serde_json::{Value, json};
 

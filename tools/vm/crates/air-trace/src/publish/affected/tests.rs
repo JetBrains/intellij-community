@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use bt_core::fake::{FakeRuntime, area, flow_catalog_tree, kdoc};
+use avl_affected::fixture::{flow_catalog_tree, kdoc};
+use bt_core::fake::{FakeRuntime, area};
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

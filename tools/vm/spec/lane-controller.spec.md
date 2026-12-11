@@ -280,11 +280,11 @@ The generator publishes the suite facts that the controller reads, as
   An iteration which leaves no report stops the run, and the reply names each later lane as not run.
   [@test] ../crates/avl-vm/src/daemon/command/tests.rs
 
-- `shard`, `flake` and `bt.cmd` run one lane, so they refuse an answer of two lanes as
+- `shard` and `flake` run one lane, so they refuse an answer of two lanes as
   `affected_lanes_ambiguous`. The refusal names the lanes and the number of suites of each lane. It orders
   the lanes as the controller declares them, and it recommends no lane.
   [@test] ../crates/avl-vm/src/lane/affected/tests.rs
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
+  [@test] ../crates/avl-affected/src/suites/tests.rs
 
 - The answer says when every reached suite came from a `module:` endpoint. Such an answer covers whole
   modules, so a flow tag on the path narrows it.
@@ -297,26 +297,25 @@ The generator publishes the suite facts that the controller reads, as
 
 - A flow id selects every generated suite whose scenarios tell or walk that flow. It also selects every suite
   whose story flows implement that flow. A suite id selects that one suite, generated or authored. `vm.cmd run`
-  and `bt.cmd` accept both.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
-  [@test] ../../bt/crates/bt-core/src/selector/tests/kinds.rs
+  accepts both.
+  [@test] ../crates/avl-affected/src/suites/tests.rs
   [@test] ../crates/avl-vm/src/daemon/run/tests.rs
 
 - A flow or a suite selector makes the selection that `run --changed` makes, one lane or several.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
+  [@test] ../crates/avl-affected/src/suites/tests.rs
   [@test] ../crates/avl-vm/src/lane/affected/tests.rs
 
 - The lane table names the document lane of each explicit-only lane, `UI_PERF` for `ui-perf`. A changed path, a flow
   and a suite id never reach a suite of such a lane. A suite id of one is refused as `explicit_only_lane`, and the
   refusal names `--lane <lane>`. The table refuses a lane that states both a catalog lane and a document lane.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs (`no_flow_or_suite_id_reaches_a_suite_of_an_explicit_only_lane`)
+  [@test] ../crates/avl-affected/src/suites/tests.rs (`no_flow_or_suite_id_reaches_a_suite_of_an_explicit_only_lane`)
   [@test] ../../bt/crates/bt-core/src/lanes/tests.rs (`the_parser_refuses_a_document_lane_that_contradicts_its_lane`)
   [@test] ../crates/avl-affected/src/affected/tests.rs (`a_harness_path_reaches_no_suite_of_an_explicit_only_lane`)
 
 - An unknown flow id or suite id is refused as `usage`, and the refusal names the nearest known ids. A story
   flow which no generated suite tests is refused as `no_affected_suite`, with the reason "no e2e suite tests
   this flow". The two refusals come before a build and before a lease.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
+  [@test] ../crates/avl-affected/src/suites/tests.rs
   [@test] ../crates/avl-vm/src/daemon/run/tests.rs
   [@test] ../crates/avl-vm/src/daemon/command/tests.rs
 

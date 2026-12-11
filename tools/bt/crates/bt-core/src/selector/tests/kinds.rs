@@ -193,16 +193,11 @@ fn suggest_names_offers_only_near_names_closest_first() {
     assert_eq!(suggest_names("abc", ["abd", "abe"], 1), ["abd"]);
 }
 
-/// A flow id and a suite id are lower-case words joined by hyphens, and the hyphen is what keeps them apart from
-/// every other kind. Each row pins one neighbour a hyphenated name could be mistaken for.
+/// A hyphen keeps a name out of every class, FQN and package name, so a hyphenated name is a selector only as a
+/// label, a pattern or a directory. Each row pins one of these neighbours.
 #[test]
-fn a_flow_id_and_a_suite_id_are_their_own_kinds() {
+fn a_hyphenated_name_is_a_label_a_pattern_or_a_directory() {
     for (raw, want) in [
-        ("flow-rename-session", SelectorKind::Flow),
-        ("flow-java-to-kotlin", SelectorKind::Flow),
-        ("rename-session", SelectorKind::Suite),
-        ("add-to-agent-context-send", SelectorKind::Suite),
-        ("new-session-native-chat", SelectorKind::Suite),
         ("RenameSession", SelectorKind::SimpleName),
         ("a.b.RenameSession", SelectorKind::Fqn),
         ("//plugins/air/x:rename-session", SelectorKind::Label),
@@ -212,27 +207,19 @@ fn a_flow_id_and_a_suite_id_are_their_own_kinds() {
     ] {
         let selector = classify(raw);
         assert_eq!((selector.kind, selector.name.as_str()), (want, raw), "{raw}");
-        assert_eq!(
-            selector.kind.names_suites(),
-            matches!(want, SelectorKind::Flow | SelectorKind::Suite),
-            "{raw}"
-        );
     }
 }
 
-/// A suite runs all of its scenarios, so neither kind takes a method, and a name that only looks close to one is
-/// refused rather than read as something else.
+/// bt takes no selector of a product: a bare hyphenated name is refused rather than read as something else.
 #[test]
-fn a_malformed_flow_or_suite_id_is_refused() {
+fn a_bare_hyphenated_name_is_refused() {
     for (raw, fragment) in [
-        ("flow-rename-session#renames", "A flow selector cannot carry a #method"),
-        ("rename-session#renames", "A suite selector cannot carry a #method"),
+        ("flow-rename-session", "Cannot interpret selector"),
+        ("rename-session", "Cannot interpret selector"),
+        ("rename-session#renames", "Cannot interpret selector"),
         ("Rename-Session", "Cannot interpret selector"),
-        ("flow-", "Cannot interpret selector"),
-        ("rename--session", "Cannot interpret selector"),
         ("com.example.rename-session", "Cannot interpret selector"),
         // A single lower-case word reads as a package, which is no selector.
-        ("flow", "bt takes no package selector"),
         ("rename", "bt takes no package selector"),
     ] {
         let failure = refusal(Selector::classify(raw));

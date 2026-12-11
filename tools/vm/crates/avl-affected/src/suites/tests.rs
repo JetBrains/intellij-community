@@ -1,29 +1,17 @@
+use bt_core::fake::{FakeRuntime, area, lanes, refusal};
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::exit;
-use crate::fake::{FakeRuntime, area, areas, classes_of, flow_catalog_tree, lanes, reaching, refusal};
-use crate::lanes::{RunPlan, build_bazel_args};
-use crate::selector::{ResolutionInputs, resolve_selector};
+use crate::fixture::{SuiteFixture, classes_of, document_path, flow_catalog_tree, reaching};
 
 fn catalog() -> FakeRuntime {
     FakeRuntime::with_tree(&flow_catalog_tree())
 }
 
-fn selector(raw: &str) -> Selector {
-    Selector::classify(raw).unwrap_or_else(|failure| panic!("{raw} refused: {failure}"))
-}
-
-/// The bazel argv a settled suite run becomes, the way the run builds it: the lane owns the flags and the shards.
-fn argv_of(resolution: &Resolution) -> Vec<String> {
-    let lane = resolution.lane.as_deref().and_then(|lane| lanes().get(lane));
-    build_bazel_args(&RunPlan {
-        resolution: resolution.clone(),
-        extra: lane.map_or_default(|lane| lane.extra.clone()),
-        unsharded: lane.is_some_and(|lane| lane.unsharded),
-        bep_path: "/tmp/bep.json".to_owned(),
-        ..RunPlan::default()
-    })
+fn selector(raw: &str) -> NamedSelector {
+    NamedSelector::classify(raw)
+        .unwrap_or_else(|failure| panic!("{raw} refused: {failure}"))
+        .unwrap_or_else(|| panic!("{raw} is no flow or suite id"))
 }
 
 /// The details of a refusal, parsed from their JSON text.
@@ -33,55 +21,54 @@ fn parsed_details(failure: &Refusal) -> Option<serde_json::Value> {
         .map(|text| serde_json::from_str(text).expect("the details are JSON text"))
 }
 
-fn suites_of(resolution: &Resolution) -> Vec<String> {
-    resolution
-        .suites
-        .iter()
-        .map(|suite| format!("{} ({}, lane {})", suite.class, suite.suite, suite.lane))
-        .collect()
-}
-
-/// A flow selector is its lane narrowed to the classes of the flow's suites: the lane's target and flags, one
-/// shard because the lane launches one IDE, and one class filter per suite in `JB_TEST_JUNIT5_FILTERS`.
+/// A flow id and a suite id are read from their spelling alone; any other selector is no named selector, and neither
+/// takes a method.
 #[test]
-fn a_flow_selector_runs_its_lane_narrowed_to_its_suites_classes() {
-    let fake = catalog();
-    let resolution = resolve_selector(
-        &fake,
-        &selector("flow-new-session-terminal"),
-        &ResolutionInputs::new(&fake, areas()),
-    )
-    .expect("resolves");
-    assert_eq!(resolution.labels, ["//plugins/air/tests/integration/ui-real:ui-real_lane_test"]);
+fn a_flow_id_and_a_suite_id_are_read_from_their_spelling() {
     assert_eq!(
-        suites_of(&resolution),
-        ["AirNewSessionTerminalGeneratedFlowUiTest (new-session-terminal, lane ui-real)"]
+        NamedSelector::classify("flow-rename-session"),
+        Ok(Some(NamedSelector::new(NamedKind::Flow, "flow-rename-session")))
     );
     assert_eq!(
-        resolution.junit5_filters,
-        [r"include-classname=(^|.*\.)AirNewSessionTerminalGeneratedFlowUiTest$"]
+        NamedSelector::classify("rename-session"),
+        Ok(Some(NamedSelector::new(NamedKind::Suite, "rename-session")))
     );
-    let argv = argv_of(&resolution);
-    for expected in [
-        "--test_sharding_strategy=disabled",
-        r"--test_env=JB_TEST_JUNIT5_FILTERS=include-classname=(^|.*\.)AirNewSessionTerminalGeneratedFlowUiTest$",
+    for other in [
+        "RenameSessionTest",
+        "a.b.RenameSessionTest",
+        "plugins/air",
+        "//a:b",
+        "rename",
+        "flow",
     ] {
-        assert!(
-            argv.iter().any(|argument| argument == expected),
-            "{expected} is missing from {argv:?}"
-        );
+        assert_eq!(NamedSelector::classify(other), Ok(None), "{other}");
     }
-    // A class filter selects the suites, so no --test_filter may narrow the run a second time.
-    assert!(!argv.iter().any(|argument| argument.starts_with("--test_filter")), "{argv:?}");
-    assert_eq!(fake.spawned(), Vec::<Vec<String>>::new());
+    let failure = refusal(NamedSelector::classify("flow-rename-session#one"));
+    assert_eq!(failure.message, "A flow selector cannot carry a #method");
 }
 
-/// Two lanes are one refusal, the same one `run --changed` gives, and `--lane` beside the selector settles it. The
-/// refusal names every lane and chooses none, because a GUI-chat suite may drive the physical pointer.
+/// A flow names the suites whose scenarios walk it, each with its lane and one class filter.
+#[test]
+fn a_flow_names_the_suites_that_walk_it() {
+    let affected = named_suites(&catalog(), area(), &selector("flow-new-session-terminal")).expect("named");
+    assert_eq!(classes_of(&affected), "ui-real/AirNewSessionTerminalGeneratedFlowUiTest");
+    assert_eq!(affected.suites[0].via, ["flow:flow-new-session-terminal"]);
+    assert_eq!(
+        suite_class_filters(&classes_of_lane(&affected, "ui-real"), "ui-real"),
+        Ok(vec![
+            r"include-classname=(^|.*\.)AirNewSessionTerminalGeneratedFlowUiTest$".to_owned()
+        ])
+    );
+}
+
+/// Two lanes are one refusal, the same one `run --changed` gives, and `--lane` settles it. The refusal names every
+/// lane and chooses none, because a GUI-chat suite may drive the physical pointer.
 #[test]
 fn a_flow_of_two_lanes_is_refused_until_lane_settles_it() {
     let flow = selector("flow-manage-launch-preset");
-    let failure = refusal(resolve_suite_run(&catalog(), area(), &flow, None));
+    let affected = named_suites(&catalog(), area(), &flow).expect("named");
+    let subject = describe_named(&flow);
+    let failure = refusal(choose_lane(area(), &affected, None, &subject));
     assert_eq!((failure.code.as_ref(), failure.exit), ("affected_lanes_ambiguous", exit::USAGE));
     assert!(
         failure
@@ -96,15 +83,13 @@ fn a_flow_of_two_lanes_is_refused_until_lane_settles_it() {
         failure.message
     );
 
-    let settled = resolve_suite_run(&catalog(), area(), &flow, Some("ui")).expect("--lane settles it");
-    assert_eq!(settled.labels, ["//plugins/air/tests/integration/ui:ui_lane_test"]);
-    assert!(!settled.multi_target);
+    assert_eq!(choose_lane(area(), &affected, Some("ui"), &subject), Ok("ui".to_owned()));
     assert_eq!(
-        settled.junit5_filters,
-        [r"include-classname=(^|.*\.)AirManageLaunchPresetQuickStartGeneratedFlowUiTest$"]
+        classes_of_lane(&affected, "ui"),
+        ["AirManageLaunchPresetQuickStartGeneratedFlowUiTest"]
     );
 
-    let unreached = refusal(resolve_suite_run(&catalog(), area(), &flow, Some("ui-real")));
+    let unreached = refusal(choose_lane(area(), &affected, Some("ui-real"), &subject));
     assert_eq!(unreached.code, "no_affected_suite");
     assert!(
         unreached
@@ -115,23 +100,19 @@ fn a_flow_of_two_lanes_is_refused_until_lane_settles_it() {
     );
 }
 
-/// A suite selector is that one suite, on its own lane, whatever else its flow reaches.
+/// A suite id names that one suite, on its own lane, whatever else its flow reaches.
 #[test]
-fn a_suite_selector_runs_its_one_suite() {
-    let resolution = resolve_suite_run(&catalog(), area(), &selector("manage-launch-preset"), None).expect("resolves");
-    assert_eq!(resolution.labels, ["//plugins/air/tests/integration/gui-chat:gui-chat_lane_test"]);
-    assert_eq!(
-        suites_of(&resolution),
-        ["AirManageLaunchPresetGeneratedFlowUiTest (manage-launch-preset, lane gui-chat)"]
-    );
-    assert!(!resolution.multi_target);
+fn a_suite_id_names_its_one_suite() {
+    let affected = named_suites(&catalog(), area(), &selector("manage-launch-preset")).expect("named");
+    assert_eq!(classes_of(&affected), "gui-chat/AirManageLaunchPresetGeneratedFlowUiTest");
+    assert_eq!(affected.suites[0].via, ["suite:manage-launch-preset"]);
 }
 
 /// The flow catalog tree with a suite of the explicit-only lane `ui-perf`, which walks the launch-preset flow and
 /// lives in the module of the launch-preset suites.
 fn catalog_with_a_perf_suite() -> FakeRuntime {
     let mut tree = flow_catalog_tree();
-    let perf = crate::fake::SuiteFixture {
+    let perf = SuiteFixture {
         suite: "long-session-performance",
         lane: "UI_PERF",
         class_name: "AirLongSessionPerformanceUiTest",
@@ -139,12 +120,13 @@ fn catalog_with_a_perf_suite() -> FakeRuntime {
         modules: vec!["intellij.air.session"],
         implementation_flows: vec![],
     };
-    tree.insert(crate::fake::document_path(perf.suite), perf.text());
+    tree.insert(document_path(perf.suite), perf.text());
     FakeRuntime::with_tree(&tree)
 }
 
-// A flow never reaches a suite of an explicit-only lane, though one of its scenarios walks the flow (decision 2026-10-04-the-live-lane-runs-real-agents-in-a-linux-guest). A
-// suite id of that lane is refused, and the refusal names the lane that runs it.
+// A flow never reaches a suite of an explicit-only lane, though one of its scenarios walks the flow (decision
+// 2026-10-04-the-live-lane-runs-real-agents-in-a-linux-guest). A suite id of that lane is refused, and the refusal
+// names the lane that runs it.
 #[test]
 fn no_flow_or_suite_id_reaches_a_suite_of_an_explicit_only_lane() {
     let fake = catalog_with_a_perf_suite();
@@ -178,7 +160,7 @@ fn an_implementation_flow_selects_the_suites_of_its_story_flows() {
     let affected = named_suites(
         &FakeRuntime::with_tree(&tree),
         area(),
-        &Selector::new(SelectorKind::Flow, "flow-new-session-launch"),
+        &NamedSelector::new(NamedKind::Flow, "flow-new-session-launch"),
     )
     .expect("named");
     assert_eq!(classes_of(&affected), "ui-real/AirNewSessionTerminalGeneratedFlowUiTest");
@@ -206,16 +188,15 @@ fn an_unknown_id_names_the_nearest_and_an_uncovered_flow_says_no_suite_tests_it(
         ("nothing-like-it", suite_hint.as_str()),
     ] {
         let fake = FakeRuntime::with_tree(&tree);
-        let failure = refusal(resolve_suite_run(&fake, area(), &selector(raw), None));
+        let failure = refusal(named_suites(&fake, area(), &selector(raw)));
         assert_eq!((failure.code.as_ref(), failure.exit), ("usage", exit::USAGE), "{raw}");
         assert!(failure.message.contains(fragment), "{raw}: {}", failure.message);
     }
 
-    let failure = refusal(resolve_suite_run(
+    let failure = refusal(named_suites(
         &FakeRuntime::with_tree(&tree),
         area(),
         &selector("flow-java-to-kotlin"),
-        None,
     ));
     assert_eq!((failure.code.as_ref(), failure.exit), ("no_affected_suite", exit::USAGE));
     assert!(
@@ -309,10 +290,10 @@ fn one_lane_is_chosen_and_the_counts_follow_the_declared_order() {
     assert_eq!(choose_lane(area(), &affected, Some("gui-chat"), "x"), Ok("gui-chat".to_owned()));
 }
 
-/// An answer reads back as the answer it was, so a caller that parses the JSON text sees every field.
+/// An answer reads back as the answer it was, so a caller that parses the JSON sees every field.
 #[test]
-fn an_answer_reads_back_from_its_json_text() {
+fn an_answer_reads_back_from_its_json() {
     let affected = named_suites(&catalog(), area(), &selector("flow-manage-launch-preset")).expect("named");
-    let read: Affected = serde_json::from_str(&affected.to_json_text()).expect("reads back");
+    let read: Affected = serde_json::from_str(&serde_json::to_string(&affected).expect("serializes")).expect("reads back");
     assert_eq!(read, affected);
 }

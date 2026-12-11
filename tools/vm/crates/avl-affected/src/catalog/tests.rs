@@ -1,7 +1,7 @@
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::fake::lanes;
+use bt_core::fake::lanes;
 
 /// One document with a setup, two steps and ids that repeat or are empty, as the generator writes them.
 const DOCUMENT: &str = r#"{

@@ -1,5 +1,5 @@
-//! The committed suite documents of an area's suite catalog, read once for every reader: `bt`'s join, the Air
-//! UI-lane controller and its trace planner.
+//! The committed suite documents of the Air suite catalog, read once for every reader: the suite join, the
+//! controller and its trace planner.
 //!
 //! A document is one suite of the flow catalog, under the flow profile directory. Only the fields a reader here uses
 //! are declared, and an unknown field is ignored on purpose: `docs/scripts/flowCatalog.ts` owns the schema, and the scenario runner reads far more of it.
@@ -10,13 +10,13 @@
 
 use std::collections::BTreeSet;
 
-use refusal::Refusal;
+use bt_core::Refusal;
+use bt_core::areas::Area;
+use bt_core::exit::fail_infra;
+use bt_core::lanes::{Catalog, Lanes};
+use bt_core::runtime::{Runtime, par_map, repo_file};
 use serde::Deserialize;
 
-use crate::areas::Area;
-use crate::exit::fail_infra;
-use crate::lanes::{Catalog, Lanes};
-use crate::runtime::{Runtime, par_map, repo_file};
 use crate::suites::ScenarioFlows;
 
 /// One suite: a committed suite document.
@@ -137,6 +137,23 @@ impl SuiteProfile {
         ids.remove("");
         ids.into_iter().map(str::to_owned).collect()
     }
+}
+
+/// The documents whose class a class name names: a simple name matches the class of a document, and an FQN matches
+/// its `testClass` label. No source file declares a generated class, so this, and no source index, answers which lane
+/// runs it.
+pub fn documents_of_class<'d>(documents: &'d [SuiteDocument], class_name: &str) -> Vec<&'d SuiteDocument> {
+    let is_fqn = class_name.contains('.');
+    documents
+        .iter()
+        .filter(|document| {
+            if is_fqn {
+                document.test_class() == class_name
+            } else {
+                document.test_class_name == class_name
+            }
+        })
+        .collect()
 }
 
 /// Reads one suite document from its bytes, committed or dropped, and answers why it is not one otherwise.

@@ -11,7 +11,7 @@ Run a test target from the ultimate root. From `community/`, drop the `@communit
 
 | Crate | Content | Bazel test target |
 |---|---|---|
-| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the suite catalog, the selection of `--affected`, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
+| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the selection of `--affected`, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
 | `crates/bt-junit` | The JUnit XML reader: a scanner that keeps the cases of a truncated `test.xml`, and the simple-name class pattern. | `@community//tools/bt/crates/bt-junit:bt-junit_test` |
 | `crates/refusal` | The refusal of a person- or agent-facing CLI: a stable code, a message, the exit code, and the details as JSON text. It has no dependency, and each tool keeps its own exit codes. | `@community//tools/bt/crates/refusal:refusal_test` |
 | `bins/bt` | The binary: the command line and the help, one invocation end to end, the text digest, the `--json` payload, and the process boundary. | `@community//tools/bt/bins/bt:bt_test` |
@@ -35,10 +35,9 @@ Note 1 of `bt.cmd` names the paths of the key. The Windows half builds on each c
 ## Areas
 
 `bt.json` at the checkout root names each area: a repo-relative directory, and the lane table of that directory.
-`crates/bt-core/src/areas.rs` and `crates/bt-core/src/lanes.rs` give the two shapes. `--lane` reads the lane tables, a
-flow or a suite selector reads the suite catalog of one area, and a module inside an area runs without the migrated
-list. A checkout without `bt.json` has no area: a label, a pattern, a directory, a class and a module resolve, and a
-flow or a suite selector refuses. The ultimate checkout names `plugins/air`, with its lane table
+`crates/bt-core/src/areas.rs` and `crates/bt-core/src/lanes.rs` give the two shapes. `--lane` reads the lane tables, and
+a module inside an area runs without the migrated list. A checkout without `bt.json` has no area: a label, a pattern, a
+directory, a class and a module resolve. The ultimate checkout names `plugins/air`, with its lane table
 `plugins/air/tests/integration/lanes.json`.
 
 ## Affected runs
@@ -100,14 +99,13 @@ A class name or an FQN resolves in the whole repository, through the pinned acci
 `community/tools/accio.cmd`, or `tools/accio.cmd` in a community checkout. bt never runs an accio of the PATH.
 `crates/bt-core/src/selector.rs` resolves it, and `crates/bt-core/src/accio.rs` reads the answers.
 
-1. The committed suite documents give the classes of the UI lanes. Such a class runs in the lane of its document.
-2. `accio symbol <name> --kind class --limit 200` gives the other classes. A name with more classes than the limit is
-   refused: pass the FQN.
-3. `accio modules --paths <file>...` gives the module root of each class. The JPS module whose test source root holds
+1. `accio symbol <name> --kind class --limit 200` gives the classes. A name with more classes than the limit is refused:
+   pass the FQN.
+2. `accio modules --paths <file>...` gives the module root of each class. The JPS module whose test source root holds
    the file owns the class. A class outside every test source root is no test class.
-4. The test target and the module rule are the ones of `--module`, below, for the owner. The JUnit tags of the class
+3. The test target and the module rule are the ones of `--module`, below, for the owner. The JUnit tags of the class
    come from its file. bt reads the file only when a test target of the module names a tag.
-5. Two classes of one simple name are refused with both FQNs and their labels.
+4. Two classes of one simple name are refused with both FQNs and their labels.
 
 The filter is `<FQN>[#method]`. The runner finds an `@Nested` class only through its outer class, so a nested class
 without a method runs through its outer class, and a `note` line says so. bt passes no `--no-build`, so accio builds

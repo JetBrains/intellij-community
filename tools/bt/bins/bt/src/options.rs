@@ -30,9 +30,6 @@ Selectors (at most one):
                              ultimate root, //community/<rest> runs as @community//<rest>
   @repo//pkg:target          explicit label of another repository, such as @community, the same way
   //pkg/...                  wildcard pattern; a filter may not be combined with it
-  flow-rename-session        flow id; every generated suite that tells or walks the flow, as its lane
-                             narrowed to those classes (launches a real IDE on this machine)
-  rename-session             generated suite id; that one suite, the same way
   --module <jps module>      the module's jps_test target, from .idea/modules.xml and accio;
                              refused when the module is neither in
                              community/build/bazel-migrated-test-modules.txt nor inside an area;
@@ -61,9 +58,6 @@ After a run of all classes, a `shards` line names each target whose class times 
 and the shard_count to set.
 
 {lanes}
-A flow or a suite selector runs one lane. When the flow's suites span two lanes it refuses and
-asks for --lane, which is then accepted beside the selector.
-
 Options:
   --filter <FQN[#method]|pkg>
                            filter for an explicit label or --module (not valid with a wildcard pattern);
@@ -93,7 +87,6 @@ Examples:
   bt 'AgentThreadIdentityTest#buildsAndParsesValidIdentity'
   bt FileUtilLightTest
   bt plugins/air/shared/core
-  bt flow-new-session --lane ui
   bt --lane fast --affected
   bt --lane fast --affected --dry-run
   bt --lane fast

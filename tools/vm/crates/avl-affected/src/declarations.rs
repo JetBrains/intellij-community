@@ -63,20 +63,20 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 
 use bt_core::areas::Area;
-use bt_core::catalog::{SuiteDocument, read_suite_documents};
 use bt_core::runtime::{Runtime, par_map, repo_file};
 use serde_json::Value;
 
+use crate::catalog::{SuiteDocument, read_suite_documents};
 use crate::harness::{DeclarationReach, Harness};
 use crate::{regex, walk_dirs};
 use kotlin::{Kind, Source};
 
-/// The prefix an [`bt_core::AffectedSuite::via`] entry of the declaration relation carries. The value is the path of
+/// The prefix an [`crate::AffectedSuite::via`] entry of the declaration relation carries. The value is the path of
 /// the changed declaration in its file, such as `AirUiTestBridge.openProject`, or the file name when the whole file
 /// counts as changed.
 pub const VIA_DECLARATION: &str = "declaration:";
 
-/// The prefix an [`bt_core::AffectedSuite::via`] entry of a changed vocabulary entry carries, such as
+/// The prefix an [`crate::AffectedSuite::via`] entry of a changed vocabulary entry carries, such as
 /// `vocabulary:actions/open-project`.
 pub const VIA_VOCABULARY: &str = "vocabulary:";
 

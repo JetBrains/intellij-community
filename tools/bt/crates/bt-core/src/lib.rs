@@ -1,5 +1,5 @@
 //! The core of `bt`, the agent-facing wrapper over `bazel test`: selector resolution, the areas and their lanes,
-//! the suite catalog, Bazel test runs, and BEP and test.xml reading.
+//! Bazel test runs, and BEP and test.xml reading.
 //!
 //! A raw test run costs an agent hundreds of lines of bazel progress and summary noise, and `--test_output=errors`
 //! dumps whole test logs (one failing test's test.xml measured 146 KB, almost all of it `<system-out>` platform-log
@@ -10,9 +10,8 @@
 //! # Areas
 //!
 //! This crate knows no path of any product. `bt.json` at the repository root names each area: a directory, and the
-//! lane table of that directory ([`Areas`]). A lane table can also name a suite catalog, which a flow or a suite
-//! selector reads. A class name resolves in the whole repository through the pinned accio, and a module of an area
-//! runs without the migrated list.
+//! lane table of that directory ([`Areas`]). A class name resolves in the whole repository through the pinned accio,
+//! and a module of an area runs without the migrated list.
 //!
 //! # A library with more than one consumer
 //!
@@ -25,7 +24,6 @@ pub mod accio;
 pub mod affected_targets;
 pub mod areas;
 pub mod bep;
-pub mod catalog;
 pub mod class_time_budget;
 pub mod details;
 pub mod evidence;
@@ -41,7 +39,6 @@ pub mod rule_calls;
 pub mod runtime;
 pub mod selector;
 pub mod shard_advice;
-pub mod suites;
 
 /// A `&'static Regex` compiled once, on first use.
 #[macro_export]
@@ -67,11 +64,6 @@ pub use os_runtime::{OsRuntime, Spawner};
 pub use refusal::Refusal;
 pub use runtime::{Platform, Runtime};
 pub use selector::{ResolutionInputs, Selector, SelectorKind, resolve_selector};
-pub use suites::{
-    Affected, AffectedSuite, CHANGED_PATHS_SUBJECT, LaneCount, REASON_NO_SUITE_TESTS_FLOW, ScenarioFlows, UnmappedPath, VIA_MODULE,
-    affected_text, choose_lane, classes_of_lane, counted_lane_names, describe_named, lane_counts, lane_counts_text, named_suites,
-    reached_by_module_only, suite_class_filters,
-};
 
 #[cfg(test)]
 mod tests;
