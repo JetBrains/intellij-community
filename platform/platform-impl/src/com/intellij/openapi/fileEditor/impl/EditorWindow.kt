@@ -367,6 +367,17 @@ class EditorWindow internal constructor(
     )
   }
 
+  /** The index after the selected tab. A new tab of another project goes after the last tab of its own project, else to the end. */
+  private fun indexAfterProjectTabs(composite: EditorComposite): Int {
+    val tabs = tabbedPane.tabs.tabs
+    val selectedTab = tabs.getOrNull(tabbedPane.selectedIndex)
+    if (selectedTab == null || selectedTab.composite.project === composite.project) {
+      return tabbedPane.selectedIndex + 1
+    }
+    val lastProjectTab = tabs.indexOfLast { it.composite.project === composite.project }
+    return if (lastProjectTab >= 0) lastProjectTab + 1 else tabs.size
+  }
+
   /** Adds the tab of [composite], or shows its open tab. [index] is the index of a new tab. `-1`: the window chooses the index. */
   @RequiresEdt
   internal fun addComposite(
@@ -389,7 +400,7 @@ class EditorWindow internal constructor(
         if (indexToInsert == -1) {
           val editorTabs = tabbedPane.tabs as? EditorTabs
           indexToInsert = editorTabs?.getPreferredInsertionIndex(file, tabbedPane.selectedIndex, pin)
-                          ?: if (UISettings.getInstance().openTabsAtTheEnd) tabbedPane.tabCount else tabbedPane.selectedIndex + 1
+                          ?: if (UISettings.getInstance().openTabsAtTheEnd) tabbedPane.tabCount else indexAfterProjectTabs(composite)
         }
       }
 
@@ -965,9 +976,13 @@ class EditorWindow internal constructor(
     }
 
     val uiSettings = UISettings.getInstance()
-    if (uiSettings.state.activeMruEditorOnClose) {
+    val tabs = tabbedPane.editorTabs.tabs
+    val projectBeingClosed = tabs.getOrNull(fileIndex)?.editorTabKeyImpl?.composite?.project
+    // the last tab of a project gives the selection to the file of the member that was active last
+    val lastTabOfItsProject = projectBeingClosed != null &&
+                              tabs.withIndex().none { (index, tab) -> index != fileIndex && tab.editorTabKeyImpl?.composite?.project === projectBeingClosed }
+    if (uiSettings.state.activeMruEditorOnClose || lastTabOfItsProject) {
       // try to open last visited file of any project
-      val projectBeingClosed = tabbedPane.editorTabs.tabs.getOrNull(fileIndex)?.editorTabKeyImpl?.composite?.project
       val history = historyOrder()
       for (index in history.indices.reversed()) {
         val (histProject, histFile) = history.get(index)
