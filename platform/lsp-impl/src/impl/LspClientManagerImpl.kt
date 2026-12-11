@@ -104,6 +104,8 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
 
   private val eventDispatcher = EventDispatcher.create(LspClientManagerListener::class.java)
 
+  private val autoRestart = LspClientAutoRestart(this, cs)
+
   init {
     assert(!project.isDefault) { "LspClientManager doesn't make sense for the default project" }
     addExtensionPointListener()
@@ -365,6 +367,21 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
   }
 
   /**
+   * Starts a new client with the descriptor of [lspClient], whose server stopped unexpectedly, see [LspClientAutoRestart].
+   * [requestStamp] was captured at the stop: an explicit stop of the provider or of the server after it drops the restart.
+   * The terminated client leaves the list, so the widget shows the new client instead of a stale 'Terminated' entry next to it.
+   */
+  internal fun restartStoppedClient(lspClient: LspClientImpl, requestStamp: Long) {
+    synchronized(startStopLock) {
+      if (lastStopStamp(lspClient.providerClass, lspClient.descriptor) > requestStamp) return
+    }
+    if (lspClients.remove(lspClient)) {
+      eventDispatcher.multicaster.clientRemoved(lspClient)
+    }
+    ensureStarted(lspClient.providerClass, lspClient.descriptor, requestStamp)
+  }
+
+  /**
    * Called when the IDE detects that the server stopped working, for example,
    * the server process has terminated or the socket connection has been lost.
    * 1. This might be expected because the server has recently been stopped by calling [stopRunningServer].
@@ -403,7 +420,7 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
     }
     else {
       // ShutdownUnexpectedly servers stay in the `lspClients` collection so that they show up as 'Terminated' in the status bar widget.
-      // By the way, maybe try to auto-restart the server a couple of times if it has shutdown unexpectedly?
+      autoRestart.onUnexpectedStop(lspClient)
     }
 
     if (lspClient.state == LspServerState.Running) {

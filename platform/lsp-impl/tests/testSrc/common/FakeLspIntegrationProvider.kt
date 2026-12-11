@@ -11,6 +11,7 @@ import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.LspClientManagerListener
 import com.intellij.platform.lsp.api.LspCommunicationChannel
+import com.intellij.platform.lsp.api.LspCrashPolicy
 import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.LspServerNotificationsHandler
 import com.intellij.platform.lsp.api.LspServerState
@@ -53,6 +54,7 @@ internal fun TestFixture<Project>.fakeLspIntegrationFixture(
   offerServerLogInNotifications: Boolean = false,
   useSocket: Boolean = false,
   beforeServerStart: (() -> Unit)? = null,
+  crashPolicy: LspCrashPolicy = LspCrashPolicy.NEVER,
   allowUnmatched: ServerSessionProtocolScope.() -> Set<LspMethod> = { DOCUMENT_SYNC },
 ): TestFixture<FakeLspIntegration> = testFixture { _ ->
   val projectFixture = this@fakeLspIntegrationFixture
@@ -69,6 +71,7 @@ internal fun TestFixture<Project>.fakeLspIntegrationFixture(
 
   val config = FakeLspConfig(lspCustomization, configureClientCapabilities, configureServerCapabilities,
                              createLsp4jClient, isSupportedFile, offerServerLogInNotifications, useSocket, beforeServerStart,
+                             crashPolicy,
                              FakeLspProtocol.allowUnmatched().mapTo(HashSet()) { it.method })
   project.putUserData(FAKE_LSP_CONFIG_KEY, config)
 
@@ -185,6 +188,7 @@ internal class FakeLspConfig(
   val useSocket: Boolean = false,
   /** Runs on the thread that starts the server process, before the process starts. A test can block it to hold the client in [LspServerState.Initializing]. */
   val beforeServerStart: (() -> Unit)? = null,
+  val crashPolicy: LspCrashPolicy = LspCrashPolicy.NEVER,
   val allowedUnmatchedMethods: Set<String> = FakeLspProtocol.DOCUMENT_SYNC.mapTo(HashSet()) { it.method },
 ) {
   val unmatchedMessages: ConcurrentLinkedQueue<String> = ConcurrentLinkedQueue()
@@ -225,6 +229,9 @@ internal open class FakeLspClientDescriptor(
   override val offerServerLogInNotifications: Boolean = config.offerServerLogInNotifications
 
   override fun isSupportedFile(file: VirtualFile) = config.isSupportedFile?.invoke(file) ?: true
+
+  override val crashPolicy: LspCrashPolicy
+    get() = config.crashPolicy
 
   override val clientCapabilities: ClientCapabilities
     get() = super.clientCapabilities.apply {

@@ -54,6 +54,12 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
   protected abstract fun disconnect()
 
   /**
+   * The exit code of the server process, after a wait of up to [timeoutMs] for the exit.
+   * `null` when the connection has no process of its own, or when the process still runs after the wait.
+   */
+  internal open fun awaitExitCode(timeoutMs: Long): Int? = null
+
+  /**
    * Called on the LSP listener thread right after it has stopped reading [serverToIdeStream], either
    * because the server closed the stream (clean EOF) or because the listener loop failed. Implementations
    * that re-buffer the server output must release [serverToIdeStream] here so that the process output reader

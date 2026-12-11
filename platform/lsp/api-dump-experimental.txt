@@ -1,7 +1,29 @@
 com.intellij.platform.lsp.api.LspClient
 - *:sendRequestWithPartialResults(kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function2,kotlin.coroutines.Continuation):java.lang.Object
 a:com.intellij.platform.lsp.api.LspClientDescriptor
+- *:getCrashPolicy():com.intellij.platform.lsp.api.LspCrashPolicy
 - *:getOfferServerLogInNotifications():Z
+*f:com.intellij.platform.lsp.api.LspCrashPolicy
+- *sf:Companion:com.intellij.platform.lsp.api.LspCrashPolicy$Companion
+- sf:DEFAULT:com.intellij.platform.lsp.api.LspCrashPolicy
+- sf:NEVER:com.intellij.platform.lsp.api.LspCrashPolicy
+- <init>():V
+- <init>(I,J,java.util.Set,J):V
+- b:<init>(I,J,java.util.Set,J,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:component1():I
+- f:component2():J
+- f:component3():java.util.Set
+- f:component4():J
+- f:copy(I,J,java.util.Set,J):com.intellij.platform.lsp.api.LspCrashPolicy
+- bs:copy$default(com.intellij.platform.lsp.api.LspCrashPolicy,I,J,java.util.Set,J,I,java.lang.Object):com.intellij.platform.lsp.api.LspCrashPolicy
+- equals(java.lang.Object):Z
+- f:getMaxRestarts():I
+- f:getRestartDelayMs():J
+- f:getRestartExitCodes():java.util.Set
+- f:getWindowMs():J
+- hashCode():I
+- f:isPlannedRestart(java.lang.Integer):Z
+*f:com.intellij.platform.lsp.api.LspCrashPolicy$Companion
 *:com.intellij.platform.lsp.api.LspIntegrationSettingsProvider
 - *sf:Companion:com.intellij.platform.lsp.api.LspIntegrationSettingsProvider$Companion
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName

@@ -30,6 +30,9 @@ internal class Lsp4jServerConnectorStdio(private val lspClient: LspClientImpl) :
 
   override fun isConnectionAlive(): Boolean = processHandler.isStartNotified && !processHandler.isProcessTerminated
 
+  override fun awaitExitCode(timeoutMs: Long): Int? =
+    if (processHandler.waitFor(timeoutMs)) processHandler.process.exitValue() else null
+
   override fun releaseServerToIdeStream() {
     processListener.stopStreamForwarding()
   }

@@ -60,8 +60,8 @@ internal abstract class FakeLspServerSession : ServerSessionProtocolScope() {
   /** Writes [text] to the stdout of the fake server process. Only a server that talks LSP over a socket has a free stdout. */
   abstract fun writeStandardOutput(text: String)
 
-  /** Terminates the fake server process without the LSP shutdown, as a crash does. */
-  abstract fun terminateProcess()
+  /** Terminates the fake server process without the LSP shutdown, as a crash does, with [exitCode] as the process exit code. */
+  abstract fun terminateProcess(exitCode: Int = 0)
 
   abstract suspend fun awaitExpected()
 }
@@ -129,8 +129,8 @@ internal class FakeLspServerSessionImpl(
     socketServer.writeStandardOutput(text)
   }
 
-  override fun terminateProcess() {
-    server.destroy()
+  override fun terminateProcess(exitCode: Int) {
+    server.exitWithCode(exitCode)
   }
 
   override fun <Params : Any, Response> expectRequest(

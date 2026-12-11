@@ -307,6 +307,15 @@ class LspClientImpl internal constructor(
   @TestOnly
   internal fun <T> holdingConnectorLock(action: () -> T): T = synchronized(connectorLock, action)
 
+  /**
+   * The exit code of the server process, after a wait of up to [timeoutMs] for the exit.
+   * `null` without a started process, while the process still runs after the wait, and for a connection without its own process.
+   */
+  internal fun awaitExitCode(timeoutMs: Long): Int? {
+    val connector = synchronized(connectorLock) { if (::lsp4jServerConnector.isInitialized) lsp4jServerConnector else null }
+    return connector?.awaitExitCode(timeoutMs)
+  }
+
   private fun createLsp4jServerConnector(): Lsp4jServerConnector = when (descriptor.lspCommunicationChannel) {
     is StdIO -> Lsp4jServerConnectorStdio(this)
     is LspCommunicationChannel.Socket -> Lsp4jServerConnectorSocket(this)

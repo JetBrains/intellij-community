@@ -417,6 +417,15 @@ abstract class LspClientDescriptor protected constructor(
   open val lspServerListener: LspServerListener? = null
 
   /**
+   * The reaction to an unexpected stop of the server: the bounded auto-restart and the planned-restart exit codes.
+   * The default is [LspCrashPolicy.NEVER], which keeps the old behavior: a crashed server stays terminated.
+   * Override with [LspCrashPolicy.DEFAULT], or with your own policy, to let the LSP Client restart the server.
+   */
+  @get:ApiStatus.Experimental
+  open val crashPolicy: LspCrashPolicy
+    get() = LspCrashPolicy.NEVER
+
+  /**
    * Return `true` if the server reports a problem with `window/showMessage` and writes the details only to its stderr.
    * Then an error or a warning notification from `window/showMessage` or `window/showMessageRequest` gets a "Show server log" action.
    * The action selects the console of the server in the Services tool window. The console shows the stderr of the server.

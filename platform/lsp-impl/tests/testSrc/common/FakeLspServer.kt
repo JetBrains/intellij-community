@@ -181,13 +181,23 @@ internal open class FakeLspServer(
     errorOutput.write(text.toByteArray())
   }
 
-  override fun exitValue(): Int = 0 // todo throw IllegalThreadStateException when still running
+  /** The exit code of the fake process, see [exitWithCode]. */
+  @Volatile
+  private var exitCode = 0
+
+  /** Ends the fake server process with [code], as a server that exits by itself does. */
+  fun exitWithCode(code: Int) {
+    exitCode = code
+    destroy()
+  }
+
+  override fun exitValue(): Int = exitCode // todo throw IllegalThreadStateException when still running
 
   override fun isAlive(): Boolean = processRunningLatch.count > 0
 
   override fun waitFor(): Int {
     processRunningLatch.await()
-    return 0
+    return exitCode
   }
 
   override fun destroy() {
