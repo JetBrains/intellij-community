@@ -20,7 +20,9 @@ import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.rd.createLifetime
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.ui.AppUIUtil
 import com.intellij.ui.JBAccountInfoService
+import com.intellij.ui.scale.ScaleContext
 import com.intellij.util.PlatformUtils
 import com.jetbrains.rd.util.reactive.IProperty
 import com.jetbrains.rd.util.reactive.IPropertyView
@@ -300,6 +302,7 @@ data class DialogImportItem(val item: SettingsContributor, val icon: Icon) {
       PlatformUtils.isCLion() -> StartupImportIcons.IdeIcons.CL_48
       PlatformUtils.isDataGrip() -> StartupImportIcons.IdeIcons.DG_48
       PlatformUtils.isGoIde() -> StartupImportIcons.IdeIcons.GO_48
+      PlatformUtils.getPlatformPrefix() == PlatformUtils.LIGHT_PREFIX -> getApplicationIcon()
       PlatformUtils.isIdeaCommunity() -> StartupImportIcons.IdeIcons.IC_48
       PlatformUtils.isIdeaUltimate() -> StartupImportIcons.IdeIcons.IU_48
       PlatformUtils.isMPS() -> StartupImportIcons.IdeIcons.MPS_48
@@ -311,9 +314,12 @@ data class DialogImportItem(val item: SettingsContributor, val icon: Icon) {
       PlatformUtils.isRustRover() -> StartupImportIcons.IdeIcons.RR_48
       PlatformUtils.isWebStorm() -> StartupImportIcons.IdeIcons.WS_48
       else -> {
-        logger<DialogImportItem>().error("Unknown IDE: ${PlatformUtils.getPlatformPrefix()}.")
-        StartupImportIcons.IdeIcons.IC_48 // fall back to IDEA Community
+        logger<DialogImportItem>().warn("Unknown IDE: ${PlatformUtils.getPlatformPrefix()}.")
+        getApplicationIcon()
       }
     }
+
+    private fun getApplicationIcon() = AppUIUtil.loadApplicationIcon(ScaleContext.create(), 48)
+      ?: StartupImportIcons.IdeIcons.IC_48
   }
 }
