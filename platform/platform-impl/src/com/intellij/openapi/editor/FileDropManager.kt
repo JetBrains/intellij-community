@@ -12,9 +12,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.TextEditor
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorWindow
-import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.NonProjectFileWritingAccessProvider
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
@@ -105,7 +103,7 @@ class FileDropManager(
     val document = editor?.document ?: return null
     val file = FileDocumentManager.getInstance().getFile(document) ?: return null
 
-    val composites = (FileEditorManagerEx.getInstanceEx(project) as? FileEditorManagerImpl)?.getAllComposites(file).orEmpty()
+    val composites = ProjectFileEditorManager.getInstance(project).getAllComposites(file)
     val composite = composites.firstOrNull { composite ->
       composite.allEditors.any { it is TextEditor && it.editor === editor }
     } ?: return null
