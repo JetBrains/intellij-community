@@ -80,6 +80,7 @@ public class PyOverloadsProcessingPerformanceTest {
     final List<Path> addedPaths = new ArrayList<>(myAddedPathsBefore);
     addedPaths.add(myRoot.toNioPath());
     PythonInterpreterFactsForTests.writeAddedPathsForTests(py.get().getProject(), interpreter, addedPaths);
+    PyProjectStructureTestUtilKt.syncPythonInterpreterLibraries(py.get().getProject());
   }
 
   @AfterEach
@@ -87,6 +88,7 @@ public class PyOverloadsProcessingPerformanceTest {
     // The next test of the class gets the same interpreter.
     if (myAddedPathsBefore != null) {
       PythonInterpreterFactsForTests.writeAddedPathsForTests(py.get().getProject(), interpreter(), myAddedPathsBefore);
+      PyProjectStructureTestUtilKt.syncPythonInterpreterLibraries(py.get().getProject());
     }
   }
 
@@ -132,7 +134,7 @@ public class PyOverloadsProcessingPerformanceTest {
     doPerformanceTestResettingCaches("Rendering Quick Documentation", () -> {
       String doc = ReadAction.computeBlocking(() -> docProvider.generateDoc(docTarget, leaf));
       // Smoke test that it's the right documentation.
-      assertTrue(doc.contains("def <b>func</b>(x"));
+      assertTrue(doc.replaceAll("<[^>]+>", "").contains("def func(x"), doc);
     });
   }
 
