@@ -147,6 +147,7 @@
     "intellij.database.explorer",
     "intellij.database.flameGraphs",
     "intellij.database.grazie",
+    "intellij.database.grid.core",
     "intellij.database.grid.impl",
     "intellij.database.fulltextsearch",
     "intellij.database.impl",
