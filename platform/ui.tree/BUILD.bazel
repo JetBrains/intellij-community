@@ -40,6 +40,7 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/util",
         "//platform/util:util-ui",
+        "//libraries/kotlinx/coroutines/core",
     ],
 )
 ### auto-generated section `build intellij.platform.ui.tree` end
