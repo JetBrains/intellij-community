@@ -1,0 +1,7 @@
+# Backported from 'master' branch, community/java/OWNERSHIP, rule "owner 'Java'"
+/src/javadoc/**
+owner 'Java'
+
+# Backported from 'master' branch, plugins/jsp/OWNERSHIP, rule "owner 'Ultimate'"
+/src/codeStyle/**
+owner 'Ultimate'

@@ -1,0 +1,5 @@
+owner 'IJPL UI Terminal'
+
+# review-class: ijpl-tests
+/tests/**
+owner 'IJPL UI Terminal'

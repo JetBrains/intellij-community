@@ -1,0 +1,7 @@
+owner 'IJPL'
+
+/src/com/intellij/formatting/**
+owner 'IJPL Code Style'
+
+/src/com/intellij/openapi/command/undo/**
+owner 'IJPL Editor'

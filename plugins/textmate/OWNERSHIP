@@ -1,0 +1,12 @@
+owner 'IJPL'
+
+# review-class: ijpl-tests
+/tests/**
+
+# Backported from 'master' branch, community/plugins/textmate/tests/OWNERSHIP, rule "owner 'IJPL'"
+/testData/**
+owner 'IJPL'
+
+/testData/bundles/shellscript/Syntaxes/Shell-Unix-Bash.tmLanguage
+/testData/bundles/shellscript/info.plist
+owner 'IJPL'

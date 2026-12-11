@@ -1,0 +1,53 @@
+owner 'Python Ecosystem'
+
+# Backported from 'master' branch, community/python/openapi/OWNERSHIP, rule "owner 'PyCharm Platform'"
+/pluginResources/icons/com/jetbrains/pythonCore/**
+owner 'PyCharm Platform'
+
+/helpers/**
+owner 'PyCharm Runtime'
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/postfixTemplates/**
+
+# Backported from 'master' branch, community/python/python-navigation/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/src/com/jetbrains/python/hierarchy/**
+
+# Backported from 'master' branch, community/python/python-psi-impl/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/inspectionDescriptions/PyPep8Inspection.html
+
+# Backported from 'master' branch, community/python/bundledPyiStubs/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-navigation/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/python-common-tests/**
+/helpers/generator3/**
+/src/com/jetbrains/python/codeInsight/**
+/src/com/jetbrains/python/documentation/**
+/src/com/jetbrains/python/inspections/**
+/src/com/jetbrains/python/library/**
+/src/com/jetbrains/python/refactoring/**
+/src/com/jetbrains/python/requirements/**
+/src/com/jetbrains/python/traceBackParsers/**
+/helpers/typeshed/**
+/helpers/bundled_stubs/**
+/src/com/jetbrains/python/magicLiteral/**
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-syntax/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/mlcompletion/**
+/pluginResources/colorSchemes/**
+owner 'PyCharm Codeinsight'
+
+/helpers/jupyter_debug/**
+owner 'Jupyter Runtime and Debugger'
+
+/helpers/pycharm_matplotlib_backend/**
+/helpers/pycharm_plotly_backend/**
+owner 'Jupyter Data and Visualization'
+
+/helpers/pydev/**
+/src/com/jetbrains/python/debugger/**
+owner 'PyCharm Debugger'
+
+# Backported from 'master' branch, community/python/OWNERSHIP, rule "owner 'Python Ecosystem'"
+/helpers/testResources/**
+owner 'Python Ecosystem'

@@ -1,0 +1,14 @@
+/.bazel*
+/MODULE.bazel*
+/*.bazelrc
+owner 'Bazel Migration Team'
+
+# review-class: generated
+/MODULE.bazel.lock
+owner 'Bazel Migration Team'
+
+/installers.cmd
+/OWNERSHIP
+/test-log.properties
+/tests.cmd
+owner 'IJ Build Scripts Maintainers'
