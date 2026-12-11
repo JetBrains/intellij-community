@@ -5,6 +5,9 @@ import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.isWindows
+import com.intellij.platform.eel.path.EelPath
+import com.intellij.platform.eel.path.EelPathException
+import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.python.sdk.backend.PythonEnvironment
 import com.intellij.python.sdk.backend.PythonEnvironmentProvider
@@ -88,6 +91,7 @@ internal class VenvEnvironmentProvider : PythonEnvironmentProvider {
     val libRoot = resolveVenvLibRoot(pythonHome)
                   ?: return PyResult.localizedError(message("py.venv.error.lib.root.failed", pythonHome))
     val config = if (hasPyvenvCfg) parsePyvenvCfg(pyvenvCfg) else emptyMap()
+    goneBaseHome(pythonHome, config)?.let { return PyResult.localizedError(message("py.venv.error.base.interpreter.gone", it)) }
     return VenvEnvironment(
       version = config.recordedVersion(),
       pythonBinaryPath = pythonBinary,
@@ -133,6 +137,27 @@ private fun parseRecordedVersion(raw: String): String? {
   val suffix = parts.getOrNull(numbers.size)?.let(PRE_RELEASE_SUFFIX::get) ?: return version
   val serial = parts.getOrNull(numbers.size + 1)?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return version
   return "$version$suffix$serial"
+}
+
+/**
+ * The `home` of [config] when that directory does not exist, else `null`.
+ *
+ * [PEP 405](https://peps.python.org/pep-0405/) `home` is the directory of the base interpreter, on the machine of
+ * [pythonHome]. Without it, the environment cannot start. The check reads no directory listing, so a base interpreter
+ * that is gone from a directory that stays, such as `/usr/bin`, still passes.
+ */
+private fun goneBaseHome(pythonHome: Path, config: Map<String, String>): String? {
+  val home = config["home"]?.takeIf { it.isNotBlank() } ?: return null
+  val homePath = try {
+    EelPath.parse(home, pythonHome.getEelDescriptor()).asNioPath()
+  }
+  catch (_: EelPathException) {
+    return null
+  }
+  catch (_: IllegalArgumentException) {
+    return null
+  }
+  return home.takeUnless { homePath.isDirectory() }
 }
 
 private fun parsePyvenvCfg(path: Path): Map<String, String> {
