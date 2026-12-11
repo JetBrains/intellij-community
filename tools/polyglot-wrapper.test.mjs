@@ -42,7 +42,7 @@ async function writeExecutable(dir, name, body) {
  */
 function bash(args, options = {}) {
   const env = {...process.env, ...options.env}
-  for (const name of ["JSCPD_BIN", "AIR_BT_BIN", "AIR_VM_BIN", "AIR_TRACE_BIN", "CODE_GATES_BIN"]) {
+  for (const name of ["JSCPD_BIN", "BT_BIN", "AIR_VM_BIN", "AIR_TRACE_BIN", "CODE_GATES_BIN"]) {
     if (!(name in (options.env ?? {}))) {
       delete env[name]
     }
@@ -129,9 +129,9 @@ describe("the override", () => {
   })
 
   it("bt keeps its own exit code, 6", () => {
-    const result = bash([join(toolsDir, "bt.cmd")], {env: {AIR_BT_BIN: join(scratch, "missing")}})
+    const result = bash([join(toolsDir, "bt.cmd")], {env: {BT_BIN: join(scratch, "missing")}})
     equal(result.status, 6)
-    match(result.stderr, /^bt: AIR_BT_BIN is not an executable file: /)
+    match(result.stderr, /^bt: BT_BIN is not an executable file: /)
   })
 })
 
@@ -332,7 +332,7 @@ describe("the build step", () => {
     const result = bash([join(tools, "bt.cmd"), "x", "y z"], {env: {STUB_BAZEL_EVENTS: namedSetOfFiles([binary])}})
     equal(result.status, 0, result.stderr)
     deepEqual(result.stdout.split("\n").filter(Boolean), [root, "x", "y z"])
-    const log = `${root}/out/air/bt.build.`
+    const log = `${root}/out/bt/build.`
     equal(result.stderr.startsWith(`bt: no cached bt for these sources, building @community//tools/bt:bt (the output goes to ${log}`), true, result.stderr)
     match(result.stderr, /\.log\)\n$/)
     equal(result.stderr.split("\n").length, 2, result.stderr)
@@ -379,7 +379,8 @@ describe("the build step", () => {
     bash([join(tools, "bt.cmd")], {env: {STUB_BAZEL_EVENTS: namedSetOfFiles([bt])}})
     bash([join(tools, "vm.cmd")], {env: {STUB_BAZEL_EVENTS: namedSetOfFiles([vm])}})
     bash([join(tools, "vm.cmd")], {env: {STUB_BAZEL_FAIL: "1", STUB_BAZEL_EVENTS: ""}})
-    deepEqual(await readdir(join(root, "out", "air")), [])
+    deepEqual(await readdir(join(root, "out", "bt")), [])
+    deepEqual(await readdir(join(root, "out", "vm")), [])
   })
 
   /**

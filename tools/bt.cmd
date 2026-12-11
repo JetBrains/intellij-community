@@ -25,9 +25,9 @@ GOTO :CMDSCRIPT
 #    unsets it. The key leaves out the C toolchain, the other files that the root `.bazelrc` imports, and the
 #    `.bazelrc` of the user. A new file that the build of bt reads gets its path in `bt_sources`.
 #
-# 2. **`AIR_BT_BIN` overrides everything, checked before Bazel is consulted at all.** It names an explicit
+# 2. **`BT_BIN` overrides everything, checked before Bazel is consulted at all.** It names an explicit
 #    binary and skips the build: a debugger attaching to it, a hand-built binary, or one binary held for the
-#    whole of a comparison. Mirrors `AIR_VM_BIN`.
+#    whole of a comparison. Each wrapper of this directory has such a variable.
 
 # A .cmd file has no shebang, so an ENOEXEC fallback picks the interpreter - dash on Ubuntu, bash on
 # macOS. Pin it, as tests.cmd and vm.cmd do, rather than leaving the wrapper's behaviour to the caller.
@@ -55,7 +55,7 @@ unset JAVA_RUNFILES RUNFILES_DIR RUNFILES_MANIFEST_FILE RUNFILES_MANIFEST_ONLY T
 
 # The override is checked before Bazel is consulted at all: naming a binary that is not there is a mistake
 # worth reporting, not a reason to quietly build a different one.
-polyglot_exec_override bt AIR_BT_BIN 6 "$@"
+polyglot_exec_override bt BT_BIN 6 "$@"
 
 # Nothing of a build reaches stdout, which stays for the one payload a `--json` run writes. A failure of the build is
 # infrastructure, which this wrapper reports as 6 - BT's own code for a run that said nothing about the tests.
@@ -96,7 +96,7 @@ exec "$resolved" "$@"
 
 setlocal
 
-REM AIR_BT_BIN is honored first, as in the POSIX half. CMD has no `find` and no `cksum` for the key of the sources, so
+REM BT_BIN is honored first, as in the POSIX half. CMD has no `find` and no `cksum` for the key of the sources, so
 REM this half has no cache: it runs a `bazel build` on each invocation and takes the binary from the build event file
 REM (the `build` step of polyglot-wrapper.cmd). BT is a developer tool used on Windows, which is why nothing on this
 REM target's dependency path may be Windows-incompatible.
@@ -120,12 +120,12 @@ shift
 goto :PARSEARGS
 :PARSED
 
-if defined AIR_BT_BIN (
-  if not exist "%AIR_BT_BIN%" (
-    echo bt: AIR_BT_BIN is not an executable file: %AIR_BT_BIN% 1>&2
+if defined BT_BIN (
+  if not exist "%BT_BIN%" (
+    echo bt: BT_BIN is not an executable file: %BT_BIN% 1>&2
     exit /B 6
   )
-  "%AIR_BT_BIN%"%ARGS%
+  "%BT_BIN%"%ARGS%
   exit /B %ERRORLEVEL%
 )
 

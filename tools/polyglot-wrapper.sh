@@ -155,9 +155,9 @@ polyglot_bazel_build() {
 # the line also names the log file.
 polyglot_build_binary() {
   local name="$1" target="$2" code="$3" basename="$4" output="${5:-stderr}" announce="${6:-}"
-  mkdir -p "$root/out/air"
-  local events="$root/out/air/$name.events.$$.json"
-  local build_log="$root/out/air/$name.build.$$.log"
+  mkdir -p "$root/out/$name"
+  local events="$root/out/$name/events.$$.json"
+  local build_log="$root/out/$name/build.$$.log"
   if [ "$output" = log ] && [ ! -t 2 ]; then
     [ -z "$announce" ] || echo "$name: $announce (the output goes to $build_log)" >&2
     if ! polyglot_bazel_build "$events" "$target" >"$build_log" 2>&1; then
