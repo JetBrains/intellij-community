@@ -17,6 +17,7 @@ import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiDocumentManager;
@@ -89,19 +90,21 @@ public final class TodoItemsTestUtil {
   /**
    * Runs the highlighting passes on the file of {@code fixture}, without folding and local inspections.
    * When the editor of {@code fixture} is an injected editor, it highlights the host file.
-   * Call it from the EDT.
+   * Call it without read access.
    */
   public static @NotNull @Unmodifiable List<HighlightInfo> doHighlighting(@NotNull CodeInsightTestFixture fixture) {
-    PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments();
+    Pair<PsiFile, Editor> target = EdtTestUtil.runInEdtAndGet(() -> {
+      PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments();
 
+      Editor editor = fixture.getEditor();
+      PsiFile file = fixture.getFile();
+      if (editor instanceof EditorWindow injectedEditor) {
+        return Pair.create(InjectedLanguageManager.getInstance(file.getProject()).getTopLevelFile(file), injectedEditor.getDelegate());
+      }
+      return Pair.create(file, editor);
+    });
     int[] toIgnore = {Pass.UPDATE_FOLDING, Pass.LOCAL_INSPECTIONS};
-    Editor editor = fixture.getEditor();
-    PsiFile file = fixture.getFile();
-    if (editor instanceof EditorWindow) {
-      editor = ((EditorWindow)editor).getDelegate();
-      file = InjectedLanguageManager.getInstance(file.getProject()).getTopLevelFile(file);
-    }
-    return CodeInsightTestFixtureImpl.instantiateAndRun(file, editor, toIgnore, false);
+    return CodeInsightTestFixtureImpl.instantiateAndRun(target.first, target.second, toIgnore, false);
   }
 
   /**
@@ -116,7 +119,7 @@ public final class TodoItemsTestUtil {
     // set visible area for highlighting
     EdtTestUtil.runInEdtAndWait(() -> EditorTestUtil.setEditorVisibleSize(editor, 1000, 1000));
     List<TextRange> expectedTodoRanges = extractExpectedTodoRanges(fixture.getProject(), editor.getDocument());
-    List<TextRange> actualTodoRanges = EdtTestUtil.runInEdtAndGet(() -> getActualTodoRanges(doHighlighting(fixture)));
+    List<TextRange> actualTodoRanges = getActualTodoRanges(doHighlighting(fixture));
     assertTodoRanges(fixture, expectedTodoRanges, actualTodoRanges);
     assertSameTodoCountInIndexAndHighlighting(fixture);
   }
@@ -129,7 +132,7 @@ public final class TodoItemsTestUtil {
   public static void checkTodos(@NotNull CodeInsightTestFixture fixture, @NotNull String text) {
     DocumentImpl document = new DocumentImpl(text);
     List<TextRange> expectedTodoRanges = extractExpectedTodoRanges(fixture.getProject(), document);
-    List<TextRange> actualTodoRanges = EdtTestUtil.runInEdtAndGet(() -> getActualTodoRanges(doHighlighting(fixture)));
+    List<TextRange> actualTodoRanges = getActualTodoRanges(doHighlighting(fixture));
     fixture.checkResult(document.getText());
     assertTodoRanges(fixture, expectedTodoRanges, actualTodoRanges);
   }
@@ -159,11 +162,11 @@ public final class TodoItemsTestUtil {
   }
 
   private static List<TextRange> getActualTodoRanges(List<? extends HighlightInfo> highlightInfos) {
-    return highlightInfos.stream()
+    return EdtTestUtil.runInEdtAndGet(() -> highlightInfos.stream()
       .filter(info -> info.type == HighlightInfoType.TODO)
       .map(info -> info.getHighlighter().getTextRange())
       .sorted(Segment.BY_START_OFFSET_THEN_END_OFFSET)
-      .toList();
+      .toList());
   }
 
   private static void assertTodoRanges(@NotNull CodeInsightTestFixture fixture,

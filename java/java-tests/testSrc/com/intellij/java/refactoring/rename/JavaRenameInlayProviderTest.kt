@@ -250,7 +250,8 @@ class JavaRenameInlayProviderTest {
       """.trimIndent(),
     ) {
       type("1")
-      fixture.launchAction(fixture.availableIntentions.first { it.familyName == "Suggested Refactoring" }!!)
+      val intention = withContext(Dispatchers.Default) { checkNotNull(suggestedRefactoringIntention()) }
+      fixture.launchAction(intention)
       performAction(IdeActions.ACTION_UNDO)
       performAction(IdeActions.ACTION_UNDO)
       type("2")
@@ -283,13 +284,20 @@ class JavaRenameInlayProviderTest {
     }
   }
 
-  private fun doTest(before: String, after: String, editingActions: SuggestedRefactoringFixture.() -> Unit): Unit = timeoutRunBlocking(60.seconds) {
-    withContext(Dispatchers.EDT) {
-      with(suggested) {
+  private fun doTest(
+    before: String,
+    after: String,
+    editingActions: suspend SuggestedRefactoringFixture.() -> Unit,
+  ): Unit = timeoutRunBlocking(60.seconds) {
+    with(suggested) {
+      withContext(Dispatchers.EDT) {
         fixture.configureByText(fileType, before)
+        editingActions()
+        waitForSignatureAnalysis()
+      }
+      fixture.availableIntentions
 
-        executeEditingActions(editingActions)
-        fixture.availableIntentions
+      withContext(Dispatchers.EDT) {
 
         CodeVisionTestUtil.waitForCodeVisionSync(editor, project.service<CodeVisionHost>(), fixture.testRootDisposable)
 

@@ -3,7 +3,6 @@ package com.intellij.java.codeInspection;
 
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.sameParameterValue.SameParameterValueInspection;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.UITestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -45,34 +44,32 @@ public class SameParameterValueSlashesTest {
   @MethodSource("data")
   public void testSlashes(String symbol) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    Runnable runnable = () -> {
-      String specialSymbol = "\\" + symbol;
-      String ourIntentionName = "Inline value '";
+    UITestUtil.replaceIdeEventQueueSafely();
+    String specialSymbol = "\\" + symbol;
+    String ourIntentionName = "Inline value '";
 
-      String before = "class C { " +
-                      "  void test() {" +
-                      "    String s = f(\"" + specialSymbol + "\");" +
-                      "  }" +
-                      "  String f(String <caret>p) {" +
-                      "    return \"123\" + p;" +
-                      "  }" +
-                      "}";
-      myFixture.configureByText("C.java", before);
+    String before = "class C { " +
+                    "  void test() {" +
+                    "    String s = f(\"" + specialSymbol + "\");" +
+                    "  }" +
+                    "  String f(String <caret>p) {" +
+                    "    return \"123\" + p;" +
+                    "  }" +
+                    "}";
+    myFixture.configureByText("C.java", before);
 
-      final IntentionAction singleIntention = myFixture.findSingleIntention(ourIntentionName);
-      myFixture.launchAction(singleIntention);
+    final IntentionAction singleIntention = myFixture.findSingleIntention(ourIntentionName);
+    myFixture.launchAction(singleIntention);
 
-      String after = "class C { " +
-                     "  void test() {" +
-                     "    String s = f();" +
-                     "  }" +
-                     "  String f() {" +
-                     "    return \"123\" + \"" + afterSymbol(specialSymbol) + "\";" +
-                     "  }" +
-                     "}";
-      myFixture.checkResult(after);
-    };
-    doTest(runnable);
+    String after = "class C { " +
+                   "  void test() {" +
+                   "    String s = f();" +
+                   "  }" +
+                   "  String f() {" +
+                   "    return \"123\" + \"" + afterSymbol(specialSymbol) + "\";" +
+                   "  }" +
+                   "}";
+    myFixture.checkResult(after);
   }
 
   public String afterSymbol(String specialSymbol) {
@@ -80,10 +77,5 @@ public class SameParameterValueSlashesTest {
       return "\\n\\n";//concatenated
     }
     return specialSymbol;
-  }
-
-  private void doTest(Runnable runnable) {
-    UITestUtil.replaceIdeEventQueueSafely();
-    EdtTestUtil.runInEdtAndWait(runnable::run);
   }
 }

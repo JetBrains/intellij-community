@@ -59,7 +59,7 @@ private fun <T> onEdt(action: () -> T): T {
  *
  * The editing helpers change the editor of [fixture] as a user does. Call them on the EDT,
  * for example in the editing actions of [doTest].
- * [doTest], [doTestRename] and [doTestChangeSignature] run on the EDT from the configure call to the last check.
+ * Call [doTest], [doTestRename] and [doTestChangeSignature] without read access.
  */
 @TestOnly
 class SuggestedRefactoringFixture internal constructor(
@@ -136,6 +136,13 @@ class SuggestedRefactoringFixture internal constructor(
    */
   fun executeEditingActions(editingActions: SuggestedRefactoringFixture.() -> Unit) {
     editingActions()
+    waitForSignatureAnalysis()
+  }
+
+  /**
+   * Commits the documents and waits for the signature analysis. Call it on the EDT.
+   */
+  fun waitForSignatureAnalysis() {
     PsiDocumentManager.getInstance(project).commitAllDocuments()
     waitCoroutinesBlocking(SuggestedRefactoringChangeListener.getSignatureAnalysisScope(project), 5000)
   }
@@ -261,7 +268,7 @@ class SuggestedRefactoringFixture internal constructor(
     expectedTextAfter: String,
     usagesName: String,
     expectedPresentation: String? = null,
-    editingActions: SuggestedRefactoringFixture.() -> Unit,
+    editingActions: suspend SuggestedRefactoringFixture.() -> Unit,
   ) {
     doTest(
       initialText,
@@ -293,7 +300,7 @@ class SuggestedRefactoringFixture internal constructor(
     textAfterRefactoring: String,
     oldName: String,
     newName: String,
-    editingActions: SuggestedRefactoringFixture.() -> Unit,
+    editingActions: suspend SuggestedRefactoringFixture.() -> Unit,
   ) {
     doTest(
       initialText,
@@ -313,12 +320,14 @@ class SuggestedRefactoringFixture internal constructor(
     actionName: String,
     textAfterRefactoring: String,
     checkPresentation: SuggestedRefactoringFixture.() -> Unit,
-    editingActions: SuggestedRefactoringFixture.() -> Unit,
-  ): Unit = onEdt {
-    fixture.configureByText(fileType, initialText)
+    editingActions: suspend SuggestedRefactoringFixture.() -> Unit,
+  ): Unit = timeoutRunBlocking(60.seconds) {
+    withContext(Dispatchers.EDT) {
+      fixture.configureByText(fileType, initialText)
+    }
 
     if (!ignoreErrorsBefore) {
-      fixture.testHighlighting(false, false, false, fixture.file.virtualFile)
+      fixture.checkHighlighting(false, false, false)
     }
     else {
       // Invoking highlighting has side effects (in our particular case, we are interested in initializing
@@ -326,37 +335,42 @@ class SuggestedRefactoringFixture internal constructor(
       fixture.doHighlighting()
     }
 
-    executeEditingActions(editingActions)
+    withContext(Dispatchers.EDT) {
+      editingActions()
+      waitForSignatureAnalysis()
+    }
 
     val intention = suggestedRefactoringIntention()
     assertNotNull(intention, "No refactoring available")
 
-    assertEquals(actionName, intention!!.text, "Action name")
+    withContext(Dispatchers.EDT) {
+      assertEquals(actionName, intention!!.text, "Action name")
 
-    checkPresentation()
+      checkPresentation()
 
-    executeCommand(project) {
-      intention.invoke(project, editor, file)
+      executeCommand(project) {
+        intention.invoke(project, editor, file)
 
-      runWriteAction {
-        PostprocessReformattingAspect.getInstance(project).doPostponedFormatting()
+        runWriteAction {
+          PostprocessReformattingAspect.getInstance(project).doPostponedFormatting()
+        }
+      }
+
+      val index = textAfterRefactoring.indexOf("<caret>")
+      if (index >= 0) {
+        val text = textAfterRefactoring.substring(0, index) +
+                   textAfterRefactoring.substring(index + "<caret>".length)
+        assertEquals(text, editor.document.text)
+
+        assertEquals(index, editor.caretModel.offset, "Caret position")
+      }
+      else {
+        assertEquals(textAfterRefactoring, editor.document.text)
       }
     }
 
-    val index = textAfterRefactoring.indexOf("<caret>")
-    if (index >= 0) {
-      val text = textAfterRefactoring.substring(0, index) +
-                 textAfterRefactoring.substring(index + "<caret>".length)
-      assertEquals(text, editor.document.text)
-
-      assertEquals(index, editor.caretModel.offset, "Caret position")
-    }
-    else {
-      assertEquals(textAfterRefactoring, editor.document.text)
-    }
-
     if (!ignoreErrorsAfter) {
-      fixture.testHighlighting(false, false, false, fixture.file.virtualFile)
+      fixture.checkHighlighting(false, false, false)
     }
   }
 }

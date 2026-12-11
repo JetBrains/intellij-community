@@ -19,6 +19,8 @@ import com.intellij.refactoring.suggested._suggestedChangeSignatureNewParameterV
 import com.intellij.refactoring.suggested.suggestedRefactoringFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
@@ -1285,7 +1287,8 @@ class JavaSuggestedRefactoringTest {
       "xxx1",
     ) {
       executeCommand(project) { type("1") }
-      executeCommand(project) { suggestedRefactoringIntention()!!.invoke(project, editor, file) }
+      val intention = withContext(Dispatchers.Default) { checkNotNull(suggestedRefactoringIntention()) }
+      executeCommand(project) { intention.invoke(project, editor, file) }
       performAction(IdeActions.ACTION_UNDO)
     }
   }
@@ -1317,7 +1320,8 @@ class JavaSuggestedRefactoringTest {
       "usages",
     ) {
       executeCommand(project) { type("int p") }
-      executeCommand(project) { suggestedRefactoringIntention()!!.invoke(project, editor, file) }
+      val intention = withContext(Dispatchers.Default) { checkNotNull(suggestedRefactoringIntention()) }
+      executeCommand(project) { intention.invoke(project, editor, file) }
       performAction(IdeActions.ACTION_UNDO)
     }
   }
@@ -1349,7 +1353,8 @@ class JavaSuggestedRefactoringTest {
       "usages",
     ) {
       executeCommand(project) { type("int p1") }
-      executeCommand(project) { suggestedRefactoringIntention()!!.invoke(project, editor, file) }
+      val intention = withContext(Dispatchers.Default) { checkNotNull(suggestedRefactoringIntention()) }
+      executeCommand(project) { intention.invoke(project, editor, file) }
       performAction(IdeActions.ACTION_UNDO)
       executeCommand(project) { type(", int p2") }
     }

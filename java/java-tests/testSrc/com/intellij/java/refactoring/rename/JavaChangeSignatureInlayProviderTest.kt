@@ -655,12 +655,14 @@ class JavaChangeSignatureInlayProviderTest {
   }
 
   private fun doTest(before: String, after: String, editingActions: SuggestedRefactoringFixture.() -> Unit): Unit = timeoutRunBlocking(60.seconds) {
-    withContext(Dispatchers.EDT) {
-      with(suggested) {
+    with(suggested) {
+      withContext(Dispatchers.EDT) {
         fixture.configureByText(fileType, before)
-
         executeEditingActions(editingActions)
-        fixture.availableIntentions
+      }
+      fixture.availableIntentions
+
+      withContext(Dispatchers.EDT) {
 
         CodeVisionTestUtil.waitForCodeVisionSync(editor, project.service<CodeVisionHost>(), fixture.testRootDisposable)
 

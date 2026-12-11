@@ -190,7 +190,8 @@ class LightQuickFixFixture internal constructor(
     }
     runInEdtAndWait { NonBlockingReadActionImpl.waitForAsyncTaskCompletion() }
     fixture.checkResultByFile(LightQuickFixTestCase.AFTER_PREFIX + fileName)
-    if (action.familyName.isBlank()) {
+    val familyName = runReadActionBlocking { action.familyName }
+    if (familyName.isBlank()) {
       fail("Action '$text' provides empty family name which means that user would see action with empty presentable text in Inspection Results")
     }
   }

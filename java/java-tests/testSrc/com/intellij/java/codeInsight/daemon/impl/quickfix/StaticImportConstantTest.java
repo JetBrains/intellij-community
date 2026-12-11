@@ -48,6 +48,9 @@ public class StaticImportConstantTest {
       // check that resolve is called from inside StaticImport*Fix, because there are so many other intentions/fixes which doing resolve in EDT we haven't fixed yet
       return isInsideStaticImportFix;
     };
-    EdtTestUtil.runInEdtAndWait(() -> ImportHelperTest.assertResolveNotCalledInEDTDuring(isInsideResolve, () -> quickFixFixture.get().doTest(fileName)));
+    EdtTestUtil.runInEdtAndWait(
+      () -> ImportHelperTest.assertResolveNotCalledInEDTDuring(isInsideResolve, () -> quickFixFixture.get().doTest(fileName)),
+      false
+    );
   }
 }

@@ -540,13 +540,14 @@ public class ParameterInfoTest {
         "  } " +
         "}";
 
-      myFixture.configureByText(JavaFileType.INSTANCE, text.replace("/*caret*/", "<caret>"));
+      EdtTestUtil.runInEdtAndWait(() -> myFixture.configureByText(JavaFileType.INSTANCE, text.replace("/*caret*/", "<caret>")));
       if (!DumbService.isDumb(myFixture.getProject()) || Registry.is("ide.dumb.mode.check.awareness")) {
         List<HighlightInfo> errors = myFixture.doHighlighting(HighlightSeverity.ERROR);
-          assertTrue(errors.isEmpty(), errors::toString);
+        assertTrue(errors.isEmpty(), () -> errors.toString());
       }
-      assertEquals("<html>Collection&lt;? super Object&gt; c, Object... elements</html>", parameterPresentation(-1));
-    });
+      String presentation = EdtTestUtil.runInEdtAndGet(() -> parameterPresentation(-1));
+      assertEquals("<html>Collection&lt;? super Object&gt; c, Object... elements</html>", presentation);
+    }, false);
   }
 
   private void checkHighlighted(int lineIndex) {
@@ -588,26 +589,29 @@ public class ParameterInfoTest {
   @ArgumentsSource(IndexingModeArgumentsProvider.class)
   public void testHighlightCurrentParameterAfterTypingFirstArgumentOfThree(IndexingMode mode) {
     runInMode(mode, () -> {
-      myFixture.configureByText(JavaFileType.INSTANCE, """
-                      class A {
-                          void foo() {}
-                          void foo(int a, int b, int c) {}
-                          {
-                              foo(<caret>)
-                          }
-                      }""");
-      info.showParameterInfo();
-      info.checkHintContents("""
-                          [<html>&lt;no parameters&gt;</html>]
-                          -
-                          <html><b>int a</b>, int b, int c</html>""");
-      info.type("1, ");
+      EdtTestUtil.runInEdtAndWait(() -> {
+        myFixture.configureByText(JavaFileType.INSTANCE, """
+                        class A {
+                            void foo() {}
+                            void foo(int a, int b, int c) {}
+                            {
+                                foo(<caret>)
+                            }
+                        }""");
+        info.showParameterInfo();
+        info.checkHintContents("""
+                            [<html>&lt;no parameters&gt;</html>]
+                            -
+                            <html><b>int a</b>, int b, int c</html>""");
+        info.type("1, ");
+      });
       info.waitForAllAsyncStuff();
-      info.checkHintContents("""
-                          <html><font color=a8a8a8>&lt;no parameters&gt;</font></html>
-                          -
-                          <html>int a, <b>int b</b>, int c</html>""");
-    });
+      EdtTestUtil.runInEdtAndWait(() ->
+        info.checkHintContents("""
+                            <html><font color=a8a8a8>&lt;no parameters&gt;</font></html>
+                            -
+                            <html>int a, <b>int b</b>, int c</html>"""));
+    }, false);
   }
 
   private String removeAnnotationsIfDumb(String s) {
@@ -682,11 +686,13 @@ public class ParameterInfoTest {
   @ArgumentsSource(IndexingModeArgumentsProvider.class)
   public void testDoNotShowUnrelatedInfoOnTyping(IndexingMode mode) {
     runInMode(mode, () -> {
-      myFixture.configureByText(JavaFileType.INSTANCE, "class C { void m(String a, String b) { String s = <caret>a + b).trim(); } }");
-      info.type('(');
+      EdtTestUtil.runInEdtAndWait(() -> {
+        myFixture.configureByText(JavaFileType.INSTANCE, "class C { void m(String a, String b) { String s = <caret>a + b).trim(); } }");
+        info.type('(');
+      });
       info.waitForAllAsyncStuff();
-      info.checkHintContents(null);
-    });
+      EdtTestUtil.runInEdtAndWait(() -> info.checkHintContents(null));
+    }, false);
   }
 
   @NeedsIndex.SmartMode(reason = "MethodParameterInfoHandler.appendModifierList doesn't work in dumb mode")
@@ -824,11 +830,16 @@ public class ParameterInfoTest {
    * In a dumb mode, the highlighting does not wait for the smart mode, and the index access in {@code test} ignores the dumb mode.
    */
   private void runInMode(IndexingMode mode, Runnable test) {
+    runInMode(mode, test, true);
+  }
+
+  private void runInMode(IndexingMode mode, Runnable test, boolean writeIntent) {
     EdtTestUtil.runInEdtAndWait(() -> {
       info = parameterInfo.get();
       LightJavaCodeInsightTestFixture fixture = info.getFixture();
       myFixture = JavaIndexingModeCodeInsightTestFixture.Companion.wrapFixture(fixture, mode);
-      IndexingMode.ShutdownToken token = mode.setUpTest(fixture.getProject(), fixture.getTestRootDisposable());
+      IndexingMode.ShutdownToken token = EdtTestUtil.runInEdtAndGet(
+        () -> mode.setUpTest(fixture.getProject(), fixture.getTestRootDisposable()));
       try {
         if (mode != IndexingMode.SMART) {
           CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, fixture.getTestRootDisposable());
@@ -842,8 +853,8 @@ public class ParameterInfoTest {
         }
       }
       finally {
-        mode.tearDownTest(fixture.getProject(), token);
+        EdtTestUtil.runInEdtAndWait(() -> mode.tearDownTest(fixture.getProject(), token));
       }
-    });
+    }, writeIntent);
   }
 }

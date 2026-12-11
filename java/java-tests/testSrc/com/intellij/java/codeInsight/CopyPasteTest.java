@@ -304,22 +304,24 @@ public class CopyPasteTest {
 
   @Test
   public void testDontImportUnambiguousClasses() {
-    onEdt(() -> {
-      CodeInsightSettings.runWithTemporarySettings(settings -> {
-        settings.ADD_UNAMBIGIOUS_IMPORTS_ON_THE_FLY = true;
-        doTest("java");
-        checkAutoImport();
-        return null;
-      });
+    CodeInsightSettings.runWithTemporarySettings(settings -> {
+      settings.ADD_IMPORTS_ON_PASTE = CodeInsightSettings.YES;
+      settings.ADD_UNAMBIGIOUS_IMPORTS_ON_THE_FLY = true;
+      EdtTestUtil.runInEdtAndWait(() -> doTest("java"));
+      checkAutoImport();
+      return null;
     });
   }
 
   private void checkAutoImport() {
-    myFixture.configureByFile(getAfterPath("java"));
-    myFixture.type("//"); //touch file to allow pass to make changes
-    PsiDocumentManager.getInstance(projectFixture.get()).commitAllDocuments();
-    DaemonRespondToChangesTest.makeEditorWindowVisible(new Point(), myFixture.getEditor());
-    CodeInsightTestFixtureImpl.instantiateAndRun(myFixture.getFile(), myFixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, true);
+    PsiFile file = EdtTestUtil.runInEdtAndGet(() -> {
+      myFixture.configureByFile(getAfterPath("java"));
+      myFixture.type("//"); //touch file to allow pass to make changes
+      PsiDocumentManager.getInstance(projectFixture.get()).commitAllDocuments();
+      DaemonRespondToChangesTest.makeEditorWindowVisible(new Point(), myFixture.getEditor());
+      return myFixture.getFile();
+    });
+    CodeInsightTestFixtureImpl.instantiateAndRun(file, myFixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, true);
     myFixture.checkResultByFile(getTestFilePath(".afterHighlighting." + "java"));
   }
 
