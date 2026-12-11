@@ -17,9 +17,12 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 
 /**
- * Paints the indent guide of a highlighter. A subclass can paint a guide in parts with
- * {@link #paint(Editor, VisualPosition, VisualPosition, int, int, Document, Graphics)}, and it can change the caret guide
- * with {@link #isSelected}. The guides of the platform use {@link IndentGuideHighlighterRenderer}.
+ * Paints the indent guide of a highlighter. The guides of the platform use {@link IndentGuideHighlighterRenderer}.
+ * <p>
+ * {@link #paint(Editor, RangeHighlighter, Graphics)} paints the whole guide. It does not call
+ * {@link #paint(Editor, VisualPosition, VisualPosition, int, int, Document, Graphics)}. So a subclass that paints a guide in
+ * parts overrides the first method and calls the second one for each part. A subclass can change the caret guide with
+ * {@link #isSelected}.
  */
 public class IndentGuideRenderer implements CustomHighlighterRenderer {
   @Override

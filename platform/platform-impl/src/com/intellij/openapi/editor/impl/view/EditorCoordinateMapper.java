@@ -151,10 +151,6 @@ final class EditorCoordinateMapper {
   /**
    * Returns the result of {@link #offsetToVisualPoint} from one walk over the fragments of the visual line. Returns
    * {@code null} when one walk does not decide the x, and for an offset inside a surrogate pair.
-   * <p>
-   * The walk finds the visual column as {@link #logicalToVisualPosition} does. The walk of {@link #visualPositionToXY}
-   * for that column goes through the same fragments. Their visual columns grow along the line, so it passes the fragments
-   * before the one that holds the column.
    */
   @VisibleForTesting
   @Nullable VisualPoint offsetToVisualPointInOnePass(DocumentText document, int offset) {
@@ -210,7 +206,6 @@ final class EditorCoordinateMapper {
     int column = position.column;
     int startColumn = fragment.getStartVisualColumn();
     if (column == startColumn && !position.leansRight) {
-      // The walk stops before the fragment. Its part after the line end adds nothing for the column 0 of the first fragment.
       if (firstFragment && column == 0) {
         return new VisualPoint(position, startX);
       }

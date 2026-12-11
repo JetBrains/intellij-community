@@ -306,8 +306,7 @@ public final class IndentGuidePainter {
   }
 
   /**
-   * Returns the y of a visual line. With soft wraps, a painter of several guides takes the y of a clip line from
-   * {@link #visualLineRows}, which also gives the rows of the soft wraps.
+   * Returns the y of a visual line, as {@link EditorView#visualLineToY} gives it.
    */
   private int lineY(int visualLine) {
     if (guideCount > 1 && visualLineRows.hasSoftWraps() && isClipLine(visualLine)) {
