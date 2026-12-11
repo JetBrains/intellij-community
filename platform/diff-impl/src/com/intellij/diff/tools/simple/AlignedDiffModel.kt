@@ -25,7 +25,6 @@ import com.intellij.openapi.editor.VisualPosition
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.FoldingListener
 import com.intellij.openapi.editor.ex.SoftWrapChangeListener
-import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.FoldingModelImpl
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
@@ -311,7 +310,7 @@ abstract class AlignedDiffModelBase(
       .priority(calcPriority(isLastLine, isTop))
 
     val color = if (isTop || !isAlignedChangeColored()) null else getAlignedChangeColor(diffType, editor)
-    val inlayPresentation = AlignDiffInlayRenderer(editor, color)
+    val inlayPresentation = AlignDiffInlayRenderer(color)
 
     return editor.inlayModel.addBlockElement(offset, properties, inlayPresentation)!!
   }
@@ -346,7 +345,7 @@ abstract class AlignedDiffModelBase(
       .showAbove(sourceInlay.properties.isShownAbove)
       .priority(sourceInlay.properties.priority)
 
-    val inlayPresentation = AlignDiffInlayRenderer(editor, null)
+    val inlayPresentation = AlignDiffInlayRenderer()
 
     return editor.inlayModel.addBlockElement(offset, inlayProperties, inlayPresentation)
   }
@@ -507,19 +506,17 @@ abstract class AlignedDiffModelBase(
     }
   }
 
-  private class AlignDiffInlayRenderer(
-    private val editor: EditorEx,
-    private val inlayColor: Color? = null
-  ) : EditorCustomElementRenderer {
+  private class AlignDiffInlayRenderer(private val inlayColor: Color? = null) : EditorCustomElementRenderer {
     var height: Int = 0
 
     override fun paint(inlay: Inlay<*>, g: Graphics, targetRegion: Rectangle, textAttributes: TextAttributes) {
       val paintColor = inlayColor ?: return
       g.color = paintColor
-      g.fillRect(targetRegion.x, targetRegion.y, targetRegion.width, targetRegion.height)
+      val width = inlay.editor.contentComponent.width
+      g.fillRect(targetRegion.x, targetRegion.y, width, targetRegion.height)
     }
 
-    override fun calcWidthInPixels(inlay: Inlay<*>): Int = max((editor as EditorImpl).preferredSize.width, editor.component.width)
+    override fun calcWidthInPixels(inlay: Inlay<*>): Int = 0
     override fun calcHeightInPixels(inlay: Inlay<*>): Int = height
   }
 
