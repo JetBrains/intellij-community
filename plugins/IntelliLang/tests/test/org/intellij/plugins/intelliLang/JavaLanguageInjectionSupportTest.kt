@@ -88,8 +88,11 @@ class JavaLanguageInjectionSupportTest {
       |          void baz(@Language("JSON") String json){}
       |      }
       |    """.trimMargin())
+    }
 
-      assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+    assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+
+    withContext(Dispatchers.EDT) {
       UnInjectLanguageAction.invokeImpl(project, topLevelEditor, topLevelFile)
 
       injectionTestFixture.assertInjectedLangAtCaret(null)
@@ -136,8 +139,11 @@ class JavaLanguageInjectionSupportTest {
             }
         }
         """.trimIndent())
+    }
 
-      assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+    assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+
+    withContext(Dispatchers.EDT) {
       UnInjectLanguageAction.invokeImpl(project, topLevelEditor, topLevelFile)
 
       injectionTestFixture.assertInjectedLangAtCaret(null)
@@ -156,8 +162,9 @@ class JavaLanguageInjectionSupportTest {
       }
     """)
 
+    assertNotNull(myFixture.getAvailableIntention("Inject language or reference"))
+
     withContext(Dispatchers.EDT) {
-      assertNotNull(myFixture.getAvailableIntention("Inject language or reference"))
       InjectLanguageAction.invokeImpl(project,
                                       myFixture.editor,
                                       myFixture.file,
@@ -165,8 +172,11 @@ class JavaLanguageInjectionSupportTest {
       )
 
       injectionTestFixture.assertInjectedLangAtCaret("Markdown")
+    }
 
-      assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+    assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+
+    withContext(Dispatchers.EDT) {
       UnInjectLanguageAction.invokeImpl(project, topLevelEditor, topLevelFile)
       injectionTestFixture.assertInjectedLangAtCaret(null)
     }

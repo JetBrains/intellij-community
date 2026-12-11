@@ -79,12 +79,14 @@ public class ReferenceInjectionTest {
       assertTrue(myFixture.getReferenceAtCaretPosition() instanceof FileReference);
       assertFalse(new InjectLanguageAction().isAvailable(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile()));
       assertTrue(new UnInjectLanguageAction().isAvailable(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile()));
+    });
 
-      myFixture.configureByText("bar.xml",
-                                "<foo xmlns=\"<error descr=\"URI is not registered (Settings | Languages & Frameworks | Schemas and DTDs)\">http://foo.bar</error>\" \n" +
-                                "     xxx=\"<error descr=\"Cannot resolve file 'bar'\">b<caret>ar</error>\"/>");
-      myFixture.testHighlighting();
+    myFixture.configureByText("bar.xml",
+                              "<foo xmlns=\"<error descr=\"URI is not registered (Settings | Languages & Frameworks | Schemas and DTDs)\">http://foo.bar</error>\" \n" +
+                              "     xxx=\"<error descr=\"Cannot resolve file 'bar'\">b<caret>ar</error>\"/>");
+    myFixture.testHighlighting();
 
+    EdtTestUtil.runInEdtAndWait(() -> {
       UnInjectLanguageAction.invokeImpl(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile());
       assertNull(myFixture.getReferenceAtCaretPosition());
     });
