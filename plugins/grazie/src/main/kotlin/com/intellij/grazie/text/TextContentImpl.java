@@ -275,7 +275,8 @@ public final class TextContentImpl extends UserDataHolderBase implements TextCon
       }
     }
 
-    if (newTokens.isEmpty()) {
+    if (!ContainerUtil.exists(newTokens, t -> t instanceof PsiToken)) {
+      newTokens.clear();
       PsiToken first = (PsiToken) tokens.getFirst();
       TokenKind kind1 = first.kind;
       TokenKind kind2 = ((PsiToken)tokens.getLast()).kind;

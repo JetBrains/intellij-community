@@ -350,6 +350,17 @@ public class TextExtractionTest {
   }
 
   @Test
+  public void testExcludingAllTextAroundSpaceEntityGivesEmptyText() {
+    TextContent content = extractText("a.html", "hello&nbsp;world", 3);
+    assertEquals("hello\u00A0world", content.toString());
+
+    TextContent excluded = ReadAction.computeBlocking(() -> content.excludeRanges(List.of(
+      TextContent.Exclusion.exclude(new TextRange(0, 5)),
+      TextContent.Exclusion.exclude(new TextRange(6, 11)))));
+    assertEquals("", excluded.toString());
+  }
+
+  @Test
   public void testSplitPlainTextByParagraphsForMoreGranularChecking() {
     PsiFile file = ReadAction.computeBlocking(() -> PsiFileFactory.getInstance(codeInsightFixture.get().getProject()).createFileFromText(
       "a.txt", PlainTextFileType.INSTANCE, " First paragraph  \n  \n \t Second paragraph\n\n\n"));
