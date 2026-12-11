@@ -5,6 +5,7 @@ import com.intellij.codeInsight.daemon.HighlightDisplayKey
 import com.intellij.codeInsight.daemon.QuickFixActionRegistrar
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.codeInsight.quickfix.UnresolvedReferenceQuickFixProvider
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesAccessorsMode
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesAllSourceSets
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCodeInsightTestCase
 import com.intellij.compose.ide.plugin.resources.intentions.quickfix.CreateStringResourceQuickFix
@@ -24,8 +25,7 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-@ComposeResourcesAllSourceSets
-internal class ComposeResourcesUnresolvedStringReferenceQuickFixProviderTest : ComposeResourcesCodeInsightTestCase() {
+internal abstract class ComposeResourcesUnresolvedStringReferenceQuickFixProviderTest : ComposeResourcesCodeInsightTestCase() {
 
   @Test
   fun `test quickfix is registered for unresolved string reference`() =
@@ -167,4 +167,16 @@ private fun findKtSimpleNameReference(psiFile: PsiFile, offset: Int): KtSimpleNa
   val element = psiFile.findElementAt(offset) ?: return null
   val nameRef = element.parent as? KtNameReferenceExpression ?: return null
   return nameRef.references.filterIsInstance<KtSimpleNameReference>().firstOrNull()
+}
+
+@ComposeResourcesAllSourceSets
+internal class PhysicalFilesComposeResourcesUnresolvedStringReferenceQuickFixProviderTest : ComposeResourcesUnresolvedStringReferenceQuickFixProviderTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
+}
+
+@ComposeResourcesAllSourceSets
+internal class ResolveExtensionComposeResourcesUnresolvedStringReferenceQuickFixProviderTest : ComposeResourcesUnresolvedStringReferenceQuickFixProviderTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
 }

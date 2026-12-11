@@ -4,6 +4,7 @@ package com.intellij.compose.ide.plugin.resources.completion
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementPresentation
 import com.intellij.codeInsight.lookup.LookupElementRenderer
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesAccessorsMode
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCommonMainOnly
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCodeInsightTestCase
 import com.intellij.openapi.application.EDT
@@ -17,8 +18,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertIs as kAssertIs
 import kotlin.test.assertNotNull as kAssertNotNull
 
-@ComposeResourcesCommonMainOnly
-class ComposeResourcesCompletionContributorTest : ComposeResourcesCodeInsightTestCase() {
+abstract class ComposeResourcesCompletionContributorTest : ComposeResourcesCodeInsightTestCase() {
 
   @Test
   fun `test drawable completion filters non-resource declarations`() = testComposeResourcesProject {
@@ -84,4 +84,16 @@ class ComposeResourcesCompletionContributorTest : ComposeResourcesCodeInsightTes
     private const val STRING_COMPLETION_EXPRESSION = "val stringCompletionTest = Res.string."
     private const val DRAWABLE_COMPLETION_EXPRESSION = "val drawableCompletionTest = Res.drawable."
   }
+}
+
+@ComposeResourcesCommonMainOnly
+class PhysicalFilesComposeResourcesCompletionContributorTest : ComposeResourcesCompletionContributorTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
+}
+
+@ComposeResourcesCommonMainOnly
+class ResolveExtensionComposeResourcesCompletionContributorTest : ComposeResourcesCompletionContributorTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
 }

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compose.ide.plugin.resources.folding
 
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesAccessorsMode
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesAllSourceSets
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCodeInsightTestCase
 import com.intellij.lang.folding.FoldingDescriptor
@@ -21,8 +22,7 @@ private const val ORIGINAL_STRING_VALUE = "<string name=\"test\">test</string>"
 private const val PRIORITIZED_STRING_TEXT = "default value"
 private const val PRIORITIZED_STRING_VALUE = "<string name=\"test\">$PRIORITIZED_STRING_TEXT</string>"
 
-@ComposeResourcesAllSourceSets
-class ComposeResourcesFoldingTest : ComposeResourcesCodeInsightTestCase() {
+abstract class ComposeResourcesFoldingTest : ComposeResourcesCodeInsightTestCase() {
 
   @Test
   fun `test string resources are folded`() = doFoldingTest { descriptors ->
@@ -130,4 +130,16 @@ class ComposeResourcesFoldingTest : ComposeResourcesCodeInsightTestCase() {
 
   private fun Array<out FoldingDescriptor?>.findByResourceRef(ref: String): FoldingDescriptor? =
     find { it?.element?.psi?.text?.contains(ref) == true }
+}
+
+@ComposeResourcesAllSourceSets
+class PhysicalFilesComposeResourcesFoldingTest : ComposeResourcesFoldingTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
+}
+
+@ComposeResourcesAllSourceSets
+class ResolveExtensionComposeResourcesFoldingTest : ComposeResourcesFoldingTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
 }

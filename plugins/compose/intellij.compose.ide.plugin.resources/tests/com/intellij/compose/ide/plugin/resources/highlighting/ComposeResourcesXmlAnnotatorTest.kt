@@ -2,6 +2,7 @@
 package com.intellij.compose.ide.plugin.resources.highlighting
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesAccessorsMode
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCommonMainOnly
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCodeInsightTestCase
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
@@ -14,6 +15,8 @@ private const val OTHER_XML_FILE_PATH = "composeApp/src/commonMain/composeResour
 
 @ComposeResourcesCommonMainOnly
 class ComposeResourcesXmlAnnotatorTest : ComposeResourcesCodeInsightTestCase() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
 
   @Test
   fun `test highlighting in strings xml`() = doHighlightingTest(

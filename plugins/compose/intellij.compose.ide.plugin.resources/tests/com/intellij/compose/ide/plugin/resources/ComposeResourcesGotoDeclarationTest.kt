@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-@ComposeResourcesAllSourceSets
-class ComposeResourcesGotoDeclarationTest : ComposeResourcesCodeInsightTestCase() {
+abstract class ComposeResourcesGotoDeclarationTest : ComposeResourcesCodeInsightTestCase() {
 
   @Test
   fun `test composeResources are accessible`() = testComposeResourcesProject {
@@ -53,4 +52,16 @@ class ComposeResourcesGotoDeclarationTest : ComposeResourcesCodeInsightTestCase(
       assertTrue(actualTypeName?.startsWith(expectedType.typeName) == true)
     }
   }
+}
+
+@ComposeResourcesAllSourceSets
+class PhysicalFilesComposeResourcesGotoDeclarationTest : ComposeResourcesGotoDeclarationTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
+}
+
+@ComposeResourcesAllSourceSets
+class ResolveExtensionComposeResourcesGotoDeclarationTest : ComposeResourcesGotoDeclarationTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
 }

@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test
 
 @ComposeResourcesCommonMainOnly
 class ComposeResourcesPsiChangesTest : ComposeResourcesCodeInsightTestCase() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
 
   override val additionalSyntaxAndPatterns: Array<String>
     get() = arrayOf("glob:**/composeApp/src/commonMain/root.png", "glob:**/composeApp/src/commonMain/test.png")

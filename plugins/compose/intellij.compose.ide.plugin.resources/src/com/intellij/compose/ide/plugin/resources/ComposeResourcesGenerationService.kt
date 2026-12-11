@@ -19,6 +19,7 @@ import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.platform.util.coroutines.flow.debounceBatch
 import com.intellij.psi.PsiManager
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
@@ -76,7 +77,8 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
     }
   }
 
-  private fun getAllComposeResourcesData(): Set<ComposeResourcesData> {
+  @RequiresReadLock
+  internal fun getAllComposeResourcesData(): Set<ComposeResourcesData> {
     val composeDataProvider = ComposeResourcesDataProvider.findProviderForProject(project) ?: return emptySet()
     val psiManager = PsiManager.getInstance(project)
     return project

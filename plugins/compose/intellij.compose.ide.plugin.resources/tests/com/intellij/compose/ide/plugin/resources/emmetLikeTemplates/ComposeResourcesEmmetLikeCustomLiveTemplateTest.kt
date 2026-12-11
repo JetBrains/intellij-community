@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compose.ide.plugin.resources.emmetLikeTemplates
 
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesAccessorsMode
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCommonMainOnly
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCodeInsightTestCase
 import com.intellij.openapi.actionSystem.ActionManager
@@ -20,6 +21,8 @@ private const val DRAWABLE_FILE_PATH = "composeApp/src/commonMain/composeResourc
 
 @ComposeResourcesCommonMainOnly
 class ComposeResourcesEmmetLikeCustomLiveTemplateTest : ComposeResourcesCodeInsightTestCase() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
 
   @Test
   fun `test emmet-like template applies only in values xml files`() = testComposeResourcesProject {

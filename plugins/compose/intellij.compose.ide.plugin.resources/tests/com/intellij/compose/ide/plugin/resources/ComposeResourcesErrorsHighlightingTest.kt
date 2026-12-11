@@ -11,8 +11,7 @@ import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-@ComposeResourcesAllSourceSets
-internal class ComposeResourcesErrorsHighlightingTest : ComposeResourcesCodeInsightTestCase() {
+internal abstract class ComposeResourcesErrorsHighlightingTest : ComposeResourcesCodeInsightTestCase() {
 
   @Test
   fun `test no errors in source files`() = testComposeResourcesProject {
@@ -63,4 +62,16 @@ internal class ComposeResourcesErrorsHighlightingTest : ComposeResourcesCodeInsi
       }
     )
   }
+}
+
+@ComposeResourcesAllSourceSets
+internal class PhysicalFilesComposeResourcesErrorsHighlightingTest : ComposeResourcesErrorsHighlightingTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
+}
+
+@ComposeResourcesAllSourceSets
+internal class ResolveExtensionComposeResourcesErrorsHighlightingTest : ComposeResourcesErrorsHighlightingTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
 }

@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.name.Name
 import java.nio.file.Path
 import java.util.TreeMap
 
-private const val COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY = "compose.resources.light.class.generation.enabled"
+internal const val COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY = "compose.resources.light.class.generation.enabled"
 
 /**
  * Checks the registry flag to see if Resolve Extension file generation is enabled.
