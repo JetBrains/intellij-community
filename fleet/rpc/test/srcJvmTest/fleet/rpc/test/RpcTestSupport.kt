@@ -6,16 +6,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val TEST_TIMEOUT = 10.seconds
 
 /**
- * Runs [body] on [Dispatchers.Default] and fails it after [TEST_TIMEOUT].
+ * Runs [body] on [Dispatchers.Default] and fails it after [timeout].
  */
-internal fun rpcTest(body: suspend CoroutineScope.() -> Unit) {
+internal fun rpcTest(timeout: Duration = TEST_TIMEOUT, body: suspend CoroutineScope.() -> Unit) {
   runBlocking(Dispatchers.Default) {
-    withTimeout(TEST_TIMEOUT) {
+    withTimeout(timeout) {
       body()
     }
   }

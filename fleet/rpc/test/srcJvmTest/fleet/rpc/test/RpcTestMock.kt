@@ -9,17 +9,13 @@ import fleet.rpc.client.FleetClient
 import fleet.rpc.client.fleetClient
 import fleet.rpc.client.proxy.serviceProxy
 import fleet.rpc.client.rpcClient
-import fleet.rpc.core.FleetTransportFactory
 import fleet.rpc.core.InstanceId
-import fleet.rpc.core.ProtocolVersion
 import fleet.rpc.core.RpcMessage
 import fleet.rpc.core.Transport
 import fleet.rpc.core.TransportMessage
-import fleet.rpc.core.TransportStats
 import fleet.rpc.core.parseMessage
 import fleet.rpc.remoteApiDescriptor
 import fleet.rpc.server.MapServiceLocator
-import fleet.rpc.server.RequestDispatcher
 import fleet.rpc.server.RpcExecutor
 import fleet.rpc.server.RpcExecutorMiddleware
 import fleet.rpc.server.RpcServiceLocator
@@ -31,12 +27,10 @@ import fleet.util.async.Resource
 import fleet.util.async.resource
 import fleet.util.async.use
 import fleet.util.async.withSupervisor
-import fleet.util.channels.channels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 internal typealias ServicesMap = Map<RemoteApiDescriptor<out RemoteApi<Unit>>, RemoteApi<Unit>>
@@ -58,59 +52,33 @@ internal fun ServicesMap.serviceLocator(): RpcServiceLocator =
   })
 
 /**
- * A transport over in-memory channels. The [dispatcher] serves the other end as the client [route].
- */
-private class InMemoryClientTransportFactory(
-  private val dispatcher: RequestDispatcher,
-  private val route: UID,
-) : FleetTransportFactory {
-  override suspend fun <T> connect(
-    transportStats: MutableStateFlow<TransportStats>?,
-    body: suspend CoroutineScope.(Transport) -> T,
-  ): T =
-    coroutineScope {
-      val (clientSend, dispatcherReceive) = channels<TransportMessage>()
-      val (dispatcherSend, clientReceive) = channels<TransportMessage>()
-      launch {
-        dispatcher.handleConnection(
-          route = route,
-          endpoint = EndpointKind.Client,
-          protocolVersion = ProtocolVersion.current,
-          send = dispatcherSend,
-          receive = dispatcherReceive,
-          presentableName = null,
-        )
-      }.use {
-        body(Transport(clientSend, clientReceive))
-      }
-    }
-}
-
-/**
  * Serves [services] through a [ServerRequestDispatcher] and gives [body] a [FleetClient] that is connected to it.
  * The dispatcher and the client talk over in-memory channels.
  */
 internal suspend fun withRealRpcClient(services: ServicesMap, body: suspend CoroutineScope.(MockApis, FleetClient) -> Unit) {
   val route = UID.random()
   val dispatcher = ServerRequestDispatcher(connectionListener = null)
+  val server = InMemoryRpcServer(dispatcher)
   coroutineScope {
     launch {
       dispatcher.serveRpc(route, services.serviceLocator())
     }.use {
-      val clientId = ClientId(UID.random())
-      fleetClient(
-        clientId = clientId,
-        transportFactory = InMemoryClientTransportFactory(dispatcher, clientId.uid),
-        abortOnError = true,
-      ).use { client ->
-        val mock = object : MockApis {
-          override val route: UID
-            get() = route
+      server.serve().use {
+        val clientId = ClientId(UID.random())
+        fleetClient(
+          clientId = clientId,
+          transportFactory = server.transportFactory(clientId.uid, EndpointKind.Client),
+          abortOnError = true,
+        ).use { client ->
+          val mock = object : MockApis {
+            override val route: UID
+              get() = route
 
-          override fun <A : RemoteApi<Unit>> mock(remoteApiDescriptor: RemoteApiDescriptor<A>): A =
-            client.asServiceProxy().proxy(remoteApiDescriptor, route, services.instanceIdOf(remoteApiDescriptor))
+            override fun <A : RemoteApi<Unit>> mock(remoteApiDescriptor: RemoteApiDescriptor<A>): A =
+              client.asServiceProxy().proxy(remoteApiDescriptor, route, services.instanceIdOf(remoteApiDescriptor))
+          }
+          body(mock, client)
         }
-        body(mock, client)
       }
     }
   }
