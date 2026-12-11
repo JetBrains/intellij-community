@@ -259,9 +259,18 @@ internal abstract class LspHighlightingCache<T>(protected val project: Project) 
    */
   protected abstract suspend fun onResponseReceived(file: VirtualFile)
 
+  /**
+   * Records the edit for the range adjustment of the cached results, and marks the snapshot stale.
+   * An undo restores the old `Document.modificationStamp`, so without the mark a snapshot of that stamp would look fresh,
+   * though the server has seen the edits in between.
+   */
   internal fun fileEdited(file: VirtualFile, e: DocumentEvent) = synchronized(this) {
-    if (!fileToCachedHighlightingsSnapshot[file]?.cachedHighlightings.isNullOrEmpty()) {
+    val snapshot = fileToCachedHighlightingsSnapshot[file] ?: return@synchronized
+    if (snapshot.cachedHighlightings.isNotEmpty()) {
       fileToPendingEdits.putValue(file, PendingEdit(e.offset, e.oldLength, e.newLength))
+    }
+    if (snapshot.docModStamp != STALE_DOC_MOD_STAMP) {
+      fileToCachedHighlightingsSnapshot[file] = CachedHighlightingsSnapshot(STALE_DOC_MOD_STAMP, snapshot.cachedHighlightings)
     }
   }
 

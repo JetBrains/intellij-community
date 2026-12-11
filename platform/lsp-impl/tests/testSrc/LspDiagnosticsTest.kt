@@ -625,6 +625,46 @@ internal class LspDiagnosticsTest {
       }
     }
 
+    /**
+     * An undo restores the old document stamp. The server saw the edit and the undo, so its answer for the restored text
+     * can differ from the cached one, and the client pulls again.
+     */
+    @Test
+    @TestFor(issues = ["IDEA-396906"])
+    fun `undo that restores the document stamp triggers a pull`(): Unit = timeoutRunBlocking {
+      (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
+
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val (virtualFile, initialData) = addFileWithExpectedHighlighting("test.txt", """
+      <error descr="before undo">hello</error> world
+      """.trimIndent())
+      val uri by lazy { serverSession.fileUri(virtualFile) }
+
+      serverSession.expectRequest(serverSession.DIAGNOSTIC, { it.textDocument.uri == uri }) {
+        DocumentDiagnosticReport(RelatedFullDocumentDiagnosticReport(listOf(
+          Diagnostic(Range(Position(0, 0), Position(0, 5)), "before undo", DiagnosticSeverity.Error, null)
+        )))
+      }
+      serverSession.openFile(virtualFile)
+      checkHighlightingByPolling(initialData)
+
+      serverSession.expectRequest(serverSession.DIAGNOSTIC, { it.textDocument.uri == uri }) {
+        DocumentDiagnosticReport(RelatedFullDocumentDiagnosticReport(listOf(
+          Diagnostic(Range(Position(0, 0), Position(0, 5)), "after undo", DiagnosticSeverity.Error, null)
+        )))
+      }
+      writeCommandAction(project, "") {
+        val document = codeInsightFixture.editor.document as DocumentImpl
+        val stamp = document.modificationStamp
+        document.insertString(0, "x")
+        // The undo of the insertion, as EditorChangeAction does it.
+        document.replaceString(0, 1, 0, "", stamp)
+      }
+
+      val expected = createExpectedDataFromText("""<error descr="after undo">hello</error> world""")
+      checkHighlightingByPolling(expected)
+    }
+
     @Test
     fun `superseded pull is cancelled on the server`(): Unit = timeoutRunBlocking {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
