@@ -6,10 +6,9 @@ aether-dependency-resolver intellij.java.aetherDependencyResolver intellij.java.
 aether-dependency-resolver/plugin intellij.java.aetherDependencyResolver.plugin
 android-customization intellij.idea.android.customization
 android/adt-testutils intellij.android.adt.testutils
-android/adt-ui intellij.android.adt.ui
+android/adt-ui intellij.android.adt.ui intellij.android.adt.ui.tests
 android/adt-ui-compose intellij.android.adt.ui.compose intellij.android.adt.ui.compose.tests
 android/adt-ui-model intellij.android.adt.ui.model intellij.android.adt.ui.model.tests
-android/adt-ui/src/test intellij.android.adt.ui.tests
 android/analytics intellij.android.analytics intellij.android.analytics.tests
 android/android intellij.android.core intellij.android.core.agp-integration-tests intellij.android.core.tests intellij.android.externalAnnotations
 android/android-adb intellij.android.adb intellij.android.adb.testUtil intellij.android.adb.tests
