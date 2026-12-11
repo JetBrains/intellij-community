@@ -1296,6 +1296,18 @@ public class SmartTypeCompletionTest {
 
   @Test
   @NeedsIndex.ForStandardLibrary
+  public void testClassLiteralWithComma() {
+    doFirstItemTest(',');
+  }
+
+  @Test
+  @NeedsIndex.ForStandardLibrary
+  public void testClassLiteralWithSemicolon() {
+    doFirstItemTest(';');
+  }
+
+  @Test
+  @NeedsIndex.ForStandardLibrary
   public void testNoClassLiteral() {
     EdtTestUtil.runInEdtAndWait(() -> {
       doActionTest();
