@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.intelliLang;
 
-import com.intellij.JavaTestUtil;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiJavaToken;
@@ -23,8 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestApplication
 public class MethodNameReferenceCompletionTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();
-  private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture =
-    lightJavaCodeInsightFixture(projectFixture, JavaTestUtil.getRelativeJavaTestDataPath() + "/codeInsight/completion/methodNameRef/");
+  private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
 
   @Test
   public void testMethodName() {
