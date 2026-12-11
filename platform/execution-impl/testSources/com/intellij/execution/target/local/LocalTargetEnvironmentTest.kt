@@ -4,8 +4,8 @@ package com.intellij.execution.target.local
 import com.intellij.execution.target.TargetedCommandLineBuilder
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.io.IoTestUtil
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
 class LocalTargetEnvironmentTest {
   val LOG: Logger = Logger.getInstance(LocalTargetEnvironmentTest::class.java)
@@ -36,7 +36,7 @@ class LocalTargetEnvironmentTest {
     val generalCommandLine = localTargetEnvironment.createGeneralCommandLine(targetedCommandLineBuilder.build())
     LOG.debug(generalCommandLine.commandLineString)
 
-    Assert.assertEquals(
+    Assertions.assertEquals(
       listOf("C:\\Path\\To\\Some Executable.exe",
              "-option:Value with Spaces",
              "D:\\Path\\To\\Some\\Data File.txt",
@@ -73,7 +73,7 @@ class LocalTargetEnvironmentTest {
     val generalCommandLine = localTargetEnvironment.createGeneralCommandLine(targetedCommandLineBuilder.build())
     LOG.debug(generalCommandLine.commandLineString)
 
-    Assert.assertEquals(
+    Assertions.assertEquals(
       listOf("/path/to/some executable",
              "-option:Value with Spaces",
              "/path/to/Some file with data.csv",

@@ -3,36 +3,26 @@ package com.intellij.execution
 
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.roots.ModuleRootModificationUtil
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.TestLoggerFactory
-import com.intellij.testFramework.rules.ProjectModelRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
+@TestApplication
 class UpdateRCInArbitraryFilesAfterProjectModelChangesTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
   @JvmField
-  val projectModel = ProjectModelRule()
+  @RegisterExtension
+  val projectModel = ProjectModelExtension()
 
   @JvmField
-  @Rule
-  val baseNonProjectDir: TempDirectory = TempDirectory()
+  @RegisterExtension
+  val baseNonProjectDir: TempDirectoryExtension = TempDirectoryExtension()
 
-  @JvmField
-  @Rule
-  val logging = TestLoggerFactory.createTestWatcher()
   @Test
   fun `add and remove module`() {
     val file = baseNonProjectDir.newVirtualFile("m/a.run.xml", generateRunXmlFileText("a"))

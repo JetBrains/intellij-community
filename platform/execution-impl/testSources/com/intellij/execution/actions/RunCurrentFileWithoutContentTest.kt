@@ -6,41 +6,71 @@ import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.configurations.UnknownConfigurationType
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.util.Ref
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFileWithoutContent
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiManager
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestActionEvent
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class RunCurrentFileWithoutContentTest : BasePlatformTestCase() {
-  private val producer = CountingProducer()
-
-  override fun setUp() {
-    super.setUp()
-    Registry.get("run.current.file.item.in.run.configurations.combobox").setValue(true, testRootDisposable)
-    RunConfigurationProducer.EP_NAME.point.registerExtension(producer, testRootDisposable)
+@TestApplication
+@RegistryKey(key = "run.current.file.item.in.run.configurations.combobox", value = "true")
+class RunCurrentFileWithoutContentTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
   }
 
-  fun testFileWithoutContentIsNotRunnableAndAsksNoProducer() {
-    myFixture.openFileInEditor(object : LightVirtualFile("tab", "text"), VirtualFileWithoutContent {})
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
+  private val producer = CountingProducer()
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    RunConfigurationProducer.EP_NAME.point.registerExtension(producer, disposable)
+  }
+
+  @Test
+  fun testFileWithoutContentIsNotRunnableAndAsksNoProducer(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      myFixture.openFileInEditor(object : LightVirtualFile("tab", "text"), VirtualFileWithoutContent {})
+    }
 
     assertNotRunnable(update())
     assertEquals(0, producer.askCount)
   }
 
+  @Test
   fun testPsiOfFileWithoutContentGivesNoRunConfigurations() {
     val file = object : LightVirtualFile("tab", "text"), VirtualFileWithoutContent {}
-    val psiFile = runReadAction { psiManager.findFile(file) }!!
+    val psiFile = runReadAction { PsiManager.getInstance(project).findFile(file) }!!
 
-    assertEmpty(runReadAction { ExecutorAction.getRunConfigsForCurrentFile(psiFile, true) })
+    assertThat(runReadAction { ExecutorAction.getRunConfigsForCurrentFile(psiFile, true) }).isEmpty()
     assertEquals(0, producer.askCount)
   }
 
+  @Test
   fun testFileWithContentAsksProducer() {
     myFixture.configureByText("README.txt", "text")
 

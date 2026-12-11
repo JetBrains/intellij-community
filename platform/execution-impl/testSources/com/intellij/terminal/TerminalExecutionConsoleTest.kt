@@ -11,7 +11,8 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.terminal.testApp.SimpleCliApp
 import com.intellij.terminal.testApp.SimplePrinterApp
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jediterm.core.util.TermSize
 import com.jediterm.terminal.TerminalColor
 import com.jediterm.terminal.TextStyle
@@ -20,16 +21,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
 import java.lang.management.ThreadInfo
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class TerminalExecutionConsoleTest : BasePlatformTestCase() {
+@TestApplication
+class TerminalExecutionConsoleTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  override fun runInDispatchThread(): Boolean = false
+  private val project get() = projectFixture.get()
 
+  @Test
   fun `test disposing console should stop emulator thread`(): Unit = timeoutRunBlocking(DEFAULT_TEST_TIMEOUT) {
     val processHandler = NopProcessHandler()
     val console = withContext(Dispatchers.UI) {
@@ -59,6 +69,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     return threadInfos.find { it.threadName.startsWith("TerminalEmulator-") }
   }
 
+  @Test
   fun `test convert LF to CRLF for processes without PTY`(): Unit = timeoutRunBlockingWithConsole { console ->
     val processHandler = OSProcessHandler(MockPtyBasedProcess(false), "my command", Charsets.UTF_8)
     console.attachToProcess(processHandler)
@@ -80,6 +91,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     processHandler.assertTerminated()
   }
 
+  @Test
   fun `test support ColoredProcessHandler`(): Unit = timeoutRunBlockingWithConsole { console ->
     val processHandler = ColoredProcessHandler(MockPtyBasedProcess(true), "my command line", Charsets.UTF_8)
     assertTrue(TerminalExecutionConsole.isAcceptable(processHandler))
@@ -100,6 +112,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     processHandler.assertTerminated()
   }
 
+  @Test
   fun `test support OSProcessHandler`(): Unit = timeoutRunBlockingWithConsole { console ->
     val processHandler = OSProcessHandler(MockPtyBasedProcess(true), "command line", Charsets.UTF_8)
     assertTrue(TerminalExecutionConsole.isAcceptable(processHandler))
@@ -117,6 +130,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     processHandler.awaitTerminated()
   }
 
+  @Test
   fun `test same styled consecutive texts are merged`(): Unit = timeoutRunBlockingWithConsole { console ->
     val processHandler = NopProcessHandler()
     console.attachToProcess(processHandler)
@@ -139,6 +153,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     processHandler.awaitTerminated()
   }
 
+  @Test
   fun `test basic SimpleCliApp java process`(): Unit = timeoutRunBlockingWithConsole { console ->
     val textToPrint = "Hello, World"
     val javaCommand = SimpleCliApp.NonRuntime.createCommand(SimpleCliApp.Options(
@@ -156,6 +171,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     processHandler.assertTerminated()
   }
 
+  @Test
   fun `test basic SimpleCliApp java process with non-zero exit code`(): Unit = timeoutRunBlockingWithConsole { console ->
     val textToPrint = "Something went wrong"
     val javaCommand = SimpleCliApp.NonRuntime.createCommand(SimpleCliApp.Options(
@@ -173,6 +189,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     processHandler.assertTerminated()
   }
 
+  @Test
   fun `test read input in SimpleCliApp java process`(): Unit = timeoutRunBlockingWithConsole { console ->
     val textToPrint = "Enter your name:"
     val javaCommand = SimpleCliApp.NonRuntime.createCommand(SimpleCliApp.Options(
@@ -194,6 +211,7 @@ class TerminalExecutionConsoleTest : BasePlatformTestCase() {
     processHandler.assertTerminated()
   }
 
+  @Test
   fun `test output auto scrolling`(): Unit = timeoutRunBlockingWithConsole(TermSize(200, 30)) { console ->
     val javaCommand = SimplePrinterApp.NonRuntime.createCommand(SimplePrinterApp.Options("foo", 3))
     val processHandler = createTerminalProcessHandler(this, javaCommand, console.termSize)

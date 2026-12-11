@@ -4,32 +4,29 @@ package com.intellij.execution.ui.layout.impl
 import com.intellij.execution.ui.layout.PlaceInGrid
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JPanel
 
+@TestApplication
 class RunnerContentUiTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  @JvmField
-  @Rule
-  val projectModel = ProjectModelRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   @Test
   fun `restore layout does not duplicate tabs in another session`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val runnerId = "RunnerContentUiTest"
-      val disposable = projectModel.disposableRule.disposable
+      val disposable = testDisposable
       val firstUi = createUi(runnerId, "first", disposable)
       val secondUi = createUi(runnerId, "second", disposable)
 
@@ -44,7 +41,7 @@ class RunnerContentUiTest {
     }
 
   private fun createUi(runnerId: String, sessionName: String, disposable: Disposable): RunnerLayoutUiImpl {
-    val ui = RunnerLayoutUiImpl(projectModel.project, disposable, runnerId, "Debug", sessionName)
+    val ui = RunnerLayoutUiImpl(projectFixture.get(), disposable, runnerId, "Debug", sessionName)
     ui.initTabDefaults(0, "First", null)
     ui.initTabDefaults(1, "Second", null)
     ui.addContent(ui.createContent("first", JPanel(), "First", null, null), 0, PlaceInGrid.center, false)

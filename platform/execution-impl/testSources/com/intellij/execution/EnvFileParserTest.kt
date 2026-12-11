@@ -3,7 +3,7 @@ package com.intellij.execution
 
 import com.intellij.execution.envFile.parseEnvFile
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class EnvFileParserTest {
   @Test  fun `simple test`() {

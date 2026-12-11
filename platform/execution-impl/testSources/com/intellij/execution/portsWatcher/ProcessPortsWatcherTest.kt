@@ -8,8 +8,8 @@ import com.intellij.openapi.util.process.ProcessCloseUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.util.coroutines.childScope
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.net.NetUtils
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.cancel
@@ -17,11 +17,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions
-import org.junit.After
-import org.junit.AfterClass
-import org.junit.BeforeClass
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
 import java.nio.file.Path
 import kotlin.io.path.deleteIfExists
@@ -30,6 +29,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+@TestApplication
 class ProcessPortsWatcherTest {
 
   companion object {
@@ -42,7 +42,7 @@ class ProcessPortsWatcherTest {
     var expectedListeningPort2: ListeningPort? = null
 
     @JvmStatic
-    @BeforeClass
+    @BeforeAll
     fun setUp() {
       server1 = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
       server2 = HttpServer.create(InetSocketAddress("0.0.0.0", 0), 0)
@@ -52,25 +52,21 @@ class ProcessPortsWatcherTest {
       expectedListeningPort2 = ListeningPortImpl(server2!!.address.port, ProcessHandle.current().pid())
     }
 
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-
     @JvmStatic
-    @AfterClass
+    @AfterAll
     fun tearDown() {
       server1?.stop(3)
       server2?.stop(3)
     }
   }
 
-  @After
+  @AfterEach
   fun resetProcessWatchRegistry() {
     enableProcessWatch(true)
   }
 
   @Test
-  fun testListeningPortHandler() = timeoutRunBlocking(30.seconds) {
+  fun testListeningPortHandler(): Unit = timeoutRunBlocking(30.seconds) {
     var server: HttpServer? = null
     val coroutineScope = this.childScope("Watcher")
     try {
@@ -126,7 +122,7 @@ class ProcessPortsWatcherTest {
   }
 
   @Test
-  fun testParentOnly() = timeoutRunBlocking(30.seconds) {
+  fun testParentOnly(): Unit = timeoutRunBlocking(30.seconds) {
     Assertions.assertThat(server1).isNotNull()
     Assertions.assertThat(server2).isNotNull()
     val currentPid = ProcessHandle.current().pid()
@@ -246,7 +242,7 @@ class ProcessPortsWatcherTest {
   }
 
   @Test
-  fun testStartWatch_ProcessWatchDisabled() = timeoutRunBlocking(30.seconds) {
+  fun testStartWatch_ProcessWatchDisabled(): Unit = timeoutRunBlocking(30.seconds) {
     enableProcessWatch(false)
 
     var server: HttpServer? = null

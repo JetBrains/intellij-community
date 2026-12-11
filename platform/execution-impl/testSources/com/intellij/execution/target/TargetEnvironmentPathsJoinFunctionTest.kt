@@ -1,23 +1,19 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.execution.target
 
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
-@RunWith(Parameterized::class)
-class TargetEnvironmentPathsJoinFunctionTest(private val paths: List<String>,
-                                             private val fileSeparator: Char,
-                                             private val expected: String) {
-  @Test
-  fun `test concatPaths`() {
-    Assert.assertEquals(expected, joinTargetPaths(*paths.toTypedArray(), fileSeparator = fileSeparator))
+class TargetEnvironmentPathsJoinFunctionTest {
+  @ParameterizedTest(name = "{index}: join(\"{0}\", fileSeparator = \"{1}\") = \"{2}\" ")
+  @MethodSource("data")
+  fun `test concatPaths`(paths: List<String>, fileSeparator: Char, expected: String) {
+    Assertions.assertEquals(expected, joinTargetPaths(*paths.toTypedArray(), fileSeparator = fileSeparator))
   }
 
   companion object {
     @JvmStatic
-    @Parameterized.Parameters(name = "{index}: join(\"{0}\", fileSeparator = \"{1}\") = \"{2}\" ")
     fun data(): Collection<Array<Any>> = listOf(
       arrayOf(listOf("/", "foo"), '/', "/foo"),
       arrayOf(listOf("/foo", "bar"), '/', "/foo/bar"),

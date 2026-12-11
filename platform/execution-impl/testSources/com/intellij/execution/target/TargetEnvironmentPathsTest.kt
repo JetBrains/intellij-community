@@ -4,7 +4,7 @@ package com.intellij.execution.target
 import com.intellij.execution.Platform
 import com.intellij.openapi.util.io.FileUtil
 import org.assertj.core.api.SoftAssertions
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class TargetEnvironmentPathsTest {
   @Test

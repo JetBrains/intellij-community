@@ -6,16 +6,34 @@ import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.configurations.ConfigurationType
 import com.intellij.execution.configurations.UnknownConfigurationType
 import com.intellij.execution.junit.RuntimeConfigurationProducer
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiElement
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.FileContentUtilCore
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 
 @Suppress("DEPRECATION")
-class RunCurrentFileInvalidPsiTest : BasePlatformTestCase() {
+@TestApplication
+class RunCurrentFileInvalidPsiTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @Test
   fun testInvalidPsiFileGivesNoRunConfigurations() {
-    RuntimeConfigurationProducer.RUNTIME_CONFIGURATION_PRODUCER.point.registerExtension(FileProducer(), testRootDisposable)
+    RuntimeConfigurationProducer.RUNTIME_CONFIGURATION_PRODUCER.point.registerExtension(FileProducer(), disposable)
     val psiFile = myFixture.configureByText("README.txt", "text")
     runWriteAction { FileContentUtilCore.reparseFiles(psiFile.virtualFile) }
     assertFalse(psiFile.isValid)
@@ -27,9 +45,9 @@ class RunCurrentFileInvalidPsiTest : BasePlatformTestCase() {
         return Action.NONE
       }
     }) {
-      assertEmpty(ExecutorAction.getRunConfigsForCurrentFile(psiFile, true))
+      assertThat(ExecutorAction.getRunConfigsForCurrentFile(psiFile, true)).isEmpty()
     }
-    assertEmpty(errors)
+    assertThat(errors).isEmpty()
   }
 
   /** Stores the file as the source element, like `J2EEConfigurationProducer` does. */

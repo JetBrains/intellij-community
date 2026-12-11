@@ -1,11 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.portsWatcher.impl;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.MemoryLayout;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Pins the ABI of {@code MIB_TCPTABLE_OWNER_PID} on every OS: the layout is plain data and touches no Windows library. */
 public class TcpTableApiLayoutTest {

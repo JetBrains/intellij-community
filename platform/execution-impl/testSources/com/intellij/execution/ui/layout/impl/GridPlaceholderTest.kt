@@ -7,8 +7,8 @@ import com.intellij.testFramework.SkipInHeadlessEnvironment
 import com.intellij.ui.content.TabDescriptor
 import com.intellij.ui.content.TabGroupId
 import com.intellij.ui.content.impl.TabbedContentImpl
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import javax.swing.JFrame
 import javax.swing.JPanel
 import javax.swing.JTextField
@@ -40,7 +40,7 @@ class GridPlaceholderTest {
       val placeholder = Placeholder()
       placeholder.setContentProvider{ arrayOf(content) }
 
-      Assert.assertNull(placeholder.focusTraversalPolicy.getDefaultComponent(panel))
+      Assertions.assertNull(placeholder.focusTraversalPolicy.getDefaultComponent(panel))
 
       Disposer.dispose(content)
       frame.dispose()

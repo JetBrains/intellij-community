@@ -9,17 +9,15 @@ import com.intellij.execution.impl.RunManagerImpl
 import com.intellij.idea.TestFor
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
-import com.intellij.testFramework.TestLoggerFactory
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import javax.swing.Icon
 
 /** The id of a run configuration type that no longer exists, as a stored element still spells it. */
@@ -29,22 +27,13 @@ private const val REMOVED_TYPE_ID = "RemovedRunConfigurationTypeForTest"
  * A stored run configuration of a removed type must reach a [RunConfigurationConverter], whatever file holds it.
  * Otherwise, it resolves to [com.intellij.execution.configurations.UnknownConfigurationType] and the user cannot run it.
  */
+@TestApplication
 class RunConfigurationConverterTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule: ApplicationRule = ApplicationRule()
-  }
-
   @JvmField
-  @Rule
-  val projectModel: ProjectModelRule = ProjectModelRule()
+  @RegisterExtension
+  val projectModel: ProjectModelExtension = ProjectModelExtension()
 
-  @JvmField
-  @Rule
-  val logging = TestLoggerFactory.createTestWatcher()
-
-  @Before
+  @BeforeEach
   fun registerConverter() {
     // The converter is found through the extension list, so the test type only has to be in it.
     ExtensionTestUtil.addExtensions(

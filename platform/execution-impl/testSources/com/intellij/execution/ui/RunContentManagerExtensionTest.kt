@@ -1,31 +1,29 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.ui
 
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
+import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.content.ContentManager
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class RunContentManagerExtensionTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  @JvmField
-  @Rule
-  val projectModel = ProjectModelRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @Test
   fun `optional extension can be absent`() {
-    val project = projectModel.project
-    ExtensionTestUtil.maskExtensions(RunContentManagerExtension.EP_NAME, emptyList(), projectModel.disposableRule.disposable)
+    val project = projectFixture.get()
+    ExtensionTestUtil.maskExtensions(RunContentManagerExtension.EP_NAME, emptyList(), disposable)
 
     assertThat(RunContentManagerExtension.getInstance(project)).isNull()
     assertThat(RunContentManagerExtension.getConfiguredRunConfigurationTypesIfAvailable(project)).isEmpty()
@@ -33,9 +31,9 @@ class RunContentManagerExtensionTest {
 
   @Test
   fun `non-creating hooks do not fall back to creating hooks`() {
-    val project = projectModel.project
+    val project = projectFixture.get()
     val extension = TestRunContentManagerExtension()
-    ExtensionTestUtil.maskExtensions(RunContentManagerExtension.EP_NAME, listOf(extension), projectModel.disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(RunContentManagerExtension.EP_NAME, listOf(extension), disposable)
 
     assertThat(RunContentManagerExtension.getInstance(project)?.getToolWindowIdIfCreated(project)).isNull()
     assertThat(RunContentManagerExtension.getInstance(project)?.getContentManagerIfCreated(project)).isNull()
