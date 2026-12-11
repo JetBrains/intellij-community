@@ -44,7 +44,7 @@ pub(crate) enum Relaunch {
     /// A scenario runs `restart-ide`.
     Restart,
     /// A reset did not hold. The decision of an iteration relaunches as a recycle too: for an IDE that exited, a bridge
-    /// that does not answer, a change of the context plugins, a failed reload, and the lane IDE after a bare suite.
+    /// that does not answer, a change of the context plugins, a failed reload, and an IDE whose record a switch kept.
     Recycle,
 }
 
@@ -176,7 +176,7 @@ impl IdeOwner {
         let Some(previous) = self.held.clone() else {
             return Err(refused("a restart was asked for, and the owner holds no IDE"));
         };
-        let key = launch.identity.key();
+        let key = previous.key.clone();
         records.note(format!("the IDE of '{key}' relaunches on its context, because {}", cause.reason()));
         parts.begin(RelaunchPart::Quit);
         let quit = self.quit_in_parts(records, parts);
@@ -191,7 +191,7 @@ impl IdeOwner {
         timed(parts, RelaunchPart::Launch, || self.launch_again(previous, launch, cause, records))?;
         let bridge = Bridge::new(BRIDGE_PORT, &launch.identity.secret(BRIDGE_TOKEN_PURPOSE))?;
         let ready = timed(parts, RelaunchPart::Ready, || {
-            readiness::await_lifecycle_ready(&bridge, key, launch.vocabulary_digest, &mut self.run_end(), &mut |text| {
+            readiness::await_lifecycle_ready(&bridge, &key, launch.vocabulary_digest, &mut self.run_end(), &mut |text| {
                 records.note(text);
             })
         })?;

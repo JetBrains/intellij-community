@@ -28,6 +28,11 @@ fn classes(names: &[&str]) -> Vec<LaneClass> {
         .collect()
 }
 
+/// Each class of `names` as a group of its own.
+fn singles<'n>(names: &[&'n str]) -> Vec<Vec<&'n str>> {
+    names.iter().map(|name| vec![*name]).collect()
+}
+
 fn names(classes: &[LaneClass]) -> Vec<&str> {
     classes.iter().map(|class| class.test_class_name.as_str()).collect()
 }
@@ -95,7 +100,7 @@ fn reading_a_season_names_the_file_and_a_missing_or_empty_file_is_a_note_and_no_
 fn the_greedy_split_gives_the_longest_suite_first_to_the_runner_with_the_least_total() {
     let season = durations(&[("A", 600), ("B", 500), ("C", 400), ("D", 300), ("E", 200), ("Stale", 9_999)]);
 
-    let plan = season.plan(&["E", "D", "C", "B", "A"], 2).unwrap();
+    let plan = season.plan(&singles(&["E", "D", "C", "B", "A"]), 2).unwrap();
 
     // A to 0, B to 1, C to 1 (500 < 600), D to 0 (600 < 900), and E to 0 (900 = 900, so the lower index).
     assert_eq!(
@@ -116,7 +121,7 @@ fn the_greedy_split_gives_the_longest_suite_first_to_the_runner_with_the_least_t
 fn a_suite_without_a_duration_takes_the_median_and_equal_durations_go_by_class_name() {
     let season = durations(&[("Long", 900), ("Mid", 300), ("Short", 100)]);
 
-    let plan = season.plan(&["New", "Short", "Mid", "Long", "Other"], 2).unwrap();
+    let plan = season.plan(&singles(&["New", "Short", "Mid", "Long", "Other"]), 2).unwrap();
 
     assert_eq!((plan.defaulted, plan.median), (2, 300));
     // Long 900 to 0; Mid, New and Other take 300 each, by name: Mid to 1, New to 1, Other to 1; Short to 0.
@@ -132,7 +137,7 @@ fn a_suite_without_a_duration_takes_the_median_and_equal_durations_go_by_class_n
     );
     assert_eq!(plan.totals, [1000, 900]);
     assert_eq!(
-        season.plan(&["New", "Other"], 2),
+        season.plan(&singles(&["New", "Other"]), 2),
         None,
         "a season that names no selected suite gives no plan"
     );
@@ -210,4 +215,60 @@ fn the_position_split_runs_without_durations_and_when_the_season_names_no_select
     let whole = RunnerSplit::WHOLE.share("ui", Vec::new(), selected);
     assert_eq!(names(&whole.undocumented), ["A", "B", "C"]);
     assert_eq!(whole.note, None, "the whole lane has no note");
+}
+
+/// The suite of the test class `class`, on the variant `variant` when it is not `None`.
+fn suite(class: &str, variant: Option<&str>) -> Suite {
+    let mut document = serde_json::json!({
+        "schemaVersion": 2, "suite": class.to_lowercase(), "lane": "UI", "testClassName": class,
+        "labels": [{"name": "testClass", "value": format!("com.example.{class}")}],
+        "vocabulary": {"runnerAnswers": [], "actions": {}, "assertions": {}}, "profiles": [],
+    });
+    if let Some(variant) = variant {
+        document["variant"] = serde_json::json!(variant);
+    }
+    let bytes = document.to_string().into_bytes();
+    let program = avl_wire::program::parse_suite_program(&bytes).unwrap();
+    super::super::program::suites_of(vec![(program, bytes)]).unwrap().remove(0)
+}
+
+/// The test classes of `suites`, in order.
+fn suite_names(suites: &[Suite]) -> Vec<&str> {
+    suites.iter().map(|suite| suite.program.test_class_name.as_str()).collect()
+}
+
+/// The suites `A`, `B` and `D` of the IDE of the lane, and the suites `C` and `E` of the variant `UPGRADED`, in lane
+/// order.
+fn lane_with_a_variant() -> Vec<Suite> {
+    vec![
+        suite("A", None),
+        suite("B", None),
+        suite("C", Some("UPGRADED")),
+        suite("D", None),
+        suite("E", Some("UPGRADED")),
+    ]
+}
+
+// The suites of one variant are one group, so one runner takes all of them and pays the one switch to the IDE of the
+// variant. In the position split the group takes the position of its first suite. In the duration split the group
+// lasts the sum of its suites.
+#[test]
+fn the_suites_of_one_variant_stay_on_one_runner_in_both_splits() {
+    let share = |index: u32, durations: Option<SeasonDurations>| {
+        RunnerSplit {
+            index,
+            count: 2,
+            durations,
+        }
+        .share("ui", lane_with_a_variant(), Vec::new())
+        .suites
+    };
+    // The groups by position: A 0, B 1, C and E 2, D 3.
+    assert_eq!(suite_names(&share(0, None)), ["A", "C", "E"]);
+    assert_eq!(suite_names(&share(1, None)), ["B", "D"]);
+
+    let season = durations(&[("A", 500), ("B", 400), ("C", 300), ("D", 200), ("E", 250)]);
+    // C and E last 550 and go to runner 0 first; A 500 to 1; B 400 to 1; D 200 to 0.
+    assert_eq!(suite_names(&share(0, Some(season.clone()))), ["C", "D", "E"]);
+    assert_eq!(suite_names(&share(1, Some(season))), ["A", "B"]);
 }

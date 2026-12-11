@@ -1,0 +1,49 @@
+# The bans of a sans-IO core crate: such a crate takes data and gives data, with no file, no network, no process, no
+# thread and no clock. `sync.mjs` adds these entries to the copy of `clippy.toml` in each crate directory that
+# `clippyCrateCopies` names. Edit here, then run `bun community/build/rust-tools/sync.mjs`.
+
+disallowed-methods = [
+  { path = "std::fs::copy", reason = "a sans-IO core reads no file: take the bytes from the caller" },
+  { path = "std::fs::create_dir", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::create_dir_all", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::exists", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::fs::hard_link", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::metadata", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::fs::read", reason = "a sans-IO core reads no file: take the bytes from the caller" },
+  { path = "std::fs::read_dir", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::fs::read_link", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::fs::read_to_string", reason = "a sans-IO core reads no file: take the bytes from the caller" },
+  { path = "std::fs::remove_dir", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::remove_dir_all", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::remove_file", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::rename", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::set_permissions", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::symlink_metadata", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::fs::write", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::path::Path::exists", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::path::Path::is_dir", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::path::Path::is_file", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::path::Path::metadata", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::path::Path::read_dir", reason = "a sans-IO core reads no file: take the state from the caller" },
+  { path = "std::process::abort", reason = "a sans-IO core ends no process: give the outcome to the caller" },
+  { path = "std::process::exit", reason = "a sans-IO core ends no process: give the outcome to the caller" },
+  { path = "std::process::id", reason = "a sans-IO core reads no process: take the id from the caller" },
+  { path = "std::thread::scope", reason = "a sans-IO core starts no thread: give the work to the caller" },
+  { path = "std::thread::sleep", reason = "a sans-IO core waits on no clock: give the deadline to the caller" },
+  { path = "std::thread::spawn", reason = "a sans-IO core starts no thread: give the work to the caller" },
+  { path = "std::time::Instant::elapsed", reason = "a sans-IO core reads no clock: take the time from the caller" },
+  { path = "std::time::Instant::now", reason = "a sans-IO core reads no clock: take the time from the caller" },
+  { path = "std::time::SystemTime::elapsed", reason = "a sans-IO core reads no clock: take the time from the caller" },
+  { path = "std::time::SystemTime::now", reason = "a sans-IO core reads no clock: take the time from the caller" },
+]
+
+disallowed-types = [
+  { path = "std::fs::DirBuilder", reason = "a sans-IO core writes no file: give the change to the caller" },
+  { path = "std::fs::File", reason = "a sans-IO core reads no file: take the bytes from the caller" },
+  { path = "std::fs::OpenOptions", reason = "a sans-IO core reads no file: take the bytes from the caller" },
+  { path = "std::net::TcpListener", reason = "a sans-IO core opens no socket: take the bytes from the caller" },
+  { path = "std::net::TcpStream", reason = "a sans-IO core opens no socket: take the bytes from the caller" },
+  { path = "std::net::UdpSocket", reason = "a sans-IO core opens no socket: take the bytes from the caller" },
+  { path = "std::process::Command", reason = "a sans-IO core starts no process: give the command to the caller" },
+  { path = "std::thread::Builder", reason = "a sans-IO core starts no thread: give the work to the caller" },
+]

@@ -150,5 +150,4 @@ pub(crate) fn counts_of<'a>(results: impl IntoIterator<Item = &'a TestResult>) -
 }
 
 #[cfg(test)]
-#[path = "report_test.rs"]
-mod test;
+mod tests;

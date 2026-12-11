@@ -37,9 +37,11 @@
 //! # Attachments
 //!
 //! A scenario with a video runs a second writer for the PNG attachments of the lane, which become lossy
-//! `attach/NNNN.avif` pictures. The rules are the same: off the lane's path, the lossless fallback, and the previous
-//! picture's file for the same picture. The writer is a second one, so a still and an attachment picture never name
-//! the file of the other.
+//! `attach/NNNN.avif` pictures. The writer is a second one, so a still and an attachment picture never name the file
+//! of the other. Its encoders also decode the PNG, so the command loop only reads the file: a burst of attachments
+//! right before a snapshot does not hold up the grab of that snapshot. Its queue holds the PNG documents, which are
+//! small, so it is deep, and [Writer::submit_png] never waits for room. The lossless fallback is the same. The caller
+//! compares the PNG documents, so this writer does not compare the frames.
 
 use std::any::Any;
 use std::fmt;
@@ -48,7 +50,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use avl_trace::bundle::{StillEncoding, bundle_file};
@@ -132,6 +134,10 @@ type Encoder = Arc<EncodeFn>;
 /// bound. An encoder of 1.2 s per picture, libaom 3.11 at speed 6, overflowed the queue of a lane on a loaded host.
 pub(crate) const QUEUE_DEPTH: usize = 4;
 
+/// How many PNG attachments may wait for the encoders of the attachment pictures. A PNG of the paint of an IDE window is
+/// a few hundred KB, so a full queue holds about 25 MB. An attachment past a full queue stays a PNG.
+pub(crate) const ATTACHMENT_QUEUE_DEPTH: usize = 64;
+
 /// The most encoders one writer runs.
 pub(crate) const MAX_WORKERS: usize = 4;
 
@@ -144,9 +150,17 @@ pub(crate) fn worker_count() -> usize {
 /// still that was written lossless.
 pub(crate) type Failed = Box<dyn Fn(&str, &anyhow::Error) + Send + Sync>;
 
+/// What one job encodes.
+enum Pixels {
+    /// A grabbed frame.
+    Frame(Frame),
+    /// A PNG document, which the encoder decodes first. `at` is when it arrived.
+    Png { document: Vec<u8>, at: SystemTime },
+}
+
 struct Job {
     name: String,
-    frame: Frame,
+    pixels: Pixels,
 }
 
 /// What the submitting thread and the encoders share.
@@ -183,6 +197,8 @@ pub(crate) struct Closed {
 /// Writes the stills of one bundle. The names follow the order of submission, and the files are written in any order.
 pub(crate) struct Writer {
     jobs: Sender<Job>,
+    /// How many jobs the queue holds.
+    depth: usize,
     encoders: Vec<thread::JoinHandle<()>>,
     /// The queue's far end when no encoder drains it, which only a test wants.
     #[cfg(test)]
@@ -194,12 +210,27 @@ impl Writer {
     /// Starts a writer that encodes the stills of the bundle in `dir` as `encoding` says. `failed` hears every still
     /// that could not be written, and every lossy still that was written lossless.
     pub(crate) fn new(dir: &Path, encoding: StillEncoding, failed: Failed) -> Self {
-        Self::with_encoder(dir, encoding, Arc::new(encode), worker_count(), failed)
+        Self::with_encoder(dir, encoding, Arc::new(encode), worker_count(), QUEUE_DEPTH, failed)
     }
 
-    /// [Writer::new] with another encoder, which a test makes fail or wait, and `workers` encoders.
-    fn with_encoder(dir: &Path, encoding: StillEncoding, encode: Encoder, workers: usize, failed: Failed) -> Self {
-        let (jobs, queued) = bounded(QUEUE_DEPTH);
+    /// Starts a writer that encodes the PNG attachments of the bundle in `dir` as lossy pictures, see
+    /// [Writer::submit_png]. `failed` hears every picture that could not be written, and every picture that was written
+    /// lossless.
+    pub(crate) fn for_attachments(dir: &Path, failed: Failed) -> Self {
+        Self::with_encoder(
+            dir,
+            StillEncoding::Lossy,
+            Arc::new(encode),
+            worker_count(),
+            ATTACHMENT_QUEUE_DEPTH,
+            failed,
+        )
+    }
+
+    /// [Writer::new] with another encoder, which a test makes fail or wait, `workers` encoders and a queue of `depth`
+    /// jobs.
+    fn with_encoder(dir: &Path, encoding: StillEncoding, encode: Encoder, workers: usize, depth: usize, failed: Failed) -> Self {
+        let (jobs, queued) = bounded(depth);
         let state = Arc::new(Mutex::new(State {
             detector: Detector::new(),
             last: None,
@@ -215,6 +246,7 @@ impl Writer {
             .collect();
         Self {
             jobs,
+            depth,
             encoders,
             #[cfg(test)]
             _parked: None,
@@ -231,16 +263,29 @@ impl Writer {
             StillEncoding::Lossless,
             Arc::new(|_: &Frame, _: Picture| bail!("the encoder broke")),
             1,
+            QUEUE_DEPTH,
             Box::new(|name, _| panic!("the report of {name} broke")),
         )
     }
 
-    /// A writer whose queue nothing drains, so it holds what was submitted.
+    /// A writer of attachment pictures with one encoder that waits for a token of `gate` before each picture, so a test
+    /// decides when the encoder ends a picture.
     #[cfg(test)]
-    pub(crate) fn parked() -> Self {
-        let (jobs, queued) = bounded(QUEUE_DEPTH);
+    pub(crate) fn gated(dir: &Path, gate: Receiver<()>) -> Self {
+        let encoder: Encoder = Arc::new(move |frame: &Frame, picture: Picture| {
+            gate.recv().context("the gate closed")?;
+            encode(frame, picture)
+        });
+        Self::with_encoder(dir, StillEncoding::Lossy, encoder, 1, ATTACHMENT_QUEUE_DEPTH, Box::new(|_, _| {}))
+    }
+
+    /// A writer whose queue of `depth` jobs nothing drains, so it holds what was submitted.
+    #[cfg(test)]
+    pub(crate) fn parked(depth: usize) -> Self {
+        let (jobs, queued) = bounded(depth);
         Self {
             jobs,
+            depth,
             encoders: Vec::new(),
             _parked: Some(queued),
             state: Arc::new(Mutex::new(State {
@@ -270,7 +315,10 @@ impl Writer {
             }
             state.last = Some(name.clone());
         }
-        let job = Job { name: name.clone(), frame };
+        let job = Job {
+            name: name.clone(),
+            pixels: Pixels::Frame(frame),
+        };
         let job = match self.jobs.try_send(job) {
             Ok(()) => return Ok(name),
             Err(TrySendError::Full(job)) => job,
@@ -285,12 +333,35 @@ impl Writer {
                 lock(&self.state).forget(&name);
                 match error {
                     SendTimeoutError::Timeout(_) => {
-                        bail!("the still encoders are {QUEUE_DEPTH} pictures behind and the budget of the command is spent")
+                        bail!(
+                            "the still encoders are {} pictures behind and the budget of the command is spent",
+                            self.depth
+                        )
                     }
                     SendTimeoutError::Disconnected(_) => bail!("the still encoders are gone"),
                 }
             }
         }
+    }
+
+    /// Queues the PNG `document` that arrived `at`, to be decoded and written at `name`. It never waits: a full queue
+    /// refuses the document, and the caller keeps the PNG then.
+    pub(crate) fn submit_png(&self, name: String, document: Vec<u8>, at: SystemTime) -> anyhow::Result<()> {
+        let job = Job {
+            name,
+            pixels: Pixels::Png { document, at },
+        };
+        match self.jobs.try_send(job) {
+            Ok(()) => Ok(()),
+            Err(TrySendError::Full(_)) => bail!("the picture encoders are {} pictures behind", self.depth),
+            Err(TrySendError::Disconnected(_)) => bail!("the picture encoders are gone"),
+        }
+    }
+
+    /// Counts a picture that names the file of the previous one, for [Closed::repeats]. The caller decides that, as
+    /// for the PNG documents of [Writer::submit_png].
+    pub(crate) fn count_repeat(&self) {
+        lock(&self.state).repeats += 1;
     }
 
     /// Waits for every queued still to be written and for every encoder to end.
@@ -324,15 +395,25 @@ fn encode_queue(dir: &Path, encoding: StillEncoding, encode: &EncodeFn, queued: 
 /// the still is written lossless in the same format, and then `failed` hears the lossy failure. When the lossless still
 /// cannot be written either, the error names both causes.
 fn write(dir: &Path, encoding: StillEncoding, encode: &EncodeFn, job: &Job, failed: &Failed) -> anyhow::Result<()> {
+    let decoded;
+    let frame = match &job.pixels {
+        Pixels::Frame(frame) => frame,
+        Pixels::Png { document, at } => {
+            let mut frame = Frame::default();
+            frame.set_png(document, *at).context("the PNG does not decode")?;
+            decoded = frame;
+            &decoded
+        }
+    };
     let (picture, fallback) = Picture::of(encoding);
-    let first = match guarded(encode, &job.frame, picture) {
+    let first = match guarded(encode, frame, picture) {
         Ok(content) => return store(dir, job, &content),
         Err(error) => error,
     };
     let Some(fallback) = fallback else {
         return Err(first);
     };
-    match guarded(encode, &job.frame, fallback).and_then(|content| store(dir, job, &content)) {
+    match guarded(encode, frame, fallback).and_then(|content| store(dir, job, &content)) {
         Ok(()) => {
             failed(&job.name, &first.context(format!("the still is {fallback} instead")));
             Ok(())

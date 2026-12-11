@@ -615,10 +615,7 @@ fn the_ide_config_names_the_home_of_the_distribution() {
         "main.class.name=com.intellij.idea.Main\nhome.path=idea_dist.dist/./Contents\n",
     )
     .unwrap();
-    assert_eq!(
-        dist_home(&config).unwrap(),
-        root.path().join("ide/idea_dist.dist/Contents")
-    );
+    assert_eq!(dist_home(&config).unwrap(), root.path().join("ide/idea_dist.dist/Contents"));
     fs::write(&config, "home.path=/out/../opt/idea.dist\n").unwrap();
     assert_eq!(dist_home(&config).unwrap(), PathBuf::from("/opt/idea.dist"));
     fs::write(&config, "main.class.name=com.intellij.idea.Main\n").unwrap();

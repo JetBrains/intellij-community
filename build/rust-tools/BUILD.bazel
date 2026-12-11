@@ -1,17 +1,19 @@
 # The shared configuration of the Rust tool workspaces. `README.md` is the spec: what every workspace has and the
-# commands that check it. `lints.toml`, `rustfmt.toml` and `clippy.toml` are the sources. `clippy-preserve-order.toml`
-# is a source that `clippyAdditions` of `sync.mjs` adds to some copies. `sync.mjs` writes the copies, and `defs.bzl`
-# holds the rules that apply them under Bazel.
+# commands that check it. `lints.toml`, `rustfmt.toml` and `clippy.toml` are the sources. Each other `clippy-*.toml` is
+# a source that `clippyAdditions` or `clippyCrateCopies` of `sync.mjs` adds to some copies. `sync.mjs` writes the
+# copies, and `defs.bzl` holds the rules that apply them under Bazel.
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load(":defs.bzl", "COMMUNITY_WORKSPACE_LINTS", "rust_lints_equal_check")
 
 # `community/.bazelrc` gives `clippy.toml` to the Bazel clippy aspect as `@rules_rust//rust/settings:clippy.toml`.
+# `rust_fmt_test` of `defs.bzl` reads `rustfmt.toml`.
 # `sync.mjs --render` writes the copy of one workspace, which a Bazel test of that workspace compares with its copy.
 exports_files(
     [
         "clippy.toml",
         "lints.toml",
+        "rustfmt.toml",
         "sync.mjs",
     ],
     visibility = ["//visibility:public"],

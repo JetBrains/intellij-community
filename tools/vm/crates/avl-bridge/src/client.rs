@@ -386,12 +386,16 @@ fn of_io(error: io::Error) -> ErrorKind {
     }
 }
 
-/// One line of an answer's head, without its line end.
-fn read_head_line(reader: &mut impl BufRead) -> Result<String, ErrorKind> {
+/// One line of an answer's head, without its line end. `head` holds what is left of the [`MAX_HEAD_BYTES`] of the head,
+/// so a line without its end tells a head that is too long from a connection that closed, such as at the exit of the IDE.
+fn read_head_line<R: BufRead>(head: &mut io::Take<R>) -> Result<String, ErrorKind> {
     let mut line = Vec::new();
-    reader.read_until(b'\n', &mut line).map_err(of_io)?;
+    head.read_until(b'\n', &mut line).map_err(of_io)?;
     if line.pop() != Some(b'\n') {
-        return Err(protocol(format!("the answer's head ended early or passed {MAX_HEAD_BYTES} bytes")));
+        if head.limit() == 0 {
+            return Err(protocol(format!("the answer's head passed {MAX_HEAD_BYTES} bytes")));
+        }
+        return Err(protocol("the connection closed before the answer's head ended".to_owned()));
     }
     if line.last() == Some(&b'\r') {
         line.pop();

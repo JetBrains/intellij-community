@@ -331,7 +331,10 @@ fn project_takes_the_find_in_files_arm_with_its_queries() {
     assert_eq!(args.queries, ["FindModel", "create Searcher"]);
     assert_eq!(args.directory, None);
     assert!(args.in_place);
-    assert_eq!(args.context_plugins.as_deref(), Some("//platform/unified:performance_testing_plugin_dir"));
+    assert_eq!(
+        args.context_plugins.as_deref(),
+        Some("//platform/unified:performance_testing_plugin_dir")
+    );
     assert_eq!(
         args.arms(),
         Ok(vec![

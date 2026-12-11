@@ -51,10 +51,19 @@ pub const LINUX_GUEST_LIVE_LABEL: &str = "//plugins/air/tests/integration/ui:ui_
 /// run that holds this lane builds [`LIGHT_LABEL`] or [`LINUX_GUEST_LIGHT_LABEL`], and no other lane.
 pub const LIGHT_LANE: &str = "ui-light";
 
-/// The Bazel target of the runtime descriptor of a macOS guest for [`LIGHT_LANE`].
+/// The performance lane. It runs JetBrains Light too, so the IDE of a measurement loads no module that a user of Light
+/// does not have. A run that holds it builds the descriptor of [`LIGHT_LANE`].
+pub const PERF_LANE: &str = "ui-perf";
+
+/// Whether `lane` runs JetBrains Light: [`LIGHT_LANE`] or [`PERF_LANE`].
+pub fn runs_light(lane: &str) -> bool {
+    lane == LIGHT_LANE || lane == PERF_LANE
+}
+
+/// The Bazel target of the runtime descriptor of a macOS guest for a lane that [`runs_light`].
 pub const LIGHT_LABEL: &str = "//plugins/air/tests/integration/ui:ui_daemon_light";
 
-/// The Bazel target of the runtime descriptor of a Linux guest for [`LIGHT_LANE`].
+/// The Bazel target of the runtime descriptor of a Linux guest for a lane that [`runs_light`].
 pub const LINUX_GUEST_LIGHT_LABEL: &str = "//plugins/air/tests/integration/ui:ui_daemon_linux_guest_light";
 
 /// The prefix of every daemon run id. Only a daemon start sends a supervisor `start` with it, so it is what lets a

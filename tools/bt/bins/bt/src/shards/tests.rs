@@ -3,7 +3,7 @@ use serde_json::json;
 
 use super::*;
 use crate::execute::execute;
-use bt_core::fake::{AttemptSpec, FakeRuntime, REPO_ROOT, attempt, bep_lines, refusal, test_result_event};
+use bt_core::fake::{AttemptSpec, FakeRuntime, REPO_ROOT, attempt, bep_lines, refusal, test_result_event, timed_report};
 use bt_core::result::INTERRUPTED_DETAIL;
 use bt_core::runtime::SpawnResult;
 
@@ -11,15 +11,6 @@ const LABEL: &str = "//plugins/air/x:x-tests_test";
 const FILE: &str = "plugins/air/x/x-tests_test.class-weights.tsv";
 const BEP_PATH: &str = "/tmp/air-bazel-test-bep.json";
 const HEADER: &str = "# Share of the class time of //plugins/air/x:x-tests_test, in percent, for its heavy test classes. Written by: bt shards --write //plugins/air/x:x-tests_test\n";
-
-/// A test.xml with one suite per class and its seconds.
-fn report(suites: &[(&str, f64)]) -> String {
-    let body: String = suites
-        .iter()
-        .map(|(name, seconds)| format!(r#"<testsuite name="{name}" tests="1" time="{seconds}"/>"#))
-        .collect();
-    format!("<testsuites>{body}</testsuites>")
-}
 
 /// A checkout with the packages of the tests, whose `bazel test` writes no file of its own.
 fn checkout() -> FakeRuntime {
@@ -29,6 +20,19 @@ fn checkout() -> FakeRuntime {
         ("plugins/air/y/BUILD.bazel", ""),
     ]);
     fake.state().spawn_result = SpawnResult::default();
+    fake
+}
+
+/// A checkout whose run of `LABEL` has two shards, of one class each.
+fn checkout_with_two_shards() -> FakeRuntime {
+    let fake = checkout();
+    run_with(
+        &fake,
+        &[
+            shard(LABEL, 1, timed_report(&[("com.A", 40.0)])),
+            shard(LABEL, 2, timed_report(&[("com.B", 40.0)])),
+        ],
+    );
     fake
 }
 
@@ -105,9 +109,9 @@ fn a_run_writes_the_heavy_top_level_classes_of_each_sharded_target() {
             shard(
                 LABEL,
                 1,
-                report(&[("com.b.Second", 50.0), ("com.b.Second$Inner", 9.0), ("com.a.Light", 1.0)]),
+                timed_report(&[("com.b.Second", 50.0), ("com.b.Second$Inner", 9.0), ("com.a.Light", 1.0)]),
             ),
-            shard(LABEL, 2, report(&[("com.a.First$Only", 30.0), ("com.c.Split", 19.0)])),
+            shard(LABEL, 2, timed_report(&[("com.a.First$Only", 30.0), ("com.c.Split", 19.0)])),
         ],
     );
     let outcome = shards(&["--write", LABEL], &fake);
@@ -156,32 +160,32 @@ fn each_target_gets_a_line_and_a_refusal_fails_the_command_at_the_end() {
     run_with(
         &fake,
         &[
-            shard("//plugins/air/x:a_test", 1, report(&[("com.A", 40.0)])),
+            shard("//plugins/air/x:a_test", 1, timed_report(&[("com.A", 40.0)])),
             Shard {
                 status: "FAILED",
                 ..shard("//plugins/air/x:a_test", 2, failed.to_owned())
             },
-            shard("//plugins/air/x:b_test", 1, report(&[("com.B", 40.0)])),
+            shard("//plugins/air/x:b_test", 1, timed_report(&[("com.B", 40.0)])),
             Shard {
                 status: "TIMEOUT",
                 ..shard("//plugins/air/x:b_test", 2, timed_out)
             },
-            shard("//plugins/air/x:c_test", 1, report(&[("com.C", 40.0)])),
+            shard("//plugins/air/x:c_test", 1, timed_report(&[("com.C", 40.0)])),
             Shard {
                 xml: None,
                 ..shard("//plugins/air/x:c_test", 2, String::new())
             },
-            shard("//plugins/air/x:d_test", 1, report(&[("com.D", 40.0)])),
-            shard("//plugins/air/x:d_test", 2, report(&[("com.D", 40.0)])),
-            shard("//plugins/air/x:e_test", 1, report(&[("com.E", 300.0)])),
-            shard("//plugins/air/x:e2_test", 1, report(&[("com.E2", 300.0)])),
+            shard("//plugins/air/x:d_test", 1, timed_report(&[("com.D", 40.0)])),
+            shard("//plugins/air/x:d_test", 2, timed_report(&[("com.D", 40.0)])),
+            shard("//plugins/air/x:e_test", 1, timed_report(&[("com.E", 300.0)])),
+            shard("//plugins/air/x:e2_test", 1, timed_report(&[("com.E2", 300.0)])),
             Shard {
                 cached: true,
-                ..shard("//plugins/air/x:g_test", 1, report(&[("com.G1", 40.0)]))
+                ..shard("//plugins/air/x:g_test", 1, timed_report(&[("com.G1", 40.0)]))
             },
-            shard("//plugins/air/x:g_test", 2, report(&[("com.G2", 40.0)])),
-            shard("//plugins/air/x:f_test", 1, report(&[("com.F1", 0.0)])),
-            shard("//plugins/air/x:f_test", 2, report(&[("com.F2", 0.0)])),
+            shard("//plugins/air/x:g_test", 2, timed_report(&[("com.G2", 40.0)])),
+            shard("//plugins/air/x:f_test", 1, timed_report(&[("com.F1", 0.0)])),
+            shard("//plugins/air/x:f_test", 2, timed_report(&[("com.F2", 0.0)])),
         ],
     );
     let outcome = shards(&["--write", "//plugins/air/x:all"], &fake);
@@ -207,7 +211,7 @@ fn each_target_gets_a_line_and_a_refusal_fails_the_command_at_the_end() {
 #[test]
 fn a_community_target_writes_into_community_and_an_unbuilt_target_is_refused() {
     let fake = checkout();
-    let report_of = |name: &str| report(&[(name, 5.0)]);
+    let report_of = |name: &str| timed_report(&[(name, 5.0)]);
     let xml_one: &'static str = "/exec/testlogs/t1/test.xml";
     let xml_two: &'static str = "/exec/testlogs/t2/test.xml";
     fake.put_absolute(xml_one, &report_of("com.T"));
@@ -246,14 +250,7 @@ fn a_community_target_writes_into_community_and_an_unbuilt_target_is_refused() {
 /// `--dry-run` runs the targets and writes nothing.
 #[test]
 fn a_dry_run_runs_and_writes_nothing() {
-    let fake = checkout();
-    run_with(
-        &fake,
-        &[
-            shard(LABEL, 1, report(&[("com.A", 40.0)])),
-            shard(LABEL, 2, report(&[("com.B", 40.0)])),
-        ],
-    );
+    let fake = checkout_with_two_shards();
     let outcome = shards(&["--write", LABEL, "--dry-run"], &fake);
     assert_eq!(fake.spawned().len(), 1);
     assert_eq!(
@@ -297,8 +294,8 @@ fn a_write_merges_with_the_file_on_the_disk_unless_fresh() {
     run_with(
         &fake,
         &[
-            shard(LABEL, 1, report(&[("com.A", 12.0)])),
-            shard(LABEL, 2, report(&[("com.B", 40.0)])),
+            shard(LABEL, 1, timed_report(&[("com.A", 12.0)])),
+            shard(LABEL, 2, timed_report(&[("com.B", 40.0)])),
         ],
     );
     fake.put(FILE, &format!("{HEADER}20.00\tcom.A\n80.00\tcom.B\n"));
@@ -380,8 +377,8 @@ fn a_merge_above_one_hundred_percent_takes_every_row_from_the_run() {
     run_with(
         &fake,
         &[
-            shard(LABEL, 1, report(&[("com.A", 50006.0)])),
-            shard(LABEL, 2, report(&[("com.B", 40006.0), ("com.C", 9988.0)])),
+            shard(LABEL, 1, timed_report(&[("com.A", 50006.0)])),
+            shard(LABEL, 2, timed_report(&[("com.B", 40006.0), ("com.C", 9988.0)])),
         ],
     );
     fake.put(FILE, &format!("{HEADER}70.00\tcom.A\n25.00\tcom.B\n"));
@@ -408,7 +405,7 @@ fn the_exit_follows_the_run_and_an_unfinished_run_writes_nothing() {
     run_with(
         &fake,
         &[
-            shard(LABEL, 1, report(&[("com.A", 40.0)])),
+            shard(LABEL, 1, timed_report(&[("com.A", 40.0)])),
             Shard {
                 status: "FAILED",
                 ..shard(LABEL, 2, failed.to_owned())
@@ -419,14 +416,7 @@ fn the_exit_follows_the_run_and_an_unfinished_run_writes_nothing() {
     assert_eq!(red.exit_code, exit::TEST_FAILED, "{}", red.text);
     assert!(file(&fake, FILE).is_some(), "{}", red.text);
 
-    let fake = checkout();
-    run_with(
-        &fake,
-        &[
-            shard(LABEL, 1, report(&[("com.A", 40.0)])),
-            shard(LABEL, 2, report(&[("com.B", 40.0)])),
-        ],
-    );
+    let fake = checkout_with_two_shards();
     fake.state().spawn_result = SpawnResult {
         exit_code: 8,
         output: "interrupted".to_owned(),
@@ -443,7 +433,10 @@ fn the_exit_follows_the_run_and_an_unfinished_run_writes_nothing() {
 
     let fake = checkout();
     for (shard, class) in [(1, "com.A"), (2, "com.B")] {
-        fake.put_absolute(&format!("/exec/testlogs/x/shard_{shard}_of_3/test.xml"), &report(&[(class, 40.0)]));
+        fake.put_absolute(
+            &format!("/exec/testlogs/x/shard_{shard}_of_3/test.xml"),
+            &timed_report(&[(class, 40.0)]),
+        );
     }
     let event = |shard: i64, xml: &'static str| {
         test_result_event(&AttemptSpec {
@@ -469,7 +462,7 @@ fn the_exit_follows_the_run_and_an_unfinished_run_writes_nothing() {
 
 /// The merge of recorded rows with a run of two shards whose classes take these seconds. The seconds sum to 10 000, so
 /// the seconds of a class are its share in hundredths of a percent, exactly.
-fn merge(recorded: &[(&str, u64)], run: &[(&'static str, f64)]) -> (Vec<(String, u64)>, (usize, usize, usize)) {
+fn merge(recorded: &[(&str, u64)], run: &[(&'static str, f64)]) -> (BTreeMap<String, u64>, (usize, usize, usize)) {
     let recorded: BTreeMap<String, u64> = recorded.iter().map(|(class, share)| ((*class).to_owned(), *share)).collect();
     let run: BTreeMap<&str, f64> = run.iter().copied().collect();
     assert!(
@@ -478,7 +471,13 @@ fn merge(recorded: &[(&str, u64)], run: &[(&'static str, f64)]) -> (Vec<(String,
     );
     let rows = merge_rows(&recorded, &run, 2);
     let counts = RowCounts::of(&recorded, &rows);
-    (rows.into_iter().collect(), (counts.changed, counts.entered, counts.left))
+    (rows, (counts.changed, counts.entered, counts.left))
+}
+
+/// Asserts that `rows` are `expected`, in order.
+fn assert_rows(rows: &BTreeMap<String, u64>, expected: &[(&str, u64)]) {
+    let rows: Vec<(&str, u64)> = rows.iter().map(|(class, share)| (class.as_str(), *share)).collect();
+    assert_eq!(rows, expected);
 }
 
 /// A recorded row keeps its value while the new share stays within a factor of 1.5, both edges included. It changes
@@ -508,10 +507,9 @@ fn a_write_keeps_the_rows_whose_shares_stay_within_the_factor() {
             ("com.Rest", 4993.0),
         ],
     );
-    let rows: Vec<(&str, u64)> = rows.iter().map(|(class, share)| (class.as_str(), *share)).collect();
-    assert_eq!(
-        rows,
-        [
+    assert_rows(
+        &rows,
+        &[
             ("com.Changed", 1560),
             // the ratio 0.3 is outside the factor, and 0.90 % is not below the leave edge of 0.83 %
             ("com.FallsLow", 90),
@@ -520,7 +518,7 @@ fn a_write_keeps_the_rows_whose_shares_stay_within_the_factor() {
             ("com.KeptLow", 300),
             ("com.Rest", 4993),
             ("com.Stays", 100),
-        ]
+        ],
     );
     assert_eq!(counts, (2, 1, 2));
 }
@@ -539,10 +537,9 @@ fn a_class_enters_at_its_share_of_an_even_shard() {
             ("com.Rest", 9349.5),
         ],
     );
-    let rows: Vec<(&str, u64)> = rows.iter().map(|(class, share)| (class.as_str(), *share)).collect();
-    assert_eq!(
-        rows,
-        [("com.AtEntry", 125), ("com.Half", 200), ("com.Quarter", 200), ("com.Rest", 9349)]
+    assert_rows(
+        &rows,
+        &[("com.AtEntry", 125), ("com.Half", 200), ("com.Quarter", 200), ("com.Rest", 9349)],
     );
     assert_eq!(counts, (0, 4, 0));
     assert_eq!(
@@ -562,8 +559,7 @@ fn the_rows_of_a_run_sum_to_at_most_one_hundred_percent() {
         .into_iter()
         .collect();
     let rows = merge_rows(&BTreeMap::new(), &run, 2);
-    let shares: Vec<(&str, u64)> = rows.iter().map(|(class, share)| (class.as_str(), *share)).collect();
-    assert_eq!(shares, [("com.A", 2000), ("com.B", 3000), ("com.C", 4998)]);
+    assert_rows(&rows, &[("com.A", 2000), ("com.B", 3000), ("com.C", 4998)]);
     let text = rows_text("//p:t", &rows);
     assert_eq!(parse_rows(&text), Ok(rows));
 }

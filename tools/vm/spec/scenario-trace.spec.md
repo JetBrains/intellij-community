@@ -276,7 +276,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - A command line holds no whitespace between its tokens. So a program that a lane reads from a pretty-printed
   suite document stays on one line. The strings of the program keep their text.
   [@test] ../crates/avl-trace/src/protocol/tests.rs (`a_program_from_a_pretty_printed_document_is_written_on_one_line`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_pretty_printed_suite_document_reaches_the_recorder_one_line_per_command`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_pretty_printed_suite_document_reaches_the_recorder_one_line_per_command`)
 
 - The lane waits for an ack after `hello`, `scenario`, `snap` and `done` only. Every other op costs the
   scenario no time.
@@ -332,10 +332,20 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - In a scenario with a video, an `attach` of the media type `image/png` becomes the lossy AVIF picture
   `attach/NNNN.avif`. The recorder removes the lane file. The record names `image/avif` and the picture's file.
   The picture follows the rules of a snapshot's picture. It is encoded off the lane's path, and it falls back to
-  lossless. The same picture as the previous one names the file of the previous one. The attachment pictures have a
-  writer of their own, so a picture and a still never name the file of the other.
+  lossless. A PNG with the same bytes as the previous PNG attachment names the file of the previous one. The
+  attachment pictures have a writer of their own, so a picture and a still never name the file of the other.
   [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_attachment_becomes_a_lossy_avif_picture_in_a_scenario_with_a_video`)
   [@test] ../crates/avl-record/src/attach/tests.rs (`equal_consecutive_png_attachments_name_one_file`)
+
+- The encoders of the attachment pictures decode the PNG too. The command loop only reads the file and checks its
+  header, so a burst of attachments does not hold up the snapshot after it. A PNG whose header does not decode stays
+  a PNG. A PNG that breaks after its header has no picture, and an `air.trace.error` from `still` names the file.
+  [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_that_does_not_decode_is_kept_as_it_is_and_recorded`)
+  [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_that_breaks_after_its_header_names_a_picture_that_the_writer_reports`)
+
+- The queue of the attachment pictures holds 64 PNG documents and never waits. A PNG past a full queue stays a PNG,
+  and an `air.trace.error` says why.
+  [@test] ../crates/avl-record/src/attach/tests.rs (`a_png_that_the_full_queue_cannot_take_is_kept_as_it_is_and_recorded`)
 
 - In a scenario without a video, a PNG attachment stays a PNG. A lossless WebP of the recorder is larger than the PNG
   of the IDE. A PNG with the same bytes as the previous PNG attachment that the bundle keeps as a PNG
@@ -388,15 +398,15 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   `lane-run` names the launcher `bazel` and the root `$TEST_UNDECLARED_OUTPUTS_DIR/air-traces`. A bundle does
   not hold the full `idea.log`. That log and the other evidence of a run that is not green go to
   `$TEST_UNDECLARED_OUTPUTS_DIR/lane`, as [the controller spec](lane-controller.spec.md) states under `lane-run`.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_bazel_test_roots_the_bundles_in_its_outputs_directory`)
 
 - The lane daemon writes one `call` for each bridge request, and one for each step of a chain after it.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
 
 - The lane daemon photographs the first failure of a scenario once, in the span that failed. It attaches the IDE
   dump of a slow step to the span of that step.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_failure_is_photographed_once_in_its_own_span_and_fails_the_spans_it_unwinds`)
 
 - The lane daemon says on its stream when its recorder loses a trace. The causes are a recorder that did not
@@ -405,7 +415,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_refused_scenario_gets_no_further_command_and_is_the_failure_of_the_session`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_recorder_that_went_away_is_the_failure_of_the_session`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`only_a_recorder_that_did_not_start_is_a_failure_of_a_quiet_session`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_recorder_that_refuses_the_scenarios_is_one_trace_failure_of_the_stream`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_recorder_that_refuses_the_scenarios_is_one_trace_failure_of_the_stream`)
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`a_trace_failure_of_the_lane_daemon_decodes_and_keeps_its_bytes`)
 
 ### Capture and video
@@ -479,9 +489,14 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   [@test] ../crates/avl-record/src/session/tests.rs (`a_snapshot_names_the_time_of_each_of_its_parts`)
   [@test] ../crates/avl-record/src/session/tests.rs (`a_session_without_a_bridge_still_takes_pictures`)
 
-- The encoding of a picture runs after the ack, on a bounded writer. `done` waits for every still before it writes
-  the manifest.
+- The encoding of a picture runs after the ack, on a bounded writer. The recorder waits for every picture of a bundle
+  before it writes the manifest.
   [@test] ../crates/avl-record/src/stills/tests.rs
+
+- The `done` ack follows the spans, the video and the log slice. It does not wait for the encoders: a thread of the
+  recorder closes the bundle after them. The next `done` and the end of the input wait for that thread, so the
+  encoders are at most one scenario behind the lane.
+  [@test] ../crates/avl-record/src/attach/tests.rs (`the_done_ack_does_not_wait_for_the_attachment_pictures`)
 
 - The writer runs one encoder per two cores, at least 1 and at most 4, over one queue. The encoders take the queued
   pictures at once. A picture's file name is fixed when the snapshot is taken, so the order of the writes does not
@@ -558,7 +573,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 
 - The reason of the daemon's first `traceFailed` record comes first in `tracesError`, before a pack or pull
   failure. It never changes the verdict either.
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_trace_failure_of_the_daemon_is_the_traces_error_of_an_iteration_without_traces`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/evidence.rs (`a_trace_failure_of_the_daemon_is_the_traces_error_of_an_iteration_without_traces`)
 
 - The Linux guest installs no video encoder. The recorder carries its own, so a Linux worker records video.
   [@test] ../crates/avl-vm/src/worker/docker/tests.rs
@@ -714,7 +729,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   [@test] ../crates/avl-trace-tools/src/discover/tests.rs (`a_zip_inside_a_zip_is_extracted_once_and_read_as_a_zip`)
   [@test] ../crates/avl-trace-tools/src/discover/tests.rs (`an_inner_zip_that_does_not_read_is_reported_and_leaves_nothing`)
   [@test] ../crates/avl-trace-tools/src/discover/tests.rs (`a_zip_inside_a_bundle_is_not_opened`)
-  [@test] ../crates/air-trace/src/serve/tests.rs (`a_zip_inside_a_zip_is_served_from_its_extraction`)
+  [@test] ../crates/air-trace/src/serve/tests/bundles.rs (`a_zip_inside_a_zip_is_served_from_its_extraction`)
 
 - `--teamcity <build id or URL>` resolves a build through the REST API, a composite build to the builds that ran
   under it. It downloads the `bazel.logs.zip` of each once into the cache, as `tc-<server hash>-<build id>/`. Each zip
@@ -729,7 +744,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - The controller's pulled zips are the iteration zips under `workers/*/reports/*/traces/` and the scenario zips
   under `runs/*/traces/*/`. A scenario zip has the bundle id that the controller's `traceReady` names, and a
   zip that arrives while the server runs is announced.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`the_vm_runs_root_finds_per_scenario_zips`)
+  [@test] ../crates/air-trace/src/serve/tests/service/scans.rs (`the_vm_runs_root_finds_per_scenario_zips`)
 
 - `GET /__air/runs` answers every bundle found, grouped by run, and the state of each root. A bundle has a
   stable opaque id, so a viewer URL survives a restart.
@@ -738,12 +753,12 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - `GET /__air/runs` also answers `controllerRuns`: one summary for each journal under `runs/*/events.ndjson`,
   newest first. A summary has the command line, the start, the passed and failed tests, the traces, and the
   exit. A run without `runFinished` is running, and it is stopped after an hour with no record.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`controller_runs_are_listed_from_their_journals`)
+  [@test] ../crates/air-trace/src/serve/tests/service/journals.rs (`controller_runs_are_listed_from_their_journals`)
 
 - `GET /__air/run/<runId>?from=<offset>` answers the run's summary and the complete records of its journal from
   the byte offset on, with the offset to ask for next. An offset past the end reads from the start again. A run
   id is one path component, and a journal linked out of the runs directory is 403.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`the_run_route_answers_the_journal_from_an_offset`)
+  [@test] ../crates/air-trace/src/serve/tests/service/journals.rs (`the_run_route_answers_the_journal_from_an_offset`)
 
 - `GET /__air/bundle/<id>/<path>` serves one file with `Range`.
   [@test] ../crates/air-trace/src/serve/tests.rs
@@ -755,13 +770,13 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - `GET /__air/events` sends `run-appended` with `{runId}` when a run's journal grows, and when a new run appears.
   The watcher follows the runs directory, the directory of each running run, and each run directory without a
   journal. A record that changes a count also changes the listing, and `runs-changed` follows.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`run_appended_is_sent_when_a_journal_grows`)
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`a_run_directory_seen_before_its_journal_is_watched`)
+  [@test] ../crates/air-trace/src/serve/tests/service/journals.rs (`run_appended_is_sent_when_a_journal_grows`)
+  [@test] ../crates/air-trace/src/serve/tests/service/scans.rs (`a_run_directory_seen_before_its_journal_is_watched`)
 
 - A file event can come late or not at all. The server reads the runs directory every second, so a new run is
   announced without its event. A watcher that dropped events sends a rescan notice, and the notice starts a scan.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`a_new_run_is_announced_without_a_file_event`)
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`a_rescan_notice_of_the_watcher_starts_a_scan`)
+  [@test] ../crates/air-trace/src/serve/tests/service/scans.rs (`a_new_run_is_announced_without_a_file_event`)
+  [@test] ../crates/air-trace/src/serve/tests/service/scans.rs (`a_rescan_notice_of_the_watcher_starts_a_scan`)
 
 - `POST /__air/plan` answers the planner's result for `{text}`, or for a dropped file whose bytes are the body
   and whose name is `?fileName=`. It adds the bundles of the server's listing for the scenarios the plan names,
@@ -771,13 +786,13 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - `POST /__air/plan` answers 400 for a request that it cannot read, and 422 for a plan that it cannot make.
   Both answers are `{error, code}`. `error` is the message, and the viewer shows it. `code` is
   `plan_request_unreadable`, `no_checkout` or `plan_failed`.
-  [@test] ../crates/air-trace/src/serve/tests.rs (`plan_joins_the_resolved_scenarios_with_the_bundles_on_disk`)
-  [@test] ../crates/air-trace/src/serve/tests.rs (`plan_outside_a_checkout_is_refused_with_its_code`)
+  [@test] ../crates/air-trace/src/serve/tests/plans.rs (`plan_joins_the_resolved_scenarios_with_the_bundles_on_disk`)
+  [@test] ../crates/air-trace/src/serve/tests/plans.rs (`plan_outside_a_checkout_is_refused_with_its_code`)
 
 - The routes that the viewer reads keep one contract, the file `serve-transcript.json` of the trace testdata. It
   holds the request, the status, the headers and the shape of the answer of each route. It also holds the first
   frames of the event stream. A test of the server and a test of the site both read it.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`the_routes_answer_what_the_site_reads`)
+  [@test] ../crates/air-trace/src/serve/tests/service/routes.rs (`the_routes_answer_what_the_site_reads`)
   [@test] ../../../../plugins/air/docs/src/trace/runJournal.test.ts (`the runs, one run and one bundle carry the fields the site reads`)
 
 - `/air/` serves the built docs site from `out/air-site`, with the single-page fallback. `/` redirects to
@@ -788,9 +803,9 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   The server then runs `pnpm --dir plugins/air/docs build` once, in the background, with its output in its log. The
   placeholder page says that the site is building, and loads again. After a failure it says why, with the
   last lines of the build.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`the_site_is_built_once_while_the_placeholder_says_so`)
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`a_failed_site_build_says_why`)
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`a_current_site_is_not_built`)
+  [@test] ../crates/air-trace/src/serve/tests/service/site.rs (`the_site_is_built_once_while_the_placeholder_says_so`)
+  [@test] ../crates/air-trace/src/serve/tests/service/site.rs (`a_failed_site_build_says_why`)
+  [@test] ../crates/air-trace/src/serve/tests/service/site.rs (`a_current_site_is_not_built`)
 
 - Every answer carries the header `X-Air-Trace: serve`. `avl_host_sys::viewer::probe_viewer` sends one `HEAD`
   of `/__air/runs` and knows the server by that header.
@@ -807,7 +822,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 
 - `--idle-exit DURATION` stops the server after that long with no request in progress and no open event
   stream. It is 30 minutes with `--detach`, and 0, which never stops, without it.
-  [@test] ../crates/air-trace/src/serve/tests/service.rs (`the_server_stops_when_idle_but_not_while_a_stream_is_open`)
+  [@test] ../crates/air-trace/src/serve/tests/service/idle.rs (`the_server_stops_when_idle_but_not_while_a_stream_is_open`)
   [@test] ../crates/air-trace/src/serve/tests/service.rs (`detach_starts_one_server_that_stops_when_idle`)
 
 - `avl-trace` owns the viewer's URLs: `runs_url`, `run_url` and `viewer_url`. The site's route table spells the
@@ -862,7 +877,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - The planner plans a suite of an explicit-only lane when its own class names it. Its warning names the cost of the
   lane. Each scenario of `ui-live` spends a billed turn, and another lane runs only when a caller names it. The
   live lane gets the piped guest run and no host line, because a host refuses the live lane.
-  [@test] ../crates/air-trace/src/plan/tests.rs (`an_explicit_only_class_plans_the_piped_guest_run_and_no_host_run_of_the_live_lane`)
+  [@test] ../crates/air-trace/src/plan/tests/classes.rs (`an_explicit_only_class_plans_the_piped_guest_run_and_no_host_run_of_the_live_lane`)
 
 - The planner answers commands and never starts a run. The exit is 0 when it reached something, 3 when it
   reached nothing, 2 for usage, and 1 for an unreadable checkout.
