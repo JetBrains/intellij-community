@@ -294,8 +294,8 @@ class BazelJUnitXmlTestMetadataBuildTargetTest {
       testCase(suiteName = "com.example.FirstTest", className = null, name = "Class Configuration") to
         "com.example.FirstTest: Class Configuration",
       // a Rust test: the suite is the Bazel label, the class name is the module path
-      testCase(suiteName = "//plugins/air/native/air-acp:air-acp-test", className = "channel::tests", name = "a_change_keeps_them") to
-        "//plugins/air/native/air-acp:air-acp-test: channel::tests.a_change_keeps_them",
+      testCase(suiteName = "//plugins/air/native/host/air-acp:air-acp-test", className = "channel::tests", name = "a_change_keeps_them") to
+        "//plugins/air/native/host/air-acp:air-acp-test: channel::tests.a_change_keeps_them",
       // a test without a class name, such as clippy, has the name of its suite
       testCase(suiteName = "plugins/air/native/clippy-linux-x86_64", className = null, name = "plugins/air/native/clippy-linux-x86_64") to
         "plugins/air/native/clippy-linux-x86_64",

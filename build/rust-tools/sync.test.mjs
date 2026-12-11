@@ -217,7 +217,7 @@ describe("clippyCrateCopies", () => {
       equal(crates.length > 0, true)
       deepEqual(crates, crates.toSorted())
       for (const crate of crates) {
-        match(crate, /^[^/]+$/)
+        match(crate, /^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/)
       }
       const texts = additions.map((name) => {
         match(name, /^[^/]+\.toml$/)
@@ -420,7 +420,7 @@ describe("runCli", () => {
     for (const args of [
       ["other/Cargo.toml", "clippy.toml", "/none/out"],
       ["plugins/air/native/Cargo.toml", "lints.toml", "/none/out"],
-      ["plugins/air/native/Cargo.toml", "air-ahp/clippy.toml", "/none/out"],
+      ["plugins/air/native/Cargo.toml", "shared/air-ahp/clippy.toml", "/none/out"],
       ["plugins/air/native/Cargo.toml", "clippy.toml"],
       ["plugins/air/native/Cargo.toml", "clippy.toml", "/none/out", "--check"],
     ]) {
