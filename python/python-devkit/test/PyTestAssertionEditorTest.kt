@@ -58,8 +58,9 @@ class PyTestAssertionEditorTest {
     assertEquals("Test assertion: Unknown directive 'WEAK-WARNING'. Did you mean 'WEAK_WARNING'?", error.description)
     assertEquals("WEAK-WARNING", error.text)
 
+    val intention = myFixture.findSingleIntention("Replace with 'WEAK_WARNING'")
     withContext(Dispatchers.EDT) {
-      myFixture.launchAction(myFixture.findSingleIntention("Replace with 'WEAK_WARNING'"))
+      myFixture.launchAction(intention)
       assertEquals(javaTest(testCall("x = 1 # WEAK_WARNING message")), hostText())
     }
   }
@@ -75,8 +76,9 @@ class PyTestAssertionEditorTest {
     assertEquals("Test assertion: The assertions of this code line are not in the canonical form, so a correct result fails the test",
                  error.description)
 
+    val intention = myFixture.findSingleIntention("Write the assertions in the canonical form")
     withContext(Dispatchers.EDT) {
-      myFixture.launchAction(myFixture.findSingleIntention("Write the assertions in the canonical form"))
+      myFixture.launchAction(intention)
       assertEquals(javaTest(testCall("x = 1\n#   └ TYPE int")), hostText())
     }
   }
