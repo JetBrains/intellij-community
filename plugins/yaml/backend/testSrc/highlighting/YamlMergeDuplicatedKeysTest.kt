@@ -34,10 +34,8 @@ class YamlMergeDuplicatedKeysTest {
       prop:
         baz: 6
     """.trimIndent())
-    withContext(Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(
-        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
-    }
+    val intention = myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name"))
+    withContext(Dispatchers.EDT) { myFixture.checkPreviewAndLaunchAction(intention) }
     myFixture.checkResult("""
       prop:
         bar: 5
@@ -55,10 +53,8 @@ class YamlMergeDuplicatedKeysTest {
         baz: 6
         foo: 5
     """.trimIndent())
-    withContext(Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(
-        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
-    }
+    val intention = myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name"))
+    withContext(Dispatchers.EDT) { myFixture.checkPreviewAndLaunchAction(intention) }
     myFixture.checkResult("""
       prop:
         bar: 5
@@ -77,10 +73,8 @@ class YamlMergeDuplicatedKeysTest {
         - foo
         - moo
     """.trimIndent())
-    withContext(Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(
-        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
-    }
+    val intention = myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name"))
+    withContext(Dispatchers.EDT) { myFixture.checkPreviewAndLaunchAction(intention) }
     myFixture.checkResult("""
       prop:
         - bar
@@ -100,10 +94,8 @@ class YamlMergeDuplicatedKeysTest {
         - foo
         - moo
     """.trimIndent())
-    withContext(Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(
-        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
-    }
+    val intention = myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name"))
+    withContext(Dispatchers.EDT) { myFixture.checkPreviewAndLaunchAction(intention) }
     myFixture.checkResult("""
       prop:
         - bar
@@ -126,10 +118,8 @@ class YamlMergeDuplicatedKeysTest {
           kotlin:
               allWarningsAsErrors: true
     """.trimIndent())
-    withContext(Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(
-        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
-    }
+    val intention = myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name"))
+    withContext(Dispatchers.EDT) { myFixture.checkPreviewAndLaunchAction(intention) }
     myFixture.checkResult("""
       settings:
         compose: enabled

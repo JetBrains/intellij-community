@@ -320,11 +320,13 @@ abstract class AbstractYamlMultilineInjectionTest {
         
     """.trimIndent())
 
+    assertNotNull(myFixture.getAvailableIntention("Inject language or reference"))
     withContext(Dispatchers.EDT) {
-      assertNotNull(myFixture.getAvailableIntention("Inject language or reference"))
       InjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file, Injectable.fromLanguage(Language.findLanguageByID("XML")))
       myInjectionFixture.assertInjectedLangAtCaret("XML")
-      assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+    }
+    assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+    withContext(Dispatchers.EDT) {
       UnInjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file)
       myInjectionFixture.assertInjectedLangAtCaret(null)
     }
@@ -447,18 +449,18 @@ abstract class AbstractYamlMultilineInjectionTest {
   @Test
   fun testInjectedJsonBlockQuickfix(): Unit = timeoutRunBlocking {
     myFixture.enableInspections(JsonStandardComplianceInspection::class.java)
-    withContext(Dispatchers.EDT) {
-      myFixture.configureByText("test.yaml", """
+    myFixture.configureByText("test.yaml", """
       myyaml:
         #language=JSON
         json: |
           ab<caret>c: 1
 
-      """.trimIndent())
+    """.trimIndent())
 
-      myFixture.doHighlighting()
-      myInjectionFixture.assertInjectedLangAtCaret("JSON")
-      val wrapQuickfix = myFixture.getAvailableIntention("Wrap with double quotes")!!
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) { myInjectionFixture.assertInjectedLangAtCaret("JSON") }
+    val wrapQuickfix = myFixture.getAvailableIntention("Wrap with double quotes")!!
+    withContext(Dispatchers.EDT) {
       myFixture.launchAction(wrapQuickfix)
       myFixture.checkResult("""
       myyaml:
