@@ -61,6 +61,33 @@ An intermediate commit can hold the active change, and the push holds the archiv
 after a push. The archive commit of a change of several commits holds only the specs, the backlinks and the archived
 design. A reviewer then reads the change of the contract apart from the code.
 
+### D10. A Terminal change adds no copy-paste clone, and `code-gates.cmd --changed` checks the change before each commit.
+
+An agent often writes code again that the Terminal already has. The check fails only on a clone with a line of the
+change, so a change refactors only the places that it touches. The goal is not to remove the 270 older clones of the
+community part. The settings are those of Air: an exact match of 50 tokens and 5 lines.
+[`docs/commit.md`](../../../../docs/commit.md) gives the commands.
+
+### D11. The community part and the Ultimate part each have a config, and the Ultimate config also scans the community part.
+
+The community config names no path outside `community/`, because `community/` is public. Each check reads only the
+change under the directory of its config. The Ultimate check then finds an Ultimate copy of community code.
+
+### D12. A copy in the New Terminal or the Classic terminal stays with a marker, not with an ignore entry of its path.
+
+About 30 clones are copies between the Reworked terminal and the New Terminal. The package `block` also holds
+`block.reworked` and classes that the Reworked terminal imports, so an ignore of its path hides live code. The copy
+goes away with its implementation.
+
+### D13. A test that states its expected value in full can keep a copy with a marker.
+
+161 of the older clones are in the tests, and many are expected values that a test states by hand. A helper that
+builds them hides the expectation from the reader of the test.
+
+### D14. The checks before a commit and the commit message are in `docs/commit.md`, and `AGENTS.md` links it.
+
+Each session reads `AGENTS.md` in full. A rule of one step goes to the doc of that step, so `AGENTS.md` stays short.
+
 ## Alternatives rejected
 
 - **D1:**
@@ -90,6 +117,23 @@ design. A reviewer then reads the change of the contract apart from the code.
   - **The research and the plan in `master`.** The other developers rarely need them, and an agent can follow a stale
     plan.
 
+- **D10:**
+  - **A Claude Code hook after each turn.** Only Claude Code runs it, so other agents skip it. A hook also runs in the
+    middle of a refactor.
+  - **A gate on all clones in a Bazel test on CI, as Air has.** Air has no clone. The Terminal gate fails on each
+    older clone until a full burn-down.
+  - **A baseline of the older clones from a base revision.** `--baseline-from-ref` of jscpd makes a git worktree of
+    the whole checkout.
+  - **The similarity and the semantic scans as the gate.** They give many pairs of one shape. The copy lint of the
+    `duplicate-and-dead-code` skill runs them before a review.
+- **D11:**
+  - **One config in the Ultimate part only.** A checkout of the public repository then has no check.
+- **D12:**
+  - **An ignore of the path of the package `block`.** It also hides `block.reworked` and the classes that the
+    Reworked terminal imports.
+- **D14:**
+  - **The rules in `AGENTS.md`.** The file grows with each rule of one step.
+
 ## Consequences
 
 - Each spec and each design passes the sentence budgets of the kernel: 25 words for a sentence, and 20 for a
@@ -97,3 +141,9 @@ design. A reviewer then reads the change of the contract apart from the code.
 - The gate needs an Ultimate checkout. A community-only checkout runs only the OpenSpec CLI.
 - The Safe Push check of the Terminal tests runs the gate. The [`README.md`](../../../README.md) of the root says which
   changes start that check.
+- The check without `--changed` fails on the older clones. Only the check of a change is a rule, and no CI build runs
+  it. A CI gate needs a burn-down of the older clones first.
+- No check reads a change of `remote-dev/terminal` or `remote-dev/cwm-guest/plugins/terminal`, because a check reads
+  only the change under the directory of its config.
+- The shell integration scripts stay out of the scan. The scripts of the New Terminal and of the Reworked terminal are
+  copies by design.

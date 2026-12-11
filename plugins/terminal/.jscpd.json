@@ -1,0 +1,19 @@
+{
+  "path": ["."],
+  "format": ["kotlin", "java"],
+  "minTokens": 50,
+  "minLines": 5,
+  "ignorePattern": [
+    "(?m)^(import|package)\\s.*$",
+    "(?m)^// (Copyright|@spec) .*$",
+    "(?m)^\\s*\\* @spec\\b.*$",
+    "(?m)^@file:.*$"
+  ],
+  "ignore": [
+    "**/out/**",
+    "**/gen/**",
+    "**/*Icons.java",
+    "**/testData/**"
+  ],
+  "reporters": ["silent"]
+}
