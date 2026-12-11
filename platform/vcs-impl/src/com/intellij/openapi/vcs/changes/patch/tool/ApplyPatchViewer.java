@@ -189,12 +189,19 @@ class ApplyPatchViewer implements Disposable {
     List<AnAction> group = new ArrayList<>();
 
     if (!isReadOnly()) {
-      group.add(new MyToggleExpandByDefaultAction());
-      group.add(Separator.getInstance());
       group.add(new ShowDiffWithLocalAction());
       group.add(new ApplyNonConflictsAction());
     }
 
+    return group;
+  }
+
+  protected @NotNull List<AnAction> createRightToolbarActions() {
+    List<AnAction> group = new ArrayList<>();
+    if (!isReadOnly()) {
+      group.add(new MyToggleExpandByDefaultAction());
+    }
+    group.add(myEditorSettingsAction);
     return group;
   }
 

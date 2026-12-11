@@ -55,7 +55,8 @@
     <group id="Diff.EditorGutterPopupMenu">
       <group id="Diff.EditorGutterPopupMenu.EditorSettings"/>
     </group>
-    <group id="Diff.Binary.Settings" popup="true" icon="AllIcons.General.GearPlain" searchable="false"/>
+    <group id="Diff.Binary.Settings" class="com.intellij.diff.actions.impl.BinaryDiffOptionsActionGroup" popup="true"
+           icon="AllIcons.Actions.More" searchable="false"/>
     <group id="DirDiffMenu">
       <reference ref="DirDiffMenu.SynchronizeDiff"/>
       <reference ref="DirDiffMenu.SynchronizeDiff.All"/>

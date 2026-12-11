@@ -166,6 +166,7 @@ public abstract class DiffRequestProcessor
   private final @NotNull MyPanel myMainPanel;
   private final @NotNull Wrapper myContentPanel;
   private final @NotNull DiffHeaderToolbarPanel myTopPanel;
+  private final @NotNull JComponent myDiffToolChooserSeparator;
   private final @NotNull SegmentedButtonComponent<DiffTool> myDiffToolChooser;
   private final @NotNull ActionToolbar myToolbar;
   private final @NotNull HideWhenEmptyToolbar myRightToolbarBeforeDiffToolChooser;
@@ -245,12 +246,15 @@ public abstract class DiffRequestProcessor
     JComponent rightToolbarComponent = myRightToolbar.getComponent();
     rightToolbarComponent.setOpaque(false);
 
+    myDiffToolChooserSeparator = DiffHeaderToolbarUtil.createSeparator();
+    myDiffToolChooserSeparator.setVisible(false);
     myDiffToolChooser = createDiffToolChooser();
 
     var headerLayoutPanel = DiffHeaderToolbarUtil.createLayoutPanel(leftToolbarComponent,
                                                                     myToolbarStatusPanel,
                                                                     myProgressBar,
                                                                     rightToolbarBeforeDiffToolChooserComponent,
+                                                                    myDiffToolChooserSeparator,
                                                                     myDiffToolChooser,
                                                                     rightToolbarComponent);
     myTopPanel = new DiffHeaderToolbarPanel(new BorderLayout());
@@ -704,6 +708,7 @@ public abstract class DiffRequestProcessor
 
     myRightToolbar.setTargetComponent(myContentPanel.getTargetComponent());
     ((ActionToolbarImpl)myRightToolbar).reset();
+    myRightToolbar.updateActionsAsync();
   }
 
   public @NotNull ActionToolbar getToolbar() {
@@ -939,6 +944,7 @@ public abstract class DiffRequestProcessor
       myDiffToolChooser.setItems(Collections.emptyList());
       myDiffToolChooser.setSelectedItem(null);
       myDiffToolChooser.setVisible(false);
+      myDiffToolChooserSeparator.setVisible(false);
       return;
     }
 
@@ -957,6 +963,7 @@ public abstract class DiffRequestProcessor
     final var fActiveTool = activeTool;
     var hasChoice = ContainerUtil.find(tools, tool -> fActiveTool != tool) != null;
     myDiffToolChooser.setVisible(hasChoice);
+    myDiffToolChooserSeparator.setVisible(hasChoice);
   }
 
   private class MyChangeDiffToolActionGroup extends ActionGroup implements DumbAware {

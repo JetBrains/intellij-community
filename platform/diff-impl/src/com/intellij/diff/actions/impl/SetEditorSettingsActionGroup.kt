@@ -17,6 +17,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.ToggleAction
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.ex.ActionUtil.copyFrom
 import com.intellij.openapi.diff.DiffBundle
 import com.intellij.openapi.editor.Editor
@@ -31,12 +32,16 @@ import org.jetbrains.annotations.NonNls
 open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
   private val textSettings: TextDiffSettingsHolder.TextDiffSettings,
   private val editorsSupplier: () -> List<Editor>,
-) : ActionGroup(DiffBundle.message("editor.settings"), null, AllIcons.General.GearPlain), DumbAware {
+) : ActionGroup(DiffBundle.message("diff.options"), null, AllIcons.Actions.More), DumbAware {
   @ApiStatus.Internal
   constructor(
     textSettings: TextDiffSettingsHolder.TextDiffSettings,
     editors: List<Editor>,
   ) : this(textSettings, { editors })
+
+  init {
+    templatePresentation.putClientProperty(ActionUtil.HIDE_DROPDOWN_ICON, true)
+  }
 
   private var syncScrollSupport: SyncScrollSupport.Support? = null
   private val editors get() = editorsSupplier()

@@ -7,7 +7,6 @@ import com.intellij.diff.requests.DiffRequest;
 import com.intellij.openapi.vcs.VcsBundle;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import java.util.List;
 
 @ApiStatus.Internal
 public class ApplyPatchDiffTool implements FrameDiffTool {
@@ -38,7 +37,7 @@ public class ApplyPatchDiffTool implements FrameDiffTool {
       ToolbarComponents components = new ToolbarComponents();
       components.statusPanel = getStatusPanel();
       components.toolbarActions = createToolbarActions();
-      components.rightToolbarActions = List.of(myEditorSettingsAction);
+      components.rightToolbarActions = createRightToolbarActions();
 
       return components;
     }

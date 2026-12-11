@@ -65,7 +65,7 @@ class DiffProcessorUi(private val data: ComponentData) : UiComponent(data) {
     threeSide().action()
   }
 
-  fun settingsButton(): ActionButtonUi = actionButton { byAccessibleName("Settings") }
+  fun diffOptionsButton(): ActionButtonUi = actionButton { byAccessibleName("Diff Options") }
 }
 
 /**

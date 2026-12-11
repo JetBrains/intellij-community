@@ -25,7 +25,6 @@ import javax.swing.Action;
 import javax.swing.JComponent;
 import java.awt.Point;
 import java.awt.event.ActionEvent;
-import java.util.List;
 
 final class ApplyPatchMergeTool implements MergeTool {
   @Override
@@ -61,7 +60,7 @@ final class ApplyPatchMergeTool implements MergeTool {
       ToolbarComponents components = new ToolbarComponents();
       components.statusPanel = getStatusPanel();
       components.toolbarActions = createToolbarActions();
-      components.rightToolbarActions = List.of(myEditorSettingsAction);
+      components.rightToolbarActions = createRightToolbarActions();
       components.closeHandler = () -> MergeUtil.showExitWithoutApplyingChangesDialog(this, myMergeRequest, myMergeContext, true);
       return components;
     }

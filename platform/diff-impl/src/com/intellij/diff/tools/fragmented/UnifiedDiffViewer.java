@@ -59,8 +59,8 @@ import com.intellij.openapi.diff.DiffBundle;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
-import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.EditorProjection;
+import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.RangeMarker;
 import com.intellij.openapi.editor.ReadOnlyFragmentModificationException;
 import com.intellij.openapi.editor.ScrollType;
@@ -287,7 +287,6 @@ public class UnifiedDiffViewer extends ListenerDiffViewerBase implements EditorD
   @RequiresEdt
   public @NotNull List<AnAction> createToolbarActions() {
     List<AnAction> group = new ArrayList<>();
-    group.add(new MyToggleExpandByDefaultAction());
     group.add(new MyReadOnlyLockAction());
     group.add(Separator.getInstance());
     group.addAll(super.createToolbarActions());
@@ -301,7 +300,7 @@ public class UnifiedDiffViewer extends ListenerDiffViewerBase implements EditorD
     List<AnAction> diffActions = new ArrayList<>();
     myEditorSettingsAction.setSettingsActions(diffActions, myTextDiffProvider.getDiffSettingsActions());
 
-    return List.of(myEditorSettingsAction);
+    return List.of(new MyToggleExpandByDefaultAction(), myEditorSettingsAction);
   }
 
   @Override

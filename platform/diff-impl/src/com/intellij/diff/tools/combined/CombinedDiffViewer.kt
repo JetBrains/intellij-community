@@ -159,7 +159,7 @@ class CombinedDiffViewer(
   }
 
   private val combinedEditorSettingsAction =
-    CombinedEditorSettingsActionGroup(TextDiffViewerUtil.getTextSettings(context), ::foldingModels, ::editors)
+    CombinedEditorSettingsActionGroup(TextDiffViewerUtil.getTextSettings(context), ::editors)
 
   init {
     val gutterActionGroup = TextDiffViewerUtil.createEditorGutterActionGroup(combinedEditorSettingsAction)
@@ -570,7 +570,8 @@ class CombinedDiffViewer(
   }
 
   private fun createToolbarActions(): List<AnAction> {
-    return listOf(combinedEditorSettingsAction)
+    return listOf(CombinedToggleExpandByDefaultAction(TextDiffViewerUtil.getTextSettings(context), ::foldingModels),
+                  combinedEditorSettingsAction)
   }
 
   internal fun contentChanged() {

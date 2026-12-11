@@ -231,7 +231,6 @@ public class MergeThreesideViewer extends ThreesideTextDiffViewerEx {
     diffGroup.add(new ShowDiffWithBaseAction(this, ThreeSide.BASE));
     diffGroup.add(new ShowDiffWithBaseAction(this, ThreeSide.RIGHT));
     group.add(diffGroup);
-    group.add(new MyToggleExpandByDefaultAction());
 
     group.add(new Separator(DiffBundle.messagePointer("action.Anonymous.text.apply.non.conflicting.changes")));
     group.add(new ApplyNonConflictsAction(this, ThreeSide.LEFT, DiffBundle.message("action.merge.apply.non.conflicts.left.text")));
@@ -256,7 +255,7 @@ public class MergeThreesideViewer extends ThreesideTextDiffViewerEx {
     diffActions.add(ActionManager.getInstance().getAction("Vcs.Diff.ResolveConflictsInImports"));
     myEditorSettingsAction.setSettingsActions(diffActions, myTextDiffProvider.getDiffSettingsActions());
 
-    return List.of(myEditorSettingsAction);
+    return List.of(new MyToggleExpandByDefaultAction(), myEditorSettingsAction);
   }
 
   @Override
