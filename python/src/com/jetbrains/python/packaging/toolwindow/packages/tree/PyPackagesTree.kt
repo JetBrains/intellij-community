@@ -12,6 +12,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
+import com.intellij.platform.project.projectId
 import com.intellij.python.processOutput.common.ProcessOutputTopic
 import com.intellij.python.requirements.pyRequirement
 import com.intellij.ui.AnimatedIcon
@@ -465,7 +466,7 @@ internal class PyPackagesTree(
   private fun showInstallOutput(pkg: DisplayablePackage) {
     val traceUuid = installTraceUuid(pkg) ?: return
     PyPackageCoroutine.launch(project, Dispatchers.Default) {
-      ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(traceUuid)
+      ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(traceUuid, project.projectId())
     }
   }
 
@@ -511,7 +512,7 @@ internal class PyPackagesTree(
       val trace = TraceContext(PyBundle.message("python.toolwindow.packages.tooltip.change.version"), null)
       val details = withContext(trace) { packagingService.detailsForPackage(pkg) }
       if (details == null) {
-        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid)
+        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid, project.projectId())
         return@launch
       }
       withContext(Dispatchers.EDT) {

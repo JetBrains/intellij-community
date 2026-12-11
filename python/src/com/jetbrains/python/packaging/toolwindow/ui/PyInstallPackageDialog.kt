@@ -23,6 +23,7 @@ import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.project.projectId
 import com.intellij.python.processOutput.common.ProcessOutputTopic
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.requirements.PyPackageVersionNormalizer
@@ -710,7 +711,7 @@ internal class PyInstallPackageDialog(private val project: Project) : BigPopupUI
       else {
         // Failure keeps today's behavior: close the dialog and surface the logs.
         withContext(Dispatchers.EDT) { popup.cancel() }
-        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid)
+        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid, project.projectId())
       }
     }.invokeOnCompletion {
       ApplicationManager.getApplication().invokeLater(

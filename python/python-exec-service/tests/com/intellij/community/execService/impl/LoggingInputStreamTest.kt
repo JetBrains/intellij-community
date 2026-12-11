@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.community.execService.impl
 
+import com.intellij.platform.project.ProjectId
 import com.intellij.python.community.execService.impl.LoggingInputStream
 import com.intellij.python.community.execService.impl.LoggingLimits
 import com.intellij.python.processOutput.common.ExecErrorDto
@@ -203,11 +204,11 @@ internal class LoggingInputStreamTest {
               unexpectedMethodCalledException()
             }
 
-            override fun sendOpenToolWindowByTraceUuidEvent(uuid: UUID, openIfNotFound: Boolean) {
+            override fun sendOpenToolWindowByTraceUuidEvent(uuid: UUID, projectId: ProjectId, openIfNotFound: Boolean) {
               unexpectedMethodCalledException()
             }
 
-            override fun sendOpenToolWindowByTraceUuidEvent(uuid: String, openIfNotFound: Boolean) {
+            override fun sendOpenToolWindowByTraceUuidEvent(uuid: String, projectId: ProjectId, openIfNotFound: Boolean) {
               unexpectedMethodCalledException()
             }
 

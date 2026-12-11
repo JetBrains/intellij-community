@@ -3,6 +3,7 @@ package com.jetbrains.python.packaging.toolwindow.ui
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.project.Project
+import com.intellij.platform.project.projectId
 import com.intellij.python.processOutput.common.ProcessOutputTopic
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.ui.EmptyIcon
@@ -35,7 +36,7 @@ internal fun showChangeVersionPopup(
       val specification = details.toPackageSpecification(selectedValue)
       if (specification == null) {
         val trace = TraceContext(message("python.packaging.change.version.dialog.title"), null)
-        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid)
+        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid, project.projectId())
         return@launch
       }
 

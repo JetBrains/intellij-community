@@ -483,6 +483,7 @@ private class ProcessOutputControllerImplTest {
           usageCollector = {},
           clipboardCopier = { copiedStrings += it },
           showsExecError = { true },
+          isOwnProject = { true },
         )
 
         TestContext(controller, eventsFlow, copiedStrings).testBody()
