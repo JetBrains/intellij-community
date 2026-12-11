@@ -595,6 +595,7 @@ com.intellij.openapi.editor.impl.view.MultiChunkLayout
 com.intellij.openapi.editor.impl.view.EditorViewSnapshot
 com.intellij.openapi.editor.impl.view.EditorPainter
 com.intellij.openapi.editor.impl.view.EditorCoordinateMapper
+com.intellij.openapi.editor.impl.view.EditorCoordinateMapper$VisualColumnSearch
 com.intellij.openapi.editor.impl.view.EditorSizeManager
 com.intellij.openapi.editor.impl.view.TextLayoutCache
 com.intellij.openapi.editor.impl.view.DocumentLineState
@@ -7114,6 +7115,7 @@ com.intellij.codeInspection.ex.InspectionProfileImpl
 com.intellij.openapi.progress.EmptyProgressIndicatorBase
 com.intellij.openapi.project.ModuleListener
 com.intellij.codeInsight.daemon.impl.indentGuide.IndentGuidePass
+com.intellij.openapi.editor.impl.view.IndentGuideHighlighterRenderer
 java.io.ObjectInputStream$BlockDataInputStream
 com.intellij.openapi.module.impl.ModulePointerManagerImpl$1
 com.intellij.codeInsight.daemon.impl.PassExecutorService
@@ -8114,6 +8116,12 @@ com.intellij.openapi.editor.impl.caret.motion.Velocity$Companion
 com.intellij.openapi.editor.impl.view.animation.EditorPixelGrid
 com.intellij.openapi.editor.impl.view.animation.EditorPixelGrid$Companion
 com.intellij.openapi.editor.impl.view.EditorPainter$Session
+com.intellij.openapi.editor.impl.view.IndentGuidePainter
+com.intellij.openapi.editor.impl.view.IndentGuidePainter$CaretGuide
+com.intellij.openapi.editor.impl.view.IndentGuidePainter$ClipLineMarkers
+com.intellij.openapi.editor.impl.view.IndentGuidePainter$LineMarkerFinder
+com.intellij.openapi.editor.impl.view.VisualLineRows
+com.intellij.openapi.editor.impl.view.VisualPoint
 com.intellij.openapi.editor.impl.view.VisualLineFragmentPainter
 com.intellij.openapi.editor.impl.view.XCorrector
 com.intellij.openapi.editor.impl.view.XCorrector$LeftAligned
