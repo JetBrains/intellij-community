@@ -59,9 +59,7 @@ class RestTitleAnnotatorTest {
   }
 
   private fun doTest(fileText: String): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      myFixture.configureByText(RestFileType.INSTANCE, fileText)
-      myFixture.checkHighlighting(true, false, false)
-    }
+    withContext(Dispatchers.EDT) { myFixture.configureByText(RestFileType.INSTANCE, fileText) }
+    myFixture.checkHighlighting(true, false, false)
   }
 }

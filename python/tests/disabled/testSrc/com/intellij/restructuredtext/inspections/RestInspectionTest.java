@@ -57,8 +57,8 @@ public class RestInspectionTest {
       myFixture.configureByFile("/inspections/" + testName + ".rst");
       if (inspection != null)
         myFixture.enableInspections(inspection);
-      myFixture.checkHighlighting(true, false, false);
     });
+    myFixture.checkHighlighting(true, false, false);
   }
 
   private void doTest() {
