@@ -4,8 +4,8 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
 import com.intellij.codeInsight.daemon.impl.IdentifierHighlighterPassFactory
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.util.Segment
@@ -16,8 +16,7 @@ import com.intellij.psi.impl.source.tree.injected.InjectedLanguageEditorUtil
 import com.intellij.sh.ShTestData
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -37,14 +36,17 @@ class ShHighlightUsagesInMarkdownTest {
 
   @Test
   fun testHighlightUsagesInMarkdownCodeFence(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
+    runInEdtAndWait(writeIntent = false) {
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project) {
-        myFixture.setReadEditorMarkupModel(true)
-        myFixture.configureByFile("highlightUsagesInMarkdown.md")
+        runInEdtAndWait {
+          myFixture.setReadEditorMarkupModel(true)
+          myFixture.configureByFile("highlightUsagesInMarkdown.md")
+        }
         myFixture.doHighlighting()
-        val hostEditor = InjectedLanguageEditorUtil.getTopLevelEditor(myFixture.editor)
-        val actualHighlighters = getIdentifierHighlighters(hostEditor)
-        val actualHighlighterStrings = stringify(actualHighlighters, hostEditor)
+        val actualHighlighterStrings = runReadActionBlocking {
+          val hostEditor = InjectedLanguageEditorUtil.getTopLevelEditor(myFixture.editor)
+          stringify(getIdentifierHighlighters(hostEditor), hostEditor)
+        }
         assertThat(actualHighlighterStrings).containsExactlyInAnyOrder("4:1/5 reset", "5:1/5 reset")
       }
     }
