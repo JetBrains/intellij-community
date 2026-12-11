@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.jps.entities.ContentRootEntityBuilder
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntityBuilder
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
-import com.intellij.platform.workspace.jps.entities.LibraryEntityBuilder
 import com.intellij.platform.workspace.jps.entities.LibraryRoot
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.SdkEntity
@@ -51,7 +50,6 @@ open class VirtualFileUrlWatcher(val project: Project) {
     // excluded
     EntityVirtualFileUrlWatcher(
       ExcludeUrlEntity::class, ExcludeUrlEntityBuilder::class,
-      propertyName = ExcludeUrlEntity::url.name,
       modificator = { _, newVirtualFileUrl ->
         if (this.library != null || this.contentRoot != null) {
           this.url = newVirtualFileUrl
@@ -61,30 +59,27 @@ open class VirtualFileUrlWatcher(val project: Project) {
     // Content root urls
     EntityVirtualFileUrlWatcher(
       ContentRootEntity::class, ContentRootEntityBuilder::class,
-      propertyName = ContentRootEntity::url.name,
       modificator = { _, newVirtualFileUrl -> url = newVirtualFileUrl }
     ),
     // Source roots
     EntityVirtualFileUrlWatcher(
       SourceRootEntity::class, SourceRootEntityBuilder::class,
-      propertyName = SourceRootEntity::url.name,
       modificator = { _, newVirtualFileUrl -> url = newVirtualFileUrl }
     ),
-    // Java module settings entity compiler output
+    // Java module settings entity compiler output & compiler output for tests
     EntityVirtualFileUrlWatcher(
       JavaModuleSettingsEntity::class, JavaModuleSettingsEntityBuilder::class,
-      propertyName = JavaModuleSettingsEntity::compilerOutput.name,
-      modificator = { _, newVirtualFileUrl -> compilerOutput = newVirtualFileUrl }
-    ),
-    // Java module settings entity compiler output for tests
-    EntityVirtualFileUrlWatcher(
-      JavaModuleSettingsEntity::class, JavaModuleSettingsEntityBuilder::class,
-      propertyName = JavaModuleSettingsEntity::compilerOutputForTests.name,
-      modificator = { _, newVirtualFileUrl -> compilerOutputForTests = newVirtualFileUrl }
+      modificator = { oldVirtualFileUrl, newVirtualFileUrl -> 
+        if (compilerOutput == oldVirtualFileUrl) {
+          compilerOutput = newVirtualFileUrl
+        }
+        if (compilerOutputForTests == oldVirtualFileUrl) {
+          compilerOutputForTests = newVirtualFileUrl
+        }  
+      }
     ),
     EntityVirtualFileUrlWatcher(
       ProjectRootEntity::class, ProjectRootEntityBuilder::class,
-      propertyName = ProjectRootEntity::root.name,
       modificator = { _, newVirtualFileUrl -> root = newVirtualFileUrl }
     ),
     EntitySourceFileWatcher(JpsProjectFileEntitySource.ExactFile::class, { it.file.url }, { source, file -> source.copy(file = file) }),
@@ -99,7 +94,7 @@ open class VirtualFileUrlWatcher(val project: Project) {
       WorkspaceModel.getInstance(project).updateProjectModel("On VFS change") { diff ->
         val oldFileUrl = virtualFileManager.storeAndGet(oldUrl)
         calculateAffectedEntities(diff, oldFileUrl, entityWithVirtualFileUrl)
-        oldFileUrl.subTreeFileUrls.map { fileUrl -> calculateAffectedEntities(diff, fileUrl, entityWithVirtualFileUrl) }
+        oldFileUrl.subTreeFileUrls.forEach { fileUrl -> calculateAffectedEntities(diff, fileUrl, entityWithVirtualFileUrl) }
         val result = entityWithVirtualFileUrl.filter { shouldUpdateThisEntity(it.entity) }.toList()
         pointers.forEach { it.onVfsChange(oldUrl, newUrl, result, virtualFileManager, diff) }
       }
@@ -121,8 +116,8 @@ open class VirtualFileUrlWatcher(val project: Project) {
                                            aggregator: MutableList<EntityWithVirtualFileUrl>): Boolean {
       var hasEntities = false
       val virtualFileUrlIndex = storage.getVirtualFileUrlIndex() as VirtualFileIndex
-      virtualFileUrlIndex.findEntitiesToPropertyNameByUrl(virtualFileUrl).forEach {
-        aggregator.add(EntityWithVirtualFileUrl(it.first, virtualFileUrl, it.second))
+      virtualFileUrlIndex.findEntitiesByUrl(virtualFileUrl).forEach {
+        aggregator.add(EntityWithVirtualFileUrl(it, virtualFileUrl))
         hasEntities = true
       }
       return hasEntities
@@ -132,7 +127,7 @@ open class VirtualFileUrlWatcher(val project: Project) {
 }
 
 @ApiStatus.Internal
-data class EntityWithVirtualFileUrl(val entity: WorkspaceEntity, val virtualFileUrl: VirtualFileUrl, val propertyName: String)
+data class EntityWithVirtualFileUrl(val entity: WorkspaceEntity, val virtualFileUrl: VirtualFileUrl)
 
 private interface LegacyFileWatcher {
   fun onVfsChange(oldUrl: String,
@@ -194,14 +189,12 @@ private class EntitySourceFileWatcher<T : EntitySource>(
  * Legacy file pointer that can track and update urls stored in a [WorkspaceEntity].
  * [entityClass] - class of a [WorkspaceEntity] that contains an url being tracked
  * [modifiableEntityClass] - class of modifiable entity of [entityClass]
- * [propertyName] - name of the field which contains [VirtualFileUrl]
  * [modificator] - function for modifying an entity
  * There 2 functions are created for better convenience. You should use only one from them.
  */
 private class EntityVirtualFileUrlWatcher<E : WorkspaceEntity, M : WorkspaceEntity.Builder<E>>(
   val entityClass: KClass<E>,
   val modifiableEntityClass: KClass<M>,
-  val propertyName: String,
   val modificator: M.(VirtualFileUrl, VirtualFileUrl) -> Unit
 ) : LegacyFileWatcher {
   override fun onVfsChange(oldUrl: String,
@@ -209,7 +202,7 @@ private class EntityVirtualFileUrlWatcher<E : WorkspaceEntity, M : WorkspaceEnti
                            entitiesWithVFU: List<EntityWithVirtualFileUrl>,
                            virtualFileManager: VirtualFileUrlManager,
                            diff: MutableEntityStorage) {
-    entitiesWithVFU.filter { entityClass.isInstance(it.entity) && it.propertyName == propertyName }.forEach { entityWithVFU ->
+    entitiesWithVFU.filter { entityClass.isInstance(it.entity) }.forEach { entityWithVFU ->
       val existingVirtualFileUrl = entityWithVFU.virtualFileUrl
       val savedUrl = existingVirtualFileUrl.url
       val newTrackedUrl = newUrl + savedUrl.substring(oldUrl.length)
@@ -229,14 +222,12 @@ private class EntityVirtualFileUrlWatcher<E : WorkspaceEntity, M : WorkspaceEnti
  * This is about LibraryEntity -> roots (LibraryRoot) -> url (VirtualFileUrl).
  */
 private class LibraryRootFileWatcher : LegacyFileWatcher {
-  private val propertyName = "${LibraryEntity::roots.name}.${LibraryRoot::url.name}"
-
   override fun onVfsChange(oldUrl: String,
                            newUrl: String,
                            entitiesWithVFU: List<EntityWithVirtualFileUrl>,
                            virtualFileManager: VirtualFileUrlManager,
                            diff: MutableEntityStorage) {
-    entitiesWithVFU.filter { LibraryEntity::class.isInstance(it.entity) && it.propertyName == propertyName }.forEach { entityWithVFU ->
+    entitiesWithVFU.filter { LibraryEntity::class.isInstance(it.entity) }.forEach { entityWithVFU ->
       val oldVFU = entityWithVFU.virtualFileUrl
       val newVFU = virtualFileManager.storeAndGet(newUrl + oldVFU.url.substring(oldUrl.length))
 
@@ -259,14 +250,12 @@ private class LibraryRootFileWatcher : LegacyFileWatcher {
  * This is about SdkMainEntity -> roots (SdkRoot) -> url (VirtualFileUrl).
  */
 private class SdkRootFileWatcher : LegacyFileWatcher {
-  private val propertyName = "${SdkEntity::roots.name}.${SdkRoot::url.name}"
-
   override fun onVfsChange(oldUrl: String,
                            newUrl: String,
                            entitiesWithVFU: List<EntityWithVirtualFileUrl>,
                            virtualFileManager: VirtualFileUrlManager,
                            diff: MutableEntityStorage) {
-    entitiesWithVFU.filter { SdkEntity::class.isInstance(it.entity) && it.propertyName == propertyName }.forEach { entityWithVFU ->
+    entitiesWithVFU.filter { SdkEntity::class.isInstance(it.entity) }.forEach { entityWithVFU ->
       val oldVFU = entityWithVFU.virtualFileUrl
       val newVFU = virtualFileManager.storeAndGet(newUrl + oldVFU.url.substring(oldUrl.length))
 
