@@ -5480,6 +5480,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("innerClassWithNonUniqueName.java")
+        fun testInnerClassWithNonUniqueName() {
+            runTest("../../shared/tests/testData/newJ2k/newClassExpression/innerClassWithNonUniqueName.java")
+        }
+
+        @Test
         @TestMetadata("javaLangObject.java")
         fun testJavaLangObject() {
             runTest("../../shared/tests/testData/newJ2k/newClassExpression/javaLangObject.java")
