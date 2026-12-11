@@ -246,7 +246,7 @@ public class DaemonRespondToChangesPerfTest {
               throw exception.get();
             }
           }
-        });
+        },false);
       }
 
       long ave = ArrayUtil.averageAmongMedians(interruptTimes, 3);
@@ -331,7 +331,7 @@ public class DaemonRespondToChangesPerfTest {
           }
           catch (ProcessCanceledException ignored) {
           }
-        });
+        },false);
         fixture.backspace();
         //DaemonRespondToChangesTest.waitHighlighting(getProject(), getEditor().getDocument(), HighlightSeverity.ERROR);
       }
@@ -426,7 +426,7 @@ public class DaemonRespondToChangesPerfTest {
           TimeoutUtil.sleep(KEY_REPEAT_MS);
         }
         startsWhileHeld[0] = starts.get() - startsBefore;
-      });
+      },false);
       long released = System.currentTimeMillis();
       fixture.waitHighlightingSurviveCancellations(HighlightSeverity.ERROR);
       LOG.info(presses[0] + " key presses in " + HOLD_MS + "ms; daemon starts while the key was held: " + startsWhileHeld[0] +

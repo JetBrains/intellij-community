@@ -159,7 +159,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
           fail(ThreadDumper.dumpThreadsToString());
         }
         assertTrue(elapsed >= SLEEP, "Elapsed: " + elapsed);
-      });
+      },false);
     });
   }
 
@@ -435,32 +435,6 @@ public class DaemonAnnotatorsRespondToChangesTest {
     });
   }
 
-  private static final AtomicBoolean annotated = new AtomicBoolean();
-  private static final AtomicBoolean injectedAnnotated = new AtomicBoolean();
-  private static final AtomicBoolean inspected = new AtomicBoolean();
-
-  public static class MySlowAnnotator extends MyRecordingAnnotator {
-    @Override
-    public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
-      if (element instanceof PsiFile) {
-        String dump = ThreadDumper.dumpThreadsToString();
-        assertFalse(injectedAnnotated.get(), "At this moment (while the annotations are still running), the file must not have any of its injected fragments processed. threads:\n" + dump);
-        assertFalse(inspected.get(), "At this moment (while the annotations are still running), the file must not have any of its inspections run. threads:\n"+ dump);
-        annotated.set(true);
-        iDidIt();
-      }
-    }
-  }
-
-  public static class MyInjectedSlowAnnotator extends MyRecordingAnnotator {
-    @Override
-    public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
-      assertTrue(annotated.get(), "File already has to be annotated");
-      injectedAnnotated.set(true);
-      iDidIt();
-    }
-  }
-
   private static class EmptyAnnotator extends MyRecordingAnnotator {
     @Override
     public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
@@ -591,7 +565,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
         fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
         assertThat(testDaemonCodeAnalyzer.waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION)).isEmpty();
       });
-    }));
+    },false));
   }
 
   private static volatile TextRange expectedVisibleRange;
@@ -628,7 +602,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
         expectedVisibleRange = visibleRange;
         useAnnotatorsIn(PlainTextLanguage.INSTANCE, new MyRecordingAnnotator[]{new CheckVisibleRangeAnnotator()}, ()-> assertThat(
           testDaemonCodeAnalyzer.waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION)).isEmpty());
-      });
+      },false);
       EdtTestUtil.runInEdtAndWait(() -> {
         EditorImpl editor = (EditorImpl)fixture.getEditor();
         DaemonRespondToChangesTest.makeWholeEditorWindowVisible(editor);
@@ -636,7 +610,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
         expectedVisibleRange = new TextRange(0, editor.getDocument().getTextLength());
         useAnnotatorsIn(PlainTextLanguage.INSTANCE, new MyRecordingAnnotator[]{new CheckVisibleRangeAnnotator()}, ()-> assertThat(
           testDaemonCodeAnalyzer.waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION)).isEmpty());
-      });
+      },false);
     });
   }
 
@@ -717,7 +691,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
           assertTrue(ContainerUtil.exists(markers, i -> i.isValid() && HighlightInfo.fromRangeHighlighter(i) != null && MyCommentFastAnnotator.fastToolText.equals(HighlightInfo.fromRangeHighlighter(i).getDescription())), Arrays.toString(markers));
         });
         return markupModel;
-      });
+      },false);
 
       MyFieldSlowAnnotator.fieldWarningText.set("Aha, field, finally!");
       MyFieldSlowAnnotator.stallMs.set(100);
@@ -734,10 +708,9 @@ public class DaemonAnnotatorsRespondToChangesTest {
             AtomicBoolean fastToolFinishedFaster = new AtomicBoolean();
             testDaemonCodeAnalyzer.waitForDaemonToFinish(fixture.getFile(), () -> {
               if (MyCommentFastAnnotator.finished.get() && !MyFieldSlowAnnotator.finished.get()) {
-                boolean fastToolWarningFound = !DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
-                                                                                       fixture.getEditor().getDocument().getTextLength(),
-                                                                                       info -> !MyCommentFastAnnotator.fastToolText.equals(
-                                                                                         info.getDescription()));
+                boolean fastToolWarningFound = ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
+                    fixture.getEditor().getDocument().getTextLength(),
+                    info -> !MyCommentFastAnnotator.fastToolText.equals(info.getDescription())));
                 fastToolFinishedFaster.set(true);
                 if (fastToolWarningFound) {
                   fail("Annotator must have removed its own obsolete highlights as soon as it's finished, but got:" +
@@ -753,7 +726,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
         finally {
           MyFieldSlowAnnotator.stallMs.set(0);
         }
-      });
+      },false);
     });
   }
 
@@ -919,7 +892,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
     }
   }
 
-  private static @NotNull HighlightInfo getOnlyHighlight(@NotNull List<HighlightInfo> infos) {
+  private static @NotNull HighlightInfo getOnlyHighlight(@NotNull List<? extends HighlightInfo> infos) {
     assertThat(infos).hasSize(1);
     return infos.getFirst();
   }
@@ -946,7 +919,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
           fixture.backspace();
         }
       });
-    }));
+    },false));
   }
 
   public static class MyFileLevelAnnotatorWithConstantlyChangingDescription extends MyRecordingAnnotator {
@@ -987,7 +960,7 @@ public class DaemonAnnotatorsRespondToChangesTest {
           fixture.backspace();
         }
       });
-    }));
+    },false));
   }
 
   public static class MyBatchAnnotator extends MyRecordingAnnotator {

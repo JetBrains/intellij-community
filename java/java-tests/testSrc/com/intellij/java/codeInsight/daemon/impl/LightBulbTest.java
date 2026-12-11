@@ -136,7 +136,7 @@ public class LightBulbTest {
         assertFalse(hintComponent.isDisposed());
         assertNotNull(hintComponent.getComponentHint());
         assertTrue(shown.contains(hintComponent.getComponentHint()));
-      });
+      },false);
 
       fixture.type("x");
       EdtTestUtil.runInEdtAndWait(() -> {
@@ -146,7 +146,7 @@ public class LightBulbTest {
         assertFalse(hintComponent.isDisposed());
         assertNotNull(hintComponent.getComponentHint());
         assertTrue(shown.contains(hintComponent.getComponentHint()));
-      });
+      },false);
     });
   }
 
@@ -186,14 +186,14 @@ public class LightBulbTest {
         assertNotNull(hintComponent.getComponentHint());
         assertTrue(shown.contains(hintComponent.getComponentHint()));
         assertTrue(hintComponent.hasVisibleLightBulbOrPopup());
-      });
+      },false);
 
       EdtTestUtil.runInEdtAndWait(() -> {
         CommandProcessor.getInstance().executeCommand(project, () -> EditorTestUtil.executeAction(editor, IdeActions.ACTION_EDITOR_ESCAPE, true), "", null, editor.getDocument());
         daemon.restart(testName);
         assertThat(testDaemon.waitHighlighting(file, HighlightSeverity.ERROR)).isNotEmpty();
         assertNull(daemon.getLastIntentionHint());
-      });
+      },false);
 
       // the bulb must reappear when the caret moved
       fixture.caretLeft();
@@ -205,7 +205,7 @@ public class LightBulbTest {
         assertNotNull(hintComponentAfter.getComponentHint());
         assertTrue(shown.contains(hintComponentAfter.getComponentHint()), "Shown:"+shown+"; hint:"+hintComponentAfter.getComponentHint());
         assertTrue(hintComponentAfter.hasVisibleLightBulbOrPopup());
-      });
+      },false);
     });
   }
 
@@ -271,7 +271,7 @@ public class LightBulbTest {
       assertNotNull(hintComponent);
       assertFalse(hintComponent.isDisposed());
       return hintComponent;
-    });
+    },false);
   }
 
   private static void configureFocusedEditor(@NotNull DaemonRespondToChangesFixture fixture,
@@ -292,7 +292,7 @@ public class LightBulbTest {
   @RequiresEdt
   private static void assertLastHintHasAction(@NotNull DaemonCodeAnalyzerImpl daemon, @NotNull String actionText) {
     IntentionHintComponent hintComponent = daemon.getLastIntentionHint();
-    List<IntentionActionWithTextCaching> actions = hintComponent.getCachedIntentions().getAllActions();
+    List<IntentionActionWithTextCaching> actions = ReadAction.computeBlocking(() -> hintComponent.getCachedIntentions().getAllActions());
     assertTrue(ContainerUtil.exists(actions, a -> a.getText().equals(actionText)), actions.toString());
   }
 
@@ -389,7 +389,7 @@ public class LightBulbTest {
         assertNotNull(lastHintIntentions);
         assertTrue(ContainerUtil.exists(lastHintIntentions.getErrorFixes(), e -> e.getText().equals("Initialize variable 'var'")),
                    lastHintIntentions.toString());
-      });
+      },false);
 
       fixture.delete();
       EdtTestUtil.runInEdtAndWait(() -> {
@@ -405,7 +405,7 @@ public class LightBulbTest {
           assertNotNull(after);
           assertFalse(ContainerUtil.exists(after.getErrorFixes(), e -> e.getText().equals("Initialize variable 'var'")), after.toString());
         }
-      });
+      },false);
     });
   }
 
@@ -516,7 +516,7 @@ public class LightBulbTest {
         collected.clear();
         applied.clear();
         assertLastHintHasAction(daemon, MyDumbFix.fixText);
-      });
+      },false);
 
       CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, fixture.getTestRootDisposable());
       DumbModeTestUtils.runInDumbModeSynchronously(project, () -> {
@@ -532,7 +532,7 @@ public class LightBulbTest {
           assertSame(dumbFac, ContainerUtil.getOnlyItem(applied));
 
           assertLastHintHasAction(daemon, MyDumbFix.fixText);
-        });
+        },false);
       });
     });
   }
@@ -595,7 +595,7 @@ public class LightBulbTest {
           assertThat(infos).hasSize(1);
           assertEquals(MyDumbAnnotator.ERR_MSG, infos.getFirst().getDescription());
           assertLastHintHasAction(daemon, MyDumbFix.fixText);
-        });
+        },false);
 
         CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, fixture.getTestRootDisposable());
         String testName = fixture.getTestName(false);
@@ -607,7 +607,7 @@ public class LightBulbTest {
             assertEquals(MyDumbAnnotator.ERR_MSG, infos2.getFirst().getDescription());
 
             assertLastHintHasAction(daemon, MyDumbFix.fixText);
-          });
+          },false);
         });
       });
     });
@@ -638,7 +638,7 @@ public class LightBulbTest {
         assertThat(testDaemon.waitHighlightingSurviveCancellations(file, HighlightSeverity.ERROR)).isEmpty();
         assertLastHintHasAction(daemon, "Flip ',' (may change semantics)");
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-      });
+      }, false);
       CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, fixture.getTestRootDisposable());
       String testName = fixture.getTestName(false);
       DumbModeTestUtils.runInDumbModeSynchronously(project, () -> {
@@ -651,12 +651,12 @@ public class LightBulbTest {
           IntentionActionWithTextCaching action;
           {
             IntentionHintComponent hintComponent = daemon.getLastIntentionHint();
-            List<IntentionActionWithTextCaching> actions = hintComponent.getCachedIntentions().getAllActions();
+            List<IntentionActionWithTextCaching> actions = ReadAction.computeBlocking(()->hintComponent.getCachedIntentions().getAllActions());
             action = ContainerUtil.find(actions, a -> a.getText().equals("Flip ',' (may change semantics)"));
             assertNotNull(action, actions.toString());
           }
           WriteCommandAction.writeCommandAction(project).withName(testName).run(() -> action.getAction().invoke(project, editor, file));
-        });
+        },false);
         @Language("JAVA")
         String expected = """
           class X {

@@ -118,6 +118,7 @@ import static com.intellij.codeInsight.daemon.ProductionDaemonAnalyzerFixture.pr
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -170,7 +171,7 @@ public class ImportHelperTest {
       catch (Throwable e) {
         ExceptionUtil.rethrow(e);
       }
-    }));
+    }),false);
   }
 
   public static void assertResolveNotCalledInEDTDuring(@NotNull BooleanSupplier isInsideResolve, @NotNull Runnable runnable) {
@@ -306,13 +307,13 @@ public class ImportHelperTest {
     assertOrder(file, expectedOrder);
   }
 
-  private static void assertOrder(@NotNull PsiJavaFile file, @NonNls String @NotNull ... expectedOrder) {
-    PsiImportStatementBase[] statements = file.getImportList().getAllImportStatements();
+  private static void assertOrder(@NotNull PsiJavaFile psiFile, @NonNls String @NotNull ... expectedOrder) {
+    PsiImportStatementBase[] statements = ReadAction.computeBlocking(() -> psiFile.getImportList().getAllImportStatements());
 
     assertThat(statements).hasSize(expectedOrder.length);
     for (int i = 0; i < statements.length; i++) {
       PsiImportStatementBase statement = statements[i];
-      String text = StringUtil.trimEnd(StringUtil.trimStart(statement.getText(), "import "), ";");
+      String text = ReadAction.computeBlocking(()->StringUtil.trimEnd(StringUtil.trimStart(statement.getText(), "import "), ";"));
       assertEquals(expectedOrder[i], text);
     }
   }
@@ -349,17 +350,17 @@ public class ImportHelperTest {
 
       assertThat(waitHighlightingSurviveCancellations()).hasSize(1);
       int offset = fixture.getEditor().getCaretModel().getOffset();
-      PsiReference ref = fixture.getFile().findReferenceAt(offset - 1);
-      assertTrue(ref instanceof PsiJavaCodeReferenceElement);
+      PsiReference ref = ReadAction.computeBlocking(() -> fixture.getFile().findReferenceAt(offset - 1));
+      assertInstanceOf(PsiJavaCodeReferenceElement.class, ref);
 
       ImportClassFix fix = createImportFix((PsiJavaCodeReferenceElement)ref);
-      ImportClassFixBase.Result result = fix.doFix(fixture.getEditor(), true, false, true);
+      ImportClassFixBase.Result result = ApplicationManager.getApplication().runWriteIntentReadAction(()->fix.doFix(fixture.getEditor(), true, false, true));
       assertEquals(ImportClassFixBase.Result.POPUP_NOT_SHOWN, result);
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
 
       fixture.getEditor().getCaretModel().moveToOffset(offset - 1);
-      fix = createImportFix((PsiJavaCodeReferenceElement)ref);
-      result = fix.doFix(fixture.getEditor(), true, false, true);
+      ImportClassFix fix2 = createImportFix((PsiJavaCodeReferenceElement)ref);
+      result = ApplicationManager.getApplication().runWriteIntentReadAction(()->fix2.doFix(fixture.getEditor(), true, false, true));
       assertEquals(ImportClassFixBase.Result.CLASS_AUTO_IMPORTED, result);
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
 
@@ -470,10 +471,11 @@ public class ImportHelperTest {
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
 
       int offset = fixture.getEditor().getCaretModel().getOffset();
-      PsiReference ref = fixture.getFile().findReferenceAt(offset);
+      PsiReference ref = ReadAction.computeBlocking(() -> fixture.getFile().findReferenceAt(offset));
       assertTrue(ref instanceof PsiJavaCodeReferenceElement);
 
-      ImportClassFixBase.Result result = createImportFix((PsiJavaCodeReferenceElement)ref).doFix(fixture.getEditor(), true, false, true);
+      ImportClassFix fix = createImportFix((PsiJavaCodeReferenceElement)ref);
+      ImportClassFixBase.Result result = ApplicationManager.getApplication().runWriteIntentReadAction(()->fix.doFix(fixture.getEditor(), true, false, true));
       assertEquals(ImportClassFixBase.Result.CLASS_AUTO_IMPORTED, result);
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
 
@@ -495,10 +497,10 @@ public class ImportHelperTest {
 
       fixture.type(" ");
 
-      PsiJavaCodeReferenceElement element =
-        (PsiJavaCodeReferenceElement)fixture.getFile().findReferenceAt(fixture.getEditor().getCaretModel().getOffset() - 2);
+      PsiJavaCodeReferenceElement element =ReadAction.computeBlocking(()->
+        (PsiJavaCodeReferenceElement)fixture.getFile().findReferenceAt(fixture.getEditor().getCaretModel().getOffset() - 2));
       ImportClassFix fix = createImportFix(element);
-      ImportClassFixBase.Result result = fix.doFix(fixture.getEditor(), false, false, true);
+      ImportClassFixBase.Result result = ApplicationManager.getApplication().runWriteIntentReadAction(()->fix.doFix(fixture.getEditor(), false, false, true));
       assertEquals(ImportClassFixBase.Result.CLASS_AUTO_IMPORTED, result);
 
       assertOneImportAdded("java.util.ArrayList");
@@ -624,8 +626,8 @@ public class ImportHelperTest {
     runTest(() -> {
       ProductionDaemonAnalyzerFixture fixture = daemonFixture.get();
       Project project = fixture.getProject();
-      assertThat(JavaPsiFacade.getInstance(project).findClasses("java.util.ArrayList", GlobalSearchScope.allScope(project))).hasSize(1);
-      assertThat(JavaPsiFacade.getInstance(project).findClasses("java.util.HashMap", GlobalSearchScope.allScope(project))).hasSize(1);
+      assertThat(ReadAction.computeBlocking(()->JavaPsiFacade.getInstance(project).findClasses("java.util.ArrayList", GlobalSearchScope.allScope(project)))).hasSize(1);
+      assertThat(ReadAction.computeBlocking(()->JavaPsiFacade.getInstance(project).findClasses("java.util.HashMap", GlobalSearchScope.allScope(project)))).hasSize(1);
       @Language("JAVA")
       @NonNls String text = "class S { /*ArrayList l; HashMap h; <caret>*/ }";
       configureByText(text);
@@ -637,13 +639,13 @@ public class ImportHelperTest {
 
       assertNoImportsAdded();
 
-      EditorTestUtil.executeAction(fixture.getEditor(), IdeActions.ACTION_COMMENT_BLOCK);
+      WriteCommandAction.runWriteCommandAction(project, ()->EditorTestUtil.executeAction(fixture.getEditor(), IdeActions.ACTION_COMMENT_BLOCK));
 
       waitHighlightingSurviveCancellations();
       waitForAutoOptimizeImports();
       assertThat(waitHighlightingSurviveCancellations()).isEmpty();
 
-      assertThat(((PsiJavaFile)fixture.getFile()).getImportList().getAllImportStatements()).hasSize(2);
+      assertThat(ReadAction.computeBlocking(()->((PsiJavaFile)fixture.getFile()).getImportList().getAllImportStatements())).hasSize(2);
     });
   }
 
@@ -653,11 +655,12 @@ public class ImportHelperTest {
     File tempFile = new File(fixture.createTempVirtualDir().getPath(), relativePath);
     tempFile.getParentFile().mkdirs();
     tempFile.createNewFile();
-    VirtualFile vFile = StandardFileSystems.local().refreshAndFindFileByPath(tempFile.getAbsolutePath());
-    assert vFile != null;
-    WriteAction.runAndWait(() -> {
-      vFile.setCharset(StandardCharsets.UTF_8);
-      VfsUtil.saveText(vFile, fileText);
+    VirtualFile vFile = WriteAction.computeAndWait(() -> {
+      VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(tempFile.getAbsolutePath());
+      assert vf != null;
+      vf.setCharset(StandardCharsets.UTF_8);
+      VfsUtil.saveText(vf, fileText);
+      return vf;
     });
 
     PsiTestUtil.addSourceRoot(fixture.getModule(), vFile.getParent());
@@ -708,19 +711,21 @@ public class ImportHelperTest {
       //  char c = toType.charAt(i);
       //  EditorTestUtil.performTypingAction(otherEditor, c);
       //}
-      WriteCommandAction.runWriteCommandAction(project, ()->otherEditor.getDocument().insertString(offset, toType)); // typing sometimes does excessive overtyping and messes the text
+      WriteCommandAction.runWriteCommandAction(project, ()-> {
+        otherEditor.getDocument().insertString(offset, toType);
+        PsiDocumentManager.getInstance(project).commitAllDocuments();
+      }); // typing sometimes does excessive overtyping and messes the text
 
-      PsiDocumentManager.getInstance(project).commitAllDocuments();
       PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
       assertNotNull(PsiDocumentManager.getInstance(project).getPsiFile(otherEditor.getDocument()));
-      assertTrue(PsiShortNamesCache.getInstance(project).getClassesByName("SomeOtherMethodClass12", GlobalSearchScope.allScope(project)).length != 0);
-      assertNotNull(JavaPsiFacade.getInstance(project).findClass("x.OtherClass.SomeOtherMethodClass12", GlobalSearchScope.allScope(project)));
+      assertTrue(ReadAction.computeBlocking(()->PsiShortNamesCache.getInstance(project).getClassesByName("SomeOtherMethodClass12", GlobalSearchScope.allScope(project)).length != 0));
+      assertNotNull(ReadAction.computeBlocking(()->JavaPsiFacade.getInstance(project).findClass("x.OtherClass.SomeOtherMethodClass12", GlobalSearchScope.allScope(project))));
       waitHighlightingSurviveCancellations();
       waitForAutoOptimizeImports();
       UIUtil.dispatchAllInvocationEvents(); // make the auto-import modifications
       assertThat(waitHighlightingSurviveCancellations()).isEmpty();
 
-      PsiReference ref = fixture.getFile().findReferenceAt(fixture.getFile().getText().indexOf("SomeOtherMethodClass12"));
+      PsiReference ref = ReadAction.computeBlocking(()->fixture.getFile().findReferenceAt(fixture.getFile().getText().indexOf("SomeOtherMethodClass12")));
       assertNotNull(ReadAction.nonBlocking(()->ref.resolve()).submit(AppExecutorUtil.getAppExecutorService()).get());
 
       assertOneImportAdded("x.OtherClass.SomeOtherMethodClass12");
@@ -806,18 +811,18 @@ public class ImportHelperTest {
   @RequiresEdt
   private void assertOneImportAdded(String s) throws Exception {
     waitForAutoOptimizeImports();
-    PsiImportStatementBase[] statements = ((PsiJavaFile)daemonFixture.get().getFile()).getImportList().getAllImportStatements();
+    PsiImportStatementBase[] statements = ReadAction.computeBlocking(() -> ((PsiJavaFile)daemonFixture.get().getFile()).getImportList().getAllImportStatements());
     assertThat(statements).hasSize(1);
     PsiImportStatementBase importStatement = statements[0];
     PsiElement resolved = ApplicationManager.getApplication().executeOnPooledThread(() -> ReadAction.compute(() -> importStatement.resolve())).get();
     assertTrue(resolved instanceof PsiClass);
-    assertEquals(s, ((PsiClass)resolved).getQualifiedName());
+    assertEquals(s, ReadAction.computeBlocking(() -> ((PsiClass)resolved).getQualifiedName()));
   }
 
   @RequiresEdt
   private void assertNoImportsAdded() {
     waitForAutoOptimizeImports();
-    assertThat(((PsiJavaFile)daemonFixture.get().getFile()).getImportList().getAllImportStatements()).isEmpty();
+    assertThat(ReadAction.computeBlocking(()->((PsiJavaFile)daemonFixture.get().getFile()).getImportList().getAllImportStatements())).isEmpty();
   }
 
   @Test
@@ -837,7 +842,7 @@ public class ImportHelperTest {
       //error in import list
       assertThat(errs).hasSize(1);
 
-      assertThat(((PsiJavaFile)fixture.getFile()).getImportList().getAllImportStatements()).hasSize(1);
+      assertThat(ReadAction.computeBlocking(()->((PsiJavaFile)fixture.getFile()).getImportList().getAllImportStatements())).hasSize(1);
 
       fixture.type("/* */");
       waitHighlightingSurviveCancellations();
@@ -851,7 +856,7 @@ public class ImportHelperTest {
     runTest(() -> {
       ProductionDaemonAnalyzerFixture fixture = daemonFixture.get();
       Project project = fixture.getProject();
-      assertNotNull(JavaPsiFacade.getInstance(project).findClass("java.util.Date", GlobalSearchScope.allScope(project)));
+      assertNotNull(ReadAction.computeBlocking(()->JavaPsiFacade.getInstance(project).findClass("java.util.Date", GlobalSearchScope.allScope(project))));
       @Language("JAVA") String text = """
         import java.util.*;
 
@@ -863,7 +868,7 @@ public class ImportHelperTest {
         """;
       configureByText(text);
       CodeInsightWorkspaceSettings.getInstance(project).setOptimizeImportsOnTheFly(true, fixture.getTestRootDisposable());
-      EditorTestUtil.executeAction(fixture.getEditor(), IdeActions.ACTION_COMMENT_LINE);
+      WriteCommandAction.runWriteCommandAction(project, ()->EditorTestUtil.executeAction(fixture.getEditor(), IdeActions.ACTION_COMMENT_LINE));
       waitHighlightingSurviveCancellations();
       waitForAutoOptimizeImports();
       List<HighlightInfo> errors = waitHighlightingSurviveCancellations();
@@ -1027,7 +1032,7 @@ public class ImportHelperTest {
       PsiJavaFile javaFile = (PsiJavaFile)fixture.getFile();
       assertOneImportAdded("java.util.HashMap");
 
-      PsiReference ref = javaFile.findReferenceAt(fixture.getEditor().getCaretModel().getOffset());
+      PsiReference ref = ReadAction.computeBlocking(()->javaFile.findReferenceAt(fixture.getEditor().getCaretModel().getOffset()));
       ImportClassFix fix = createImportFix((PsiJavaCodeReferenceElement)ref);
       assertFalse(fix.isAvailable(fixture.getProject(), fixture.getEditor(), fixture.getFile()));
     });
@@ -1204,13 +1209,13 @@ public class ImportHelperTest {
     assertTrue(error.hasHint(), message);
     HighlightInfo.IntentionActionDescriptor errDesc = error.findRegisteredQuickFix((descriptor, _) -> descriptor.getAction().getText().startsWith("Import class") ? descriptor : null);
     assertNotNull(errDesc);
-    assertTrue(errDesc.getAction().isAvailable(project, editor, psiFile), message);
+    assertTrue(ReadAction.computeBlocking(() -> errDesc.getAction().isAvailable(project, editor, psiFile)), message);
     for (int i = error.getActualStartOffset(); i < error.getActualEndOffset(); i++) {
       editor.getCaretModel().moveToOffset(i);
       List<HighlightInfo.IntentionActionDescriptor> errDescriptors = ReadAction.nonBlocking(()->ShowIntentionsPass.getActionsToShow(editor, psiFile).errorFixesToShow).submit(AppExecutorUtil.getAppExecutorService()).get();
       HighlightInfo.IntentionActionDescriptor importDesc = ContainerUtil.find(errDescriptors, descriptor -> descriptor.getAction().getText().startsWith("Import class"));
       assertNotNull(importDesc, message + ": " + i);
-      assertTrue(importDesc.getAction().isAvailable(project, editor, psiFile), message);
+      assertTrue(ReadAction.computeBlocking(() -> importDesc.getAction().isAvailable(project, editor, psiFile)), message);
     }
   }
 }

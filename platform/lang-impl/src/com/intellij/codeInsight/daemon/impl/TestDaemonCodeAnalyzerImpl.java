@@ -15,6 +15,7 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.application.impl.TestOnlyThreading;
@@ -131,8 +132,8 @@ public final class TestDaemonCodeAnalyzerImpl {
     // previous passes can be canceled but still in flight. wait for them to avoid interference
     myDaemonCodeAnalyzer.myPassExecutorService.cancelAll(false, "DaemonCodeAnalyzerImpl.runPasses");
 
-    PsiConsistencyAssertions.assertNoFileTextMismatch(psiFile, editor.getDocument(), null);
-    CodeInsightContext context = CodeInsightContextUtil.getCodeInsightContext(psiFile);
+    ReadAction.runBlocking(()->PsiConsistencyAssertions.assertNoFileTextMismatch(psiFile, editor.getDocument(), null));
+    CodeInsightContext context = ReadAction.computeBlocking(()->CodeInsightContextUtil.getCodeInsightContext(psiFile));
     FileStatusMap fileStatusMap = myDaemonCodeAnalyzer.getFileStatusMap();
     fileStatusMap.runAllowingDirt(canChangeDocument, () -> {
       for (int ignoreId : passesToIgnore) {
@@ -191,13 +192,13 @@ public final class TestDaemonCodeAnalyzerImpl {
     ThreadingAssertions.assertEventDispatchThread();
     ((CoreProgressManager)ProgressManager.getInstance()).suppressAllDeprioritizationsDuringLongTestsExecutionIn(() -> {
       VirtualFile virtualFile = textEditor.getFile();
-      Document document = FileDocumentManager.getInstance().getDocument(virtualFile);
+      Document document = ReadAction.computeBlocking(()->FileDocumentManager.getInstance().getDocument(virtualFile));
       assert document != null : "Document is null for " + virtualFile + "; file type=" + virtualFile.getFileType();
 
       Editor editor = textEditor.getEditor();
-      CodeInsightContext context = EditorContextManager.getEditorContext(editor, myProject);
-      PsiFile psiFile = TextEditorBackgroundHighlighter.renewFile(myProject, document, context);
-      FileASTNode fileNode = psiFile.getNode();
+      CodeInsightContext context = ReadAction.computeBlocking(()->EditorContextManager.getEditorContext(editor, myProject));
+      PsiFile psiFile = ReadAction.computeBlocking(()->TextEditorBackgroundHighlighter.renewFile(myProject, document, context));
+      FileASTNode fileNode = ReadAction.computeBlocking(() -> psiFile.getNode());
       ProgressIndicator progress = daemonCodeAnalyzer.queuePassesCreation(textEditor, virtualFile, passesToIgnore,
                                                                           textEditor.getBackgroundHighlighter());
       if (progress == null) {
@@ -402,7 +403,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   @RequiresEdt
   public @NotNull Collection<? extends DaemonProgressIndicator> waitForDaemonToFinish(@NotNull PsiFile psiFile, @NotNull Runnable callbackWhileWaiting) {
     ThreadingAssertions.assertEventDispatchThread();
-    Document document = PsiDocumentManager.getInstance(myProject).getDocument(psiFile);
+    Document document = ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(myProject).getDocument(psiFile));
     assert document != null;
     long start = System.currentTimeMillis();
     long deadline = start + WAIT_DAEMON_FOR_FINISH_TIMEOUT_MS;
@@ -499,7 +500,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   public @NotNull Collection<? extends DaemonProgressIndicator> waitForDaemonToStart(@NotNull PsiFile psiFile, long timeoutMs) {
     ThreadingAssertions.assertEventDispatchThread();
     PsiDocumentManager.getInstance(myProject).commitAllDocuments();
-    Document document = Objects.requireNonNull(PsiDocumentManager.getInstance(myProject).getDocument(psiFile));
+    Document document = Objects.requireNonNull(ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(myProject).getDocument(psiFile)));
     PassExecutorService.LOG.trace("waitForDaemonToStart start");
     Disposable disposable = Disposer.newDisposable();
     AtomicBoolean listenersCalled = new AtomicBoolean();
@@ -520,7 +521,7 @@ public final class TestDaemonCodeAnalyzerImpl {
     waitForAllThingsBeforeDaemonStart(document, mustWaitForSmartModeByDefault, timeoutMs);
     long deadline = System.currentTimeMillis() + timeoutMs;
     assert myDaemonCodeAnalyzer.isUpdateByTimerEnabled() : "codeAnalyzer.isUpdateByTimerEnabled()=false so waitForDaemonToStart() will never finish";
-    while (!myDaemonCodeAnalyzer.isAllAnalysisFinished(psiFile) && !listenersCalled.get()) {
+    while (!ReadAction.computeBlocking(()->myDaemonCodeAnalyzer.isAllAnalysisFinished(psiFile)) && !listenersCalled.get()) {
       dispatchAllInvocationEventsInIdeEventQueueReleasingWIL();
       List<DaemonProgressIndicator> progresses = ContainerUtil.filter(myDaemonCodeAnalyzer.getUpdateProgress().values(), i -> !i.isCanceled());
       if (!progresses.isEmpty()) {
@@ -531,7 +532,7 @@ public final class TestDaemonCodeAnalyzerImpl {
       if (System.currentTimeMillis() > deadline) {
         AssertionError e = new AssertionError("Too long waiting for daemon to start (" + (System.currentTimeMillis() - deadline + timeoutMs) + "ms) " +
                                               "daemonIsWorkingOrPending=" + daemonIsWorkingOrPending(document) +
-                                              "\n allFinished=" + myDaemonCodeAnalyzer.isAllAnalysisFinished(psiFile) +
+                                              "\n allFinished=" + ReadAction.computeBlocking(()->myDaemonCodeAnalyzer.isAllAnalysisFinished(psiFile)) +
                                               "\n; filestatusmap: " +
                                               myDaemonCodeAnalyzer.getFileStatusMap() +
                                               "\n; thread dump:\n------" + ThreadDumper.dumpThreadsToString() + "\n======");
@@ -546,7 +547,7 @@ public final class TestDaemonCodeAnalyzerImpl {
     }
     DaemonCodeAnalyzerImpl.LOG.debug("waitForDaemonToStart("+document+") finished because daemon completed: progress="+myDaemonCodeAnalyzer.getUpdateProgress()+
                                      "\n; fileStatusMap:"+ myDaemonCodeAnalyzer.getFileStatusMap()+
-                                     "\n; finished:"+myDaemonCodeAnalyzer.isAllAnalysisFinished(psiFile)+
+                                     "\n; finished:"+ReadAction.computeBlocking(()->myDaemonCodeAnalyzer.isAllAnalysisFinished(psiFile))+
                                      "\n; running:"+myDaemonCodeAnalyzer.isRunningOrPending()+
                                      "\n; listenersCalled:"+listenersCalled
     );
@@ -560,8 +561,8 @@ public final class TestDaemonCodeAnalyzerImpl {
   @RequiresEdt
   public @NotNull List<HighlightInfo> waitHighlighting(@NotNull PsiFile psiFile, @NotNull HighlightSeverity minSeverity) {
     waitForDaemonToFinish(psiFile);
-    Document document = Objects.requireNonNull(PsiDocumentManager.getInstance(myProject).getDocument(psiFile));
-    return DaemonCodeAnalyzerImpl.getHighlights(document, minSeverity, myProject);
+    Document document = Objects.requireNonNull(ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(myProject).getDocument(psiFile)));
+    return ReadAction.computeBlocking(() -> DaemonCodeAnalyzerImpl.getHighlights(document, minSeverity, myProject));
   }
 
   @RequiresEdt
@@ -613,7 +614,7 @@ public final class TestDaemonCodeAnalyzerImpl {
         // ShowAutoImportPass.doApplyInformationToEditor calls invokeLater()
         dispatchAllInvocationEventsInIdeEventQueueReleasingWIL();
 
-        if (!daemonIsWorkingOrPending(psiFile.getFileDocument())) {
+        if (!daemonIsWorkingOrPending(ReadAction.computeBlocking(() -> psiFile.getFileDocument()))) {
           return infos;
         }
       }

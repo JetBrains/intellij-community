@@ -325,7 +325,7 @@ public class FileStatusMapTest {
       PsiFile otherPsiFile = ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(project).getPsiFile(otherEditor.getDocument()));
       fixture.setActiveEditors(editor, otherEditor);
       TestDaemonCodeAnalyzerImpl testDaemon = fixture.getTestDaemonCodeAnalyzer();
-      EdtTestUtil.runInEdtAndWait(() -> testDaemon.waitHighlighting(otherPsiFile, HighlightSeverity.ERROR));
+      EdtTestUtil.runInEdtAndWait(() -> testDaemon.waitHighlighting(otherPsiFile, HighlightSeverity.ERROR), false);
       fixture.waitHighlighting(HighlightSeverity.ERROR);
       FileStatusMap fileStatusMap = fixture.getDaemonCodeAnalyzer().getFileStatusMap();
       assertNull(ReadAction.computeBlocking(() -> fileStatusMap.getFileDirtyScope(otherEditor.getDocument(), otherPsiFile, Pass.UPDATE_ALL)));

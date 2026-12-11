@@ -28,8 +28,7 @@ public class CreatePropertyFromUsageTemplateTest {
           }
         }""");
     TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention("Create property 'foo' in 'JC'"));
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.launchAction(myFixture.findSingleIntention("Create property 'foo' in 'JC'")), false);
       // check initial template
       myFixture.checkResult("""
                               import java.util.List;
@@ -107,7 +106,7 @@ public class CreatePropertyFromUsageTemplateTest {
                                   return jc.getFoo();
                                 }
                               }""");
-      TemplateManagerImpl.getTemplateState(myFixture.getEditor()).gotoEnd(false);
+    EdtTestUtil.runInEdtAndWait(() -> TemplateManagerImpl.getTemplateState(myFixture.getEditor()).gotoEnd(false));
       // check that new field is created with user-defined type and name
       myFixture.checkResult("""
                               import java.util.List;
@@ -128,6 +127,5 @@ public class CreatePropertyFromUsageTemplateTest {
                                   return jc.getFoo();
                                 }
                               }""");
-    });
   }
 }

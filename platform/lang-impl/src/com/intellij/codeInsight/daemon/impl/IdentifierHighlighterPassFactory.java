@@ -69,7 +69,10 @@ public final class IdentifierHighlighterPassFactory {
     Project project = editor.getProject();
     UIUtil.dispatchAllInvocationEvents();
     if (project != null) {
-      PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
+      ApplicationManager.getApplication().runWriteIntentReadAction(()-> {
+        PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
+        return null;
+      });
     }
     UIUtil.dispatchAllInvocationEvents();
     // wait for async "highlight identifier" computation to apply in com.intellij.codeInsight.highlighting.BackgroundHighlighter.updateHighlighted

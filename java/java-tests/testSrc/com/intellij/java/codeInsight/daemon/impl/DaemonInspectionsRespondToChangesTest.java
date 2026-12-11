@@ -328,7 +328,7 @@ public class DaemonInspectionsRespondToChangesTest {
         fixture.enableInspectionTool(tool);
 
         assertThat(fixture.getTestDaemonCodeAnalyzer().waitHighlighting(fixture.getFile(), HighlightSeverity.ERROR)).isEmpty();
-      });
+      },false);
 
       PsiFile psiFile = fixture.getFile();
       List<PsiElement> allPsi = ReadAction.computeBlocking(() -> CollectHighlightsUtil.getElementsInRange(psiFile, 0, psiFile.getTextLength()));
@@ -583,7 +583,7 @@ public class DaemonInspectionsRespondToChangesTest {
         fixture.configureByText(JavaFileType.INSTANCE, text);
         PsiDocumentManager.getInstance(project).commitAllDocuments();
 
-        PsiField firstField = ((PsiJavaFile)fixture.getFile()).getClasses()[0].getFields()[0];
+        PsiField firstField = ReadAction.computeBlocking(() -> ((PsiJavaFile)fixture.getFile()).getClasses()[0].getFields()[0]);
         DaemonRespondToChangesTest.makeWholeEditorWindowVisible((EditorImpl)fixture.getEditor()); // get "visible area first" optimization out of the way
         UIUtil.markAsFocused(fixture.getEditor().getContentComponent(), true); // to make ShowIntentionPass call its collectInformation()
         SeverityRegistrar.getSeverityRegistrar(project); //preload inspection profile
@@ -598,7 +598,7 @@ public class DaemonInspectionsRespondToChangesTest {
         assertThat(infos).hasSize(1);
         assertEquals(diagnosticText.get(), infos.getFirst().getDescription());
         return firstField;
-      });
+      },false);
 
       diagnosticText.set("Aha, field, finally!");
       stallMs.set(TestDaemonCodeAnalyzerImpl.WAIT_DAEMON_FOR_FINISH_TIMEOUT_MS + 10_000);
@@ -608,28 +608,28 @@ public class DaemonInspectionsRespondToChangesTest {
         fixture.type("blah");
         PsiDocumentManager.getInstance(project).commitAllDocuments();
         DaemonRespondToChangesTest.makeWholeEditorWindowVisible((EditorImpl)fixture.getEditor()); // get "visible area first" optimization out of the way
-        PsiField field2 = ((PsiJavaFile)fixture.getFile()).getClasses()[0].getFields()[0];
+        PsiField field2 = ReadAction.computeBlocking(()->((PsiJavaFile)fixture.getFile()).getClasses()[0].getFields()[0]);
         assertSame(field, field2);// assert the reparse didn't touch the field, in order to check the "fertile optimization"
-        TextRange range = field.getNameIdentifier().getTextRange();
+        TextRange range = ReadAction.computeBlocking(() -> field.getNameIdentifier().getTextRange());
         MarkupModelEx model = (MarkupModelEx)DocumentMarkupModel.forDocument(fixture.getEditor().getDocument(), project, true);
 
         // now when the LIP restarted, we should get back our inspection result very fast, despite very slow processing of every other element
         TestTimeOut t = TestTimeOut.setTimeout(TestDaemonCodeAnalyzerImpl.WAIT_DAEMON_FOR_FINISH_TIMEOUT_MS-5_000, TimeUnit.MILLISECONDS);
 
         fixture.getTestDaemonCodeAnalyzer().waitForDaemonToFinish(fixture.getFile(), () -> {
-          boolean found = !DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, range.getStartOffset(), range.getEndOffset(), info -> !diagnosticText.get().equals(info.getDescription()));
+          boolean found = ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, range.getStartOffset(), range.getEndOffset(), info -> !diagnosticText.get().equals(info.getDescription())));
           if (found) {
             stallMs.set(0);
           }
           if (t.isTimedOut()) {
             LOG.debug("all highlighters:\n"+DaemonRespondToChangesTest.renderHighlighters(List.of(model.getAllHighlighters()))
-                      +"\nfound:"+!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, range.getStartOffset(), range.getEndOffset(), info -> !diagnosticText.get().equals(info.getDescription()))
+                      +"\nfound:"+ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, range.getStartOffset(), range.getEndOffset(), info -> !diagnosticText.get().equals(info.getDescription())))
             );
             stallMs.set(0);
             fail("time out waiting for fertile inspection");
           }
         });
-      });
+      },false);
     });
   }
 
@@ -676,7 +676,7 @@ public class DaemonInspectionsRespondToChangesTest {
         fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
         expectedVisibleRange = visibleRange;
         fixture.getTestDaemonCodeAnalyzer().waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION);
-      });
+      },false);
       assertNull(expectedVisibleRange); // check the inspection was run
       EdtTestUtil.runInEdtAndWait(() -> {
         EditorImpl editor = (EditorImpl)fixture.getEditor();
@@ -684,7 +684,7 @@ public class DaemonInspectionsRespondToChangesTest {
         fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
         expectedVisibleRange = new TextRange(0, editor.getDocument().getTextLength());
         fixture.getTestDaemonCodeAnalyzer().waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION);
-      });
+      },false);
       assertNull(expectedVisibleRange); // check the inspection was run
     });
   }
@@ -919,7 +919,7 @@ public class DaemonInspectionsRespondToChangesTest {
         List<HighlightInfo> infos = fixture.getTestDaemonCodeAnalyzer().waitHighlighting(fixture.getFile(), HighlightSeverity.WARNING);
         assertTrue(ContainerUtil.exists(infos, i -> i.getDescription().equals(fieldWarningText.get())), infos.toString());
         assertTrue(ContainerUtil.exists(infos, i -> i.getDescription().equals(fastToolText)), infos.toString());
-      });
+      },false);
 
       fieldWarningText.set("Aha, field, finally!");
       stallSlowToolMs.set(100);
@@ -937,8 +937,8 @@ public class DaemonInspectionsRespondToChangesTest {
           fixture.getTestDaemonCodeAnalyzer().waitForDaemonToFinish(fixture.getFile(), () -> {
             if (fastToolFinished.get() && !slowToolFinished.get()) {
               fastToolFinishedFaster.set(true);
-              boolean fastFound = !DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0, fixture.getEditor().getDocument().getTextLength(),
-                                                                          info -> !fastToolText.equals(info.getDescription()));
+              boolean fastFound = ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0, fixture.getEditor().getDocument().getTextLength(),
+                                                                          info -> !fastToolText.equals(info.getDescription())));
               if (fastFound) {
                 fail("Inspection must have removed its own obsolete highlights as soon as it's finished, but got:" +
                      StringUtil.join(model.getAllHighlighters(), Object::toString, "\n   ")+"; thread dump:\n"+ThreadDumper.dumpThreadsToString());
@@ -950,7 +950,7 @@ public class DaemonInspectionsRespondToChangesTest {
         finally {
           stallSlowToolMs.set(0);
         }
-      });
+      },false);
     });
   }
 
@@ -1091,7 +1091,7 @@ public class DaemonInspectionsRespondToChangesTest {
         // inspections should produce their results
         List<HighlightInfo> infos = fixture.getTestDaemonCodeAnalyzer().waitHighlighting(fixture.getFile(), HighlightSeverity.WARNING);
         assertTrue(ContainerUtil.exists(infos, i -> i.getDescription().equals(fieldWarningText)), infos.toString());
-      });
+      },false);
       assertTrue(fieldIdentifierVisited.get());
       assertTrue(fieldHighlightsUpdated.get());
 
@@ -1106,15 +1106,15 @@ public class DaemonInspectionsRespondToChangesTest {
         MarkupModelEx model = (MarkupModelEx)DocumentMarkupModel.forDocument(fixture.getEditor().getDocument(), project, true);
         fixture.getTestDaemonCodeAnalyzer().waitForDaemonToFinish(fixture.getFile(), () -> {
           if (fieldHighlightsUpdated.get()) {
-            boolean found = !DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0, fixture.getEditor().getDocument().getTextLength(),
-                            info -> !fieldWarningText.equals(info.getDescription()));
+            boolean found = ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0, fixture.getEditor().getDocument().getTextLength(),
+                            info -> !fieldWarningText.equals(info.getDescription())));
             if (found) {
               fail("Inspection must have its obsolete highlights removed as soon as its visitIdentifier() is finished, but got:" +
                    StringUtil.join(model.getAllHighlighters(), Object::toString, "\n   ") + "; thread dump:\n" + ThreadDumper.dumpThreadsToString());
             }
           }
         });
-      });
+      },false);
       assertTrue(fieldIdentifierVisited.get());
       assertTrue(fieldHighlightsUpdated.get());
     });

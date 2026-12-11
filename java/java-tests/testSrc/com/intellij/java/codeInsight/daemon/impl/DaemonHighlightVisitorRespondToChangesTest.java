@@ -769,7 +769,7 @@ public class DaemonHighlightVisitorRespondToChangesTest {
         MyCheckingCallsVisitor.ANALYZE_CALLED = false;
         fixture.configureByText(JavaFileType.INSTANCE, text);
         testDaemon.waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION);
-      });
+      },false);
       assertTrue(MyCheckingCallsVisitor.ANALYZE_CALLED);
       assertTrue(MyCheckingCallsVisitor.VISIT_CALLED);
 

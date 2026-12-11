@@ -144,8 +144,8 @@ import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.refactoring.inline.InlineRefactoringActionHandler;
 import com.intellij.testFramework.DumbModeTestUtils;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.HeavyTestHelper;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.LeakHunter;
@@ -161,7 +161,6 @@ import com.intellij.ui.ComponentUtil;
 import com.intellij.ui.EditorNotifications;
 import com.intellij.ui.EditorNotificationsImpl;
 import com.intellij.util.ConcurrencyUtil;
-import com.intellij.util.DocumentUtil;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.ReflectionUtil;
 import com.intellij.util.TestTimeOut;
@@ -266,12 +265,12 @@ public class DaemonRespondToChangesTest {
    */
   private List<HighlightInfo> waitHighlighting(@NotNull PsiFile psiFile, @NotNull HighlightSeverity minSeverity) {
     TestDaemonCodeAnalyzerImpl testDaemonCodeAnalyzer = daemonFixture.get().getTestDaemonCodeAnalyzer();
-    return EdtTestUtil.runInEdtAndGet(() -> testDaemonCodeAnalyzer.waitHighlighting(psiFile, minSeverity));
+    return EdtTestUtil.runInEdtAndGet(() -> testDaemonCodeAnalyzer.waitHighlighting(psiFile, minSeverity), false);
   }
 
   private void waitForDaemonToFinish(@NotNull PsiFile psiFile) {
     TestDaemonCodeAnalyzerImpl testDaemonCodeAnalyzer = daemonFixture.get().getTestDaemonCodeAnalyzer();
-    EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile));
+    EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile), false);
   }
 
   private static List<HighlightInfo> getHighlights(@NotNull Document document, HighlightSeverity minSeverity, @NotNull Project project) {
@@ -438,26 +437,27 @@ public class DaemonRespondToChangesTest {
       Document consoleDoc = editorFactory.createDocument("my console blah");
       Editor editor = fixture.getEditor();
       DaemonCodeAnalyzerImpl daemonCodeAnalyzer = fixture.getDaemonCodeAnalyzer();
+      //real editor
       EdtTestUtil.runInEdtAndWait(() -> {
-        Editor consoleEditor = editorFactory.createEditor(consoleDoc);
-        fixture.setActiveEditors(editor, consoleEditor);
-        try {
-          checkDaemonReaction(false, () -> fixture.caretRight(consoleEditor));
-          checkDaemonReaction(true, () -> {
-            boolean f1 = daemonCodeAnalyzer.isAllAnalysisFinished();
-            typeInAlienEditor(consoleEditor, 'y');
-            boolean f2 = daemonCodeAnalyzer.isAllAnalysisFinished();
-            LOG.debug("f1 = " + f1+"; f2 = " + f2+"; "+daemonCodeAnalyzer.getUpdateProgress());
-          });
-          checkDaemonReaction(true, () -> fixture.backspace(consoleEditor));
+          Editor consoleEditor = editorFactory.createEditor(consoleDoc);
+          fixture.setActiveEditors(editor, consoleEditor);
+          try {
+            checkDaemonReaction(false, () -> fixture.caretRight(consoleEditor));
+            checkDaemonReaction(true, () -> {
+              boolean f1 = daemonCodeAnalyzer.isAllAnalysisFinished();
+              typeInAlienEditor(consoleEditor, 'y');
+              boolean f2 = daemonCodeAnalyzer.isAllAnalysisFinished();
+              LOG.debug("f1 = " + f1+"; f2 = " + f2+"; "+daemonCodeAnalyzer.getUpdateProgress());
+            });
+            checkDaemonReaction(true, () -> fixture.backspace(consoleEditor));
 
-          //real editor
-          checkDaemonReaction(true, ()-> fixture.caretRight());
-        }
-        finally {
-          editorFactory.releaseEditor(consoleEditor);
-        }
-      });
+            //real editor
+            checkDaemonReaction(true, ()-> fixture.caretRight());
+          }
+          finally {
+            editorFactory.releaseEditor(consoleEditor);
+          }
+        }, false);
     });
   }
 
@@ -473,7 +473,7 @@ public class DaemonRespondToChangesTest {
       TestDaemonCodeAnalyzerImpl testDaemonCodeAnalyzer = fixture.getTestDaemonCodeAnalyzer();
       AtomicReference<Editor> editorRef = new AtomicReference<>();
       Future<?> future = EdtTestUtil.runInEdtAndGet(() -> {
-        var document = Objects.requireNonNull(FileDocumentManager.getInstance().getDocument(file));
+        var document = Objects.requireNonNull(ReadAction.computeBlocking(()->FileDocumentManager.getInstance().getDocument(file)));
         var editor = editorFactory.createEditor(document, project);
         editorRef.set(editor);
         try {
@@ -481,7 +481,7 @@ public class DaemonRespondToChangesTest {
           testDaemonCodeAnalyzer.waitForTermination();
           Future<?> previousTask = getFileRenewalTask(daemonCodeAnalyzer);
           WriteAction.run(() -> PsiManagerEx.getInstanceEx(project).getFileManager().setViewProvider(file, null));
-          assertNull(TextEditorBackgroundHighlighter.getCachedFileToHighlight(project, file, CodeInsightContexts.anyContext()));
+          assertNull(ReadAction.computeBlocking(()->TextEditorBackgroundHighlighter.getCachedFileToHighlight(project, file, CodeInsightContexts.anyContext())));
           daemonCodeAnalyzer.restart(fixture.getTestName(false));
           PlatformTestUtil.waitWithEventsDispatching("The daemon must renew the file",
                                                      () -> getFileRenewalTask(daemonCodeAnalyzer) != previousTask, 10);
@@ -630,49 +630,56 @@ public class DaemonRespondToChangesTest {
       assertThat(fixture.waitHighlighting(HighlightSeverity.ERROR)).isEmpty();
 
       Project project = fixture.getProject();
+      //create editor
+      // *&^ing alarm
+      //flush
+      // *&^ing alarm
+      //flush
+      // *&^ing alarm
+      //flush
       EdtTestUtil.runInEdtAndWait(() -> {
-        ConsoleView consoleView = TextConsoleBuilderFactory.getInstance().createBuilder(project).getConsole();
+          ConsoleView consoleView = TextConsoleBuilderFactory.getInstance().createBuilder(project).getConsole();
 
-        consoleView.getComponent(); //create editor
-        consoleView.print("haha", ConsoleViewContentType.NORMAL_OUTPUT);
-        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+          consoleView.getComponent(); //create editor
+          consoleView.print("haha", ConsoleViewContentType.NORMAL_OUTPUT);
+          PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
 
-        try {
-          checkDaemonReaction(false, () -> {
-            consoleView.clear();
-            try {
-              Thread.sleep(300); // *&^ing alarm
-            }
-            catch (InterruptedException e) {
-              LOG.error(e);
-            }
-            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); //flush
-          });
-          checkDaemonReaction(false, () -> {
-            consoleView.print("sss", ConsoleViewContentType.NORMAL_OUTPUT);
-            try {
-              Thread.sleep(300); // *&^ing alarm
-            }
-            catch (InterruptedException e) {
-              LOG.error(e);
-            }
-            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); //flush
-          });
-          checkDaemonReaction(false, () -> {
-            consoleView.setOutputPaused(true);
-            try {
-              Thread.sleep(300); // *&^ing alarm
-            }
-            catch (InterruptedException e) {
-              LOG.error(e);
-            }
-            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); //flush
-          });
-        }
-        finally {
-          Disposer.dispose(consoleView);
-        }
-      });
+          try {
+            checkDaemonReaction(false, () -> {
+              consoleView.clear();
+              try {
+                Thread.sleep(300); // *&^ing alarm
+              }
+              catch (InterruptedException e) {
+                LOG.error(e);
+              }
+              PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); //flush
+            });
+            checkDaemonReaction(false, () -> {
+              consoleView.print("sss", ConsoleViewContentType.NORMAL_OUTPUT);
+              try {
+                Thread.sleep(300); // *&^ing alarm
+              }
+              catch (InterruptedException e) {
+                LOG.error(e);
+              }
+              PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); //flush
+            });
+            checkDaemonReaction(false, () -> {
+              consoleView.setOutputPaused(true);
+              try {
+                Thread.sleep(300); // *&^ing alarm
+              }
+              catch (InterruptedException e) {
+                LOG.error(e);
+              }
+              PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); //flush
+            });
+          }
+          finally {
+            Disposer.dispose(consoleView);
+          }
+        }, false);
     });
   }
 
@@ -729,7 +736,7 @@ public class DaemonRespondToChangesTest {
       finally {
         Disposer.dispose(disposable);
       }
-    });
+    }, false);
   }
 
   @Test
@@ -2434,7 +2441,7 @@ public class DaemonRespondToChangesTest {
 
       fixture.configureByText(PlainTextFileType.INSTANCE, "");
       PsiFile psiFile = fixture.getFile();
-      EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, HighlightSeverity.ERROR));
+      EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, HighlightSeverity.ERROR), false);
       assertThat(collected).containsOnly(dumbFac, smartFac);
       assertThat(applied).containsOnly(dumbFac, smartFac);
       collected.clear();
@@ -2442,14 +2449,14 @@ public class DaemonRespondToChangesTest {
 
       CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, fixture.getTestRootDisposable());
       EdtTestUtil.runInEdtAndWait(() -> DumbModeTestUtils.runInDumbModeSynchronously(project, () -> {
-        fixture.type(' ');
-        testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, HighlightSeverity.ERROR);
+          fixture.type(' ');
+          testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, HighlightSeverity.ERROR);
 
-        TextEditorHighlightingPassFactory f = assertOneItem(collected);
-        assertSame(dumbFac, f);
-        TextEditorHighlightingPassFactory f2 = assertOneItem(applied);
-        assertSame(dumbFac, f2);
-      }));
+          TextEditorHighlightingPassFactory f = assertOneItem(collected);
+          assertSame(dumbFac, f);
+          TextEditorHighlightingPassFactory f2 = assertOneItem(applied);
+          assertSame(dumbFac, f2);
+        }), false);
     });
   }
 
@@ -2651,8 +2658,8 @@ public class DaemonRespondToChangesTest {
       PsiFile mainFile = fixture.getFile();
       Document document1111 = read(() -> mainFile.getParent().findFile("A1111.java").getFileDocument());
       PsiFile psiFile1111 = read(() -> PsiDocumentManager.getInstance(project).getPsiFile(document1111));// avoid "cached psiFile is null, cancel all passes"
-      Editor editor1111 = EdtTestUtil.runInEdtAndGet(
-        () -> ((TextEditor)FileEditorManager.getInstance(project).getEditors(FileDocumentManager.getInstance().getFile(document1111))[0]).getEditor());
+      Editor editor1111 = EdtTestUtil.runInEdtAndGet(() -> ((TextEditor)FileEditorManager.getInstance(project)
+        .getEditors(FileDocumentManager.getInstance().getFile(document1111))[0]).getEditor(), false);
       Editor editor2222 = fixture.getEditor();
       fixture.setActiveEditors(editor2222, editor1111);
       PsiFile psiFile2222 = fixture.getFile();
@@ -2662,7 +2669,7 @@ public class DaemonRespondToChangesTest {
 
       // uncomment (inside code block) the reference to A2222
       EdtTestUtil.runInEdtAndWait(() -> WriteCommandAction.writeCommandAction(project).run(
-        ()->document1111.deleteString(document1111.getText().indexOf("//"), document1111.getText().indexOf("//")+2)));
+          ()->document1111.deleteString(document1111.getText().indexOf("//"), document1111.getText().indexOf("//")+2)), false);
 
       // now A2222 is no longer unused
       assertThat(waitHighlighting(psiFile2222, HighlightSeverity.WARNING)).isEmpty();
@@ -2682,13 +2689,13 @@ public class DaemonRespondToChangesTest {
                                BASE_PATH+fixture.getTestName(true)+"/p2/A2222.java");
       assertEquals("A1111.java", fixture.getFile().getName());
       Editor editor = fixture.getEditor();
-      EdtTestUtil.runInEdtAndWait(() -> makeEditorWindowVisible(new Point(0, 1000), editor));
+      EdtTestUtil.runInEdtAndWait(() -> makeEditorWindowVisible(new Point(0, 1000), editor), false);
       Project project = fixture.getProject();
       PsiFile mainFile = fixture.getFile();
       Document document2222 = read(() -> mainFile.getParent().findFile("A2222.java").getFileDocument());
       PsiFile psiFile2222 = read(() -> PsiDocumentManager.getInstance(project).getPsiFile(document2222));// avoid "cached psiFile is null, cancel all passes"
       Editor editor2222 = EdtTestUtil.runInEdtAndGet(() -> ((TextEditor)FileEditorManager.getInstance(project)
-        .getEditors(FileDocumentManager.getInstance().getFile(document2222))[0]).getEditor());
+        .getEditors(FileDocumentManager.getInstance().getFile(document2222))[0]).getEditor(), false);
       fixture.setActiveEditors(editor, editor2222);
       LOG.debug("1==========================");
       HighlightInfo info = assertOneItem(fixture.waitHighlighting(HighlightSeverity.WARNING));
@@ -2697,10 +2704,10 @@ public class DaemonRespondToChangesTest {
 
       // uncomment (inside code block) the reference to A1111
       EdtTestUtil.runInEdtAndWait(() -> {
-        WriteCommandAction.writeCommandAction(project).run(
-          ()->document2222.deleteString(document2222.getText().indexOf("//"), document2222.getText().indexOf("//")+2));
-        PsiDocumentManager.getInstance(project).commitAllDocuments();
-      });
+          WriteCommandAction.writeCommandAction(project).run(
+            ()->document2222.deleteString(document2222.getText().indexOf("//"), document2222.getText().indexOf("//")+2));
+          PsiDocumentManager.getInstance(project).commitAllDocuments();
+        }, false);
       assertThat(waitHighlighting(psiFile2222, HighlightSeverity.ERROR)).isEmpty();
       // now foo() is no longer unused
       assertThat(fixture.waitHighlighting(HighlightSeverity.WARNING)).isEmpty();
@@ -3416,13 +3423,15 @@ public class DaemonRespondToChangesTest {
       GCWatcher tracking = GCWatcher.tracking(fixture.getFile());
       fixture.setFile(null);
       Project project = fixture.getProject();
+      // clear com.intellij.codeInsight.intention.impl.CachedIntentions.myProject
+      // EditorNotificationsImpl might retain psiFile in its update queue
       EdtTestUtil.runInEdtAndWait(() -> {
-        IntentionsUI.getInstance(project).invalidate(); // clear com.intellij.codeInsight.intention.impl.CachedIntentions.myProject
-        EditorNotificationsImpl editorNotifications = (EditorNotificationsImpl)EditorNotifications.getInstance(project);
-        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-        editorNotifications.completeAsyncTasks(); // EditorNotificationsImpl might retain psiFile in its update queue
-        tracking.ensureCollectedWithinTimeout(30_000);
-      });
+          IntentionsUI.getInstance(project).invalidate(); // clear com.intellij.codeInsight.intention.impl.CachedIntentions.myProject
+          EditorNotificationsImpl editorNotifications = (EditorNotificationsImpl)EditorNotifications.getInstance(project);
+          PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+          editorNotifications.completeAsyncTasks(); // EditorNotificationsImpl might retain psiFile in its update queue
+          tracking.ensureCollectedWithinTimeout(30_000);
+        }, false);
 
       Editor editor = fixture.getEditor();
       fixture.setFile(read(() -> PsiDocumentManager.getInstance(project).getPsiFile(editor.getDocument())));
