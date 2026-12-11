@@ -287,16 +287,22 @@ internal class PsiVersioningServiceImpl : PsiVersioningService {
     if (!scheduledComputations.add(scheduled)) {
       return
     }
-    val job = project.service<ScopeService>().scope.launch {
-      val delayMs = RegistryManager.getInstanceAsync().intValue(COMPUTATION_DELAY_REGISTRY_KEY, 0)
-      if (delayMs > 0) {
-        delay(delayMs.milliseconds)
-      }
-      readAction {
-        if (dataHolder !is PsiElement || dataHolder.isValid) {
-          computation()
+    val job = try {
+      project.service<ScopeService>().scope.launch {
+        val delayMs = RegistryManager.getInstanceAsync().intValue(COMPUTATION_DELAY_REGISTRY_KEY, 0)
+        if (delayMs > 0) {
+          delay(delayMs.milliseconds)
+        }
+        readAction {
+          if (dataHolder !is PsiElement || dataHolder.isValid) {
+            computation()
+          }
         }
       }
+    }
+    catch (e: Throwable) {
+      scheduledComputations.remove(scheduled)
+      throw e
     }
     job.invokeOnCompletion {
       scheduledComputations.remove(scheduled)
