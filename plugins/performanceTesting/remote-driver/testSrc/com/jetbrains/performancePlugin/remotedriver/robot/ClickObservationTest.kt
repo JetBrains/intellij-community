@@ -19,6 +19,8 @@ import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JPopupMenu
+import javax.swing.JTable
+import javax.swing.JTextField
 import javax.swing.MenuSelectionManager
 import javax.swing.SwingUtilities
 
@@ -232,6 +234,21 @@ internal class ClickObservationTest {
     click.send(MOUSE_PRESSED)
     click.send(MOUSE_RELEASED)
     assertTrue(click.delivered)
+  }
+
+  @Test
+  fun `a release on a table confirms a press that the table reposts to its cell editor`() {
+    val table = JTable()
+    val editor = JTextField()
+    table.add(editor)
+    val click = observe(table)
+    click.send(MOUSE_PRESSED, table)
+    click.send(MOUSE_PRESSED, editor)
+    click.send(MOUSE_RELEASED, table)
+    click.send(MOUSE_RELEASED, editor)
+    click.verify(true) { error("Unexpected warning: $it") }
+    assertTrue(click.delivered)
+    assertFalse(click.missed)
   }
 
   @Test
