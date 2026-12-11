@@ -113,6 +113,19 @@ public final class SelectWordHandler extends EditorActionHandler.ForEachCaret {
     }
   }
 
+  /**
+   * The range that one "Extend Selection" step selects in the editor of {@code caret}, from the offset and the selection
+   * of {@code caret}. It does not change the selection, and it does not leave an injected fragment.
+   * The caller holds a read lock, and the document is committed. The editor can be an {@code ImaginaryEditor}, so a
+   * language server gets the same ranges as the action.
+   *
+   * @return the whole document when no range contains the selection, or {@code null} when the file has no element at the offset
+   */
+  @ApiStatus.Internal
+  public static @Nullable TextRange nextSelectionRange(@NotNull Caret caret, @NotNull Project project) {
+    return doSelectWord(caret, project);
+  }
+
   private static @Nullable TextRange doSelectWord(@NotNull Caret caret, @NotNull Project project) {
     Document document = caret.getEditor().getDocument();
     PsiFile file = EditorContextManager.getPsiFileForEditor(caret.getEditor(), project);
