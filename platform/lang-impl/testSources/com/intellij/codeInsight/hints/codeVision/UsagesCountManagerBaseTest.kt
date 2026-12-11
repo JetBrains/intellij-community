@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentLinkedQueue
 
 @TestApplication
@@ -73,6 +74,16 @@ class UsagesCountManagerBaseTest {
   }
 
   @Test
+  fun `external count survives a GC`(): Unit = timeoutRunBlocking {
+    val configuration = RecordingConfiguration()
+    val manager = createManager(configuration, key = "member")
+    countUsages(manager)
+    runGc()
+    countUsages(manager)
+    assertEquals(1, configuration.scopes.filterIsInstance<GlobalSearchScope>().size)
+  }
+
+  @Test
   fun `local count searches only the current file`(): Unit = timeoutRunBlocking {
     val configuration = RecordingConfiguration()
     countUsages(configuration, key = "member")
@@ -93,11 +104,33 @@ class UsagesCountManagerBaseTest {
   }
 
   private suspend fun countUsages(configuration: RecordingConfiguration, key: String?) {
+    countUsages(createManager(configuration, key))
+  }
+
+  private fun createManager(configuration: RecordingConfiguration, key: String?): TestUsagesCountManager {
     val manager = TestUsagesCountManager(project, configuration, key)
     Disposer.register(project, manager)
+    return manager
+  }
+
+  private suspend fun countUsages(manager: TestUsagesCountManager) {
     readActionBlocking {
       manager.countMemberUsages(currentFile, "member")
     }
+  }
+
+  /**
+   * Runs a GC that clears weak references, but not recently used soft references.
+   */
+  private fun runGc() {
+    val probe = WeakReference(Any())
+    repeat(100) {
+      if (probe.get() == null) {
+        return
+      }
+      System.gc()
+    }
+    error("A GC did not clear the weak probe")
   }
 }
 
@@ -108,7 +141,7 @@ private class TestUsagesCountManager(
 ) : UsagesCountManagerBase<String>(project, configuration) {
   override fun findSupers(member: String): List<String> = listOf(member)
 
-  override fun getKey(member: String): String? = key
+  override fun getKey(member: String): String? = key?.let { String(it.toCharArray()) } // a new string, as the Java key is
 }
 
 private class RecordingConfiguration : UsageCounterConfigurationBase<String> {

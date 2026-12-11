@@ -14,6 +14,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.util.PsiUtilCore
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.OverrideOnly
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentMap
 
 @ApiStatus.Experimental
@@ -60,7 +61,7 @@ abstract class UsagesCountManagerBase<ELEMENT>(project: Project, private val con
   override fun dispose() {}
 
   private inner class FileUsagesCache(private val configuration: UsageCounterConfigurationBase<ELEMENT>) {
-    private val externalUsagesCache: ConcurrentMap<String, Int> = configuration.createCacheMap()
+    private val externalUsagesCache: ConcurrentMap<String, Int> = ConcurrentHashMap()
 
     fun countMemberUsagesCached(file: PsiFile, member: ELEMENT): Int {
       val key = getKey(member)
@@ -106,6 +107,9 @@ private fun withoutMarkdown(scope: GlobalSearchScope, project: Project): GlobalS
 @ApiStatus.Experimental
 @OverrideOnly
 interface UsageCounterConfigurationBase<ELEMENT> {
+  /**
+   * Creates the map that holds the usage cache of each file.
+   */
   fun <K: Any, V: Any> createCacheMap(): ConcurrentMap<K, V> {
     return ConcurrentCollectionFactory.createConcurrentWeakKeySoftValueMap()
   }
