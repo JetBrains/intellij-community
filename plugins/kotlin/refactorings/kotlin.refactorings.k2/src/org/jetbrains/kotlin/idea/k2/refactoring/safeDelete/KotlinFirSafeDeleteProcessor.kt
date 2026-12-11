@@ -283,7 +283,7 @@ private fun findOverrideModifiersToDelete(
     }
 }
 
-private fun parameterOwner(element: PsiElement): PsiElement? = when (element) {
+internal fun parameterOwner(element: PsiElement): PsiElement? = when (element) {
     is KtParameter -> element.ownerDeclaration
     is PsiParameter -> element.declarationScope as? PsiMethod
     else -> null
@@ -638,17 +638,45 @@ internal fun collectKotlinConflicts(
 }
 
 context(_: KaSession)
-private fun collectImplementsConflicts(element: KtDeclaration, conflicts: MultiMap<PsiElement, @NlsContexts.DialogMessage String>) {
-    (element.symbol as? KaCallableSymbol)?.allOverriddenSymbols
-        ?.filter { it.modality == KaSymbolModality.ABSTRACT }
-        ?.mapNotNull { it.psi }
-        ?.forEach {
-            val message = KotlinK2RefactoringsBundle.message("safe.delete.implements.conflict.message",
-                ElementDescriptionUtil.getElementDescription(element, RefactoringDescriptionLocation.WITH_PARENT),
-                ElementDescriptionUtil.getElementDescription(it, RefactoringDescriptionLocation.WITH_PARENT)
-            )
-            conflicts.putValue(it, StringUtil.capitalize(message))
+internal fun collectImplementsConflicts(
+    element: KtDeclaration,
+    conflicts: MultiMap<PsiElement, @NlsContexts.DialogMessage String>,
+    changedDeclarations: Set<PsiElement> = emptySet(),
+) {
+    fun inheritsImplementation(symbol: KaCallableSymbol): Boolean {
+        return symbol.directlyOverriddenSymbols.all { overridden ->
+            if ((overridden.psi?.unwrapped ?: overridden.psi) in changedDeclarations) {
+                inheritsImplementation(overridden)
+            } else {
+                when (overridden.modality) {
+                    KaSymbolModality.ABSTRACT -> false
+                    KaSymbolModality.FINAL, KaSymbolModality.OPEN, KaSymbolModality.SEALED -> true
+                }
+            }
         }
+    }
+    val symbol = element.symbol as? KaCallableSymbol ?: return
+    if (!element.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return
+    val classSymbol = symbol.containingDeclaration as? KaClassSymbol ?: return
+    val modality = classSymbol.modality
+    if (modality == KaSymbolModality.ABSTRACT || modality == KaSymbolModality.SEALED) return
+    if (!inheritsImplementation(symbol)) {
+        symbol.allOverriddenSymbols
+            .filter {
+                when (it.modality) {
+                    KaSymbolModality.ABSTRACT -> (it.psi?.unwrapped ?: it.psi) !in changedDeclarations
+                    KaSymbolModality.FINAL, KaSymbolModality.OPEN, KaSymbolModality.SEALED -> false
+                }
+            }
+            .mapNotNull { it.psi }
+            .forEach {
+                val message = KotlinK2RefactoringsBundle.message("safe.delete.implements.conflict.message",
+                    ElementDescriptionUtil.getElementDescription(element, RefactoringDescriptionLocation.WITH_PARENT),
+                    ElementDescriptionUtil.getElementDescription(it, RefactoringDescriptionLocation.WITH_PARENT)
+                )
+                conflicts.putValue(it, StringUtil.capitalize(message))
+            }
+    }
 }
 
 /** Drops `actual` as [prepareKotlinForDeletion] does after the user refused to delete the parameter in the expected declaration. */

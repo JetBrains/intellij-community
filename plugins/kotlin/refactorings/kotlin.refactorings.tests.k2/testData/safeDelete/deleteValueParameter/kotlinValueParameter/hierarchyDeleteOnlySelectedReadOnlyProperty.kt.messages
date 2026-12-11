@@ -1,0 +1,1 @@
+Function C2Prop.getValue(Any?, KProperty&lt;*&gt;) implements function ReadOnlyProperty.getValue(T, KProperty&lt;*&gt;).

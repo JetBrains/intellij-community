@@ -38,11 +38,17 @@ internal fun collectParameterConflicts(
             it.psi?.unwrapped?.let(candidates::add)
         }
     }
-    if (candidates.size == 1) return
+    if (candidates.size > 1) {
+        conflicts.putValue(
+            candidates.first { it != owner }, KotlinBundle.message("kotlin.refactoring.safeDelete.parameter.conflicts", parameterName)
+        )
+    }
 
-    conflicts.putValue(
-        candidates.first { it != owner }, KotlinBundle.message("kotlin.refactoring.safeDelete.parameter.conflicts", parameterName)
-    )
+    analyze(owner) {
+        val changedDeclarations = deletedElements.mapNotNullTo(HashSet(), ::parameterOwner)
+        changedDeclarations.addAll(deletedElements)
+        collectImplementsConflicts(owner, conflicts, changedDeclarations)
+    }
 }
 
 context(_: KaSession)

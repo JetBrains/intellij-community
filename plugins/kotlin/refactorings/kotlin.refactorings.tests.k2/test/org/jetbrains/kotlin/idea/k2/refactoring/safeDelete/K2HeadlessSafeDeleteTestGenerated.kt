@@ -412,6 +412,12 @@ abstract class K2HeadlessSafeDeleteTestGenerated {
         }
 
         @Test
+        @TestMetadata("onlySelectedInheritedImplementation.kt")
+        fun testOnlySelectedInheritedImplementation() {
+            runTest("testData/safeDelete/deleteFunction/kotlinFunction/onlySelectedInheritedImplementation.kt", ::doFunctionTest)
+        }
+
+        @Test
         @TestMetadata("override1.kt")
         fun testOverride1() {
             runTest("testData/safeDelete/deleteFunction/kotlinFunction/override1.kt", ::doFunctionTest)
@@ -1278,6 +1284,12 @@ abstract class K2HeadlessSafeDeleteTestGenerated {
         }
 
         @Test
+        @TestMetadata("hierarchyDeleteOnlySelectedAbstractClass.kt")
+        fun testHierarchyDeleteOnlySelectedAbstractClass() {
+            runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedAbstractClass.kt", ::doValueParameterTest)
+        }
+
+        @Test
         @TestMetadata("hierarchyDeleteOnlySelectedAbstractOverride.kt")
         fun testHierarchyDeleteOnlySelectedAbstractOverride() {
             runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedAbstractOverride.kt", ::doValueParameterTest)
@@ -1290,9 +1302,27 @@ abstract class K2HeadlessSafeDeleteTestGenerated {
         }
 
         @Test
+        @TestMetadata("hierarchyDeleteOnlySelectedComparator.kt")
+        fun testHierarchyDeleteOnlySelectedComparator() {
+            runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedComparator.kt", ::doValueParameterTest)
+        }
+
+        @Test
         @TestMetadata("hierarchyDeleteOnlySelectedContextParameterInProperty.kt")
         fun testHierarchyDeleteOnlySelectedContextParameterInProperty() {
             runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedContextParameterInProperty.kt", ::doValueParameterTest)
+        }
+
+        @Test
+        @TestMetadata("hierarchyDeleteOnlySelectedImplementation.kt")
+        fun testHierarchyDeleteOnlySelectedImplementation() {
+            runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedImplementation.kt", ::doValueParameterTest)
+        }
+
+        @Test
+        @TestMetadata("hierarchyDeleteOnlySelectedInheritedImplementation.kt")
+        fun testHierarchyDeleteOnlySelectedInheritedImplementation() {
+            runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedInheritedImplementation.kt", ::doValueParameterTest)
         }
 
         @Test
@@ -1311,6 +1341,12 @@ abstract class K2HeadlessSafeDeleteTestGenerated {
         @TestMetadata("hierarchyDeleteOnlySelectedOverride.kt")
         fun testHierarchyDeleteOnlySelectedOverride() {
             runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedOverride.kt", ::doValueParameterTest)
+        }
+
+        @Test
+        @TestMetadata("hierarchyDeleteOnlySelectedReadOnlyProperty.kt")
+        fun testHierarchyDeleteOnlySelectedReadOnlyProperty() {
+            runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedReadOnlyProperty.kt", ::doValueParameterTest)
         }
 
         @Test

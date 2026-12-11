@@ -1,0 +1,1 @@
+Function C1Cmp.compare(String, String) implements method Comparator.compare(T, T).
