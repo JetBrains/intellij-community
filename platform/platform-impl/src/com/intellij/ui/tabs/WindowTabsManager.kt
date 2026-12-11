@@ -16,6 +16,8 @@ import com.intellij.openapi.wm.impl.executeOnCancelInEdt
 import com.intellij.openapi.wm.impl.getNativeNormalPosition
 import com.intellij.openapi.wm.impl.setNativeNormalPosition
 import com.intellij.ui.ExperimentalUI
+import com.intellij.ui.tabs.WindowTabsManager.frameShown
+import com.intellij.ui.tabs.WindowTabsManager.saveReusedSlot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import java.awt.BorderLayout
@@ -90,6 +92,9 @@ internal object WindowTabsManager : ProjectTabsHandler {
     if (frame.isVisible) {
       frameShown(frame)
     }
+    else {
+      entry.hasGroupState = copyStateBeforeShow(frame)
+    }
 
     executeOnCancelInEdt(coroutineScope) {
       removeFrame(entry)
@@ -160,6 +165,15 @@ internal object WindowTabsManager : ProjectTabsHandler {
     return current.isInFullScreen()
   }
 
+  /**
+   * Returns the full screen mode that the new [frame] gets after it shows. [fullScreen] is the saved full screen mode of its project.
+   * Returns `false` when [frame] got the full screen mode of the current frame before it showed.
+   */
+  fun getFullScreenToRestore(frame: JFrame, fullScreen: Boolean): Boolean {
+    val entry = findEntry(frame) ?: return fullScreen
+    return fullScreen && !entry.hasGroupState
+  }
+
   fun switchFrameIfPossible(frame: JFrame, next: Boolean) {
     val entry = findEntry(frame) ?: return
     model.getAdjacentGroupItem(entry, next)?.let { selectTab(it.frame) }
@@ -214,6 +228,42 @@ internal object WindowTabsManager : ProjectTabsHandler {
         hideAfter(job, current, frame)
       }
     }
+  }
+
+  /**
+   * Gives the normal bounds, the extended state and the full screen mode of the current frame to the hidden [frame].
+   * Then [frame] shows at the place of the current frame, and [frameShown] does not move it.
+   * The frame decorator does not exist yet. So the full screen mode goes to [IdeFrameImpl.reusedFullScreenState].
+   * Returns `false` when no current frame is visible, or when [frame] has a native peer and the current frame is in the full screen mode.
+   */
+  private fun copyStateBeforeShow(frame: IdeFrameImpl): Boolean {
+    val current = currentWindow
+    if (current == null || !current.isVisible) {
+      return false
+    }
+    val fullScreen = current.isInFullScreen()
+    if (fullScreen && frame.isDisplayable) {
+      return false
+    }
+
+    val bounds = getNormalBounds(current, current.getNativeNormalPosition())
+    val state = current.extendedState and Frame.ICONIFIED.inv()
+    if (fullScreen) {
+      frame.extendedState = state
+      frame.normalBounds = bounds
+      frame.screenBounds = current.screenBounds ?: current.bounds
+      frame.isUndecorated = true
+      frame.bounds = current.bounds
+    }
+    else {
+      frame.bounds = bounds
+      frame.extendedState = state
+      if ((state and Frame.MAXIMIZED_BOTH) != 0) {
+        frame.normalBounds = bounds
+      }
+    }
+    frame.reusedFullScreenState = fullScreen
+    return true
   }
 
   /**
@@ -497,8 +547,11 @@ internal object WindowTabsManager : ProjectTabsHandler {
 
   /**
    * [tabsContainer] is the container of the tab bar in the root pane that [frame] has when it gets the entry.
+   * [hasGroupState] is `true` when [frame] got the state of the current frame before it showed.
    */
-  private class WindowEntry(val frame: IdeFrameImpl, val tabsContainer: JPanel, val disposable: Disposable)
+  private class WindowEntry(val frame: IdeFrameImpl, val tabsContainer: JPanel, val disposable: Disposable) {
+    var hasGroupState: Boolean = false
+  }
 
   /**
    * [index] is the position of [frame] in the list of frames before WindowManagerImpl keeps [frame] for the next project.

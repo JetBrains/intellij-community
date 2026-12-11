@@ -86,6 +86,7 @@ import com.intellij.problems.WolfTheProblemSolver
 import com.intellij.psi.PsiManager
 import com.intellij.toolWindow.computeToolWindowBeans
 import com.intellij.ui.ScreenUtil
+import com.intellij.ui.tabs.ProjectTabsManager
 import com.intellij.util.PlatformUtils
 import com.intellij.util.StartupUiGate
 import com.intellij.util.TimeoutUtil
@@ -445,7 +446,8 @@ internal class IdeProjectFrameAllocator(
           frameHelper.frame.isVisible = true
         }
         completeFrameAndCloseOnCancel(frameHelper) {
-          frameHelper.updateFullScreenState(frameSettings.frameInfo.fullScreen)
+          val fullScreen = ProjectTabsManager.getFullScreenToRestore(frameHelper.frame, frameSettings.frameInfo.fullScreen)
+          frameHelper.updateFullScreenState(fullScreen)
 
           span("ProjectFrameHelper.init") {
             frameHelper.init()
