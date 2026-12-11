@@ -127,6 +127,13 @@ class GrammarCheckerTest {
     assertIsEmpty(problems.filterIsInstance<LanguageToolChecker.Problem>().filter { it.match.rule.id == "ALL_TIME_HYPHEN" })
   }
 
+  @Test
+  fun `test worried for before time interval`() {
+    val problems = check(plain("I was worried for a moment.",
+                               "I was worried for a while."))
+    assertIsEmpty(problems.filterIsInstance<LanguageToolChecker.Problem>().filter { it.match.rule.id == "WORRY_FOR" })
+  }
+
   private fun plain(vararg texts: String) = plain(texts.toList())
 
   private fun plain(texts: List<String>): Collection<PsiElement> {

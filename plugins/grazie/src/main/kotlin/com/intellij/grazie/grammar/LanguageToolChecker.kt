@@ -197,6 +197,7 @@ private val quotedLiteralPattern = Regex("['\"]\\S+['\"]")
 private val suggestionQuotePattern = Regex("(?<![\"'])</?suggestion>(?![\"'])")
 private val nextWordPattern = Regex("\\s+(\\w+)")
 private val allTimeHyphenExceptionSuffix = Regex("""\s+(?:points|intervals)\b""", RegexOption.IGNORE_CASE)
+private val worryForTimeIntervalSuffix = Regex("""\s+(?:\w+\s+){0,2}(?:moments?|while|bit|instants?|periods?)\b""", RegexOption.IGNORE_CASE)
 private val an_vs_a_exclusions = mapOf(
   "an" to listOf(
     Regex("xlsx", RegexOption.IGNORE_CASE),
@@ -277,6 +278,11 @@ private fun isKnownLTBug(match: RuleMatch, text: TextContent): Boolean {
 
   // https://github.com/languagetool-org/languagetool/issues/12355
   if (match.rule.id == "ALL_TIME_HYPHEN" && allTimeHyphenExceptionSuffix.matchesAt(text, match.toPos)) {
+    return true
+  }
+
+  // https://github.com/languagetool-org/languagetool/issues/12420
+  if (match.rule.id == "WORRY_FOR" && worryForTimeIntervalSuffix.matchesAt(text, match.toPos)) {
     return true
   }
 
