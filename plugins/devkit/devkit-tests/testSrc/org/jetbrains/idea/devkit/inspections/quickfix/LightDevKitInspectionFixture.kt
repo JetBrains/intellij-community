@@ -53,8 +53,8 @@ open class LightDevKitInspectionFixture(
       val fileNameBefore = "$testName.$fileExtension"
       val fileNameAfter = "${testName}_after.$fileExtension"
       fixture.testHighlighting(fileNameBefore)
+      val intention = fixture.findSingleIntention(fixName)
       runInEdtAndWait {
-        val intention = fixture.findSingleIntention(fixName)
         val previewPath = Path.of(fixture.testDataPath, "${testName}_preview.$fileExtension")
         if (Files.exists(previewPath)) {
           val previewText = fixture.getIntentionPreviewText(intention)
