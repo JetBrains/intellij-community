@@ -124,9 +124,10 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
       return
     }
 
-    val tempFile = Files.createTempFile(PathManager.getStartupScriptDir(), "settings-import-", ".zip")
     runWithModalProgressBlocking(ModalTaskOwner.guess(), ConfigurationStoreBundle.message("message.settings.preparing")) {
+      val tempFile = Files.createTempFile(PathManager.getStartupScriptDir(), "settings-import-", ".zip")
       val filenameFilter = ImportSettingsFilenameFilter(getRelativeNamesToExtract(getMarkedComponents(dialog.exportableComponents)))
+
       ZipArchiveInputStream(Files.newInputStream(saveFile)).use { zipIn ->
         ZipOutputStream(Files.newOutputStream(tempFile)).use { zipOut ->
           while (true) {
@@ -141,12 +142,12 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
           }
         }
       }
-    }
 
-    StartupActionScriptManager.addActionCommands(listOf(
-      StartupActionScriptManager.UnzipCommand(tempFile, PathManager.getOriginalConfigDir()),
-      StartupActionScriptManager.DeleteCommand(tempFile)
-    ))
+      StartupActionScriptManager.addActionCommands(listOf(
+        StartupActionScriptManager.UnzipCommand(tempFile, PathManager.getOriginalConfigDir()),
+        StartupActionScriptManager.DeleteCommand(tempFile)
+      ))
+    }
 
     val message = ConfigurationStoreBundle.message("message.settings.imported.successfully", getRestartActionName(), ApplicationNamesInfo.getInstance().fullProductName)
     if (confirmRestart(message)) {
