@@ -55,6 +55,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static com.intellij.java.propertyBased.UnivocityProjectFixtureKt.univocityProjectFixture;
+import static com.intellij.testFramework.propertyBased.MadTestingUtil.withWriteIntent;
 
 @SkipSlowTestLocally
 @TestApplication
@@ -98,27 +99,30 @@ public class UnivocityTest {
       long startModCount = tracker.getModificationCount();
 
       if (rebuildStamp.getAndSet(startModCount) != startModCount) {
-        univocityProject.checkCompiles(compilerTester.rebuild());
+        EdtTestUtil.runInEdtAndWait(() -> univocityProject.checkCompiles(compilerTester.rebuild()));
       }
 
       MadTestingUtil.changeAndRevert(project, () -> {
         env.executeCommands(Generator.constant(env1 -> {
-          PsiJavaFile file = env1.generateValue(univocityProject.psiJavaFiles(), null);
-          env1.logMessage("Open " + file.getVirtualFile().getPath() + " in editor");
-          if ("Example.java".equals(file.getName())) {
-            env1.logMessage("OutputTester class: " + facade.findClass("com.univocity.test.OutputTester", allScope));
-            env1.logMessage("OutputTester files: " + FilenameIndex.getVirtualFilesByName("OutputTester.java", allScope));
-            env1.logMessage("content roots: " + Arrays.toString(
-              ModuleRootManager.getInstance(ModuleManager.getInstance(project).getModules()[0]).getSourceRoots(true)));
-          }
+          PsiJavaFile file = EdtTestUtil.runInEdtAndGet(() -> {
+            PsiJavaFile selected = env1.generateValue(univocityProject.psiJavaFiles(), null);
+            env1.logMessage("Open " + selected.getVirtualFile().getPath() + " in editor");
+            if ("Example.java".equals(selected.getName())) {
+              env1.logMessage("OutputTester class: " + facade.findClass("com.univocity.test.OutputTester", allScope));
+              env1.logMessage("OutputTester files: " + FilenameIndex.getVirtualFilesByName("OutputTester.java", allScope));
+              env1.logMessage("content roots: " + Arrays.toString(
+                ModuleRootManager.getInstance(ModuleManager.getInstance(project).getModules()[0]).getSourceRoots(true)));
+            }
+            return selected;
+          });
           env1.executeCommands(IntDistribution.uniform(1, 5), Generator.constant(new InvokeIntention(file, new JavaGreenIntentionPolicy())));
         }));
 
         if (tracker.getModificationCount() != startModCount) {
-          univocityProject.checkCompiles(compilerTester.make());
+          EdtTestUtil.runInEdtAndWait(() -> univocityProject.checkCompiles(compilerTester.make()));
         }
       });
-    }));
+    }), false);
   }
 
   @Test
@@ -132,26 +136,27 @@ public class UnivocityTest {
       .withIterationCount(30).checkScenarios(() -> env ->
       MadTestingUtil.changeAndRevert(project, () ->
         env.executeCommands(Generator.constant(env1 -> {
-          PsiJavaFile file = env1.generateValue(javaFiles, "Open %s in editor");
+          LinkedHashMap<Generator<? extends MadTestingAction>, Integer> actionWeights = EdtTestUtil.runInEdtAndGet(() -> {
+            PsiJavaFile file = env1.generateValue(javaFiles, "Open %s in editor");
+            LinkedHashMap<Generator<? extends MadTestingAction>, Integer> weights = new LinkedHashMap<>();
+            List<ActionOnFile> psiMutations = List.of(new DeleteRange(file),
+                                                      new AddNullArgument(file),
+                                                      new DeleteForeachInitializers(file),
+                                                      new DeleteSecondArgument(file),
+                                                      new MakeAllMethodsVoid(file));
+            for (ActionOnFile mutation : psiMutations) {
+              weights.put(Generator.constant(withWriteIntent(mutation)), 1);
+            }
 
-          LinkedHashMap<Generator<? extends MadTestingAction>, Integer> actionWeights = new LinkedHashMap<>();
-
-          List<ActionOnFile> psiMutations = Arrays.asList(new DeleteRange(file),
-                                                          new AddNullArgument(file),
-                                                          new DeleteForeachInitializers(file),
-                                                          new DeleteSecondArgument(file),
-                                                          new MakeAllMethodsVoid(file));
-          for (ActionOnFile mutation : psiMutations) {
-            actionWeights.put(Generator.constant(mutation), 1);
-          }
-
-          actionWeights.put(Generator.constant(new InvokeCompletion(file, new JavaCompletionPolicy())), 1);
-          actionWeights.put(Generator.constant(new RehighlightAllEditors(project)), 2);
-          actionWeights.put(javaFiles.flatMap(f -> Generator.sampledFrom(new FilePropertiesChanged(f), new AddImportExternally(f))), 5);
-          actionWeights.put(Generator.constant(new InvokeIntention(file, new JavaIntentionPolicy())), 10);
-
+            weights.put(Generator.constant(new InvokeCompletion(file, new JavaCompletionPolicy())), 1);
+            weights.put(Generator.constant(new RehighlightAllEditors(project)), 2);
+            weights.put(javaFiles.flatMap(f -> EdtTestUtil.runInEdtAndGet(() ->
+              Generator.sampledFrom(withWriteIntent(new FilePropertiesChanged(f)), withWriteIntent(new AddImportExternally(f))))), 5);
+            weights.put(Generator.constant(new InvokeIntention(file, new JavaIntentionPolicy())), 10);
+            return weights;
+          });
           env1.executeCommands(IntDistribution.uniform(1, 7), Generator.frequency(actionWeights));
-        })))));
+        })))), false);
   }
 
   private static class AddImportExternally extends ActionOnFile {

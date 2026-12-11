@@ -48,6 +48,7 @@ import com.intellij.psi.PsiReference;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageEditorUtil;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil;
 import com.intellij.psi.util.PsiUtilBase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.fixtures.TestLookupElementPresentation;
 import com.intellij.util.containers.ContainerUtil;
@@ -65,6 +66,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
+
 public class InvokeCompletion extends ActionOnFile {
   private static final Logger LOG = Logger.getInstance(InvokeCompletion.class);
   private final CompletionPolicy myPolicy;
@@ -76,8 +79,11 @@ public class InvokeCompletion extends ActionOnFile {
 
   @Override
   public void performCommand(@NotNull Environment env) {
-    int offset = generateDocOffset(env, null);
-    env.logMessage("Invoke basic completion at " + MadTestingUtil.getPositionDescription(offset, getDocument()));
+    int offset = EdtTestUtil.runInEdtAndGet(() -> {
+      int position = generateDocOffset(env, null);
+      env.logMessage("Invoke basic completion at " + MadTestingUtil.getPositionDescription(position, getDocument()));
+      return position;
+    });
 
     String selectionCharacters = myPolicy.getPossibleSelectionCharacters();
     char c = selectionCharacters.charAt(env.generateValue(Generator.integers(0, selectionCharacters.length() - 1), null));
@@ -86,13 +92,14 @@ public class InvokeCompletion extends ActionOnFile {
 
   private void performActionAt(int offset, char completionChar, Environment env) {
     Project project = getProject();
-    Editor editor =
-      FileEditorManager.getInstance(project).openTextEditor(new OpenFileDescriptor(project, getVirtualFile(), 0), true);
+    Editor editor = EdtTestUtil.runInEdtAndGet(() -> {
+      Editor opened = FileEditorManager.getInstance(project).openTextEditor(new OpenFileDescriptor(project, getVirtualFile(), 0), true);
+      assert opened != null;
+      PsiDocumentManager.getInstance(project).commitAllDocuments();
+      opened.getCaretModel().moveToOffset(offset);
+      return opened;
+    });
     assert editor != null;
-
-    PsiDocumentManager.getInstance(project).commitAllDocuments();
-
-    editor.getCaretModel().moveToOffset(offset);
 
     CharSequence textBefore = editor.getDocument().getImmutableCharSequence();
 
@@ -100,28 +107,32 @@ public class InvokeCompletion extends ActionOnFile {
       Disposable raiseCompletionLimit = Disposer.newDisposable();
       Registry.get("ide.completion.variant.limit").setValue(100_000, raiseCompletionLimit);
       try {
-        PsiTestUtil.checkPsiStructureWithCommit(getFile(), PsiTestUtil::checkStubsMatchText);
-        Editor caretEditor = InjectedLanguageUtil.getEditorForInjectedLanguageNoCommit(editor, getFile());
-        performCompletion(caretEditor, Objects.requireNonNull(PsiUtilBase.getPsiFileInEditor(caretEditor, project)), completionChar, env);
-        PsiTestUtil.checkPsiStructureWithCommit(getFile(), PsiTestUtil::checkStubsMatchText);
+        Completion completion = EdtTestUtil.runInEdtAndGet(() -> {
+          PsiTestUtil.checkPsiStructureWithCommit(getFile(), file -> PsiTestUtil.checkStubsMatchText(file));
+          Editor caretEditor = InjectedLanguageUtil.getEditorForInjectedLanguageNoCommit(editor, getFile());
+          return invokeCompletion(caretEditor, Objects.requireNonNull(PsiUtilBase.getPsiFileInEditor(caretEditor, project)));
+        });
+        checkAndSelectCompletion(completion, completionChar, env);
+        EdtTestUtil.runInEdtAndWait(() -> PsiTestUtil.checkPsiStructureWithCommit(getFile(), file -> PsiTestUtil.checkStubsMatchText(file)));
       }
       catch (Throwable e) {
+        rethrowControlFlowException(e);
         LOG.debug("Text before completion:\n" + textBefore);
         env.logMessage("Error happened, the file's text before invoking printed to the debug log, search for 'Text before completion' there");
         throw e;
       }
       finally {
         Disposer.dispose(raiseCompletionLimit);
-        LookupManager.getInstance(project).hideActiveLookup();
+        EdtTestUtil.runInEdtAndWait(() -> LookupManager.getInstance(project).hideActiveLookup());
         UIUtil.dispatchAllInvocationEvents();
       }
     });
   }
 
-  private void performCompletion(@NotNull Editor editor,
-                                 @NotNull PsiFile file,
-                                 char completionChar,
-                                 Environment env) {
+  private record Completion(Editor editor, int caretOffset, long stampBefore, String expectedVariant,
+                            boolean prefixEqualsExpected, boolean shouldCheckDuplicates) { }
+
+  private Completion invokeCompletion(@NotNull Editor editor, @NotNull PsiFile file) {
     int caretOffset = editor.getCaretModel().getOffset();
 
     PsiElement leaf = file.findElementAt(TargetElementUtil.adjustOffset(file, getDocument(), caretOffset));
@@ -133,18 +144,24 @@ public class InvokeCompletion extends ActionOnFile {
     long stampBefore = getDocument().getModificationStamp();
 
     new CodeCompletionHandlerBase(CompletionType.BASIC).invokeCompletion(getProject(), editor);
+    return new Completion(editor, caretOffset, stampBefore, expectedVariant, prefixEqualsExpected, shouldCheckDuplicates);
+  }
 
+  private void checkAndSelectCompletion(Completion completion, char completionChar, Environment env) {
+    Editor editor = completion.editor();
+    String expectedVariant = completion.expectedVariant();
     String notFound = ". Please either fix completion so that the variant is suggested, " +
                       "or, if absolutely needed, tweak CompletionPolicy to exclude it.";
 
     LookupEx lookup = LookupManager.getActiveLookup(editor);
     if (lookup == null) {
-      if (editor.getCaretModel().getOffset() != caretOffset || getDocument().getModificationStamp() != stampBefore) {
+      if (editor.getCaretModel().getOffset() != completion.caretOffset() ||
+          editor.getDocument().getModificationStamp() != completion.stampBefore()) {
         env.logMessage("Completion item was auto-inserted");
         return;
       }
       env.logMessage("No lookup");
-      if (expectedVariant == null || prefixEqualsExpected || !checkHighlightingErrorsAtCaret(editor, env, expectedVariant)) {
+      if (expectedVariant == null || completion.prefixEqualsExpected() || !checkHighlightingErrorsAtCaret(editor, env, expectedVariant)) {
         return;
       }
 
@@ -153,29 +170,29 @@ public class InvokeCompletion extends ActionOnFile {
 
     List<LookupElement> items = lookup.getItems();
     if (expectedVariant != null) {
-      LookupElement sameItem = ContainerUtil.find(items, e ->
-        e.getAllLookupStrings().stream().anyMatch(
-          s -> Comparing.equal(s, expectedVariant, e.isCaseSensitive())));
+      LookupElement sameItem = EdtTestUtil.runInEdtAndGet(() -> ContainerUtil.find(items, e ->
+        e.getAllLookupStrings().stream().anyMatch(s -> Comparing.equal(s, expectedVariant, e.isCaseSensitive()))));
       if (sameItem == null && !checkHighlightingErrorsAtCaret(editor, env, expectedVariant)) {
         return;
       }
       TestCase.assertNotNull("No variant '" + expectedVariant + "' among " + items + notFound, sameItem);
     }
 
-    if (shouldCheckDuplicates) {
-      checkNoDuplicates(items);
-    }
-
-    LookupElement item = env.generateValue(Generator.sampledFrom(items), null);
-    env.logMessage("Select '" + item + "' with '" + StringUtil.escapeStringCharacters(String.valueOf(completionChar)) + "'");
-
-    lookup.setCurrentItem(item);
-    if (LookupEvent.isSpecialCompletionChar(completionChar)) {
-      ((LookupImpl)lookup).finishLookup(completionChar, item);
-    } else {
-      EditorActionManager.getInstance();
-      TypedAction.getInstance().actionPerformed(editor, completionChar, EditorUtil.getEditorDataContext(lookup.getTopLevelEditor()));
-    }
+    EdtTestUtil.runInEdtAndWait(() -> {
+      if (completion.shouldCheckDuplicates()) {
+        checkNoDuplicates(items);
+      }
+      LookupElement item = env.generateValue(Generator.sampledFrom(items), null);
+      env.logMessage("Select '" + item + "' with '" + StringUtil.escapeStringCharacters(String.valueOf(completionChar)) + "'");
+      lookup.setCurrentItem(item);
+      if (LookupEvent.isSpecialCompletionChar(completionChar)) {
+        ((LookupImpl)lookup).finishLookup(completionChar, item);
+      }
+      else {
+        EditorActionManager.getInstance();
+        TypedAction.getInstance().actionPerformed(editor, completionChar, EditorUtil.getEditorDataContext(lookup.getTopLevelEditor()));
+      }
+    });
     NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
   }
 

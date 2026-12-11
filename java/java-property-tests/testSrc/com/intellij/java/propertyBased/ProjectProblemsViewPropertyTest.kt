@@ -59,6 +59,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.propertyBased.MadTestingUtil
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ArrayUtilRt
 import com.siyeh.ig.psiutils.TypeUtils
@@ -91,7 +92,7 @@ class ProjectProblemsViewPropertyTest {
     TestModeFlags.set(CodeVisionHost.isCodeVisionTestKey, true, testRootDisposable)
     RecursionManager.disableMissedCacheAssertions(testRootDisposable)
     val filesGenerator = univocity.get().psiJavaFiles()
-    runInEdtAndWait {
+    runInEdtAndWait(writeIntent = false) {
       PropertyChecker.customized()
         .withIterationCount(30)
         .checkScenarios { ImperativeCommand { this.doTestAllFilesWithMemberNameReported(it, filesGenerator) } }
@@ -105,23 +106,24 @@ class ProjectProblemsViewPropertyTest {
       val nFilesToChange = env.generateValue(Generator.integers(1, 3), "Files to change: %s")
       var i = 0
       while (i < nFilesToChange) {
-        val fileToChange = env.generateValue(filesGenerator, null)
-        val relatedFiles = runReadActionBlocking { findRelatedFiles(fileToChange) }
+        val fileToChange = runReadActionBlocking { env.generateValue(filesGenerator, null) }
+        val relatedFiles = findRelatedFiles(fileToChange)
         if (relatedFiles.isEmpty()) continue
 
-        val members = findMembers(fileToChange)
+        val members = runReadActionBlocking { findMembers(fileToChange) }
         if (members.isEmpty()) continue
 
-        val editor = openEditor(fileToChange.virtualFile)
+        val virtualFile = runReadActionBlocking { fileToChange.virtualFile }
+        val editor = openEditor(virtualFile)
         rehighlight(fileToChange, editor)
         if (getFilesReportedByProblemSearch(editor).isNotEmpty()) continue
 
-        env.logMessage("Selected file: ${fileToChange.name}")
+        env.logMessage("Selected file: ${virtualFile.name}")
 
         val actual = changeSelectedFile(env, members, fileToChange)
         if (actual == null) break
 
-        changedFiles[fileToChange.virtualFile] = relatedFiles
+        changedFiles[virtualFile] = relatedFiles
 
         val expected = findFilesWithProblems(relatedFiles, members)
         assertThat(actual).containsAll(expected)
@@ -133,12 +135,12 @@ class ProjectProblemsViewPropertyTest {
     // check that all problems disappeared after revert
     val psiManager = PsiManager.getInstance(project)
     for ((changedFile, relatedFiles) in changedFiles) {
-      val psiFile = psiManager.findFile(changedFile)!!
+      val psiFile = runReadActionBlocking { psiManager.findFile(changedFile) }!!
       val editor = openEditor(changedFile)
       rehighlight(psiFile, editor)
       val problems: Map<PsiMember, Set<Problem>> = ProjectProblemUtils.getReportedProblems(editor)
       if (problems.isNotEmpty()) {
-        val relatedProblems = findRelatedProblems(problems, relatedFiles)
+        val relatedProblems = runReadActionBlocking { findRelatedProblems(problems, relatedFiles) }
         if (relatedProblems.isNotEmpty()) {
           fail("""
           Problems are still reported even after the fix.
@@ -160,43 +162,51 @@ class ProjectProblemsViewPropertyTest {
                                  fileToChange: PsiJavaFile): Set<VirtualFile>? {
     val reportedFiles = mutableSetOf<VirtualFile>()
     val nChanges = env.generateValue(Generator.integers(1, 5), "Changes to make: %s")
-    for (j in 0 until nChanges) {
-      val editor = (FileEditorManager.getInstance(project).selectedEditor as TextEditor).editor
-      val member = env.generateValue(Generator.sampledFrom(members), null)
-      val psiMember = member.psiMember
-      val prevScope = psiMember.useScope
-      env.logMessage("Changing member: ${JavaDocUtil.getReferenceText(project, psiMember)}")
-      val usages = findUsages(psiMember)
-      if (usages.isNullOrEmpty()) {
-        env.logMessage("Member has no usages (or too many). Skipping.")
-        continue
-      }
-      env.logMessage("Found ${usages.size} usages of member and its parents")
+    data class Change(val editor: Editor, val member: ScopedMember, val previousScope: SearchScope, val modification: Modification)
 
-      val modifications = Modification.getPossibleModifications(psiMember, env)
-      if (modifications.isEmpty()) {
-        env.logMessage("Don't know how to modify this member, skipping it.")
-        continue
-      }
-      val modification = env.generateValue(Generator.sampledFrom(modifications), "Applying modification: %s")
+    repeat(nChanges) {
+      val change = runInEdtAndGet {
+        val editor = (FileEditorManager.getInstance(project).selectedEditor as TextEditor).editor
+        val member = env.generateValue(Generator.sampledFrom(members), null)
+        val psiMember = member.psiMember
+        val previousScope = psiMember.useScope
+        env.logMessage("Changing member: ${JavaDocUtil.getReferenceText(project, psiMember)}")
+        val usages = findUsages(psiMember)
+        if (usages.isNullOrEmpty()) {
+          env.logMessage("Member has no usages (or too many). Skipping.")
+          return@runInEdtAndGet null
+        }
+        env.logMessage("Found ${usages.size} usages of member and its parents")
 
-      val membersToSearch = getMembersToSearch(member, modification, members)
-      if (membersToSearch == null) {
-        env.logMessage("Too costly to analyse change, skipping")
-        continue
-      }
+        val modifications = Modification.getPossibleModifications(psiMember, env)
+        if (modifications.isEmpty()) {
+          env.logMessage("Don't know how to modify this member, skipping it.")
+          return@runInEdtAndGet null
+        }
+        val modification = env.generateValue(Generator.sampledFrom(modifications), "Applying modification: %s")
 
-      rehighlight(fileToChange, editor)
-      WriteCommandAction.runWriteCommandAction(project) { modification.apply(project) }
+        if (getMembersToSearch(member, modification, members) == null) {
+          env.logMessage("Too costly to analyse change, skipping")
+          return@runInEdtAndGet null
+        }
+        Change(editor, member, previousScope, modification)
+      } ?: return@repeat
+
+      rehighlight(fileToChange, change.editor)
+      runInEdtAndWait { WriteCommandAction.runWriteCommandAction(project) { change.modification.apply(project) } }
       env.logMessage("Modification applied")
-      rehighlight(fileToChange, editor)
-      if (!isCheapToSearch(psiMember)) {
+      rehighlight(fileToChange, change.editor)
+
+      val currentScope = runReadActionBlocking {
+        val psiMember = change.member.psiMember
+        if (!isCheapToSearch(psiMember)) null else psiMember.useScope
+      }
+      if (currentScope == null) {
         env.logMessage("Too costly to analyze element after change, skipping all iteration")
         return null
       }
-      reportedFiles.addAll(getFilesReportedByProblemSearch(editor))
-      val curScope = psiMember.useScope
-      member.scope = prevScope.union(curScope)
+      reportedFiles.addAll(getFilesReportedByProblemSearch(change.editor))
+      change.member.scope = change.previousScope.union(currentScope)
     }
     return reportedFiles
   }
@@ -208,26 +218,31 @@ class ProjectProblemsViewPropertyTest {
   }
 
   private fun rehighlight(psiFile: PsiFile, editor: Editor): List<HighlightInfo> {
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
+    runInEdtAndWait { PsiDocumentManager.getInstance(project).commitAllDocuments() }
     return CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, true)
   }
 
-  private fun openEditor(virtualFile: VirtualFile) =
+  private fun openEditor(virtualFile: VirtualFile): Editor = runInEdtAndGet {
     FileEditorManager.getInstance(project).openTextEditor(OpenFileDescriptor(project, virtualFile), true)!!
+  }
 
   private fun findRelatedFiles(psiFile: PsiFile): Set<VirtualFile> {
-    val targetFile = psiFile.virtualFile
-    if (psiFile !is PsiClassOwner) return mutableSetOf()
-    return psiFile.classes.asSequence()
-      .flatMap { ReferencesSearch.search(it).findAll().asSequence() }
-      .map { it.element }
-      .filter { !JavaResolveUtil.isInJavaDoc(it) }
-      .mapNotNull { it.containingFile }
-      .distinctBy { it.virtualFile }
-      .mapNotNullTo(mutableSetOf()) {
-        val virtualFile = it.virtualFile
-        if (virtualFile == targetFile || hasErrors(it)) null else virtualFile
-      }
+    val candidates = runReadActionBlocking {
+      if (psiFile !is PsiClassOwner) return@runReadActionBlocking emptySet<VirtualFile>()
+      val targetFile = psiFile.virtualFile
+      psiFile.classes.asSequence()
+        .flatMap { ReferencesSearch.search(it).findAll().asSequence() }
+        .map { it.element }
+        .filter { !JavaResolveUtil.isInJavaDoc(it) }
+        .mapNotNull { it.containingFile?.virtualFile }
+        .filter { it != targetFile }
+        .toSet()
+    }
+    val psiManager = PsiManager.getInstance(project)
+    return candidates.filterTo(mutableSetOf()) { candidate ->
+      val relatedFile = runReadActionBlocking { psiManager.findFile(candidate) }
+      relatedFile != null && !hasErrors(relatedFile)
+    }
   }
 
   private fun findMembers(psiFile: PsiClassOwner): List<ScopedMember> {
@@ -279,27 +294,30 @@ class ProjectProblemsViewPropertyTest {
     val psiManager = PsiManager.getInstance(project)
     val filesWithErrors = mutableSetOf<VirtualFile>()
     for (file in relatedFiles) {
-      val psiFile = psiManager.findFile(file) ?: continue
+      val psiFile = runReadActionBlocking { psiManager.findFile(file) } ?: continue
       if (hasErrors(psiFile, members)) filesWithErrors.add(file)
     }
     return filesWithErrors
   }
 
   private fun hasErrors(psiFile: PsiFile, members: List<ScopedMember>? = null): Boolean {
-    val infos = rehighlight(psiFile, openEditor(psiFile.virtualFile))
-    return infos.any { info ->
-      if (info.severity != HighlightSeverity.ERROR) return@any false
-      if (members == null) return@any true
-      val startElement = psiFile.findElementAt(info.actualStartOffset) ?: return@any false
-      val endElement = psiFile.findElementAt(info.actualEndOffset - 1) ?: return@any false
-      val reported = PsiTreeUtil.findCommonParent(startElement, endElement) ?: return@any false
-      if (JavaResolveUtil.isInJavaDoc(reported)) return@any false
-      val context = PsiTreeUtil.getNonStrictParentOfType(reported,
-                                                         PsiStatement::class.java, PsiClass::class.java,
-                                                         PsiMethod::class.java, PsiField::class.java,
-                                                         PsiReferenceList::class.java) ?: return@any false
-      return@any PsiTreeUtil.collectElements(context, { r -> true })
-        .any { el -> el is PsiReference && members.any { m -> el.isReferenceTo(m.psiMember) && inScope(el.containingFile, m.scope) } }
+    val virtualFile = runReadActionBlocking { psiFile.virtualFile }
+    val infos = rehighlight(psiFile, openEditor(virtualFile))
+    return runReadActionBlocking {
+      infos.any { info ->
+        if (info.severity != HighlightSeverity.ERROR) return@any false
+        if (members == null) return@any true
+        val startElement = psiFile.findElementAt(info.actualStartOffset) ?: return@any false
+        val endElement = psiFile.findElementAt(info.actualEndOffset - 1) ?: return@any false
+        val reported = PsiTreeUtil.findCommonParent(startElement, endElement) ?: return@any false
+        if (JavaResolveUtil.isInJavaDoc(reported)) return@any false
+        val context = PsiTreeUtil.getNonStrictParentOfType(reported,
+                                                           PsiStatement::class.java, PsiClass::class.java,
+                                                           PsiMethod::class.java, PsiField::class.java,
+                                                           PsiReferenceList::class.java) ?: return@any false
+        PsiTreeUtil.collectElements(context, { true })
+          .any { el -> el is PsiReference && members.any { m -> el.isReferenceTo(m.psiMember) && inScope(el.containingFile, m.scope) } }
+      }
     }
   }
 
@@ -323,25 +341,27 @@ class ProjectProblemsViewPropertyTest {
                            val context: String?, val fileErrors: List<HighlightInfo>)
 
     fun getProblemData(problem: Problem): ProblemData {
-      val context = problem.context
-      val reportedElement = problem.reportedElement
-      val psiFile = reportedElement.containingFile
-      val fileName = psiFile.name
-      val offset = reportedElement.textOffset
-      val textEditor = FileEditorManager.getInstance(project).openFile(psiFile.virtualFile, true)[0] as TextEditor
-      val fileErrors = rehighlight(psiFile, textEditor.editor).filter { it.severity == HighlightSeverity.ERROR }
-      return ProblemData(fileName, offset, reportedElement.text, context.text, fileErrors)
+      val (psiFile, data, editor) = runInEdtAndGet {
+        val reportedElement = problem.reportedElement
+        val psiFile = reportedElement.containingFile
+        val editor = (FileEditorManager.getInstance(project).openFile(psiFile.virtualFile, true)[0] as TextEditor).editor
+        val data = ProblemData(psiFile.name, reportedElement.textOffset, reportedElement.text, problem.context.text, emptyList())
+        Triple(psiFile, data, editor)
+      }
+      val fileErrors = rehighlight(psiFile, editor).filter { it.severity == HighlightSeverity.ERROR }
+      return data.copy(fileErrors = fileErrors)
     }
 
-    return "Member: ${JavaDocUtil.getReferenceText(member.project, member)}," +
-           " Problems: ${memberProblems.map { getProblemData(it) }}\n"
+    val memberText = runReadActionBlocking { JavaDocUtil.getReferenceText(member.project, member) }
+    return "Member: $memberText, Problems: ${memberProblems.map { getProblemData(it) }}\n"
   }
 
-  private fun getFilesReportedByProblemSearch(editor: Editor): Set<VirtualFile> =
+  private fun getFilesReportedByProblemSearch(editor: Editor): Set<VirtualFile> = runReadActionBlocking {
     ProjectProblemUtils.getReportedProblems(editor).asSequence()
       .flatMap { it.value.asSequence() }
       .map { it.reportedElement.containingFile }
       .mapTo(mutableSetOf()) { it.virtualFile }
+  }
 
   private sealed class Modification(protected val member: PsiMember, env: ImperativeCommand.Environment) {
 

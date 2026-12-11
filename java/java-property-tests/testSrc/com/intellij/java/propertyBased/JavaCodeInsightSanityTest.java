@@ -54,6 +54,7 @@ import java.util.function.Supplier;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static com.intellij.testFramework.propertyBased.MadTestingUtil.withWriteIntent;
 
 @SkipSlowTestLocally
 @TestApplication
@@ -79,10 +80,10 @@ public class JavaCodeInsightSanityTest {
     Function<PsiFile, Generator<? extends MadTestingAction>> fileActions =
       file -> Generator.sampledFrom(new InvokeIntention(file, new JavaPreviewIntentionPolicy()),
                                     new InvokeCompletion(file, new JavaCompletionPolicy()),
-                                    new StripTestDataMarkup(file),
-                                    new DeleteRange(file),
-                                    new IntroduceVariableActionOnFile(file));
-    checkScenarios(actionsOnJavaFiles(fileActions));
+                                    withWriteIntent(new StripTestDataMarkup(file)),
+                                    withWriteIntent(new DeleteRange(file)),
+                                    withWriteIntent(new IntroduceVariableActionOnFile(file)));
+    EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.checkScenarios(actionsOnJavaFiles(fileActions)), false);
   }
 
   private static void checkScenarios(Supplier<MadTestingAction> scenarios) {
@@ -101,8 +102,8 @@ public class JavaCodeInsightSanityTest {
       enableInspections();
       Function<PsiFile, Generator<? extends MadTestingAction>> fileActions =
         file -> Generator.sampledFrom(new InvokeIntention(file, new JavaCommentingStrategy()),
-                                      new InsertLineComment(file, "//simple end comment\n"));
-      checkScenarios(actionsOnJavaFiles(fileActions));
+                                      withWriteIntent(new InsertLineComment(file, "//simple end comment\n")));
+      EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.checkScenarios(actionsOnJavaFiles(fileActions)), false);
     }
     finally {
       getJavaSettings().ENABLE_JAVADOC_FORMATTING = oldSettings;
@@ -124,11 +125,11 @@ public class JavaCodeInsightSanityTest {
                                         return !actionText.equals(JavaAnalysisBundle.message("inspection.redundant.cast.remove.quickfix"));
                                       }
                                     }, PsiTypeCastExpression.class, Function.identity()),
-                                    new InsertTypeCastCommand(file));
+                                    withWriteIntent(new InsertTypeCastCommand(file)));
     Supplier<MadTestingAction> scenarios = actionsOnJavaFiles(fileActions);
     EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.customized()
       .withIterationCount(50)
-      .checkScenarios(scenarios));
+      .checkScenarios(scenarios), false);
   }
 
   /**
@@ -137,8 +138,8 @@ public class JavaCodeInsightSanityTest {
   public void _testParenthesesDontChangeIntention() {
     enableInspections();
     Function<PsiFile, Generator<? extends MadTestingAction>> fileActions =
-      file -> Generator.sampledFrom(new InvokeIntention(file, new JavaParenthesesPolicy()), new StripTestDataMarkup(file));
-    checkScenarios(actionsOnJavaFiles(fileActions));
+      file -> Generator.sampledFrom(new InvokeIntention(file, new JavaParenthesesPolicy()), withWriteIntent(new StripTestDataMarkup(file)));
+    EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.checkScenarios(actionsOnJavaFiles(fileActions)), false);
   }
 
   private @NotNull Supplier<MadTestingAction> actionsOnJavaFiles(Function<PsiFile, Generator<? extends MadTestingAction>> fileActions) {
