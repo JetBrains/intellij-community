@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="ktor-server-cio-internal" type="repository">
-        <properties maven-id="io.ktor:ktor-server-cio-jvm:3.6.0">
+        <properties maven-id="io.ktor:ktor-server-cio-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-server-cio-jvm/3.6.0/ktor-server-cio-jvm-3.6.0.jar">
-              <sha256sum>319e4a03717e39ab9a5be8cb5a7b7d5327627ad3d55ff43270935372d7c13d16</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-server-cio-jvm/3.6.2/ktor-server-cio-jvm-3.6.2.jar">
+              <sha256sum>5999dd6b60e0f788701dc879b4867258a195d7504549e8192605d15d357926da</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -35,11 +35,11 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-cio-jvm/3.6.0/ktor-server-cio-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-cio-jvm/3.6.2/ktor-server-cio-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-cio-jvm/3.6.0/ktor-server-cio-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-cio-jvm/3.6.2/ktor-server-cio-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

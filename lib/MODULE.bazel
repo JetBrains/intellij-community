@@ -113,10 +113,10 @@ http_file(
 )
 
 http_file(
-    name = "io_ktor-ktor-client-mock-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-mock-jvm-3.6.0.jar",
-    sha256 = "9a65b4e2f799451b380e87729132768802389d2f1c4ac11d2f3fc6de9925cb41",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-mock-jvm/3.6.0/ktor-client-mock-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-mock-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-mock-jvm-3.6.2.jar",
+    sha256 = "e90a7a81b089205ef5ce879c7551f4669cb03d9bbbb52a009d1cc1a43af8adfd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-mock-jvm/3.6.2/ktor-client-mock-jvm-3.6.2.jar",
 )
 
 http_file(
@@ -1681,178 +1681,178 @@ http_file(
 )
 
 http_file(
-    name = "io_ktor-ktor-client-core-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-core-jvm-3.6.0.jar",
-    sha256 = "7dc9a3c76bf43f672e8331aad1ecb06864f69f464ab1517c24ed8a38c86f812f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-core-jvm/3.6.0/ktor-client-core-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-core-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-core-jvm-3.6.2.jar",
+    sha256 = "fb9e7b611c88f6d2e7ebcf0bc43b970747f6356d1cfff57eb91f2dbb27e14dd8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-core-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-core-jvm-3.6.0-sources.jar",
-    sha256 = "8e91d53b5afb3303723ded53ad8ab46cf3f514ae23c97f6ae57df33852911acb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-core-jvm/3.6.0/ktor-client-core-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-core-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-core-jvm-3.6.2-sources.jar",
+    sha256 = "848a82d3da4e44f91bf987d4b74be3bb40cc44fcea873dc1df2cacdc6f0633c6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-logging-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-logging-jvm-3.6.0.jar",
-    sha256 = "36ca105a6776582a6561b077ebffece2c61a15644e26c4e4907380966bd3e58d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-logging-jvm/3.6.0/ktor-client-logging-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-logging-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-logging-jvm-3.6.2.jar",
+    sha256 = "0e4266b6ffdcbdb85550dfbc85cc3cbcc8e4578d97bd49613f130fa001e39a24",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-logging-jvm/3.6.2/ktor-client-logging-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-logging-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-logging-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-logging-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-logging-jvm-3.6.2-sources.jar",
     sha256 = "9c52b743bdb3c8d41c670dd9cf29bd511d4a1c34345a09a41de15c44904bbd9f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-logging-jvm/3.6.0/ktor-client-logging-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-logging-jvm/3.6.2/ktor-client-logging-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-mock-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-mock-jvm-3.6.0-sources.jar",
-    sha256 = "a3d1560a43df5d60d204baaf83472fb8857eec4c89025a381f03c8b5a892ed85",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-mock-jvm/3.6.0/ktor-client-mock-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-mock-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-mock-jvm-3.6.2-sources.jar",
+    sha256 = "76c53f762cc51b0f33b7fd7a0f7b069718d8082ab079815e7d97e74db291b3e0",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-mock-jvm/3.6.2/ktor-client-mock-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-events-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-events-jvm-3.6.0.jar",
-    sha256 = "d3962f4a4244102d1ef8b84b21429ffc26be3512b5f1f96c607265ca1cec5c0b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-events-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-events-jvm-3.6.2.jar",
+    sha256 = "ab538dc1d775579098bba4616e9d13d131af582dd50d3fbcaa011ab4bc4d6815",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-events-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-events-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-events-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-events-jvm-3.6.2-sources.jar",
     sha256 = "8a554c4345b158c71b845e459891118b6bc099a2a3c918771528dfb7c9dc2648",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-http-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-http-jvm-3.6.0.jar",
-    sha256 = "2a14cb160436b134c10793727aeed3055ae7014ff170c79ffbcd90b26dd90de2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-http-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-http-jvm-3.6.2.jar",
+    sha256 = "aa2b6bc999db1621e6ecd1eb3a3c6c0318e7c3e559df7e97d64ac80f9a29f9b0",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-http-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-http-jvm-3.6.0-sources.jar",
-    sha256 = "26cf3238d2251c29d8a25ddb9f65b11e65f5d8e3e9d2c5f5727b1d1094cec70e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-http-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-http-jvm-3.6.2-sources.jar",
+    sha256 = "1203e7a1cc77cd6808b9eb4f77f286f7a902496a13829843d596fe9f12c58abc",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-http-cio-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-http-cio-jvm-3.6.0.jar",
-    sha256 = "4cabe83cb367e0a807f849f2d4313b9de563cffcec0d262844a783d51a47738d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-cio-jvm/3.6.0/ktor-http-cio-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-http-cio-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-http-cio-jvm-3.6.2.jar",
+    sha256 = "ae0e277aabdd8457339b174228b8a2ee6600fce0331929ee490da21a3a81cd5a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-http-cio-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-http-cio-jvm-3.6.0-sources.jar",
-    sha256 = "3f10094e3f145428d39135c8e6459a9705327bed4590702a303705da9489d349",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-cio-jvm/3.6.0/ktor-http-cio-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-http-cio-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-http-cio-jvm-3.6.2-sources.jar",
+    sha256 = "f3721671a4ec7b2a40c4c4a7f1766008f07ce465efc3142948d5f630456e944e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-io-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-io-jvm-3.6.0.jar",
-    sha256 = "7426ad1759833460507ee7065f17085410dc7b32081a1daee8c91cf6f40e257c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-io-jvm/3.6.0/ktor-io-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-io-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-io-jvm-3.6.2.jar",
+    sha256 = "041be33ed29abe6fda729a79c1de580d78263df4d5b8d0f8b8695191679f289e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-io-jvm/3.6.2/ktor-io-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-io-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-io-jvm-3.6.0-sources.jar",
-    sha256 = "b854b38a21d954af7adf833f93f7e4f7a75e448f6a576bfbd4e401843dc08ca5",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-io-jvm/3.6.0/ktor-io-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-io-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-io-jvm-3.6.2-sources.jar",
+    sha256 = "11d78590620e512fbafcc09a6f155982348d20b5e92f538b6a86d13156029e40",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-io-jvm/3.6.2/ktor-io-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-network-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-network-jvm-3.6.0.jar",
-    sha256 = "746a751146d61865f51d6dd56b18e3e0fa68b36587561ee123ff7ce730d8c590",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-jvm/3.6.0/ktor-network-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-network-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-network-jvm-3.6.2.jar",
+    sha256 = "9a76e41ed3d1c239cb75d3f7e3fb8e7820c022e5123aedea6a53a67c7b843b7e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-jvm/3.6.2/ktor-network-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-network-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-network-jvm-3.6.0-sources.jar",
-    sha256 = "2f30a33ac5721c2fcaa5e9aec3523120816092695a62baaee58dd57fdc3a2c18",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-jvm/3.6.0/ktor-network-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-network-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-network-jvm-3.6.2-sources.jar",
+    sha256 = "bd254bf8905fec4f4cda71e6d9f45b45a981e199eaff4abecb509526e12abf85",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-jvm/3.6.2/ktor-network-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-serialization-jvm-3.6.0.jar",
-    sha256 = "d67f46cf64f8c97a2e14d4d5c0c1a4be315c8bc128bcc58370c0716363c258db",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-jvm/3.6.0/ktor-serialization-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-serialization-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-serialization-jvm-3.6.2.jar",
+    sha256 = "bb165cda3fd66a4fca26efbe81806f2cff75b20f83a645f785b29afc828efd05",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-serialization-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-serialization-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-serialization-jvm-3.6.2-sources.jar",
     sha256 = "59c8654bff6c1dd039ce1cb57b5b33d01ffe1af6603fac19b3fb74a8dad3d058",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-jvm/3.6.0/ktor-serialization-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-sse-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-sse-jvm-3.6.0.jar",
-    sha256 = "9fcb5074b74d14b9f18ace4ee9acd6263176ae01b4e8e5c8f72b6aa978c279ea",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-sse-jvm/3.6.0/ktor-sse-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-sse-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-sse-jvm-3.6.2.jar",
+    sha256 = "ced1e08eaaaaca1aa6fc09f575c81025044604f038448d1105de478023f2ede6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-sse-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-sse-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-sse-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-sse-jvm-3.6.2-sources.jar",
     sha256 = "18244ff2fe2bf8217f00328aa76164ef03932d37e19b221f2c30ad877d5bd13e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-sse-jvm/3.6.0/ktor-sse-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-utils-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-utils-jvm-3.6.0.jar",
-    sha256 = "05698e23c0539c7042676a98557e3358e77e19efa9fa4fc2145f20ad8721aefc",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-utils-jvm/3.6.0/ktor-utils-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-utils-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-utils-jvm-3.6.2.jar",
+    sha256 = "3958f64c15fbb42fe89b9d1cc4497bc6d84c1c00ab6e4eed75c78f308c4f4d64",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-utils-jvm/3.6.2/ktor-utils-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-utils-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-utils-jvm-3.6.0-sources.jar",
-    sha256 = "3526f42b3c66c131c7758256179c33f1cfba73f46042d6474ca3713958270a0b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-utils-jvm/3.6.0/ktor-utils-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-utils-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-utils-jvm-3.6.2-sources.jar",
+    sha256 = "8148a93a9992f1b362d85751f79409897e0ef5e0aa79c0e79cd997b4d64ab3d4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-utils-jvm/3.6.2/ktor-utils-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-websocket-serialization-jvm-3.6.0.jar",
-    sha256 = "c87fe370c17868dc8c101947452bf8a8622363cf4d83a342334666bb46fe627b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-websocket-serialization-jvm-3.6.2.jar",
+    sha256 = "92a526b7e9b9a7e1acbc8539f84a3b6d69505365465991373fcb5212596b6d36",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-websocket-serialization-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-websocket-serialization-jvm-3.6.2-sources.jar",
     sha256 = "028ea4fb0b1bf9e3bfadc977ee7e1fa71faffe93f4df70edb2e040394249f538",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-websockets-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-websockets-jvm-3.6.0.jar",
-    sha256 = "3ef8b5d544dc7f9bd041a245bb8c2ff6647d0fd1e111a65b7be54977476a5464",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websockets-jvm/3.6.0/ktor-websockets-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-websockets-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-websockets-jvm-3.6.2.jar",
+    sha256 = "39fbbc87b49595b2dbf061ebfe2c42657dffa0958d243a81f87e7a7f0c21087f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-websockets-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-websockets-jvm-3.6.0-sources.jar",
-    sha256 = "67dc3f4a49dbee6d6af6140d2089f4a98e70328db701a5b991fb81a14bccb51a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websockets-jvm/3.6.0/ktor-websockets-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-websockets-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-websockets-jvm-3.6.2-sources.jar",
+    sha256 = "43d9daeb4986b09606bdbada32f0332b1e8f2e2d26c3c57cf427fce9f262f1c3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2-sources.jar",
 )
 
 http_file(
@@ -9696,31 +9696,31 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-io-core-jvm-0_9_1_http",
-    downloaded_file_path = "kotlinx-io-core-jvm-0.9.1.jar",
-    sha256 = "765d8851d8ca694706931331b92386844800867e041b720f1f193dbda874d370",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.9.1/kotlinx-io-core-jvm-0.9.1.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-io-core-jvm-0_9_3_http",
+    downloaded_file_path = "kotlinx-io-core-jvm-0.9.3.jar",
+    sha256 = "a10e0a56aa4f0b3a1381d6747f493cd0fe0f1089a66175790f268c468327816e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.9.3/kotlinx-io-core-jvm-0.9.3.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-io-bytestring-jvm-0_9_1_http",
-    downloaded_file_path = "kotlinx-io-bytestring-jvm-0.9.1.jar",
-    sha256 = "8589de0b7c476bfdd02a24641685f609ade72f5e595cf2909c168acdba7e6ba4",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.9.1/kotlinx-io-bytestring-jvm-0.9.1.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-io-bytestring-jvm-0_9_3_http",
+    downloaded_file_path = "kotlinx-io-bytestring-jvm-0.9.3.jar",
+    sha256 = "1fbdd7ff70ea386a55846ce1fe3d8f6a80b315a9d75ab1098b5ee87e942b1a0c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.9.3/kotlinx-io-bytestring-jvm-0.9.3.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-io-core-jvm-0_9_1-sources_http",
-    downloaded_file_path = "kotlinx-io-core-jvm-0.9.1-sources.jar",
-    sha256 = "7d312485ba44ece3b874003829239fdd25c91ce8837b2956b741920dab24dbc7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.9.1/kotlinx-io-core-jvm-0.9.1-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-io-core-jvm-0_9_3-sources_http",
+    downloaded_file_path = "kotlinx-io-core-jvm-0.9.3-sources.jar",
+    sha256 = "e39f93e66b2d1e108f77b55d95a3c452452a8bdd7c2ac39c6bfa72637af0b841",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.9.3/kotlinx-io-core-jvm-0.9.3-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-io-bytestring-jvm-0_9_1-sources_http",
-    downloaded_file_path = "kotlinx-io-bytestring-jvm-0.9.1-sources.jar",
-    sha256 = "483e02a686fbbba255eabfdf6b35e1d6408c8504c5f75e40f3d5e0a5d998a50c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.9.1/kotlinx-io-bytestring-jvm-0.9.1-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-io-bytestring-jvm-0_9_3-sources_http",
+    downloaded_file_path = "kotlinx-io-bytestring-jvm-0.9.3-sources.jar",
+    sha256 = "bcbda5d93a97c393277eee389040a65b2678c382278342ba1c7186cd037e8954",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.9.3/kotlinx-io-bytestring-jvm-0.9.3-sources.jar",
 )
 
 http_file(
@@ -9850,227 +9850,227 @@ http_file(
 )
 
 http_file(
-    name = "io_ktor-ktor-client-cio-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-cio-jvm-3.6.0.jar",
-    sha256 = "a12b3d94e140cc235a9b77f37f6946deee5e4d32cb8afa7b64b29746412c1dd0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.0/ktor-client-cio-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-cio-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-cio-jvm-3.6.2.jar",
+    sha256 = "5e735de062c848c22d49d1c8236f95c4a853c6de41024cf179da6bb49cb5969e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.2/ktor-client-cio-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-cio-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-cio-jvm-3.6.0-sources.jar",
-    sha256 = "1b8f6aad71e30b2713451c13121152c4f54c8dbf191ae30e67eac55c73a6a9bf",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.0/ktor-client-cio-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-cio-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-cio-jvm-3.6.2-sources.jar",
+    sha256 = "5b04008655e19bcfc025552714ff562fe2a7a4f6e1bba78bcb6ff064732c6ffb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.2/ktor-client-cio-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-auth-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-auth-jvm-3.6.0.jar",
-    sha256 = "dcf49420eaff0fe74c78d569c12251072fa2d6d7c254ba00cbc900e10b3da255",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.0/ktor-client-auth-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-auth-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-auth-jvm-3.6.2.jar",
+    sha256 = "0a444ce2dba02dc0a54b7ff31892f7006ed09c88d493b32a3184f254b4394155",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-auth-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-auth-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-auth-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-auth-jvm-3.6.2-sources.jar",
     sha256 = "5e6776796e40173c41a1686d06046fe8ea6fbd9c724f87d2afbe8f36ebd2a5ed",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.0/ktor-client-auth-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.0.jar",
-    sha256 = "3498b42539eba4088360d9be2bec1bdcec0a86b066428b1d9efba53e9378a622",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.0/ktor-client-content-negotiation-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.2.jar",
+    sha256 = "e68f5c6359c2dae040674cac1ef8af1c40b7bcf0a6f54eae06ebbdf637213bfd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.2-sources.jar",
     sha256 = "251c39e83d282f5286ef182955ba959f82e2559d06a6f5530776425b8b69ce83",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.0/ktor-client-content-negotiation-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-encoding-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-encoding-jvm-3.6.0.jar",
-    sha256 = "c3ca754c35fdbb9910909b98c1f58b4c7978e0dfa3d2e1324cdd2a0ff0e03c77",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.0/ktor-client-encoding-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-encoding-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-encoding-jvm-3.6.2.jar",
+    sha256 = "285762abf9e4be6fbcba74974e2ff1d7c4108f4c61e0d113fd4177d7ba27e829",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-encoding-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-encoding-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-encoding-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-encoding-jvm-3.6.2-sources.jar",
     sha256 = "4ddab4d37ca9ad7ef073031ee993d91b3bc186cc4e934f73604331d7e0ce0f4c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.0/ktor-client-encoding-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-java-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-client-java-jvm-3.6.0.jar",
-    sha256 = "5c03ac18932b3d5b43f44522cb400b5878ced19299cee625ecf07db0c4402f26",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.0/ktor-client-java-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-client-java-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-java-jvm-3.6.2.jar",
+    sha256 = "6386502b72b959ac813df771d86a35d8df4ce24034df993e595ebd033818a35a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.2/ktor-client-java-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-java-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-client-java-jvm-3.6.0-sources.jar",
-    sha256 = "4baf098288c1132717d90368878965b91d3ec8768b3c0dc248588ef3e1c12e01",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.0/ktor-client-java-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-client-java-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-client-java-jvm-3.6.2-sources.jar",
+    sha256 = "0bde7eb84e5a5b7be0e1f37505d7fabc0618759346b0057273d170e8a8fc9e72",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.2/ktor-client-java-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.0.jar",
-    sha256 = "d93f7e1bf838dba0d5b2a1553f0e0b3579f9e28fa6f98c4a3340307699c3d96f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.0/ktor-serialization-kotlinx-json-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.2.jar",
+    sha256 = "58d00d67698e6f079dd212967f04d2d0d992ef4884ded4b568ace1cdd095538d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.0.jar",
-    sha256 = "bb5ca77c4a22ef9c606a4412e1d813a754c398b7bdbd543c5b9441f16e6bcdd7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.0/ktor-serialization-kotlinx-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.2.jar",
+    sha256 = "d23984c8a5efb3571ed2b783f73f60f3afcccfea0274d5325ee681887d1bdd8a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-openapi-schema-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.0.jar",
-    sha256 = "b5a290b3e9ceb9a1b485bcb4813d1dacec28f7e88353f317080b9dddb2a9c9d1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.0/ktor-openapi-schema-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-openapi-schema-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.2.jar",
+    sha256 = "8c56a52578acca05c4660fab3664c761299c696dd65a1c29e1331a28a5232491",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.2-sources.jar",
     sha256 = "008fd753708e3a41cf47c9db09530236b06b8a753f75e050cc34fdaae38c2716",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.0/ktor-serialization-kotlinx-json-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.2-sources.jar",
     sha256 = "6b05e51a8fd75094167dbb73eec8462cffb1da215592828e40ca131e4d251221",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.0/ktor-serialization-kotlinx-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-openapi-schema-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.0-sources.jar",
-    sha256 = "10a258aa5918552c5642bf15d6176308be85105e70fdc3d76775e5144790d6f1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.0/ktor-openapi-schema-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-openapi-schema-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.2-sources.jar",
+    sha256 = "bdedeaed7719b3b988a9f6e2c4de6855b7e2b8902ae2c5117cb3eee4b73ac73e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-network-tls-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-network-tls-jvm-3.6.0.jar",
-    sha256 = "09ed94b6783aacd3bb7d19ce606230153762bf68d399cbff0474299a00407a41",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.0/ktor-network-tls-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-network-tls-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-network-tls-jvm-3.6.2.jar",
+    sha256 = "f1c3f743cd9db3ff93158fada7c4801144a7db66541eafe567164b9c70d56805",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.2/ktor-network-tls-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-network-tls-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-network-tls-jvm-3.6.0-sources.jar",
-    sha256 = "847c74d8941302025496ec8ad29861046e23ffd297ec59d4ce7dbb632c57c3fa",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.0/ktor-network-tls-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-network-tls-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-network-tls-jvm-3.6.2-sources.jar",
+    sha256 = "4986af88df50738eca3ef972f1ea8cb5c8c7bdf6e3c56e256d15db9ef0a02261",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.2/ktor-network-tls-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-gson-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.0.jar",
-    sha256 = "720b64656b960fdefe55b77277bad9ff5cdb8cc5e66341f473bb8bb50d27bd3e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.0/ktor-serialization-gson-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-serialization-gson-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.2.jar",
+    sha256 = "19fbb8f71726d66cfbdf5b9f153eedc3e92e34888be1e947bd3dc4ef5bb34bf1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.2/ktor-serialization-gson-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-gson-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-serialization-gson-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.2-sources.jar",
     sha256 = "2f2b68335f7ea45f0e75457c511d5118086138dd317820380f60ad9bcc07a504",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.0/ktor-serialization-gson-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.2/ktor-serialization-gson-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-cio-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-server-cio-jvm-3.6.0.jar",
-    sha256 = "319e4a03717e39ab9a5be8cb5a7b7d5327627ad3d55ff43270935372d7c13d16",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.0/ktor-server-cio-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-server-cio-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-server-cio-jvm-3.6.2.jar",
+    sha256 = "5999dd6b60e0f788701dc879b4867258a195d7504549e8192605d15d357926da",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.2/ktor-server-cio-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-cio-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-server-cio-jvm-3.6.0-sources.jar",
-    sha256 = "911b590d894ac93d8d5151d9b0b1d597150aa3c24435b0b7bdf32244a23eabbb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.0/ktor-server-cio-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-server-cio-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-server-cio-jvm-3.6.2-sources.jar",
+    sha256 = "b2ab596ab236824cd9d899cf43de574366f1285f552627ad05a4e82a4338ae1b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.2/ktor-server-cio-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.0.jar",
-    sha256 = "b0a2d3b38abacd5783833d76e75b2961293e5835cacda221d765df89ed829413",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.0/ktor-server-content-negotiation-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.2.jar",
+    sha256 = "31aa2289aae4d00e63fa45c0bdcbf3d61bd24c2c08eadfd5d4f40fb44ec73031",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.2/ktor-server-content-negotiation-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.2-sources.jar",
     sha256 = "393c76c68f43ddb98bcbae474c13e4924d6954869fbd01e216db747ce7b7d675",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.0/ktor-server-content-negotiation-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.2/ktor-server-content-negotiation-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.0.jar",
-    sha256 = "dab7e4ab162a8b6128da624618af95ae698ddfbe76c23fd03d65c4910d6eea71",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.0/ktor-server-routing-openapi-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.2.jar",
+    sha256 = "1a5a0ebab4ed12fc60ff0b2f7f3e4edcc51f7b3a51184d483323d7bf2b99cc16",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.2/ktor-server-routing-openapi-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.2-sources.jar",
     sha256 = "70e0484fade076cbb82a10b6cd914623a6e445632b354b36c64433afeeb89523",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.0/ktor-server-routing-openapi-jvm-3.6.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.2/ktor-server-routing-openapi-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-core-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-server-core-jvm-3.6.0.jar",
-    sha256 = "2838b5d739cb659947ab11b0b220581ad077da8adf62a0248e30c0cdbb93192e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.0/ktor-server-core-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-server-core-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-server-core-jvm-3.6.2.jar",
+    sha256 = "5ce465fe4710d0802844dddc05a94b7675c8d42fc1d76905d2358893c5a45866",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.2/ktor-server-core-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "com_typesafe-config-1_4_9_http",
-    downloaded_file_path = "config-1.4.9.jar",
-    sha256 = "47d13e3196c84f2a8ccd014ae563738c3da5b7406b38e03505ec0601a2f4fc37",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/typesafe/config/1.4.9/config-1.4.9.jar",
+    name = "com_typesafe-config-1_4_10_http",
+    downloaded_file_path = "config-1.4.10.jar",
+    sha256 = "be03af55c9cba835e8afaf6eb0a39ba71ed3208d54b3919fb0bc95ce0bde0002",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/typesafe/config/1.4.10/config-1.4.10.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-core-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-server-core-jvm-3.6.0-sources.jar",
-    sha256 = "426bd8e6e80a5ded84796663223d7dd42a928bb3719dc7ee5d5887d6bef4b70b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.0/ktor-server-core-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-server-core-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-server-core-jvm-3.6.2-sources.jar",
+    sha256 = "f5a1df0841bda50426551dcf637d8f515640198e50b4fed640f42ff2fdeb4a7e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.2/ktor-server-core-jvm-3.6.2-sources.jar",
 )
 
 http_file(
-    name = "com_typesafe-config-1_4_9-sources_http",
-    downloaded_file_path = "config-1.4.9-sources.jar",
-    sha256 = "e7e7853b6db6056eb6affc33579502d81f266dfe4f0fdc9f62a1a3fca5f4423c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/typesafe/config/1.4.9/config-1.4.9-sources.jar",
+    name = "com_typesafe-config-1_4_10-sources_http",
+    downloaded_file_path = "config-1.4.10-sources.jar",
+    sha256 = "45cb5dab1ec5358fee4c92f0846fe3955110aa8df8888c75a3b2f553f1614c1a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/typesafe/config/1.4.10/config-1.4.10-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-sse-jvm-3_6_0_http",
-    downloaded_file_path = "ktor-server-sse-jvm-3.6.0.jar",
-    sha256 = "add648c93292150c32b9397cd430b0c0069bb8ae04465a4377757a3a1e2259b7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.0/ktor-server-sse-jvm-3.6.0.jar",
+    name = "io_ktor-ktor-server-sse-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-server-sse-jvm-3.6.2.jar",
+    sha256 = "8287bf6cd56cb32f5a0260a04c7aff8530ddf9fd498e749d6f9ab1925a9079f8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.2/ktor-server-sse-jvm-3.6.2.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-sse-jvm-3_6_0-sources_http",
-    downloaded_file_path = "ktor-server-sse-jvm-3.6.0-sources.jar",
-    sha256 = "84832c29626aa310a9254cd130d093bc3309866f6615cd8bc049afe536392829",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.0/ktor-server-sse-jvm-3.6.0-sources.jar",
+    name = "io_ktor-ktor-server-sse-jvm-3_6_2-sources_http",
+    downloaded_file_path = "ktor-server-sse-jvm-3.6.2-sources.jar",
+    sha256 = "0a204298cace03ac166d5ab5654a09a579dc69075076b920d023cdecd3fc0c63",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.2/ktor-server-sse-jvm-3.6.2-sources.jar",
 )
 
 http_file(

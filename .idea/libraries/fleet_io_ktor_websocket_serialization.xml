@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="fleet:io.ktor.websocket.serialization" type="repository">
-    <properties include-transitive-deps="false" maven-id="io.ktor:ktor-websocket-serialization-jvm:3.6.0">
+    <properties include-transitive-deps="false" maven-id="io.ktor:ktor-websocket-serialization-jvm:3.6.2">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0.jar">
-          <sha256sum>c87fe370c17868dc8c101947452bf8a8622363cf4d83a342334666bb46fe627b</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2.jar">
+          <sha256sum>92a526b7e9b9a7e1acbc8539f84a3b6d69505365465991373fcb5212596b6d36</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

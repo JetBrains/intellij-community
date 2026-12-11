@@ -9,31 +9,31 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="ktor-client-core" type="repository">
-        <properties maven-id="io.ktor:ktor-client-core-jvm:3.6.0">
+        <properties maven-id="io.ktor:ktor-client-core-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-core-jvm/3.6.0/ktor-client-core-jvm-3.6.0.jar">
-              <sha256sum>7dc9a3c76bf43f672e8331aad1ecb06864f69f464ab1517c24ed8a38c86f812f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2.jar">
+              <sha256sum>fb9e7b611c88f6d2e7ebcf0bc43b970747f6356d1cfff57eb91f2dbb27e14dd8</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0.jar">
-              <sha256sum>2a14cb160436b134c10793727aeed3055ae7014ff170c79ffbcd90b26dd90de2</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2.jar">
+              <sha256sum>aa2b6bc999db1621e6ecd1eb3a3c6c0318e7c3e559df7e97d64ac80f9a29f9b0</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-http-cio-jvm/3.6.0/ktor-http-cio-jvm-3.6.0.jar">
-              <sha256sum>4cabe83cb367e0a807f849f2d4313b9de563cffcec0d262844a783d51a47738d</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2.jar">
+              <sha256sum>ae0e277aabdd8457339b174228b8a2ee6600fce0331929ee490da21a3a81cd5a</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0.jar">
-              <sha256sum>d3962f4a4244102d1ef8b84b21429ffc26be3512b5f1f96c607265ca1cec5c0b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2.jar">
+              <sha256sum>ab538dc1d775579098bba4616e9d13d131af582dd50d3fbcaa011ab4bc4d6815</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0.jar">
-              <sha256sum>c87fe370c17868dc8c101947452bf8a8622363cf4d83a342334666bb46fe627b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2.jar">
+              <sha256sum>92a526b7e9b9a7e1acbc8539f84a3b6d69505365465991373fcb5212596b6d36</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-jvm/3.6.0/ktor-serialization-jvm-3.6.0.jar">
-              <sha256sum>d67f46cf64f8c97a2e14d4d5c0c1a4be315c8bc128bcc58370c0716363c258db</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2.jar">
+              <sha256sum>bb165cda3fd66a4fca26efbe81806f2cff75b20f83a645f785b29afc828efd05</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-websockets-jvm/3.6.0/ktor-websockets-jvm-3.6.0.jar">
-              <sha256sum>3ef8b5d544dc7f9bd041a245bb8c2ff6647d0fd1e111a65b7be54977476a5464</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2.jar">
+              <sha256sum>39fbbc87b49595b2dbf061ebfe2c42657dffa0958d243a81f87e7a7f0c21087f</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-sse-jvm/3.6.0/ktor-sse-jvm-3.6.0.jar">
-              <sha256sum>9fcb5074b74d14b9f18ace4ee9acd6263176ae01b4e8e5c8f72b6aa978c279ea</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2.jar">
+              <sha256sum>ced1e08eaaaaca1aa6fc09f575c81025044604f038448d1105de478023f2ede6</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -48,94 +48,94 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-core-jvm/3.6.0/ktor-client-core-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-cio-jvm/3.6.0/ktor-http-cio-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-jvm/3.6.0/ktor-serialization-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websockets-jvm/3.6.0/ktor-websockets-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-sse-jvm/3.6.0/ktor-sse-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-core-jvm/3.6.0/ktor-client-core-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-cio-jvm/3.6.0/ktor-http-cio-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.0/ktor-websocket-serialization-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-jvm/3.6.0/ktor-serialization-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websockets-jvm/3.6.0/ktor-websockets-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-sse-jvm/3.6.0/ktor-sse-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="ktor-client-java" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-java-jvm:3.6.0">
+        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-java-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-java-jvm/3.6.0/ktor-client-java-jvm-3.6.0.jar">
-              <sha256sum>5c03ac18932b3d5b43f44522cb400b5878ced19299cee625ecf07db0c4402f26</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-java-jvm/3.6.2/ktor-client-java-jvm-3.6.2.jar">
+              <sha256sum>6386502b72b959ac813df771d86a35d8df4ce24034df993e595ebd033818a35a</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-java-jvm/3.6.0/ktor-client-java-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-java-jvm/3.6.2/ktor-client-java-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-java-jvm/3.6.0/ktor-client-java-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-java-jvm/3.6.2/ktor-client-java-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="ktor-client-encoding" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-encoding-jvm:3.6.0">
+        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-encoding-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-encoding-jvm/3.6.0/ktor-client-encoding-jvm-3.6.0.jar">
-              <sha256sum>c3ca754c35fdbb9910909b98c1f58b4c7978e0dfa3d2e1324cdd2a0ff0e03c77</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2.jar">
+              <sha256sum>285762abf9e4be6fbcba74974e2ff1d7c4108f4c61e0d113fd4177d7ba27e829</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-encoding-jvm/3.6.0/ktor-client-encoding-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-encoding-jvm/3.6.0/ktor-client-encoding-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="ktor-client-content-negotiation" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-content-negotiation-jvm:3.6.0">
+        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-content-negotiation-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-content-negotiation-jvm/3.6.0/ktor-client-content-negotiation-jvm-3.6.0.jar">
-              <sha256sum>3498b42539eba4088360d9be2bec1bdcec0a86b066428b1d9efba53e9378a622</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2.jar">
+              <sha256sum>e68f5c6359c2dae040674cac1ef8af1c40b7bcf0a6f54eae06ebbdf637213bfd</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-content-negotiation-jvm/3.6.0/ktor-client-content-negotiation-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-content-negotiation-jvm/3.6.0/ktor-client-content-negotiation-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="ktor-serialization-kotlinx-json" type="repository">
-        <properties maven-id="io.ktor:ktor-serialization-kotlinx-json-jvm:3.6.0">
+        <properties maven-id="io.ktor:ktor-serialization-kotlinx-json-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.0/ktor-serialization-kotlinx-json-jvm-3.6.0.jar">
-              <sha256sum>d93f7e1bf838dba0d5b2a1553f0e0b3579f9e28fa6f98c4a3340307699c3d96f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2.jar">
+              <sha256sum>58d00d67698e6f079dd212967f04d2d0d992ef4884ded4b568ace1cdd095538d</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-jvm/3.6.0/ktor-serialization-kotlinx-jvm-3.6.0.jar">
-              <sha256sum>bb5ca77c4a22ef9c606a4412e1d813a754c398b7bdbd543c5b9441f16e6bcdd7</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2.jar">
+              <sha256sum>d23984c8a5efb3571ed2b783f73f60f3afcccfea0274d5325ee681887d1bdd8a</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-openapi-schema-jvm/3.6.0/ktor-openapi-schema-jvm-3.6.0.jar">
-              <sha256sum>b5a290b3e9ceb9a1b485bcb4813d1dacec28f7e88353f317080b9dddb2a9c9d1</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2.jar">
+              <sha256sum>8c56a52578acca05c4660fab3664c761299c696dd65a1c29e1331a28a5232491</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -153,52 +153,52 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.0/ktor-serialization-kotlinx-json-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-jvm/3.6.0/ktor-serialization-kotlinx-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-openapi-schema-jvm/3.6.0/ktor-openapi-schema-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.0/ktor-serialization-kotlinx-json-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-jvm/3.6.0/ktor-serialization-kotlinx-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-openapi-schema-jvm/3.6.0/ktor-openapi-schema-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.serialization.json.io" exported="" />
     <orderEntry type="module-library" exported="">
       <library name="ktor-client-auth" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-auth-jvm:3.6.0">
+        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-auth-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-auth-jvm/3.6.0/ktor-client-auth-jvm-3.6.0.jar">
-              <sha256sum>dcf49420eaff0fe74c78d569c12251072fa2d6d7c254ba00cbc900e10b3da255</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2.jar">
+              <sha256sum>0a444ce2dba02dc0a54b7ff31892f7006ed09c88d493b32a3184f254b4394155</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-auth-jvm/3.6.0/ktor-client-auth-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-auth-jvm/3.6.0/ktor-client-auth-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="ktor-client-logging" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-logging-jvm:3.6.0">
+        <properties include-transitive-deps="false" maven-id="io.ktor:ktor-client-logging-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-logging-jvm/3.6.0/ktor-client-logging-jvm-3.6.0.jar">
-              <sha256sum>36ca105a6776582a6561b077ebffece2c61a15644e26c4e4907380966bd3e58d</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-client-logging-jvm/3.6.2/ktor-client-logging-jvm-3.6.2.jar">
+              <sha256sum>0e4266b6ffdcbdb85550dfbc85cc3cbcc8e4578d97bd49613f130fa001e39a24</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-logging-jvm/3.6.0/ktor-client-logging-jvm-3.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-logging-jvm/3.6.2/ktor-client-logging-jvm-3.6.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-logging-jvm/3.6.0/ktor-client-logging-jvm-3.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-client-logging-jvm/3.6.2/ktor-client-logging-jvm-3.6.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

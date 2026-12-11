@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="fleet:io.ktor.events" type="repository">
-    <properties include-transitive-deps="false" maven-id="io.ktor:ktor-events-jvm:3.6.0">
+    <properties include-transitive-deps="false" maven-id="io.ktor:ktor-events-jvm:3.6.2">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0.jar">
-          <sha256sum>d3962f4a4244102d1ef8b84b21429ffc26be3512b5f1f96c607265ca1cec5c0b</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2.jar">
+          <sha256sum>ab538dc1d775579098bba4616e9d13d131af582dd50d3fbcaa011ab4bc4d6815</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.0/ktor-events-jvm-3.6.0-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

@@ -9,13 +9,13 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="ktor-server-core" type="repository">
-        <properties maven-id="io.ktor:ktor-server-core-jvm:3.6.0">
+        <properties maven-id="io.ktor:ktor-server-core-jvm:3.6.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-server-core-jvm/3.6.0/ktor-server-core-jvm-3.6.0.jar">
-              <sha256sum>2838b5d739cb659947ab11b0b220581ad077da8adf62a0248e30c0cdbb93192e</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-server-core-jvm/3.6.2/ktor-server-core-jvm-3.6.2.jar">
+              <sha256sum>5ce465fe4710d0802844dddc05a94b7675c8d42fc1d76905d2358893c5a45866</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/typesafe/config/1.4.9/config-1.4.9.jar">
-              <sha256sum>47d13e3196c84f2a8ccd014ae563738c3da5b7406b38e03505ec0601a2f4fc37</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/typesafe/config/1.4.10/config-1.4.10.jar">
+              <sha256sum>be03af55c9cba835e8afaf6eb0a39ba71ed3208d54b3919fb0bc95ce0bde0002</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -37,13 +37,13 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-core-jvm/3.6.0/ktor-server-core-jvm-3.6.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/typesafe/config/1.4.9/config-1.4.9.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-core-jvm/3.6.2/ktor-server-core-jvm-3.6.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/typesafe/config/1.4.10/config-1.4.10.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-core-jvm/3.6.0/ktor-server-core-jvm-3.6.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/typesafe/config/1.4.9/config-1.4.9-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-server-core-jvm/3.6.2/ktor-server-core-jvm-3.6.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/typesafe/config/1.4.10/config-1.4.10-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="fleet:io.ktor.http" type="repository">
-    <properties include-transitive-deps="false" maven-id="io.ktor:ktor-http-jvm:3.6.0">
+    <properties include-transitive-deps="false" maven-id="io.ktor:ktor-http-jvm:3.6.2">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0.jar">
-          <sha256sum>2a14cb160436b134c10793727aeed3055ae7014ff170c79ffbcd90b26dd90de2</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2.jar">
+          <sha256sum>aa2b6bc999db1621e6ecd1eb3a3c6c0318e7c3e559df7e97d64ac80f9a29f9b0</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.0/ktor-http-jvm-3.6.0-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2-sources.jar!/" />
     </SOURCES>
   </library>
 </component>
