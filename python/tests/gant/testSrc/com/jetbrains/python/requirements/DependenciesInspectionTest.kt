@@ -154,7 +154,7 @@ class DependenciesInspectionTest {
 
     reloadPackages()
 
-    assertThat(withContext(Dispatchers.EDT) { py.fixture.doHighlighting() }.single().description)
+    assertThat(py.fixture.doHighlighting().single().description)
       .isEqualTo(PyBundle.message("python.sdk.inspection.message.version.outdated.latest", "mypy", "1.0", "2.0"))
   }
 
@@ -177,7 +177,7 @@ class DependenciesInspectionTest {
     val warning = highlights.single()
     assertEquals(HighlightSeverity.WARNING, warning.severity)
     assertEquals(PyPsiBundle.message("INSP.package.requirements.requirements.file.empty"), warning.description)
-    assertThat(withContext(Dispatchers.EDT) { py.fixture.availableIntentions.map { it.text } })
+    assertThat(py.fixture.availableIntentions.map { it.text })
       .contains(PyPsiBundle.message("QFIX.add.imported.packages.to.requirements"))
   }
 
@@ -263,9 +263,11 @@ class DependenciesInspectionTest {
     packageManager().reloadPackages()
   }
 
-  private suspend fun intentionsAt(text: String): List<String> = withContext(Dispatchers.EDT) {
-    py.fixture.editor.caretModel.moveToOffset(py.fixture.editor.document.text.indexOf(text))
-    py.fixture.availableIntentions.map { it.text }
+  private suspend fun intentionsAt(text: String): List<String> {
+    withContext(Dispatchers.EDT) {
+      py.fixture.editor.caretModel.moveToOffset(py.fixture.editor.document.text.indexOf(text))
+    }
+    return py.fixture.availableIntentions.map { it.text }
   }
 
   private suspend fun highlight(
@@ -279,10 +281,8 @@ class DependenciesInspectionTest {
     py.fixture.addFileToProject(RequirementsProviderType.REQUIREMENTS_TXT.filename, requirements)
     otherFiles.forEach { (name, text) -> py.fixture.addFileToProject(name, text) }
     py.setDependencyRoot(RequirementsProviderType.REQUIREMENTS_TXT)
-    return withContext(Dispatchers.EDT) {
-      py.fixture.configureFromTempProjectFile(configuredFile)
-      py.fixture.doHighlighting()
-    }
+    withContext(Dispatchers.EDT) { py.fixture.configureFromTempProjectFile(configuredFile) }
+    return py.fixture.doHighlighting()
   }
 
   @BeforeEach
