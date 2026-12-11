@@ -1,1 +1,5 @@
 owner 'IJPL Version Control Experience'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL Version Control Experience'

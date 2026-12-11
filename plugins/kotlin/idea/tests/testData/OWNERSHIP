@@ -1,0 +1,8 @@
+# Backported from 'master' branch, community/plugins/kotlin/refactorings/OWNERSHIP, rule "owner 'IntelliJ Kotlin Plugin Refactorings'"
+/refactoring/**
+owner 'IntelliJ Kotlin Plugin Refactorings'
+
+# Backported from 'master' branch, community/plugins/kotlin/OWNERSHIP, rule "owner 'IntelliJ Kotlin Plugin'"
+/refactoring/nameSuggester/**
+/refactoring/nameSuggestionProvider/**
+owner 'IntelliJ Kotlin Plugin'
