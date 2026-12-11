@@ -33,6 +33,8 @@ import kotlin.test.assertTrue
 class JdkUtilTest {
   companion object {
     private val jdk = lazy { SimpleJavaSdkType().createJdk("tmp", SystemProperties.getJavaHome()) }
+    private val CLASS_PATH = Path.of("/classes/hello.jar").toAbsolutePath().pathString
+    private val MAIN_JAR = Path.of("/classes/main.jar").toAbsolutePath().pathString
     private const val WRAPPER_NAME = "com.intellij.rt.execution.CommandLineWrapper"
     private const val AGENT = "-agentpath:"
     private const val ARGS = "=args,file="
@@ -49,7 +51,7 @@ class JdkUtilTest {
 
   @BeforeEach fun setUp() {
     parameters.jdk = jdk.value
-    parameters.classPath.add("/classes/hello.jar")
+    parameters.classPath.add(CLASS_PATH)
     parameters.vmParametersList.add("-Xmx256m")
     parameters.vmParametersList.add("-Dan.option=1")
     parameters.mainClass = "hello.Main"
@@ -63,27 +65,27 @@ class JdkUtilTest {
 
   @Test fun noDynamicClasspath() {
     parameters.setUseDynamicClasspath(false)
-    doTest("-Xmx256m", "-Dan.option=1", "-classpath", "/classes/hello.jar", "hello.Main", "hello")
+    doTest("-Xmx256m", "-Dan.option=1", "-classpath", CLASS_PATH, "hello.Main", "hello")
   }
 
   @Test fun noDynamicClasspathInModuleMode() {
     parameters.setUseDynamicClasspath(false)
     setModuleMode()
-    doTest("-Xmx256m", "-Dan.option=1", "-p", "/classes/hello.jar", "-m", "hello/hello.Main", "hello")
+    doTest("-Xmx256m", "-Dan.option=1", "-p", CLASS_PATH, "-m", "hello/hello.Main", "hello")
   }
 
   @Test fun noDynamicClasspathInJarMode() {
     parameters.setUseDynamicClasspath(false)
     parameters.mainClass = null
-    parameters.jarPath = "/classes/main.jar"
-    doTest("-Xmx256m", "-Dan.option=1", "-classpath", "/classes/hello.jar", "-jar", "/classes/main.jar", "hello")
+    parameters.jarPath = MAIN_JAR
+    doTest("-Xmx256m", "-Dan.option=1", "-classpath", CLASS_PATH, "-jar", MAIN_JAR, "hello")
   }
 
   @Test fun `do not use CommandLineWrapper for 'java -jar' command`() {
     parameters.mainClass = null
     parameters.classPath.clear()
-    parameters.jarPath = "/classes/main.jar"
-    doTest("-Xmx256m", "-Dan.option=1", "-jar", "/classes/main.jar", "hello")
+    parameters.jarPath = MAIN_JAR
+    doTest("-Xmx256m", "-Dan.option=1", "-jar", MAIN_JAR, "hello")
   }
 
   @Test fun dynamicClasspathWithJar() {
@@ -198,7 +200,7 @@ class JdkUtilTest {
   @Test fun `target-dependent parameter on full command line`() {
     parameters.setUseDynamicClasspath(false)
     addFixedTargetParameter()
-    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-classpath", "/classes/hello.jar", "hello.Main", "hello")
+    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-classpath", CLASS_PATH, "hello.Main", "hello")
   }
 
   @Test fun `target-dependent parameter with explicit classpath`() {
@@ -210,21 +212,21 @@ class JdkUtilTest {
   @Test fun `target-dependent parameter with jar`() {
     parameters.mainClass = null
     parameters.classPath.clear()
-    parameters.jarPath = "/classes/main.jar"
+    parameters.jarPath = MAIN_JAR
     addFixedTargetParameter()
-    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-jar", "/classes/main.jar", "hello")
+    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-jar", MAIN_JAR, "hello")
   }
 
   @Test fun `target-dependent parameter without wrapper provider`() {
     ExtensionTestUtil.maskExtensions(CommandLineWrapperClassProvider.EP_NAME, emptyList(), disposable)
     addFixedTargetParameter()
-    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-classpath", "/classes/hello.jar", "hello.Main", "hello")
+    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-classpath", CLASS_PATH, "hello.Main", "hello")
   }
 
   @Test fun `legacy API keeps target-dependent parameter on full command line`() {
     parameters.setUseDynamicClasspath(false)
     addFixedTargetParameter()
-    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-classpath", "/classes/hello.jar", "hello.Main", "hello", legacy = true)
+    doTest("-Xmx256m", "-Dan.option=1", FULL_AGENT, "-classpath", CLASS_PATH, "hello.Main", "hello", legacy = true)
   }
 
   @Test fun `legacy API puts target-dependent VM option in arg file`() {
@@ -282,7 +284,7 @@ class JdkUtilTest {
       }
     }
 
-    assertThat(toCompare).containsExactly(*expected)
+    assertThat(toCompare).containsExactlyElementsOf(expected.map { it.replace(File.separatorChar, '/') })
   }
 
   private fun mapPath(p: String): String {

@@ -65,7 +65,8 @@ class LightJavadocGeneratorTest {
    */
   private fun doTestLink(link: String, expected: String) {
     doTestClass("package a.b;\n/** A <a href=\"${link}\">link</a>. */\ninterface I { }") { baseUrl ->
-      val href = if (expected.startsWith("psi_element://")) expected else baseUrl.toURI().resolve(expected).toString()
+      @Suppress("DEPRECATION")
+      val href = if (expected.startsWith("psi_element://")) expected else URL(baseUrl, expected).toExternalForm()
       "<div class=\"bottom\"><icon src=\"AllIcons.Nodes.Package\"> <a href=\"psi_element://a.b\"><code><span style=\"color:#000000;\">a.b</span></code></a></div><div class='definition'><pre><span style=\"color:#000080;font-weight:bold;\">interface</span> <span style=\"color:#000000;\">I</span></pre></div><div class='content'> A <a href=\"$href\">link</a>. </div>"
     }
   }

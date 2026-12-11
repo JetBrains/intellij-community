@@ -1,8 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.projectView
 
+import com.intellij.ide.DataManager
+import com.intellij.ide.impl.HeadlessDataManager
 import com.intellij.ide.projectView.ProjectViewNode
 import com.intellij.ide.projectView.impl.ProjectViewState
+import com.intellij.ide.projectView.impl.isSelectInProjectViewServiceBusy
 import com.intellij.openapi.actionSystem.LangDataKeys
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.roots.ModuleRootManager
@@ -28,7 +31,7 @@ class CustomScopePaneTest {
   private val fixture by projectViewPaneFixture(iconRequired = true)
 
   private val contentRootPresentation: String
-    get() = FileUtil.getLocationRelativeToUserHome(ModuleRootManager.getInstance(fixture.module).contentRoots[0].path)
+    get() = FileUtil.getLocationRelativeToUserHome(ModuleRootManager.getInstance(fixture.module).contentRoots[0].presentableUrl)
 
   @AfterEach
   fun tearDown() {
@@ -95,9 +98,14 @@ class CustomScopePaneTest {
     val class3 = findClass("package1.package2.package3.Test3")
     timeoutRunBlocking {
       withContext(Dispatchers.EDT) {
-        LangDataKeys.IDE_VIEW.getData(currentPane)?.selectElement(class3)
+        HeadlessDataManager.fallbackToProductionDataManager(testRootDisposable)
+        val dataContext = DataManager.getInstance().getDataContext(projectView.component)
+        val ideView = checkNotNull(LangDataKeys.IDE_VIEW.getData(dataContext))
+        ideView.selectElement(class3)
+        PlatformTestUtil.waitWhileBusy { isSelectInProjectViewServiceBusy(project) }
       }
     }
+    waitWhileBusy()
     assertStructure(test, " -" + contentRootPresentation + "\n" +
                           "  -package1\n" +
                           "   -package2\n" +

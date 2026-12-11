@@ -29,7 +29,7 @@ class ProjectFilesPaneTest {
   private val fixture by projectViewPaneFixture()
 
   private val contentRootPresentation: String
-    get() = FileUtil.getLocationRelativeToUserHome(ModuleRootManager.getInstance(fixture.module).contentRoots[0].path)
+    get() = FileUtil.getLocationRelativeToUserHome(ModuleRootManager.getInstance(fixture.module).contentRoots[0].presentableUrl)
 
   @BeforeEach
   fun setUp(): Unit = with(fixture) {

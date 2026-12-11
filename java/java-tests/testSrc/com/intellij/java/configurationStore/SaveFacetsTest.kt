@@ -31,6 +31,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.removeFacet
 import com.intellij.testFramework.workspaceModel.updateProjectModel
+import com.intellij.util.io.FileTextMatcher
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContentOf
 import com.intellij.workspaceModel.ide.getJpsProjectConfigLocation
@@ -59,7 +60,7 @@ class SaveFacetsTest {
     val module = project.createModule("foo")
     module.addFacet(MockFacetType.getInstance(), MockFacetConfiguration("my-data"))
     project.saveProjectState()
-    projectDir.assertMatches(directoryContentOf(configurationStoreTestDataRoot.resolve("single-facet")))
+    assertProjectFilesMatch("single-facet")
   }
 
   @Test
@@ -69,7 +70,7 @@ class SaveFacetsTest {
       module.addFacet(MockFacetType.getInstance(), MockFacetConfiguration("my-data"))
     }
     project.saveProjectState()
-    projectDir.assertMatches(directoryContentOf(configurationStoreTestDataRoot.resolve("single-facet")))
+    assertProjectFilesMatch("single-facet")
   }
 
   @Test
@@ -91,7 +92,7 @@ class SaveFacetsTest {
     registerFacetType(MockFacetType(), disposable)
     module.addFacet(MockFacetType.getInstance(), MockFacetConfiguration("my-data"))
     project.saveProjectState()
-    projectDir.assertMatches(directoryContentOf(configurationStoreTestDataRoot.resolve("facet-in-module-with-custom-storage")))
+    assertProjectFilesMatch("facet-in-module-with-custom-storage")
 
     runWriteActionAndWait {
       workspaceModel.updateProjectModel {
@@ -103,7 +104,7 @@ class SaveFacetsTest {
     }
 
     project.saveProjectState()
-    projectDir.assertMatches(directoryContentOf(configurationStoreTestDataRoot.resolve("facet-in-module-with-custom-storage")))
+    assertProjectFilesMatch("facet-in-module-with-custom-storage")
 
     runWriteActionAndWait {
       val facet = FacetManager.getInstance(module).getFacetByType(MockFacetType.ID)!!
@@ -112,7 +113,7 @@ class SaveFacetsTest {
     }
 
     project.saveProjectState()
-    projectDir.assertMatches(directoryContentOf(configurationStoreTestDataRoot.resolve("facet-in-module-with-custom-storage-changed")))
+    assertProjectFilesMatch("facet-in-module-with-custom-storage-changed")
   }
 
   @Test
@@ -123,7 +124,11 @@ class SaveFacetsTest {
     project.saveProjectState()
     removeFacet(facet)
     project.saveProjectState()
-    projectDir.assertMatches(directoryContentOf(configurationStoreTestDataRoot.resolve("single-module")))
+    assertProjectFilesMatch("single-module")
+  }
+
+  private fun assertProjectFilesMatch(testDataName: String) {
+    projectDir.assertMatches(directoryContentOf(configurationStoreTestDataRoot.resolve(testDataName)), FileTextMatcher.ignoreLineSeparators())
   }
 
 }
