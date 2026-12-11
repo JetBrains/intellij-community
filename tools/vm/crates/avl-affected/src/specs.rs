@@ -10,11 +10,11 @@
 //! of its test class. A link to a lane's generated file names no suite, because that file holds every suite of its
 //! lane.
 
+use bt_core::runtime::read_text_or_none;
 use bt_core::runtime::{Runtime, par_map};
-use bt_core::runtime::{read_text_or_none, walk_dirs};
 use regex::Regex;
 
-use crate::regex;
+use crate::{regex, walk_dirs};
 
 /// The prefix an [`bt_core::AffectedSuite`] `via` entry of the spec relation carries.
 pub(crate) const VIA_SPEC: &str = "spec:";

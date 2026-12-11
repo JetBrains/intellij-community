@@ -211,14 +211,8 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
         fn read_dir(&self, path: &Path) -> std::io::Result<Vec<bt_core::runtime::DirEntry>> {
             self.0.read_dir(path)
         }
-        fn list_files(&self, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
-            self.0.list_files(dir)
-        }
         fn revision_text(&self, revision: &str, path: &str) -> std::io::Result<Option<String>> {
             self.0.revision_text(revision, path)
-        }
-        fn upstream_base(&self) -> std::io::Result<String> {
-            self.0.upstream_base()
         }
         fn merge_base(&self, revision: &str) -> std::io::Result<String> {
             self.0.merge_base(revision)

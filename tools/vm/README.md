@@ -104,9 +104,9 @@ crate of BT. `bt-core` is linked by `avl-affected` and by the
 two crates that resolve a lane or a selector, `avl-vm` and `air-trace`.
 `avl-host-sys`, `avl-trace-tools`, `air-trace` and `avl-vm` link `fscopy` of the distribution tools for the
 real path. `refusal` of BT's workspace holds the refusal type, and `avl-base`, `avl-affected`, `air-trace` and
-`avl-guest` link it. `avl-affected` also links `distpath` of the distribution tools for the slash paths of BT, and `checkout-files` of the
-distribution tools, which `bt-core` links for the file listing of a checkout. rules_rs finds the path of such a crate
-only in a dependency of a member of this workspace, so `avl-affected` names it. `avl-guest`
+`avl-guest` link it. `avl-affected` also links `distpath` of the distribution tools for the slash paths of BT, and
+`checkout-files` of the distribution tools for the file listing of a checkout. `bt-core` links `distpath` too. rules_rs
+finds the path of such a crate only in a dependency of a member of this workspace, so `avl-affected` names it. `avl-guest`
 links `dev-launch` of this workspace, which composes the argument file of the lane IDE. Through it the agent links
 `java-properties`.
 `avl.bzl` maps each of these six crates to its label in the community module

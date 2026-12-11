@@ -130,12 +130,8 @@ pub struct State {
     /// missing file, so a failure alone could be absorbed into an empty scan and read as success, while the
     /// recording alone would let a swallowed failure pass for laziness.
     pub forbidden: bool,
-    /// The files of the tree the checkout ignores; see [`FakeRuntime::ignore`].
-    pub ignored: BTreeSet<String>,
     /// The files of each revision the checkout holds, by repo-relative path; see [`FakeRuntime::put_revision`].
     pub revisions: BTreeMap<String, BTreeMap<String, String>>,
-    /// The answer of [`Runtime::upstream_base`]: `None` stands for a checkout without an upstream.
-    pub upstream_base: Option<String>,
     /// The answer of [`Runtime::merge_base`] by its revision. A revision without one is one the checkout does not hold.
     pub merge_bases: BTreeMap<String, String>,
     /// The answer of [`Runtime::changed_paths`] by its commit. A commit without one is one the checkout does not hold.
@@ -346,13 +342,6 @@ impl FakeRuntime {
         self.state().forbidden = true;
     }
 
-    /// Makes a file of the tree one the checkout ignores: [`Runtime::read_dir`] still lists it, and
-    /// [`Runtime::list_files`] does not.
-    pub fn ignore(&self, relative: &str) {
-        let absolute = self.absolute_key(relative);
-        self.state().ignored.insert(absolute);
-    }
-
     pub fn reads(&self) -> Vec<String> {
         self.state().reads.clone()
     }
@@ -370,12 +359,6 @@ impl FakeRuntime {
     /// Makes the checkout hold `revision`, with no file that [`FakeRuntime::put_revision`] did not put.
     pub fn add_revision(&self, revision: &str) {
         self.state().revisions.entry(revision.to_owned()).or_default();
-    }
-
-    /// Makes `revision` the answer of [`Runtime::upstream_base`], and a revision that the checkout holds.
-    pub fn set_upstream_base(&self, revision: &str) {
-        self.add_revision(revision);
-        self.state().upstream_base = Some(revision.to_owned());
     }
 
     /// Makes `merge_base` the commit where `HEAD` meets `revision`, and `paths` the paths that differ between that commit
@@ -517,21 +500,6 @@ impl Runtime for FakeRuntime {
         Ok(entries)
     }
 
-    /// Every file under the directory, less the ones [`FakeRuntime::ignore`] named, which is how the fake stands in
-    /// for a checkout's ignore rules.
-    fn list_files(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
-        let dir = key(dir);
-        self.note("listFiles", &dir)?;
-        let prefix = format!("{dir}/");
-        let state = self.state();
-        Ok(state
-            .files
-            .keys()
-            .filter(|held| held.starts_with(&prefix) && !state.ignored.contains(*held))
-            .map(PathBuf::from)
-            .collect())
-    }
-
     /// A revision that [`FakeRuntime::put_revision`] or [`FakeRuntime::add_revision`] did not name is one the checkout
     /// does not hold.
     fn revision_text(&self, revision: &str, path: &str) -> io::Result<Option<String>> {
@@ -539,13 +507,6 @@ impl Runtime for FakeRuntime {
         let state = self.state();
         let files = state.revisions.get(revision).ok_or_else(|| not_found(revision))?;
         Ok(files.get(path).cloned())
-    }
-
-    fn upstream_base(&self) -> io::Result<String> {
-        self.state()
-            .upstream_base
-            .clone()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the checkout has no upstream"))
     }
 
     fn merge_base(&self, revision: &str) -> io::Result<String> {

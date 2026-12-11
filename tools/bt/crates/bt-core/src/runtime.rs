@@ -78,22 +78,9 @@ pub trait Runtime: Sync {
 
     fn read_dir(&self, path: &Path) -> io::Result<Vec<DirEntry>>;
 
-    /// Every file under a directory that the checkout tracks, and every untracked file under it that the checkout
-    /// does not ignore, as absolute paths in name order. A tracked file that is gone from the disk is not listed.
-    /// An error is a directory the checkout cannot list.
-    ///
-    /// Separate from [`Runtime::read_dir`] because only the version control knows what a checkout ignores: a walk
-    /// would answer every build output and every `node_modules` file under a module as a changed path.
-    fn list_files(&self, dir: &Path) -> io::Result<Vec<PathBuf>>;
-
     /// The text of a repo-relative file at a revision of the checkout, or `None` when the revision holds no such file.
     /// An error is a revision that the checkout does not hold, or a checkout that the version control cannot read.
     fn revision_text(&self, revision: &str, path: &str) -> io::Result<Option<String>>;
-
-    /// The commit where `HEAD` meets its upstream: the upstream of the current branch, or the default branch of
-    /// `origin` for a detached `HEAD`. The commits after it are the changes that are not pushed yet. An error is a
-    /// checkout without an upstream.
-    fn upstream_base(&self) -> io::Result<String>;
 
     /// The commit where `HEAD` meets `revision`, as `git merge-base HEAD <revision>` gives it. An error is a revision
     /// that the checkout does not hold, or two histories without a common commit.
@@ -232,24 +219,6 @@ pub fn read_text(runtime: &dyn Runtime, file: &str) -> Result<String, Refusal> {
     runtime
         .read_text_file(&repo_file(runtime, file))
         .map_err(|error| crate::exit::fail_infra(format!("{file} is unreadable: {error}")))
-}
-
-/// Walks the repo-relative directories breadth first, with one concurrent listing pass per level.
-///
-/// `visit` gets each readable directory with its entries, and pushes the subdirectories to walk into `next`. A
-/// directory that cannot be read is skipped.
-pub fn walk_dirs(runtime: &dyn Runtime, roots: Vec<String>, mut visit: impl FnMut(&str, Vec<DirEntry>, &mut Vec<String>)) {
-    let mut frontier = roots;
-    while !frontier.is_empty() {
-        let listings = par_map(&frontier, |dir| read_dir_or_none(runtime, dir));
-        let mut next = Vec::new();
-        for (dir, entries) in frontier.iter().zip(listings) {
-            if let Some(entries) = entries {
-                visit(dir, entries, &mut next);
-            }
-        }
-        frontier = next;
-    }
 }
 
 #[cfg(test)]

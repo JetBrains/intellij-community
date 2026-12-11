@@ -11,6 +11,7 @@ use bt_core::suites::{AffectedSuite, UNMAPPED_LINES_PER_REASON, affected_text, c
 
 use super::*;
 use crate::bridge::air_area;
+use crate::checkout::fake::FakeCheckout;
 use crate::specs::glob_pattern;
 
 type Tree = BTreeMap<String, String>;
@@ -20,8 +21,13 @@ fn put(tree: &mut Tree, path: &str, text: impl Into<String>) {
 }
 
 fn affected_of(fake: &FakeRuntime, paths: &[&str]) -> Affected {
+    affected_in(&FakeCheckout::new(fake), fake, paths)
+}
+
+fn affected_in(checkout: &FakeCheckout<'_>, fake: &FakeRuntime, paths: &[&str]) -> Affected {
     let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
-    affected_suites(fake, area(), &paths, Baseline::Upstream).unwrap_or_else(|failure| panic!("the resolution refused: {failure}"))
+    affected_suites_in(fake, checkout, area(), &paths, Baseline::Upstream)
+        .unwrap_or_else(|failure| panic!("the resolution refused: {failure}"))
 }
 
 fn reasons_of(affected: &Affected) -> String {
@@ -388,8 +394,8 @@ fn a_suite_that_states_no_module_narrows_rather_than_refuses() {
 fn a_directory_reaches_what_its_files_reach() {
     let fake = reach();
     fake.put("plugins/air/frontend/src/out/Built.kt", &kdoc(&["@flow flow-new-session-terminal"]));
-    fake.ignore("plugins/air/frontend/src/out/Built.kt");
-    let affected = affected_of(&fake, &["plugins/air/frontend/src/", "plugins/air/frontend/src/Rows.kt"]);
+    let checkout = FakeCheckout::new(&fake).ignoring("plugins/air/frontend/src/out/Built.kt");
+    let affected = affected_in(&checkout, &fake, &["plugins/air/frontend/src/", "plugins/air/frontend/src/Rows.kt"]);
     // The ignored file must not reach the terminal suite.
     assert_eq!(classes_of(&affected), LAUNCH_PRESET_BOTH);
     // `Plain.kt` is under the directory too, and it keeps its own reason under its own path.
@@ -419,8 +425,8 @@ fn an_absolute_directory_is_listed_as_its_relative_spelling_is() {
 fn a_directory_with_no_listed_file_is_reported_by_name() {
     let fake = reach();
     fake.put("plugins/air/frontend/out/Built.kt", &kdoc(&["@flow flow-manage-launch-preset"]));
-    fake.ignore("plugins/air/frontend/out/Built.kt");
-    let affected = affected_of(&fake, &["plugins/air/frontend/out"]);
+    let checkout = FakeCheckout::new(&fake).ignoring("plugins/air/frontend/out/Built.kt");
+    let affected = affected_in(&checkout, &fake, &["plugins/air/frontend/out"]);
     assert_eq!(affected.suites, []);
     assert_eq!(
         affected.unmapped,

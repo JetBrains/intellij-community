@@ -4,7 +4,8 @@ use bt_core::fake::{FakeRuntime, area, base_suite_fixtures, classes_of, document
 use bt_core::suites::{Affected, UnmappedPath};
 
 use super::*;
-use crate::affected::{affected_suites, reason};
+use crate::affected::{affected_suites_in, reason};
+use crate::checkout::fake::FakeCheckout;
 
 const BRIDGE: &str = "plugins/air/tests/integration/bridge";
 const MODULE: &str = "intellij.air.integrationTests.bridge";
@@ -177,7 +178,7 @@ data class AirFlowActionAuthoredStep(val suite: String, val key: String) : AirUi
         tree.entry(descriptor.clone()).or_insert_with(|| "<idea-plugin/>".to_owned());
     }
     let fake = FakeRuntime::with_tree(&tree);
-    fake.set_upstream_base(BASE);
+    fake.add_revision(BASE);
     for (path, text) in &tree {
         if path.starts_with(BRIDGE) {
             fake.put_revision(BASE, path, text);
@@ -208,8 +209,14 @@ fn suite_object(name: &str, suite: &str, keys: &[&str]) -> String {
     text
 }
 
+/// The join of `path` in a checkout whose upstream base is [`BASE`].
 fn affected_of(fake: &FakeRuntime, path: &str) -> Affected {
-    affected_suites(fake, area(), &[path.to_owned()], Baseline::Upstream).unwrap_or_else(|failure| panic!("the join refused: {failure}"))
+    affected_in(&FakeCheckout::new(fake).with_upstream_base(BASE), fake, path)
+}
+
+fn affected_in(checkout: &FakeCheckout<'_>, fake: &FakeRuntime, path: &str) -> Affected {
+    affected_suites_in(fake, checkout, area(), &[path.to_owned()], Baseline::Upstream)
+        .unwrap_or_else(|failure| panic!("the join refused: {failure}"))
 }
 
 fn vias(affected: &Affected) -> Vec<Vec<String>> {
@@ -309,9 +316,11 @@ fn a_file_without_a_baseline_to_compare_counts_as_changed_as_a_whole() {
     assert_eq!(vias(&affected_of(&added, DRIVER))[0], ["declaration:Driver.kt"]);
 
     let without_upstream = bridge_tree();
-    without_upstream.state().upstream_base = None;
     without_upstream.put(DRIVER, &DRIVER_TEXT.replace(r#"click("terminal")"#, r#"click("terminal-tab")"#));
-    assert_eq!(classes_of(&affected_of(&without_upstream, DRIVER)), every);
+    assert_eq!(
+        classes_of(&affected_in(&FakeCheckout::new(&without_upstream), &without_upstream, DRIVER)),
+        every
+    );
 }
 
 /// A named revision is the baseline instead of the upstream.
@@ -323,7 +332,14 @@ fn a_named_revision_is_the_baseline() {
         DRIVER,
         &DRIVER_TEXT.replace(r#"click("preset")"#, r#"click("old-preset")"#),
     );
-    let affected = affected_suites(&fake, area(), &[DRIVER.to_owned()], Baseline::Revision("older")).expect("the join answers");
+    let affected = affected_suites_in(
+        &fake,
+        &FakeCheckout::new(&fake),
+        area(),
+        &[DRIVER.to_owned()],
+        Baseline::Revision("older"),
+    )
+    .expect("the join answers");
     assert_eq!(classes_of(&affected), format!("{PRESET},{QUICK_START}"));
 }
 

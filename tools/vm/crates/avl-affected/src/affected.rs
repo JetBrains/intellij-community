@@ -91,7 +91,7 @@
 //! # A directory is the files under it
 //!
 //! The join reads files, so a named directory is replaced with the files the checkout tracks or would track under
-//! it ([`Runtime::list_files`]), and each file is joined as if the caller had named it.
+//! it ([`Checkout::list_files`]), and each file is joined as if the caller had named it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -103,6 +103,7 @@ use bt_core::runtime::{Platform, Runtime, par_map, repo_file};
 use bt_core::suites::{Affected, UnmappedPath, VIA_MODULE, Via, affected_answer, note_via, suites_by_flow, suites_by_id};
 use bt_core::{Refusal, fail_usage, paths};
 
+use crate::checkout::{Checkout, DiskCheckout};
 use crate::declarations::{Baseline, BaselineText, DeclarationIndex, Reach, SuiteRequests};
 use crate::harness::Harness;
 use crate::regex;
@@ -138,15 +139,26 @@ pub mod reason {
 /// A refusal is answered only for a repository this join cannot be performed against at all: an unreadable suite
 /// directory, a malformed document, a lane the controller does not know. A path the caller got wrong is data, in
 /// [`Affected::unmapped`]. The `baseline` is what a file of a harness module that the lane table joins by
-/// declaration is compared with.
+/// declaration is compared with. The version control questions go to the checkout at the root of `runtime`.
 pub fn affected_suites(runtime: &dyn Runtime, area: &Area, paths: &[String], baseline: Baseline<'_>) -> Result<Affected, Refusal> {
+    affected_suites_in(runtime, &DiskCheckout::new(runtime.repo_root()), area, paths, baseline)
+}
+
+/// [`affected_suites`] with the version control questions going to `checkout`.
+pub(crate) fn affected_suites_in(
+    runtime: &dyn Runtime,
+    checkout: &dyn Checkout,
+    area: &Area,
+    paths: &[String],
+    baseline: Baseline<'_>,
+) -> Result<Affected, Refusal> {
     if paths.is_empty() {
         return Err(fail_usage("Name at least one changed path"));
     }
     let documents = read_suite_documents(runtime, area)?;
     let harness = Harness::of(area)?;
-    let join = SuiteJoin::new(runtime, area, &harness, &documents, baseline);
-    let (files, mut unmapped) = expand_directories(runtime, &normalize_paths(runtime, paths));
+    let join = SuiteJoin::new(runtime, checkout, area, &harness, &documents, baseline);
+    let (files, mut unmapped) = expand_directories(runtime, checkout, &normalize_paths(runtime, paths));
     // `via` accumulates every reason a suite is in the answer, so two paths reaching one suite produce one entry
     // carrying both. The paths are joined concurrently and merged in the order they were named.
     let mut via = Via::new();
@@ -163,6 +175,7 @@ pub fn affected_suites(runtime: &dyn Runtime, area: &Area, paths: &[String], bas
 /// concurrently; the one cache it fills is locked.
 struct SuiteJoin<'a> {
     runtime: &'a dyn Runtime,
+    checkout: &'a dyn Checkout,
     area: &'a Area,
     harness: &'a Harness,
     documents: &'a [SuiteDocument],
@@ -200,9 +213,17 @@ impl PathJoin {
 }
 
 impl<'a> SuiteJoin<'a> {
-    fn new(runtime: &'a dyn Runtime, area: &'a Area, harness: &'a Harness, documents: &'a [SuiteDocument], baseline: Baseline<'a>) -> Self {
+    fn new(
+        runtime: &'a dyn Runtime,
+        checkout: &'a dyn Checkout,
+        area: &'a Area,
+        harness: &'a Harness,
+        documents: &'a [SuiteDocument],
+        baseline: Baseline<'a>,
+    ) -> Self {
         let mut join = SuiteJoin {
             runtime,
+            checkout,
             area,
             harness,
             documents,
@@ -404,7 +425,7 @@ impl<'a> SuiteJoin<'a> {
         let revision = match self.baseline {
             Baseline::Upstream => self
                 .upstream
-                .get_or_init(|| self.runtime.upstream_base().ok())
+                .get_or_init(|| self.checkout.upstream_base().ok())
                 .as_deref()
                 .ok_or_else(|| std::io::Error::other("the checkout has no upstream"))?,
             Baseline::Revision(revision) => revision,
@@ -553,11 +574,11 @@ fn normalize_path(platform: Platform, root: &str, raw: &str) -> String {
 /// Every named directory replaced with the files under it, every other path kept.
 ///
 /// A directory is what a caller has in hand after a change that spans a module, and a join reads files, so a
-/// directory used to answer [`reason::PATH_UNREADABLE`]. The files are the ones [`Runtime::list_files`] answers:
+/// directory used to answer [`reason::PATH_UNREADABLE`]. The files are the ones [`Checkout::list_files`] answers:
 /// what the checkout tracks, and what it would track, but never what it ignores. A directory that holds no such
 /// file is reported as [`reason::EMPTY_DIRECTORY`], because an answer that silently dropped the only path named
 /// would read as "reaches nothing" for the wrong reason.
-fn expand_directories(runtime: &dyn Runtime, paths: &[String]) -> (Vec<String>, Vec<UnmappedPath>) {
+fn expand_directories(runtime: &dyn Runtime, checkout: &dyn Checkout, paths: &[String]) -> (Vec<String>, Vec<UnmappedPath>) {
     let root = slashed_root(runtime);
     let mut files: Vec<String> = Vec::with_capacity(paths.len());
     let mut unmapped = Vec::new();
@@ -573,7 +594,7 @@ fn expand_directories(runtime: &dyn Runtime, paths: &[String]) -> (Vec<String>, 
             keep(path.clone());
             continue;
         }
-        match runtime.list_files(&directory) {
+        match checkout.list_files(&directory) {
             Err(_) => unmapped.push(UnmappedPath::new(path, reason::PATH_UNREADABLE)),
             Ok(listed) if listed.is_empty() => {
                 unmapped.push(UnmappedPath::new(path, reason::EMPTY_DIRECTORY));

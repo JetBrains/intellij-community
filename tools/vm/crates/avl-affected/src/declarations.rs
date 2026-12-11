@@ -64,12 +64,11 @@ use std::sync::OnceLock;
 
 use bt_core::areas::Area;
 use bt_core::catalog::{SuiteDocument, read_suite_documents};
-use bt_core::runtime::walk_dirs;
 use bt_core::runtime::{Runtime, par_map, repo_file};
 use serde_json::Value;
 
 use crate::harness::{DeclarationReach, Harness};
-use crate::regex;
+use crate::{regex, walk_dirs};
 use kotlin::{Kind, Source};
 
 /// The prefix an [`bt_core::AffectedSuite::via`] entry of the declaration relation carries. The value is the path of

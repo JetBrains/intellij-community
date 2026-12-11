@@ -177,6 +177,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -583,7 +584,6 @@ name = "bt-core"
 version = "0.1.0"
 dependencies = [
  "bt-junit",
- "checkout-files",
  "distpath",
  "percent-encoding",
  "refusal",

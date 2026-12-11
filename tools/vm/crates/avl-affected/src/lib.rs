@@ -5,6 +5,7 @@
 
 pub mod affected;
 pub mod bridge;
+pub mod checkout;
 mod declarations;
 pub mod harness;
 pub mod lanes;
@@ -24,8 +25,29 @@ macro_rules! regex {
 }
 pub(crate) use regex;
 
+use bt_core::runtime::{DirEntry, Runtime, par_map, read_dir_or_none};
+
+/// Walks the repo-relative directories breadth first, with one concurrent listing pass per level.
+///
+/// `visit` gets each readable directory with its entries, and pushes the subdirectories to walk into `next`. A
+/// directory that cannot be read is skipped.
+pub(crate) fn walk_dirs(runtime: &dyn Runtime, roots: Vec<String>, mut visit: impl FnMut(&str, Vec<DirEntry>, &mut Vec<String>)) {
+    let mut frontier = roots;
+    while !frontier.is_empty() {
+        let listings = par_map(&frontier, |dir| read_dir_or_none(runtime, dir));
+        let mut next = Vec::new();
+        for (dir, entries) in frontier.iter().zip(listings) {
+            if let Some(entries) = entries {
+                visit(dir, entries, &mut next);
+            }
+        }
+        frontier = next;
+    }
+}
+
 pub use affected::{VIA_LANE_WIDE, affected_suites, reason};
 pub use bridge::{air_area, air_areas, refusal};
+pub use checkout::{Checkout, DiskCheckout};
 pub use declarations::{Baseline, DeclarationReport, VIA_DECLARATION, VIA_VOCABULARY};
 pub use harness::Harness;
 pub use lanes::{UiLane, explicit_only_lane_names, ui_lane, ui_lane_names, ui_lane_of_label, ui_lanes};

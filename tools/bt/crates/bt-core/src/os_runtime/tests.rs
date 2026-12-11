@@ -342,76 +342,10 @@ fn add_lease(main: &Path) -> PathBuf {
     main.parent().expect("a parent of the main checkout").join("lease")
 }
 
-/// The listing is that of `git ls-files`, so the case needs a repository that git makes: a tracked file, an untracked
-/// one, an ignored one, and a tracked file that is gone from the disk. Skipped where no git is installed.
-#[test]
-fn the_listing_holds_tracked_and_untracked_files_and_nothing_ignored() {
-    let Some(dir) = repository_dir() else {
-        return;
-    };
-    let repo = dir.path();
-    let write = |path: &str, text: &str| write_in(repo, path, text);
-    write(".gitignore", "out/\n");
-    write("module/src/Tracked.kt", "tracked");
-    write("module/src/Gone.kt", "gone");
-    write("module/src/with space.kt", "untracked");
-    write("module/out/Built.class", "ignored");
-    write("other/Outside.kt", "outside the directory");
-    git_in(repo, &["init", "-q"], None);
-    git_in(
-        repo,
-        &[
-            "add",
-            ".gitignore",
-            "module/src/Tracked.kt",
-            "module/src/Gone.kt",
-            "other/Outside.kt",
-        ],
-        None,
-    );
-    std::fs::remove_file(repo.join("module/src/Gone.kt")).expect("remove");
-
-    let module = repo.join("module");
-    let files = OsRuntime::builder(repo).build().list_files(&module).expect("git lists the module");
-
-    assert_eq!(
-        files,
-        [module.join("src").join("Tracked.kt"), module.join("src").join("with space.kt"),]
-    );
-}
-
-/// A link to the directory and a `..` in it give the files of its real path, with the paths spelled as the caller spelled
-/// the directory. A link from outside the checkout reads the checkout too.
-#[cfg(unix)]
-#[test]
-fn the_listing_follows_the_real_path_of_the_directory() {
-    let Some(dir) = repository_dir() else {
-        return;
-    };
-    let repo = dir.path().join("repo");
-    write_in(&repo, "module/src/Tracked.kt", "tracked");
-    write_in(&repo, "module/src/Untracked.kt", "untracked");
-    git_in(&repo, &["init", "-q"], None);
-    git_in(&repo, &["add", "module/src/Tracked.kt"], None);
-    std::os::unix::fs::symlink("module", repo.join("link")).expect("a link");
-    let outside = dir.path().join("outside");
-    std::os::unix::fs::symlink(repo.join("module"), &outside).expect("a link");
-
-    let runtime = OsRuntime::builder(&repo).build();
-    for listed in [repo.join("link/src"), repo.join("module/src/../src"), outside.join("src")] {
-        assert_eq!(
-            runtime.list_files(&listed).expect("the directory is listed"),
-            [listed.join("Tracked.kt"), listed.join("Untracked.kt")],
-            "{}",
-            listed.display()
-        );
-    }
-}
-
 /// A revision reads a file as the commit holds it, answers no text for a file that the commit does not hold, and is an
-/// error when the checkout holds no such commit. The upstream base is where `HEAD` meets the upstream of its branch.
+/// error when the checkout holds no such commit.
 #[test]
-fn a_revision_reads_its_files_and_the_upstream_base_is_the_merge_base() {
+fn a_revision_reads_its_files() {
     if !git_available() {
         eprintln!("skipped: no git on this host");
         return;
@@ -444,13 +378,10 @@ fn a_revision_reads_its_files_and_the_upstream_base_is_the_merge_base() {
     git(&["add", "module/Driver.kt"]);
     git(&["commit", "-q", "-m", "first"]);
     let base = git(&["rev-parse", "HEAD"]);
-    git(&["branch", "published"]);
-    git(&["branch", "-q", "--set-upstream-to=published"]);
     std::fs::write(repo.join("module/Driver.kt"), "second\n").expect("write");
     git(&["commit", "-q", "-am", "second"]);
 
     let host = OsRuntime::builder(repo).build();
-    assert_eq!(host.upstream_base().expect("the branch has an upstream"), base);
     assert_eq!(
         host.revision_text(&base, "module/Driver.kt").expect("git reads"),
         Some("first\n".to_owned())
@@ -462,8 +393,6 @@ fn a_revision_reads_its_files_and_the_upstream_base_is_the_merge_base() {
     assert_eq!(host.revision_text(&base, "module/Gone.kt").expect("git reads"), None);
     host.revision_text("no-such-revision", "module/Driver.kt")
         .expect_err("the checkout holds no such revision");
-    git(&["checkout", "-q", "--detach"]);
-    host.upstream_base().expect_err("a detached HEAD without origin has no upstream");
 }
 
 /// The changed paths since the merge base hold the commits after it, the index, the work tree, a deleted file and an
@@ -497,19 +426,6 @@ fn the_changed_paths_hold_the_commits_and_the_local_changes() {
         ["a/Committed.kt", "a/Deleted.kt", "a/Edited.kt", "a/Staged.kt", "b/c/Untracked.kt"]
     );
     host.merge_base("no-such-branch").expect_err("the checkout holds no such branch");
-}
-
-/// A directory that cannot be listed is an error that names it, never an empty listing: an empty one reads as "this
-/// directory holds no file", which is a different answer. The listing needs no git.
-#[test]
-fn a_directory_that_cannot_be_listed_is_an_error() {
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let absent = dir.path().join("gone");
-    let error = OsRuntime::builder(&absent)
-        .build()
-        .list_files(&absent)
-        .expect_err("an absent directory is not listable");
-    assert!(error.to_string().contains(&absent.display().to_string()), "{error}");
 }
 
 /// The local changes are the paths that `git add -A` would stage: a changed file, a new file, the files of a new

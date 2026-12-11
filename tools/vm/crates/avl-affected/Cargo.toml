@@ -22,3 +22,4 @@ serde_json.workspace = true
 [dev-dependencies]
 avl-testkit.workspace = true
 pretty_assertions.workspace = true
+tempfile.workspace = true
