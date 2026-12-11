@@ -4,7 +4,9 @@ package com.intellij.vcs.git.terminal
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.terminal.completion.spec.ShellCommandResult
 import com.intellij.terminal.completion.spec.ShellFileInfo
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.vcs.log.Hash
 import com.intellij.vcs.log.impl.HashImpl
@@ -23,15 +25,20 @@ import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellFileSystemSupport
 import org.jetbrains.plugins.terminal.block.session.ShellIntegrationFunctions.GET_DIRECTORY_FILES
 import org.jetbrains.plugins.terminal.testFramework.completion.ShellCompletionTestFixture
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 
-@RunWith(Parameterized::class)
-class GitShellCommandOverrideSpecTest(private val engine: TerminalEngine) : BasePlatformTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("engine")
+class GitShellCommandOverrideSpecTest(private val engine: TerminalEngine) {
+  private val project get() = projectFixture.get()
+  private val testRootDisposable by disposableFixture()
+
   private data class MultiTestFixture(
     val fixture: ShellCompletionTestFixture,
     val assertions: SoftAssertions = SoftAssertions()
@@ -273,8 +280,9 @@ class GitShellCommandOverrideSpecTest(private val engine: TerminalEngine) : Base
     }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun engine(): List<TerminalEngine> = listOf(TerminalEngine.REWORKED, TerminalEngine.NEW_TERMINAL)
 
     private val ORIGIN = GitRemote("origin", listOf("https://origin.com/some/repo"), listOf("https://origin.com/some/repo"), listOf(),

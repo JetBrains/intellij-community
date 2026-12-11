@@ -106,7 +106,6 @@ jvm_library(
         "//platform/vcs-api/shared",
         "//libraries/assertj-core",
         "//libraries/mockito",
-        "//libraries/junit4",
     ],
 )
 ### auto-generated section `build intellij.vcs.git.terminal.tests` end
