@@ -38,6 +38,7 @@ One row per skill in this directory. `SKILL.md` holds the full instructions.
 | [pseudo-kmp](pseudo-kmp/SKILL.md) | Create or modify IntelliJ pseudo-KMP expect/actual modules. |
 | [py-code-insight-counters](py-code-insight-counters/SKILL.md) | Count Python code insight work in tests with PyCodeInsightCounters. |
 | [registry](registry/SKILL.md) | Use the IntelliJ Registry API for registry keys and feature flags. |
+| [run-dev-ide](run-dev-ide/SKILL.md) | Launch IntelliJ IDEA or another IDE from sources with bazel run, open a project, read its log, debug it. |
 | [rust-code-style](rust-code-style/SKILL.md) | Write or review Rust in the build tools. |
 | [safe-push](safe-push/SKILL.md) | Push IntelliJ repository changes through Safe Push. |
 | [settings-v2-migration](settings-v2-migration/SKILL.md) | Move PSC to settings v2. Explicit invocation only. |
