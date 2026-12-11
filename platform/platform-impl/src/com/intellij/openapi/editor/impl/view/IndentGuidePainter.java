@@ -273,7 +273,7 @@ public final class IndentGuidePainter {
       if (rowY >= maxY) {
         break;
       }
-      if (rowY >= segmentY) {
+      if (rowY + lineHeight > segmentY) {
         int softWrapIndent = visualLineRows.softWrapIndent(visualLine);
         if (softWrapIndent >= 0 && softWrapIndent < guideColumn) {
           if (segmentY < rowY) {

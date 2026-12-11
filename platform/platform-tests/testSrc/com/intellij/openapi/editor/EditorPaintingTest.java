@@ -522,6 +522,18 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testIndentGuideAtSoftWrapInClipFromRowMiddle() {
+    myFixture.runTest(() -> {
+      addRedIndentGuide("  a\n    bbbb bbbb bbbb\n  c\nx", 0, 2);
+      configureSoftWraps(10, false);
+      Editor editor = myFixture.getEditor();
+      int wrappedRow = editor.offsetToVisualLine(editor.getDocument().getLineStartOffset(1), false) + 1;
+      int lineHeight = editor.getLineHeight();
+      checkPartialRepaint(new Rectangle(0, editor.visualLineToY(wrappedRow) + lineHeight / 2, 1000, lineHeight));
+    });
+  }
+
+  @Test
   public void testIndentGuideOnStickyLines() {
     myFixture.runTest(() -> {
       addRedIndentGuide("  parent\n    child\n    child\n  next", 0, 3);
