@@ -6,7 +6,6 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.SkipSlowTestLocally;
-import com.intellij.testFramework.junit5.StressTestApplication;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.CommonProcessors;
 import com.intellij.util.containers.CollectionFactory;
@@ -46,7 +45,6 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 @SkipSlowTestLocally
 @PerformanceUnitTest
-@StressTestApplication
 public class PersistentMapPerformanceTest {
   private static final Logger LOG = Logger.getInstance(PersistentMapPerformanceTest.class);
 

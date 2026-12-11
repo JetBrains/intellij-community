@@ -4,7 +4,6 @@ package com.intellij.diff.util
 
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.containers.Interner
 import com.intellij.util.diff.Diff
@@ -18,7 +17,6 @@ import java.util.Collections
 import java.util.Random
 
 @PerformanceUnitTest
-@StressTestApplication
 class DiffPerformanceTest {
   companion object {
     private var needWarmUp = true

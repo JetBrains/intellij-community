@@ -4,7 +4,6 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.textmate.joni.JoniRegexFactory
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import org.jetbrains.plugins.textmate.TestUtil
@@ -30,7 +29,6 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 
 @PerformanceUnitTest
-@StressTestApplication
 class TextMateLexerPerformanceTest {
   private lateinit var testName: String
 
