@@ -5,6 +5,7 @@ style: plain-1
 targets:
   - ../src/com/intellij/platform/settings/v2/SettingsKey.kt
   - ../src/com/intellij/platform/settings/v2/SettingsKeyPrefixBean.kt
+  - ../src/com/intellij/platform/settings/v2/SettingsSyncCategory.kt
   - ../src/com/intellij/platform/settings/v2/SettingsApi.kt
   - ../resources/intellij.platform.settings.v2.xml
 ---
@@ -115,6 +116,17 @@ key identity is the name that the key has in storage. See [Setting Values](setti
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsValidationTest.kt
 - The engine must not validate the default.
 
+### Sync category
+
+- A key can declare a sync category: `UI`, `KEYMAP`, `CODE`, `TOOLS`, `SYSTEM` or `PLUGINS`.
+  See [ADR 00R00Y](../adr/00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsKeySyncCategoryTest.kt
+- A key that declares no category must have the category `NONE`. A map key always has `NONE`.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsKeySyncCategoryTest.kt
+- A key with a category other than `NONE` must be shareable and must not be read-only. So an environmental key and
+  a team-written key take no category.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsKeySyncCategoryTest.kt
+
 ### Access forms
 
 - `key[context]` reads and `key[context] = value` writes. `context[key]` does the same from the context side.
@@ -130,6 +142,9 @@ key identity is the name that the key has in storage. See [Setting Values](setti
 - A name or a prefix that starts with `@` fails with `IllegalArgumentException`.
 - A duplicate owner and name fails with `IllegalArgumentException` at the second construction.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsKeyOwnerTest.kt
+- A sync category on an environmental key, on a team-written key or on a read-only key fails with
+  `IllegalArgumentException` at the construction.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsKeySyncCategoryTest.kt
 
 ## Open Questions / Risks
 

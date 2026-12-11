@@ -108,6 +108,12 @@ open class SettingsKey<T>(
    */
   val locality: KeyLocality = KeyLocality.SHAREABLE,
   /**
+   * Tells the category under which Settings Sync carries the application value of this key. The default is
+   * [SettingsSyncCategory.NONE], so the value stays on the device. A key with another category must be
+   * [KeyLocality.SHAREABLE] and must not be [readonly].
+   */
+  val syncCategory: SettingsSyncCategory = SettingsSyncCategory.NONE,
+  /**
    * Produces the default value of the key for a context. A read calls it whenever no layer supplies a value. A
    * factory of a slotted key learns the slot path of the read with [accessFor]. See [default].
    */
@@ -175,6 +181,9 @@ open class SettingsKey<T>(
     require(!name.startsWith(STORAGE_IDENTITY_PREFIX)) {
       "Settings key name '$name' must not start with the reserved '$STORAGE_IDENTITY_PREFIX' marker (it flags slotted storage)."
     }
+    require(syncCategory == SettingsSyncCategory.NONE || (locality == KeyLocality.SHAREABLE && !readonly)) {
+      "Settings key '$name' declares the sync category $syncCategory, so it must be shareable and not readonly."
+    }
     registerForCollisionCheck(pluginId, name, declaringClassLoader)
   }
 
@@ -216,8 +225,9 @@ open class SettingsKey<T>(
     contextFilter: (SettingsContext) -> Boolean = { true },
     validator: (T) -> String? = { null },
     locality: KeyLocality = KeyLocality.SHAREABLE,
+    syncCategory: SettingsSyncCategory = SettingsSyncCategory.NONE,
   ) : this(name, serializer ?: inferSerializerFromDefault(default), readonly, storageKey, layerFilter, contextFilter,
-           validator, locality, { default })
+           validator, locality, syncCategory, { default })
 
   /** Computes the key's default value for [context]. Called by the platform whenever the default is needed. */
   fun default(context: SettingsContext): T = defaultFactory(context)
@@ -521,11 +531,12 @@ inline fun <reified T> SettingsKey(
   noinline contextFilter: (SettingsContext) -> Boolean = { true },
   noinline validator: (T) -> String? = { null },
   locality: KeyLocality = KeyLocality.SHAREABLE,
+  syncCategory: SettingsSyncCategory = SettingsSyncCategory.NONE,
 ): SettingsKey<T> {
   require(null is T) { "SettingsKey<T>(\"$name\") without a default needs a nullable T, e.g. SettingsKey<String?>(\"$name\")." }
   @Suppress("UNCHECKED_CAST")
   return SettingsKey(name, inferSerializer<T>(), readonly, storageKey, layerFilter, contextFilter, validator,
-                     locality) { null as T }
+                     locality, syncCategory) { null as T }
 }
 
 /** Thrown on a write of a [readonly][SettingsKey.readonly] key. */
