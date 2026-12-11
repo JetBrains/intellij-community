@@ -56,6 +56,26 @@ class SVGLoaderCacheTest {
       cache.close()
     }
   }
+
+  @Test
+  fun saveAndLoadAbgrImage(@TempDir dir: Path) = runBlocking<Unit> {
+    var cache = createCache(dir)
+    try {
+      val i = BufferedImage(2, 1, BufferedImage.TYPE_4BYTE_ABGR)
+      i.setRGB(0, 0, 0xff112233.toInt())
+      val key = createIconCacheKey(imageBytes = byteArrayOf(1, 2, 3), compoundKey = SvgCacheClassifier(1f), colorPatcherDigest = null)
+      cache.storeLoadedImage(key, i, false)
+      cache.close()
+      cache = createCache(dir)
+      val copy = cache.loadFromCache(key, isPrecomputed = false)!!
+      assertThat(copy.type).isEqualTo(BufferedImage.TYPE_INT_ARGB)
+      assertThat(copy.getRGB(0, 0)).isEqualTo(0xff112233.toInt())
+      assertThat(copy.getRGB(1, 0)).isEqualTo(0)
+    }
+    finally {
+      cache.close()
+    }
+  }
 }
 
 private suspend fun createCache(dir: Path): SvgCacheManager {

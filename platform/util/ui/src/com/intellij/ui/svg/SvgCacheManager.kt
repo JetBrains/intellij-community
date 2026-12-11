@@ -26,7 +26,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import sun.awt.image.SunWritableRaster
 import java.awt.image.BufferedImage
 import java.awt.image.ColorModel
-import java.awt.image.DataBufferByte
 import java.awt.image.DataBufferInt
 import java.awt.image.Raster
 import java.nio.ByteBuffer
@@ -223,28 +222,25 @@ fun createIconCacheKey(imageBytes: ByteArray, compoundKey: SvgCacheClassifier, c
 private val argbBitMasks = intArrayOf(0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000.toInt())
 
 private fun writeImage(image: BufferedImage): ByteArray {
-  val w = image.width
-  val h = image.height
+  val argbImage = if (image.type == BufferedImage.TYPE_INT_ARGB) image else convertToArgb(image)
+  val data = SunWritableRaster.stealData(argbImage.raster.dataBuffer as DataBufferInt, 0)
+  val buffer = ByteBuffer.allocate(data.size * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+  buffer.asIntBuffer().put(data)
+  return buffer.array()
+}
 
-  when (image.type) {
-    BufferedImage.TYPE_4BYTE_ABGR -> {
-      return SunWritableRaster.stealData(image.raster.dataBuffer as DataBufferByte, 0)
-    }
-    BufferedImage.TYPE_INT_ARGB -> {
-      val data = SunWritableRaster.stealData(image.raster.dataBuffer as DataBufferInt, 0)
-      val buffer = ByteBuffer.allocate(data.size * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-      buffer.asIntBuffer().put(data)
-      return buffer.array()
-    }
-    else -> {
-      @Suppress("UndesirableClassUsage")
-      val convertedImage = BufferedImage(w, h, BufferedImage.TYPE_4BYTE_ABGR)
-      convertedImage.createGraphics().use { g ->
-        g.drawImage(image, 0, 0, null)
-      }
-      return SunWritableRaster.stealData(convertedImage.raster.dataBuffer as DataBufferByte, 0)
-    }
+/**
+ * The conversion can change some pixel values. For example:
+ * - `TYPE_4BYTE_ABGR`: `0x80112233` becomes `0x80122234`.
+ * - `TYPE_BYTE_GRAY`: `0xff222222` becomes `0xff040404`.
+ */
+private fun convertToArgb(image: BufferedImage): BufferedImage {
+  @Suppress("UndesirableClassUsage")
+  val result = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB)
+  result.createGraphics().use { g ->
+    g.drawImage(image, 0, 0, null)
   }
+  return result
 }
 
 /**
