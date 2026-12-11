@@ -1,7 +1,7 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.intention.impl;
 
-import com.intellij.codeInsight.CodeInsightUtil;
+import com.intellij.codeInsight.CodeInsightFrontbackUtil;
 import com.intellij.codeInspection.util.IntentionFamilyName;
 import com.intellij.java.JavaBundle;
 import com.intellij.modcommand.ActionContext;
@@ -69,8 +69,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import static com.intellij.util.ObjectUtils.tryCast;
-
 public final class CollapseIntoLoopAction implements ModCommandAction {
   @Override
   public @NotNull @IntentionFamilyName String getFamilyName() {
@@ -112,9 +110,7 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
     }
 
     void generate() {
-      PsiStatement context = myStatements.get(0);
-      PsiElementFactory factory = JavaPsiFacade.getElementFactory(context.getProject());
-      Set<PsiLocalVariable> variablesToInitialize = findVariablesToInitialize(myStatements, myStatementCount);
+      PsiElement context = myStatements.getFirst().getParent();
       String loopDeclaration;
       String varName;
       if (myType == null) {
@@ -136,24 +132,24 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
           loopDeclaration = "for(" + myType.getCanonicalText() + " " + varName + ":" + container + ")";
         }
       }
+      PsiElementFactory factory = JavaPsiFacade.getElementFactory(context.getProject());
       PsiLoopStatement loop = (PsiLoopStatement)factory.createStatementFromText(loopDeclaration + " {}", context);
 
       PsiCodeBlock block = ((PsiBlockStatement)Objects.requireNonNull(loop.getBody())).getCodeBlock();
       PsiJavaToken brace = Objects.requireNonNull(block.getRBrace());
 
-      for (PsiLocalVariable variable : variablesToInitialize) {
+      for (PsiLocalVariable variable : findVariablesToInitialize(myStatements, myStatementCount)) {
         variable.setInitializer(factory.createExpressionFromText(PsiTypesUtil.getDefaultValueOfType(variable.getType()), variable));
       }
       PsiExpression ref = factory.createExpressionFromText(varName, context);
       myExpressionsToReplace.forEach(expr -> expr.replace(ref));
-      block.addRangeBefore(myStatements.get(0), myStatements.get(myStatementCount - 1), brace);
-      PsiElement origBlock = context.getParent();
-      JavaCodeStyleManager.getInstance(block.getProject()).shortenClassReferences(origBlock.addBefore(loop, myStatements.get(0)));
+      block.addRangeBefore(myStatements.getFirst(), myStatements.get(myStatementCount - 1), brace);
+      JavaCodeStyleManager.getInstance(block.getProject()).shortenClassReferences(context.addBefore(loop, myStatements.getFirst()));
       CommentTracker ct = new CommentTracker();
       myLoopElements.forEach(ct::markUnchanged);
       ct.delete(myStatements.subList(myStatementCount, myStatements.size()).toArray(PsiStatement.EMPTY_ARRAY));
-      ct.insertCommentsBefore(myStatements.get(0));
-      origBlock.deleteChildRange(myStatements.get(0), myStatements.get(myStatementCount - 1));
+      ct.insertCommentsBefore(myStatements.getFirst());
+      context.deleteChildRange(myStatements.getFirst(), myStatements.get(myStatementCount - 1));
     }
 
     private String tryCollapseIntoCountingLoop(String varName) {
@@ -162,8 +158,8 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
       Long step = null;
       Long last = null;
       for (PsiExpression element : myLoopElements) {
-        if (!(element instanceof PsiLiteralExpression)) return null;
-        Object value = ((PsiLiteralExpression)element).getValue();
+        if (!(element instanceof PsiLiteralExpression expression)) return null;
+        Object value = expression.getValue();
         if (!(value instanceof Integer) && !(value instanceof Long)) return null;
         long cur = ((Number)value).longValue();
         if (start == null) {
@@ -181,7 +177,7 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
       if (start == null || step == null) return null;
       // Prefer for(int x : new int[] {12, 17}) over for(int x = 12; x <= 17; x+= 5)
       if (myLoopElements.size() == 2 && step != 1L && step != -1L) return null;
-      PsiElement parent = myStatements.get(0).getParent();
+      PsiElement parent = myStatements.getFirst().getParent();
       boolean mustBeEffectivelyFinal = myExpressionsToReplace.stream()
         .map(ref -> PsiTreeUtil.getParentOfType(ref, PsiClass.class, PsiLambdaExpression.class))
         .anyMatch(ctx -> ctx != null && PsiTreeUtil.isAncestor(parent, ctx, false));
@@ -199,9 +195,9 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
     private static @NotNull List<PsiStatement> extractStatements(PsiFile file, TextRange range) {
       int startOffset = range.getStartOffset();
       int endOffset = range.getEndOffset();
-      PsiElement[] elements = CodeInsightUtil.findStatementsInRange(file, startOffset, endOffset);
+      PsiElement[] elements = CodeInsightFrontbackUtil.findStatementsInRange(file, startOffset, endOffset);
       return StreamEx.of(elements)
-        .map(e -> tryCast(e, PsiStatement.class))
+        .map(e -> e instanceof PsiStatement s ? s : null)
         .collect(MoreCollectors.ifAllMatch(LoopModel::isAllowedStatement, Collectors.toList()))
         .orElse(Collections.emptyList());
     }
@@ -215,8 +211,7 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
     }
 
     static @Nullable LoopModel from(@NotNull ActionContext context) {
-      PsiFile file = context.file();
-      if (!(file instanceof PsiJavaFile) || !PsiUtil.isAvailable(JavaFeature.FOR_EACH, file)) return null;
+      if (!(context.file() instanceof PsiJavaFile file) || !PsiUtil.isAvailable(JavaFeature.FOR_EACH, file)) return null;
       TextRange range = context.selection();
       boolean mayTrimTail;
       List<PsiStatement> statements;
@@ -229,7 +224,7 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
       }
       int size = statements.size();
       if (size <= 1 || size > (mayTrimTail ? 100 : 1000)) return null;
-      if (!(statements.get(0).getParent() instanceof PsiCodeBlock)) return null;
+      if (!(statements.getFirst().getParent() instanceof PsiCodeBlock)) return null;
       for (int count = 1; count <= size / 2; count++) {
         if (!mayTrimTail && size % count != 0) continue;
         LoopModel model = from(statements, count, mayTrimTail);
@@ -252,23 +247,11 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
         }
       }
       statements = statements.subList(0, offset);
-      PsiType type = expressionsToIterate.isEmpty() ? null : expressionsToIterate.get(0).getType();
+      PsiType type = expressionsToIterate.isEmpty() ? null : expressionsToIterate.getFirst().getType();
       return new LoopModel(expressionsToIterate, expressionsToReplace, statements, count, type);
     }
 
-    /**
-     * A variable is definitely assigned at a read when every path to the read assigns it (JLS 16).
-     * A loop body can run zero times, so its assignment does not count after the loop:
-     * <pre>{@code
-     * String s;
-     * for (int i : new int[]{1, 2}) s = f(i);
-     * System.out.println(s); // error: s might not have been initialized
-     * }</pre>
-     *
-     * The loop always runs at least twice, so a default initializer keeps the behavior and fixes the compilation error.
-     *
-     * @return the assigned local variables that the loop leaves not definitely assigned at a later read
-     */
+    /// @return local variables that are read when not definitely assigned
     private static @NotNull Set<PsiLocalVariable> findVariablesToInitialize(@NotNull List<PsiStatement> statements, int count) {
       PsiStatement first = statements.getFirst();
       PsiStatement last = statements.getLast();
@@ -325,9 +308,9 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
         mismatchedStatements++;
         PsiElement leftDiff = match.getLeftDiff();
         PsiElement rightDiff = match.getRightDiff();
-        if (!(leftDiff instanceof PsiExpression) || !(rightDiff instanceof PsiExpression)) return false;
-        curIterationExpression = (PsiExpression)rightDiff;
-        firstIterationExpression = (PsiExpression)leftDiff;
+        if (!(leftDiff instanceof PsiExpression lExpression) || !(rightDiff instanceof PsiExpression rExpression)) return false;
+        curIterationExpression = rExpression;
+        firstIterationExpression = lExpression;
         if (PsiUtil.isAccessedForWriting(curIterationExpression)) return false;
         PsiType curType = curIterationExpression.getType();
         PsiType firstType = firstIterationExpression.getType();
@@ -335,7 +318,7 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
         Set<PsiVariable> usedVariables;
         if (secondIteration) {
           if (!expressionsToReplace.isEmpty()) {
-            PsiExpression firstExpressionToReplace = expressionsToReplace.get(0);
+            PsiExpression firstExpressionToReplace = expressionsToReplace.getFirst();
             if (!equivalence.expressionsAreEquivalent(firstExpressionToReplace, firstIterationExpression)) return false;
             if (!firstType.equals(firstExpressionToReplace.getType())) return false;
           }
@@ -364,14 +347,12 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
     }
 
     private static boolean isAllowedStatement(PsiStatement st) {
-      if (st == null) return false;
-      if (st instanceof PsiDeclarationStatement) return false;
-      PsiElement parent = st.getParent();
-      if (!(parent instanceof PsiCodeBlock)) return false;
-      if (parent.getParent() instanceof PsiSwitchBlock) return false;
-      PsiElement lastChild = st.getLastChild();
-      if (lastChild instanceof PsiErrorElement) return false;
-      return !ControlFlowUtils.statementContainsNakedBreak(st) && !ControlFlowUtils.statementContainsNakedContinue(st);
+      return st != null && !(st instanceof PsiDeclarationStatement)
+             && st.getParent() instanceof PsiCodeBlock block
+             && !(block.getParent() instanceof PsiSwitchBlock)
+             && !(st.getLastChild() instanceof PsiErrorElement)
+             && !ControlFlowUtils.statementContainsNakedBreak(st)
+             && !ControlFlowUtils.statementContainsNakedContinue(st);
     }
   }
 }
