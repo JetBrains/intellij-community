@@ -1,8 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.codeInsight.daemon.problems
 
-import com.intellij.codeInsight.daemon.problems.Problem
-import com.intellij.codeInsight.daemon.problems.pass.ProjectProblemUtils
 import com.intellij.java.syntax.parser.JavaKeywords
 import com.intellij.lang.java.JavaLanguage
 import com.intellij.openapi.application.EDT
@@ -18,7 +16,6 @@ import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiKeyword
-import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.util.PsiTreeUtil
@@ -45,37 +42,29 @@ internal class ClassProblemsTest {
   private val myFixture get() = problems.fixture
   @Test
   fun testRename(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doClassTest { psiClass, factory ->
-        psiClass.nameIdentifier?.replace(factory.createIdentifier("Bar"))
-      }
+    doClassTest { psiClass, factory ->
+      psiClass.nameIdentifier?.replace(factory.createIdentifier("Bar"))
     }
   }
 
   @Test
   fun testMakeClassFinal(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doClassTest { psiClass, _ ->
-        psiClass.modifierList?.setModifierProperty(PsiModifier.FINAL, true)
-      }
+    doClassTest { psiClass, _ ->
+      psiClass.modifierList?.setModifierProperty(PsiModifier.FINAL, true)
     }
   }
 
   @Test
   fun testMakeClassPackagePrivate(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doClassTest { psiClass, _ ->
-        psiClass.modifierList?.setModifierProperty(PsiModifier.PUBLIC, false)
-      }
+    doClassTest { psiClass, _ ->
+      psiClass.modifierList?.setModifierProperty(PsiModifier.PUBLIC, false)
     }
   }
 
   @Test
   fun testChangeClassHierarchy(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doClassTest { psiClass, factory ->
-        psiClass.extendsList?.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
-      }
+    doClassTest { psiClass, factory ->
+      psiClass.extendsList?.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
     }
   }
 
@@ -93,25 +82,22 @@ internal class ClassProblemsTest {
         }
       """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeClass(targetClass) { psiClass, _ ->
-          val factory = PsiFileFactory.getInstance(myFixture.project)
-          val javaFile = factory.createFileFromText(JavaLanguage.INSTANCE, "class __Dummy permits B {}") as PsiJavaFile
-          val dummyClass = javaFile.classes[0]
-          val permitsList = dummyClass.permitsList
-          psiClass.addAfter(permitsList!!, psiClass.implementsList)
-        }
-        assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
-        myFixture.openFileInEditor(refClass.containingFile.virtualFile)
-        changeClass(refClass) { psiClass, _ ->
-          psiClass.modifierList?.setModifierProperty(PsiModifier.FINAL, true)
-        }
-        myFixture.openFileInEditor(targetClass.containingFile.virtualFile)
-        myFixture.doHighlighting()
-        assertFalse(problems.hasReportedProblems<PsiClass>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeClass(targetClass) { psiClass, _ ->
+      val factory = PsiFileFactory.getInstance(myFixture.project)
+      val javaFile = factory.createFileFromText(JavaLanguage.INSTANCE, "class __Dummy permits B {}") as PsiJavaFile
+      val dummyClass = javaFile.classes[0]
+      val permitsList = dummyClass.permitsList
+      psiClass.addAfter(permitsList!!, psiClass.implementsList)
     }
+    assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
+    withContext(Dispatchers.EDT) { myFixture.openFileInEditor(refClass.containingFile.virtualFile) }
+    changeClass(refClass) { psiClass, _ ->
+      psiClass.modifierList?.setModifierProperty(PsiModifier.FINAL, true)
+    }
+    withContext(Dispatchers.EDT) { myFixture.openFileInEditor(targetClass.containingFile.virtualFile) }
+    myFixture.doHighlighting()
+    assertFalse(problems.hasReportedProblems<PsiClass>(refClass))
   }
   
   @Test
@@ -141,23 +127,19 @@ internal class ClassProblemsTest {
         }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeClass(targetClass) { psiClass, factory -> 
-          psiClass.methods[0].parameterList.add(factory.createParameterFromText("int a", psiClass))
-        }
-
-        changeClass(targetClass) { psiClass, _ ->
-          psiClass.methods[0].modifierList.setModifierProperty(PsiModifier.PUBLIC, true)
-        }
-        
-        changeClass(targetClass) { psiClass, factory ->
-          psiClass.extendsList?.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
-        }
-      }
-      
-      assertTrue(problems.hasReportedProblems<PsiMethod>(refClass))
+    problems.prepareTest(targetClass)
+    changeClass(targetClass) { psiClass, factory ->
+      psiClass.methods[0].parameterList.add(factory.createParameterFromText("int a", psiClass))
     }
+
+    changeClass(targetClass) { psiClass, _ ->
+      psiClass.methods[0].modifierList.setModifierProperty(PsiModifier.PUBLIC, true)
+    }
+
+    changeClass(targetClass) { psiClass, factory ->
+      psiClass.extendsList?.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
+    }
+    assertTrue(problems.hasReportedProblems<PsiMethod>(refClass))
   }
 
   @Test
@@ -177,30 +159,23 @@ internal class ClassProblemsTest {
           }
         }
       """.trimIndent())
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeClass(targetClass) { psiClass, factory ->
-          val classKeyword = PsiTreeUtil.getPrevSiblingOfType(psiClass.nameIdentifier, PsiKeyword::class.java)
-          val interfaceKeyword = factory.createKeyword(JavaKeywords.INTERFACE)
-          classKeyword?.replace(interfaceKeyword)
-        }
-        assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeClass(targetClass) { psiClass, factory ->
+      val classKeyword = PsiTreeUtil.getPrevSiblingOfType(psiClass.nameIdentifier, PsiKeyword::class.java)
+      val interfaceKeyword = factory.createKeyword(JavaKeywords.INTERFACE)
+      classKeyword?.replace(interfaceKeyword)
     }
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
   @Test
   fun testMakeNestedInner(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doNestedClassTest(true)
-    }
+    doNestedClassTest(true)
   }
 
   @Test
   fun testMakeInnerNested(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doNestedClassTest(false)
-    }
+    doNestedClassTest(false)
   }
 
   @Test
@@ -226,15 +201,12 @@ internal class ClassProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeClass(targetClass) { _, factory ->
-          val annoType = factory.createAnnotationType("A")
-          targetClass = targetClass.replace(annoType) as PsiClass
-        }
-      }
-      assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
+    problems.prepareTest(targetClass)
+    changeClass(targetClass) { _, factory ->
+      val annoType = factory.createAnnotationType("A")
+      targetClass = targetClass.replace(annoType) as PsiClass
     }
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
   @Test
@@ -264,15 +236,12 @@ internal class ClassProblemsTest {
         }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(aClass) {
-        changeClass(aClass) { psiClass, factory ->
-          psiClass.extendsList?.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
-        }
-
-        assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
-      }
+    problems.prepareTest(aClass)
+    changeClass(aClass) { psiClass, factory ->
+      psiClass.extendsList?.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
     }
+
+    assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
   }
 
   @Test
@@ -288,37 +257,36 @@ internal class ClassProblemsTest {
         }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      myFixture.openFileInEditor(refClass.containingFile.virtualFile)
+    withContext(Dispatchers.EDT) { myFixture.openFileInEditor(refClass.containingFile.virtualFile) }
 
-      problems.doTest(refClass) {
-        changeClass(refClass) { psiClass, _ ->
-          val innerClass = psiClass.innerClasses[0]
-          val targetContainer = MoveInnerImpl.getTargetContainer(innerClass, false)!!
-          val moveRefactoring = MoveInnerRefactoringImpl(myFixture.project, innerClass, innerClass.name, true, "a", targetContainer)
-          BaseRefactoringProcessor.ConflictsInTestsException.withIgnoredConflicts<Throwable> { moveRefactoring.run() }
-        }
-        changeClass(refClass) { psiClass, _ ->
-          psiClass.fields[0].modifierList?.setModifierProperty(PsiModifier.PRIVATE, false)
-        }
-        changeClass(refClass) { psiClass, _ ->
-          psiClass.fields[0].modifierList?.setModifierProperty(PsiModifier.PRIVATE, true)
-        }
-
-        assertThat(problems.getProblems()).isNotEmpty()
-
-        val selectedEditor = FileEditorManager.getInstance(myFixture.project).selectedEditor
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          UndoManager.getInstance(myFixture.project).undo(selectedEditor)
-          UndoManager.getInstance(myFixture.project).undo(selectedEditor)
-          UndoManager.getInstance(myFixture.project).undo(selectedEditor)
-        }
-        PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
-
-        myFixture.doHighlighting()
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    problems.prepareTest(refClass)
+    changeClass(refClass) { psiClass, _ ->
+      val innerClass = psiClass.innerClasses[0]
+      val targetContainer = MoveInnerImpl.getTargetContainer(innerClass, false)!!
+      val moveRefactoring = MoveInnerRefactoringImpl(myFixture.project, innerClass, innerClass.name, true, "a", targetContainer)
+      BaseRefactoringProcessor.ConflictsInTestsException.withIgnoredConflicts<Throwable> { moveRefactoring.run() }
     }
+    changeClass(refClass) { psiClass, _ ->
+      psiClass.fields[0].modifierList?.setModifierProperty(PsiModifier.PRIVATE, false)
+    }
+    changeClass(refClass) { psiClass, _ ->
+      psiClass.fields[0].modifierList?.setModifierProperty(PsiModifier.PRIVATE, true)
+    }
+
+    assertThat(problems.getProblems()).isNotEmpty()
+
+    withContext(Dispatchers.EDT) {
+      val selectedEditor = FileEditorManager.getInstance(myFixture.project).selectedEditor
+      WriteCommandAction.runWriteCommandAction(myFixture.project) {
+        UndoManager.getInstance(myFixture.project).undo(selectedEditor)
+        UndoManager.getInstance(myFixture.project).undo(selectedEditor)
+        UndoManager.getInstance(myFixture.project).undo(selectedEditor)
+      }
+      PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+    }
+
+    myFixture.doHighlighting()
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
   @Test
@@ -341,40 +309,36 @@ internal class ClassProblemsTest {
         }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+    problems.prepareTest(targetClass)
+    val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
 
-        changeClass(targetClass) { psiClass, _ ->
-          psiClass.identifyingElement?.replace(factory.createIdentifier("A1"))
-        }
-
-        val problems: Map<PsiMember, Set<Problem>> = ProjectProblemUtils.getReportedProblems(myFixture.editor)
-        val reportedMembers = problems.map { it.key }
-        assertThat(reportedMembers).hasSize(1)
-        assertTrue(targetClass in reportedMembers)
-
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val method = targetClass.findMethodsByName("foo", false)[0]
-          method.identifyingElement?.replace(factory.createIdentifier("foo1"))
-        }
-        myFixture.doHighlighting()
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isNotEmpty()
-
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val method = targetClass.findMethodsByName("foo1", false)[0]
-          method.identifyingElement?.replace(factory.createIdentifier("foo"))
-        }
-        myFixture.doHighlighting()
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(2)
-
-        changeClass(targetClass) { psiClass, _ ->
-          psiClass.identifyingElement?.replace(factory.createIdentifier("A"))
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    changeClass(targetClass) { psiClass, _ ->
+      psiClass.identifyingElement?.replace(factory.createIdentifier("A1"))
     }
+
+    val reportedMembers = problems.getReportedProblems().keys
+    assertThat(reportedMembers).hasSize(1)
+    assertTrue(targetClass in reportedMembers)
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val method = targetClass.findMethodsByName("foo", false)[0]
+      method.identifyingElement?.replace(factory.createIdentifier("foo1"))
+    }
+    myFixture.doHighlighting()
+    assertThat(problems.getReportedProblems().entries).isNotEmpty()
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val method = targetClass.findMethodsByName("foo1", false)[0]
+      method.identifyingElement?.replace(factory.createIdentifier("foo"))
+    }
+    myFixture.doHighlighting()
+    assertThat(problems.getReportedProblems().entries).hasSize(2)
+
+    changeClass(targetClass) { psiClass, _ ->
+      psiClass.identifyingElement?.replace(factory.createIdentifier("A"))
+    }
+
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
   @Test
@@ -389,23 +353,20 @@ internal class ClassProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeClass(targetClass) { psiClass, _ ->
-          psiClass.modifierList?.setModifierProperty(PsiModifier.PUBLIC, true)
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(1)
-
-        changeClass(targetClass) { psiClass, factory ->
-          val typeParameterList = factory.createTypeParameterList()
-          typeParameterList.add(factory.createTypeParameterFromText("T", psiClass))
-          psiClass.typeParameterList?.replace(typeParameterList)
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    problems.prepareTest(targetClass)
+    changeClass(targetClass) { psiClass, _ ->
+      psiClass.modifierList?.setModifierProperty(PsiModifier.PUBLIC, true)
     }
+
+    assertThat(problems.getReportedProblems().entries).hasSize(1)
+
+    changeClass(targetClass) { psiClass, factory ->
+      val typeParameterList = factory.createTypeParameterList()
+      typeParameterList.add(factory.createTypeParameterFromText("T", psiClass))
+      psiClass.typeParameterList?.replace(typeParameterList)
+    }
+
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
   @Test
@@ -425,26 +386,23 @@ internal class ClassProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeClass(targetClass) { psiClass, factory ->
-          psiClass.nameIdentifier?.replace(factory.createIdentifier("AClass1"))
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(1)
-
-        changeClass(targetClass) { psiClass, _ ->
-          psiClass.setName("AClass")
-          val renameRefactoring = RefactoringFactory.getInstance(myFixture.project).createRename(psiClass, "AClass1", true, false)
-          renameRefactoring.run()
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    problems.prepareTest(targetClass)
+    changeClass(targetClass) { psiClass, factory ->
+      psiClass.nameIdentifier?.replace(factory.createIdentifier("AClass1"))
     }
+
+    assertThat(problems.getReportedProblems().entries).hasSize(1)
+
+    changeClass(targetClass) { psiClass, _ ->
+      psiClass.setName("AClass")
+      val renameRefactoring = RefactoringFactory.getInstance(myFixture.project).createRename(psiClass, "AClass1", true, false)
+      renameRefactoring.run()
+    }
+
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
-  private fun doNestedClassTest(isStatic: Boolean) {
+  private suspend fun doNestedClassTest(isStatic: Boolean) {
     val staticModifier = if (isStatic) "static" else ""
     val targetClass = myFixture.addClass("""
         package foo;
@@ -468,16 +426,15 @@ internal class ClassProblemsTest {
         }
       """.trimIndent())
 
-    problems.doTest(targetClass) {
-      changeClass(targetClass) { psiClass, _ ->
-        val innerClass = psiClass.findInnerClassByName("Inner", false)
-        innerClass?.modifierList?.setModifierProperty(PsiModifier.STATIC, !isStatic)
-      }
-      assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
+    problems.prepareTest(targetClass)
+    changeClass(targetClass) { psiClass, _ ->
+      val innerClass = psiClass.findInnerClassByName("Inner", false)
+      innerClass?.modifierList?.setModifierProperty(PsiModifier.STATIC, !isStatic)
     }
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
-  private fun doClassTest(classChangeAction: (PsiClass, PsiElementFactory) -> Unit) {
+  private suspend fun doClassTest(classChangeAction: (PsiClass, PsiElementFactory) -> Unit) {
 
     myFixture.addClass("""
       package foo;
@@ -507,10 +464,9 @@ internal class ClassProblemsTest {
       }
     """.trimIndent())
 
-    problems.doTest(targetClass) {
-      changeClass(targetClass, classChangeAction)
-      assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
-    }
+    problems.prepareTest(targetClass)
+    changeClass(targetClass, classChangeAction)
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
   private fun changeClass(targetClass: PsiClass, classChangeAction: (PsiClass, PsiElementFactory) -> Unit) {

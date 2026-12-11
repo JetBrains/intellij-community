@@ -26,6 +26,11 @@ import org.testng.annotations.DataProvider;
  * @author Dmitry Batkovich
  */
 public class DataProviderReturnTypeInspectionTest extends JavaCodeInsightFixtureTestCase {
+  @Override
+  protected boolean runInDispatchThread() {
+    return false;
+  }
+
   public void testInspection() {
     myFixture.enableInspections(DataProviderReturnTypeInspection.class);
     myFixture.testHighlighting("dataProviderReturnType.java");

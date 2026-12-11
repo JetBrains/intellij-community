@@ -363,12 +363,14 @@ public class HighlightUsagesHandlerTest {
   @Test
   public void testMethodParameterEndOfIdentifier() {
     JdkDaemonAnalyzerFixture fixture = daemonFixture.get();
-    EdtTestUtil.runInEdtAndWait(() -> IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(fixture.getProject(), ()-> {
+    EdtTestUtil.runInEdtAndWait(() -> IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(fixture.getProject(), () -> {
       configureFile();
       fixture.doHighlighting();
-      Segment[] segments = getIdentifierHighlighters().toArray(Segment.EMPTY_ARRAY);
-      assertSegments(segments, "28:33 param", "60:65 param", "68:73 param");
-    }));
+      EdtTestUtil.runInEdtAndWait(() -> {
+        Segment[] segments = getIdentifierHighlighters().toArray(Segment.EMPTY_ARRAY);
+        assertSegments(segments, "28:33 param", "60:65 param", "68:73 param");
+      });
+    }), false);
   }
 
   @Test

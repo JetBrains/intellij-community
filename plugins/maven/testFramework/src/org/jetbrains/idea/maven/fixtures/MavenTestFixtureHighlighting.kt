@@ -34,11 +34,8 @@ suspend fun MavenDomTestFixture.checkHighlighting(f: VirtualFile) {
   }
   configTest(f)
   try {
-    withContext(Dispatchers.EDT) {
-      writeIntentReadAction {
-        fixture.testHighlighting(true, false, true, f)
-      }
-    }
+    withContext(Dispatchers.EDT) { fixture.openFileInEditor(f) }
+    fixture.checkHighlighting(true, false, true)
   }
   catch (e: AssertionError) {
     throw e
@@ -53,13 +50,11 @@ suspend fun MavenDomTestFixture.checkHighlighting(file: VirtualFile, vararg expe
 }
 
 suspend fun MavenDomTestFixture.doHighlighting(file: VirtualFile): Collection<HighlightInfo> {
-  return withContext(Dispatchers.EDT) {
-    writeIntentReadAction {
-      refreshFiles(listOf(file))
-      fixture.openFileInEditor(file)
-      fixture.doHighlighting()
-    }
+  withContext(Dispatchers.EDT) {
+    refreshFiles(listOf(file))
+    fixture.openFileInEditor(file)
   }
+  return fixture.doHighlighting()
 }
 
 fun MavenDomTestFixture.assertHighlighting(highlightingInfos: Collection<HighlightInfo>, vararg expectedHighlights: MavenDomTestFixture.Highlight) {

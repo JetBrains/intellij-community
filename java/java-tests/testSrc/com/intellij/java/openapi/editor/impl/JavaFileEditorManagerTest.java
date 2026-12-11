@@ -98,10 +98,8 @@ public class JavaFileEditorManagerTest {
       assertTrue(regions[0].isExpanded());
       assertTrue(regions[1].isExpanded());
 
-      regions = EdtTestUtil.runInEdtAndGet(() -> {
-        CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, new int[]{Pass.UPDATE_ALL, Pass.LOCAL_INSPECTIONS}, false);
-        return editor.getFoldingModel().getAllFoldRegions();
-      });
+      CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, new int[]{Pass.UPDATE_ALL, Pass.LOCAL_INSPECTIONS}, false);
+      regions = EdtTestUtil.runInEdtAndGet(() -> editor.getFoldingModel().getAllFoldRegions());
       assertEquals(2, regions.length);
       assertTrue(regions[0].isExpanded());
       assertTrue(regions[1].isExpanded());

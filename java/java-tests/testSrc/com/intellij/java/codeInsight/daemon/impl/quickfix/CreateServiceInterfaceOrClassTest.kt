@@ -34,9 +34,8 @@ class CreateServiceInterfaceOrClassTest {
     java9.addFile("foo/bar/Anything.java", "package foo.bar; class Anything { }")
 
     val moduleInfo = myFixture.configureByText("module-info.java", "module foo.bar { uses foo.bar.<caret>MyService; }") as PsiJavaFile
+    doAction("foo.bar.MyService", moduleInfo)
     withContext(Dispatchers.EDT) {
-      doAction("foo.bar.MyService", moduleInfo)
-
       myFixture.checkResult("foo/bar/MyService.java",
                             "package foo.bar;\n\n" +
                             "public class MyService {\n" +
@@ -49,9 +48,8 @@ class CreateServiceInterfaceOrClassTest {
     java9.addFile("foo/bar/Anything.java", "package foo.bar; class Anything { }")
 
     val moduleInfo = myFixture.configureByText("module-info.java", "module foo.bar { uses foo.bar.<caret>MyService; }") as PsiJavaFile
+    doAction("foo.bar.MyService", moduleInfo, classKind = CreateClassKind.INTERFACE)
     withContext(Dispatchers.EDT) {
-      doAction("foo.bar.MyService", moduleInfo, classKind = CreateClassKind.INTERFACE)
-
       myFixture.checkResult("foo/bar/MyService.java",
                             "package foo.bar;\n\n" +
                             "public interface MyService {\n" +
@@ -64,9 +62,8 @@ class CreateServiceInterfaceOrClassTest {
     java9.addFile("foo/bar/Anything.java", "package foo.bar; class Anything { }")
 
     val moduleInfo = myFixture.configureByText("module-info.java", "module foo.bar { uses foo.bar.<caret>MyService; }") as PsiJavaFile
+    doAction("foo.bar.MyService", moduleInfo, classKind = CreateClassKind.ANNOTATION)
     withContext(Dispatchers.EDT) {
-      doAction("foo.bar.MyService", moduleInfo, classKind = CreateClassKind.ANNOTATION)
-
       myFixture.checkResult("foo/bar/MyService.java",
                             "package foo.bar;\n\n" +
                             "public @interface MyService {\n" +
@@ -81,9 +78,8 @@ class CreateServiceInterfaceOrClassTest {
     java9.addFile("foo/bar/other/Anything.java", "package foo.bar.other; class Anything { }", OTHER)
 
     myFixture.configureByText("module-info.java", "module foo.bar { requires foo.bar.other; uses foo.bar.other.<caret>MyService; }")
+    doAction("foo.bar.other.MyService", otherModuleInfo, readAction { otherModuleInfo.containingDirectory })
     withContext(Dispatchers.EDT) {
-      doAction("foo.bar.other.MyService", otherModuleInfo, otherModuleInfo.containingDirectory)
-
       myFixture.checkResult("../${OTHER.sourceRootName}/foo/bar/other/MyService.java",
                             "package foo.bar.other;\n\n" +
                             "public class MyService {\n" +
@@ -96,9 +92,8 @@ class CreateServiceInterfaceOrClassTest {
     java9.addFile("foo/bar/Outer.java", "package foo.bar; public class Outer { }")
 
     val moduleInfo = myFixture.configureByText("module-info.java", "module foo.bar { uses foo.bar.Outer.<caret>MyService; }") as PsiJavaFile
+    doAction("foo.bar.Outer.MyService", moduleInfo)
     withContext(Dispatchers.EDT) {
-      doAction("foo.bar.Outer.MyService", moduleInfo)
-
       myFixture.checkResult("foo/bar/Outer.java",
                             "package foo.bar; public class Outer {\n" +
                             "    public static class MyService {\n" +
@@ -112,9 +107,8 @@ class CreateServiceInterfaceOrClassTest {
     java9.addFile("foo/bar/Anything.java", "package foo.bar; class Anything { }")
 
     val moduleInfo = myFixture.configureByText("module-info.java", "module foo.bar { uses foo.bar.<caret>api.MyService; }") as PsiJavaFile
+    doAction("foo.bar.api.MyService", moduleInfo)
     withContext(Dispatchers.EDT) {
-      doAction("foo.bar.api.MyService", moduleInfo)
-
       myFixture.checkResult("foo/bar/api/MyService.java",
                             "package foo.bar.api;\n\n" +
                             "public class MyService {\n" +
@@ -128,17 +122,21 @@ class CreateServiceInterfaceOrClassTest {
   @Test
   fun testExistingLibraryOuterClass(): Unit = doTestNoAction("module foo.bar { uses java.io.File.<caret>MyService; }")
 
-  private fun doAction(interfaceFQN: String, moduleInfo: PsiJavaFile,
+  private suspend fun doAction(interfaceFQN: String, moduleInfo: PsiJavaFile,
                        rootDirectory: PsiDirectory? = null, classKind: CreateClassKind = CreateClassKind.CLASS) {
-    myFixture.file.putUserData(CreateServiceClassFixBase.SERVICE_ROOT_DIR, rootDirectory ?: myFixture.file.containingDirectory)
-    myFixture.file.putUserData(CreateServiceClassFixBase.SERVICE_CLASS_KIND, classKind)
+    withContext(Dispatchers.EDT) {
+      myFixture.file.putUserData(CreateServiceClassFixBase.SERVICE_ROOT_DIR, rootDirectory ?: myFixture.file.containingDirectory)
+      myFixture.file.putUserData(CreateServiceClassFixBase.SERVICE_CLASS_KIND, classKind)
+    }
 
     val action = myFixture.findSingleIntention("Create service '$interfaceFQN'")
     myFixture.launchAction(action)
     myFixture.checkHighlighting(false, false, false) // no error
-    val serviceImpl = myFixture.findClass(interfaceFQN)
-    val serviceModule = JavaModuleGraphUtil.findDescriptorByElement(serviceImpl)
-    assertEquals(moduleInfo.moduleDeclaration!!, serviceModule)
+    readAction {
+      val serviceImpl = myFixture.findClass(interfaceFQN)
+      val serviceModule = JavaModuleGraphUtil.findDescriptorByElement(serviceImpl)
+      assertEquals(moduleInfo.moduleDeclaration!!, serviceModule)
+    }
   }
 
   private fun doTestNoAction(text: String) {

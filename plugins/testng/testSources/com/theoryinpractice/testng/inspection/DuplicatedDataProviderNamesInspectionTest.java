@@ -26,6 +26,11 @@ import org.testng.annotations.DataProvider;
  * @author Dmitry Batkovich
  */
 public class DuplicatedDataProviderNamesInspectionTest extends JavaCodeInsightFixtureTestCase {
+  @Override
+  protected boolean runInDispatchThread() {
+    return false;
+  }
+
 
   public void testInspection() {
     myFixture.enableInspections(DuplicatedDataProviderNamesInspection.class);

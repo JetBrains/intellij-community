@@ -6,13 +6,13 @@ import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
 import com.intellij.gradle.testFramework.annotations.BaseGradleVersionSource
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
-import com.intellij.openapi.application.invokeAndWaitIfNeeded
 import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.editor.ex.RangeMarkerEx
 import com.intellij.openapi.vfs.readText
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.PerformanceUnitTest
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.asSafely
 import org.gradle.util.GradleVersion
@@ -29,18 +29,22 @@ class GradleHighlightingPerformanceTest : GradleCodeInsightTestCase() {
     test(gradleVersion, FIXTURE_BUILDER) {
       val file = getFile("build.gradle")
       val pos = file.readText().indexOf("a.json")
-      invokeAndWaitIfNeeded {
+      runInEdtAndWait {
         fixture.openFileInEditor(file)
         fixture.editor.caretModel.moveToOffset(pos + 1)
-        fixture.checkHighlighting()
+      }
+      fixture.checkHighlighting()
+      runInEdtAndWait(writeIntent = false) {
 
         Benchmark.newBenchmark("GradleHighlightingPerformanceTest.testPerformance") {
-          fixture.psiManager.dropPsiCaches()
+          runInEdtAndWait { fixture.psiManager.dropPsiCaches() }
           repeat(4) {
-            fixture.type('a')
-            PsiDocumentManager.getInstance(fixture.project).commitAllDocuments()
+            runInEdtAndWait {
+              fixture.type('a')
+              PsiDocumentManager.getInstance(fixture.project).commitAllDocuments()
+            }
             fixture.doHighlighting()
-            fixture.completeBasic()
+            runInEdtAndWait { fixture.completeBasic() }
           }
         }.runAsStressTest().start(GradleHighlightingPerformanceTest::testPerformance)
       }
@@ -53,10 +57,12 @@ class GradleHighlightingPerformanceTest : GradleCodeInsightTestCase() {
     test(gradleVersion, COMPLETION_FIXTURE) {
       val file = getFile("build.gradle")
       val pos = file.readText().indexOf("dependencies {") + "dependencies {".length
-      invokeAndWaitIfNeeded {
+      runInEdtAndWait {
         fixture.openFileInEditor(file)
         fixture.editor.caretModel.moveToOffset(pos)
-        fixture.checkHighlighting()
+      }
+      fixture.checkHighlighting()
+      runInEdtAndWait {
         fixture.type('i')
         PsiDocumentManager.getInstance(project).commitAllDocuments()
         val document = PsiDocumentManager.getInstance(project).getDocument(fixture.file)

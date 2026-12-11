@@ -318,11 +318,9 @@ public class IntentionPreviewTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("Test.java", "class Test { int foo() { return 1 } }<caret>");
     String expected = "class Test { int foo() { return 1; } }";
-    EdtTestUtil.runInEdtAndWait(() -> {
-      assertEquals(expected, myFixture.getIntentionPreviewText("Insert"));
-      myFixture.launchAction("Insert");
-      myFixture.checkResult(expected);
-    });
+    assertEquals(expected, myFixture.getIntentionPreviewText("Insert"));
+    myFixture.launchAction("Insert");
+    myFixture.checkResult(expected);
   }
 
   private static final class ReplaceLiteralInspection extends LocalInspectionTool {

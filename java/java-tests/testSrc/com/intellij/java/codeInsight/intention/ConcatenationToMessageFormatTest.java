@@ -6,7 +6,6 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.util.PsiConcatenationUtil;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
@@ -54,10 +53,8 @@ public class ConcatenationToMessageFormatTest {
   private void doTest() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String name = testName;
-    EdtTestUtil.runInEdtAndWait(() -> {
-      CodeInsightTestUtil
-        .doIntentionTest(myFixture, "Replace '+' with 'java.text.MessageFormat.format()'", name + ".java", name + ".after.java");
-    });
+    CodeInsightTestUtil
+      .doIntentionTest(myFixture, "Replace '+' with 'java.text.MessageFormat.format()'", name + ".java", name + ".after.java");
   }
 
   private void assertTestNotAvailable() {

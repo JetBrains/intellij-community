@@ -89,10 +89,13 @@ class Java9UndeclaredServiceUsageTest {
 
   private suspend fun fix(call: String) {
     configure(call, false)
+    val intention = myFixture.filterAvailableIntentions(fix).first()
     withContext(Dispatchers.EDT) {
-      myFixture.launchAction(myFixture.filterAvailableIntentions(fix).first())
+      myFixture.launchAction(intention)
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-      myFixture.checkHighlighting()  // no warning
+    }
+    myFixture.checkHighlighting()
+    withContext(Dispatchers.EDT) {
       myFixture.checkResult("module-info.java", moduleText(true), false)
     }
   }

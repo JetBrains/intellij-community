@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.quickFix
 
+import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.codeInsight.intention.impl.preview.IntentionPreviewPopupUpdateProcessor
 import com.intellij.codeInspection.InspectionProfileEntry
@@ -141,11 +142,12 @@ class LightQuickFixFixture internal constructor(
     val intentions = fixture.availableIntentions
     return runInEdtAndGet {
       hint.findAndCheck(intentions, ActionContext.from(editor, file)) {
+        val highlights = DaemonCodeAnalyzerImpl.getHighlights(editor.document, null, fixture.project)
         """
              Test: $testDataPath/${LightQuickFixTestCase.BEFORE_PREFIX}$fileName
              Language level: ${PsiUtil.getLanguageLevel(fixture.project)}
              SDK: ${ModuleRootManager.getInstance(ModuleUtilCore.findModuleForFile(file)!!).sdk}
-             Infos: ${LightQuickFixTestCase.getCurrentHighlightingInfo(fixture.doHighlighting())}
+             Infos: ${LightQuickFixTestCase.getCurrentHighlightingInfo(highlights)}
              """.trimIndent()
       }
     }

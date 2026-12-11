@@ -39,14 +39,14 @@ class JavaFoldingFixture internal constructor(
 
   /**
    * Configures [fileName] with [text], builds the initial folding, and runs the highlighting.
-   * The folding and the highlighting run on the EDT.
+   * The fixture builds the initial folding before it waits for highlighting.
    */
   fun configure(fileName: String, text: String) {
     fixture.configureByText(fileName, text)
     runInEdtAndWait {
       performInitialFolding(fixture.editor)
-      fixture.doHighlighting()
     }
+    fixture.doHighlighting()
   }
 
   companion object {

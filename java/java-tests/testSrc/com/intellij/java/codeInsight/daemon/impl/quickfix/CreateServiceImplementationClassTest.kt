@@ -8,6 +8,7 @@ import com.intellij.java.testFramework.fixtures.MultiModuleJava9ProjectDescripto
 import com.intellij.java.testFramework.fixtures.lightJava9ModulesFixture
 import com.intellij.java.testFramework.fixtures.lightJava9ModulesProjectFixture
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiJavaFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -30,9 +31,9 @@ class CreateServiceImplementationClassTest {
   fun testExistingPackageAllQualified(): Unit = timeoutRunBlocking {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public class MyService { }")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl; }",
+             "foo.bar.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl; }",
-               "foo.bar.MyServiceImpl")
       myFixture.checkResult("foo/bar/MyServiceImpl.java",
                             "package foo.bar;\n\n" +
                             "public class MyServiceImpl extends MyService {\n" +
@@ -44,9 +45,9 @@ class CreateServiceImplementationClassTest {
   fun testExistingPackageInterfaceImported(): Unit = timeoutRunBlocking {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public class MyService { }")
 
+    doAction("import foo.bar.MyService; module foo.bar { provides MyService with foo.bar.<caret>MyServiceImpl; }",
+             "foo.bar.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("import foo.bar.MyService; module foo.bar { provides MyService with foo.bar.<caret>MyServiceImpl; }",
-               "foo.bar.MyServiceImpl")
       myFixture.checkResult("foo/bar/MyServiceImpl.java",
                             "package foo.bar;\n\n" +
                             "public class MyServiceImpl extends MyService {\n" +
@@ -62,9 +63,9 @@ class CreateServiceImplementationClassTest {
                                   "    void aMethod() {}\n" +
                                   "}")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.Outer.<caret>MyServiceImpl; }",
+             "foo.bar.Outer.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.Outer.<caret>MyServiceImpl; }",
-               "foo.bar.Outer.MyServiceImpl")
       myFixture.checkResult("foo/bar/Outer.java",
                             "package foo.bar;\n\n" +
                             "public class Outer {\n" +
@@ -79,9 +80,9 @@ class CreateServiceImplementationClassTest {
   fun testNonexistentPackage(): Unit = timeoutRunBlocking {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public class MyService { }")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>baz.MyServiceImpl; }",
+             "foo.bar.baz.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>baz.MyServiceImpl; }",
-               "foo.bar.baz.MyServiceImpl")
       myFixture.checkResult("foo/bar/baz/MyServiceImpl.java",
                             "package foo.bar.baz;\n\n" +
                             "import foo.bar.MyService;\n" +
@@ -95,9 +96,9 @@ class CreateServiceImplementationClassTest {
   fun testNestedNonexistentPackage(): Unit = timeoutRunBlocking {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public class MyService { }")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>baz.boo.MyServiceImpl; }",
+             "foo.bar.baz.boo.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>baz.boo.MyServiceImpl; }",
-               "foo.bar.baz.boo.MyServiceImpl")
       myFixture.checkResult("foo/bar/baz/boo/MyServiceImpl.java",
                             "package foo.bar.baz.boo;\n\n" +
                             "import foo.bar.MyService;\n" +
@@ -111,9 +112,9 @@ class CreateServiceImplementationClassTest {
   fun testNestedNonexistentPackageProviderMethod(): Unit = timeoutRunBlocking {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public class MyService { }")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>baz.boo.MyServiceImpl; }",
+             "foo.bar.baz.boo.MyServiceImpl", isSubclass = false)
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>baz.boo.MyServiceImpl; }",
-               "foo.bar.baz.boo.MyServiceImpl", isSubclass = false)
       myFixture.checkResult("foo/bar/baz/boo/MyServiceImpl.java",
                             "package foo.bar.baz.boo;\n\n" +
                             "import foo.bar.MyService;\n" +
@@ -131,9 +132,9 @@ class CreateServiceImplementationClassTest {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public class MyService { }")
     java9.addFile("foo/bar/other/MyServiceOther.java", "package foo.bar.other; import foo.bar.MyService; public class MyServiceOther extends MyService { }")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl, foo.bar.other.MyServiceOther; }",
+             "foo.bar.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl, foo.bar.other.MyServiceOther; }",
-               "foo.bar.MyServiceImpl")
       myFixture.checkResult("foo/bar/MyServiceImpl.java",
                             "package foo.bar;\n\n" +
                             "public class MyServiceImpl extends MyService {\n" +
@@ -145,9 +146,9 @@ class CreateServiceImplementationClassTest {
   fun testAbstractSuperclass(): Unit = timeoutRunBlocking {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public abstract class MyService { public abstract void doWork(); }")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl; }",
+             "foo.bar.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl; }",
-               "foo.bar.MyServiceImpl")
       myFixture.checkResult("foo/bar/MyServiceImpl.java",
                             "package foo.bar;\n\n" +
                             "public class MyServiceImpl extends MyService {\n" +
@@ -159,9 +160,9 @@ class CreateServiceImplementationClassTest {
   fun testServiceInterface(): Unit = timeoutRunBlocking {
     java9.addFile("foo/bar/MyService.java", "package foo.bar; public interface MyService { void doWork(); }")
 
+    doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl; }",
+             "foo.bar.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar { provides foo.bar.MyService with foo.bar.<caret>MyServiceImpl; }",
-               "foo.bar.MyServiceImpl")
       myFixture.checkResult("foo/bar/MyServiceImpl.java",
                             "package foo.bar;\n\n" +
                             "public class MyServiceImpl implements MyService {\n" +
@@ -174,9 +175,9 @@ class CreateServiceImplementationClassTest {
     java9.moduleInfo("module foo.bar.other { exports foo.bar.other; }", OTHER)
     java9.addFile("foo/bar/other/MyService.java", "package foo.bar.other; public class MyService { }", OTHER)
 
+    doAction("module foo.bar.impl { requires foo.bar.other; provides foo.bar.other.MyService with foo.bar.<caret>impl.MyServiceImpl; }",
+             "foo.bar.impl.MyServiceImpl")
     withContext(Dispatchers.EDT) {
-      doAction("module foo.bar.impl { requires foo.bar.other; provides foo.bar.other.MyService with foo.bar.<caret>impl.MyServiceImpl; }",
-               "foo.bar.impl.MyServiceImpl")
       myFixture.checkResult("foo/bar/impl/MyServiceImpl.java",
                             "package foo.bar.impl;\n\n" +
                             "import foo.bar.other.MyService;\n" +
@@ -212,18 +213,22 @@ class CreateServiceImplementationClassTest {
     assertEquals(listOf<IntentionAction>(), filtered)
   }
 
-  private fun doAction(moduleInfoText: String, implementationFQN: String,
+  private suspend fun doAction(moduleInfoText: String, implementationFQN: String,
                        rootDirectory: PsiDirectory? = null, isSubclass: Boolean = true) {
     val moduleInfo = myFixture.configureByText("module-info.java", moduleInfoText) as PsiJavaFile
-    moduleInfo.putUserData(CreateServiceClassFixBase.SERVICE_ROOT_DIR, rootDirectory ?: moduleInfo.containingDirectory)
-    moduleInfo.putUserData(CreateServiceClassFixBase.SERVICE_IS_SUBCLASS, isSubclass)
+    withContext(Dispatchers.EDT) {
+      moduleInfo.putUserData(CreateServiceClassFixBase.SERVICE_ROOT_DIR, rootDirectory ?: moduleInfo.containingDirectory)
+      moduleInfo.putUserData(CreateServiceClassFixBase.SERVICE_IS_SUBCLASS, isSubclass)
+    }
 
     val action = myFixture.findSingleIntention("Create class '$implementationFQN'")
     myFixture.launchAction(action)
     myFixture.checkHighlighting(false, false, false) // no error
-    val serviceImpl = myFixture.findClass(implementationFQN)
-    val javaModule = JavaModuleGraphUtil.findDescriptorByElement(serviceImpl)!!
-    assertEquals(moduleInfo.moduleDeclaration, javaModule)
+    readAction {
+      val serviceImpl = myFixture.findClass(implementationFQN)
+      val javaModule = JavaModuleGraphUtil.findDescriptorByElement(serviceImpl)!!
+      assertEquals(moduleInfo.moduleDeclaration, javaModule)
+    }
   }
 
   private val OTHER = MultiModuleJava9ProjectDescriptor.ModuleDescriptor.M2

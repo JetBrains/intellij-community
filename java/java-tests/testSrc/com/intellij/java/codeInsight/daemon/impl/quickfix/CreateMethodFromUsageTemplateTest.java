@@ -55,8 +55,8 @@ public class CreateMethodFromUsageTemplateTest {
                                 }
                                 """);
     TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
+    doAction("Create method 'addSubGroup' in 'Group in PropertyDescriptorWithVeryLongName in SomeOuterClassWithLongName'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      doAction("Create method 'addSubGroup' in 'Group in PropertyDescriptorWithVeryLongName in SomeOuterClassWithLongName'");
       TemplateState state = TemplateManagerImpl.getTemplateState(myFixture.getEditor());
       //skip void return type
       state.nextTab();
@@ -137,8 +137,8 @@ public class CreateMethodFromUsageTemplateTest {
                                 }
                                 """);
     TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
+    doAction("Create method 'getInstance' in 'Singleton'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      doAction("Create method 'getInstance' in 'Singleton'");
       TemplateState state = TemplateManagerImpl.getTemplateState(myFixture.getEditor());
 
       final Document document = myFixture.getEditor().getDocument();
@@ -166,8 +166,8 @@ public class CreateMethodFromUsageTemplateTest {
                                 }
                                 """);
     TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
+    doAction("Create method 'foo' in 'A'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      doAction("Create method 'foo' in 'A'");
       TemplateManagerImpl.getTemplateState(myFixture.getEditor()).gotoEnd(false);
 
       myFixture.checkResult("""
@@ -202,8 +202,8 @@ public class CreateMethodFromUsageTemplateTest {
                                 }
                                 """);
     TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
+    doAction("Create method 'foo' in 'A'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      doAction("Create method 'foo' in 'A'");
       TemplateState state = TemplateManagerImpl.getTemplateState(myFixture.getEditor());
 
       final Document document = myFixture.getEditor().getDocument();
@@ -244,8 +244,8 @@ public class CreateMethodFromUsageTemplateTest {
                                       }
                                   }""");
     TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
+    doAction("Create method 'foo' in 'A'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      doAction("Create method 'foo' in 'A'");
       TemplateState state = TemplateManagerImpl.getTemplateState(myFixture.getEditor());
 
       state.gotoEnd(false);
@@ -310,8 +310,8 @@ public class CreateMethodFromUsageTemplateTest {
       """);
 
     TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
+    doAction("Create read-only property 'foo' in 'InvalidClass'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      doAction("Create read-only property 'foo' in 'InvalidClass'");
       TemplateManagerImpl.getTemplateState(myFixture.getEditor()).gotoEnd(false);
 
       myFixture.checkResult("""

@@ -448,14 +448,13 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
           NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
 
           UIUtil.dispatchAllInvocationEvents();
-          Segment focusModeRange = (editor instanceof EditorImpl) ? ((EditorImpl)editor).getFocusModeRange() : null;
+          Segment focusModeRange = editor instanceof EditorImpl impl ? impl.getFocusModeRange() : null;
           int startOffset = focusModeRange != null ? focusModeRange.getStartOffset() : 0;
           int endOffset = focusModeRange != null ? focusModeRange.getEndOffset() : editor.getDocument().getTextLength();
 
           if (readEditorMarkupModel) {
             MarkupModelEx filteredDocumentMarkupModel = ((EditorEx)editor).getFilteredDocumentMarkupModel();
-            DaemonCodeAnalyzerEx.processHighlights(filteredDocumentMarkupModel, project, null, startOffset, endOffset,
-                                                   Processors.cancelableCollectProcessor(infos));
+            DaemonCodeAnalyzerEx.processHighlights(filteredDocumentMarkupModel, project, null, startOffset, endOffset, Processors.cancelableCollectProcessor(infos));
             MarkupModelEx markupModel = (MarkupModelEx)editor.getMarkupModel();
             DaemonCodeAnalyzerEx.processHighlights(markupModel, project, null, startOffset, endOffset,
                                                    Processors.cancelableCollectProcessor(infos));
@@ -736,7 +735,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
                                            @NotNull Stream<? extends @NotNull VirtualFile> files) {
     record FileHighlighting(@NotNull PsiFile psiFile, @NotNull ExpectedHighlightingData data) {
     }
-    List<FileHighlighting> data = files.map(file -> {
+    List<FileHighlighting> data = EdtTestUtil.runInEdtAndGet(() -> files.map(file -> {
       PsiFile psiFile = myPsiManager.findFile(file);
       assertNotNull(psiFile);
       Document document = PsiDocumentManager.getInstance(getProject()).getDocument(psiFile);
@@ -745,10 +744,10 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
         new ExpectedHighlightingData(document, checkWarnings, checkWeakWarnings, checkInfos, false);
       datum.init();
       return new FileHighlighting(psiFile, datum);
-    }).toList();
+    }).toList());
     long elapsed = 0;
     for (FileHighlighting highlighting : data) {
-      createAndSetEditor(highlighting.psiFile().getVirtualFile());
+      EdtTestUtil.runInEdtAndWait(() -> createAndSetEditor(highlighting.psiFile().getVirtualFile()));
       elapsed += collectAndCheckHighlighting(highlighting.data());
     }
     return elapsed;
@@ -944,24 +943,30 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
 
   @Override
   public @Nullable String getIntentionPreviewText(@NotNull String hint) {
-    IntentionActionWithTextCaching action = findCachingAction(hint);
-    if (action == null) return null;
-    IntentionPreviewInfo info =
-      IntentionPreviewPopupUpdateProcessor.getPreviewInfo(getProject(), action.getAction(), getFile(), getEditor(), action.getFixOffset());
-    return info == IntentionPreviewInfo.EMPTY ? null : ((IntentionPreviewDiffResult)info).getNewText();
+    doHighlighting();
+    return EdtTestUtil.runInEdtAndGet(() -> {
+      IntentionActionWithTextCaching action = findCachingAction(hint);
+      if (action == null) return null;
+      IntentionPreviewInfo info =
+        IntentionPreviewPopupUpdateProcessor.getPreviewInfo(getProject(), action.getAction(), getFile(), getEditor(), action.getFixOffset());
+      return info == IntentionPreviewInfo.EMPTY ? null : ((IntentionPreviewDiffResult)info).getNewText();
+    });
   }
 
   @Override
   public void launchAction(@NotNull String hint) {
-    IntentionActionWithTextCaching action = findCachingAction(hint);
-    if (action == null) throw new IllegalArgumentException();
+    doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      IntentionActionWithTextCaching action = findCachingAction(hint);
+      if (action == null) throw new IllegalArgumentException();
 
-    ShowIntentionActionsHandler.chooseActionAndInvoke(getHostFile(), getHostEditor(), action.getAction(), action.getText(),
-                                                      action.getFixOffset(), IntentionSource.CONTEXT_ACTIONS);
+      ShowIntentionActionsHandler.chooseActionAndInvoke(getHostFile(), getHostEditor(), action.getAction(), action.getText(),
+                                                        action.getFixOffset(), IntentionSource.CONTEXT_ACTIONS);
+    });
   }
 
+  @RequiresEdt
   private @Nullable IntentionActionWithTextCaching findCachingAction(@NotNull String hint) {
-    doHighlighting();
     List<IntentionActionWithTextCaching> list = getIntentionListStep(getEditor(), getFile()).getValues();
     return ContainerUtil.find(list, caching -> caching.getAction().getText().startsWith(hint));
   }

@@ -4,7 +4,6 @@ package com.intellij.java.codeInsight.intention;
 import com.intellij.JavaTestUtil;
 import com.intellij.java.JavaBundle;
 import com.intellij.pom.java.LanguageLevel;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
@@ -65,7 +64,7 @@ public class CreateSwitchTest {
   private void doTest() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String name = testName;
-    EdtTestUtil.runInEdtAndWait(() -> CodeInsightTestUtil.doIntentionTest(myFixture, JavaBundle.message("intention.create.switch.statement"), name + ".java", name + "_after.java"));
+    CodeInsightTestUtil.doIntentionTest(myFixture, JavaBundle.message("intention.create.switch.statement"), name + ".java", name + "_after.java");
   }
 
   private void doTestNotAvailable() {

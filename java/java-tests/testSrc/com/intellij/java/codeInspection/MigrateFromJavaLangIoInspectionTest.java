@@ -65,8 +65,9 @@ public class MigrateFromJavaLangIoInspectionTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new MigrateFromJavaLangIoInspection());
     myFixture.testHighlighting(true, true, true, "before" + myFixture.getTestName(false) + ".java");
+    IntentionAction intention = myFixture.findSingleIntention(message);
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(message));
+      myFixture.checkPreviewAndLaunchAction(intention);
       myFixture.checkResultByFile("after" + myFixture.getTestName(false) + ".java");
     });
   }

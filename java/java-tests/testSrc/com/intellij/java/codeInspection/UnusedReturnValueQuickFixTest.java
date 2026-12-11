@@ -3,6 +3,7 @@ package com.intellij.java.codeInspection;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.daemon.ImplicitUsageProvider;
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.ex.EntryPointsManagerBase;
 import com.intellij.codeInspection.reference.EntryPoint;
 import com.intellij.codeInspection.reference.RefElement;
@@ -127,8 +128,9 @@ public class UnusedReturnValueQuickFixTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String name = myFixture.getTestName(false);
     myFixture.configureByFile(name + ".java");
+    IntentionAction intention = myFixture.findSingleIntention(JavaBundle.message("inspection.unused.return.value.make.void.quickfix"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(JavaBundle.message("inspection.unused.return.value.make.void.quickfix")));
+      myFixture.checkPreviewAndLaunchAction(intention);
       myFixture.checkResultByFile(name + ".after.java");
     });
   }

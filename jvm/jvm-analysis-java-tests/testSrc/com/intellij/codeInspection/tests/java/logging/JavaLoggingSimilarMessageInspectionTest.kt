@@ -49,8 +49,8 @@ class JavaLoggingSimilarMessageInspectionTest {
         }
      }
     """.trimIndent())
+    val availableIntention = myFixture.getAvailableIntention(JavaBundle.message("navigate.to.duplicate.fix"))
     runInEdtAndWait {
-      val availableIntention = myFixture.getAvailableIntention(JavaBundle.message("navigate.to.duplicate.fix"))
       assertNotNull(availableIntention)
       availableIntention?.invoke(myFixture.project, myFixture.editor, myFixture.file)
       myFixture.checkResult("""

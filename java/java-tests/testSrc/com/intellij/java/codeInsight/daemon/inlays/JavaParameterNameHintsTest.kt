@@ -6,6 +6,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_8_ANNOTATED
 import kotlin.time.Duration.Companion.minutes
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.codeInsight.hints.JavaInlayParameterHintsProvider
 import com.intellij.codeInsight.hints.settings.ParameterNameHintsSettings
 import com.intellij.ide.highlighter.JavaFileType
@@ -1116,20 +1117,24 @@ class C {
   void m2() { m(<hint text="a:"/>1, <hint text="b:"/>2); }
 }
 """)
-    withContext(Dispatchers.EDT) {
+    runInEdtAndWait(writeIntent = false) {
       EditorTestUtil.testUndoInEditor(myFixture.editor) {
-        myFixture.editor.caretModel.moveToOffset(myFixture.editor.document.text.indexOf(");"))
-        EditorTestUtil.executeAction(myFixture.editor, IdeActions.ACTION_EDITOR_MOVE_CARET_LEFT)
-        myFixture.type(' ')
+        runInEdtAndWait {
+          myFixture.editor.caretModel.moveToOffset(myFixture.editor.document.text.indexOf(");"))
+          EditorTestUtil.executeAction(myFixture.editor, IdeActions.ACTION_EDITOR_MOVE_CARET_LEFT)
+          myFixture.type(' ')
+        }
         myFixture.doHighlighting()
-        EditorTestUtil.executeAction(myFixture.editor, IdeActions.ACTION_UNDO)
+        runInEdtAndWait { EditorTestUtil.executeAction(myFixture.editor, IdeActions.ACTION_UNDO) }
         myFixture.doHighlighting()
-        myFixture.checkResultWithInlays("""
+        runInEdtAndWait {
+          myFixture.checkResultWithInlays("""
 class C {
   void m(int a, int b) {}
   void m2() { m(<hint text="a:"/>1, <hint text="b:"/><caret>2); }
 }
 """)
+        }
       }
     }
   }

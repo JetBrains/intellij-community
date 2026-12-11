@@ -51,7 +51,9 @@ abstract class GradleCodeInsightTestCase : GradleCodeInsightBaseTestCase(), Expr
     writeTextAndCommit(fileName, before)
     runInEdtAndWait {
       codeInsightFixture.configureFromExistingVirtualFile(getFile(fileName))
-      val intention = codeInsightFixture.filterAvailableIntentions(intentionPrefix).single()
+    }
+    val intention = codeInsightFixture.filterAvailableIntentions(intentionPrefix).single()
+    runInEdtAndWait {
       codeInsightFixture.launchAction(intention)
       codeInsightFixture.checkResult(after)
       gradleFixture.fileFixture.rollback(fileName)
@@ -62,8 +64,9 @@ abstract class GradleCodeInsightTestCase : GradleCodeInsightBaseTestCase(), Expr
   fun testHighlighting(relativePath: String, expression: String) {
     writeTextAndCommit(relativePath, expression)
     runInEdtAndWait {
-      codeInsightFixture.testHighlighting(true, false, true, getFile(relativePath))
+      codeInsightFixture.openFileInEditor(getFile(relativePath))
     }
+    codeInsightFixture.checkHighlighting(true, false, true)
   }
 
   fun testCompletion(fileName: String, expression: String, checker: (Array<LookupElement>) -> Unit) {

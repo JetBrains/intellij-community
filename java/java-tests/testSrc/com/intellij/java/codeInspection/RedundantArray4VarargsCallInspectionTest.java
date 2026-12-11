@@ -2,6 +2,7 @@
 package com.intellij.java.codeInspection;
 
 import com.intellij.JavaTestUtil;
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.miscGenerics.RedundantArrayForVarargsCallInspection;
 import com.intellij.java.JavaBundle;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
@@ -52,8 +53,9 @@ public class RedundantArray4VarargsCallInspectionTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     String name = myFixture.getTestName(false);
     myFixture.configureByFile(name + ".java");
+    IntentionAction intention = myFixture.findSingleIntention(JavaBundle.message("inspection.redundant.array.creation.quickfix"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(JavaBundle.message("inspection.redundant.array.creation.quickfix")));
+      myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       myFixture.checkResultByFile(name + "_after.java");
     });

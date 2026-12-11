@@ -500,12 +500,8 @@ abstract class MavenDomTestCase : MavenMultiVersionImportingTestCase() {
     configTest(f)
     MavenLog.LOG.warn("checkHighlighting: test configured")
     try {
-      withContext(Dispatchers.EDT) {
-        //readaction is not enough
-        writeIntentReadAction {
-          fixture.testHighlighting(true, false, true, f)
-        }
-      }
+      withContext(Dispatchers.EDT) { fixture.openFileInEditor(f) }
+      fixture.checkHighlighting(true, false, true)
     }
     catch (e: ComparisonFailure) {
       throw e
@@ -676,19 +672,16 @@ abstract class MavenDomTestCase : MavenMultiVersionImportingTestCase() {
   }
 
   protected suspend fun doHighlighting(file: VirtualFile): Collection<HighlightInfo> {
-    return withContext(Dispatchers.EDT) {
-      //readaction is not enough
-      writeIntentReadAction {
-        refreshFiles(listOf(file))
-        val content = String(file.contentsToByteArray())
-        MavenLog.LOG.warn("Checking highlighting in file $file:\n$content")
-        fixture.openFileInEditor(file)
-        MavenLog.LOG.warn("Text in editor: ${fixture.editor.document.text}")
-        val highlightingInfos = fixture.doHighlighting()
-        MavenLog.LOG.warn("Highlighting results: ${highlightingInfos.joinToString { "\n${it.severity} ${it.description} (${it.startOffset}, ${it.endOffset})" }}")
-        highlightingInfos
-      }
+    withContext(Dispatchers.EDT) {
+      refreshFiles(listOf(file))
+      val content = String(file.contentsToByteArray())
+      MavenLog.LOG.warn("Checking highlighting in file $file:\n$content")
+      fixture.openFileInEditor(file)
+      MavenLog.LOG.warn("Text in editor: ${fixture.editor.document.text}")
     }
+    val highlightingInfos = fixture.doHighlighting()
+    MavenLog.LOG.warn("Highlighting results: ${highlightingInfos.joinToString { "\n${it.severity} ${it.description} (${it.startOffset}, ${it.endOffset})" }}")
+    return highlightingInfos
   }
 
   protected fun assertHighlighting(highlightingInfos: Collection<HighlightInfo>, vararg expectedHighlights: Highlight) {

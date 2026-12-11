@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.siyeh.ig.fixes.style;
 
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
@@ -36,8 +37,9 @@ public class LambdaBodyCanBeCodeBlockFixTest {
   public void testLambdaWithInvalidCodeInside() {
     JavaCodeInsightTestFixture myFixture = ig.get().getFixture();
     myFixture.configureByFile(ig.get().getRelativePath() + "/" + ig.get().getTestName(false) + ".java");
+    IntentionAction intention = myFixture.findSingleIntention(ig.get().getDefaultHint());
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(ig.get().getDefaultHint()));
+      myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       PsiTestUtil.checkFileStructure(myFixture.getFile());
     });

@@ -142,8 +142,8 @@ class ThreadingConcurrencyInspectionTest {
       """)
 
       timeoutRunBlocking {
+        val intention = myFixture.findSingleIntention("Annotate method 'checkUnannotated()' as '@RequiresEdt'")
         withContext(Dispatchers.EDT) {
-          val intention = myFixture.findSingleIntention("Annotate method 'checkUnannotated()' as '@RequiresEdt'")
           myFixture.checkPreviewAndLaunchAction(intention)
           myFixture.checkResult("""
             import com.intellij.util.concurrency.annotations.*;

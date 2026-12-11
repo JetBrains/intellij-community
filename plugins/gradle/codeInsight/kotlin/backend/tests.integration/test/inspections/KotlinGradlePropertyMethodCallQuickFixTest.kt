@@ -249,10 +249,8 @@ class KotlinGradlePropertyMethodCallQuickFixTest(gradleVersion: GradleVersion) {
     codeInsightFixture.configureGradleScript(before)
     VfsTestUtil.syncRefresh()
     waitForBuildScriptKotlinEntity()
-    runInEdtAndWait {
-      codeInsightFixture.doHighlighting()
-      action()
-    }
+    codeInsightFixture.doHighlighting()
+    action()
   }
 
   private fun waitForBuildScriptKotlinEntity() {

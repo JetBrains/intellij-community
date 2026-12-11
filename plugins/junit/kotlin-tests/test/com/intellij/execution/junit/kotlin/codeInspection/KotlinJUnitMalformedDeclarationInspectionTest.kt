@@ -1440,7 +1440,9 @@ class KotlinJUnitMalformedDeclarationInspectionTest {
     """.trimIndent())
     withContext(Dispatchers.EDT) {
       myFixture.configureFromExistingVirtualFile(file.virtualFile)
-      val intention = myFixture.findSingleIntention("Create file two-column.txt")
+    }
+    val intention = myFixture.findSingleIntention("Create file two-column.txt")
+    withContext(Dispatchers.EDT) {
       assertNotNull(intention)
       myFixture.launchAction(intention)
       assertNotNull(myFixture.findFileInTempDir("two-column.txt"))

@@ -182,9 +182,8 @@ public class AddImportActionTest {
         }
         """);
 
+    assertFalse(myFixture.filterAvailableIntentions("Import class").isEmpty());
     EdtTestUtil.runInEdtAndWait(() -> {
-      List<IntentionAction> intentions = myFixture.filterAvailableIntentions("Import class");
-      assertFalse(intentions.isEmpty());
       int oldOffset = myFixture.getEditor().getCaretModel().getOffset();
       int commentOffset = file.getText().indexOf("//");
       myFixture.getEditor().getCaretModel().moveToOffset(commentOffset);
@@ -192,7 +191,9 @@ public class AddImportActionTest {
       myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE);
       PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
       myFixture.getEditor().getCaretModel().moveToOffset(oldOffset);
-      intentions = myFixture.filterAvailableIntentions("Import class");
+    });
+    List<IntentionAction> intentions = myFixture.filterAvailableIntentions("Import class");
+    EdtTestUtil.runInEdtAndWait(() -> {
       assertTrue(intentions.isEmpty() || !intentions.get(0).isAvailable(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile()));
     });
   }
@@ -938,8 +939,9 @@ public class AddImportActionTest {
   private void removeUnnecessaryQualification() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new UnnecessaryFullyQualifiedNameInspection());
+    IntentionAction intention = myFixture.findSingleIntention("Remove unnecessary qualification");
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention("Remove unnecessary qualification"));
+      myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
     });
   }
@@ -1039,8 +1041,9 @@ public class AddImportActionTest {
   private void reimportClass() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new UnnecessaryFullyQualifiedNameInspection());
+    IntentionAction intention = myFixture.findSingleIntention("Replace qualified name with import");
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention("Replace qualified name with import"));
+      myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
     });
   }
@@ -1582,8 +1585,8 @@ public class AddImportActionTest {
 
       myFixture.getEditor().getCaretModel().moveToOffset(myFixture.getEditor().getDocument().getText().indexOf("List1"));
 
-      assertEquals(1, myFixture.filterAvailableIntentions("Import class").size());
     });
+    assertEquals(1, myFixture.filterAvailableIntentions("Import class").size());
   }
 
   @Test

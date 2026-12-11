@@ -88,10 +88,10 @@ public class JavaEmptyModuleInfoFileInspectionTest {
 
     JavaEmptyModuleInfoFileInspection inspection = new JavaEmptyModuleInfoFileInspection();
     myFixture.enableInspections(inspection);
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.testHighlighting(true, false, false, file));
+    myFixture.checkHighlighting(true, false, false);
 
+    IntentionAction intention = myFixture.getAvailableIntention(JavaBundle.message("inspection.auto.add.module.requirements.quickfix"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction intention = myFixture.getAvailableIntention(JavaBundle.message("inspection.auto.add.module.requirements.quickfix"));
       if (intention != null) {
         myFixture.launchAction(intention);
         NonBlockingReadActionImpl.waitForAsyncTaskCompletion();

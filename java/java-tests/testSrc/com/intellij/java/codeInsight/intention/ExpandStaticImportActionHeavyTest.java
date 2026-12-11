@@ -4,7 +4,6 @@ package com.intellij.java.codeInsight.intention;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.java.JavaBundle;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -30,7 +29,7 @@ public class ExpandStaticImportActionHeavyTest {
                              }
                          }""");
     final String name = "package-info";
-    EdtTestUtil.runInEdtAndWait(() -> CodeInsightTestUtil.doIntentionTest(myFixture, JavaBundle.message("intention.text.replace.static.import.with.qualified.access.to.0", "Interfaces"), name + ".java", name + "_after.java"));
+    CodeInsightTestUtil.doIntentionTest(myFixture, JavaBundle.message("intention.text.replace.static.import.with.qualified.access.to.0", "Interfaces"), name + ".java", name + "_after.java");
   }
 
   @Test
@@ -45,6 +44,6 @@ public class ExpandStaticImportActionHeavyTest {
                              }
                          }""");
     final String name = "packageInfoTrailingComment";
-    EdtTestUtil.runInEdtAndWait(() -> CodeInsightTestUtil.doIntentionTest(myFixture, JavaBundle.message("intention.text.replace.static.import.with.qualified.access.to.0", "Interfaces"), name + ".java", name + "_after.java"));
+    CodeInsightTestUtil.doIntentionTest(myFixture, JavaBundle.message("intention.text.replace.static.import.with.qualified.access.to.0", "Interfaces"), name + ".java", name + "_after.java");
   }
 }

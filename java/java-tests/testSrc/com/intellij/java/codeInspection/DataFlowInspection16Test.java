@@ -73,8 +73,8 @@ public class DataFlowInspection16Test {
   public void testRecordComponentAnnotate() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
     dataFlow.get().doTest();
+    IntentionAction intention = myFixture.findSingleIntention("Annotate record component 'member' as '@Nullable'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction intention = myFixture.findSingleIntention("Annotate record component 'member' as '@Nullable'");
       myFixture.checkPreviewAndLaunchAction(intention);
       myFixture.checkResultByFile(dataFlow.get().getTestName(false) + "_after.java");
     });

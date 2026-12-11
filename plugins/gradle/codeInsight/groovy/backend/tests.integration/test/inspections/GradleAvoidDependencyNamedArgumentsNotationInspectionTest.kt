@@ -1057,9 +1057,9 @@ class GradleAvoidDependencyNamedArgumentsNotationInspectionTest : GradleCodeInsi
     writeTextAndCommit("build.gradle", before)
     runInEdtAndWait {
       codeInsightFixture.configureFromExistingVirtualFile(getFile("build.gradle"))
-      val intentions = codeInsightFixture.filterAvailableIntentions("Simplify")
-      assertThat(intentions).isEmpty()
     }
+    val intentions = codeInsightFixture.filterAvailableIntentions("Simplify")
+    assertThat(intentions).isEmpty()
   }
 
   companion object {

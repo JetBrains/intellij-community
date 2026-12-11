@@ -354,15 +354,14 @@ class SuppressionAnnotationInspectionFixture internal constructor(
 ) : JvmInspectionFixture<SuppressionAnnotationInspection>(base.fixture, base.inspection) {
   /**
    * Configures [code], runs the quick fix "Allow these suppressions", and checks that the inspection of the profile allows [ids].
-   * It runs on the EDT.
    */
   fun testAllowSuppressionQuickFix(jvmLanguage: JvmLanguage, code: String, vararg ids: String) {
-    runInEdtAndWait {
-      InspectionProfileImpl.INIT_INSPECTIONS = true
-      try {
-        assertTrue(inspection.myAllowedSuppressions.isEmpty(), inspection.myAllowedSuppressions.toString())
-        configureByText("A.${jvmLanguage.ext}", code)
-        val intention = findSingleIntention("Allow these suppressions")
+    runInEdtAndWait { InspectionProfileImpl.INIT_INSPECTIONS = true }
+    try {
+      assertTrue(inspection.myAllowedSuppressions.isEmpty(), inspection.myAllowedSuppressions.toString())
+      configureByText("A.${jvmLanguage.ext}", code)
+      val intention = findSingleIntention("Allow these suppressions")
+      runInEdtAndWait {
         val previewText = buildPreviewText(ids)
         checkIntentionPreviewHtml(intention, previewText)
         launchAction(intention)
@@ -370,9 +369,9 @@ class SuppressionAnnotationInspectionFixture internal constructor(
           .getUnwrappedTool("SuppressionAnnotation", file) as SuppressionAnnotationInspection
         assertTrue(inspection.myAllowedSuppressions.containsAll(ids.toList()), inspection.myAllowedSuppressions.toString())
       }
-      finally {
-        InspectionProfileImpl.INIT_INSPECTIONS = false
-      }
+    }
+    finally {
+      runInEdtAndWait { InspectionProfileImpl.INIT_INSPECTIONS = false }
     }
   }
 

@@ -65,14 +65,17 @@ class ParamHintsTest {
   private suspend fun assertHintExistsAndDisappearsAfterIntention() {
     myFixture.doHighlighting()
 
-    withContext(Dispatchers.EDT) {
+    val caretOffset = withContext(Dispatchers.EDT) {
       val caretOffset = myFixture.editor.caretModel.offset
       val before = myFixture.editor.inlayModel.getInlineElementsInRange(caretOffset, caretOffset)
       assertThat(before).isNotEmpty
+      caretOffset
+    }
 
-      val intention = myFixture.getAvailableIntention("Do not show hints for current method")
-      myFixture.launchAction(intention!!)
-      myFixture.doHighlighting()
+    val intention = myFixture.getAvailableIntention("Do not show hints for current method")
+    myFixture.launchAction(intention!!)
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
       ParameterInfoFixture.waitTillAnimationCompletes(myFixture.editor)
 
       val after = myFixture.editor.inlayModel.getInlineElementsInRange(caretOffset, caretOffset)

@@ -12,6 +12,7 @@ import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import org.intellij.lang.annotations.Language
 import org.jetbrains.annotations.TestOnly
@@ -48,18 +49,17 @@ class IPPFixture internal constructor(
 
   fun doTest(intentionName: String) {
     val testName = getTestName(false)
-    runInEdtAndWait {
-      CodeInsightTestUtil.doIntentionTest(fixture, intentionName, "$testName.java", "${testName}_after.java")
-    }
+    CodeInsightTestUtil.doIntentionTest(fixture, intentionName, "$testName.java", "${testName}_after.java")
   }
 
   /**
    * Configures [before] and runs the intention at the `/*_name*/` marker. An empty name means the intention of the fixture.
    */
   fun doTest(@Language("JAVA") before: String, @Language("JAVA") after: String) {
+    val name = runInEdtAndGet { configureAtMarker(before) }
+    val intention = fixture.findSingleIntention(name)
     runInEdtAndWait {
-      val name = configureAtMarker(before)
-      fixture.launchAction(fixture.findSingleIntention(name))
+      fixture.launchAction(intention)
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
       fixture.checkResult(after)
     }

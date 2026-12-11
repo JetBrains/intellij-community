@@ -122,12 +122,14 @@ public final class CodeInsightTestUtil {
     List<IntentionAction> availableIntentions = fixture.getAvailableIntentions();
     final IntentionAction intentionAction = findIntentionByText(availableIntentions, action);
     if (intentionAction == null) {
-      PsiElement element = fixture.getFile().findElementAt(fixture.getCaretOffset());
-      Assert.fail("Action not found: " + action + " in place: " + element + " among " + availableIntentions);
+      String place = ReadAction.compute(() -> String.valueOf(fixture.getFile().findElementAt(fixture.getCaretOffset())));
+      Assert.fail("Action not found: " + action + " in place: " + place + " among " + availableIntentions);
     }
-    fixture.launchAction(intentionAction);
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
-    fixture.checkResultByFile(after, false);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      fixture.launchAction(intentionAction);
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
+      fixture.checkResultByFile(after, false);
+    });
   }
 
   public static void doWordSelectionTest(final @NotNull CodeInsightTestFixture fixture,

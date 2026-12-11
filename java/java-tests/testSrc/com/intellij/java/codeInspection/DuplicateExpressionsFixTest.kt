@@ -81,8 +81,9 @@ class DuplicateExpressionsFixTest {
   private suspend fun doTest(message: String, threshold: Int = 50) =
     withThreshold(threshold) {
       myFixture.configureByFile("${myFixture.getTestName(false)}.java")
+      val intention = myFixture.findSingleIntention(message)
       withContext(Dispatchers.EDT) {
-        myFixture.launchAction(myFixture.findSingleIntention(message))
+        myFixture.launchAction(intention)
         NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
         myFixture.checkResultByFile("${myFixture.getTestName(false)}_after.java")
       }

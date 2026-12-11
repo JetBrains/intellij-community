@@ -171,8 +171,8 @@ public class IndentGuideTest {
         }
       }
       """);
+    CodeInsightTestFixtureImpl.instantiateAndRun(myFixture.getFile(), myFixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, false);
     EdtTestUtil.runInEdtAndWait(() -> {
-      CodeInsightTestFixtureImpl.instantiateAndRun(myFixture.getFile(), myFixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, false);
       IndentGuideDescriptor guide = myFixture.getEditor().getIndentsModel().getCaretIndentGuide();
       assertNotNull(guide);
       assert guide.toString().equals("2 (1-2-4)");

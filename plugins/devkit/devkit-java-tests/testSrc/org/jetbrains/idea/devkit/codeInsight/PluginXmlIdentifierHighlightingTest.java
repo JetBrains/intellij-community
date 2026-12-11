@@ -34,8 +34,7 @@ public class PluginXmlIdentifierHighlightingTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.getProject(), () -> {
-
-        myFixture.configureByText("plugin.xml", """
+        EdtTestUtil.runInEdtAndWait(() -> myFixture.configureByText("plugin.xml", """
   <idea-plugin>
     <extensionPoints>
       <extensionPoint name="foo<caret>.bar"/>
@@ -44,12 +43,12 @@ public class PluginXmlIdentifierHighlightingTest {
       <foo.bar/>
     </extensions>
   </idea-plugin>
-  """);
+  """));
         List<HighlightInfo> infos = myFixture.doHighlighting();
         assertEquals(2, infos.stream().filter(it ->
           it.getSeverity() == HighlightInfoType.ELEMENT_UNDER_CARET_SEVERITY
         ).count());
       });
-    });
+    }, false);
   }
 }

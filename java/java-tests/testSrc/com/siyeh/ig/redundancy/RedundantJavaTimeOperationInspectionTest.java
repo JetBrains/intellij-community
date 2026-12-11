@@ -2,6 +2,7 @@
 package com.siyeh.ig.redundancy;
 
 import com.intellij.JavaTestUtil;
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.InspectionsBundle;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
@@ -58,14 +59,15 @@ public class RedundantJavaTimeOperationInspectionTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile(myFixture.getTestDataPath() + "before" + myFixture.getTestName(false) + ".java");
     myFixture.testHighlighting(true, false, true);
+    String intentionName = quickFixName != null ? quickFixName : InspectionsBundle.message(
+      "fix.all.inspection.problems.in.file", InspectionGadgetsBundle.message("inspection.redundant.java.time.operation.display.name"));
+    IntentionAction intention = myFixture.findSingleIntention(intentionName);
     EdtTestUtil.runInEdtAndWait(() -> {
       if (quickFixName != null) {
-        myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(quickFixName));
+        myFixture.checkPreviewAndLaunchAction(intention);
       }
       else {
-        myFixture.launchAction(myFixture.findSingleIntention(InspectionsBundle.message("fix.all.inspection.problems.in.file",
-                                                                                       InspectionGadgetsBundle.message(
-                                                                                         "inspection.redundant.java.time.operation.display.name"))));
+        myFixture.launchAction(intention);
       }
       myFixture.checkResultByFile("after" + myFixture.getTestName(false) + ".java");
     });

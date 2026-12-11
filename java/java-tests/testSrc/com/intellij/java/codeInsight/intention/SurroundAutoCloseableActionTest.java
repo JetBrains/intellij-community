@@ -4,7 +4,6 @@ package com.intellij.java.codeInsight.intention;
 import com.intellij.JavaTestUtil;
 import com.intellij.java.JavaBundle;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
@@ -57,6 +56,6 @@ public class SurroundAutoCloseableActionTest {
     LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
     String name = fixture.getTestName(false);
     String intention = JavaBundle.message("intention.surround.resource.with.ARM.block");
-    EdtTestUtil.runInEdtAndWait(() -> CodeInsightTestUtil.doIntentionTest(fixture, intention, name + ".java", name + "_after.java"));
+    CodeInsightTestUtil.doIntentionTest(fixture, intention, name + ".java", name + "_after.java");
   }
 }

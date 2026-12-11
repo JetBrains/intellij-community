@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.codeInspection;
 
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInspection.ImplicitToExplicitClassBackwardMigrationInspection;
 import com.intellij.java.JavaBundle;
@@ -40,9 +41,10 @@ public class ImplicitToExplicitClassBackwardMigrationInspectionTest {
                          """);
     myFixture.enableInspections(new ImplicitToExplicitClassBackwardMigrationInspection());
     myFixture.testHighlighting(true, false, true, "before" + myFixture.getTestName(false) + ".java");
+    IntentionAction intention = myFixture.findSingleIntention(
+      JavaBundle.message("inspection.implicit.to.explicit.class.backward.migration.fix.name"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(
-        JavaBundle.message("inspection.implicit.to.explicit.class.backward.migration.fix.name")));
+      myFixture.checkPreviewAndLaunchAction(intention);
       myFixture.checkResultByFile("after" + myFixture.getTestName(false) + ".java");
     });
   }
@@ -102,9 +104,10 @@ public class ImplicitToExplicitClassBackwardMigrationInspectionTest {
     IdeaTestUtil.withLevel(myFixture.getModule(), JavaFeature.IMPLICIT_CLASSES.getStandardLevel(), () -> {
       myFixture.enableInspections(new ImplicitToExplicitClassBackwardMigrationInspection());
       myFixture.testHighlighting(true, false, true, "foo/before" + myFixture.getTestName(false) + ".java");
+      IntentionAction intention = myFixture.findSingleIntention(
+        JavaBundle.message("inspection.implicit.to.explicit.class.backward.migration.fix.name"));
       EdtTestUtil.runInEdtAndWait(() -> {
-        myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(
-          JavaBundle.message("inspection.implicit.to.explicit.class.backward.migration.fix.name")));
+        myFixture.checkPreviewAndLaunchAction(intention);
         myFixture.checkResultByFile("foo/after" + myFixture.getTestName(false) + ".java");
       });
     });

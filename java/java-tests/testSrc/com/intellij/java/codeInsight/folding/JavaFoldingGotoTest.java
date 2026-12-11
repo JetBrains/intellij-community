@@ -65,8 +65,9 @@ public class JavaFoldingGotoTest {
       EditorTestUtil.buildInitialFoldingsInBackground(editor);
       FoldingModelEx foldingModel = (FoldingModelEx)editor.getFoldingModel();
       foldingModel.rebuild();
-      myFixture.doHighlighting();
-
+    });
+    myFixture.doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
       PsiElement element = GotoDeclarationAction.findTargetElement(myFixture.getProject(), editor, editor.getCaretModel().getOffset());
       assertTrue(element != null && element.equals(fileSql), "Should navigate to: file.sql instead of " + element);
     });

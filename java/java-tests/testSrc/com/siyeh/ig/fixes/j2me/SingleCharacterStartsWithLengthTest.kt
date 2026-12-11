@@ -51,8 +51,9 @@ private suspend fun quickfixTest(myFixture: LightJavaCodeInsightTestFixture) {
   myFixture.enableInspections(SingleCharacterStartsWithInspection())
   myFixture.configureByFile(myFixture.getTestName(false) + ".java")
   myFixture.testHighlighting()
+  val intention = myFixture.findSingleIntention(InspectionGadgetsBundle.message("single.character.startswith.quickfix"))
   withContext(Dispatchers.EDT) {
-    myFixture.launchAction(myFixture.findSingleIntention(InspectionGadgetsBundle.message("single.character.startswith.quickfix")))
+    myFixture.launchAction(intention)
     NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
     myFixture.checkResultByFile(myFixture.getTestName(false) + ".after.java")
   }

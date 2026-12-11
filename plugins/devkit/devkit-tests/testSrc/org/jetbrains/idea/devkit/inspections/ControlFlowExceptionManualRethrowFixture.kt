@@ -33,8 +33,9 @@ class ControlFlowExceptionManualRethrowFixture internal constructor(
   fun doFixTest() {
     val name = fixture.getTestName(false)
     fixture.testHighlighting("$name.$fileExtension")
+    val intention = fixture.findSingleIntention(fixName)
     runInEdtAndWait {
-      fixture.launchAction(fixture.findSingleIntention(fixName))
+      fixture.launchAction(intention)
       fixture.checkResultByFile("${name}_after.$fileExtension")
     }
   }

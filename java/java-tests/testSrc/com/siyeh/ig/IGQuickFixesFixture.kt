@@ -90,9 +90,9 @@ class IGQuickFixesFixture internal constructor(
   fun doTest(testName: String, hint: String) {
     fixture.configureByFile(getRelativePath() + "/" + testName + ".java")
     IndexingTestUtil.waitUntilIndexesAreReady(fixture.project)
+    val action = fixture.getAvailableIntention(hint)
+                 ?: fail("No action '" + hint + "' found among " + fixture.availableIntentions.joinToString(", ") { it.text })
     runInEdtAndWait {
-      val action = fixture.getAvailableIntention(hint)
-                   ?: fail("No action '" + hint + "' found among " + fixture.availableIntentions.joinToString(", ") { it.text })
       val previewPath = Path.of(fixture.testDataPath, getRelativePath(), "$testName.preview.java")
       if (Files.exists(previewPath)) {
         val previewText = fixture.getIntentionPreviewText(action)
@@ -135,9 +135,8 @@ class IGQuickFixesFixture internal constructor(
    */
   fun doTest(hint: String, @Language("JAVA") before: String, @Language("JAVA") after: String, fileName: String) {
     fixture.configureByText(fileName, before.replace("/**/", "<caret>"))
+    val intention = checkNotNull(fixture.getAvailableIntention(hint)) { "No action '$hint'" }
     runInEdtAndWait {
-      val intention: IntentionAction? = fixture.getAvailableIntention(hint)
-      checkNotNull(intention) { "No action '$hint'" }
       fixture.checkPreviewAndLaunchAction(intention)
       fixture.checkResult(after)
     }

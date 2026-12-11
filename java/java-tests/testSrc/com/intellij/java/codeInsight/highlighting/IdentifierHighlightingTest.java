@@ -104,51 +104,54 @@ public class IdentifierHighlightingTest {
         daemonFixture.get().configureFromFileText("C.java", text);
         List<HighlightInfo> errors = daemonFixture.get().doHighlighting(HighlightSeverity.ERROR);
         assertTrue(errors.isEmpty(), errors.toString());
-        for (int offset=0; offset<myFixture.getEditor().getDocument().getTextLength();offset++) {
-          myFixture.getEditor().getCaretModel().moveToOffset(offset);
-          assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
-        }
-        for (int offset=myFixture.getEditor().getDocument().getTextLength()-1;offset>=0;offset--) {
-          myFixture.getEditor().getCaretModel().moveToOffset(offset);
-          assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
-        }
-        // clear cache
-        WriteCommandAction.runWriteCommandAction(myFixture.getProject(), ()->{
-          myFixture.getEditor().getDocument().insertString(0, " ");
-          myFixture.getEditor().getDocument().deleteString(0, 1);
-        });
-        for (int offset=myFixture.getEditor().getDocument().getTextLength()-1;offset>=0;offset--) {
-          myFixture.getEditor().getCaretModel().moveToOffset(offset);
-          assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
-        }
-        // clear cache
-        WriteCommandAction.runWriteCommandAction(myFixture.getProject(), ()->{
-          myFixture.getEditor().getDocument().insertString(0, " ");
-          myFixture.getEditor().getDocument().deleteString(0, 1);
-        });
-        // simulate random hops
-        for (int offset = 0,i=0; i < 2*myFixture.getEditor().getDocument().getTextLength(); offset = (offset + 105929/*prime>text length*/) % myFixture.getEditor().getDocument().getTextLength(),i++) {
-          myFixture.getEditor().getCaretModel().moveToOffset(offset);
-          assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
-        }
-      }));
+        checkIdentifierHighlightingCache(myFixture);
+      }), false);
+  }
+
+  private void checkIdentifierHighlightingCache(LightJavaCodeInsightTestFixture myFixture) {
+    for (int offset=0; offset<myFixture.getEditor().getDocument().getTextLength();offset++) {
+      assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
+    }
+    for (int offset=myFixture.getEditor().getDocument().getTextLength()-1;offset>=0;offset--) {
+      assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
+    }
+    // clear cache
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), ()->{
+      myFixture.getEditor().getDocument().insertString(0, " ");
+      myFixture.getEditor().getDocument().deleteString(0, 1);
+    });
+    for (int offset=myFixture.getEditor().getDocument().getTextLength()-1;offset>=0;offset--) {
+      assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
+    }
+    // clear cache
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), ()->{
+      myFixture.getEditor().getDocument().insertString(0, " ");
+      myFixture.getEditor().getDocument().deleteString(0, 1);
+    });
+    // simulate random hops
+    for (int offset = 0,i=0; i < 2*myFixture.getEditor().getDocument().getTextLength(); offset = (offset + 105929/*prime>text length*/) % myFixture.getEditor().getDocument().getTextLength(),i++) {
+      assertIdentifierHighlightingManagerCachingWorksForOffset(offset);
+    }
   }
 
   private void assertIdentifierHighlightingManagerCachingWorksForOffset(int offset) {
     LightJavaCodeInsightTestFixture myFixture = daemonFixture.get().getFixture();
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.getEditor().getCaretModel().moveToOffset(offset));
     List<HighlightInfo> errors = daemonFixture.get().highlightErrors();
     assertTrue(errors.isEmpty(), errors.toString());
-    List<HighlightInfo> infos = new ArrayList<>();
-    MarkupModelEx markupModel = (MarkupModelEx)myFixture.getEditor().getMarkupModel();
-    DaemonCodeAnalyzerEx.processHighlights(markupModel, myFixture.getProject(), null, 0, myFixture.getEditor().getDocument().getTextLength(),
-                                           Processors.cancelableCollectProcessor(infos));
-    List<HighlightInfo> identInfos = ContainerUtil.filter(infos, info -> info.getSeverity() == HighlightInfoType.ELEMENT_UNDER_CARET_SEVERITY);
-    IdentifierHighlightingResult result = CodeInsightTestUtil.runIdentifierHighlighterPass(myFixture.getFile(), myFixture.getEditor());
-    Collection<IdentifierOccurrence> occurrences = result.occurrences();
-    if (IdentifierHighlighterUpdater.Companion.shouldShowIdentifierHighlightingResult(result, myFixture.getEditor())) {
-      assertEqualOccurrences(occurrences, identInfos, "offset:" + offset + "; infos:" + identInfos + "; result:" + result + "; text:\n----\n" +
-                                                  StringUtil.first(myFixture.getEditor().getDocument().getText().substring(offset), 100, true)+"\n----");
-    }
+    EdtTestUtil.runInEdtAndWait(() -> {
+      List<HighlightInfo> infos = new ArrayList<>();
+      MarkupModelEx markupModel = (MarkupModelEx)myFixture.getEditor().getMarkupModel();
+      DaemonCodeAnalyzerEx.processHighlights(markupModel, myFixture.getProject(), null, 0, myFixture.getEditor().getDocument().getTextLength(),
+                                             Processors.cancelableCollectProcessor(infos));
+      List<HighlightInfo> identInfos = ContainerUtil.filter(infos, info -> info.getSeverity() == HighlightInfoType.ELEMENT_UNDER_CARET_SEVERITY);
+      IdentifierHighlightingResult result = CodeInsightTestUtil.runIdentifierHighlighterPass(myFixture.getFile(), myFixture.getEditor());
+      Collection<IdentifierOccurrence> occurrences = result.occurrences();
+      if (IdentifierHighlighterUpdater.Companion.shouldShowIdentifierHighlightingResult(result, myFixture.getEditor())) {
+        assertEqualOccurrences(occurrences, identInfos, "offset:" + offset + "; infos:" + identInfos + "; result:" + result + "; text:\n----\n" +
+                                                    StringUtil.first(myFixture.getEditor().getDocument().getText().substring(offset), 100, true)+"\n----");
+      }
+    });
   }
 
   private static void assertEqualOccurrences(Collection<IdentifierOccurrence> expectedOccurrences,

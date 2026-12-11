@@ -83,7 +83,9 @@ public class JavaWrapOnTypingTest {
                                             void other() { m(<hint text="a:"/>1, <hint text="b:"/>2 <caret>); }
                                         }""");
       myFixture.type(" ");
-      myFixture.doHighlighting();
+    });
+    myFixture.doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.checkResultWithInlays("""
                                         public class C {
                                             void m(int a, int b) {}

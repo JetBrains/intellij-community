@@ -49,8 +49,10 @@ public class ChangeSignatureGestureTest {
           new InplaceChangeSignature(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile().findElementAt(myFixture.getCaretOffset())),
         RefactoringBundle.message("changeSignature.refactoring.name"), null);
       run.run();
+    });
 
-      IntentionAction action = myFixture.findSingleIntention("Changing signature of ");
+    IntentionAction action = myFixture.findSingleIntention("Changing signature of ");
+    EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.launchAction(action);
       myFixture.checkResultByFile("refactoring/changeSignatureGesture/" + myFixture.getTestName(false) + "_after.java");
     });

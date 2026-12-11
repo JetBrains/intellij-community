@@ -46,8 +46,8 @@ class StatisticsCollectorNotRegisteredFixture(fixture: LightJavaCodeInsightTestF
   }
 
   private fun registerExtension(pluginXmlAfter: String) {
+    val registerAction = fixture.findSingleIntention("Register extension")
     runInEdtAndWait {
-      val registerAction = fixture.findSingleIntention("Register extension")
       fixture.launchAction(registerAction)
       fixture.checkResultByFile("META-INF/plugin.xml", pluginXmlAfter, true)
     }

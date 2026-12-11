@@ -1,8 +1,7 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.java.codeInsight.daemon.problems
 
-import com.intellij.codeInsight.daemon.problems.pass.ProjectProblemUtils
-import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.CommonClassNames
 import com.intellij.psi.JavaPsiFacade
@@ -17,8 +16,6 @@ import com.intellij.psi.PsiTypes
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.siyeh.ig.psiutils.TypeUtils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -35,66 +32,52 @@ internal class MethodProblemsTest {
 
   @Test
   fun testRename(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doMethodTest { method, factory ->
-        method.nameIdentifier?.replace(factory.createIdentifier("bar"))
-      }
+    doMethodTest { method, factory ->
+      method.nameIdentifier?.replace(factory.createIdentifier("bar"))
     }
   }
 
   @Test
   fun testChangeReturnType(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doMethodTest { method, factory ->
-        method.returnTypeElement?.replace(factory.createTypeElement(PsiTypes.booleanType()))
-      }
+    doMethodTest { method, factory ->
+      method.returnTypeElement?.replace(factory.createTypeElement(PsiTypes.booleanType()))
     }
   }
 
   @Test
   fun testMakeMethodPackagePrivate(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doMethodTest { method, _ ->
-        method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
-      }
+    doMethodTest { method, _ ->
+      method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
     }
   }
 
   @Test
   fun testMakeMethodPrivate(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doMethodTest { method, _ ->
-        method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
-        method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
-      }
+    doMethodTest { method, _ ->
+      method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
+      method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
     }
   }
 
   @Test
   fun testRemoveParameter(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doMethodTest { method, _ ->
-        method.parameterList.getParameter(0)?.delete()
-      }
+    doMethodTest { method, _ ->
+      method.parameterList.getParameter(0)?.delete()
     }
   }
 
   @Test
   fun testAddParameter(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doMethodTest { method, factory ->
-        val parameter = factory.createParameter("i", PsiTypes.intType())
-        method.parameterList.add(parameter)
-      }
+    doMethodTest { method, factory ->
+      val parameter = factory.createParameter("i", PsiTypes.intType())
+      method.parameterList.add(parameter)
     }
   }
 
   @Test
   fun testChangeParameterType(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doMethodTest { method, factory ->
-        method.parameterList.getParameter(0)?.typeElement?.replace(factory.createTypeElement(PsiTypes.booleanType()))
-      }
+    doMethodTest { method, factory ->
+      method.parameterList.getParameter(0)?.typeElement?.replace(factory.createTypeElement(PsiTypes.booleanType()))
     }
   }
 
@@ -126,15 +109,12 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { method, _ ->
-          method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
-          method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
-        }
-        assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { method, _ ->
+      method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
+      method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
     }
+    assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
   }
 
   @Test
@@ -162,14 +142,11 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { method, _ ->
-          method.modifierList.setModifierProperty(PsiModifier.ABSTRACT, true)
-        }
-        assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { method, _ ->
+      method.modifierList.setModifierProperty(PsiModifier.ABSTRACT, true)
     }
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
   @Test
@@ -198,17 +175,14 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { method, factory ->
-          val type = factory.createTypeFromText("int[]", null)
-          val newReturnType = factory.createTypeElement(type)
-          method.returnTypeElement?.replace(newReturnType)
-        }
-
-        assertTrue(problems.hasReportedProblems<PsiMethod>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { method, factory ->
+      val type = factory.createTypeFromText("int[]", null)
+      val newReturnType = factory.createTypeElement(type)
+      method.returnTypeElement?.replace(newReturnType)
     }
+
+    assertTrue(problems.hasReportedProblems<PsiMethod>(refClass))
   }
 
   @Test
@@ -233,22 +207,19 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { method, factory ->
-          val exceptionRef = factory.createReferenceElementByFQClassName(CommonClassNames.JAVA_LANG_EXCEPTION, method.resolveScope)
-          method.throwsList.add(exceptionRef)
-        }
-
-        assertTrue(problems.hasReportedProblems<PsiMethod>(refClass))
-
-        changeMethod(targetClass) { method, factory ->
-          method.throwsList.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
-        }
-
-        assertFalse(problems.hasReportedProblems<PsiMethod>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { method, factory ->
+      val exceptionRef = factory.createReferenceElementByFQClassName(CommonClassNames.JAVA_LANG_EXCEPTION, method.resolveScope)
+      method.throwsList.add(exceptionRef)
     }
+
+    assertTrue(problems.hasReportedProblems<PsiMethod>(refClass))
+
+    changeMethod(targetClass) { method, factory ->
+      method.throwsList.replace(factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY))
+    }
+
+    assertFalse(problems.hasReportedProblems<PsiMethod>(refClass))
   }
 
   @Test
@@ -282,25 +253,22 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { method, factory ->
-          val stringTypeElement = factory.createTypeElement(TypeUtils.getStringType(method))
-          method.parameterList.parameters[0].typeElement?.replace(stringTypeElement)
-        }
-
-        assertFalse(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
-
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-          val extendsList = factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY)
-          targetClass.extendsList?.replace(extendsList)
-        }
-        myFixture.doHighlighting()
-
-        assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { method, factory ->
+      val stringTypeElement = factory.createTypeElement(TypeUtils.getStringType(method))
+      method.parameterList.parameters[0].typeElement?.replace(stringTypeElement)
     }
+
+    assertFalse(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      val extendsList = factory.createReferenceList(PsiJavaCodeReferenceElement.EMPTY_ARRAY)
+      targetClass.extendsList?.replace(extendsList)
+    }
+    myFixture.doHighlighting()
+
+    assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
   }
 
   @Test
@@ -333,19 +301,16 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(bClass) {
-        changeMethod(bClass) { method, _ ->
-          method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
-        }
-        assertTrue(problems.hasReportedProblems<PsiMethod>(cClass))
-        changeMethod(bClass) { method, _ ->
-          method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
-        }
-        // method now overrides A#foo
-        assertFalse(problems.hasReportedProblems<PsiMethod>(cClass))
-      }
+    problems.prepareTest(bClass)
+    changeMethod(bClass) { method, _ ->
+      method.modifierList.setModifierProperty(PsiModifier.PUBLIC, false)
     }
+    assertTrue(problems.hasReportedProblems<PsiMethod>(cClass))
+    changeMethod(bClass) { method, _ ->
+      method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
+    }
+    // method now overrides A#foo
+    assertFalse(problems.hasReportedProblems<PsiMethod>(cClass))
   }
 
   @Test
@@ -371,15 +336,11 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { method, _ ->
-          method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
-        }
-      }
-
-      assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { method, _ ->
+      method.modifierList.setModifierProperty(PsiModifier.PRIVATE, true)
     }
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
   @Test
@@ -424,17 +385,14 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { method, factory ->
-          val param = method.parameterList.getParameter(0)!!
-          val typeElement = param.typeElement!!
-          val newTypeElement = factory.createTypeElementFromText("Map<Integer, String>", targetClass)
-          typeElement.replace(newTypeElement)
-        }
-        assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { method, factory ->
+      val param = method.parameterList.getParameter(0)!!
+      val typeElement = param.typeElement!!
+      val newTypeElement = factory.createTypeElementFromText("Map<Integer, String>", targetClass)
+      typeElement.replace(newTypeElement)
     }
+    assertTrue(problems.hasReportedProblems<PsiClass>(refClass))
   }
 
   @Test
@@ -457,17 +415,13 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(aClass) {
-        changeMethod(aClass) { method, _ ->
-          method.parameterList.getParameter(0)?.delete()
-        }
-        val reportedElements = ProjectProblemUtils.getReportedProblems(
-          myFixture.editor).keys
-        assertThat(reportedElements).hasSize(1)
-        assertTrue(reportedElements.first() is PsiMethod)
-      }
+    problems.prepareTest(aClass)
+    changeMethod(aClass) { method, _ ->
+      method.parameterList.getParameter(0)?.delete()
     }
+    val reportedElements = problems.getReportedProblems().keys
+    assertThat(reportedElements).hasSize(1)
+    assertTrue(reportedElements.first() is PsiMethod)
   }
 
   @Test
@@ -492,16 +446,14 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(aClass) {
-        changeMethod(aClass.allInnerClasses[0]) { method, _ ->
-          method.parameterList.getParameter(0)?.delete()
-        }
-        val reportedElements = ProjectProblemUtils.getReportedProblems(myFixture.editor).keys
-        assertThat(reportedElements).hasSize(1)
-        assertTrue(reportedElements.first() is PsiMethod)
-      }
+    problems.prepareTest(aClass)
+    val innerClass = readAction { aClass.allInnerClasses[0] }
+    changeMethod(innerClass) { method, _ ->
+      method.parameterList.getParameter(0)?.delete()
     }
+    val reportedElements = problems.getReportedProblems().keys
+    assertThat(reportedElements).hasSize(1)
+    assertTrue(reportedElements.first() is PsiMethod)
   }
 
   @Test
@@ -522,23 +474,20 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { psiMethod, _ ->
-          psiMethod.modifierList.setModifierProperty(PsiModifier.PUBLIC, true)
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(1)
-
-        changeMethod(targetClass) { psiMethod, factory ->
-          val typeParameterList = factory.createTypeParameterList()
-          typeParameterList.add(factory.createTypeParameterFromText("T", psiMethod))
-          psiMethod.typeParameterList?.replace(typeParameterList)
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { psiMethod, _ ->
+      psiMethod.modifierList.setModifierProperty(PsiModifier.PUBLIC, true)
     }
+
+    assertThat(problems.getReportedProblems().entries).hasSize(1)
+
+    changeMethod(targetClass) { psiMethod, factory ->
+      val typeParameterList = factory.createTypeParameterList()
+      typeParameterList.add(factory.createTypeParameterFromText("T", psiMethod))
+      psiMethod.typeParameterList?.replace(typeParameterList)
+    }
+
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
   @Test
@@ -557,23 +506,20 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { psiMethod, _ ->
-          psiMethod.name = "m2"
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(1)
-
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-          targetClass.add(factory.createMethodFromText("void m1() {}", targetClass))
-        }
-        myFixture.doHighlighting()
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { psiMethod, _ ->
+      psiMethod.name = "m2"
     }
+
+    assertThat(problems.getReportedProblems().entries).hasSize(1)
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      targetClass.add(factory.createMethodFromText("void m1() {}", targetClass))
+    }
+    myFixture.doHighlighting()
+
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
   @Test
@@ -592,35 +538,32 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeMethod(targetClass) { psiMethod, _ ->
-          psiMethod.name = "m2"
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(1)
-
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-          targetClass.add(factory.createMethodFromText("void m3() {}", targetClass))
-        }
-        myFixture.doHighlighting()
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(1)
-
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val method = targetClass.findMethodsByName("m3", false)[0]
-          method.name = "m1"
-        }
-        myFixture.doHighlighting()
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass) { psiMethod, _ ->
+      psiMethod.name = "m2"
     }
+
+    assertThat(problems.getReportedProblems().entries).hasSize(1)
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      targetClass.add(factory.createMethodFromText("void m3() {}", targetClass))
+    }
+    myFixture.doHighlighting()
+
+    assertThat(problems.getReportedProblems().entries).hasSize(1)
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val method = targetClass.findMethodsByName("m3", false)[0]
+      method.name = "m1"
+    }
+    myFixture.doHighlighting()
+
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
 
-  private fun doMethodTest(methodChangeAction: (PsiMethod, PsiElementFactory) -> Unit) {
+  private suspend fun doMethodTest(methodChangeAction: (PsiMethod, PsiElementFactory) -> Unit) {
 
     val targetClass = myFixture.addClass("""
       package foo;
@@ -645,18 +588,16 @@ internal class MethodProblemsTest {
       }
     """.trimIndent())
 
-    problems.doTest(targetClass) {
-      changeMethod(targetClass, methodChangeAction)
-      assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
-    }
+    problems.prepareTest(targetClass)
+    changeMethod(targetClass, methodChangeAction)
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
   private fun changeMethod(targetClass: PsiClass, methodChangeAction: (PsiMethod, PsiElementFactory) -> Unit) {
-    val methods = targetClass.methods
-    assertThat(methods).hasSize(1)
-    val method = methods[0]
-
     WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val methods = targetClass.methods
+      assertThat(methods).hasSize(1)
+      val method = methods[0]
       val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
       methodChangeAction(method, factory)
     }

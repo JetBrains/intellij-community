@@ -38,8 +38,9 @@ class JavaModuleNamingTest {
   @Test
   fun testFix(): Unit = timeoutRunBlocking {
     myFixture.configureByText("module-info.java", "module <caret>f0o123.b4r१ { }")
+    val intention = myFixture.findSingleIntention("Rename")
     withContext(Dispatchers.EDT) {
-      myFixture.launchAction(myFixture.findSingleIntention("Rename"))
+      myFixture.launchAction(intention)
       myFixture.checkResult("module-info.java", "module f0o.b4r { }", false)
     }
   }

@@ -346,12 +346,12 @@ public class JUnitTestRunLineMarkerTest {
           public void testFoo() {
           }
       }""");
+    if (setupExisting != null) {
+      EdtTestUtil.runInEdtAndWait(() -> setupExisting.run());
+    }
+    List<GutterMark> marks = myFixture.findGuttersAtCaret();
+    assertEquals(1, marks.size());
     EdtTestUtil.runInEdtAndWait(() -> {
-      if (setupExisting != null) {
-        setupExisting.run();
-      }
-      List<GutterMark> marks = myFixture.findGuttersAtCaret();
-      assertEquals(1, marks.size());
       GutterIconRenderer mark = (GutterIconRenderer)marks.get(0);
       ActionGroup group = mark.getPopupMenuActions();
       assertNotNull(group);

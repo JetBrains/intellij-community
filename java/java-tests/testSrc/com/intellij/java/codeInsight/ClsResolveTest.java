@@ -15,6 +15,7 @@ import com.intellij.testFramework.fixtures.JavaTestFixtureFactory;
 import com.intellij.testFramework.fixtures.TestFixtureBuilder;
 import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl;
 import com.intellij.testFramework.junit5.RunInEdt;
+import com.intellij.testFramework.junit5.RunMethodInEdt;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import org.jetbrains.annotations.NotNull;
@@ -36,13 +37,14 @@ import java.util.zip.ZipOutputStream;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 
 @TestFixtures
-@RunInEdt(writeIntent = true)
+@RunInEdt(allMethods = false, writeIntent = true)
 public class ClsResolveTest {
   private final TestFixture<Path> tempDir = tempPathFixture();
 
   private JavaCodeInsightTestFixture myFixture;
 
   @BeforeEach
+  @RunMethodInEdt
   public void setUp() throws Exception {
     Path jar = generateMutantJar();
     DefaultLightProjectDescriptor descriptor = new DefaultLightProjectDescriptor() {
@@ -109,6 +111,7 @@ public class ClsResolveTest {
   //</editor-fold>
 
   @AfterEach
+  @RunMethodInEdt
   public void tearDown() throws Exception {
     try {
       myFixture.tearDown();

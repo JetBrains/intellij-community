@@ -18,7 +18,6 @@ import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
-import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,7 +30,7 @@ import java.util.function.Function
  * Create it with [jvmInspectionFixture].
  *
  * The fixture enables [inspection] before the test and disables it after the test.
- * The highlighting helpers run on the calling thread. The quick fix helpers run on the EDT from the configuration to the last check.
+ * The fixture waits for highlighting on the calling thread and applies quick fixes on the EDT.
  */
 @TestOnly
 open class JvmInspectionFixture<T : InspectionProfileEntry>(
@@ -77,15 +76,14 @@ open class JvmInspectionFixture<T : InspectionProfileEntry>(
     testPreview: Boolean = false,
     fileName: String = generateFileName(),
   ) {
-    runInEdtAndWait {
+    configureByText("$fileName${lang.ext}", before)
+    if (testPreview) {
       configureByText("$fileName${lang.ext}", before)
-      if (testPreview) {
-        configureByText("$fileName${lang.ext}", before)
-        assertEquals(after, getIntentionPreviewText(getIntention(hint)))
-      }
-      runQuickFix(hint)
-      checkResult(after)
+      val action = getIntention(hint)
+      assertEquals(after, getIntentionPreviewText(action))
     }
+    runQuickFix(hint)
+    checkResult(after)
   }
 
   /**
@@ -98,9 +96,9 @@ open class JvmInspectionFixture<T : InspectionProfileEntry>(
     fileName: String = generateFileName(),
     noinline test: (E) -> Unit,
   ) {
+    configureByText("$fileName${lang.ext}", before)
+    val error = runCatching { hints.forEach { runQuickFix(it) } }.exceptionOrNull()
     runInEdtAndWait {
-      configureByText("$fileName${lang.ext}", before)
-      val error = runCatching { hints.forEach { runQuickFix(it) } }.exceptionOrNull()
       if (error == null) fail<Unit>("Expected exception ${E::class} to be but nothing was thrown")
       if (error !is E) fail<Unit>("Expected exception ${E::class} but was ${error!!::class}")
       test(error as E)
@@ -118,9 +116,10 @@ open class JvmInspectionFixture<T : InspectionProfileEntry>(
     vararg hints: String = emptyArray(),
     fileName: String = generateFileName(),
   ) {
+    configureByText("$fileName${lang.ext}", before)
+    val fixes = getAllQuickFixes()
     runInEdtAndWait {
-      configureByText("$fileName${lang.ext}", before)
-      getAllQuickFixes()
+      fixes
         .filter { action ->
           val fix = QuickFixWrapper.unwrap(action)
           fix != null && (hints.isEmpty() || hints.contains(fix.familyName))
@@ -134,19 +133,17 @@ open class JvmInspectionFixture<T : InspectionProfileEntry>(
    * Runs the [hint] quick fix on the test data file [file] and compares the result with the file whose name has `.after.` in place of each dot.
    */
   fun testQuickFix(file: String, hint: String = fixAllHint(), checkPreview: Boolean = false) {
-    runInEdtAndWait {
-      configureByFile(file)
-      runQuickFix(hint, checkPreview)
-      checkResultByFile(file.replace(".", ".after."))
-    }
+    configureByFile(file)
+    runQuickFix(hint, checkPreview)
+    checkResultByFile(file.replace(".", ".after."))
   }
 
   /**
    * Runs the [hint] quick fix at the caret. With [checkPreview], it first checks the preview of the quick fix. It runs on the EDT.
    */
   fun runQuickFix(hint: String, checkPreview: Boolean = false) {
+    val action = getIntention(hint)
     runInEdtAndWait {
-      val action = getIntention(hint)
       if (checkPreview) {
         checkPreviewAndLaunchAction(action)
       }
@@ -179,7 +176,7 @@ open class JvmInspectionFixture<T : InspectionProfileEntry>(
   }
 
   private fun assertQuickFixUnavailable(hint: String) {
-    val available = runInEdtAndGet { filterAvailableIntentions(hint) }
+    val available = filterAvailableIntentions(hint)
     assertTrue(available.isEmpty(), "Quickfix '$hint' is available but should not: $available")
   }
 }

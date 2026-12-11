@@ -6,7 +6,6 @@ import com.intellij.maven.testFramework.fixtures.configTest
 import com.intellij.maven.testFramework.fixtures.createProjectSubFile
 import com.intellij.maven.testFramework.fixtures.mavenDomFixture
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -32,11 +31,8 @@ class MavenXmlHighlightingTest {
       val text = Path.of(MavenCustomRepositoryHelper.originalTestDataPath, "MavenValidation.xml").readText()
       val file = maven.createProjectSubFile("MavenValidation.xml", text)
       maven.configTest(file)
-      withContext(Dispatchers.EDT) {
-        writeIntentReadAction {
-          maven.fixture.testHighlighting(false, false, false, file)
-        }
-      }
+      withContext(Dispatchers.EDT) { maven.fixture.openFileInEditor(file) }
+      maven.fixture.checkHighlighting(false, false, false)
     }
   }
 }

@@ -98,8 +98,8 @@ public class SuppressExternalTest {
 
   private void doTest(String testName) {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    final IntentionAction action = myFixture.getAvailableIntention("Suppress for method", "src/suppressed/" + testName + ".java");
     EdtTestUtil.runInEdtAndWait(() -> {
-      final IntentionAction action = myFixture.getAvailableIntention("Suppress for method", "src/suppressed/" + testName + ".java");
       assertNotNull(action);
       Project project = myFixture.getProject();
       JavaCodeStyleSettings javaSettings = JavaCodeStyleSettings.getInstance(project);

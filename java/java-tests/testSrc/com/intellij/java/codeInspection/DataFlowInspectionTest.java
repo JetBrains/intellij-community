@@ -261,8 +261,9 @@ public class DataFlowInspectionTest {
 
   private void checkIntentionResult(String hint) {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
+    IntentionAction intention = myFixture.findSingleIntention(hint);
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(hint));
+      myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       myFixture.checkResultByFile(dataFlow.get().getTestName(false) + "_after.java");
       PsiTestUtil.checkPsiMatchesTextIgnoringNonCode(myFixture.getFile());

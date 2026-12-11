@@ -458,8 +458,8 @@ public class OptimizeImportsTest {
                              class Scratch { }""", ScratchFileService.Option.create_if_missing);
     assertNotNull(scratch);
     myFixture.configureFromExistingVirtualFile(scratch);
+    runOptimizeImports();
     EdtTestUtil.runInEdtAndWait(() -> {
-      runOptimizeImports();
       myFixture.checkResult("class Scratch { }");
     });
   }
@@ -469,9 +469,8 @@ public class OptimizeImportsTest {
     LightJavaCodeInsightTestFixture myFixture = optimizeImportsFixture.get().getCodeInsight();
     myFixture.enableInspections(new UnusedImportInspection());
     myFixture.configureByText("a.java", "import static java.ut<caret>il.List.*; class Foo {}");
+    runOptimizeImports();
     EdtTestUtil.runInEdtAndWait(() -> {
-      runOptimizeImports();
-
       assertFalse(PsiDocumentManager.getInstance(myFixture.getProject()).isDocumentBlockedByPsi(myFixture.getEditor().getDocument()));
 
       myFixture.checkResult("class Foo {}");
@@ -480,20 +479,24 @@ public class OptimizeImportsTest {
 
   private void runOptimizeImports() {
     LightJavaCodeInsightTestFixture myFixture = optimizeImportsFixture.get().getCodeInsight();
-    myFixture.type('A'); // make file dirty
-    myFixture.type('\b');
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.type('A'); // make file dirty
+      myFixture.type('\b');
+    });
     IntentionAction fix = PlatformTestUtil.waitForFuture(
       ReadAction.nonBlocking(() -> QuickFixFactory.getInstance().createOptimizeImportsFix(true, myFixture.getFile())).submit(
         AppExecutorUtil.getAppExecutorService())).asIntention();
     myFixture.doHighlighting(); // wait until highlighting is finished to .isAvailable() return true
-    boolean old = CodeInsightWorkspaceSettings.getInstance(myFixture.getProject()).isOptimizeImportsOnTheFly();
-    CodeInsightWorkspaceSettings.getInstance(myFixture.getProject()).setOptimizeImportsOnTheFly(true);
-    try {
-      myFixture.launchAction(fix);
-    }
-    finally {
-      CodeInsightWorkspaceSettings.getInstance(myFixture.getProject()).setOptimizeImportsOnTheFly(old);
-    }
+    EdtTestUtil.runInEdtAndWait(() -> {
+      boolean old = CodeInsightWorkspaceSettings.getInstance(myFixture.getProject()).isOptimizeImportsOnTheFly();
+      CodeInsightWorkspaceSettings.getInstance(myFixture.getProject()).setOptimizeImportsOnTheFly(true);
+      try {
+        myFixture.launchAction(fix);
+      }
+      finally {
+        CodeInsightWorkspaceSettings.getInstance(myFixture.getProject()).setOptimizeImportsOnTheFly(old);
+      }
+    });
   }
 
   @Test
@@ -506,8 +509,9 @@ public class OptimizeImportsTest {
       import java.util.Collection;
 
       class Foo {}""");
+    IntentionAction intention = myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text")));
+      myFixture.launchAction(intention);
 
       // whatever: main thing it didn't throw
       myFixture.checkResult("""
@@ -529,12 +533,11 @@ public class OptimizeImportsTest {
       import java.util.Map;
 
       class Foo {}""");
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text")));
+    IntentionAction intention = myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text"));
+    myFixture.launchAction(intention);
 
-      // whatever: main thing it didn't throw
-      assertThat(myFixture.doHighlighting(HighlightSeverity.ERROR)).isNotEmpty();
-    });
+    // whatever: main thing it didn't throw
+    assertThat(myFixture.doHighlighting(HighlightSeverity.ERROR)).isNotEmpty();
   }
 
   @Test
@@ -651,9 +654,9 @@ public class OptimizeImportsTest {
   private void checkOptimizeImport() {
     LightJavaCodeInsightTestFixture myFixture = optimizeImportsFixture.get().getCodeInsight();
     myFixture.enableInspections(new MissortedImportsInspection(), new UnusedImportInspection());
+    myFixture.testHighlighting(myFixture.getTestName(false) + ".java");
+    IntentionAction intention = myFixture.findSingleIntention(QuickFixBundle.message("optimize.imports.fix"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.testHighlighting(myFixture.getTestName(false) + ".java");
-      IntentionAction intention = myFixture.findSingleIntention(QuickFixBundle.message("optimize.imports.fix"));
       myFixture.launchAction(intention);
       myFixture.checkResultByFile(myFixture.getTestName(false) + "_after.java");
     });
@@ -662,11 +665,9 @@ public class OptimizeImportsTest {
   private void checkOptimizeImportNoIntention() {
     LightJavaCodeInsightTestFixture myFixture = optimizeImportsFixture.get().getCodeInsight();
     myFixture.enableInspections(new MissortedImportsInspection(), new UnusedImportInspection());
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.testHighlighting(myFixture.getTestName(false) + ".java");
-      IntentionAction intention = myFixture.getAvailableIntention(QuickFixBundle.message("optimize.imports.fix"));
-      assertNull(intention);
-    });
+    myFixture.testHighlighting(myFixture.getTestName(false) + ".java");
+    IntentionAction intention = myFixture.getAvailableIntention(QuickFixBundle.message("optimize.imports.fix"));
+    assertNull(intention);
   }
 
   @Test
@@ -680,8 +681,8 @@ public class OptimizeImportsTest {
       import java.util.Map;
 
       """);
+    runOptimizeImports();
     EdtTestUtil.runInEdtAndWait(() -> {
-      runOptimizeImports();
       myFixture.checkResult("package p;\n\n");
     });
   }
@@ -696,8 +697,9 @@ public class OptimizeImportsTest {
       import java.<caret>util.Set;
 
       """);
+    IntentionAction intention = myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text")));
+      myFixture.launchAction(intention);
       myFixture.checkResult("package p;\n\n");
     });
   }
@@ -712,8 +714,9 @@ public class OptimizeImportsTest {
       import java.<caret>blahblah.Set;
 
       """);
+    IntentionAction intention = myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text")));
+      myFixture.launchAction(intention);
       myFixture.checkResult("package p;\n\n");
     });
   }
@@ -735,8 +738,9 @@ public class OptimizeImportsTest {
       
       class X { List a = new ArrayList(); }
       """);
+    IntentionAction intention = myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(JavaErrorBundle.message("remove.unused.imports.quickfix.text")));
+      myFixture.launchAction(intention);
       myFixture.checkResult("""
                               package p;
 

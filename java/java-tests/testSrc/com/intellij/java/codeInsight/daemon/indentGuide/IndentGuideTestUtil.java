@@ -40,8 +40,8 @@ final class IndentGuideTestUtil {
                      @NotNull Function<JavaCodeInsightTestFixture, IndentGuidesProvider> guidesProviderFactory) {
     IndentGuideTestData testData = parse(text, fixture.getProject());
     fixture.configureByText(fixture.getTestName(false) + ".java", testData.myText);
+    CodeInsightTestFixtureImpl.instantiateAndRun(fixture.getFile(), fixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, false);
     EdtTestUtil.runInEdtAndWait(() -> {
-      CodeInsightTestFixtureImpl.instantiateAndRun(fixture.getFile(), fixture.getEditor(), ArrayUtilRt.EMPTY_INT_ARRAY, false);
       IndentGuidesProvider provider = guidesProviderFactory.apply(fixture);
       List<Guide> guides = provider.getGuides();
       assertEquals(testData.myGuides.size(), guides.size(),

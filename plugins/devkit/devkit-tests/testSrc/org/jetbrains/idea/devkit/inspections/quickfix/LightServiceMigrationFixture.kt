@@ -34,12 +34,9 @@ class LightServiceMigrationFixture(fixture: LightJavaCodeInsightTestFixture, fil
 
   /**
    * Checks the highlighting of [codeFilePath] and [xmlFilePath] together.
-   * Call it from any thread. It checks the highlighting on the EDT, because it opens an editor for each file.
    */
   fun doTest(codeFilePath: String, xmlFilePath: String) {
-    runInEdtAndWait {
-      fixture.testHighlightingAllFiles(true, false, false, codeFilePath, xmlFilePath)
-    }
+    fixture.testHighlightingAllFiles(true, false, false, codeFilePath, xmlFilePath)
   }
 
   /**
@@ -50,8 +47,8 @@ class LightServiceMigrationFixture(fixture: LightJavaCodeInsightTestFixture, fil
     val fileNameBefore = "$testName.$fileExtension"
     val fileNameAfter = testName + "_after." + fileExtension
     fixture.testHighlighting(fileNameBefore)
+    val intention = fixture.findSingleIntention(fixName)
     runInEdtAndWait {
-      val intention = fixture.findSingleIntention(fixName)
       fixture.launchAction(intention)
       fixture.checkResultByFile(fileNameBefore, fileNameAfter, true)
     }

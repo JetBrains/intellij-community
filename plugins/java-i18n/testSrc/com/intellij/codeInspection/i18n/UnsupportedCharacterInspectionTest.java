@@ -240,7 +240,8 @@ public class UnsupportedCharacterInspectionTest {
 
   private void checkHighlighting(PsiFile file) {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    runInEdtAndWait(() -> myFixture.testHighlighting(true, false, true, file.getVirtualFile()));
+    runInEdtAndWait(() -> myFixture.openFileInEditor(file.getVirtualFile()));
+    myFixture.checkHighlighting(true, false, true);
   }
 
   @SuppressWarnings("SameParameterValue")

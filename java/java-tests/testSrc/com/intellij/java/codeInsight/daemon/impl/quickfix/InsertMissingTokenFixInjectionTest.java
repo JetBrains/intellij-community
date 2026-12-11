@@ -65,10 +65,8 @@ public class InsertMissingTokenFixInjectionTest {
         }
       }""";
     myFixture.configureByText("Test.java", text.replace("<target>", ""));
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction("Insert ';'");
-      myFixture.checkResult(text.replace("<target>", ";"));
-    });
+    myFixture.launchAction("Insert ';'");
+    myFixture.checkResult(text.replace("<target>", ";"));
   }
   
   @Test

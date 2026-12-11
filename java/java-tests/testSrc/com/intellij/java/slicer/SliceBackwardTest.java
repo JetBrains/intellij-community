@@ -73,14 +73,17 @@ public class SliceBackwardTest {
   private void doTest(@NotNull String filter, @NotNull String @NotNull... stack) throws Exception {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile(myFixture.getTestName(false)+".java");
-    EdtTestUtil.runInEdtAndWait(() -> {
-      Map<String, RangeMarker> sliceUsageName2Offset = SliceTestUtil.extractSliceOffsetsFromDocument(myFixture.getEditor().getDocument());
+    Map<String, RangeMarker> sliceUsageName2Offset = EdtTestUtil.runInEdtAndGet(() -> {
+      Map<String, RangeMarker> offsets = SliceTestUtil.extractSliceOffsetsFromDocument(myFixture.getEditor().getDocument());
       PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
+      return offsets;
+    });
+    Collection<HighlightInfo> errors = myFixture.doHighlighting(HighlightSeverity.ERROR);
+    assertThat(errors).isNullOrEmpty();
+    EdtTestUtil.runInEdtAndWait(() -> {
       PsiElement element = SliceHandler.create(true).getExpressionAtCaret(myFixture.getEditor(), myFixture.getFile());
       assertNotNull(element);
       SliceTestUtil.Node tree = SliceTestUtil.buildTree(element, sliceUsageName2Offset);
-      Collection<HighlightInfo> errors = myFixture.doHighlighting(HighlightSeverity.ERROR);
-      assertThat(errors).isNullOrEmpty();
       SliceAnalysisParams params = new SliceAnalysisParams();
       params.scope = new AnalysisScope(myFixture.getProject());
       params.dataFlowToThis = true;

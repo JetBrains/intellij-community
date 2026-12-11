@@ -12,7 +12,6 @@ import com.intellij.maven.testFramework.fixtures.importProjectAsync
 import com.intellij.maven.testFramework.fixtures.mavenDomFixture
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.diagnostic.LogLevel
 import com.intellij.openapi.project.modules
 import com.intellij.openapi.vfs.VirtualFile
@@ -349,29 +348,20 @@ class MavenDomAnnotatorTest(mavenVersion: String, modelVersion: String) {
   }
 
   private suspend fun checkGutters(virtualFile: VirtualFile, expectedFileContent: String, expectedProperties: Collection<String>) {
-    withContext(Dispatchers.EDT) {
-      //maybe narrower
-      //maybe readaction
-      writeIntentReadAction {
-        val file = PsiManager.getInstance(maven.project).findFile(virtualFile)!!
-        val text = file.text
-        assertTrue(text.contains(expectedFileContent), "Unexpected pom content:\n$text")
+    val text = readAction { PsiManager.getInstance(maven.project).findFile(virtualFile)!!.text }
+    assertTrue(text.contains(expectedFileContent), "Unexpected pom content:\n$text")
+    maven.fixture.configureByText("pom.xml", text)
+    val highlighting = maven.fixture.doHighlighting()
+    MavenLog.LOG.warn("Highlighting:\n\n" + highlighting.joinToString("\n\n") { it.toString() })
+    val actualProperties = highlighting
+      .filter { it.gutterIconRenderer != null }
+      .map { text.substring(it.getStartOffset(), it.getEndOffset()) }
+      .map { it.replace(" ", "") }
+      .toSet()
 
-        //maven.fixture.configureFromExistingVirtualFile(virtualFile)
-        maven.fixture.configureByText("pom.xml", text)
-        val highlighting = maven.fixture.doHighlighting()
-        MavenLog.LOG.warn("Highlighting:\n\n" + highlighting.joinToString("\n\n") { it.toString() })
-        val actualProperties = highlighting
-          .filter { it.gutterIconRenderer != null }
-          .map { text.substring(it.getStartOffset(), it.getEndOffset()) }
-          .map { it.replace(" ", "") }
-          .toSet()
-
-        val expectedPropertiesClearing = expectedProperties
-          .map { it.replace(" ", "") }
-          .toSet()
-        assertEquals(expectedPropertiesClearing, actualProperties)
-      }
-    }
+    val expectedPropertiesClearing = expectedProperties
+      .map { it.replace(" ", "") }
+      .toSet()
+    assertEquals(expectedPropertiesClearing, actualProperties)
   }
 }

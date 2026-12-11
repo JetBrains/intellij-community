@@ -33,8 +33,9 @@ public class UnclearBinaryExpressionFixTest {
     // epic fail - two same named intentions
     final String testName = ig.get().getTestName(false);
     myFixture.configureByFile(ig.get().getRelativePath() + "/" + testName + ".java");
+    List<IntentionAction> intentions = myFixture.filterAvailableIntentions(ig.get().getDefaultHint());
     EdtTestUtil.runInEdtAndWait(() -> {
-      for (IntentionAction action : myFixture.filterAvailableIntentions(ig.get().getDefaultHint())) {
+      for (IntentionAction action : intentions) {
         action = IntentionActionDelegate.unwrap(action);
         if (QuickFixWrapper.unwrap(action) != null) {
           myFixture.launchAction(action);

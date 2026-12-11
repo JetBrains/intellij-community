@@ -45,8 +45,9 @@ class GradleUnusedVersionCatalogInspectionTest : GradleCodeInsightBaseTestCase()
   private fun testHighlighting(relativePath: String, expression: String) {
     writeTextAndCommit(relativePath, expression)
     runInEdtAndWait {
-      codeInsightFixture.testHighlighting(true, false, true, getFile(relativePath))
+      codeInsightFixture.openFileInEditor(getFile(relativePath))
     }
+    codeInsightFixture.checkHighlighting(true, false, true)
   }
 
   @ParameterizedTest(name = "[{index}] {0}, project type={1}")

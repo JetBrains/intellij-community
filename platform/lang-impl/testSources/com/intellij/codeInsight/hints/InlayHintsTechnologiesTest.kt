@@ -177,9 +177,7 @@ internal class InlayHintsTechnologiesTest {
 
   private suspend fun highlight() {
     suspendUntilIndexesAreReady(project)
-    withContext(Dispatchers.EDT) {
-      CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
-    }
+    CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
   }
 
 }

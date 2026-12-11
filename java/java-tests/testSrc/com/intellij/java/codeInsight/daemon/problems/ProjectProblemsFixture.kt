@@ -2,11 +2,14 @@
 package com.intellij.java.codeInsight.daemon.problems
 
 import com.intellij.codeInsight.codeVision.CodeVisionHost
+import com.intellij.codeInsight.daemon.problems.Problem
 import com.intellij.codeInsight.daemon.problems.pass.ProjectProblemUtils
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiMember
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.TestModeFlags
 import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
@@ -16,13 +19,15 @@ import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.testFramework.runInEdtAndGet
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 
 /**
  * The fixture of the project problems tests. Create it with [projectProblemsFixture].
  *
  * The members open a class in the editor, highlight it, and read the problems that the highlighting reports.
- * Call them on the EDT, as JUnit 3 did.
  */
 internal class ProjectProblemsFixture(
   /**
@@ -30,35 +35,37 @@ internal class ProjectProblemsFixture(
    */
   val fixture: LightJavaCodeInsightTestFixture,
 ) {
-  /**
-   * Opens [targetClass] in the editor, checks that the highlighting reports no problems, and runs [testBody].
-   */
-  fun doTest(targetClass: PsiClass, testBody: () -> Unit) {
-    fixture.openFileInEditor(targetClass.containingFile.virtualFile)
-    fixture.project.putUserData(CodeVisionHost.isCodeVisionTestKey, true)
+  /** Opens [targetClass] in the editor and checks that the highlighting reports no problems. */
+  suspend fun prepareTest(targetClass: PsiClass) {
+    withContext(Dispatchers.EDT) {
+      fixture.openFileInEditor(targetClass.containingFile.virtualFile)
+      fixture.project.putUserData(CodeVisionHost.isCodeVisionTestKey, true)
+    }
     fixture.doHighlighting()
-
     assertThat(getProblems()).isEmpty()
-
-    testBody()
   }
 
   /**
    * Returns the elements of the problems that the highlighting reported for [editor].
    */
-  fun getProblems(editor: Editor = fixture.editor): List<PsiElement> =
+  fun getProblems(editor: Editor = fixture.editor): List<PsiElement> = runInEdtAndGet {
     ProjectProblemUtils.getReportedProblems(editor).flatMap { it.value }.map { it.reportedElement }
+  }
+
+  fun getReportedProblems(): Map<PsiMember, Set<Problem>> = runInEdtAndGet {
+    ProjectProblemUtils.getReportedProblems(fixture.editor).toMap()
+  }
 
   /**
    * Returns `true` when a problem is reported inside the first element of type [T] of each class of [refClasses].
    */
-  inline fun <reified T : PsiElement> hasReportedProblems(vararg refClasses: PsiClass): Boolean {
+  inline fun <reified T : PsiElement> hasReportedProblems(vararg refClasses: PsiClass): Boolean = runInEdtAndGet {
+    val problems = getProblems()
     for (refClass in refClasses) {
       val element = PsiTreeUtil.findChildOfAnyType(refClass, false, T::class.java)!!
-      val problems = getProblems()
-      if (problems.none { problemElement -> PsiTreeUtil.isAncestor(element, problemElement, false) }) return false
+      if (problems.none { problemElement -> PsiTreeUtil.isAncestor(element, problemElement, false) }) return@runInEdtAndGet false
     }
-    return true
+    true
   }
 }
 

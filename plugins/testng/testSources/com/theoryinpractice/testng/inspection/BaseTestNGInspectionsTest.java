@@ -18,6 +18,7 @@ package com.theoryinpractice.testng.inspection;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.openapi.util.Comparing;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
 import com.intellij.util.PathUtil;
@@ -32,6 +33,11 @@ import org.testng.annotations.AfterMethod;
 public abstract class BaseTestNGInspectionsTest extends JavaCodeInsightFixtureTestCase {
   @NonNls private static final String BEFORE = "before";
   @NonNls private static final String AFTER = "after";
+
+  @Override
+  protected boolean runInDispatchThread() {
+    return false;
+  }
 
   @Override
   protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {
@@ -49,15 +55,19 @@ public abstract class BaseTestNGInspectionsTest extends JavaCodeInsightFixtureTe
   public void doTest() {
     final String testName = getTestName(false);
     IntentionAction resultAction = getAction();
-    myFixture.launchAction(resultAction);
-    myFixture.checkResultByFile(AFTER + testName + ".java");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.launchAction(resultAction);
+      myFixture.checkResultByFile(AFTER + testName + ".java");
+    });
   }
 
   public void doTestWithPreview() {
     final String testName = getTestName(false);
     IntentionAction resultAction = getAction();
-    myFixture.checkPreviewAndLaunchAction(resultAction);
-    myFixture.checkResultByFile(AFTER + testName + ".java");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.checkPreviewAndLaunchAction(resultAction);
+      myFixture.checkResultByFile(AFTER + testName + ".java");
+    });
   }
 
   private IntentionAction getAction() {

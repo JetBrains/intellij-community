@@ -43,8 +43,9 @@ internal class OptionalDependencyViaDependsTagInspectionTest {
       |</idea-plugin>
     """.trimMargin())
     withContext(Dispatchers.EDT) {
-      fixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+      fixture.openFileInEditor(pluginXml.virtualFile)
     }
+    fixture.checkHighlighting(true, true, true)
   }
 
   @Test

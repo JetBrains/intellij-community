@@ -439,11 +439,13 @@ public class JavaInjectedLanguageEditingTest {
       @NotNull Editor editor = myFixture.getEditor();
       ProperTextRange visibleRange = editor.calculateVisibleRange();
       assertTrue(visibleRange.getStartOffset() > 0);
+    });
+    assertInjected(true);
 
-      assertInjected(true);
+    AtomicInteger addedOutside = new AtomicInteger();
+    AtomicInteger deletedOutside = new AtomicInteger();
+    EdtTestUtil.runInEdtAndWait(() -> {
       MarkupModel markup = DocumentMarkupModel.forDocument(myFixture.getEditor().getDocument(), myFixture.getProject(), true);
-      AtomicInteger addedOutside = new AtomicInteger();
-      AtomicInteger deletedOutside = new AtomicInteger();
       ((MarkupModelImpl)markup).addMarkupModelListener(myFixture.getTestRootDisposable(), new MarkupModelListener() {
         @Override
         public void afterAdded(@NotNull RangeHighlighterEx highlighter) {
@@ -461,10 +463,10 @@ public class JavaInjectedLanguageEditingTest {
       });
 
       daemon.type("y");
-      assertInjected(true);
-      assertEquals(0, addedOutside.get());
-      assertEquals(0, deletedOutside.get());
     });
+    assertInjected(true);
+    assertEquals(0, addedOutside.get());
+    assertEquals(0, deletedOutside.get());
   }
 
   @NotNull
@@ -512,9 +514,9 @@ public class JavaInjectedLanguageEditingTest {
     assertInstanceOf(EditorWindow.class, myFixture.getEditor());
     daemon.bringRealEditorBack();
     daemon.doHighlighting();
-    EdtTestUtil.runInEdtAndWait(() -> {
+    Set<SmartPsiElementPointer> pointers = new HashSet<>();
+    PsiLiteralExpression literalExpression = EdtTestUtil.runInEdtAndGet(() -> {
       assertEquals(N+1, getAllCachedInjections(myFixture.getFile()).size());
-      final Set<SmartPsiElementPointer> pointers = new HashSet<>();
       for (DocumentWindow window : getAllCachedInjections(myFixture.getFile())) {
         PsiFile file = PsiDocumentManager.getInstance(myFixture.getProject()).getPsiFile(window);
         file.accept(new PsiRecursiveElementVisitor() {
@@ -527,9 +529,11 @@ public class JavaInjectedLanguageEditingTest {
           }
         });
       }
-      final PsiLiteralExpression literalExpression =
-        PsiTreeUtil.getParentOfType(myFixture.getFile().findElementAt(myFixture.getEditor().getCaretModel().getOffset()), PsiLiteralExpression.class);
-      for (int i=0; i<10; i++) {
+      return PsiTreeUtil.getParentOfType(myFixture.getFile().findElementAt(myFixture.getEditor().getCaretModel().getOffset()),
+                                         PsiLiteralExpression.class);
+    });
+    for (int i = 0; i < 10; i++) {
+      int markers = EdtTestUtil.runInEdtAndGet(() -> {
         pointers.forEach(ptr -> assertNotNull(ptr.getElement()));
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
         List<DocumentWindow> cached = getAllCachedInjections(myFixture.getFile());
@@ -546,15 +550,18 @@ public class JavaInjectedLanguageEditingTest {
                                                                                        return true;
                                                                                      });
 
-        PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments(); //todo remove and see exceptions
-        daemon.doHighlighting();                                                  //todo remove and see exceptions
+        PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
+        return literalMarkers.get();
+      });
+      daemon.doHighlighting();
 
+      EdtTestUtil.runInEdtAndWait(() -> {
         Editor editor = InjectedLanguageUtil.getEditorForInjectedLanguageNoCommit(myFixture.getEditor(), myFixture.getFile());
         assertInstanceOf(EditorWindow.class, editor);
 
-        assertTrue(literalMarkers.get() < N, String.valueOf(literalMarkers));
-      }
-    });
+        assertTrue(markers < N, String.valueOf(markers));
+      });
+    }
   }
 
   @Test
@@ -765,17 +772,15 @@ public class JavaInjectedLanguageEditingTest {
     DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(XMLLanguage.INSTANCE, new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{new MyATagAnnotatorWithQuickFix()},()->{
       daemon.type("x");
       daemon.doHighlighting();
-      EdtTestUtil.runInEdtAndWait(() -> {
-        int expectedFixOffset = myFixture.getEditor().getDocument().getText().indexOf("<a>") + 1;
-        myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset-1);
-        assertNull(daemon.findActionWithText("myAAAFix"));
-        myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset);
-        assertNotNull(daemon.findActionWithText("myAAAFix"));
-        myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset+1);
-        assertNotNull(daemon.findActionWithText("myAAAFix"));
-        myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset+2);
-        assertNull(daemon.findActionWithText("myAAAFix"));
-      });
+      int expectedFixOffset = myFixture.getEditor().getDocument().getText().indexOf("<a>") + 1;
+      EdtTestUtil.runInEdtAndWait(() -> myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset - 1));
+      assertNull(daemon.findActionWithText("myAAAFix"));
+      EdtTestUtil.runInEdtAndWait(() -> myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset));
+      assertNotNull(daemon.findActionWithText("myAAAFix"));
+      EdtTestUtil.runInEdtAndWait(() -> myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset + 1));
+      assertNotNull(daemon.findActionWithText("myAAAFix"));
+      EdtTestUtil.runInEdtAndWait(() -> myFixture.getEditor().getCaretModel().moveToOffset(expectedFixOffset + 2));
+      assertNull(daemon.findActionWithText("myAAAFix"));
     });
   }
 

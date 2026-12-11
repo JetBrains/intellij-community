@@ -1,7 +1,6 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.java.codeInsight.daemon.problems
 
-import com.intellij.codeInsight.daemon.problems.pass.ProjectProblemUtils
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.util.registry.Registry
@@ -35,56 +34,44 @@ internal class FieldProblemsTest {
 
   @Test
   fun testRenameField(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doFieldTest { field: PsiField, factory: PsiElementFactory ->
-        field.nameIdentifier.replace(factory.createIdentifier("f"))
-      }
+    doFieldTest { field: PsiField, factory: PsiElementFactory ->
+      field.nameIdentifier.replace(factory.createIdentifier("f"))
     }
   }
 
   @Test
   fun testChangeFieldType(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doFieldTest { field: PsiField, factory: PsiElementFactory ->
-        field.typeElement?.replace(factory.createTypeElementFromText(CommonClassNames.JAVA_LANG_INTEGER, null))
-      }
+    doFieldTest { field: PsiField, factory: PsiElementFactory ->
+      field.typeElement?.replace(factory.createTypeElementFromText(CommonClassNames.JAVA_LANG_INTEGER, null))
     }
   }
 
   @Test
   fun testMakeFieldPackagePrivate(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doFieldTest { psiField, _ ->
-        psiField.modifierList?.setModifierProperty(PsiModifier.PUBLIC, false)
-      }
+    doFieldTest { psiField, _ ->
+      psiField.modifierList?.setModifierProperty(PsiModifier.PUBLIC, false)
     }
   }
 
   @Test
   fun testMakeFieldPrivate(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doFieldTest { psiField, _ ->
-        psiField.modifierList?.setModifierProperty(PsiModifier.PUBLIC, false)
-        psiField.modifierList?.setModifierProperty(PsiModifier.PRIVATE, true)
-      }
+    doFieldTest { psiField, _ ->
+      psiField.modifierList?.setModifierProperty(PsiModifier.PUBLIC, false)
+      psiField.modifierList?.setModifierProperty(PsiModifier.PRIVATE, true)
     }
   }
 
   @Test
   fun testMakeFieldNonStatic(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doFieldTest { psiField, _ ->
-        psiField.modifierList?.setModifierProperty(PsiModifier.STATIC, false)
-      }
+    doFieldTest { psiField, _ ->
+      psiField.modifierList?.setModifierProperty(PsiModifier.STATIC, false)
     }
   }
 
   @Test
   fun testMakeFieldFinal(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      doFieldTest { psiField, _ ->
-        psiField.modifierList?.setModifierProperty(PsiModifier.FINAL, true)
-      }
+    doFieldTest { psiField, _ ->
+      psiField.modifierList?.setModifierProperty(PsiModifier.FINAL, true)
     }
   }
 
@@ -107,26 +94,22 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
+    problems.prepareTest(targetClass)
+    val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
 
-        val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-
-        changeField(targetClass) {
-          val replacement = factory.createFieldFromText("public static String f;", targetClass)
-          it.replace(replacement)
-        }
-
-        assertTrue(problems.hasReportedProblems<PsiLocalVariable>(refClass))
-
-        changeField(targetClass) {
-          val replacement = factory.createFieldFromText("public static String field;", targetClass)
-          it.replace(replacement)
-        }
-
-        assertThat(problems.getProblems()).isEmpty()
-      }
+    changeField(targetClass) {
+      val replacement = factory.createFieldFromText("public static String f;", targetClass)
+      it.replace(replacement)
     }
+
+    assertTrue(problems.hasReportedProblems<PsiLocalVariable>(refClass))
+
+    changeField(targetClass) {
+      val replacement = factory.createFieldFromText("public static String field;", targetClass)
+      it.replace(replacement)
+    }
+
+    assertThat(problems.getProblems()).isEmpty()
   }
 
   @Test
@@ -153,20 +136,19 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(bClass) {
-        val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-        val field = factory.createFieldFromText("public static String mySpecialField;", bClass)
-        WriteCommandAction.runWriteCommandAction(myFixture.project) { bClass.add(field) }
-        myFixture.doHighlighting()
-        assertThat(problems.getProblems()).isEmpty()
-
-        myFixture.openFileInEditor(aClass.containingFile.virtualFile)
-        myFixture.doHighlighting()
-        changeField(aClass) { it.modifierList?.setModifierProperty(PsiModifier.STATIC, false) }
-        assertTrue(problems.hasReportedProblems<PsiLocalVariable>(refClass))
-      }
+    problems.prepareTest(bClass)
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      val field = factory.createFieldFromText("public static String mySpecialField;", bClass)
+      bClass.add(field)
     }
+    myFixture.doHighlighting()
+    assertThat(problems.getProblems()).isEmpty()
+
+    withContext(Dispatchers.EDT) { myFixture.openFileInEditor(aClass.containingFile.virtualFile) }
+    myFixture.doHighlighting()
+    changeField(aClass) { it.modifierList?.setModifierProperty(PsiModifier.STATIC, false) }
+    assertTrue(problems.hasReportedProblems<PsiLocalVariable>(refClass))
   }
 
   @Test
@@ -195,17 +177,14 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(bClass) {
-        val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-        val field = factory.createFieldFromText("public static String field;", bClass)
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          bClass.add(field)
-        }
-        myFixture.doHighlighting()
-        assertTrue(problems.hasReportedProblems<PsiLocalVariable>(cClass))
-      }
+    problems.prepareTest(bClass)
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      val field = factory.createFieldFromText("public static String field;", bClass)
+      bClass.add(field)
     }
+    myFixture.doHighlighting()
+    assertTrue(problems.hasReportedProblems<PsiLocalVariable>(cClass))
   }
 
   @Test
@@ -217,41 +196,37 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      val refClassText = """
-        package bar;
-        import foo.A;
-        public class classname {
-          void test() {
-            String field = A.field;
-          }
+    val refClassText = """
+      package bar;
+      import foo.A;
+      public class classname {
+        void test() {
+          String field = A.field;
         }
-      """.trimIndent()
-
-      val nRefClasses = 3
-      val refClasses = sequenceOf(0, 1, 2)
-        .map { myFixture.addClass(refClassText.replace("classname", "RefClass$it")) }
-        .toList()
-
-
-      Registry.get("ide.unused.symbol.calculation.maxFilesToSearchUsagesIn").setValue(nRefClasses + 1)
-
-      problems.doTest(targetClass) {
-        val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-
-        changeField(targetClass) { it.nameIdentifier.replace(factory.createIdentifier("f")) }
-        assertTrue(problems.hasReportedProblems<PsiLocalVariable>(*refClasses.toTypedArray()))
-
-        changeField(targetClass) { it.nameIdentifier.replace(factory.createIdentifier("field")) }
-        val psiFile = targetClass.containingFile
-        assertThat(problems.getProblems()).isEmpty()
-
-        myFixture.addClass(refClassText.replace("classname", "RefClass$nRefClasses"))
-
-        changeField(targetClass) { it.nameIdentifier.replace(factory.createIdentifier("f")) }
-        assertThat(problems.getProblems()).isEmpty()
       }
-    }
+    """.trimIndent()
+
+    val nRefClasses = 3
+    val refClasses = sequenceOf(0, 1, 2)
+      .map { myFixture.addClass(refClassText.replace("classname", "RefClass$it")) }
+      .toList()
+
+
+    withContext(Dispatchers.EDT) { Registry.get("ide.unused.symbol.calculation.maxFilesToSearchUsagesIn").setValue(nRefClasses + 1) }
+
+    problems.prepareTest(targetClass)
+    val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+
+    changeField(targetClass) { it.nameIdentifier.replace(factory.createIdentifier("f")) }
+    assertTrue(problems.hasReportedProblems<PsiLocalVariable>(*refClasses.toTypedArray()))
+
+    changeField(targetClass) { it.nameIdentifier.replace(factory.createIdentifier("field")) }
+    assertThat(problems.getProblems()).isEmpty()
+
+    myFixture.addClass(refClassText.replace("classname", "RefClass$nRefClasses"))
+
+    changeField(targetClass) { it.nameIdentifier.replace(factory.createIdentifier("f")) }
+    assertThat(problems.getProblems()).isEmpty()
   }
 
   @Test
@@ -271,40 +246,36 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      Registry.get("ide.unused.symbol.calculation.maxFilesToSearchUsagesIn").setValue(2)
+    withContext(Dispatchers.EDT) { Registry.get("ide.unused.symbol.calculation.maxFilesToSearchUsagesIn").setValue(2) }
 
-      problems.doTest(targetClass) {
+    problems.prepareTest(targetClass)
+    val outsideRefClass = myFixture.addClass("""
+    package bar;
 
-        val outsideRefClass = myFixture.addClass("""
-        package bar;
+    import foo.A;
 
-        import foo.A;
-
-        public class RefClass1 {
-          void test() {
-            System.out.println(A.field);
-          }
-        }
-      """.trimIndent())
-
-        val factory = JavaPsiFacade.getElementFactory(myFixture.project)
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val psiField = factory.createFieldFromText("static final String field = \"foo\";", null)
-          targetClass.add(psiField)
-        }
-        myFixture.doHighlighting()
-
-        assertFalse(problems.hasReportedProblems<PsiStatement>(outsideRefClass))
-        myFixture.doHighlighting()
-        assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(packageRefClass))
-
-        changeField(targetClass) { field -> field.modifierList?.setModifierProperty(PsiModifier.PUBLIC, true) }
-        // too many usages now, cannot analyse all of them, so we give up and remove old errors
-        assertFalse(problems.hasReportedProblems<PsiStatement>(outsideRefClass))
-        assertFalse(problems.hasReportedProblems<PsiAssignmentExpression>(packageRefClass))
+    public class RefClass1 {
+      void test() {
+        System.out.println(A.field);
       }
     }
+  """.trimIndent())
+
+    val factory = JavaPsiFacade.getElementFactory(myFixture.project)
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val psiField = factory.createFieldFromText("static final String field = \"foo\";", null)
+      targetClass.add(psiField)
+    }
+    myFixture.doHighlighting()
+
+    assertFalse(problems.hasReportedProblems<PsiStatement>(outsideRefClass))
+    myFixture.doHighlighting()
+    assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(packageRefClass))
+
+    changeField(targetClass) { field -> field.modifierList?.setModifierProperty(PsiModifier.PUBLIC, true) }
+    // too many usages now, cannot analyse all of them, so we give up and remove old errors
+    assertFalse(problems.hasReportedProblems<PsiStatement>(outsideRefClass))
+    assertFalse(problems.hasReportedProblems<PsiAssignmentExpression>(packageRefClass))
   }
 
   @Test
@@ -327,22 +298,15 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        val fields = targetClass.fields
-        val field = fields[0]
-
-        WriteCommandAction.runWriteCommandAction(myFixture.project) {
-          val modifiers = field.modifierList!!
-          modifiers.setModifierProperty(PsiModifier.PUBLIC, true)
-          modifiers.setModifierProperty(PsiModifier.STATIC, false)
-        }
-        myFixture.doHighlighting()
-        val inlays = ProjectProblemUtils.getReportedProblems(
-          myFixture.editor)
-        assertThat(inlays.entries).hasSize(1)
-      }
+    problems.prepareTest(targetClass)
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val modifiers = targetClass.fields[0].modifierList!!
+      modifiers.setModifierProperty(PsiModifier.PUBLIC, true)
+      modifiers.setModifierProperty(PsiModifier.STATIC, false)
     }
+    myFixture.doHighlighting()
+    val inlays = problems.getReportedProblems()
+    assertThat(inlays.entries).hasSize(1)
   }
 
   @Test
@@ -364,21 +328,18 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeField(targetClass) {
-          val modifiers = it.modifierList!!
-          modifiers.setModifierProperty(PsiModifier.PUBLIC, true)
-        }
-        assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
-
-        changeField(targetClass) {
-          val modifiers = it.modifierList!!
-          modifiers.setModifierProperty(PsiModifier.FINAL, false)
-        }
-        assertThat(problems.getProblems()).isEmpty()
-      }
+    problems.prepareTest(targetClass)
+    changeField(targetClass) {
+      val modifiers = it.modifierList!!
+      modifiers.setModifierProperty(PsiModifier.PUBLIC, true)
     }
+    assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
+
+    changeField(targetClass) {
+      val modifiers = it.modifierList!!
+      modifiers.setModifierProperty(PsiModifier.FINAL, false)
+    }
+    assertThat(problems.getProblems()).isEmpty()
   }
 
   @Test
@@ -400,16 +361,13 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeField(targetClass) { psiField ->
-          val identifier = psiField.nameIdentifier
-          val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-          identifier.replace(factory.createIdentifier("BAR"))
-        }
-        assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
-      }
+    problems.prepareTest(targetClass)
+    changeField(targetClass) { psiField ->
+      val identifier = psiField.nameIdentifier
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      identifier.replace(factory.createIdentifier("BAR"))
     }
+    assertTrue(problems.hasReportedProblems<PsiDeclarationStatement>(refClass))
   }
 
   @Test
@@ -436,26 +394,23 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    withContext(Dispatchers.EDT) {
-      problems.doTest(targetClass) {
-        changeField(targetClass) { psiField ->
-          psiField.modifierList?.setModifierProperty(PsiModifier.PUBLIC, true)
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).hasSize(1)
-
-        changeField(targetClass) { psiField ->
-          val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-          val typeElement = factory.createTypeElementFromText("Id<String>", targetClass)
-          psiField.typeElement?.replace(typeElement)
-        }
-
-        assertThat(ProjectProblemUtils.getReportedProblems(myFixture.editor).entries).isEmpty()
-      }
+    problems.prepareTest(targetClass)
+    changeField(targetClass) { psiField ->
+      psiField.modifierList?.setModifierProperty(PsiModifier.PUBLIC, true)
     }
+
+    assertThat(problems.getReportedProblems().entries).hasSize(1)
+
+    changeField(targetClass) { psiField ->
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      val typeElement = factory.createTypeElementFromText("Id<String>", targetClass)
+      psiField.typeElement?.replace(typeElement)
+    }
+
+    assertThat(problems.getReportedProblems().entries).isEmpty()
   }
 
-  private fun doFieldTest(fieldChangeAction: (PsiField, PsiElementFactory) -> Unit) {
+  private suspend fun doFieldTest(fieldChangeAction: (PsiField, PsiElementFactory) -> Unit) {
     val targetClass = myFixture.addClass("""
       package foo;
       public class A {
@@ -473,21 +428,21 @@ internal class FieldProblemsTest {
       }
     """.trimIndent())
 
-    problems.doTest(targetClass) {
-      changeField(targetClass) {
-        val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
-        fieldChangeAction(it, factory)
-      }
-      assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
+    problems.prepareTest(targetClass)
+    changeField(targetClass) {
+      val factory = JavaPsiFacade.getInstance(myFixture.project).elementFactory
+      fieldChangeAction(it, factory)
     }
+    assertTrue(problems.hasReportedProblems<PsiAssignmentExpression>(refClass))
   }
 
   private fun changeField(targetClass: PsiClass, changeAction: (PsiField) -> Unit) {
-    val fields = targetClass.fields
-    assertThat(fields).hasSize(1)
-    val field = fields[0]
-
-    WriteCommandAction.runWriteCommandAction(myFixture.project) { changeAction(field) }
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      val fields = targetClass.fields
+      assertThat(fields).hasSize(1)
+      val field = fields[0]
+      changeAction(field)
+    }
     myFixture.doHighlighting()
   }
 }

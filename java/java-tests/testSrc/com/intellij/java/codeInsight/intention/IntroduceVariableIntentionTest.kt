@@ -96,8 +96,9 @@ class IntroduceVariableIntentionTest {
   }
 
   private suspend fun checkPreviewAndResult(@Language("Java") after: String, intentionName: String) {
+    val intention = myFixture.findSingleIntention(intentionName)
     withContext(Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(intentionName))
+      myFixture.checkPreviewAndLaunchAction(intention)
       myFixture.checkResult(after)
     }
   }

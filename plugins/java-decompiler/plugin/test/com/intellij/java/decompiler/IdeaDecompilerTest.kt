@@ -49,6 +49,7 @@ import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -307,23 +308,16 @@ class IdeaDecompilerTest {
   @Test
   fun testHighlighting(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     myFixture.setReadEditorMarkupModel(true)
-    withContext(Dispatchers.EDT) {
+    runInEdtAndWait(writeIntent = false) {
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project, Runnable {
-        myFixture.openFileInEditor(getTestFile("Navigation.class"))
-        myFixture.editor.caretModel.moveToOffset(offset(11, 14))  // m2(): usage, declaration
-        assertEquals(2, highlightUnderCaret().size)
-        myFixture.editor.caretModel.moveToOffset(offset(14, 10))  // m2(): usage, declaration
-        assertEquals(2, highlightUnderCaret().size)
-        myFixture.editor.caretModel.moveToOffset(offset(14, 17))  // int i: usage, declaration
-        assertEquals(2, highlightUnderCaret().size)
-        myFixture.editor.caretModel.moveToOffset(offset(15, 21))  // int i: usage, declaration
-        assertEquals(2, highlightUnderCaret().size)
-        myFixture.editor.caretModel.moveToOffset(offset(15, 13))  // int r: usage, declaration
-        assertEquals(2, highlightUnderCaret().size)
-        myFixture.editor.caretModel.moveToOffset(offset(16, 28))  // int r: usage, declaration
-        assertEquals(2, highlightUnderCaret().size)
-        myFixture.editor.caretModel.moveToOffset(offset(19, 24))  // throws: declaration, m4() call
-        assertEquals(2, highlightUnderCaret().size)
+        runInEdtAndWait { myFixture.openFileInEditor(getTestFile("Navigation.class")) }
+        assertEquals(2, highlightUnderCaret(11, 14).size)  // m2(): usage, declaration
+        assertEquals(2, highlightUnderCaret(14, 10).size)  // m2(): usage, declaration
+        assertEquals(2, highlightUnderCaret(14, 17).size)  // int i: usage, declaration
+        assertEquals(2, highlightUnderCaret(15, 21).size)  // int i: usage, declaration
+        assertEquals(2, highlightUnderCaret(15, 13).size)  // int r: usage, declaration
+        assertEquals(2, highlightUnderCaret(16, 28).size)  // int r: usage, declaration
+        assertEquals(2, highlightUnderCaret(19, 24).size)  // throws: declaration, m4() call
       })
     }
   }
@@ -331,8 +325,8 @@ class IdeaDecompilerTest {
   @Test
   fun testNameHighlightingInsideCompiledFile(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     myFixture.setReadEditorMarkupModel(true)
-    withContext(Dispatchers.EDT) {
-      myFixture.openFileInEditor(getTestFile("NamesHighlightingInsideCompiledFile.class"))
+    runInEdtAndWait { myFixture.openFileInEditor(getTestFile("NamesHighlightingInsideCompiledFile.class")) }
+    runInEdtAndWait(writeIntent = false) {
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project, Runnable {
         val infos = myFixture.doHighlighting()
         assertTrue(infos.all { info: HighlightInfo -> info.severity === HighlightInfoType.SYMBOL_TYPE_SEVERITY }, infos.toString())
@@ -344,8 +338,8 @@ class IdeaDecompilerTest {
   @Test
   fun testNameHighlightingInsideCompiledModuleFile(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     myFixture.setReadEditorMarkupModel(true)
-    withContext(Dispatchers.EDT) {
-      myFixture.openFileInEditor(getTestFile("module-info.class"))
+    runInEdtAndWait { myFixture.openFileInEditor(getTestFile("module-info.class")) }
+    runInEdtAndWait(writeIntent = false) {
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project, Runnable {
         val infos = myFixture.doHighlighting()
           .filter { it.severity === HighlightInfoType.SYMBOL_TYPE_SEVERITY }
@@ -361,8 +355,8 @@ class IdeaDecompilerTest {
     myFixture.setReadEditorMarkupModel(true)
     val testFile = getTestFile("RecordHighlighting.class")
     testFile.parent.children; testFile.parent.refresh(false, true)  // inner classes
-    withContext(Dispatchers.EDT) {
-      myFixture.openFileInEditor(testFile)
+    runInEdtAndWait { myFixture.openFileInEditor(testFile) }
+    runInEdtAndWait(writeIntent = false) {
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project, Runnable {
         val infos = myFixture.doHighlighting()
           .filter { it.severity === HighlightInfoType.SYMBOL_TYPE_SEVERITY }
@@ -372,7 +366,8 @@ class IdeaDecompilerTest {
     }
   }
 
-  private fun highlightUnderCaret(): List<HighlightInfo> {
+  private fun highlightUnderCaret(line: Int, column: Int): List<HighlightInfo> {
+    runInEdtAndWait { myFixture.editor.caretModel.moveToOffset(offset(line, column)) }
     IdentifierHighlighterPassFactory.waitForIdentifierHighlighting(myFixture.editor)
     return myFixture.doHighlighting().filter { it.severity === HighlightInfoType.ELEMENT_UNDER_CARET_SEVERITY }
   }

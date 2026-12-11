@@ -90,9 +90,9 @@ public class LibraryUseSearchUsingScopeEnlargerTest {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiClass sourceClass = ReadAction.computeBlocking(() -> myFixture.findClass("TestSrcInterface"));
 
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.openFileInEditor(sourceClass.getContainingFile().getVirtualFile()));
+    myFixture.doHighlighting();
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.openFileInEditor(sourceClass.getContainingFile().getVirtualFile());
-      myFixture.doHighlighting();
       Document document = myFixture.getDocument(sourceClass.getContainingFile());
 
       List<LineMarkerInfo<?>> lineMarkers = LineMarkersPass.getDisplayedLineMarkers(document, myFixture.getProject());

@@ -32,8 +32,9 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
     val relativePath = "gradle/wrapper/gradle-wrapper.properties"
     writeTextAndCommit(relativePath, expression)
     runInEdtAndWait {
-      codeInsightFixture.testHighlighting(true, false, true, getFile(relativePath))
+      codeInsightFixture.openFileInEditor(getFile(relativePath))
     }
+    codeInsightFixture.checkHighlighting(true, false, true)
   }
 
   private fun testIntention(before: String, after: String, intentionPrefix: String) {
@@ -42,7 +43,9 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
     writeTextAndCommit(relativePath, before)
     runInEdtAndWait {
       codeInsightFixture.configureFromExistingVirtualFile(getFile(relativePath))
-      val intention = codeInsightFixture.filterAvailableIntentions(intentionPrefix).single()
+    }
+    val intention = codeInsightFixture.filterAvailableIntentions(intentionPrefix).single()
+    runInEdtAndWait {
       codeInsightFixture.launchAction(intention)
       codeInsightFixture.checkResult(after)
       gradleFixture.fileFixture.rollback(relativePath)

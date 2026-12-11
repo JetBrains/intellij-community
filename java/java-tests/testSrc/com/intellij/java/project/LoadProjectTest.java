@@ -81,28 +81,30 @@ public class LoadProjectTest {
     assertNotNull(a);
     PsiFile fileA = ReadAction.computeBlocking(() -> PsiManager.getInstance(myProject).findFile(a));
     assertNotNull(fileA);
-    EdtTestUtil.runInEdtAndWait(() -> {
+    Editor editorA = EdtTestUtil.runInEdtAndGet(() -> {
       fileA.navigate(true);
-      Editor editorA = FileEditorManager.getInstance(myProject).openTextEditor(new OpenFileDescriptor(myProject, a), true);
+      Editor editor = FileEditorManager.getInstance(myProject).openTextEditor(new OpenFileDescriptor(myProject, a), true);
       PsiDocumentManager.getInstance(myProject).commitAllDocuments();
-      EditorTestUtil.waitForLoading(editorA);
+      EditorTestUtil.waitForLoading(editor);
 
-      assertNotNull(editorA);
-      CodeInsightTestFixtureImpl.instantiateAndRun(fileA, editorA, new int[] {Pass.EXTERNAL_TOOLS}, false);
+      assertNotNull(editor);
+      return editor;
     });
+    CodeInsightTestFixtureImpl.instantiateAndRun(fileA, editorA, new int[] {Pass.EXTERNAL_TOOLS}, false);
 
     VirtualFile b = src.findFileByRelativePath("/x/BClass.java");
     assertNotNull(b);
     PsiFile fileB = ReadAction.computeBlocking(() -> PsiManager.getInstance(myProject).findFile(b));
     assertNotNull(fileB);
-    EdtTestUtil.runInEdtAndWait(() -> {
+    Editor editorB = EdtTestUtil.runInEdtAndGet(() -> {
       fileB.navigate(true);
-      Editor editorB = FileEditorManager.getInstance(myProject).openTextEditor(new OpenFileDescriptor(myProject, b), true);
+      Editor editor = FileEditorManager.getInstance(myProject).openTextEditor(new OpenFileDescriptor(myProject, b), true);
       PsiDocumentManager.getInstance(myProject).commitAllDocuments();
 
-      assertNotNull(editorB);
-      CodeInsightTestFixtureImpl.instantiateAndRun(fileB, editorB, new int[]{Pass.EXTERNAL_TOOLS}, false);
+      assertNotNull(editor);
+      return editor;
     });
+    CodeInsightTestFixtureImpl.instantiateAndRun(fileB, editorB, new int[]{Pass.EXTERNAL_TOOLS}, false);
 
     FileEditor[] allEditors = FileEditorManager.getInstance(myProject).getAllEditors();
     assertEquals(2, allEditors.length);

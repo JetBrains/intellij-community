@@ -83,7 +83,9 @@ public class CreateSubclassTest {
                              "class Scrat<caret>ch { }", ScratchFileService.Option.create_if_missing);
       assertNotNull(scratch);
       myFixture.configureFromExistingVirtualFile(scratch);
-      IntentionAction intention = myFixture.findSingleIntention("Create subclass");
+    });
+    IntentionAction intention = myFixture.findSingleIntention("Create subclass");
+    EdtTestUtil.runInEdtAndWait(() -> {
       assertNotNull(intention);
       intention.invoke(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile());
       myFixture.checkResult("""
@@ -96,9 +98,9 @@ public class CreateSubclassTest {
 
   private void doTestIntention(String hint) {
     LightJavaCodeInsightTestFixture myFixture = multiFile.get().getFixture();
+    myFixture.configureByFile(myFixture.getTestName(false) + ".java");
+    IntentionAction action = myFixture.findSingleIntention(hint);
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.configureByFile(myFixture.getTestName(false) + ".java");
-      IntentionAction action = myFixture.findSingleIntention(hint);
       myFixture.launchAction(action);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       myFixture.checkResultByFile(myFixture.getTestName(false) + ".after.java");

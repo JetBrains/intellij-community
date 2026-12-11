@@ -5,6 +5,7 @@ import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
 import com.intellij.util.PathUtil;
@@ -16,6 +17,11 @@ import org.testng.annotations.DataProvider;
  * @author Bas Leijdekkers
  */
 public class AssertsWithoutMessagesTestNGInspectionTest extends JavaCodeInsightFixtureTestCase {
+  @Override
+  protected boolean runInDispatchThread() {
+    return false;
+  }
+
 
   public void testInspection() {
     myFixture.enableInspections(AssertWithoutMessageInspection.class);
@@ -37,8 +43,10 @@ public class AssertsWithoutMessagesTestNGInspectionTest extends JavaCodeInsightF
 
     final IntentionAction intention = myFixture.getAvailableIntention("Add error message");
     assertNotNull(intention);
-    myFixture.launchAction(intention);
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.launchAction(intention);
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
+    });
     myFixture.checkResult("""
                             import org.testng.annotations.Test;
                             import static org.testng.Assert.*;

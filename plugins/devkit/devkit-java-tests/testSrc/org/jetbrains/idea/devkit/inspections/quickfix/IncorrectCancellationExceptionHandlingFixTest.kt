@@ -37,40 +37,45 @@ class IncorrectCancellationExceptionHandlingFixTest {
   }
 
   @Test
-  fun testInsertRethrowHelperInPceCatch(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      LightDevKitInspectionFixture.doFixTest(myFixture,
-                                         DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"),
-                                         "java", myFixture.getTestName(false))
-    }
+  fun testInsertRethrowHelperInPceCatch() {
+    LightDevKitInspectionFixture.doFixTest(
+      myFixture,
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"),
+      "java",
+      myFixture.getTestName(false),
+    )
   }
 
   @Test
-  fun testRemoveLoggingStatement(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      LightDevKitInspectionFixture.doFixTest(myFixture, DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"),
-                                         "java", myFixture.getTestName(false))
-    }
+  fun testRemoveLoggingStatement() {
+    LightDevKitInspectionFixture.doFixTest(
+      myFixture,
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"),
+      "java",
+      myFixture.getTestName(false),
+    )
   }
 
   @Test
-  fun testInsertRethrowHelperInBroadCatch(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      LightDevKitInspectionFixture.doFixTest(myFixture,
-                                         DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"),
-                                         "java", myFixture.getTestName(false))
-    }
+  fun testInsertRethrowHelperInBroadCatch() {
+    LightDevKitInspectionFixture.doFixTest(
+      myFixture,
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"),
+      "java",
+      myFixture.getTestName(false),
+    )
   }
 
   @Test
   fun testInsertRethrowHelperBeforeLogInBroadCatch(): Unit = timeoutRunBlocking {
     val testName = myFixture.getTestName(false)
     myFixture.testHighlighting("$testName.java")
+    assertThat(myFixture.filterAvailableIntentions(
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"))).isEmpty()
+    val intention = myFixture.findSingleIntention(
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"))
     withContext(Dispatchers.EDT) {
-      assertThat(myFixture.filterAvailableIntentions(
-        DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"))).isEmpty()
-      myFixture.launchAction(myFixture.findSingleIntention(
-        DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name")))
+      myFixture.launchAction(intention)
       myFixture.checkResultByFile("${testName}_after.java")
     }
   }
@@ -80,11 +85,12 @@ class IncorrectCancellationExceptionHandlingFixTest {
   fun testInsertRethrowHelperBeforeLogInMultiCatch(): Unit = timeoutRunBlocking {
     val testName = myFixture.getTestName(false)
     myFixture.testHighlighting("$testName.java")
+    assertThat(myFixture.filterAvailableIntentions(
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"))).isEmpty()
+    val intention = myFixture.findSingleIntention(
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"))
     withContext(Dispatchers.EDT) {
-      assertThat(myFixture.filterAvailableIntentions(
-        DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"))).isEmpty()
-      myFixture.launchAction(myFixture.findSingleIntention(
-        DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name")))
+      myFixture.launchAction(intention)
       myFixture.checkResultByFile("${testName}_after.java")
     }
   }

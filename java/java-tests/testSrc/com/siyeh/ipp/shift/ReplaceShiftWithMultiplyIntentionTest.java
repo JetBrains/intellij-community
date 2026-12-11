@@ -2,7 +2,6 @@
 package com.siyeh.ipp.shift;
 
 import com.intellij.pom.java.LanguageLevel;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
@@ -67,20 +66,18 @@ public class ReplaceShiftWithMultiplyIntentionTest {
   private void doTestJava7(String testName, String intentionName) {
     LightJavaCodeInsightTestFixture myFixture = ipp.get().getFixture();
     IdeaTestUtil.withLevel(myFixture.getModule(), LanguageLevel.JDK_1_7, () -> {
-      EdtTestUtil.runInEdtAndWait(() -> CodeInsightTestUtil.doIntentionTest(myFixture, intentionName, testName + ".java", testName + "_semChange_after.java"));
+      CodeInsightTestUtil.doIntentionTest(myFixture, intentionName, testName + ".java", testName + "_semChange_after.java");
     });
   }
 
   private void doTestWithChooser(String testName, String operator, String selectedOption) {
     LightJavaCodeInsightTestFixture myFixture = ipp.get().getFixture();
     UiInterceptors.register(new ChooserInterceptor(null, Pattern.quote(selectedOption)));
-    EdtTestUtil.runInEdtAndWait(() -> {
-      CodeInsightTestUtil.doIntentionTest(
-        myFixture,
-        "Replace '" + operator + "' with division",
-        testName + ".java",
-        testName + "_semChange_after.java"
-      );
-    });
+    CodeInsightTestUtil.doIntentionTest(
+      myFixture,
+      "Replace '" + operator + "' with division",
+      testName + ".java",
+      testName + "_semChange_after.java"
+    );
   }
 }

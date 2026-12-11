@@ -69,8 +69,8 @@ public class ExternalAnnotationsTest {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new UnusedSymbolLocalInspection());
     myFixture.configureByFiles("src/safeDelete/Hello.java", "content/anno/safeDelete/annotations.xml");
+    IntentionAction intention = myFixture.getAvailableIntention("Safe delete 'test(List<String>)'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction intention = myFixture.getAvailableIntention("Safe delete 'test(List<String>)'");
       myFixture.launchAction(intention);
       myFixture.checkResultByFile("content/anno/safeDelete/annotations.xml",
                                   "content/anno/safeDelete/annotations_after.xml",
@@ -82,8 +82,8 @@ public class ExternalAnnotationsTest {
   public void testMakeExplicit() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("src/makeExplicit/Hello.java", "content/anno/makeExplicit/annotations.xml");
+    IntentionAction intention = myFixture.getAvailableIntention("Insert '@Contract(pure=true) @NotNull'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction intention = myFixture.getAvailableIntention("Insert '@Contract(pure=true) @NotNull'");
       myFixture.launchAction(intention);
       myFixture.checkResultByFile("content/anno/makeExplicit/annotations.xml",
                                   "content/anno/makeExplicit/annotations_after.xml",
@@ -98,8 +98,8 @@ public class ExternalAnnotationsTest {
   public void testMakeExplicitParam() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("src/makeExplicitParam/Hello.java", "content/anno/makeExplicitParam/annotations.xml");
+    IntentionAction intention = myFixture.getAvailableIntention("Insert '@NotNull @Unmodifiable'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction intention = myFixture.getAvailableIntention("Insert '@NotNull @Unmodifiable'");
       myFixture.launchAction(intention);
       myFixture.checkResultByFile("content/anno/makeExplicitParam/annotations.xml",
                                   "content/anno/makeExplicitParam/annotations_after.xml",
@@ -114,8 +114,8 @@ public class ExternalAnnotationsTest {
   public void testDeannotate() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("src/deannotate/Hello.java", "content/anno/deannotate/annotations.xml");
+    IntentionAction intention = myFixture.getAvailableIntention(JavaBundle.message("deannotate.intention.action.several.text"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction intention = myFixture.getAvailableIntention(JavaBundle.message("deannotate.intention.action.several.text"));
       myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       myFixture.checkResultByFile("content/anno/deannotate/annotations.xml",
@@ -162,16 +162,15 @@ public class ExternalAnnotationsTest {
     inspection.setIgnoreForAllButNls(true);
     myFixture.enableInspections(inspection);
 
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.testHighlighting(true, false, false, "src/i18n/Foo.java"));
+    myFixture.testHighlighting(true, false, false, "src/i18n/Foo.java");
   }
 
   @Test
   public void testBringToSrc() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("src/toSrc/Foo.java", "content/anno/toSrc/annotations.xml");
+    IntentionAction action = myFixture.findSingleIntention("Insert '@Deprecated'");
     EdtTestUtil.runInEdtAndWait(() -> {
-
-      IntentionAction action = myFixture.findSingleIntention("Insert '@Deprecated'");
       assertNotNull(action);
 
       myFixture.launchAction(action);
@@ -187,9 +186,8 @@ public class ExternalAnnotationsTest {
   public void testFromSrcToExternal() {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("src/fromSrc/Foo.java", "content/anno/fromSrc/annotations.xml");
+    IntentionAction action = myFixture.findSingleIntention(JavaBundle.message("intention.text.annotate.externally"));
     EdtTestUtil.runInEdtAndWait(() -> {
-
-      IntentionAction action = myFixture.findSingleIntention(JavaBundle.message("intention.text.annotate.externally"));
       assertNotNull(action);
 
       myFixture.launchAction(action);

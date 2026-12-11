@@ -83,7 +83,9 @@ public class JavaFoldingTest {
       assertNotNull(myFixture.getEditor().getFoldingModel().getCollapsedRegionAtOffset(10));
 
       myFixture.type("import ");
-      myFixture.doHighlighting();
+    });
+    myFixture.doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
       assertNull(myFixture.getEditor().getFoldingModel().getCollapsedRegionAtOffset(46));
     });
   }
@@ -297,9 +299,10 @@ public class JavaFoldingTest {
 
       myFixture.getEditor().getCaretModel().moveToOffset(myFixture.getEditor().getDocument().getText().indexOf("();") + 1);
       myFixture.type("2");
-      myFixture.doHighlighting();
-      closureStartFold = foldingModel.getCollapsedRegionAtOffset(text.indexOf("Runnable"));
-      assertNotNull(closureStartFold);
+    });
+    myFixture.doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertNotNull(myFixture.getEditor().getFoldingModel().getCollapsedRegionAtOffset(text.indexOf("Runnable")));
     });
   }
 
@@ -1117,7 +1120,9 @@ public class JavaFoldingTest {
       assertTopLevelFoldRegionsState("[FoldRegion +(56:143), placeholder='(Runnable) () → { ', FoldRegion +(164:188), placeholder=' }']");
       myFixture.getEditor().getCaretModel().moveToOffset(myFixture.getEditor().getDocument().getText().indexOf("SwingUtilities"));
       myFixture.type(" ");
-      myFixture.doHighlighting();
+    });
+    myFixture.doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
       assertTopLevelFoldRegionsState("[FoldRegion +(57:144), placeholder='(Runnable) () → { ', FoldRegion +(165:189), placeholder=' }']");
     });
   }
@@ -1152,7 +1157,9 @@ public class JavaFoldingTest {
         }""");
       virtualFile.refresh(false, false);
 
-      myFixture.doHighlighting();
+    });
+    myFixture.doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
       assertTopLevelFoldRegionsState("[FoldRegion +(24:83), placeholder='{...}']");
     });
   }
@@ -1183,7 +1190,9 @@ public class JavaFoldingTest {
         }
       });
 
-      myFixture.doHighlighting();
+    });
+    myFixture.doHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
       assertTopLevelFoldRegionsState("[FoldRegion +(49:92), placeholder='otherMethod() → { ', FoldRegion +(113:123), placeholder=' }']");
     });
   }
@@ -1210,8 +1219,9 @@ public class JavaFoldingTest {
         assertTopLevelFoldRegionsState("[FoldRegion +(7:50), placeholder='...']");
 
         myFixture.type("Class t = TreeMap.class;");
-        myFixture.doHighlighting();// let auto-import complete
-        myFixture.checkResult("""
+      });
+      myFixture.doHighlighting();// let auto-import complete
+      myFixture.checkResult("""
           import java.util.ArrayList;
           import java.util.List;
           import java.util.TreeMap;
@@ -1223,7 +1233,8 @@ public class JavaFoldingTest {
                   Class t = TreeMap.class;<caret>
               }
           }""");
-        myFixture.doHighlighting();// update folding for the new text
+      myFixture.doHighlighting();// update folding for the new text
+      EdtTestUtil.runInEdtAndWait(() -> {
         assertTopLevelFoldRegionsState("[FoldRegion +(7:76), placeholder='...']");
       });
       return null;
@@ -1260,8 +1271,8 @@ public class JavaFoldingTest {
       }, myFixture.getTestRootDisposable());
       myFixture.getEditor().getCaretModel().moveToOffset(myFixture.getEditor().getDocument().getText().indexOf("SwingUtilities"));
       myFixture.type(" ");
-      myFixture.doHighlighting();
     });
+    myFixture.doHighlighting();
   }
 
   private void assertTopLevelFoldRegionsState(String expectedState) {

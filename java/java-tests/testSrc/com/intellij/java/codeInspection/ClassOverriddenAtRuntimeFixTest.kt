@@ -49,8 +49,9 @@ class ClassOverriddenAtRuntimeFixTest {
     val mainModule = findMainModule()
     assertOrder(mainModule, first = "DepModule", before = "Av2Module") // shadowing order before fix
 
+    val intention = myFixture.findSingleIntention("Move 'Av2Module' before 'DepModule'")
     withContext(Dispatchers.EDT) {
-      myFixture.launchAction(myFixture.findSingleIntention("Move 'Av2Module' before 'DepModule'"))
+      myFixture.launchAction(intention)
 
       assertOrder(mainModule, first = "Av2Module", before = "DepModule") // corrected order after fix
     }
@@ -64,8 +65,9 @@ class ClassOverriddenAtRuntimeFixTest {
       public class Main { A<caret> a; }
       """.trimIndent())
     myFixture.doHighlighting()
+    val intention = myFixture.findSingleIntention("Move 'Av2Module' before 'DepModule'")
     withContext(Dispatchers.EDT) {
-      myFixture.launchAction(myFixture.findSingleIntention("Move 'Av2Module' before 'DepModule'"))
+      myFixture.launchAction(intention)
     }
 
     IndexingTestUtil.suspendUntilIndexesAreReady(myFixture.project)
