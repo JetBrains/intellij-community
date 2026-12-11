@@ -3,11 +3,14 @@ package com.intellij.execution.testframework.ui
 
 import com.intellij.ide.nls.NlsMessages
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.NamedColorUtil
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class TestStatusLineTest : LightPlatformTestCase() {
+@TestApplication
+class TestStatusLineTest {
   private fun testStatus(
     testsTotal: Int,
     finishedTestsCount: Int,
@@ -26,6 +29,7 @@ class TestStatusLineTest : LightPlatformTestCase() {
     expectedDescription?.let { assertEquals(it, testStatusLine.stateDescription.toString()) }
   }
 
+  @Test
   fun testFinished() {
     val duration = 1L
     val durationText = NlsMessages.formatDurationApproximateNarrow(duration)
@@ -38,6 +42,7 @@ class TestStatusLineTest : LightPlatformTestCase() {
     testStatus(2, 2, 0, 2, 1L, 1L, "2 tests ignored", "2 tests total, $durationText")
   }
 
+  @Test
   fun testFinishedMixed() {
     val duration = 1L
     val durationText = NlsMessages.formatDurationApproximateNarrow(duration)
@@ -52,6 +57,7 @@ class TestStatusLineTest : LightPlatformTestCase() {
     testStatus(4, 4, 2, 1, 1L, 1L, "2 tests failed, 1 passed, 1 ignored", "4 tests total, $durationText")
   }
 
+  @Test
   fun testInProgress() {
     testStatus(9, 1, 0, 0, null, 0L, "1 test passed", "1 / 9 tests")
     testStatus(9, 2, 0, 0, null, 0L, "2 tests passed", "2 / 9 tests")
@@ -61,6 +67,7 @@ class TestStatusLineTest : LightPlatformTestCase() {
     testStatus(9, 2, 0, 2, null, 0L, "2 tests ignored", "2 / 9 tests")
   }
 
+  @Test
   fun testInProgressMixed() {
     testStatus(9, 3, 1, 0, null, 0L, "1 test failed, 2 passed", "3 / 9 tests")
     testStatus(9, 3, 2, 0, null, 0L, "2 tests failed, 1 passed", "3 / 9 tests")
@@ -72,6 +79,7 @@ class TestStatusLineTest : LightPlatformTestCase() {
     testStatus(9, 4, 2, 1, null, 0L, "2 tests failed, 1 passed, 1 ignored", "4 / 9 tests")
   }
 
+  @Test
   fun testStopped() {
     val duration = 1L
     val durationText = NlsMessages.formatDurationApproximateNarrow(duration)
@@ -93,6 +101,7 @@ class TestStatusLineTest : LightPlatformTestCase() {
     testStatus(9, 4, 2, 1, 1L, 1L, "Stopped. 2 tests failed, 1 passed, 1 ignored", "4 / 9 tests, $durationText")
   }
 
+  @Test
   fun testUnknownTestCount() {
     testStatus(-1, 2, 0, 0, null, 0L, "2 tests passed", "")
 
@@ -102,12 +111,14 @@ class TestStatusLineTest : LightPlatformTestCase() {
     testStatus(-1, 3, 1, 0, duration, duration, "Stopped. 1 test failed, 2 passed", "3 tests total, $durationText")
   }
 
+  @Test
   fun testOutdatedTestCount() {
     testStatus(9, 1, 2, 0, null, 0L, "2 tests failed", "2 / 9 tests")
     testStatus(9, 1, 0, 2, null, 0L, "2 tests ignored", "2 / 9 tests")
     testStatus(9, 1, 1, 1, null, 0L, "1 test failed, 1 ignored", "2 / 9 tests")
   }
 
+  @Test
   fun testColors() {
     val testStatusLine = TestStatusLine()
     ApplicationManager.getApplication().invokeAndWait {

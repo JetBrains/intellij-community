@@ -107,7 +107,6 @@ jvm_library(
         "//platform/lang-impl",
         "//platform/platform-impl:ide-impl",
         "//platform/xdebugger-api:debugger",
-        "//libraries/junit4",
         "//platform/core-ui",
         "//platform/ide-core-impl",
         "//platform/util:util-ui",
@@ -115,6 +114,8 @@ jvm_library(
         "//platform/xdebugger-impl:debugger-impl",
         "//platform/core-impl",
         "//platform/testRunner",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.platform.testRunner.tests` end
