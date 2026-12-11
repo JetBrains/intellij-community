@@ -1660,8 +1660,8 @@ internal class GhosttyTerminalEmulator private constructor(
     }
 
     /** See [com.intellij.terminal.emulator.restoreTerminalEmulator]. */
-    fun restoreFromSnapshot(snapshot: ByteArray, cellSize: CellPixelSize): GhosttyTerminalEmulator =
-      GhosttyTerminalEmulator(GhosttySnapshot.decode(snapshot), cellSize)
+    fun restoreFromSnapshot(snapshot: ByteArray, cellSize: CellPixelSize, progress: TerminalProgress? = null): GhosttyTerminalEmulator =
+      GhosttyTerminalEmulator(GhosttySnapshot.decode(snapshot), cellSize).also { it.progressReport = progress }
   }
 }
 

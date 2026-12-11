@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test
  */
 class TerminalEmulatorSnapshotTest {
 
+  @Test
+  fun restoresProgressFromEnvelopeAndAcceptsLaterReports() {
+    createTerminalEmulator(TerminalGridGeometry(TerminalSize(10, 3))).use { source ->
+      val bytes = checkNotNull(source.encodeSnapshot())
+      for (state in TerminalProgressState.entries) {
+        val progress = TerminalProgress(state, null)
+        restoreTerminalEmulator(bytes, CellPixelSize.UNKNOWN, progress).use { restored ->
+          assertThat(restored.progress).isEqualTo(progress)
+          restored.write(osc("9;4;1;73"))
+          assertThat(restored.progress).isEqualTo(TerminalProgress(TerminalProgressState.NORMAL, 73))
+          restored.write(osc("9;4;0"))
+          assertThat(restored.progress).isNull()
+        }
+      }
+    }
+  }
+
   // ---- what a restore keeps ----
 
   @Test

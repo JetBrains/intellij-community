@@ -15,6 +15,10 @@ import com.intellij.terminal.emulator.TerminalRow
 import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.emulator.Underline
 import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
+import com.intellij.terminal.emulator.TerminalProgress
+import com.intellij.terminal.emulator.TerminalProgressState as EmulatorProgressState
+import org.jetbrains.plugins.terminal.progress.TerminalProgressState
+import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
@@ -322,6 +326,7 @@ class TerminalEmulatorOutputProjector(private val emulator: TerminalEmulator) {
     isAltSendsEscape = false,
     isBracketedPasteMode = emulator.bracketedPaste,
     windowTitle = emulator.title,
+    terminalProgressState = emulator.progress.toTerminalProgressState().toDto(),
     isShellIntegrationEnabled = isShellIntegrationEnabled,
     currentDirectory = currentDirectory?.toString(),
   )
@@ -455,3 +460,11 @@ class TerminalEmulatorOutputProjector(private val emulator: TerminalEmulator) {
  * content is worth: under a burst it is about to scroll out anyway.
  */
 private const val HISTORY_REPLACE_LINES = 1000
+
+private fun TerminalProgress?.toTerminalProgressState(): TerminalProgressState = when (this?.state) {
+  null -> TerminalProgressState.NONE
+  EmulatorProgressState.NORMAL -> TerminalProgressState.normal(percent)
+  EmulatorProgressState.ERROR -> TerminalProgressState.error(percent)
+  EmulatorProgressState.INDETERMINATE -> TerminalProgressState.indeterminate()
+  EmulatorProgressState.PAUSED -> TerminalProgressState.warning(percent)
+}

@@ -18,6 +18,9 @@ import com.jediterm.terminal.TtyBasedArrayDataStream
 import com.jediterm.terminal.model.JediTermTypeAheadModel
 import com.jediterm.terminal.model.StyleState
 import com.jediterm.terminal.model.TerminalTextBuffer
+import com.intellij.terminal.frontend.session.TtyConnectorListener
+import com.intellij.util.asDisposable
+import org.jetbrains.plugins.terminal.progress.TerminalProgressParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.asSharedFlow
@@ -40,6 +43,8 @@ internal fun createJediTerminalSession(
 
   val maxHistoryLinesCount = AdvancedSettings.getInt("terminal.buffer.max.lines.count")
   val services: JediTermServices = createJediTermServices(observableTtyConnector, options, maxHistoryLinesCount, settings)
+
+  installTerminalProgressListener(observableTtyConnector, services.terminalDisplay, coroutineScope)
 
   val outputScope = coroutineScope.childScope("Terminal output forwarding")
   val shellIntegrationController = TerminalShellIntegrationController()
@@ -129,5 +134,19 @@ internal class JediTermServices(
   val ttyConnector: ObservableTtyConnector,
   val startupOptions: ShellStartupOptions,
 )
+
+
+private fun installTerminalProgressListener(
+  connector: ObservableTtyConnector,
+  terminalDisplay: TerminalDisplayImpl,
+  coroutineScope: CoroutineScope,
+) {
+  val parser = TerminalProgressParser(terminalDisplay::setTerminalProgressState)
+  connector.addListener(coroutineScope.asDisposable(), object : TtyConnectorListener {
+    override fun charsRead(buf: CharArray, offset: Int, length: Int) {
+      parser.process(buf, offset, length)
+    }
+  })
+}
 
 private val LOG = fileLogger()
