@@ -14,6 +14,7 @@ import com.intellij.platform.diagnostic.telemetry.helpers.use
 import org.gradle.tooling.model.idea.IdeaModule
 import org.jetbrains.kotlin.idea.gradle.utils.KotlinGradleModelFetchProperties
 import org.jetbrains.kotlin.idea.gradleJava.configuration.getMppModel
+import org.jetbrains.kotlin.idea.gradleJava.configuration.importModels.KotlinImportModelsFlags
 import org.jetbrains.kotlin.idea.gradleTooling.IdeaMppProjectProvider
 import org.jetbrains.kotlin.idea.gradleTooling.KotlinMPPGradleModel
 import org.jetbrains.plugins.gradle.model.ProjectImportModelProvider
@@ -31,6 +32,7 @@ open class KotlinTestTasksResolver : AbstractProjectResolverExtension() {
 
     override fun getModelProvider(): ProjectImportModelProvider = IdeaMppProjectProvider(
         KotlinGradleModelFetchProperties.getExecutionMode(),
+        KotlinImportModelsFlags.transportOptions(resolverCtx),
     )
 
     override fun populateModuleTasks(

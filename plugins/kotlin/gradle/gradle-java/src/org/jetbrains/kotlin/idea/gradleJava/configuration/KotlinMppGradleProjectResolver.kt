@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.idea.gradle.configuration.buildClasspathData
 import org.jetbrains.kotlin.idea.gradle.configuration.findChildModuleById
 import org.jetbrains.kotlin.idea.gradle.ui.notifyLegacyIsResolveModulePerSourceSetSettingIfNeeded
 import org.jetbrains.kotlin.idea.gradle.utils.KotlinGradleModelFetchProperties
+import org.jetbrains.kotlin.idea.gradleJava.configuration.importModels.KotlinImportModelsFlags
 import org.jetbrains.kotlin.idea.gradleJava.configuration.mpp.Context
 import org.jetbrains.kotlin.idea.gradleJava.configuration.mpp.KotlinMppGradleProjectResolverExtension
 import org.jetbrains.kotlin.idea.gradleJava.configuration.mpp.buildInstance
@@ -63,6 +64,7 @@ open class KotlinMppGradleProjectResolver : AbstractProjectResolverExtension() {
 
     override fun getModelProvider(): ProjectImportModelProvider = IdeaMppProjectProvider(
         KotlinGradleModelFetchProperties.getExecutionMode(),
+        KotlinImportModelsFlags.transportOptions(resolverCtx),
     )
 
     override fun getExtraCommandLineArgs(): List<String> =

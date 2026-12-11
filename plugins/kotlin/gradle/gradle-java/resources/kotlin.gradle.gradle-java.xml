@@ -40,6 +40,7 @@
     <module name="intellij.libraries.guava"/>
     <module name="intellij.libraries.kotlin.gradle.plugin.idea"/>
     <module name="intellij.libraries.kotlin.gradle.plugin.idea.proto"/>
+    <module name="intellij.libraries.kotlin.import.models"/>
     <module name="intellij.libraries.kotlin.tooling.core"/>
     <module name="intellij.libraries.kotlinc.allopen.compiler.plugin"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
@@ -123,6 +124,7 @@
 
     <projectResolve implementation="org.jetbrains.kotlin.idea.gradleJava.configuration.PrepareKotlinIdeImportTaskResolver" order="first" />
     <projectResolve implementation="org.jetbrains.kotlin.idea.gradleJava.configuration.KotlinGradleProjectResolverExtension" order="first"/>
+    <projectResolve implementation="org.jetbrains.kotlin.idea.gradleJava.configuration.importModels.KotlinImportModelsProjectResolverExtension" order="first"/>
     <projectResolve implementation="org.jetbrains.kotlin.idea.gradleJava.testing.KotlinTestTasksResolver"/>
     <projectResolve implementation="org.jetbrains.kotlin.idea.gradleJava.configuration.KotlinMppGradleProjectResolver"/>
 
@@ -193,6 +195,11 @@
             key="gradle.daemon.jvm.criteria.suggest.migration"
             description="Enable to recommend migrate project from existing Gradle JDK configuration to Gradle Daemon JVM criteria"
             defaultValue="false"/>
+    <registryKey
+            key="kotlin.gradle.import.models.enabled.preview"
+            description="Enable Protobuf-based import for Kotlin/JVM Gradle projects. Preview: Protobuf import is still in development and supports only Kotlin/JVM projects"
+            defaultValue="false"
+            restartRequired="false"/>
   </extensions>
 
   <extensions defaultExtensionNs="org.jetbrains.kotlin">

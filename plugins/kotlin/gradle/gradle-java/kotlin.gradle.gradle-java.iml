@@ -105,5 +105,6 @@
     <orderEntry type="module" module-name="intellij.platform.testRunner" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.allopen.compiler.plugin" />
     <orderEntry type="module" module-name="intellij.kotlin.base.psi" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlin.import.models" />
   </component>
 </module>
