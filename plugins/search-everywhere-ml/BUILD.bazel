@@ -126,7 +126,6 @@ jvm_library(
         "//plugins/search-everywhere-ml/ranking/java",
         "//plugins/search-everywhere-ml/ranking/yaml",
         "//plugins/search-everywhere-ml/ranking/vcs",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/scratch/plugin",

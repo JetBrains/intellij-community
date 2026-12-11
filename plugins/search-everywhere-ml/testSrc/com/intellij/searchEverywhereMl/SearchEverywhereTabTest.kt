@@ -4,15 +4,23 @@ import com.intellij.openapi.options.advanced.AdvancedSettingBean
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.searchEverywhereMl.SearchEverywhereMlExperiment.ExperimentType.ActiveExperiment
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import org.junit.Assert
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-internal class SearchEverywhereTabTest : BasePlatformTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+internal class SearchEverywhereTabTest {
+  private val testRootDisposable by disposableFixture()
+
+  @BeforeEach
+  fun setUp() {
     SearchEverywhereMlExperiment.isExperimentalMode = true
   }
 
+  @Test
   fun `test experiment disables ml ranking if it was enabled by default`() {
     val (tab, experimentGroupWithoutMlRanking) = SearchEverywhereTab.findTabWithActiveExperiment { !it.shouldSortByMl } ?: return
 
@@ -30,9 +38,10 @@ internal class SearchEverywhereTabTest : BasePlatformTestCase() {
     // and we will check that the ML stays disabled as per the user's setting
     SearchEverywhereMlExperiment.experimentGroupOverride = experimentGroupWithoutMlRanking
 
-    Assert.assertFalse(tab.isMlRankingEnabled)
+    Assertions.assertFalse(tab.isMlRankingEnabled)
   }
 
+  @Test
   fun `test experiment enables ml ranking if it was disabled by default`() {
     val (tab, experimentGroupWithoutMlRanking) = SearchEverywhereTab.findTabWithActiveExperiment { it.shouldSortByMl } ?: return
 
@@ -50,9 +59,10 @@ internal class SearchEverywhereTabTest : BasePlatformTestCase() {
     // and we will check that the ML stays disabled as per the user's setting
     SearchEverywhereMlExperiment.experimentGroupOverride = experimentGroupWithoutMlRanking
 
-    Assert.assertTrue(tab.isMlRankingEnabled)
+    Assertions.assertTrue(tab.isMlRankingEnabled)
   }
 
+  @Test
   fun `test experiment does not re-enable ml ranking after it was disabled`() {
     val (tab, experimentGroupWithMlRanking) = SearchEverywhereTab.findTabWithActiveExperiment { it.shouldSortByMl } ?: return
 
@@ -70,7 +80,7 @@ internal class SearchEverywhereTabTest : BasePlatformTestCase() {
     // and we will check that the ML stays disabled as per the user's setting
     SearchEverywhereMlExperiment.experimentGroupOverride = experimentGroupWithMlRanking
 
-    Assert.assertFalse(tab.isMlRankingEnabled)
+    Assertions.assertFalse(tab.isMlRankingEnabled)
   }
 
   private fun SearchEverywhereTab.Companion.findTabWithActiveExperiment(experimentCondition: (ActiveExperiment) -> Boolean): Pair<SearchEverywhereTab.TabWithMlRanking, Int>? {
@@ -95,8 +105,8 @@ internal class SearchEverywhereTabTest : BasePlatformTestCase() {
      }
   }
 
-  override fun tearDown() {
-    super.tearDown()
+  @AfterEach
+  fun tearDown() {
     SearchEverywhereMlExperiment.experimentGroupOverride = null
   }
 }
