@@ -36,7 +36,9 @@ its own format, so neither the key nor the serializer knows the format.
 
 - A stored value must be exactly one of: null, string, int, long, double, boolean, list, or map.
   See [ADR 0003](../adr/0003-the-settings-api-is-format-neutral.md).
-- A map value is keyed by string. A list value keeps its order.
+- A map value is keyed by string. Map equality ignores entry order. A list value keeps its order. The vault keeps map
+  entry order so a save changes only entries that changed. This order is the form of the user's file, not part of the
+  value.
 - Every value must be immutable.
 - A public builder of a list or map value must copy the collection it gets.
   [@test] ../test/src/com/intellij/platform/settings/v2/LayerDataTest.kt

@@ -7,13 +7,14 @@ package com.intellij.platform.settings.v2.impl
 // @spec ../../../../../../../../spec/layer-locality.spec.md
 // @spec ../../../../../../../../spec/layer-resolution.spec.md
 // @spec ../../../../../../../../spec/multidimensional-settings.spec.md
+// @spec ../../../../../../../../spec/settings-sync.spec.md
 // @spec ../../../../../../../../spec/settings-writes.spec.md
 // @spec ../../../../../../../../spec/snapshot-cache.spec.md
 
 import com.intellij.configurationStore.SettingsSavingComponent
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.project.Project
@@ -37,6 +38,7 @@ import com.intellij.platform.settings.v2.SettingsValidationException
 import com.intellij.platform.settings.v2.SettingsValue
 import com.intellij.platform.settings.v2.SettingsValue.MapValue
 import com.intellij.platform.settings.v2.SettingsVault
+import com.intellij.platform.settings.v2.impl.SettingsVaultImpl.Companion.dependencyRoots
 import com.intellij.platform.settings.v2.impl.cache.CachedLayer
 import com.intellij.platform.settings.v2.impl.cache.SettingsCacheStorage
 import com.intellij.platform.settings.v2.impl.cache.SettingsSnapshotCache
@@ -218,6 +220,12 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
   /** Runs the settings migrations after a reload installs the layers of their kind. See [installBucket]. */
   internal val migrationRunner: SettingsMigrationRunner = SettingsMigrationRunner(scope, this)
+
+  /** Receives changed layer coordinates after a model swap. The vault never calls a listener under a lock. */
+  private val layerSwapListeners = CopyOnWriteArrayList<(Set<Pair<String, LayerCoordinate>>) -> Unit>()
+
+  /** Gives the team layer of the application to Settings Sync. See [AppTeamLayerPort]. */
+  internal val appTeamLayerPort: AppTeamLayerPort = AppTeamLayerPortImpl(this)
 
   init {
     scope.launch {
@@ -521,7 +529,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     var currentModel = model
     for ((context, coordinate) in stale) {
       val layer = currentModel[context.identity]?.layers?.get(coordinate) ?: continue
-      collectChangeEvents(context, layer, null, settingsChangeEvents)
+      collectChangeEvents(context, coordinate, layer, null, settingsChangeEvents)
       currentModel = currentModel.without(context, coordinate)
     }
     return currentModel
@@ -599,7 +607,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     vaultWriteMutex.withLock {
       for (contextLayers in model.values) {
         for ((coordinate, data) in contextLayers.layers) {
-          if (coordinate.provider == provider) collectChangeEvents(contextLayers.context, data, null, settingsChangeEvents)
+          if (coordinate.provider == provider) collectChangeEvents(contextLayers.context, coordinate, data, null, settingsChangeEvents)
         }
       }
       model = model.mapValues { it.value.without(provider) }.filterValues { it.layers.isNotEmpty() }
@@ -712,9 +720,8 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     for (mutation in mutations) {
       if (mutation is SetMutation<*>) setPlans[mutation] = planMutation(mutation)
     }
-    // Outside the lock on purpose: this waits for the covering reload to finish, and the reload finishes by
-    // installing under vaultWriteMutex — waiting while holding it would deadlock. Once the writes apply below,
-    // pendingSaves guards them from a reload that starts afterward.
+    // Outside the lock on purpose: the reload finishes by installing under vaultWriteMutex, so a wait under the lock
+    // would deadlock. Once the writes apply below, pendingSaves guards them from a reload that starts afterward.
     while (true) {
       awaitAllReadyOrNotOpen(mutations.map { it.context })
       mutations = dropAtNotOpenProjects(mutations)
@@ -806,7 +813,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     val mutatedLayer =
       if (mutation.removesStoredValue(publishedValue)) targetLayer.without(plan.targetContext, mutation.key)
       else mutation.apply(targetLayer, plan.targetContext)
-    collectChangeEvents(realContext, targetLayer, mutatedLayer, settingsChangeEvents)
+    collectChangeEvents(realContext, coordinate, targetLayer, mutatedLayer, settingsChangeEvents)
     storageUnitsToSave.add(plan.provider.storageContext(plan.targetContext) to coordinate)
     return batchModel.install(realContext, coordinate, mutatedLayer)
   }
@@ -842,7 +849,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
       if (!takesWrite(coordinate.provider, coordinate.locality, realContext, mutation.mapKey)) continue
       val mutatedLayer = mutation.apply(layer, realContext)
       if (mutatedLayer == layer) continue
-      collectChangeEvents(realContext, layer, mutatedLayer, settingsChangeEvents)
+      collectChangeEvents(realContext, coordinate, layer, mutatedLayer, settingsChangeEvents)
       result = result.install(realContext, coordinate, mutatedLayer)
       storageUnitsToSave.add(coordinate.provider.storageContext(realContext) to coordinate)
     }
@@ -979,7 +986,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
         vaultWriteMutex.withLock {
           if (saveResult == SaveResult.DROPPED) {
             for ((context, layer) in storageContextData(storageContext, coordinate)) {
-              collectChangeEvents(context, layer, null, settingsChangeEvents)
+              collectChangeEvents(context, coordinate, layer, null, settingsChangeEvents)
               model = model.without(context, coordinate)
             }
             pendingSaves.remove(unit)
@@ -1097,7 +1104,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
       var currentModel = model
       for ((context, coordinate, value) in resolved) {
         if (currentModel[context.identity]?.layers?.containsKey(coordinate) == true) continue
-        collectChangeEvents(context, null, value, settingsChangeEvents)
+        collectChangeEvents(context, coordinate, null, value, settingsChangeEvents)
         currentModel = currentModel.install(context, coordinate, value)
       }
       model = currentModel
@@ -1147,7 +1154,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     val currentData = currentModel[layerData.context.identity]?.layers?.get(coordinate)
     val newData = if (layerData.isEmpty) null else layerData.map
     if (currentData == newData) return currentModel
-    collectChangeEvents(layerData.context, currentData, newData, settingsChangeEvents)
+    collectChangeEvents(layerData.context, coordinate, currentData, newData, settingsChangeEvents)
     return if (newData == null) currentModel.without(layerData.context, coordinate)
     else currentModel.install(layerData.context, coordinate, newData)
   }
@@ -1192,10 +1199,12 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    */
   private fun collectChangeEvents(
     changeContext: SettingsContext,
+    coordinate: LayerCoordinate,
     currentData: MapValue?,
     newData: MapValue?,
     settingsChangeEvents: SettingsChangeEvents,
   ) {
+    settingsChangeEvents.changedLayers.add(changeContext.identity to coordinate)
     if (mySettingsKeyWatches.isEmpty()) return
     val changedKeyIdentities = HashSet<String>().also { collectChanges(currentData, newData, it) }
     if (changedKeyIdentities.isEmpty()) return
@@ -1220,6 +1229,17 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     modelChanged.tryEmit(Unit)
     for ((watch, context) in takeReadyNotifications(events)) {
       if (watch in mySettingsKeyWatches) notifyListeners(watch, context)
+    }
+    if (events.changedLayers.isNotEmpty()) {
+      for (listener in layerSwapListeners) {
+        try {
+          listener(events.changedLayers.toSet())
+        }
+        catch (e: Exception) {
+          rethrowControlFlowException(e)
+          LOG.error("A layer swap listener failed", e)
+        }
+      }
     }
   }
 
@@ -1293,6 +1313,48 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     }
   }
 
+  // -- layer access and transforms -------------------------------------------------------------------------------
+
+  /** Returns the stored values of [coordinate] at [context], without a lock. */
+  internal fun storedLayer(context: SettingsContext, coordinate: LayerCoordinate): MapValue =
+    model[context.realContext.identity]?.layers?.get(coordinate) ?: SettingsValue.EMPTY_MAP
+
+  /**
+   * Transforms the stored values of [coordinate] in the application context under the write lock, then schedules their
+   * save. The application context is not part of a project, so [awaitReady] is enough.
+   */
+  internal suspend fun transformLayer(
+    coordinate: LayerCoordinate,
+    transform: (MapValue) -> MapValue,
+  ): MapValue {
+    awaitReady(AppSettingsContext)
+    val realContext = AppSettingsContext.realContext
+    val storageContext = coordinate.provider.storageContext(AppSettingsContext)
+    val settingsChangeEvents = SettingsChangeEvents()
+    var changed = false
+    val updatedLayer = vaultWriteMutex.withLock {
+      val currentLayer = model[realContext.identity]?.layers?.get(coordinate) ?: SettingsValue.EMPTY_MAP
+      val newLayer = transform(currentLayer)
+      if (newLayer != currentLayer) {
+        collectChangeEvents(realContext, coordinate, currentLayer, newLayer, settingsChangeEvents)
+        model = model.install(realContext, coordinate, newLayer)
+        pendingSaves.add(storageContext.identity to coordinate)
+        changed = true
+      }
+      newLayer
+    }
+    if (changed) {
+      notifyListeners(settingsChangeEvents)
+      scheduleSave(storageContext, coordinate)
+    }
+    return updatedLayer
+  }
+
+  /** Registers [listener] to receive changed layer coordinates after a model swap. */
+  internal fun addLayerSwapListener(listener: (Set<Pair<String, LayerCoordinate>>) -> Unit) {
+    layerSwapListeners.add(listener)
+  }
+
   // -- model snapshot helpers (copy-on-write) --------------------------------------------------------------------
 
   /**
@@ -1300,7 +1362,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * it. The locality is a first-class axis, because the resolution orders by context, then locality, then provider
    * (ADR 0073). It is a separate field, so the model can grow more axes later and not fold them into the provider.
    */
-  private data class LayerCoordinate(val provider: LayerProvider, val locality: LayerLocality)
+  internal data class LayerCoordinate(val provider: LayerProvider, val locality: LayerLocality)
 
   /**
    * Holds the layers of one context, keyed by [LayerCoordinate]. It is immutable, and a writer swaps it as a whole under
@@ -1546,6 +1608,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   private class SettingsChangeEvents {
     val contextual = LinkedHashSet<SettingsKeyWatch>()
     val keyOnly = LinkedHashSet<SettingsKeyChangeEvent>()
+    val changedLayers = LinkedHashSet<Pair<String, LayerCoordinate>>()
   }
 
   companion object {

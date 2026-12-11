@@ -82,7 +82,9 @@ sealed interface SettingsValue {
   /**
    * A string-keyed map of values. It is immutable: each public builder copies the values it gets.
    *
-   * @property values the values by their keys, in the insertion order
+   * @property values the values by their keys. Iteration keeps insertion order, but the order is not part of the value.
+   * Equality, write skips, and change watches ignore the order. The vault keeps it so a save changes only entries that
+   * changed. The order is the form of the user's file, not part of the value.
    */
   @Experimental
   @Serializable
