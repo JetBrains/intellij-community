@@ -17,6 +17,7 @@
       which hides the Python tool pages. -->
     <groupConfigurable id="python.group.settings"
                        parentId="language"
+                       weight="1000000"
                        bundle="messages.PyPluginFrontendBundle"
                        displayNameKey="settings.python.group.title"
                        descriptionKey="settings.python.group.description"/>
