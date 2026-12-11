@@ -7,11 +7,13 @@ package com.intellij.openapi.editor.impl.view;
  */
 final class MarginPositions {
   private final float[] x;
-  private final int[] y;
+  private final int[] y; // the top of the line box of each visual line, and last the y where the margin below these lines starts
+  private final int[] height; // the height of the line box of each visual line, the last entry has no use
 
   MarginPositions(int size) {
     x = new float[size];
     y = new int[size];
+    height = new int[size];
   }
 
   float[] x() {
@@ -20,5 +22,9 @@ final class MarginPositions {
 
   int[] y() {
     return y;
+  }
+
+  int[] height() {
+    return height;
   }
 }

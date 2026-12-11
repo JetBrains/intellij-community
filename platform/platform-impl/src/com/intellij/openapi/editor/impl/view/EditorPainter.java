@@ -542,6 +542,17 @@ public final class EditorPainter implements TextDrawingCallback {
     private record BorderEffect(int startOffset, int endOffset, EffectDescriptor descriptor) {
     }
 
+    /**
+     * The line box of one visual line: the line paddings above, the text row and the line paddings below.
+     * The backgrounds of the line fill it.
+     * The line box of a custom fold region is its text row, and {@link #paintCustomFoldRegion} paints the rest of the region.
+     *
+     * @param top the top of the line box, above the text row by the line paddings above
+     * @param height the height of the line box
+     */
+    private record LineBox(int top, int height) {
+    }
+
     private boolean paintPlaceholderText() {
       CharSequence hintText = myState.getPlaceholder();
       EditorComponentImpl editorComponent = myEditor.getContentComponent();
@@ -636,22 +647,23 @@ public final class EditorPainter implements TextDrawingCallback {
             }
           }
           if (i < displayedLinesCount) {
-            myGraphics.fillRect(x, y, 1, myLineHeight);
+            int lineBottom = y + marginPositions.height()[i];
+            myGraphics.fillRect(x, y, 1, lineBottom - y);
             float nextWidth = marginPositions.x()[i + 1];
             int nextX = nextWidth == 0 ? baseMarginX : (int)nextWidth;
             int nextY = marginPositions.y()[i + 1];
-            if (nextY > y + myLineHeight) {
+            if (nextY > lineBottom) {
               if (x != baseMarginX) {
-                myGraphics.fillRect(Math.min(x, baseMarginX), y + myLineHeight - 1, Math.abs(x - baseMarginX) + 1, 1);
+                myGraphics.fillRect(Math.min(x, baseMarginX), lineBottom - 1, Math.abs(x - baseMarginX) + 1, 1);
               }
-              myGraphics.fillRect(baseMarginX, y + myLineHeight, 1, nextY - y - myLineHeight);
+              myGraphics.fillRect(baseMarginX, lineBottom, 1, nextY - lineBottom);
               if (baseMarginX != nextX) {
                 myGraphics.fillRect(Math.min(nextX, baseMarginX), nextY - 1, Math.abs(nextX - baseMarginX) + 1, 1);
               }
             }
             else {
               if (x != nextX) {
-                myGraphics.fillRect(Math.min(x, nextX), y + myLineHeight - 1, Math.abs(x - nextX) + 1, 1);
+                myGraphics.fillRect(Math.min(x, nextX), lineBottom - 1, Math.abs(x - nextX) + 1, 1);
               }
             }
           }
@@ -723,7 +735,7 @@ public final class EditorPainter implements TextDrawingCallback {
         TextAttributes attributes = Objects.requireNonNull(myViewSnapshot.prefixAttributes());
         float x = myCorrector.startX(myStartVisualLine);
         int y = myYShift + myView.visualLineToY(0);
-        paintPrefixBackground(attributes.getBackgroundColor(), x, y, width);
+        paintPrefixBackground(attributes.getBackgroundColor(), x, new LineBox(y, myLineHeight), width);
         textTasks.add(_ -> {
           paintStandaloneTextWithEffect(
             prefixLayout,
@@ -745,9 +757,20 @@ public final class EditorPainter implements TextDrawingCallback {
         }
         boolean aboveClip = visualLine < myStartVisualLine;
         int y = visLinesIterator.getY() + myYShift;
-        if (calculateMarginWidths && !aboveClip) marginPositions.y()[visualLine - myStartVisualLine] = y;
-        if (y > prevY && !aboveClip) {
-          paintBetweenLines(selectionInlayQueries, visualLine, visLinesIterator.getVisualLineStartOffset(), prevY, y, betweenLinesAttributes);
+        LineBox lineBox = new LineBox(y, myLineHeight);
+        if (calculateMarginWidths && !aboveClip) {
+          marginPositions.y()[visualLine - myStartVisualLine] = lineBox.top();
+          marginPositions.height()[visualLine - myStartVisualLine] = lineBox.height();
+        }
+        if (lineBox.top() > prevY && !aboveClip) {
+          paintBetweenLines(
+            selectionInlayQueries,
+            visualLine,
+            visLinesIterator.getVisualLineStartOffset(),
+            prevY,
+            lineBox.top(),
+            betweenLinesAttributes
+          );
         }
         boolean dryRun = aboveClip || visualLine > myEndVisualLine;
         if (dryRun && !calculateMarginWidths && !myDryRunRows) break;
@@ -763,17 +786,24 @@ public final class EditorPainter implements TextDrawingCallback {
             }
             if (visualLine == 0) xEnd -= myView.getPrefixTextWidthInPixels();
             if (myState.isRightAligned()) {
-              paintLayeredBackground(IterationState.getFillingLayers(backgroundLayers), myFillStartX, y, xEnd - myFillStartX);
+              paintLayeredBackground(IterationState.getFillingLayers(backgroundLayers), myFillStartX, lineBox, xEnd - myFillStartX);
               if (myHuggingHighlighting) {
-                paintStub(backgroundLayers, xEnd, xEnd, y, myLineHeight);
+                paintStub(backgroundLayers, xEnd, xEnd, lineBox.top(), lineBox.height());
               }
             } else {
-              paintLayeredBackground(backgroundLayers, myFillStartX, y, xEnd - myFillStartX);
+              paintLayeredBackground(backgroundLayers, myFillStartX, lineBox, xEnd - myFillStartX);
             }
             if (softWrap == null) {
               return;
             }
-            paintSelectionOnSecondSoftWrapLineIfNecessary(visualLine, columnEnd, xEnd, y, myCurrentSelectionStart, myCurrentSelectionEnd);
+            paintSelectionOnSecondSoftWrapLineIfNecessary(
+              visualLine,
+              columnEnd,
+              xEnd,
+              lineBox,
+              myCurrentSelectionStart,
+              myCurrentSelectionEnd
+            );
             if (!dryRun && paintSoftWraps && softWrap.isPaintable()) {
               int x = (int)xEnd;
               textTasks.add(g -> {
@@ -793,8 +823,8 @@ public final class EditorPainter implements TextDrawingCallback {
             TextAttributes foldRegionInnerAttributes =
               foldRegion == null || !myRegistry.isFoldingHighlighted() ? null : getInnerHighlighterAttributes(foldRegion);
             if (foldRegionInnerAttributes == null ||
-                !paintFoldingBackground(foldRegionInnerAttributes, xStart, y, xEnd - xStart, foldRegion, dryRun, textTasks)) {
-              paintLayeredBackground(backgroundLayers, xStart, y, xEnd - xStart);
+                !paintFoldingBackground(foldRegionInnerAttributes, xStart, lineBox, xEnd - xStart, foldRegion, dryRun, textTasks)) {
+              paintLayeredBackground(backgroundLayers, xStart, lineBox, xEnd - xStart);
             }
             if (dryRun) {
               return;
@@ -865,29 +895,36 @@ public final class EditorPainter implements TextDrawingCallback {
               );
               return;
             }
-            paintLayeredBackground(layers, x, y, myFillEndX - x);
+            paintLayeredBackground(layers, x, lineBox, myFillEndX - x);
             int offset = it.getEndOffset();
             if (softWrap == null) {
               if (dryRun) {
-                paintStubPastLineEnd(breakLayers, x, y);
-                paintVirtualSelectionIfNecessary(visualLine, columnStart, x, y);
+                paintStubPastLineEnd(breakLayers, x, lineBox);
+                paintVirtualSelectionIfNecessary(visualLine, columnStart, x, lineBox);
                 return;
               }
               int logicalLine = myDocument.lineNumber(offset);
               List<Inlay<?>> inlays = myInlayModel.getAfterLineEndElementsForLogicalLine(logicalLine);
               float extensionsStartX = getExtensionsStartX(x, inlays);
               List<LineExtensionLayout> lineExtensions = myEditor.getLineExtensions().getLayout(logicalLine);
-              paintLineExtensionsBackground(lineExtensions, extensionsStartX, y);
-              paintStubPastLineEnd(breakLayers, x, y);
-              paintVirtualSelectionIfNecessary(visualLine, columnStart, x, y);
+              paintLineExtensionsBackground(lineExtensions, extensionsStartX, lineBox);
+              paintStubPastLineEnd(breakLayers, x, lineBox);
+              paintVirtualSelectionIfNecessary(visualLine, columnStart, x, lineBox);
               textTasks.add(g -> {
                 paintAfterLineEndInlays(x, y, g, inlays, backgroundAttributes);
                 paintLineExtensions(lineExtensions, visualLine, logicalLine, extensionsStartX, y + myAscent);
               });
             }
             else {
-              paintStubPastLineEnd(breakLayers, x, y);
-              paintSelectionOnFirstSoftWrapLineIfNecessary(visualLine, columnStart, x, y, myCurrentSelectionStart, myCurrentSelectionEnd);
+              paintStubPastLineEnd(breakLayers, x, lineBox);
+              paintSelectionOnFirstSoftWrapLineIfNecessary(
+                visualLine,
+                columnStart,
+                x,
+                lineBox,
+                myCurrentSelectionStart,
+                myCurrentSelectionEnd
+              );
               if (!dryRun && paintSoftWraps && softWrap.isPaintable()) {
                 textTasks.add(g -> {
                   mySoftWrapModel.doPaint(g, SoftWrapDrawingType.BEFORE_SOFT_WRAP_LINE_FEED, (int)x, y, myLineHeight);
@@ -907,7 +944,7 @@ public final class EditorPainter implements TextDrawingCallback {
       myBackgroundFill.paintCollected(myGraphics, myLineHeight);
       if (calculateMarginWidths && myEndVisualLine >= lineCount - 1) {
         int length = marginPositions.y().length;
-        marginPositions.y()[length - 1] = marginPositions.y()[length - 2] + myLineHeight;
+        marginPositions.y()[length - 1] = marginPositions.y()[length - 2] + marginPositions.height()[length - 2];
       }
       if (widePaint) {
         myTextTasksPerLine = (textTasks.size() + clipLines - 1) / clipLines;
@@ -1066,7 +1103,7 @@ public final class EditorPainter implements TextDrawingCallback {
     private boolean paintFoldingBackground(
       TextAttributes innerAttributes,
       float x,
-      int y,
+      LineBox lineBox,
       float width,
       @NotNull FoldRegion foldRegion,
       boolean dryRun,
@@ -1075,10 +1112,10 @@ public final class EditorPainter implements TextDrawingCallback {
       Color background = innerAttributes.getBackgroundColor();
       if (background != null && !isSelected(foldRegion)) {
         BackgroundLayer layer = BackgroundLayer.foldPlaceholder(background, false);
-        paintBackgroundLayer(layer, x, y, width, myLineHeight);
+        paintBackgroundLayer(layer, x, lineBox.top(), width, lineBox.height());
         Color borderColor = dryRun ? null : myColorsScheme.getColor(EditorColors.FOLDED_TEXT_BORDER_COLOR);
         if (borderColor != null) {
-          Shape border = getBorderShape(x, y, width, myLineHeight, 2, false);
+          Shape border = getBorderShape(x, lineBox.top(), width, lineBox.height(), 2, false);
           if (border != null) {
             textTasks.add(g -> {
               g.setColor(borderColor);
@@ -1155,9 +1192,9 @@ public final class EditorPainter implements TextDrawingCallback {
      * The caller paints it after the backgrounds of the line extensions, so the stub covers them.
      * {@code breakLayers} are the layers of the line break, see {@link IterationState#getLineBreakLayers(boolean)}.
      */
-    private void paintStubPastLineEnd(List<BackgroundLayer> breakLayers, float x, int y) {
+    private void paintStubPastLineEnd(List<BackgroundLayer> breakLayers, float x, LineBox lineBox) {
       if (myHuggingHighlighting && !myState.isRightAligned()) {
-        paintStub(breakLayers, x, x, y, myLineHeight);
+        paintStub(breakLayers, x, x, lineBox.top(), lineBox.height());
       }
     }
 
@@ -1194,7 +1231,7 @@ public final class EditorPainter implements TextDrawingCallback {
       return new Rectangle2D.Double(left, y, end - start + stubWidth, height);
     }
 
-    private void paintVirtualSelectionIfNecessary(int visualLine, int columnStart, float xStart, int y) {
+    private void paintVirtualSelectionIfNecessary(int visualLine, int columnStart, float xStart, LineBox lineBox) {
       IntPair selectionRange = myVirtualSelectionMap.get(visualLine);
       if (selectionRange == null || selectionRange.second <= columnStart) return;
       float startX = selectionRange.first <= columnStart
@@ -1206,10 +1243,10 @@ public final class EditorPainter implements TextDrawingCallback {
         fillEndX = Math.min(fillEndX, visualLineEnd(visualLine));
       }
       float endX = (float)Math.min(fillEndX, myView.visualPositionToXY(new VisualPosition(visualLine, selectionRange.second)).getX());
-      paintSelectionBlock(new Rectangle2D.Double(startX, y, endX - startX, myLineHeight));
+      paintSelectionBlock(new Rectangle2D.Double(startX, lineBox.top(), endX - startX, lineBox.height()));
     }
 
-    private void paintSelectionOnSecondSoftWrapLineIfNecessary(int visualLine, int columnEnd, float xEnd, int y,
+    private void paintSelectionOnSecondSoftWrapLineIfNecessary(int visualLine, int columnEnd, float xEnd, LineBox lineBox,
                                                                VisualPosition selectionStartPosition, VisualPosition selectionEndPosition) {
       if (selectionStartPosition.equals(selectionEndPosition) ||
           visualLine < selectionStartPosition.line ||
@@ -1221,13 +1258,13 @@ public final class EditorPainter implements TextDrawingCallback {
                      (float)myView.visualPositionToXY(selectionStartPosition).getX() : myCorrector.startX(visualLine);
       float endX = (selectionEndPosition.line == visualLine && selectionEndPosition.column < columnEnd) ?
                    (float)myView.visualPositionToXY(selectionEndPosition).getX() : xEnd;
-      paintSelectionBlock(new Rectangle2D.Double(startX, y, endX - startX, myLineHeight));
+      paintSelectionBlock(new Rectangle2D.Double(startX, lineBox.top(), endX - startX, lineBox.height()));
     }
 
     private void paintSelectionOnFirstSoftWrapLineIfNecessary(int visualLine,
                                                               int columnStart,
                                                               float xStart,
-                                                              int y,
+                                                              LineBox lineBox,
                                                               VisualPosition selectionStartPosition,
                                                               VisualPosition selectionEndPosition) {
       if (myEditor.isStickyLinePainting() || // suppress selection after line end on sticky lines panel IDEA-345708
@@ -1248,11 +1285,14 @@ public final class EditorPainter implements TextDrawingCallback {
                    (float)myView.visualPositionToXY(selectionEndPosition).getX()
                    : fillEndX;
 
-      paintSelectionBlock(new Rectangle2D.Double(startX, y, endX - startX, myLineHeight));
+      paintSelectionBlock(new Rectangle2D.Double(startX, lineBox.top(), endX - startX, lineBox.height()));
     }
 
-    private void paintLayeredBackground(List<BackgroundLayer> layers, float x, int y, float width) {
-      paintLayeredBackground(layers, x, y, width, myLineHeight);
+    /**
+     * Paints these layers over {@code lineBox}, from {@code x}.
+     */
+    private void paintLayeredBackground(List<BackgroundLayer> layers, float x, LineBox lineBox, float width) {
+      paintLayeredBackground(layers, x, lineBox.top(), width, lineBox.height());
     }
 
     private void paintLayeredBackground(List<BackgroundLayer> layers, float x, int y, float width, int height) {
@@ -1282,11 +1322,11 @@ public final class EditorPainter implements TextDrawingCallback {
     /**
      * Paints the background of the prefix text at once, with straight corners. It takes no part in the rounded shapes.
      */
-    private void paintPrefixBackground(@Nullable Color color, float x, int y, float width) {
+    private void paintPrefixBackground(@Nullable Color color, float x, LineBox lineBox, float width) {
       if (width <= 0 || color == null || myDefaultBackgrounds.isDefault(color)) {
         return;
       }
-      fillRectExact(myGraphics, new Rectangle2D.Float(x, y, width, myLineHeight), color);
+      fillRectExact(myGraphics, new Rectangle2D.Float(x, lineBox.top(), width, lineBox.height()), color);
     }
 
     /**
@@ -1703,17 +1743,17 @@ public final class EditorPainter implements TextDrawingCallback {
      * The virtual selection, the stub past the line end, the backgrounds after the end of a line and the right
      * margin cover them.
      */
-    private void paintLineExtensionsBackground(List<LineExtensionLayout> lineExtensions, float x, int y) {
+    private void paintLineExtensionsBackground(List<LineExtensionLayout> lineExtensions, float x, LineBox lineBox) {
       for (LineExtensionLayout datum : lineExtensions) {
         float width = datum.layout().getWidth();
-        paintLineExtensionBackground(datum.info().getBgColor(), x, y, width);
+        paintLineExtensionBackground(datum.info().getBgColor(), x, lineBox, width);
         x += width;
       }
     }
 
-    private void paintLineExtensionBackground(Color color, float x, int y, float width) {
+    private void paintLineExtensionBackground(Color color, float x, LineBox lineBox, float width) {
       if (width > 0 && color != null && !myDefaultBackgrounds.isDefault(color)) {
-        myBackgroundFill.fillLineExtensionBackground(new Rectangle2D.Float(x, y, width, myLineHeight), color);
+        myBackgroundFill.fillLineExtensionBackground(new Rectangle2D.Float(x, lineBox.top(), width, lineBox.height()), color);
       }
     }
 
