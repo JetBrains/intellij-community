@@ -31,6 +31,9 @@ private const val POINT_TOLERANCE = 2
  * `IdeGlassPaneImpl` sends a press and its release over the selection of a `DnDAware` component to the mouse listeners of the component.
  * It gives the queue press itself to the AWT listeners, and then a release that no component receives is not consumed.
  *
+ * A component can repost the press to a descendant that it creates, for example a table to its cell editor.
+ * The release can then reach any recipient of the press, and it matches that press.
+ *
  * If a popup trigger opens a menu on press, the release can complete the click in that menu or its window.
  *
  * An AWT listener before this one can run a nested event loop for the press, for example to fill a component popup menu.
@@ -77,7 +80,10 @@ internal class ClickObservation(
   private var nestedRelease: Component? = null
   /** A nested event loop delivered the counted clicked event to the target before [pressInDispatch] reached a component. */
   private var nestedClickOnTarget = false
+  /** The last recipient of the counted press. */
   private var pressed: Component? = null
+  /** Every recipient of the counted press. */
+  private val pressRecipients = mutableSetOf<Component>()
   private var menuPathBeforePress: Array<MenuElement>? = null
   private var pressedOnTarget = false
   private var sawTargetEvent = false
@@ -99,7 +105,10 @@ internal class ClickObservation(
     val source = event.component ?: return
     lastEvents[event.id] = record(event)
     if (!isCounted(event)) {
-      if (event.id == MouseEvent.MOUSE_RELEASED && source === pressed) pressed = null
+      if (event.id == MouseEvent.MOUSE_RELEASED && source in pressRecipients) {
+        pressed = null
+        pressRecipients.clear()
+      }
       return
     }
 
@@ -113,6 +122,7 @@ internal class ClickObservation(
     when (event.id) {
       MouseEvent.MOUSE_PRESSED -> {
         pressed = source
+        pressRecipients.add(source)
         if (onTarget) pressedOnTarget = true
         if (event === dndPress) glassPanePressed = true
         menuPathBeforePress = if (onTarget && !strict && event.isPopupTrigger) {
@@ -123,12 +133,13 @@ internal class ClickObservation(
         if (onTarget && nestedClick) completed.countDown()
       }
       MouseEvent.MOUSE_RELEASED -> {
-        if (source === pressed) {
+        if (source in pressRecipients) {
           if (!onTarget) otherRecipient = describe(source)
           else if (!strict) completed.countDown()
         }
         else if (releasedInOpenedMenu(source)) completed.countDown()
         pressed = null
+        pressRecipients.clear()
         confirmIfTargetGone()
       }
       MouseEvent.MOUSE_CLICKED ->
