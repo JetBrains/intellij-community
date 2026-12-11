@@ -2,7 +2,6 @@
 package com.jetbrains.python.packaging.setupPy;
 
 import com.google.common.collect.ImmutableSet;
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
@@ -57,7 +56,7 @@ public final class SetupTaskIntrospector {
 
   public static @NotNull List<SetupTask> getTaskList(Module module) {
     final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
-    final PyFile setupPy = pyProject != null ? PyPackageUtil.findSetupPy(pyProject) : null;
+    final PyFile setupPy = pyProject != null && PyPackageUtil.findSetupPy(pyProject) instanceof PyFile pyFile ? pyFile : null;
     return getTaskList(module, setupPy != null && PyPsiUtils.containsImport(setupPy, "setuptools"));
   }
 

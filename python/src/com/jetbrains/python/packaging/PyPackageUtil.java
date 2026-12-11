@@ -15,21 +15,17 @@ import com.intellij.psi.PsiManager;
 import com.intellij.python.requirements.parser.PyRequirementParser;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.jetbrains.python.PyNames;
+import com.jetbrains.python.ast.PyAstFile;
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils;
-import com.jetbrains.python.packaging.setupPy.SetupPyHelpers;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectKt;
 import com.jetbrains.python.project.PyProjectRootsKt;
-import com.jetbrains.python.psi.PyCallExpression;
-import com.jetbrains.python.psi.PyFile;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import static com.jetbrains.python.packaging.setupPy.SetupPyHelpers.SETUP_PY;
 
 @ApiStatus.Internal
 public final class PyPackageUtil {
@@ -45,11 +41,11 @@ public final class PyPackageUtil {
   }
 
   @RequiresReadLock
-  public static @Nullable PyFile findSetupPy(@NotNull PyProject pyProject) {
+  public static @Nullable PyAstFile findSetupPy(@NotNull PyProject pyProject) {
     for (VirtualFile root : PyProjectRootsKt.getContentRoots(pyProject)) {
-      VirtualFile setupPy = root.findChild(SETUP_PY);
+      VirtualFile setupPy = root.findChild(PyNames.SETUP_DOT_PY);
       if (setupPy != null) {
-        return PsiManager.getInstance(PyProjectKt.getProject(pyProject)).findFile(setupPy) instanceof PyFile pyFile ? pyFile : null;
+        return PsiManager.getInstance(PyProjectKt.getProject(pyProject)).findFile(setupPy) instanceof PyAstFile pyFile ? pyFile : null;
       }
     }
     return null;
@@ -95,16 +91,6 @@ public final class PyPackageUtil {
 
   public static @NotNull String requirementsToString(@NotNull List<? extends PyRequirement> requirements) {
     return StringUtil.join(requirements, requirement -> String.format("'%s'", requirement.getPresentableText()), ", ");
-  }
-
-
-  @RequiresReadLock
-  public static @Nullable PyCallExpression findSetupCall(@NotNull PyProject pyProject) {
-    PyFile pyFile = findSetupPy(pyProject);
-    if (pyFile == null) {
-      return null;
-    }
-    return SetupPyHelpers.findSetupCall(pyFile);
   }
 
   private static void collectPackageNames(final @NotNull Project project,

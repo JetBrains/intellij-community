@@ -23,8 +23,8 @@ import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.jetbrains.python.PyBundle;
+import com.jetbrains.python.ast.PyAstFile;
 import com.jetbrains.python.packaging.PyPackageUtil;
-import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.run.PythonTask;
 import org.jetbrains.annotations.NotNull;
 
@@ -92,7 +92,7 @@ public class SetupTaskChooserAction extends AnAction {
   public static void runSetupTask(@NlsSafe String taskName, @NotNull Module module, List<String> parameters) {
     try {
       final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
-      final PyFile setupPy = pyProject != null ? PyPackageUtil.findSetupPy(pyProject) : null;
+      final PyAstFile setupPy = pyProject != null ? PyPackageUtil.findSetupPy(pyProject) : null;
       if (setupPy == null) return;
       final PythonTask task = new PythonTask(module, taskName);
       final VirtualFile virtualFile = setupPy.getVirtualFile();

@@ -3,9 +3,12 @@ package com.jetbrains.python.packaging.setupPy
 
 import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner
+import com.jetbrains.python.packaging.PyPackageUtil
 import com.jetbrains.python.packaging.PyRequirement
 import com.intellij.python.requirements.parser.PyRequirementParser
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.psi.PyCallExpression
 import com.jetbrains.python.psi.PyDictLiteralExpression
 import com.jetbrains.python.psi.PyElement
@@ -118,6 +121,13 @@ object SetupPyHelpers {
     val extra = extra.getStringValue()
     val pyRequirements = requiresValues.mapNotNull { PyRequirementParser.fromLine(it) }
     return extra to pyRequirements
+  }
+
+  @JvmStatic
+  @RequiresReadLock
+  fun findSetupCall(pyProject: PyProject): PyCallExpression? {
+    val pyFile = PyPackageUtil.findSetupPy(pyProject) as? PyFile ?: return null
+    return findSetupCall(pyFile)
   }
 
   @JvmStatic

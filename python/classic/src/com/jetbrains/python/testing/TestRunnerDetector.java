@@ -14,9 +14,9 @@ import com.intellij.psi.PsiManager;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.util.Function;
 import com.jetbrains.python.configuration.PyModuleInterpreterReader;
-import com.jetbrains.python.packaging.PyPackageUtil;
 import com.jetbrains.python.packaging.management.PythonPackageManager;
 import com.jetbrains.python.packaging.management.PythonPackageManagerExt;
+import com.jetbrains.python.packaging.setupPy.SetupPyHelpers;
 import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.PyFile;
@@ -107,7 +107,7 @@ final class TestRunnerDetector implements Function<Pair<Module, Collection<Virtu
 
   private static @NotNull String detectTestRunnerFromSetupPy(@NotNull Module module) {
     final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
-    final PyCallExpression setupCall = pyProject != null ? PyPackageUtil.findSetupCall(pyProject) : null;
+    final PyCallExpression setupCall = pyProject != null ? SetupPyHelpers.findSetupCall(pyProject) : null;
     if (setupCall == null) return "";
     for (String argumentName : Arrays.asList("test_loader", "test_suite")) {
       final PyExpression argumentValue = setupCall.getKeywordArgument(argumentName);

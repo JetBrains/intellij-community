@@ -133,11 +133,11 @@ public class PyPackageUtilTest {
     if (hasFile) {
       ReadAction.runBlocking(() -> assertTrue(PyPackageUtil.hasSetupPy(pyProject)));
 
-      final PyFile setupPy = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPy(pyProject));
+      final PyFile setupPy = ReadAction.computeBlocking(() -> (PyFile)PyPackageUtil.findSetupPy(pyProject));
       assertNotNull(setupPy);
 
       if (hasCall) {
-        ReadAction.runBlocking(() -> assertNotNull(PyPackageUtil.findSetupCall(pyProject)));
+        ReadAction.runBlocking(() -> assertNotNull(SetupPyHelpers.findSetupCall(pyProject)));
 
         if (requires) {
           if (extrasRequire) {
@@ -173,7 +173,7 @@ public class PyPackageUtilTest {
         }
       }
       else {
-        ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupCall(pyProject)));
+        ReadAction.runBlocking(() -> assertNull(SetupPyHelpers.findSetupCall(pyProject)));
         ReadAction.runBlocking(() -> assertNull(SetupPyHelpers.parseSetupPy(setupPy)));
       }
     }
@@ -181,7 +181,7 @@ public class PyPackageUtilTest {
       ReadAction.runBlocking(() -> {
         assertFalse(PyPackageUtil.hasSetupPy(pyProject));
         assertNull(PyPackageUtil.findSetupPy(pyProject));
-        assertNull(PyPackageUtil.findSetupCall(pyProject));
+        assertNull(SetupPyHelpers.findSetupCall(pyProject));
       });
     }
   }
