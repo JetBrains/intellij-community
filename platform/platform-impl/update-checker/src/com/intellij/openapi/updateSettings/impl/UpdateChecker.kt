@@ -51,6 +51,7 @@ import com.intellij.openapi.updateSettings.impl.productMigration.decidePlatformU
 import com.intellij.openapi.updateSettings.impl.productMigration.isMigrationInstallRunning
 import com.intellij.openapi.updateSettings.impl.productMigration.loadMigrationOffer
 import com.intellij.openapi.updateSettings.impl.productMigration.migrationStateStore
+import com.intellij.openapi.updateSettings.impl.productMigration.runMigrationCheck
 import com.intellij.openapi.updateSettings.impl.productMigration.showMigrationOffer
 import com.intellij.openapi.updateSettings.impl.productMigration.showMigrationReady
 import com.intellij.openapi.util.ActionCallback
@@ -222,10 +223,10 @@ object UpdateChecker {
   @JvmStatic
   @JvmOverloads
   fun updateAndShowResult(project: Project?, customSettings: UpdateSettings? = null) {
-    updateAndShowResult(project, customSettings, whenFinished = {})
+    updateAndShowResult(project, customSettings, offerRequested = false, whenFinished = {})
   }
 
-  internal fun updateAndShowResult(project: Project?, customSettings: UpdateSettings?, whenFinished: () -> Unit) {
+  internal fun updateAndShowResult(project: Project?, customSettings: UpdateSettings?, offerRequested: Boolean, whenFinished: () -> Unit) {
     ProgressManager.getInstance().run(object : Task.Backgroundable(project, IdeBundle.message("updates.checking.progress"), true) {
       override fun run(indicator: ProgressIndicator) {
         runBlockingCancellable {
@@ -237,6 +238,7 @@ object UpdateChecker {
             preferDialog = isConditionalModal,
             showSettingsLink = shouldStartInBackground(),
             indicator = indicator,
+            offerRequested = offerRequested,
           )?.let {
             withContext(Dispatchers.EDT) {
               it()
@@ -734,6 +736,7 @@ private suspend fun doUpdateAndShowResult(
   showSettingsLink: Boolean,
   indicator: ProgressIndicator? = null,
   callback: ActionCallback? = null,
+  offerRequested: Boolean = false,
 ): (suspend () -> Unit)? {
   val updateSettings = customSettings ?: UpdateSettings.getInstance()
 
@@ -751,13 +754,17 @@ private suspend fun doUpdateAndShowResult(
     return null
   }
 
+  // the offer content loads before the EDT part, so the decision needs the forced dialog here
+  val forceDialog = preferDialog || userInitiated && !notificationsEnabled()
   val decision = decidePlatformUpdate(platformUpdates, userInitiated, IdeUpdateWidgetState.isRemindLaterActive(),
-                                      migrationStateStore().get()?.status, isMigrationInstallRunning)
+                                      migrationStateStore().get()?.status, isMigrationInstallRunning,
+                                      offerRequested = offerRequested, dialogForced = forceDialog)
 
   // The check has completed and there is no usual platform update: a migration build is not one, unless the check announces it.
   // Custom settings are a probe with another channel, and its answer is not about the real state
   val isUsualUpdate = platformUpdates is PlatformUpdates.Loaded && platformUpdates.newBuild.distribution == null
-  if (!isUsualUpdate && decision.migrationAnnounced == null && decision.migration == null && customSettings == null) {
+  if (!isUsualUpdate && decision.migrationAnnounced == null && decision.migration == null && !decision.migrationMuted &&
+      customSettings == null) {
     UpdateSettingsEntryPointActionProvider.clearPlatformUpdateInfo()
   }
 
@@ -834,8 +841,6 @@ private suspend fun doUpdateAndShowResult(
     return null
   }
   return {
-    val forceDialog = preferDialog || userInitiated && !notificationsEnabled()
-
     when (migrationOffer) {
       is MigrationOfferResult.Loaded -> showMigrationOffer(project, migrationOffer.content)
       is MigrationOfferResult.Failed -> if (userInitiated) {
@@ -858,7 +863,7 @@ private suspend fun doUpdateAndShowResult(
     }
     decision.migrationAnnounced?.let {
       announceMigration(project, it, updatesForPlugins, incompatiblePluginNames, notIgnoredDownloaders,
-                        showNotification = WelcomeFrame.getInstance() != null)
+                        showNotification = userInitiated || WelcomeFrame.getInstance() != null)
     }
 
     if (announcedUpdate != null) {
@@ -882,7 +887,8 @@ private suspend fun doUpdateAndShowResult(
         userInitiated = userInitiated,
         forceDialog = forceDialog,
         showSettingsLink = showSettingsLink,
-        platformOffered = migrationOffer != null || decision.migrationReady || decision.migrationInstalling,
+        platformOffered = migrationOffer != null || decision.migrationAnnounced != null || decision.migrationReady ||
+                          decision.migrationInstalling,
       )
     }
     callback?.setDone()
@@ -1080,10 +1086,7 @@ private fun showResults(
   }
 }
 
-/**
- * A background check announces the migration build as a usual update: the widget, the settings menu, and the notification.
- * A click opens the migration dialog, not [PlatformUpdateDialog].
- */
+/** Announces the migration build as a usual update: the widget, the settings menu, and the notification. */
 @RequiresEdt
 private fun announceMigration(
   project: Project?,
@@ -1106,7 +1109,7 @@ private fun announceMigration(
         title = "",
         message = IdeBundle.message("updates.migration.available"),
         actions = listOf(NotificationAction.createSimpleExpiring(IdeBundle.message("updates.notification.update.action")) {
-          UpdateChecker.updateAndShowResult(project)
+          runMigrationCheck(project)
         }))
     }
   }

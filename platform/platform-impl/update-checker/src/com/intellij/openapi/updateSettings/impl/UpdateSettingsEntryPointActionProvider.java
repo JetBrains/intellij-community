@@ -313,7 +313,8 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
         protected @NotNull ReloadResult compute(@NotNull ProgressIndicator indicator) {
           PlatformUpdates platformUpdates = UpdateChecker.getPlatformUpdates(UpdateSettings.getInstance(), indicator);
           PlatformUpdateDecision decision = MigrationOfferKt.decidePlatformUpdate(platformUpdates, true, false, getMigrationStatus(),
-                                                                                    MigrationOfferKt.isMigrationInstallRunning());
+                                                                                    MigrationOfferKt.isMigrationInstallRunning(),
+                                                                                    false, false);
           PlatformUpdates.Loaded announced = decision.getAnnounced();
           PluginUpdatesModel pluginResults = announced != null ? getInternalPluginUpdates(announced, indicator) : null;
           return new ReloadResult(platformUpdates, decision, pluginResults);
@@ -328,7 +329,7 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
 
     PlatformUpdates platformUpdateInfo = result.updates();
     PluginUpdatesModel pluginUpdatesModel = result.pluginUpdates();
-    PlatformUpdates.Loaded migration = result.decision().getMigration();
+    PlatformUpdates.Loaded migration = result.decision().getMigrationAnnounced();
     if (migration != null) {
       setPlatformUpdateInfo(migration);
       IdeUpdateWidgetState.getInstance().onUpdateFound(isReleaseChannel(migration));

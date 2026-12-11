@@ -27,12 +27,46 @@ class PlatformUpdateDecisionTest {
   private val connectionError = PlatformUpdates.ConnectionError(IOException("offline"))
 
   @Test
-  fun `manual check offers a migration build in the dialog`() {
+  fun `manual check announces a migration build and opens no dialog`() {
     val decision = decide(migrationBuild, userInitiated = true)
+    assertNull(decision.announced)
+    assertNull(decision.migration)
+    assertSame(migrationBuild, decision.migrationAnnounced)
+    assertFalse(decision.migrationReady)
+  }
+
+  @Test
+  fun `open request offers a migration build in the dialog`() {
+    val decision = decide(migrationBuild, offerRequested = true)
     assertNull(decision.announced)
     assertSame(migrationBuild, decision.migration)
     assertNull(decision.migrationAnnounced)
-    assertFalse(decision.migrationReady)
+  }
+
+  @Test
+  fun `forced dialog offers a migration build in the dialog`() {
+    val decision = decide(migrationBuild, dialogForced = true)
+    assertNull(decision.announced)
+    assertSame(migrationBuild, decision.migration)
+    assertNull(decision.migrationAnnounced)
+  }
+
+  @Test
+  fun `background check opens no dialog`() {
+    for (decision in listOf(decide(migrationBuild, userInitiated = false, offerRequested = true),
+                            decide(migrationBuild, userInitiated = false, dialogForced = true))) {
+      assertNull(decision.migration)
+      assertSame(migrationBuild, decision.migrationAnnounced)
+    }
+  }
+
+  @Test
+  fun `open request and forced dialog keep a usual build announced`() {
+    for (decision in listOf(decide(usualBuild, offerRequested = true), decide(usualBuild, dialogForced = true))) {
+      assertSame(usualBuild, decision.announced)
+      assertNull(decision.migration)
+      assertNull(decision.migrationAnnounced)
+    }
   }
 
   @Test
@@ -59,8 +93,23 @@ class PlatformUpdateDecisionTest {
   fun `remind later mutes only a background check`() {
     assertNothing(decide(migrationBuild, userInitiated = false, remindLaterActive = true))
     assertNothing(decide(usualBuild, userInitiated = false, remindLaterActive = true))
-    assertSame(migrationBuild, decide(migrationBuild, remindLaterActive = true).migration)
+    assertSame(migrationBuild, decide(migrationBuild, remindLaterActive = true, offerRequested = true).migration)
+    assertSame(migrationBuild, decide(migrationBuild, remindLaterActive = true).migrationAnnounced)
     assertSame(usualBuild, decide(usualBuild, remindLaterActive = true).announced)
+  }
+
+  @Test
+  fun `remind later keeps the saved migration build of a muted background check`() {
+    assertTrue(decide(migrationBuild, userInitiated = false, remindLaterActive = true).migrationMuted)
+    assertFalse(decide(PlatformUpdates.Empty, userInitiated = false, remindLaterActive = true).migrationMuted)
+    assertFalse(decide(connectionError, userInitiated = false, remindLaterActive = true).migrationMuted)
+    assertFalse(decide(usualBuild, userInitiated = false, remindLaterActive = true).migrationMuted)
+    for (status in MigrationStatus.entries) {
+      assertFalse(decide(migrationBuild, userInitiated = false, remindLaterActive = true, status = status).migrationMuted)
+    }
+    assertFalse(decide(migrationBuild, userInitiated = false, remindLaterActive = true, installRunning = true).migrationMuted)
+    assertFalse(decide(migrationBuild, userInitiated = false).migrationMuted)
+    assertFalse(decide(migrationBuild, remindLaterActive = true).migrationMuted)
   }
 
   @Test
@@ -73,7 +122,7 @@ class PlatformUpdateDecisionTest {
   fun `installed or moved migration gives no migration offer`() {
     for (status in MigrationStatus.entries) {
       for (userInitiated in listOf(true, false)) {
-        val decision = decide(migrationBuild, userInitiated, status = status)
+        val decision = decide(migrationBuild, userInitiated, status = status, offerRequested = userInitiated)
         assertNull(decision.announced)
         assertNull(decision.migration)
         assertNull(decision.migrationAnnounced)
@@ -109,7 +158,7 @@ class PlatformUpdateDecisionTest {
   @Test
   fun `migration build during the install gives no offer`() {
     for (userInitiated in listOf(true, false)) {
-      val decision = decide(migrationBuild, userInitiated, installRunning = true)
+      val decision = decide(migrationBuild, userInitiated, installRunning = true, offerRequested = userInitiated)
       assertNull(decision.announced)
       assertNull(decision.migration)
       assertNull(decision.migrationAnnounced)
@@ -138,8 +187,9 @@ class PlatformUpdateDecisionTest {
 
   @Test
   fun `offer comes back after the install ends with no state`() {
-    assertNull(decide(migrationBuild, installRunning = true).migration)
-    assertSame(migrationBuild, decide(migrationBuild, userInitiated = true, status = null, installRunning = false).migration)
+    assertNull(decide(migrationBuild, installRunning = true, offerRequested = true).migration)
+    assertSame(migrationBuild,
+               decide(migrationBuild, userInitiated = true, status = null, installRunning = false, offerRequested = true).migration)
     assertSame(migrationBuild, decide(migrationBuild, userInitiated = false, status = null, installRunning = false).migrationAnnounced)
   }
 
@@ -156,7 +206,10 @@ class PlatformUpdateDecisionTest {
     remindLaterActive: Boolean = false,
     status: MigrationStatus? = null,
     installRunning: Boolean = false,
-  ): PlatformUpdateDecision = decidePlatformUpdate(updates, userInitiated, remindLaterActive, status, installRunning)
+    offerRequested: Boolean = false,
+    dialogForced: Boolean = false,
+  ): PlatformUpdateDecision =
+    decidePlatformUpdate(updates, userInitiated, remindLaterActive, status, installRunning, offerRequested, dialogForced)
 
   private fun loaded(buildXml: String): PlatformUpdates.Loaded {
     // the test gives the OS, because only some systems read the <distribution> element

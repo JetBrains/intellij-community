@@ -50,13 +50,12 @@ private const val MAX_CONTENT_SIZE = 512 * 1024
 class PlatformUpdateDecision(
   /** The usual update: the widget, the settings menu, the notification, and [PlatformUpdateDialog]. */
   val announced: PlatformUpdates.Loaded?,
-  /** The migration build of a manual check: the migration dialog shows it at once. */
+  /** The migration build that the migration dialog shows at once. */
   val migration: PlatformUpdates.Loaded?,
-  /**
-   * The migration build of a background check: the widget, the settings menu and the notification announce it.
-   * A click opens the migration dialog.
-   */
+  /** The migration build that the widget, the settings menu and the notification announce. */
   val migrationAnnounced: PlatformUpdates.Loaded?,
+  /** "Remind Me Later" mutes the migration build of a background check, so the check keeps the saved build. */
+  val migrationMuted: Boolean,
   /** A manual check shows "Restart to Update" for the installed migration distribution, and not "no updates". */
   val migrationReady: Boolean,
   /** A manual check shows no "no updates", because the install of the migration distribution runs. */
@@ -64,9 +63,7 @@ class PlatformUpdateDecision(
 )
 
 /**
- * A background check gives no update while "Remind Me Later" is active.
- * A manual check gives a migration build to [PlatformUpdateDecision.migration].
- * A background check gives it to [PlatformUpdateDecision.migrationAnnounced], so a background check opens no dialog.
+ * [offerRequested] is a click on the announcement. [dialogForced] is true where a usual update opens [PlatformUpdateDialog] at once.
  * A migration build gives no offer when [migrationStatus] is not `null`, because the distribution is already installed.
  * It also gives no offer while [migrationInstallRunning], because the install writes the state only at its end.
  */
@@ -77,6 +74,8 @@ fun decidePlatformUpdate(
   remindLaterActive: Boolean,
   migrationStatus: MigrationStatus?,
   migrationInstallRunning: Boolean,
+  offerRequested: Boolean,
+  dialogForced: Boolean,
 ): PlatformUpdateDecision {
   val loaded = when (updates) {
     is PlatformUpdates.Loaded -> updates
@@ -84,13 +83,16 @@ fun decidePlatformUpdate(
   }
   val isShown = userInitiated || !remindLaterActive
   val announced = loaded?.takeIf { isShown && it.newBuild.distribution == null }
-  val offered = loaded?.takeIf { isShown && it.newBuild.distribution != null && migrationStatus == null && !migrationInstallRunning }
-  val migration = offered?.takeIf { userInitiated }
-  val migrationAnnounced = offered?.takeUnless { userInitiated }
+  val offerable = loaded?.takeIf { it.newBuild.distribution != null && migrationStatus == null && !migrationInstallRunning }
+  val offered = offerable?.takeIf { isShown }
+  val opensOffer = userInitiated && (offerRequested || dialogForced)
+  val migration = offered?.takeIf { opensOffer }
+  val migrationAnnounced = offered?.takeUnless { opensOffer }
+  val migrationMuted = offerable != null && !isShown
   val isManualResult = userInitiated && announced == null && updates !is PlatformUpdates.ConnectionError
   val migrationReady = isManualResult && migrationStatus == MigrationStatus.INSTALLED
   val migrationInstalling = isManualResult && migrationInstallRunning
-  return PlatformUpdateDecision(announced, migration, migrationAnnounced, migrationReady, migrationInstalling)
+  return PlatformUpdateDecision(announced, migration, migrationAnnounced, migrationMuted, migrationReady, migrationInstalling)
 }
 
 /** Everything that the migration dialog shows. The dialog loads nothing. */
@@ -321,7 +323,7 @@ internal fun runMigrationCheck(project: Project?) {
     return
   }
   isMigrationCheckRunning = true
-  UpdateChecker.updateAndShowResult(project, customSettings = null, whenFinished = { isMigrationCheckRunning = false })
+  UpdateChecker.updateAndShowResult(project, customSettings = null, offerRequested = true) { isMigrationCheckRunning = false }
 }
 
 /**
