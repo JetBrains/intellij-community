@@ -1,0 +1,9 @@
+owner 'IJPL Editor'
+
+/src/com/intellij/ide/projectView/**
+/src/com/intellij/ide/structureView/**
+/src/com/intellij/ide/ui/**
+/src/com/intellij/openapi/actionSystem/Action*Menu*
+/src/com/intellij/ui/tree/**
+/src/com/intellij/ide/util/treeView/**
+owner 'IJPL UI'

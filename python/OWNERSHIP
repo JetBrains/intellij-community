@@ -1,1 +1,94 @@
 owner 'Python Ecosystem'
+
+/helpers/**
+owner 'PyCharm Runtime'
+
+/python-common-tests/**
+/helpers/generator3/**
+/src/com/jetbrains/python/codeInsight/**
+/src/com/jetbrains/python/documentation/**
+/src/com/jetbrains/python/inspections/**
+/src/com/jetbrains/python/library/**
+/src/com/jetbrains/python/refactoring/**
+/src/com/jetbrains/python/requirements/**
+/src/com/jetbrains/python/traceBackParsers/**
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-navigation/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/src/com/jetbrains/python/numpy/**
+/src/com/jetbrains/python/hierarchy/**
+/src/com/jetbrains/python/magicLiteral/**
+
+# Backported from 'master' branch, community/python/python-navigation/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/src/com/jetbrains/python/structureView/**
+/src/com/jetbrains/python/projectView/**
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/com/jetbrains/python/numpy/codeInsight/scipyNameMapping.tsv
+/pluginResources/postfixTemplates/**
+/src/com/jetbrains/python/ReSTService.java
+/src/com/jetbrains/python/ReSTServiceFactory.kt
+/src/com/jetbrains/python/ReSTServiceImlComponentNameContributor.kt
+/src/com/jetbrains/python/editor/**
+/src/com/jetbrains/python/highlighting/PyRainbowVisitor.kt
+/src/com/jetbrains/python/PyClassTreeChooserDialog.kt
+/src/com/jetbrains/python/PyGotoClassContributor.java
+/src/com/jetbrains/python/PyGotoSymbolContributor.java
+/src/com/jetbrains/python/inlayHints/**
+
+# Backported from 'master' branch, community/python/python-psi-impl/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/inspectionDescriptions/PyPep8Inspection.html
+
+# Backported from 'master' branch, community/python/python-source-roots/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/src/com/jetbrains/python/namespacePackages/**
+
+# Backported from 'master' branch, community/python/bundledPyiStubs/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/helpers/typeshed/**
+/helpers/bundled_stubs/**
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-syntax/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/mlcompletion/**
+/pluginResources/colorSchemes/**
+owner 'PyCharm Codeinsight'
+
+# Backported from 'master' branch, community/python/conda/OWNERSHIP, rule "owner 'PyCharm Environments'"
+/src/com/jetbrains/python/sdk/conda/execution/*.kt
+/src/com/jetbrains/python/sdk/flavors/conda/**
+
+# Backported from 'master' branch, community/python/python-sdk/OWNERSHIP, rule "owner 'PyCharm Environments'"
+/src/com/jetbrains/python/util/**
+
+# Backported from 'master' branch, community/python/python-packaging/OWNERSHIP, rule "owner 'PyCharm Environments'"
+/src/com/jetbrains/python/packaging/PyPackageRequirementsSettingsFactory.kt
+/src/com/jetbrains/python/packaging/PyPackageRequirementsSettingsImlComponentNameContributor.kt
+/src/com/jetbrains/python/packaging/PyPackageService.java
+/src/com/jetbrains/python/packaging/common/util.kt
+/src/com/jetbrains/python/packaging/utils/PyPackageCoroutine.kt
+
+# Backported from 'master' branch, community/python/python-requirements/OWNERSHIP, rule "owner 'PyCharm Environments'"
+/src/com/jetbrains/python/requirements/RequirementsSyntaxHighlighterFactory.kt
+owner 'PyCharm Environments'
+
+# Backported from 'master' branch, community/python/openapi/OWNERSHIP, rule "owner 'PyCharm Platform'"
+/pluginResources/icons/com/jetbrains/pythonCore/**
+/pluginResources/PythonIconMappings.json
+owner 'PyCharm Platform'
+
+/helpers/debugpy/**
+/helpers/pydev/**
+/src/com/jetbrains/python/debugger/**
+owner 'PyCharm Debugger'
+
+/helpers/jupyter_debug/**
+/helpers/pycharm_jupyter/**
+owner 'Jupyter Runtime and Debugger'
+
+/helpers/pycharm_matplotlib_backend/**
+/helpers/pycharm_plotly_backend/**
+/helpers/pycharm_tables/**
+owner 'Jupyter Data and Visualization'
+
+# Backported from 'master' branch, community/python/junit5Tests-framework/src/com/jetbrains/python/junit5/framework/OWNERSHIP, rule "owner 'PyCharm Exec Experts'"
+/testSrc/com/jetbrains/python/junit5/**
+owner 'PyCharm Exec Experts'

@@ -1,0 +1,7 @@
+# review-class: ijpl-tests
+owner 'IJPL'
+
+# Backported from 'master' branch, community/plugins/textmate/core/testFramework/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
+/src/org/jetbrains/plugins/textmate/language/syntax/selector/TextMateSelectorWeigherTestCase.kt
+/srcMultiplatform/**
+owner 'IJPL Unit Tests'
