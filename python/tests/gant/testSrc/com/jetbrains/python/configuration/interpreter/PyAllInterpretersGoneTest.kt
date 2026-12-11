@@ -59,6 +59,8 @@ internal class PyAllInterpretersGoneTest {
   private suspend fun createInterpreter(venv: Path): PythonInterpreter {
     val project = projectFixture.get()
     venv.resolve("pyvenv.cfg").also { it.parent.createDirectories() }.writeText("version_info = 3.12.4")
+    // The detection of a virtual environment needs its library root.
+    venv.resolve("lib").resolve("python3.12").createDirectories()
     val binary = venv.resolve(if (SystemInfo.isWindows) "Scripts" else "bin").createDirectories()
       .resolve(if (SystemInfo.isWindows) "python.exe" else "python")
     binary.writeText("")
