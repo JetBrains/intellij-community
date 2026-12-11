@@ -5111,6 +5111,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("stringFormatted.java")
+        fun testStringFormatted() {
+            runTest("../../shared/tests/testData/newJ2k/methodCallExpression/stringFormatted.java")
+        }
+
+        @Test
         @TestMetadata("stringMethods.java")
         fun testStringMethods() {
             runTest("../../shared/tests/testData/newJ2k/methodCallExpression/stringMethods.java")
