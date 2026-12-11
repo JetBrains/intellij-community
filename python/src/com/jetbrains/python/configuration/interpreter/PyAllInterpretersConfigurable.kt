@@ -64,6 +64,7 @@ import com.intellij.util.ui.JBUI.insets
 import com.intellij.util.ui.NamedColorUtil
 import com.intellij.util.ui.UIUtil
 import com.jetbrains.python.PyBundle
+import com.jetbrains.python.Result
 import com.jetbrains.python.configuration.PyInterpreterEditDialogLauncher
 import com.jetbrains.python.configuration.PyInterpreterPathsDialogLauncher
 import com.jetbrains.python.packaging.toolwindow.PyPackagingToolWindowPanel
@@ -129,6 +130,14 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
 
   private lateinit var brokenSdksRow: Row
 
+  /** Says that some interpreters that no project uses are not found, and removes them. See [goneInterpreters]. */
+  private lateinit var goneInterpretersBanner: InlineBanner
+
+  private lateinit var goneInterpretersRow: Row
+
+  /** The rows that [goneInterpretersBanner] counts. Written on the EDT, read by its Remove action. */
+  private var goneRows: List<PyInterpreterRow> = emptyList()
+
   override fun getId(): String = ID
 
   override fun getDisplayName(): String = PyBundle.message("configurable.PyAllInterpretersConfigurable.display.name")
@@ -136,7 +145,12 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
   override fun createComponent(): JComponent {
     currentlySelectedRow = null
     interpretersList = createInterpretersList()
-    brokenSdksBanner = createBrokenSdksBanner()
+    brokenSdksBanner = createWarningBanner(PyBundle.message("configurable.PyAllInterpretersConfigurable.broken.sdks.remove")) {
+      removeBrokenSdks()
+    }
+    goneInterpretersBanner = createWarningBanner(PyBundle.message("configurable.PyAllInterpretersConfigurable.gone.interpreters.remove")) {
+      removeGoneInterpreters()
+    }
     val hintText = PyBundle.message(
       "configurable.PyAllInterpretersConfigurable.hint",
       PyBundle.message(
@@ -147,6 +161,9 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
     val component = panel {
       brokenSdksRow = row {
         cell(brokenSdksBanner).align(Align.FILL).resizableColumn()
+      }.visible(false)
+      goneInterpretersRow = row {
+        cell(goneInterpretersBanner).align(Align.FILL).resizableColumn()
       }.visible(false)
       // The default project has no tool windows and no Workspace Structure page, so the hint links have no target there.
       if (!project.isDefault) {
@@ -196,9 +213,10 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
     addListSelectionListener { currentlySelectedRow = selectedValue }
   }
 
-  private fun createBrokenSdksBanner(): InlineBanner = InlineBanner(status = EditorNotificationPanel.Status.Warning)
-    .showCloseButton(false)
-    .addAction(PyBundle.message("configurable.PyAllInterpretersConfigurable.broken.sdks.remove")) { removeBrokenSdks() }
+  private fun createWarningBanner(actionText: @Nls String, action: () -> Unit): InlineBanner =
+    InlineBanner(status = EditorNotificationPanel.Status.Warning)
+      .showCloseButton(false)
+      .addAction(actionText, action)
 
   private fun isMultiModule(): Boolean = ModuleManager.getInstance(project).modules.size > 1
 
@@ -323,8 +341,10 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
       val showGroups = snapshot.workspaces.size > 1
       val visible = groupByOwner(filterInterpreters(rows, hideOthers, moduleBasePaths), ownerOrder)
       val brokenSdkCount = PythonInterpreterRegistry.getInstance(project).brokenSdkCount()
+      val gone = goneInterpreters(visible)
       withContext(Dispatchers.EDT) {
         showBrokenSdks(brokenSdkCount)
+        showGoneInterpreters(gone)
         interpretersList.putClientProperty(SHOW_GROUPS, showGroups)
         currentSnapshot = visible
         applySearchFilter()
@@ -338,6 +358,24 @@ class PyAllInterpretersConfigurable(private val project: Project) : SearchableCo
   private fun showBrokenSdks(count: Int) {
     if (count > 0) brokenSdksBanner.setMessage(PyBundle.message("configurable.PyAllInterpretersConfigurable.broken.sdks", count))
     brokenSdksRow.visible(count > 0)
+  }
+
+  private fun showGoneInterpreters(rows: List<PyInterpreterRow>) {
+    goneRows = rows
+    if (rows.isNotEmpty()) goneInterpretersBanner.setMessage(PyBundle.message("configurable.PyAllInterpretersConfigurable.gone.interpreters", rows.size))
+    goneInterpretersRow.visible(rows.isNotEmpty())
+  }
+
+  private fun removeGoneInterpreters() {
+    val rows = goneRows
+    PyPackageCoroutine.launch(project) {
+      val registry = PythonInterpreterRegistry.getInstance(project)
+      rows.forEach { registry.remove(it.interpreter) }
+      withContext(Dispatchers.EDT) {
+        projectSdksModel.reset(project)
+        reloadList()
+      }
+    }
   }
 
   private fun removeBrokenSdks() {
@@ -714,6 +752,17 @@ private fun PyInterpreterRow.groupTitle(): @NlsSafe String = owner
  * [rows] grouped by owner, in the order of [ownerOrder], the names of the Python projects of the project. Owners that
  * are not in [ownerOrder] follow. The order inside a group stays.
  */
+/**
+ * The rows whose environment is not found and that no project uses. A native interpreter is not found when its
+ * detection failed. A target keeps its recorded state, so it is never in the list.
+ */
+internal fun goneInterpreters(rows: List<PyInterpreterRow>): List<PyInterpreterRow> = rows.filter { row ->
+  !row.inUse && when (val interpreter = row.interpreter) {
+    is NativePythonInterpreter -> interpreter.environmentResult is Result.Failure
+    is TargetPythonInterpreter -> false
+  }
+}
+
 internal fun groupByOwner(rows: List<PyInterpreterRow>, ownerOrder: List<String>): List<PyInterpreterRow> {
   fun rank(row: PyInterpreterRow): Int = ownerOrder.indexOf(row.owner).takeIf { it >= 0 } ?: ownerOrder.size
   return rows.groupBy { it.owner }.values.sortedBy { rank(it.first()) }.flatten()
