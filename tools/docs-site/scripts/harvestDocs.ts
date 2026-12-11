@@ -17,6 +17,7 @@ import type { DiagramFiles } from './diagramFiles.ts'
 import { collectPictureReferences } from './docAssets.ts'
 import { archiveDesignTitle, type DecisionMeta, decisionMeta, type GuideGroup, isLabeledId, isNoteState, NOTE_STATES, type NoteState } from './docMeta.ts'
 import { type ExplainerChapter, splitExplainerChapters } from './explainerDoc.ts'
+import { lineAt } from './lineIndex.ts'
 import type { ModelProvider, SourceLocation } from './modelProvider.ts'
 import { contentDir, openspecArchiveDesigns, posixRelative, repoRoot } from './paths.ts'
 import type { SiteConfig } from './siteConfig.ts'
@@ -78,11 +79,6 @@ export interface DocHarvestOptions {
   onDoc?: (path: string, source: string) => void
   /** The run of the kernel checks of the same config and root. Without it, the harvest makes its own. */
   checks?: CheckRun
-}
-
-/** The 1-based line of `offset` in `source`. */
-function lineAt(source: string, offset: number): number {
-  return source.slice(0, offset).split('\n').length
 }
 
 /** The flat frontmatter of a markdown source: `key: value` and `key:` with a list of `- item` lines. */

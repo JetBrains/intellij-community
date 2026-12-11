@@ -34,7 +34,7 @@ mod report;
 
 use crate::classes::Classes;
 use crate::event::{Event, Outcome, TestResult};
-use crate::junit::{write_report, ROOT_CLASS_NAME};
+use crate::junit::{ROOT_CLASS_NAME, write_report};
 use crate::report::Report;
 use runfiles::Runfiles;
 use std::error::Error;
@@ -277,11 +277,8 @@ fn crash_message(code: i32, running: &[&str]) -> String {
 
 /// The test binary the `rust_test_junit` rule named, resolved through the runfiles of this process.
 fn test_binary() -> Result<PathBuf, Box<dyn Error>> {
-    let rlocation_path = env::var(TEST_ENV_VAR).map_err(|error| {
-        io::Error::other(format!(
-            "Expected the runfiles path of the test binary in {TEST_ENV_VAR}: {error}"
-        ))
-    })?;
+    let rlocation_path = env::var(TEST_ENV_VAR)
+        .map_err(|error| io::Error::other(format!("Expected the runfiles path of the test binary in {TEST_ENV_VAR}: {error}")))?;
     let runfiles = Runfiles::create()?;
     let test = runfiles
         .rlocation(&rlocation_path)
@@ -375,8 +372,15 @@ pub(crate) fn is_in_module(name: &str, module: &str) -> bool {
 }
 
 /// The options of libtest whose value is the next argument. An argument after one of them is no filter.
-const VALUED_OPTIONS: [&str; 7] =
-    ["--logfile", "--test-threads", "--color", "--format", "-Z", "--shuffle-seed", "--skip"];
+const VALUED_OPTIONS: [&str; 7] = [
+    "--logfile",
+    "--test-threads",
+    "--color",
+    "--format",
+    "-Z",
+    "--shuffle-seed",
+    "--skip",
+];
 
 /// The filters of libtest in the arguments of a target: each positional filter, `--exact` and each
 /// `--skip`. A split or a shard reads them, because the tool then runs the tests by their exact names, and
@@ -420,24 +424,14 @@ impl LibtestFilters {
 
     /// Whether `name` matches `filter` as libtest matches it: the whole name with `--exact`, else a part.
     fn matches(&self, name: &str, filter: &str) -> bool {
-        if self.exact {
-            name == filter
-        } else {
-            name.contains(filter)
-        }
+        if self.exact { name == filter } else { name.contains(filter) }
     }
 }
 
 /// The tests of `names` that a split or a shard chooses from, in their order: each one that a filter of
 /// Bazel in `filters` or a positional filter of the target matches, when there is one, that no `--skip`
 /// matches, and that the split keeps. A filter of a class matches the tests that `classes` gives that class.
-fn select(
-    names: Vec<String>,
-    filters: &[Filter],
-    libtest: &LibtestFilters,
-    split: &ModuleSplit,
-    classes: &Classes,
-) -> Vec<String> {
+fn select(names: Vec<String>, filters: &[Filter], libtest: &LibtestFilters, split: &ModuleSplit, classes: &Classes) -> Vec<String> {
     let unfiltered = filters.is_empty() && libtest.filters.is_empty();
     let matches = |name: &str| {
         filters.iter().any(|filter| {
@@ -529,10 +523,16 @@ fn filters(value: &str, classes: &Classes) -> Vec<Filter> {
         .filter(|filter| !filter.is_empty())
         .map(|filter| {
             if classes.names(filter) {
-                return Filter { class: Some(filter.to_owned()), name: None };
+                return Filter {
+                    class: Some(filter.to_owned()),
+                    name: None,
+                };
             }
             if let Some((class, case)) = filter.split_once('#').filter(|(class, _)| classes.names(class)) {
-                return Filter { class: Some(class.to_owned()), name: Some(case.to_owned()) };
+                return Filter {
+                    class: Some(class.to_owned()),
+                    name: Some(case.to_owned()),
+                };
             }
             let name = if classes.is_active() {
                 filter
@@ -542,7 +542,10 @@ fn filters(value: &str, classes: &Classes) -> Vec<Filter> {
                     .and_then(|name| name.strip_prefix("::"))
                     .unwrap_or(filter)
             };
-            Filter { class: None, name: Some(name.to_owned()) }
+            Filter {
+                class: None,
+                name: Some(name.to_owned()),
+            }
         })
         .collect()
 }
@@ -637,11 +640,7 @@ fn print_result(log: &mut impl Write, result: &TestResult) -> io::Result<()> {
 
 fn print_summary(log: &mut impl Write, report: &Report) -> io::Result<()> {
     let counts = report.counts();
-    let outcome = if counts.failures + counts.errors == 0 {
-        "ok"
-    } else {
-        "FAILED"
-    };
+    let outcome = if counts.failures + counts.errors == 0 { "ok" } else { "FAILED" };
     writeln!(
         log,
         "test result: {outcome}. {} passed; {} failed; {} timed out; {} ignored",
@@ -657,9 +656,7 @@ fn print_summary(log: &mut impl Write, report: &Report) -> io::Result<()> {
 fn exit_code(status: ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt;
 
-    status
-        .code()
-        .unwrap_or_else(|| 128 + status.signal().unwrap_or_default())
+    status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or_default())
 }
 
 /// The exit code of the test. Windows ends a process with a code, never with a signal.
@@ -669,5 +666,4 @@ fn exit_code(status: ExitStatus) -> i32 {
 }
 
 #[cfg(test)]
-#[path = "main_test.rs"]
-mod test;
+mod tests;

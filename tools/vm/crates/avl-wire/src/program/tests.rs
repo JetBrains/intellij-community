@@ -218,7 +218,10 @@ fn a_part_that_names_no_part_of_its_suite_is_refused() {
 fn a_json_argument_takes_any_value_and_stays_out_of_the_label() {
     let mut program = authored(&json!([part("seed", &[], &[])]));
     let step = program.vocabulary.actions.get_mut("authored-step").unwrap();
-    step.params.insert("scope".to_owned(), serde_json::from_value(json!({"type": "json", "optional": false})).unwrap());
+    step.params.insert(
+        "scope".to_owned(),
+        serde_json::from_value(json!({"type": "json", "optional": false})).unwrap(),
+    );
     let scope = json!({"flags": ["air.acp.v2.enabled"], "agents": [{"key": "agent", "responsePrefix": null}], "stepBudgetMs": 180_000});
     let instruction = &mut program.profiles[0].program[0];
     instruction.args.insert("scope".to_owned(), scope.clone());
@@ -226,7 +229,10 @@ fn a_json_argument_takes_any_value_and_stays_out_of_the_label() {
 
     let instruction = &program.profiles[0].program[0];
     assert_eq!(instruction.args["scope"], scope);
-    assert_eq!(instruction.label(), "authored-step(part=seed,scenario=scenario,suite=authored,timeoutMs=1000)");
+    assert_eq!(
+        instruction.label(),
+        "authored-step(part=seed,scenario=scenario,suite=authored,timeoutMs=1000)"
+    );
 }
 
 /// An instruction whose arguments are all objects or arrays is labelled by its id alone.
@@ -357,5 +363,48 @@ fn the_managed_agent_install_is_read_verbatim_and_a_bare_suite_states_none() {
     assert_eq!(
         bare.refusals(),
         vec!["the suite launches a bare IDE, which installs no managed agent, and it states managedAgentInstall".to_owned()]
+    );
+}
+
+/// The lane document of the lane `UI` with the variants `variants` and nothing else.
+fn lane_with_variants(variants: &Value) -> lane::LaneDocument {
+    let document = json!({
+        "schemaVersion": 2, "lane": "UI", "launchProperties": [], "requirements": [], "variants": variants, "agents": [],
+        "registryAgents": [], "disabledPluginIds": [], "cliRuntimes": [], "services": {},
+    });
+    lane::parse_lane_document(document.to_string().as_bytes()).unwrap()
+}
+
+// A suite states the variant of the lane IDE that it runs on, and its lane document must declare it. A suite with no
+// variant fits every lane document.
+#[test]
+fn a_suite_on_a_variant_that_its_lane_does_not_declare_is_refused() {
+    let vocabulary = json!({"runnerAnswers": [], "actions": {"select": spec("ide", &json!({}))}, "assertions": {}});
+    let mut on_variant = program(&vocabulary, &json!([{"action": "select"}]));
+    let upgraded = lane_with_variants(&json!([{"name": "UPGRADED", "properties": {"intellij.platform.product.mode": "monolith"}}]));
+    let none = lane_with_variants(&json!([]));
+    assert_eq!(on_variant.variant, None);
+    assert_eq!(on_variant.lane_refusals(&none), Vec::<String>::new());
+    on_variant.variant = Some("UPGRADED".to_owned());
+    assert_eq!(on_variant.refusals(), Vec::<String>::new());
+    assert_eq!(on_variant.lane_refusals(&upgraded), Vec::<String>::new());
+    assert_eq!(
+        on_variant.lane_refusals(&none),
+        vec!["the suite runs on the variant 'UPGRADED' of the lane IDE, and the lane document of UI declares the variants []".to_owned()]
+    );
+}
+
+// A suite reads `variant` from its document. A bare IDE is no IDE of the lane, so a bare suite with a variant is refused.
+#[test]
+fn a_bare_suite_with_a_variant_is_refused() {
+    let document = r#"{"schemaVersion": 2, "suite": "s", "lane": "UI", "testClassName": "AirSUiTest", "authored": true,
+        "labels": [{"name": "testClass", "value": "com.example.AirSUiTest"}],
+        "vocabulary": {"runnerAnswers": [], "actions": {}, "assertions": {}}, "profiles": [],
+        "launch": {"profile": "bare", "key": "air-s"}, "variant": "UPGRADED"}"#;
+    let program = parse_suite_program(document.as_bytes()).unwrap();
+    assert_eq!(program.variant.as_deref(), Some("UPGRADED"));
+    assert_eq!(
+        program.refusals(),
+        vec!["the suite launches a bare IDE, which is no IDE of the lane, and it states the variant 'UPGRADED'".to_owned()]
     );
 }

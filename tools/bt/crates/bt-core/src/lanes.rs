@@ -41,6 +41,7 @@ use crate::selector::Resolution;
 ///   directory that no module of the area holds, by its repo-relative path, in the same shape. `declarationReach`
 ///   names the harness modules whose Kotlin sources the controller joins by declaration, each a [`DeclarationReach`].
 ///   This crate reads none of them.
+/// - `affected`: what `--affected` reads beside the Bazel graph, an [`AffectedInputs`].
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Lanes {
@@ -60,7 +61,24 @@ pub struct Lanes {
     lane_wide_paths: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     declaration_reach: BTreeMap<String, DeclarationReach>,
+    #[serde(default)]
+    affected: AffectedInputs,
     lanes: Vec<LaneSpec>,
+}
+
+/// What a lane run with `--affected` reads beside the Bazel graph, see [`crate::affected_targets`].
+#[derive(Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AffectedInputs {
+    /// The repo-relative directories and files that Bazel reads through a toolchain, which a `bazel query` graph does
+    /// not show. A change at or under one of them selects every target of the lane.
+    #[serde(default)]
+    pub toolchain_paths: Vec<String>,
+    /// Each test target that reads the checkout outside the sandbox and never caches, by its label, with the globs of
+    /// the repo-relative paths that it reads. `*` matches inside one segment of a path, and `**` matches any number of
+    /// segments. A changed path that a glob matches selects the target.
+    #[serde(default)]
+    pub checkout_readers: BTreeMap<String, Vec<String>>,
 }
 
 /// A harness module whose Kotlin sources the Air UI-lane controller joins by declaration: a changed declaration reaches
@@ -216,6 +234,7 @@ impl Lanes {
         }
         lanes.check_tags()?;
         lanes.check_document_lanes()?;
+        lanes.check_affected()?;
         if let Some(module) = lanes
             .declaration_reach
             .keys()
@@ -226,6 +245,32 @@ impl Lanes {
             ));
         }
         Ok(lanes)
+    }
+
+    /// Refuses a checkout reader that is no label or names no glob, and a path or a glob that is not repo-relative.
+    fn check_affected(&self) -> Result<(), String> {
+        let relative = |path: &str| {
+            !path.is_empty() && !path.starts_with('/') && !path.split('/').any(|segment| segment.is_empty() || segment == "..")
+        };
+        if let Some(path) = self.affected.toolchain_paths.iter().find(|path| !relative(path)) {
+            return Err(format!("affected.toolchainPaths names `{path}`, which is no repo-relative path"));
+        }
+        for (label, globs) in &self.affected.checkout_readers {
+            if !(label.starts_with("//") || label.starts_with('@')) || !label.contains(':') {
+                return Err(format!(
+                    "affected.checkoutReaders names `{label}`, which is no label of a test target"
+                ));
+            }
+            if globs.is_empty() {
+                return Err(format!("the checkout reader {label} names no glob of its inputs"));
+            }
+            if let Some(glob) = globs.iter().find(|glob| !relative(glob)) {
+                return Err(format!(
+                    "the checkout reader {label} names `{glob}`, which is no repo-relative glob"
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Refuses a lane that is reached and explicit-only at once, a document lane of a lane that launches no IDE, and a
@@ -365,6 +410,11 @@ impl Lanes {
         })
     }
 
+    /// What `--affected` reads beside the Bazel graph.
+    pub const fn affected(&self) -> &AffectedInputs {
+        &self.affected
+    }
+
     pub fn spec_dir(&self) -> Option<&str> {
         self.spec_dir.as_deref()
     }
@@ -484,17 +534,21 @@ impl LaneSpec {
     /// target list: the lane's own target is not appended, because a library is named outright and a wildcard
     /// would drag the test rules back in.
     pub fn build_only_args(&self, runtime: &dyn Runtime, area: &Area) -> Result<Option<Vec<String>>, Refusal> {
-        let labels = self.build_only(runtime, area)?;
-        if labels.is_empty() {
-            return Ok(None);
-        }
-        Ok(Some(std::iter::once("build".to_owned()).chain(labels).collect()))
+        Ok(build_args(self.build_only(runtime, area)?))
     }
 
     /// Whether the run can hit more than one test target: the lane names several, or a wildcard pattern.
     pub fn is_multi_target(&self) -> bool {
         self.targets.len() > 1 || self.targets.iter().any(|target| target.ends_with("/..."))
     }
+}
+
+/// The argv of a `bazel build` of `labels`, or `None` for no label.
+pub fn build_args(labels: Vec<String>) -> Option<Vec<String>> {
+    if labels.is_empty() {
+        return None;
+    }
+    Some(std::iter::once("build".to_owned()).chain(labels).collect())
 }
 
 /// The `*_test_lib` library behind each target of the area that a broad run excludes, sorted: the libraries in the
@@ -636,6 +690,9 @@ pub struct RunPlan {
     pub passthrough: Vec<String>,
     /// Where bazel writes its profile, for a multi-target run.
     pub profile: Option<String>,
+    /// The file that names the labels of the run, one a line, as `--target_pattern_file`. The labels of the resolution
+    /// then stay off the command line, which on Windows takes at most 8191 characters through `cmd.exe`.
+    pub target_pattern_file: Option<String>,
 }
 
 pub const BEP_FLAG: &str = "--build_event_json_file";
@@ -712,7 +769,10 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     }
     args.extend(plan.extra.iter().cloned());
     args.extend(plan.test_env.iter().map(|name| format!("--test_env={name}")));
-    args.extend(resolution.labels.iter().cloned());
+    match &plan.target_pattern_file {
+        Some(file) => args.push(format!("--target_pattern_file={file}")),
+        None => args.extend(resolution.labels.iter().cloned()),
+    }
     // Caller args land last so they win over anything above.
     args.extend(plan.passthrough.iter().cloned());
     args

@@ -15,7 +15,7 @@ fn passes() {
 }
 
 /// libtest reports no message for a test which returns an error. It puts the error in the captured output
-/// instead, the same way it does for a panic. `junit_test.rs` covers the message of a failure.
+/// instead, the same way it does for a panic. `junit/tests.rs` covers the message of a failure.
 #[test]
 fn fails_with_an_error() -> Result<(), String> {
     Err("an error which reaches the report".to_owned())

@@ -101,6 +101,26 @@ fn a_relaunch_keeps_the_project_and_a_fresh_preparation_unpacks_it_again() {
     assert!(earlier_log.is_dir(), "a fresh preparation deleted an earlier log");
 }
 
+// A tool in the home can leave a directory that its owner cannot write, such as a module cache. A fresh preparation
+// still deletes the home.
+#[test]
+fn a_fresh_preparation_deletes_a_home_with_a_read_only_directory() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = Fixture::new();
+    let paths = prepared(&fixture.context_document(true));
+    let cache = Path::new(&paths.home_dir).join("go/pkg/mod/example.com/module@v1");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("go.mod"), "module example.com/module\n").unwrap();
+    for directory in [cache.as_path(), cache.parent().unwrap()] {
+        fs::set_permissions(directory, fs::Permissions::from_mode(0o555)).unwrap();
+    }
+
+    let fresh = prepared(&fixture.context_document(true));
+    assert!(!cache.exists(), "a fresh preparation kept the read-only cache");
+    assert_eq!(mode(&fresh.home_dir), 0o700);
+}
+
 // A relocated project unpacks into its own root, and a fresh preparation replaces that root.
 #[test]
 fn a_relocated_project_unpacks_into_its_own_root() {

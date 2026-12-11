@@ -74,14 +74,30 @@ impl HostRunfiles {
     /// The host file of the runfile at `logical_path`, or `None` when the MANIFEST has no line for it, names an empty
     /// file, or follows a symlink runfile out of the MANIFEST. A path under a tree is answered whether or not a file
     /// is there; the caller checks the file.
+    ///
+    /// A directory runfile, such as a tree artifact, has one MANIFEST line. So a path with no line of its own is a file
+    /// below the nearest parent that has a line, when one has.
     pub fn host_path(&self, logical_path: &str) -> Option<PathBuf> {
-        match self {
-            Self::Tree(root) => Some(root.join(logical_path)),
-            Self::Manifest { manifest, .. } => manifest
-                .host_target(logical_path)
-                .filter(|target| !target.is_empty())
-                .map(PathBuf::from),
+        let manifest = match self {
+            Self::Tree(root) => return Some(root.join(logical_path)),
+            Self::Manifest { manifest, .. } => manifest,
+        };
+        let mut parent = logical_path;
+        while !parent.is_empty() {
+            if let Some(target) = manifest.host_target(parent) {
+                if target.is_empty() {
+                    return None;
+                }
+                let target = PathBuf::from(target);
+                // A join of an empty path adds a separator, and a file path with one is no file.
+                return Some(match logical_path[parent.len()..].trim_start_matches('/') {
+                    "" => target,
+                    below => target.join(below),
+                });
+            }
+            parent = parent.rsplit_once('/').map_or("", |(head, _)| head);
         }
+        None
     }
 
     /// The tree or the MANIFEST, for a message.

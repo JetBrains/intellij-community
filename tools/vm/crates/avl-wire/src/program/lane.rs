@@ -75,6 +75,9 @@ pub struct LaneDocument {
     pub launch_properties: Vec<LaunchProperty>,
     /// The requirements of the lane, sorted by name.
     pub requirements: Vec<LaneRequirement>,
+    /// The variants of the lane IDE, sorted by name. A lane with none leaves the field out.
+    #[serde(default)]
+    pub variants: Vec<LaneVariant>,
     /// The fake agents of the lane, in launch order: the order of `acp.json` and of the fake registry.
     pub agents: Vec<LaneAgent>,
     /// The keys of the registry agents, in publish order.
@@ -141,6 +144,16 @@ pub struct LaunchProperty {
 #[serde(deny_unknown_fields)]
 pub struct LaneRequirement {
     pub name: Requirement,
+    pub properties: BTreeMap<String, String>,
+}
+
+/// One variant of the lane IDE: the IDE of the lane with the launch properties of the variant on top. A suite that states
+/// the variant runs on that IDE. A property of the variant wins over a launch property of the lane document.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LaneVariant {
+    /// The name of the variant, such as `UPGRADED`, which a suite document states as its `variant`.
+    pub name: String,
     pub properties: BTreeMap<String, String>,
 }
 
@@ -272,9 +285,15 @@ impl LaneDocument {
             .collect()
     }
 
+    /// The variant `name` of the lane IDE, or `None` when the document does not declare it.
+    pub fn variant(&self, name: &str) -> Option<&LaneVariant> {
+        self.variants.iter().find(|variant| variant.name == name)
+    }
+
     /// Every way in which this document does not fit itself, one line each. Empty for a document a runner can launch.
     pub fn refusals(&self) -> Vec<String> {
         let mut refusals = Vec::new();
+        refusals.extend(self.variant_refusals());
         let mut keys = BTreeSet::new();
         for agent in &self.agents {
             if !keys.insert(agent.key.as_str()) {
@@ -337,6 +356,31 @@ impl LaneDocument {
             Some(_) => refusals.push(format!("the lane {} states a live context, which only {LIVE_LANE} has", self.lane)),
             None if self.lane == LIVE_LANE => refusals.push(format!("the lane {LIVE_LANE} states no live context")),
             None => {}
+        }
+        refusals
+    }
+
+    /// Every way in which the variants of this document do not fit it, one line each.
+    fn variant_refusals(&self) -> Vec<String> {
+        let mut refusals = Vec::new();
+        let names: Vec<&str> = self.variants.iter().map(|variant| variant.name.as_str()).collect();
+        if !names.is_sorted_by(|left, right| left < right) {
+            refusals.push(format!("the variants {names:?} are not sorted by name, or a name is stated twice"));
+        }
+        let word = |character: char| character.is_ascii_uppercase() || character.is_ascii_digit() || character == '_';
+        for variant in &self.variants {
+            if variant.name.is_empty() || !variant.name.chars().all(word) {
+                refusals.push(format!(
+                    "the variant name '{}' is no name of uppercase letters, digits and underscores",
+                    variant.name
+                ));
+            }
+            if variant.properties.is_empty() {
+                refusals.push(format!(
+                    "the variant '{}' states no launch property, so its IDE is the IDE of the lane",
+                    variant.name
+                ));
+            }
         }
         refusals
     }

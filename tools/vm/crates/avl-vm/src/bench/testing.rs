@@ -17,6 +17,11 @@ pub(crate) fn testdata_dir() -> PathBuf {
     avl_testkit::crate_path!("testdata/bench")
 }
 
+/// The class counts of `pairs`: each name with its count.
+pub(crate) fn counts(pairs: &[(&str, u64)]) -> BTreeMap<String, u64> {
+    pairs.iter().map(|(name, count)| ((*name).to_owned(), *count)).collect()
+}
+
 /// A copy of the fixture session `testdata/bench/session` in a temporary directory, because `replay` writes into it.
 pub(crate) fn fixture_session() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().expect("a temporary directory");

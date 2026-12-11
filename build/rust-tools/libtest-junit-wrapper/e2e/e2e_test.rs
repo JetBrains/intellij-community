@@ -57,8 +57,7 @@ fn writes_the_expected_report_for_the_fixture() {
 
     let log = String::from_utf8_lossy(&run.stdout);
     let report = stable(&fs::read_to_string(&report_path).expect("the report of the fixture"));
-    let expected =
-        stable(&fs::read_to_string(runfile(EXPECTED_ENV_VAR)).expect("the expected report"));
+    let expected = stable(&fs::read_to_string(runfile(EXPECTED_ENV_VAR)).expect("the expected report"));
 
     // `assert_eq!` writes both documents on one escaped line, which no reader can compare.
     assert!(
@@ -94,11 +93,7 @@ fn mask(text: &str, prefix: &str, suffixes: &[&str]) -> String {
     while let Some(start) = rest.find(prefix) {
         let (head, value) = rest.split_at(start + prefix.len());
         masked.push_str(head);
-        let Some(end) = suffixes
-            .iter()
-            .filter_map(|suffix| value.find(suffix))
-            .min()
-        else {
+        let Some(end) = suffixes.iter().filter_map(|suffix| value.find(suffix)).min() else {
             rest = value;
             break;
         };
@@ -124,7 +119,5 @@ fn rlocation_path(variable: &str) -> String {
 }
 
 fn temporary_directory() -> PathBuf {
-    env::var_os("TEST_TMPDIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(env::temp_dir)
+    env::var_os("TEST_TMPDIR").map(PathBuf::from).unwrap_or_else(env::temp_dir)
 }
