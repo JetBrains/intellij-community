@@ -6,6 +6,7 @@ import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.idea.AppMode
 import com.intellij.lang.LangBundle
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.EditorBundle
 import com.intellij.openapi.editor.actionSystem.EditorActionHandlerBean
@@ -16,6 +17,7 @@ import com.intellij.openapi.editor.impl.softwrap.CompositeSoftWrapPainter
 import com.intellij.openapi.editor.impl.view.EditorFontWarmUp
 import com.intellij.openapi.editor.markup.InspectionWidgetActionProvider
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.psi.codeStyle.CodeStyleSchemes
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -47,15 +49,10 @@ internal val EDITOR_CLASSES: WarmUpClassList by lazy {
 }
 
 /**
- * Loads the classes and the bundles that the EDT otherwise loads when it creates the first editor.
- * It also loads the editor action handler classes, which the first key event in the editor otherwise loads,
- * and creates the lookup customizers, which the first lookup otherwise creates on the EDT.
- * It measures the fonts of the editor constructor and finds the fonts for the soft wrap signs,
- * which the first editor otherwise does on the EDT.
- * The initialize section runs first and alone, because the EDT initializes the same classes when it creates an editor,
- * and a second initialization order can reach a class initialization deadlock.
- * The other steps only load classes, read files or create extensions, so they run in parallel.
- * The font steps also initialize the classes that measure the fonts.
+ * Prepares on the BG for the first editor, its first key event and lookup:
+ * loads the classes and the bundles, creates the lookup customizers and the code style schemes, and prepares the fonts.
+ * The initialize section runs first and alone: the EDT initializes the same classes, and a second order can reach a deadlock.
+ * The other steps run in parallel.
  */
 @RequiresBackgroundThread
 internal suspend fun warmUpEditorClasses(listenerPoint: ExtensionPointName<EditorFactoryListener>) {
@@ -74,6 +71,7 @@ internal suspend fun warmUpEditorClasses(listenerPoint: ExtensionPointName<Edito
       }
     }
     launch { warmUpLookupCustomizers() }
+    launch { warmUpCodeStyleSchemes() }
   }
 }
 
@@ -87,6 +85,16 @@ private fun warmUpLookupCustomizers() {
   catch (e: Throwable) {
     rethrowControlFlowException(e)
     LOG.warn("Cannot create the lookup customizers", e)
+  }
+}
+
+private fun warmUpCodeStyleSchemes() {
+  try {
+    serviceOrNull<CodeStyleSchemes>()
+  }
+  catch (e: Throwable) {
+    rethrowControlFlowException(e)
+    LOG.warn("Cannot create the code style schemes", e)
   }
 }
 
