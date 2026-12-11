@@ -131,6 +131,10 @@ jvm_library(
         "//platform/testRunner:testRunner_test_lib",
         "//platform/testRunner/plugin",
         "//platform/testRunner/plugin:plugin_test_lib",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5:junit5_test_lib",
+        "//libraries/junit6",
+        "//libraries/junit6:junit6_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.langInjection.tests` end
