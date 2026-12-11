@@ -3,7 +3,6 @@ package com.intellij.database.settings;
 import com.intellij.database.csv.CsvFormat;
 import com.intellij.database.csv.CsvFormats;
 import com.intellij.database.csv.CsvFormatsSettings;
-import com.intellij.database.csv.CsvSettingsService;
 import com.intellij.database.csv.PersistentCsvFormat;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.PersistentStateComponent;
@@ -112,15 +111,7 @@ public final class CsvSettings implements PersistentStateComponent<CsvSettings>,
 
   private void ensureDefaultsSet() {
     if (getImmutableFormats(csvFormats).isEmpty()) {
-      CsvFormatsSettings databaseSettings = CsvSettingsService.getDatabaseSettings();
-      if (databaseSettings != null) {
-        for (CsvFormat format : databaseSettings.getCsvFormats()) {
-          csvFormats.add(new PersistentCsvFormat(format));
-        }
-      }
-      else {
-        setCsvFormats(getDefaultFormats());
-      }
+      setCsvFormats(getDefaultFormats());
       myModificationCount.incrementAndGet();
     }
     version = CURRENT_VERSION;
