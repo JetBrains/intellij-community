@@ -4,7 +4,6 @@ package com.intellij.java.navigation;
 import com.intellij.ide.actions.searcheverywhere.FoundItemDescriptor;
 import com.intellij.ide.util.gotoByName.ChooseByNameModel;
 import com.intellij.ide.util.gotoByName.ChooseByNameViewModel;
-import com.intellij.ide.util.gotoByName.ContributorsBasedGotoByModel;
 import com.intellij.ide.util.gotoByName.DefaultChooseByNameItemProvider;
 import com.intellij.ide.util.gotoByName.GotoSymbolModel2;
 import com.intellij.navigation.ChooseByNameContributor;
@@ -115,7 +114,7 @@ public class StreamingChooseByNameTest {
 
       @Override
       public @NotNull String transformPattern(@NotNull String pattern) {
-        return model instanceof ContributorsBasedGotoByModel m ? m.removeModelSpecificMarkup(pattern) : pattern;
+        return model.removeModelSpecificMarkup(pattern);
       }
 
       @Override
