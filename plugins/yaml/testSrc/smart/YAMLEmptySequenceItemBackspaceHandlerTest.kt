@@ -2,9 +2,20 @@
 package org.jetbrains.yaml.smart
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-class YAMLEmptySequenceItemBackspaceHandlerTest : BasePlatformTestCase() {
+@TestApplication
+class YAMLEmptySequenceItemBackspaceHandlerTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @Test
   fun testDeleteSequenceMarkerWithSpace() {
     myFixture.configureByText("test.yml", """
       foo:
@@ -25,6 +36,7 @@ class YAMLEmptySequenceItemBackspaceHandlerTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testDeleteSequenceMarkerWithSpaceBeforeValue() {
     myFixture.configureByText("test.yml", """
       foo:
@@ -39,6 +51,7 @@ class YAMLEmptySequenceItemBackspaceHandlerTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testDeleteSequenceMarkerWithSpaceInEndOfFile() {
     myFixture.configureByText("test.yml", """
       foo:
@@ -52,6 +65,7 @@ class YAMLEmptySequenceItemBackspaceHandlerTest : BasePlatformTestCase() {
   }
 
 
+  @Test
   fun testDeletingSequenceMarkerDownNotDeleteAnythingElse() {
     myFixture.configureByText("test.yml", """
       foo:
@@ -66,6 +80,7 @@ class YAMLEmptySequenceItemBackspaceHandlerTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNoSmartDeleteWhenNotYamlFile() {
     myFixture.configureByText("test.txt", """
       foo:
@@ -81,6 +96,7 @@ class YAMLEmptySequenceItemBackspaceHandlerTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNoDeleteWhenNotSequenceMarker() {
     myFixture.configureByText("test.yml", """
       foo:
