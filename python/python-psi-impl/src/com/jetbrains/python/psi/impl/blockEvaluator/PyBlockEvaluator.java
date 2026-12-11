@@ -3,6 +3,7 @@ package com.jetbrains.python.psi.impl.blockEvaluator;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.SyntaxTraverser;
 import com.intellij.psi.util.QualifiedName;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.psi.PyAssignmentStatement;
@@ -15,17 +16,21 @@ import com.jetbrains.python.psi.PyExpressionStatement;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFromImportStatement;
 import com.jetbrains.python.psi.PyFunction;
+import com.jetbrains.python.psi.PyIfPart;
 import com.jetbrains.python.psi.PyIfStatement;
 import com.jetbrains.python.psi.PyImportElement;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyReturnStatement;
-import com.jetbrains.python.psi.PyStatementList;
+import com.jetbrains.python.psi.PyStatementListContainer;
 import com.jetbrains.python.psi.PySubscriptionExpression;
 import com.jetbrains.python.psi.PyTargetExpression;
+import com.jetbrains.python.psi.PyTryExceptStatement;
 import com.jetbrains.python.psi.PyUtil;
+import com.jetbrains.python.psi.PyWithStatement;
 import com.jetbrains.python.psi.impl.PyEvaluator;
 import com.jetbrains.python.psi.impl.PyPathEvaluator;
 import com.jetbrains.python.psi.impl.PyPsiUtils;
+import com.jetbrains.python.pyi.PyiUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,6 +52,15 @@ public class PyBlockEvaluator {
   private @Nullable String myCurrentFilePath;
   private Object myReturnValue;
   private boolean myEvaluateCollectionItems = true;
+  /**
+   * The depth of the visited branches that may not run, such as the branch of an {@code if} statement with an unknown condition.
+   * In such a branch, an unknown value does not replace a known value.
+   */
+  private int myOptionalBranchDepth;
+  /**
+   * The names whose last value comes from a branch that may not run. A condition that reads such a name is unknown.
+   */
+  private final Set<String> myOptionalNames = new HashSet<>();
 
   /**
    * @param evaluationContext context, obtained via {@link #getContext()}. Pass it here to enable cache. See {@link PyEvaluationContext}
@@ -111,6 +125,30 @@ public class PyBlockEvaluator {
         ((Map)value).putAll((Map)argValue);
       }
     }
+  }
+
+  private boolean keepsKnownValue(@Nullable String name, @Nullable Object newValue) {
+    return newValue == null && myOptionalBranchDepth > 0 && myEvaluationResult.myNamespace.get(name) != null;
+  }
+
+  private void setValue(@Nullable String name, @Nullable Object value) {
+    myEvaluationResult.myNamespace.put(name, value);
+    if (myOptionalBranchDepth > 0) {
+      myOptionalNames.add(name);
+    }
+    else {
+      myOptionalNames.remove(name);
+    }
+  }
+
+  /**
+   * A condition is unknown when it reads a name from {@link #myOptionalNames}.
+   * It is also unknown when it reads TYPE_CHECKING, because PyEvaluator takes it as true, and it is false at runtime.
+   */
+  private boolean isUnknownCondition(@NotNull PyExpression condition) {
+    return SyntaxTraverser.psiTraverser(condition).filter(PyReferenceExpression.class).find(
+      reference -> PyEvaluator.isTypeCheckingExpression(reference) ||
+                   !reference.isQualified() && myOptionalNames.contains(reference.getReferencedName())) != null;
   }
 
   private PyEvaluator prepareEvaluator() {
@@ -186,7 +224,11 @@ public class PyBlockEvaluator {
       if (expression instanceof PyTargetExpression) {
         String name = expression.getName();
         PyExpression value = ((PyTargetExpression)expression).findAssignedValue();
-        myEvaluationResult.myNamespace.put(name, prepareEvaluator().evaluate(value));
+        Object result = prepareEvaluator().evaluate(value);
+        if (keepsKnownValue(name, result)) {
+          return;
+        }
+        setValue(name, result);
         if (myDeclarationsToTrack.contains(name)) {
           List<PyExpression> declarations = new ArrayList<>();
           PyPsiUtils.sequenceToList(declarations, value);
@@ -217,7 +259,14 @@ public class PyBlockEvaluator {
         Object currentValue = myEvaluationResult.myNamespace.get(name);
         if (currentValue != null) {
           Object rhs = prepareEvaluator().evaluate(node.getValue());
-          myEvaluationResult.myNamespace.put(name, prepareEvaluator().applyPlus(currentValue, rhs));
+          Object result = prepareEvaluator().applyPlus(currentValue, rhs);
+          if (!keepsKnownValue(name, result)) {
+            myEvaluationResult.myNamespace.put(name, result);
+            // An augmented assignment outside an optional branch keeps an optional name, because the new value uses the old value.
+            if (myOptionalBranchDepth > 0) {
+              myOptionalNames.add(name);
+            }
+          }
         }
         if (myDeclarationsToTrack.contains(name)) {
           List<PyExpression> declarations = myEvaluationResult.myDeclarations.get(name);
@@ -255,7 +304,8 @@ public class PyBlockEvaluator {
     public void visitPyFromImportStatement(final @NotNull PyFromImportStatement node) {
       if (node.isFromFuture()) return;
       final PsiElement source = PyUtil.turnDirIntoInit(node.resolveImportSource());
-      if (source instanceof PyFile pyFile) {
+      // A stub has no runtime values, and its evaluation loads the tree of each stub that it imports.
+      if (source instanceof PyFile pyFile && !PyiUtil.isInsideStub(pyFile)) {
         PyEvaluationResult newlyEvaluatedResult = myContext.getCachedResult(pyFile);
 
         if (newlyEvaluatedResult == null) {
@@ -268,8 +318,20 @@ public class PyBlockEvaluator {
 
         if (node.isStarImport()) {
           // TODO honor __all__ here
-          myEvaluationResult.myNamespace.putAll(newlyEvaluatedResult.myNamespace);
-          myEvaluationResult.myDeclarations.putAll(newlyEvaluatedResult.myDeclarations);
+          Set<String> keptNames = new HashSet<>();
+          newlyEvaluatedResult.myNamespace.forEach((name, value) -> {
+            if (keepsKnownValue(name, value)) {
+              keptNames.add(name);
+            }
+            else {
+              setValue(name, value);
+            }
+          });
+          newlyEvaluatedResult.myDeclarations.forEach((name, declarations) -> {
+            if (!keptNames.contains(name)) {
+              myEvaluationResult.myDeclarations.put(name, declarations);
+            }
+          });
         }
         else {
           for (final PyImportElement element : node.getImportElements()) {
@@ -280,7 +342,10 @@ public class PyBlockEvaluator {
             }
 
             final Object value = newlyEvaluatedResult.myNamespace.get(nameOfVarInExternalModule.toString());
-            myEvaluationResult.myNamespace.put(nameOfVarInOurModule, value);
+            if (keepsKnownValue(nameOfVarInOurModule, value)) {
+              continue;
+            }
+            setValue(nameOfVarInOurModule, value);
             final List<PyExpression> declarations = newlyEvaluatedResult.getDeclarations(nameOfVarInOurModule);
             if (myEvaluationResult.myDeclarations.containsKey(nameOfVarInOurModule)) {
               myEvaluationResult.myDeclarations.get(nameOfVarInOurModule).addAll(declarations);
@@ -295,12 +360,76 @@ public class PyBlockEvaluator {
 
     @Override
     public void visitPyIfStatement(@NotNull PyIfStatement node) {
-      PyStatementList list = node.getIfPart().getStatementList();
-      list.acceptChildren(this);
+      List<PyIfPart> conditionalParts = new ArrayList<>();
+      conditionalParts.add(node.getIfPart());
+      Collections.addAll(conditionalParts, node.getElifParts());
+      // The program reaches a condition only when no earlier branch ran.
+      // Thus the evaluator evaluates the conditions before it visits any branch.
+      List<PyIfPart> unknownParts = new ArrayList<>();
+      PyStatementListContainer selected = node.getElsePart();
+      for (PyIfPart part : conditionalParts) {
+        Boolean condition = evaluateCondition(part.getCondition());
+        if (Boolean.TRUE.equals(condition)) {
+          selected = part;
+          break;
+        }
+        if (condition == null) {
+          unknownParts.add(part);
+        }
+      }
+      // A branch with an unknown condition may run, and then the selected branch does not run.
+      for (PyIfPart part : unknownParts) {
+        visitBranch(part, true);
+      }
+      visitBranch(selected, !unknownParts.isEmpty());
+    }
+
+    @Override
+    public void visitPyTryExceptStatement(@NotNull PyTryExceptStatement node) {
+      // An except part runs only after an error, so the evaluator skips it.
+      visitStatementList(node.getTryPart());
+      visitStatementList(node.getElsePart());
+      visitStatementList(node.getFinallyPart());
+    }
+
+    @Override
+    public void visitPyWithStatement(@NotNull PyWithStatement node) {
+      visitStatementList(node);
+    }
+
+    private @Nullable Boolean evaluateCondition(@Nullable PyExpression condition) {
+      if (condition == null || isUnknownCondition(condition)) {
+        return null;
+      }
+      return prepareEvaluator().evaluateTruthiness(condition);
+    }
+
+    private void visitBranch(@Nullable PyStatementListContainer container, boolean optional) {
+      if (optional) {
+        myOptionalBranchDepth++;
+      }
+      try {
+        visitStatementList(container);
+      }
+      finally {
+        if (optional) {
+          myOptionalBranchDepth--;
+        }
+      }
+    }
+
+    private void visitStatementList(@Nullable PyStatementListContainer container) {
+      if (container != null) {
+        container.getStatementList().acceptChildren(this);
+      }
     }
 
     @Override
     public void visitPyReturnStatement(@NotNull PyReturnStatement node) {
+      // Only one return statement runs, so a return in an optional branch does not replace a known return value.
+      if (myOptionalBranchDepth > 0 && myReturnValue != null) {
+        return;
+      }
       myReturnValue = prepareEvaluator().evaluate(node.getExpression());
     }
   }

@@ -323,7 +323,8 @@ open class PyEvaluator {
    * Returns the result of `bool(expression)`. `and`, `or` and `not` give a result also when an operand is not known,
    * if the known operand decides it: `x or True` is true for each `x`.
    */
-  private fun evaluateTruthiness(expression: PyExpression?): Boolean? {
+  @ApiStatus.Internal
+  fun evaluateTruthiness(expression: PyExpression?): Boolean? {
     val flattened = PyPsiUtils.flattenParens(expression) ?: return null
     if (flattened is PyBinaryExpression && flattened.isShortCircuit) {
       val left = evaluateTruthiness(flattened.leftExpression)
