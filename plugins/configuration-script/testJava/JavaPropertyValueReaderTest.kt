@@ -2,18 +2,12 @@ package com.intellij.configurationScript
 
 import com.intellij.execution.ShortenCommandLine
 import com.intellij.execution.application.JvmMainMethodRunConfigurationOptions
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class JavaPropertyValueReaderTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
-  }
-
   @Test
   fun `enum`() {
     val result = collectRunConfigurations("""

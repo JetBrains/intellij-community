@@ -109,7 +109,8 @@ jvm_library(
         "//platform/lang-impl",
         "//platform/ide-core",
         "//plugins/configuration-script:configurationScript-tests_test_lib",
-        "//libraries/junit4",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.configurationScript.test.java` end
