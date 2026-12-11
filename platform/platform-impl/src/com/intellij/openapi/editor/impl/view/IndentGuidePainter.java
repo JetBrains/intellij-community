@@ -48,7 +48,14 @@ import java.util.List;
  */
 @ApiStatus.Internal
 public final class IndentGuidePainter {
-  private static final Stroke ZOMBIE_STROKE = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0f, new float[]{10f, 10f}, 0f);
+  private static final Stroke ZOMBIE_STROKE = new BasicStroke(
+    1f,
+    BasicStroke.CAP_BUTT,
+    BasicStroke.JOIN_BEVEL,
+    0f,
+    new float[]{10f, 10f},
+    0f
+  );
 
   private final EditorImpl editor;
   private final EditorView view;

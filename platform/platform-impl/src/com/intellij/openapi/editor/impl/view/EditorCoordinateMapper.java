@@ -779,7 +779,8 @@ final class EditorCoordinateMapper {
         int startLogicalLine = fragment.getStartLogicalLine();
         int startLogicalColumn = fragment.getStartLogicalColumn();
         int endLogicalColumn = fragment.getEndLogicalColumn();
-        if ((line > startLogicalLine || line == startLogicalLine && (column > startLogicalColumn || column == startLogicalColumn && leansForward)) &&
+        if ((line > startLogicalLine ||
+             line == startLogicalLine && (column > startLogicalColumn || column == startLogicalColumn && leansForward)) &&
             (line < endLogicalLine || line == endLogicalLine && column < endLogicalColumn)) {
           return new VisualPosition(visualLine, fragment.getStartVisualColumn(), true);
         }
