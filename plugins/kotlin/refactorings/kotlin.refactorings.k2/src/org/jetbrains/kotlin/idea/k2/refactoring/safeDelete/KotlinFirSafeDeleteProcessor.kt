@@ -280,7 +280,7 @@ private fun findOverrideModifiersToDelete(
         val keepsParameter = declaration !in changedDeclarations
         val losesOverride = analyze(hierarchyParameter) {
             val overridden = ((declaration as? KtCallableDeclaration)?.symbol as? KaCallableSymbol
-                ?: (declaration as? PsiMethod)?.callableSymbol)?.directlyOverriddenSymbols?.toList().orEmpty()
+                ?: (declaration as? PsiMethod)?.callableSymbol)?.allOverriddenSymbols?.toList().orEmpty()
             overridden.isNotEmpty() && overridden.all { ((it.psi?.unwrapped ?: it.psi) !in changedDeclarations) != keepsParameter }
         }
         if (losesOverride) {

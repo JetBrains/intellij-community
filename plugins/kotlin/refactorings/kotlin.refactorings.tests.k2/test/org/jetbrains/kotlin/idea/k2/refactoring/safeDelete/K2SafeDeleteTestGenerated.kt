@@ -1284,9 +1284,21 @@ abstract class K2SafeDeleteTestGenerated {
         }
 
         @Test
+        @TestMetadata("hierarchyDeleteOnlySelectedBase.kt")
+        fun testHierarchyDeleteOnlySelectedBase() {
+            runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedBase.kt", ::doValueParameterTest)
+        }
+
+        @Test
         @TestMetadata("hierarchyDeleteOnlySelectedContextParameterInProperty.kt")
         fun testHierarchyDeleteOnlySelectedContextParameterInProperty() {
             runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedContextParameterInProperty.kt", ::doValueParameterTest)
+        }
+
+        @Test
+        @TestMetadata("hierarchyDeleteOnlySelectedIntermediate.kt")
+        fun testHierarchyDeleteOnlySelectedIntermediate() {
+            runTest("testData/safeDelete/deleteValueParameter/kotlinValueParameter/hierarchyDeleteOnlySelectedIntermediate.kt", ::doValueParameterTest)
         }
 
         @Test
