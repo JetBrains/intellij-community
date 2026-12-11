@@ -4,7 +4,7 @@ import com.intellij.analysis.JvmAnalysisBundle
 import com.intellij.jvm.analysis.JavaJvmAnalysisTestUtil
 import com.intellij.jvm.analysis.internal.testFramework.sourceToSink.sourceToSinkFlowInspectionFixture
 import com.intellij.testFramework.TestDataPath
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Test
@@ -15,7 +15,7 @@ private const val INSPECTION_PATH = "/codeInspection/sourceToSinkFlow/markAsSafe
 @TestApplication
 class JavaMarkAsSafeFixSourceToSinkFlowInspectionTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_17)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_17)
   }
 
   private val myFixture by sourceToSinkFlowInspectionFixture(projectFixture, JavaJvmAnalysisTestUtil.testDataPath + INSPECTION_PATH)

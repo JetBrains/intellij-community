@@ -3,7 +3,7 @@ package com.intellij.codeInspection.tests.java
 import com.intellij.jvm.analysis.internal.testFramework.javaApiUsageInspectionFixture
 import com.intellij.jvm.analysis.testFramework.JvmLanguage
 import com.intellij.pom.java.LanguageLevel
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Test
@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 @TestApplication
 class JavaJavaApiUsageInspection22Test {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_22)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_22)
   }
 
   private val myFixture by javaApiUsageInspectionFixture(projectFixture)

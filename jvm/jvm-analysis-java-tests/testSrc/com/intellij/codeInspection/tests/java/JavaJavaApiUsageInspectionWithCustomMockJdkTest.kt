@@ -7,7 +7,7 @@ import com.intellij.openapi.roots.ContentEntry
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Disabled
@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Disabled
 @Suppress("JUnitTestCaseWithNoTests")
 class JavaJavaApiUsageInspectionWithCustomMockJdkTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(object : ProjectDescriptor(LanguageLevel.HIGHEST) {
+    private val projectFixture = lightJavaProjectFixture(object : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
       override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
         super.configureModule(module, model, contentEntry)
         val dataDir = "${JavaJvmAnalysisTestUtil.testDataPath}/codeInspection/apiUsage"

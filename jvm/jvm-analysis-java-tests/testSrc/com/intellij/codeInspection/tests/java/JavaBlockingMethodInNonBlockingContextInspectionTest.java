@@ -9,49 +9,30 @@ import com.intellij.openapi.roots.JavaModuleExternalPaths;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
-import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
-import com.intellij.testFramework.fixtures.JavaTestFixtureFactory;
-import com.intellij.testFramework.fixtures.TestFixtureBuilder;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import static com.intellij.codeInspection.blockingCallsDetection.BlockingMethodInNonBlockingContextInspection.DEFAULT_BLOCKING_ANNOTATIONS;
 import static com.intellij.codeInspection.blockingCallsDetection.BlockingMethodInNonBlockingContextInspection.DEFAULT_NONBLOCKING_ANNOTATIONS;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaProjectBuilderCodeInsightFixture;
 
-public class JavaBlockingMethodInNonBlockingContextInspectionTest extends UsefulTestCase {
+@TestApplication
+public class JavaBlockingMethodInNonBlockingContextInspectionTest {
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture = javaProjectBuilderCodeInsightFixture(
+    JavaTestUtil.getJavaTestDataPath() + "/codeInspection/blockingCallsDetection",
+    (projectBuilder, fixture) -> {
+      final JavaModuleFixtureBuilder builder = projectBuilder.addModule(JavaModuleFixtureBuilder.class);
+      builder.setMockJdkLevel(JavaModuleFixtureBuilder.MockJdkLevel.jdk15);
+    });
 
-  private CodeInsightTestFixture myFixture;
-
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myFixture.tearDown();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myFixture = null;
-      super.tearDown();
-    }
-  }
-
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    final TestFixtureBuilder<IdeaProjectTestFixture>
-      projectBuilder = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(getName());
-
-    myFixture = JavaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(projectBuilder.getFixture());
-    var dataPath = JavaTestUtil.getJavaTestDataPath() + "/codeInspection/blockingCallsDetection";
-    myFixture.setTestDataPath(dataPath);
-    final JavaModuleFixtureBuilder builder = projectBuilder.addModule(JavaModuleFixtureBuilder.class);
-    builder.setMockJdkLevel(JavaModuleFixtureBuilder.MockJdkLevel.jdk15);
-
-    myFixture.setUp();
-    Module module = builder.getFixture().getModule();
+  @BeforeEach
+  void setUp() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    Module module = myFixture.getModule();
     ModuleRootModificationUtil.updateModel(module, model -> {
       String contentUrl = VfsUtilCore.pathToUrl(myFixture.getTempDirPath());
       model.addContentEntry(contentUrl).addSourceFolder(contentUrl, false);
@@ -69,27 +50,37 @@ public class JavaBlockingMethodInNonBlockingContextInspectionTest extends Useful
     myFixture.enableInspections(myInspection);
   }
 
+  @Test
   public void testSimpleAnnotationDetection() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("TestSimpleAnnotationsDetection.java", "Blocking.java", "NonBlocking.java");
     myFixture.testHighlighting(true, false, true, "TestSimpleAnnotationsDetection.java");
   }
 
+  @Test
   public void testClassAnnotationDetection() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("TestClassAnnotationsDetection.java", "Blocking.java", "NonBlocking.java");
     myFixture.testHighlighting(true, false, true, "TestClassAnnotationsDetection.java");
   }
 
+  @Test
   public void testExternalBlockingAnnotationDetection() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("TestExternalAnnotationsDetection.java", "Blocking.java", "NonBlocking.java", "annotations.xml");
     myFixture.testHighlighting(true, false, true, "TestExternalAnnotationsDetection.java");
   }
 
+  @Test
   public void testThrowsTypeDetection() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("TestThrowsTypeDetection.java", "Blocking.java", "NonBlocking.java");
     myFixture.testHighlighting(true, false, true, "TestThrowsTypeDetection.java");
   }
 
+  @Test
   public void testBlockingConstructor() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles("TestBlockingConstructor.java", "Blocking.java", "NonBlocking.java");
     myFixture.testHighlighting(true, false, true, "TestBlockingConstructor.java");
   }
