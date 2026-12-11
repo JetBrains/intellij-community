@@ -385,16 +385,17 @@ public class IdeaNativeAgentProxyMirror {
     }
 
     Method method = methods.getFirst();
-    Value result = evaluationContext
-      .computeAndKeep(() -> {
-        DebugProcessImpl debugProcess = evaluationContext.getDebugProcess();
-        ObjectReference proxyInstance = getProxyInstance(
-          evaluationContext, proxyType, cancellationFileName, progressFileName, timeoutInMillis
-        );
-        return debugProcess.invokeInstanceMethod(
-          evaluationContext, proxyInstance, method, args, ObjectReference.INVOKE_SINGLE_THREADED, true
-        );
-      });
+    Value result = DebuggerUtilsEx.processCollectibleValue(() -> {
+      DebugProcessImpl debugProcess = evaluationContext.getDebugProcess();
+      ObjectReference proxyInstance = getProxyInstance(
+        evaluationContext, proxyType, cancellationFileName, progressFileName, timeoutInMillis
+      );
+      Value value = debugProcess.invokeInstanceMethod(
+        evaluationContext, proxyInstance, method, args, ObjectReference.INVOKE_SINGLE_THREADED, true
+      );
+      evaluationContext.keep(value);
+      return value;
+    }, evaluationContext.getVirtualMachineProxy());
 
     LOG.info("Memory agent's method \"" + methodName + "\" took " + (System.currentTimeMillis() - start) + " ms");
     return result;

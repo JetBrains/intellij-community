@@ -6,6 +6,7 @@
  */
 package com.intellij.debugger.impl;
 
+import com.intellij.debugger.EvaluatingComputable;
 import com.intellij.debugger.JavaDebuggerBundle;
 import com.intellij.debugger.SourcePosition;
 import com.intellij.debugger.engine.DebugProcess;
@@ -81,6 +82,7 @@ import com.intellij.ui.content.Content;
 import com.intellij.util.DocumentUtil;
 import com.intellij.util.SmartList;
 import com.intellij.util.ThreeState;
+import com.intellij.util.ThrowableConvertor;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.xdebugger.XDebugProcess;
@@ -358,25 +360,42 @@ public abstract class DebuggerUtilsEx extends DebuggerUtils {
     ui.selectAndFocus(content, true, true);
   }
 
+  /**
+   * Retries the entire operation if the target VM collects an object it uses.
+   * If these retries fail, suspends the VM for one final attempt.
+   */
+  @ApiStatus.Internal
+  public static <R> R processCollectibleValue(@NotNull EvaluatingComputable<R> operationToRetry,
+                                              @NotNull VirtualMachineProxyImpl virtualMachineProxy) throws EvaluateException {
+    return processCollectibleValue(() -> operationToRetry, EvaluatingComputable::compute, virtualMachineProxy);
+  }
+
+  /**
+   * Calls {@code valueForAttempt} on each attempt and passes its result to {@code operationToRetry}.
+   * Exceptions from {@code valueForAttempt} propagate immediately.
+   * Retries if {@code operationToRetry} throws {@link ObjectCollectedException}
+   * or an {@link EvaluateException} with that exception as its direct cause.
+   * If these retries fail, uses {@code virtualMachineProxy} to suspend the VM for one final attempt.
+   */
   protected static <R, T> R processCollectibleValue(
-    @NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueComputable,
-    @NotNull Function<? super T, ? extends R> processor,
-    @NotNull SuspendContextImpl suspendContext) throws EvaluateException {
+    @NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueForAttempt,
+    @NotNull ThrowableConvertor<? super T, ? extends R, EvaluateException> operationToRetry,
+    @NotNull VirtualMachineProxyImpl virtualMachineProxy) throws EvaluateException {
     int retries = 3;
     while (true) {
+      T result = valueForAttempt.compute();
       try {
-        T result = valueComputable.compute();
-        return processor.apply(result);
+        return operationToRetry.convert(result);
       }
       catch (ObjectCollectedException oce) {
         if (--retries < 0) {
-          return suspendAllAndEvaluate(valueComputable, processor, suspendContext.getVirtualMachineProxy());
+          return suspendAllAndEvaluate(valueForAttempt, operationToRetry, virtualMachineProxy);
         }
       }
       catch (EvaluateException e) {
         if (e.getCause() instanceof ObjectCollectedException) {
           if (--retries < 0) {
-            return suspendAllAndEvaluate(valueComputable, processor, suspendContext.getVirtualMachineProxy());
+            return suspendAllAndEvaluate(valueForAttempt, operationToRetry, virtualMachineProxy);
           }
         }
         else {
@@ -386,15 +405,15 @@ public abstract class DebuggerUtilsEx extends DebuggerUtils {
     }
   }
 
-  private static <R, T> R suspendAllAndEvaluate(@NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueComputable,
-                                                @NotNull Function<? super T, ? extends R> processor,
+  private static <R, T> R suspendAllAndEvaluate(@NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueForAttempt,
+                                                @NotNull ThrowableConvertor<? super T, ? extends R, EvaluateException> operationToRetry,
                                                 @NotNull VirtualMachineProxyImpl virtualMachineProxy) throws EvaluateException {
     if (Registry.is("debugger.collectible.value.retries.error", true)) {
       LOG.error("Retries exhausted, applying suspend-all evaluation");
     }
     virtualMachineProxy.suspend();
     try {
-      return processor.apply(valueComputable.compute());
+      return operationToRetry.convert(valueForAttempt.compute());
     }
     finally {
       virtualMachineProxy.resume();
@@ -403,13 +422,13 @@ public abstract class DebuggerUtilsEx extends DebuggerUtils {
 
   @SuppressWarnings("SSBasedInspection")
   public static StringReference mirrorOfString(@NotNull String s, @NotNull SuspendContextImpl context) {
-    VirtualMachine vm = context.getVirtualMachineProxy().getVirtualMachine();
+    VirtualMachineProxyImpl virtualMachineProxy = context.getVirtualMachineProxy();
     try {
-      return processCollectibleValue(() -> vm.mirrorOf(s),
+      return processCollectibleValue(() -> virtualMachineProxy.getVirtualMachine().mirrorOf(s),
                                      value -> {
                                        context.keep(value);
                                        return value;
-                                     }, context);
+                                     }, virtualMachineProxy);
     }
     catch (EvaluateException e) { // should not happen
       throw new RuntimeException(e);

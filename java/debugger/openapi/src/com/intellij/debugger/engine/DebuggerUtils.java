@@ -51,6 +51,7 @@ import com.intellij.psi.util.PsiTypesUtil;
 import com.intellij.util.CommonProcessors;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.Processor;
+import com.intellij.util.ThrowableConvertor;
 import com.intellij.util.containers.ContainerUtil;
 import com.sun.jdi.ArrayType;
 import com.sun.jdi.ByteValue;
@@ -86,7 +87,6 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 public abstract class DebuggerUtils {
   private static final Logger LOG = Logger.getInstance(DebuggerUtils.class);
@@ -117,10 +117,17 @@ public abstract class DebuggerUtils {
 
   protected abstract @NonNls String getValueAsStringImpl(@NotNull EvaluationContext evaluationContext, @Nullable Value value) throws EvaluateException;
 
+  /**
+   * Calls {@code valueForAttempt} before each attempt and passes its result to {@code operationToRetry}.
+   * Exceptions from {@code valueForAttempt} propagate immediately.
+   * Retries if {@code operationToRetry} throws {@link com.sun.jdi.ObjectCollectedException}
+   * or an {@link EvaluateException} with that exception as its direct cause.
+   * If all retries fail this way, uses {@code evaluationContext} to suspend the VM for one final attempt.
+   */
   @ApiStatus.Internal
   public abstract <R, T> R processCollectibleValue(
-    @NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueComputable,
-    @NotNull Function<? super T, ? extends R> processor,
+    @NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueForAttempt,
+    @NotNull ThrowableConvertor<? super T, ? extends R, EvaluateException> operationToRetry,
     @NotNull EvaluationContext evaluationContext) throws EvaluateException;
 
   public static void ensureNotInsideObjectConstructor(@NotNull ObjectReference reference, @NotNull EvaluationContext context)

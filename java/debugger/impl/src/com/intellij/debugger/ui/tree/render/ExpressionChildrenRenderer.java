@@ -14,6 +14,7 @@ import com.intellij.debugger.engine.evaluation.EvaluationContextImpl;
 import com.intellij.debugger.engine.evaluation.TextWithImports;
 import com.intellij.debugger.engine.evaluation.expression.ExpressionEvaluator;
 import com.intellij.debugger.impl.DebuggerUtilsAsync;
+import com.intellij.debugger.impl.DebuggerUtilsEx;
 import com.intellij.debugger.ui.impl.watch.DebuggerTreeNodeExpression;
 import com.intellij.debugger.ui.tree.DebuggerTreeNode;
 import com.intellij.debugger.ui.tree.NodeDescriptor;
@@ -96,9 +97,13 @@ public final class ExpressionChildrenRenderer extends ReferenceRenderer implemen
     return descriptor.getUserData(EXPRESSION_VALUE);
   }
 
-  private Value evaluateChildren(EvaluationContext context, NodeDescriptor descriptor) throws EvaluateException {
+  private Value evaluateChildren(EvaluationContextImpl context, NodeDescriptor descriptor) throws EvaluateException {
     ExpressionEvaluator evaluator = myChildrenExpression.getEvaluator(context.getProject());
-    Value value = context.computeAndKeep(() -> evaluator.evaluate(context));
+    Value value = DebuggerUtilsEx.processCollectibleValue(() -> {
+      Value children = evaluator.evaluate(context);
+      context.keep(children);
+      return children;
+    }, context.getVirtualMachineProxy());
     descriptor.putUserData(EXPRESSION_VALUE, value);
     return value;
   }

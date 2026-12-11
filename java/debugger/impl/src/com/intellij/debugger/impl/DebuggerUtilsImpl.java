@@ -71,6 +71,7 @@ import com.intellij.rt.debugger.ExceptionDebugHelper;
 import com.intellij.rt.execution.CommandLineWrapper;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.SmartList;
+import com.intellij.util.ThrowableConvertor;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.URLUtil;
 import com.intellij.util.net.NetUtils;
@@ -128,7 +129,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 public final class DebuggerUtilsImpl extends DebuggerUtilsEx {
@@ -445,10 +445,10 @@ public final class DebuggerUtilsImpl extends DebuggerUtilsEx {
 
   @Override
   public <R, T> R processCollectibleValue(
-    @NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueComputable,
-    @NotNull Function<? super T, ? extends R> processor,
+    @NotNull ThrowableComputable<? extends T, ? extends EvaluateException> valueForAttempt,
+    @NotNull ThrowableConvertor<? super T, ? extends R, EvaluateException> operationToRetry,
     @NotNull EvaluationContext evaluationContext) throws EvaluateException {
-    return processCollectibleValue(valueComputable, processor, ((EvaluationContextImpl)evaluationContext).getSuspendContext());
+    return processCollectibleValue(valueForAttempt, operationToRetry, ((EvaluationContextImpl)evaluationContext).getVirtualMachineProxy());
   }
 
   private static final Key<Method> TO_STRING_METHOD_KEY = new Key<>("CachedToStringMethod");

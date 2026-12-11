@@ -136,8 +136,8 @@ class BatchEvaluator private constructor() {
           return true
         }
       }
-      catch (e: ObjectCollectedException) {
-        LOG.error(e)
+      catch (_: ObjectCollectedException) {
+        return false
       }
       catch (e: MethodNotFoundException) {
         if (IntelliJProjectUtil.isIntelliJPlatformProject(evaluationContext.getProject())) {

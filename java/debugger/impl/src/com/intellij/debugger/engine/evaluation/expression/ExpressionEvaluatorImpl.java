@@ -16,11 +16,11 @@
 package com.intellij.debugger.engine.evaluation.expression;
 
 import com.intellij.debugger.JavaDebuggerBundle;
-import com.intellij.debugger.engine.DebuggerUtils;
 import com.intellij.debugger.engine.evaluation.EvaluateException;
 import com.intellij.debugger.engine.evaluation.EvaluateExceptionUtil;
 import com.intellij.debugger.engine.evaluation.EvaluationContext;
 import com.intellij.debugger.engine.evaluation.EvaluationContextImpl;
+import com.intellij.debugger.impl.DebuggerUtilsEx;
 import com.intellij.openapi.diagnostic.Logger;
 import com.sun.jdi.Value;
 
@@ -54,16 +54,13 @@ public class ExpressionEvaluatorImpl implements ExpressionEvaluator {
 
       final ModifiableValue modifiableValue;
       if (evaluationContextImpl.isMayRetryEvaluation()) {
-        modifiableValue = DebuggerUtils.getInstance().processCollectibleValue(
-          () -> myEvaluator.evaluateModifiable(evaluationContextImpl),
-          r -> {
-            if (r.getValue() instanceof Value v) {
-              evaluationContextImpl.keep(v);
-            }
-            return r;
-          },
-          context
-        );
+        modifiableValue = DebuggerUtilsEx.processCollectibleValue(() -> {
+          ModifiableValue r = myEvaluator.evaluateModifiable(evaluationContextImpl);
+          if (r.getValue() instanceof Value v) {
+            evaluationContextImpl.keep(v);
+          }
+          return r;
+        }, evaluationContextImpl.getVirtualMachineProxy());
       }
       else {
         modifiableValue = myEvaluator.evaluateModifiable(evaluationContextImpl);
