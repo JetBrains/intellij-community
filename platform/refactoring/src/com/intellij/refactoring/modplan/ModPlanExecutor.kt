@@ -6,6 +6,7 @@ import com.intellij.ide.GeneralSettings
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.FutureVirtualFile
 import com.intellij.modcommand.ModCommandExecutor
+import com.intellij.modcommand.ModCompositeCommand
 import com.intellij.modcommand.ModCreateFile
 import com.intellij.modcommand.ModDeleteFile
 import com.intellij.modcommand.ModMoveFile
@@ -137,7 +138,7 @@ object ModPlanExecutor {
           }
           change to listener
         }
-        val currentBatch = ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, contextFile), execution.writesCommand)
+        val currentBatch = ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, contextFile), ModCompositeCommand(execution.writes))
         batch = currentBatch
         if (currentBatch == ModCommandExecutor.Result.SUCCESS) {
           WriteAction.run<RuntimeException> { currentEvents.afterWrites().run() }

@@ -35,6 +35,9 @@ import com.intellij.psi.codeStyle.CommonCodeStyleSettings.IndentOptions
 import com.intellij.psi.createSmartFileRange
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtilCore
+import com.intellij.refactoring.modplan.ModPlan.Companion.createMarkers
+import com.intellij.refactoring.modplan.ModPlan.Companion.findCopy
+import com.intellij.refactoring.modplan.ModPlan.Companion.findInjectedCopy
 import com.intellij.refactoring.modplan.ModPlan.Companion.toCommand
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.concurrency.annotations.RequiresReadLock
@@ -418,9 +421,6 @@ class ModPlanExecution internal constructor(
    * a quick fix or an action returns.
    */
   val command: ModCommand = ModCompositeCommand(writes + listOfNotNull(navigation))
-
-  /** The [writes] alone: the batch executor does not run a navigation. */
-  internal val writesCommand: ModCommand = ModCompositeCommand(writes)
 
   private val snapshots: Map<VirtualFile, FileSnapshot> = snapshotsOf(writes)
 
