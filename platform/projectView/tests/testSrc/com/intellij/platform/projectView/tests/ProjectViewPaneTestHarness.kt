@@ -12,6 +12,7 @@ import com.intellij.platform.projectView.frontend.pane.FrontendProjectViewPaneAg
 import com.intellij.platform.projectView.pane.ProjectViewExternalFileDTO
 import com.intellij.platform.projectView.pane.ProjectViewPaneId
 import com.intellij.platform.projectView.pane.ProjectViewPaneLoadChildrenRequest
+import com.intellij.platform.projectView.pane.ProjectViewPaneStateEvent
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -68,9 +69,11 @@ internal suspend fun <T> withProjectViewPane(
 
   val pumps = childScope("ProjectViewPaneTestHarness pumps")
   // Consumer loop (EDT-confined): apply backend events into the tree model.
+  val appliedEventCounts = ConcurrentHashMap<Class<out ProjectViewPaneStateEvent>, Int>()
   pumps.launch(Dispatchers.EDT) {
     aggregator.getPaneStateFlow(descriptor)?.collect { event ->
       model.applyStateChange(event)
+      appliedEventCounts.merge(event.javaClass, 1) { old, new -> old + new }
       applied.update { it + 1 }
     }
   }
@@ -92,7 +95,7 @@ internal suspend fun <T> withProjectViewPane(
 
   try {
     withContext(Dispatchers.EDT) {
-      block(ProjectViewPaneTester(model, applied, loadChildrenRequestCounts))
+      block(ProjectViewPaneTester(model, applied, loadChildrenRequestCounts, appliedEventCounts))
     }
   }
   finally {
@@ -108,6 +111,7 @@ internal class ProjectViewPaneTester internal constructor(
   private val model: FrontendProjectViewPaneTreeModel,
   private val applied: MutableStateFlow<Long>,
   private val loadChildrenRequestCounts: Map<Long, Int>,
+  private val appliedEventCounts: Map<Class<out ProjectViewPaneStateEvent>, Int>,
 ) {
   /** Suspends until the (single) real root node exists. */
   suspend fun awaitRoot(): Node {
@@ -181,6 +185,9 @@ internal class ProjectViewPaneTester internal constructor(
 
   /** Returns the number of the load requests that the frontend sent for the children of [node]. */
   fun loadChildrenRequestCount(node: Node): Int = loadChildrenRequestCounts[node.id] ?: 0
+
+  /** Returns the number of the state events of the type [eventClass] that the frontend has applied. */
+  fun appliedEventCount(eventClass: Class<out ProjectViewPaneStateEvent>): Int = appliedEventCounts[eventClass] ?: 0
 
   suspend fun assertTree(expected: String, maxDepth: Int = Int.MAX_VALUE) {
     Assertions.assertEquals(expected.trimIndent().trimEnd(), dumpTree(maxDepth))

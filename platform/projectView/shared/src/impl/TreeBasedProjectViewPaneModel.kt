@@ -677,7 +677,7 @@ abstract class TreeBasedProjectViewPaneModel<T : ProjectViewNodeUserObject>(over
                 runSafelyCancellable(LOG, taskDescription = { "Updating pane $id state, request = $request" }) {
                   when (request) {
                     is LoadChildrenRequest -> {
-                      updateChildrenWithRetry(request.parentId, allowLoading = true, deep = false)
+                      loadChildrenIfNotLoaded(request.parentId)
                     }
                     is ProcessPendingUpdatesRequest -> {
                       processPendingUpdates()
@@ -1101,6 +1101,20 @@ abstract class TreeBasedProjectViewPaneModel<T : ProjectViewNodeUserObject>(over
         updateChildrenWithRetry(parentId = node.id, allowLoading = false, deep = true)
       }
       return NodeUpdateResult.Updated(effectiveOptions)
+    }
+
+    /**
+     * Loads the children of the node [parentId], unless this session has loaded them already.
+     *
+     * The updater keeps the loaded children up to date, so a request to load them again does nothing.
+     */
+    private suspend fun loadChildrenIfNotLoaded(parentId: Long) {
+      val parentModel = suspendingState.getNodeById(parentId)
+      if (parentModel != null && suspendingState.getChildren(parentModel) != null) {
+        LOG.trace { "Not loading the children of ${n(parentId)} because they are loaded already" }
+        return
+      }
+      updateChildrenWithRetry(parentId, allowLoading = true, deep = false)
     }
 
     @Suppress("IncorrectCancellationExceptionHandling") // (sigh) it IS rethrown, it CAN be logged as debug

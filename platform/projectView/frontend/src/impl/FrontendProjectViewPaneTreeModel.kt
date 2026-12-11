@@ -147,6 +147,8 @@ internal class FrontendProjectViewPaneTreeModel(
       }
       ChildrenState.LOADED -> { }
     }
+    // Send it for loaded children too. The backend ignores it if its session has loaded them.
+    // After a restart of the backend session, the backend has no such children, and the request loads them.
     sendRequest(ProjectViewPaneLoadChildrenRequest(nodeId))
   }
 
