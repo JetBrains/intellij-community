@@ -24,7 +24,7 @@ Selectors (at most one):
                              (community/tools/accio.cmd) gives the label and the FQN
   ClassName#method           bare simple name plus a single test method
   a.b.c.ClassName[#method]   fully-qualified name, for a simple name of several classes
-  plugins/air/backend/vcs    directory; every test target under it, as //<dir>/..., or as
+  community/platform/util    directory; every test target under it, as //<dir>/..., or as
                              @community//<rest>/... for community/<rest> in the ultimate root
   //pkg:target               explicit label, no resolution (works outside every area); in the
                              ultimate root, //community/<rest> runs as @community//<rest>
@@ -36,10 +36,10 @@ Selectors (at most one):
                              a class runs under the same rule
   A package is no selector: pass --module <jps module> --filter <package>.
 
-To validate a change, run --lane fast --affected rather than a directory: a subtree misses the
-modules that depend on the one you changed. --affected runs every target of the lane that depends
-on a changed path, and Bazel reports a selected target whose inputs did not change as cached. The
-full --lane fast is for an explicit request, the Studio and CI.
+To validate a change, run --lane <name> --affected with a lane of the list below rather than a
+directory: a subtree misses the modules that depend on the one you changed. --affected runs every
+target of the lane that depends on a changed path, and Bazel reports a selected target whose inputs
+did not change as cached. A full lane run is for an explicit request, another machine and CI.
 
 --affected takes the changed paths since the merge base of HEAD and master (or --base <rev>): the
 commits, the index, the work tree and the untracked files. One `bazel query` gives the test targets
@@ -83,16 +83,14 @@ Options:
   --help
 
 Examples:
-  bt AgentThreadCliTest
-  bt 'AgentThreadIdentityTest#buildsAndParsesValidIdentity'
   bt FileUtilLightTest
-  bt plugins/air/shared/core
-  bt --lane fast --affected
-  bt --lane fast --affected --dry-run
-  bt --lane fast
-  bt --host studio --lane fast
-  bt //tests/ideaProjectStructure:projectStructureTests_test \
-      --filter com.intellij.ideaProjectStructure.fast.KotlinFacetsConfigurationTest
+  bt 'FileUtilLightTest#isAncestor'
+  bt community/platform/util
+  bt --lane <name> --affected
+  bt --lane <name> --affected --dry-run
+  bt --lane <name>
+  bt --host <ssh alias> --lane <name>
+  bt //community/platform/util:util-tests_test --filter com.intellij.openapi.util.io.FileUtilLightTest
   bt --module intellij.platform.util.tests --filter com.intellij.openapi.util.io.FileUtilLightTest
 
 Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed,
@@ -123,8 +121,8 @@ Options:
   --help
 
 Examples:
-  bt build //plugins/air/...
-  bt build //plugins/air/frontend/llm:air-frontend-llm //plugins/air/shared/core/...
+  bt build //community/platform/util/...
+  bt build //community/platform/util:util //community/platform/core-api/...
 
 Exit codes: 0 green, 2 usage, 4 no target built, 5 build failure, 6 infrastructure.";
 

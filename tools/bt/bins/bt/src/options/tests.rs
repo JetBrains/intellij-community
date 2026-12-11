@@ -1,6 +1,6 @@
 use pretty_assertions::assert_eq;
 
-use super::{Args, Invocation, parse_args, usage};
+use super::{Args, BUILD_USAGE, Invocation, SHARDS_USAGE, USAGE, parse_args, usage};
 use bt_core::exit;
 use bt_core::fake::{areas, refusal};
 
@@ -232,10 +232,20 @@ fn usage_text_names_the_selectors_and_the_exit_codes() {
     for expected in [
         "Agent-friendly wrapper",
         "ClassName#method",
-        "--lane fast",
+        "--lane <name> --affected",
         "Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed",
     ] {
         assert!(usage(areas()).contains(expected), "the usage text does not mention {expected:?}");
+    }
+}
+
+/// The curated text names no area, no lane and no path of an area. The lanes come from the lane tables alone.
+#[test]
+fn the_curated_text_names_no_area() {
+    for text in [USAGE, BUILD_USAGE, SHARDS_USAGE] {
+        for word in ["plugins/", "fast", "air"] {
+            assert!(!text.contains(word), "the curated text names {word:?}");
+        }
     }
 }
 

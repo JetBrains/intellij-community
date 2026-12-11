@@ -21,7 +21,7 @@ It binds `rust_tool_crate`, the shared macro core in `community/build/rust-tools
 takes the slash-path rules from `distpath` of the distribution tools through a path dependency. `_CROSS_MODULE_CRATES`
 in `defs.bzl` maps it to its target in this module, so Bazel builds it once.
 `optimized_binary` of the core declares a shipped binary: one file, and always optimized. `defs.bzl` re-exports it for
-the Air UI-lane workspace. The spec of a Rust tool workspace is `community/build/rust-tools/README.md`.
+the UI-lane workspace, `community/tools/vm`. The spec of a Rust tool workspace is `community/build/rust-tools/README.md`.
 
 ## The binaries
 
@@ -37,8 +37,8 @@ Note 1 of `bt.cmd` names the paths of the key. The Windows half builds on each c
 `bt.json` at the checkout root names each area: a repo-relative directory, and the lane table of that directory.
 `crates/bt-core/src/areas.rs` and `crates/bt-core/src/lanes.rs` give the two shapes. `--lane` reads the lane tables, and
 a module inside an area runs without the migrated list. A checkout without `bt.json` has no area: a label, a pattern, a
-directory, a class and a module resolve. The ultimate checkout names `plugins/air`, with its lane table
-`plugins/air/tests/integration/lanes.json`.
+directory, a class and a module resolve. A product joins bt through `bt.json` alone, and bt holds no name of an area.
+`bt --help` lists the lanes of each area that `bt.json` names.
 
 ## Affected runs
 
@@ -251,7 +251,7 @@ the directory is under `community/`.
 
 ## Runs on another machine
 
-`--host <alias>` runs the same command on another machine, such as `bt --host studio --lane fast`. The flag can stand
+`--host <alias>` runs the same command on another machine, such as `bt --host <alias> --lane <name>`. The flag can stand
 before or after the selector. `bins/bt/src/remote.rs` starts `brd-host` of Branch Deck, and the agent `brd-host serve`
 on the host does the rest. bt finds `brd-host` on the PATH, else at `~/.local/bin/brd-host`, where `brd install` links
 it. Without it, bt refuses with 6 and `host_not_installed`, and the message names `brd install`. The contract of
@@ -288,16 +288,16 @@ one used longest ago, else the run waits in a queue, one line a minute. `brd-hos
 from its path. The host keeps a fixed set of warm slots, so two checkouts never make it clone and nothing returns a
 slot by hand.
 
-## Links into the Air UI-lane workspace
+## Links into the UI-lane workspace
 
-The Air UI-lane workspace, `community/tools/vm`, links crates of this workspace through path
+The UI-lane workspace, `community/tools/vm`, links crates of this workspace through path
 dependencies. `avl.bzl` there maps each such crate to its label in this module (`_CROSS_MODULE_CRATES`), so Bazel
 builds it once. rules_rs reads the `[package]` and `[dependencies]` of such a crate without this workspace. The same
 holds for a crate of this workspace that such a crate links, such as `refusal`. So each of these crates spells each
 `[package]` field and each normal dependency inline. Keep the values equal to `[workspace.package]` and
 `[workspace.dependencies]`.
 
-That build links this workspace's `serde`, `serde_json` and `regex`, which are other crates than the ones the Air
+That build links this workspace's `serde`, `serde_json` and `regex`, which are other crates than the ones the UI-lane
 workspace links. Cargo unifies them, so only Bazel shows the difference. A public API of a linked crate therefore
 hands a value across as JSON text (`Refusal::details_json_text`, `Affected::to_json_text`, `LaneCount::to_json_text`),
 and takes no `regex::Regex` and no `serde_json::Value` from its caller.
