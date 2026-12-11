@@ -1,12 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.versioning
 
+import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.components.service
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.stubs.StubBuildCachedValuesManager
@@ -20,6 +27,7 @@ import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult
 import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Available
 import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Refused
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
@@ -29,10 +37,13 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.useProjectAsync
 import com.intellij.util.concurrency.ThreadingAssertions
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -59,6 +70,7 @@ internal class VersionedCachedValuesTest {
   private val _module = _project.moduleFixture("src")
   private val _sourceRoot = _module.sourceRootFixture()
   private val _psiFile = _sourceRoot.psiFileFixture("Small.java", TEXT)
+  private val disposedProjectDir by tempPathFixture()
 
   private val project by _project
   private val psiFile by _psiFile
@@ -125,6 +137,25 @@ internal class VersionedCachedValuesTest {
       inFrozenPsiVersion { PsiVersioningService.Caches.getCachedValueMaybeCompute(psiClass, provider) }.isAvailableValue()
     }
     Assertions.assertEquals(1, provider.computations.get())
+  }
+
+  @Test
+  fun `refused cached value of a disposed project keeps no reference to the project`() = timeoutRunBlocking {
+    val disposedProject = ProjectManagerEx.getInstanceEx().newProjectAsync(disposedProjectDir, OpenProjectTask {
+      isNewProject = true
+      runConfigurators = false
+      projectName = "VersionedCachedValuesTest.disposed"
+    })
+    val file = disposedProject.useProjectAsync { project ->
+      readAction { PsiFileFactory.getInstance(project).createFileFromText("Disposed.java", JavaFileType.INSTANCE, TEXT) }
+    }
+    Assertions.assertTrue(disposedProject.isDisposed, "useProjectAsync must dispose the project")
+    val provider = CountingProvider(tracker)
+
+    Assertions.assertThrows(CancellationException::class.java) {
+      inFrozenPsiVersion { PsiVersioningService.Caches.getCachedValueMaybeCompute(file, provider) }
+    }
+    LeakHunter.checkLeak(ApplicationManager.getApplication().service<PsiVersioningService>(), Project::class.java) { it === disposedProject }
   }
 
   @Test
