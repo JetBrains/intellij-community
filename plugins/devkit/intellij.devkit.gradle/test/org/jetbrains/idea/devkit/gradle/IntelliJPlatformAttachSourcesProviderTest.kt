@@ -4,31 +4,22 @@ package org.jetbrains.idea.devkit.gradle
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.UsefulTestCase.assertSameElements
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+@TestApplication
 class IntelliJPlatformAttachSourcesProviderTest {
 
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val tempDir = TemporaryDirectory()
+  private val tempDir by tempPathFixture()
 
   @Test
   fun `read library coordinates`() {
@@ -47,10 +38,11 @@ class IntelliJPlatformAttachSourcesProviderTest {
                         "META-INF/maven/org.apache.xmlgraphics/batik-dom/pom.properties" to pomProperties("org.apache.xmlgraphics", "batik-dom", "1.17"),
                         "META-INF/maven/xml-apis/xml-apis/pom.properties" to pomProperties("xml-apis", "xml-apis", "1.4.01"))
 
-    assertSameElements(readLibraryCoordinates(jarRoot(jar)),
-                       "org.apache.xmlgraphics:batik-anim:1.17",
-                       "org.apache.xmlgraphics:batik-dom:1.17",
-                       "xml-apis:xml-apis:1.4.01")
+    assertThat(readLibraryCoordinates(jarRoot(jar))).containsExactlyInAnyOrder(
+      "org.apache.xmlgraphics:batik-anim:1.17",
+      "org.apache.xmlgraphics:batik-dom:1.17",
+      "xml-apis:xml-apis:1.4.01",
+    )
   }
 
   @Test
@@ -73,7 +65,7 @@ class IntelliJPlatformAttachSourcesProviderTest {
     assertTrue(containsPackageSources(sources, $$"org/apache/commons/cli/Option$Builder.class"))
     assertTrue(containsPackageSources(sources, "org/apache/commons/cli/Options.class"))
     assertTrue(containsPackageSources(sources, "kotlinx/coroutines/flow/FlowKt.class"))
-    assertFalse("A parent package of a source file holds no source file", containsPackageSources(sources, "org/apache/commons/Lang.class"))
+    assertFalse(containsPackageSources(sources, "org/apache/commons/Lang.class"), "A parent package of a source file holds no source file")
     assertFalse(containsPackageSources(sources, "com/intellij/accessibility/AccessibilityConfigurable.class"))
     assertFalse(containsPackageSources(sources, "Main.class"))
     assertFalse(containsPackageSources(sources.resolveSibling("missing.jar"), "org/apache/commons/cli/Option.class"))
@@ -83,7 +75,7 @@ class IntelliJPlatformAttachSourcesProviderTest {
     "groupId=$groupId\nartifactId=$artifactId\nversion=$version\n"
 
   private fun createZip(name: String, vararg entries: Pair<String, String>): Path {
-    val path = tempDir.newPath().resolve(name)
+    val path = tempDir.resolve(name)
     Files.createDirectories(path.parent)
     ZipOutputStream(Files.newOutputStream(path)).use { zip ->
       for ((entryName, content) in entries) {

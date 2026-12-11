@@ -3,19 +3,23 @@ package org.jetbrains.idea.devkit.gradle
 
 import com.intellij.devkit.gradle.tooling.IntelliJPlatformGradleModel
 import com.intellij.gradle.toolingExtension.modelAction.GradleModelFetchPhase
-import junit.framework.TestCase
 import org.jetbrains.plugins.gradle.service.project.ProjectResolverContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 
-internal class DevKitGradleProjectResolverExtensionTest : TestCase() {
+internal class DevKitGradleProjectResolverExtensionTest {
 
+  @Test
   fun testModelIsFetchedBeforeTaskExecution() {
     val modelProvider = DevKitGradleProjectResolverExtension().modelProviders.single()
 
     assertEquals(GradleModelFetchPhase.PROJECT_LOADED_PHASE, modelProvider.phase)
   }
 
+  @Test
   fun testFailedFetchWithoutIntelliJPlatformModelIsIgnored() {
     val context = Proxy.newProxyInstance(
       javaClass.classLoader,
@@ -33,6 +37,7 @@ internal class DevKitGradleProjectResolverExtensionTest : TestCase() {
     IntelliJPlatformGradleSyncListener().onModelFetchFailed(context, RuntimeException("Expected sync failure"))
   }
 
+  @Test
   fun testReadsProductReleaseCatalog() {
     val file = Files.createTempFile("product-releases", ".txt")
     try {
@@ -62,6 +67,7 @@ internal class DevKitGradleProjectResolverExtensionTest : TestCase() {
     }
   }
 
+  @Test
   fun testReadsBundledPluginsCatalog() {
     val file = Files.createTempFile("bundled-plugins", ".txt")
     try {
@@ -89,6 +95,7 @@ internal class DevKitGradleProjectResolverExtensionTest : TestCase() {
     }
   }
 
+  @Test
   fun testReadsBundledModulesCatalog() {
     val file = Files.createTempFile("bundled-modules", ".txt")
     try {
