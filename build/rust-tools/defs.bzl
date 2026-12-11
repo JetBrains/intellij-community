@@ -556,6 +556,30 @@ def rust_tool_crate(
         tags = tags,
     )
 
+def rust_tool_integration_tests(integration_test_dirs = {}):
+    """The integration tests of the crate of this package, as `{stem: srcs}`. The first file of `srcs` is the root.
+
+    A test is `tests/<stem>.rs`, or `tests/<stem>/main.rs` with its modules in `tests/<stem>/`, as Cargo finds them.
+    Each entry `{stem: folder}` of `integration_test_dirs` adds the test `<folder>/main.rs` with all the Rust files of
+    `<folder>`. `rust_tool_crate` declares the test `<name>_<stem>_test` for each entry.
+
+    Args:
+      integration_test_dirs: the integration tests outside `tests/`, see `rust_tool_crate`.
+    """
+    package = native.package_name()
+    tests = {test.removeprefix("tests/").removesuffix(".rs"): [test] for test in native.glob(["tests/*.rs"], allow_empty = True)}
+    for root in native.glob(["tests/*/main.rs"], allow_empty = True):
+        stem = root.removeprefix("tests/").removesuffix("/main.rs")
+        if stem in tests:
+            fail("{}: tests/{}.rs and tests/{}/main.rs are the same test.".format(package, stem, stem))
+        tests[stem] = [root] + [src for src in native.glob(["tests/{}/**/*.rs".format(stem)]) if src != root]
+    for stem, folder in integration_test_dirs.items():
+        if stem in tests:
+            fail("{}: the test {} of {}/ has the name of a test of tests/.".format(package, stem, folder))
+        root = folder + "/main.rs"
+        tests[stem] = [root] + [src for src in native.glob(["{}/**/*.rs".format(folder)]) if src != root]
+    return tests
+
 def rust_tool_binary(
         name,
         deps,
@@ -751,18 +775,7 @@ def _rust_tool_targets(
 
     integration_test_names = []
     if integration_tests:
-        # A test is `tests/<stem>.rs`, or `tests/<stem>/main.rs` with its modules in `tests/<stem>/`, as Cargo finds them.
-        tests = {test.removeprefix("tests/").removesuffix(".rs"): [test] for test in native.glob(["tests/*.rs"], allow_empty = True)}
-        for root in native.glob(["tests/*/main.rs"], allow_empty = True):
-            stem = root.removeprefix("tests/").removesuffix("/main.rs")
-            if stem in tests:
-                fail("{}: tests/{}.rs and tests/{}/main.rs are the same test.".format(package, stem, stem))
-            tests[stem] = [root] + [src for src in native.glob(["tests/{}/**/*.rs".format(stem)]) if src != root]
-        for stem, folder in integration_test_dirs.items():
-            if stem in tests:
-                fail("{}: the test {} of {}/ has the name of a test of tests/.".format(package, stem, folder))
-            root = folder + "/main.rs"
-            tests[stem] = [root] + [src for src in native.glob(["{}/**/*.rs".format(folder)]) if src != root]
+        tests = rust_tool_integration_tests(integration_test_dirs)
 
         # A test of a library links the library, as Cargo does.
         library = [] if is_binary else [":" + crate_target]
