@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.lsp
 
+import com.intellij.idea.TestFor
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.command.CommandProcessor
@@ -100,6 +101,31 @@ internal class LspDocumentSyncTest {
 
       withContext(Dispatchers.EDT) {
         FileEditorManager.getInstance(project).closeFile(virtualFile)
+      }
+
+      didClose.await()
+    }
+
+    /**
+     * An undo of a created file reverts its text, so its document is unsaved, and then deletes the file.
+     * The server must forget the text, because an open document wins over the disk.
+     */
+    @Test
+    @TestFor(issues = ["IDEA-396961"])
+    fun `textDocument didClose -- server receives notification when an unsaved open file is deleted`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("deleted.txt", "created content").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      val didChange = serverSession.expectNotification(serverSession.DID_CHANGE) { it.textDocument.uri == fileUri }
+      edtWriteAction {
+        codeInsightFixture.editor.document.setText("")
+      }
+      didChange.await()
+
+      val didClose = serverSession.expectNotification(serverSession.DID_CLOSE) { it.textDocument.uri == fileUri }
+      edtWriteAction {
+        virtualFile.delete(null)
       }
 
       didClose.await()

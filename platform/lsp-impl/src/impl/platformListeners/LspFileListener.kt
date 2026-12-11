@@ -87,6 +87,18 @@ internal class LspFileListener : AsyncFileListener {
           }
           filesToClose.forEach { client.documentSyncManager.close(it) }
         }
+
+        // A deleted file can keep an unsaved document, so no other path closes it, and the server keeps its text.
+        val deletedFilesAndDirs = deleteCreateCopyChangeEvents.filterIsInstance<VFileDeleteEvent>().map { it.file }
+        if (deletedFilesAndDirs.isNotEmpty()) {
+          val filesToClose = mutableListOf<VirtualFile>()
+          client.forEachOpenedFile { openedFile: VirtualFile ->
+            if (deletedFilesAndDirs.any { VfsUtilCore.isAncestor(it, openedFile, false) }) {
+              filesToClose.add(openedFile)
+            }
+          }
+          filesToClose.forEach { client.documentSyncManager.close(it) }
+        }
       }
     }
 
