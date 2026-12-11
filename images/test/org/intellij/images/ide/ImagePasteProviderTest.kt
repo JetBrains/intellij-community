@@ -3,8 +3,17 @@ package org.intellij.images.ide
 
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.ide.CopyPasteManager
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.awt.Image
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.DataFlavor.imageFlavor
@@ -16,8 +25,16 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
-class ImagePasteProviderTest : BasePlatformTestCase() {
+@TestApplication
+class ImagePasteProviderTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
   /** On macOS, AWT gives a Retina capture at its size in points. The PNG file of the pasteboard holds each pixel. */
+  @Test
   fun testPasteKeepsPngFileOfTransfer() {
     val png = pngFile(BufferedImage(8, 6, BufferedImage.TYPE_INT_ARGB))
 
@@ -26,6 +43,7 @@ class ImagePasteProviderTest : BasePlatformTestCase() {
     assertTrue(pasted.contentEquals(png))
   }
 
+  @Test
   fun testPasteKeepsLargestVariantOfMultiResolutionImage() {
     val image = BaseMultiResolutionImage(
       BufferedImage(4, 3, BufferedImage.TYPE_INT_ARGB),
@@ -40,7 +58,11 @@ class ImagePasteProviderTest : BasePlatformTestCase() {
   private fun paste(transferable: Transferable): ByteArray {
     val dir = myFixture.tempDirFixture.findOrCreateDir("paste")
     CopyPasteManager.getInstance().setContents(transferable)
-    ImagePasteProvider().performPaste(SimpleDataContext.getSimpleContext(CommonDataKeys.VIRTUAL_FILE, dir))
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        ImagePasteProvider().performPaste(SimpleDataContext.getSimpleContext(CommonDataKeys.VIRTUAL_FILE, dir))
+      }
+    }
     return checkNotNull(dir.findChild("img.png")).contentsToByteArray()
   }
 }
