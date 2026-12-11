@@ -4,12 +4,20 @@
 package com.intellij.platform.projectView.tests
 
 import com.intellij.platform.projectView.pane.BackendProjectViewNodeModel
+import com.intellij.platform.projectView.pane.ProjectViewActivateStateEvent
+import com.intellij.platform.projectView.pane.ProjectViewChildrenLoaded
+import com.intellij.platform.projectView.pane.ProjectViewClearStateEvent
+import com.intellij.platform.projectView.pane.ProjectViewNodeAdded
 import com.intellij.platform.projectView.pane.ProjectViewNodeUserObject
 import com.intellij.platform.projectView.pane.ProjectViewPaneStateBuilderImpl
+import com.intellij.platform.projectView.pane.ProjectViewPaneStateEvent
 import com.intellij.platform.projectView.pane.SUPER_ROOT_ID
 import com.intellij.platform.projectView.pane.buildProjectViewNodeModel
 import com.intellij.platform.projectView.pane.projectViewPaneId
 import com.intellij.testFramework.common.timeoutRunBlocking
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.concurrent.atomics.AtomicLong
@@ -34,6 +42,33 @@ internal class ProjectViewPaneStateBuilderTest {
     val added = fixture.state.getNodeById(addedId)
     assertThat(added).isNotNull()
     assertThat(fixture.suspendingState.getChildren(added)).isNull()
+  }
+
+  @Test
+  fun `the state flow sends the activation only when the state becomes active`() = runTest { fixture ->
+    val rootId = fixture.loadChild(SUPER_ROOT_ID, "root") // an update before the subscription, so that the flow starts at once
+    val events = Channel<ProjectViewPaneStateEvent>(Channel.UNLIMITED)
+    coroutineScope {
+      val collector = launch {
+        fixture.sut.getStateFlow().collect { events.send(it) }
+      }
+      assertThat(events.receive()).isInstanceOf(ProjectViewChildrenLoaded::class.java) // the snapshot
+
+      fixture.loadChild(rootId, "child1")
+      fixture.addNode(rootId, "child2")
+      fixture.sut.clear()
+      fixture.loadChild(SUPER_ROOT_ID, "root again")
+
+      val received: List<Class<out ProjectViewPaneStateEvent>> = List(5) { events.receive().javaClass }
+      assertThat(received).containsExactly(
+        ProjectViewChildrenLoaded::class.java,
+        ProjectViewNodeAdded::class.java,
+        ProjectViewClearStateEvent::class.java,
+        ProjectViewActivateStateEvent::class.java,
+        ProjectViewChildrenLoaded::class.java,
+      )
+      collector.cancel()
+    }
   }
 
   private fun runTest(test: suspend (TestFixture) -> Unit) = timeoutRunBlocking {

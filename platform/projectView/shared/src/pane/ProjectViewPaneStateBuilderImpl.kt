@@ -41,6 +41,7 @@ class ProjectViewPaneStateBuilderImpl(
       LOG.debug { "Handling update: $update" }
       when (update) {
         is ProjectViewActivateStateEvent -> {
+          if (isInitialized.value) return null // already active
           isInitialized.value = true
         }
         is ProjectViewClearStateEvent -> {
