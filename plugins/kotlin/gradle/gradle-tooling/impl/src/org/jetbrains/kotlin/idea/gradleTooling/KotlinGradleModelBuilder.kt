@@ -19,6 +19,9 @@ import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.provider.Property
 import org.gradle.tooling.model.gradle.GradleBuild
 import org.jetbrains.kotlin.idea.gradleTooling.AndroidAwareGradleModelProvider.Companion.isAgpApplied
+import org.jetbrains.kotlin.idea.gradleTooling.importModels.KotlinImportTransportOptions
+import org.jetbrains.kotlin.idea.gradleTooling.importModels.ProjectsImportedByTransportParameter
+import org.jetbrains.kotlin.idea.gradleTooling.importModels.excludeProjectsImportedByTransport
 import org.jetbrains.kotlin.idea.gradleTooling.reflect.KotlinExtensionReflection
 import org.jetbrains.kotlin.idea.projectModel.KotlinTaskProperties
 import org.jetbrains.kotlin.tooling.core.Interner
@@ -110,6 +113,7 @@ private const val REQUEST_FOR_NON_ANDROID_MODULES_ONLY = "*"
 class AndroidAwareGradleModelProvider(
     private val androidPluginIsRequestingVariantSpecificModels: Boolean,
     private val executionMode: GradleModelController.GradleModelFetchRequest.GradleExecutionMode,
+    private val importModelsOptions: KotlinImportTransportOptions = KotlinImportTransportOptions.DISABLED,
 ) : ProjectImportModelProvider {
     private val modelClass = KotlinGradleModel::class.java
 
@@ -119,10 +123,12 @@ class AndroidAwareGradleModelProvider(
         modelConsumer: GradleModelConsumer,
     ) {
         var request = modelController.fetchRequest(buildModels, modelClass).executionMode(executionMode)
-        if (androidPluginIsRequestingVariantSpecificModels) {
-            request = request.parameter(ModelBuilderService.Parameter::class.java) {
+        request = if (androidPluginIsRequestingVariantSpecificModels) {
+            request.parameter(ModelBuilderService.Parameter::class.java) {
                 it.value = REQUEST_FOR_NON_ANDROID_MODULES_ONLY
             }
+        } else {
+            request.excludeProjectsImportedByTransport(modelController, buildModels, importModelsOptions)
         }
         request.execute(modelConsumer)
     }
@@ -142,7 +148,8 @@ class AndroidAwareGradleModelProvider(
         fun parseParameter(project: Project, parameterValue: String?): Result {
             return Result(
                 hasProjectAndroidBasePlugin = project.isAgpApplied(),
-                requestedVariantNames = parameterValue?.splitToSequence(',')?.map { it.lowercase(Locale.getDefault()) }?.toSet()
+                requestedVariantNames = parameterValue?.takeUnless(ProjectsImportedByTransportParameter::hasParameter)
+                    ?.splitToSequence(',')?.map { it.lowercase(Locale.getDefault()) }?.toSet()
             )
         }
 
@@ -220,6 +227,7 @@ class KotlinGradleModelBuilder : AbstractKotlinGradleModelBuilder(), ModelBuilde
         builderContext: ModelBuilderContext?,
         parameter: ModelBuilderService.Parameter?
     ): KotlinGradleModelImpl? {
+        if (ProjectsImportedByTransportParameter.includes(parameter?.value, project.path, project.projectDir, builderContext)) return null
         val interner = Interner()
         // When running in Android Studio, Android Studio would request specific source sets only to avoid syncing
         // currently not active build variants. We convert names to the lower case to avoid ambiguity with build variants

@@ -77,6 +77,7 @@ jvm_library(
         "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
         "//libraries/opentelemetry",
         "//libraries/gradle",
+        "//libraries/kotlin/import-models:libraries-kotlin-import-models",
         ":platform_extensions_provided",
         ":libraries_jspecify_provided",
     ],
@@ -113,6 +114,9 @@ jvm_library(
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//platform/extensions",
         "//libraries/jspecify",
+        "//libraries/kotlin/import-models:libraries-kotlin-import-models",
+        "//plugins/gradle/tooling-extension-api:toolingExtension",
+        "//libraries/gradle",
     ],
 )
 ### auto-generated section `build intellij.kotlin.gradle.tooling.impl.tests` end

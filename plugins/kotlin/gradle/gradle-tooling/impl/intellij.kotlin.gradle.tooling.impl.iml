@@ -38,5 +38,6 @@
     <orderEntry type="module" module-name="intellij.libraries.opentelemetry" />
     <orderEntry type="module" module-name="intellij.libraries.jspecify" scope="PROVIDED" />
     <orderEntry type="module" module-name="intellij.libraries.gradle" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlin.import.models" />
   </component>
 </module>

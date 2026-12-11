@@ -5,6 +5,8 @@ import com.intellij.gradle.toolingExtension.modelAction.GradleModelController
 import org.gradle.tooling.model.gradle.GradleBuild
 import org.jetbrains.kotlin.gradle.idea.proto.generated.tcs.IdeaKotlinDependencyProtoKt
 import org.jetbrains.kotlin.gradle.idea.tcs.IdeaKotlinDependency
+import org.jetbrains.kotlin.idea.gradleTooling.importModels.KotlinImportTransportOptions
+import org.jetbrains.kotlin.idea.gradleTooling.importModels.excludeProjectsImportedByTransport
 import org.jetbrains.kotlin.idea.projectModel.KotlinTarget
 import org.jetbrains.kotlin.tooling.core.Extras
 import org.jetbrains.plugins.gradle.model.ProjectImportModelProvider
@@ -12,6 +14,7 @@ import org.jetbrains.plugins.gradle.model.ProjectImportModelProvider.GradleModel
 
 data class IdeaMppProjectProvider(
     private val executionMode: GradleModelController.GradleModelFetchRequest.GradleExecutionMode,
+    private val importModelsOptions: KotlinImportTransportOptions = KotlinImportTransportOptions.DISABLED,
 ) : ProjectImportModelProvider {
 
     override fun populateModels(
@@ -21,6 +24,7 @@ data class IdeaMppProjectProvider(
     ) {
         modelController.fetchRequest(buildModels, KotlinMPPGradleModel::class.java)
             .executionMode(executionMode)
+            .excludeProjectsImportedByTransport(modelController, buildModels, importModelsOptions)
             .execute(modelConsumer)
     }
 

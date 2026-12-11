@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.idea.gradleTooling.GradleImportProperties.COERCE_ROO
 import org.jetbrains.kotlin.idea.gradleTooling.GradleImportProperties.IMPORT_ORPHAN_SOURCE_SETS
 import org.jetbrains.kotlin.idea.gradleTooling.KotlinMPPGradleModel.Companion.NO_KOTLIN_NATIVE_HOME
 import org.jetbrains.kotlin.idea.gradleTooling.builders.KotlinSourceSetBuilder
+import org.jetbrains.kotlin.idea.gradleTooling.importModels.ProjectsImportedByTransportParameter
 import org.jetbrains.kotlin.idea.gradleTooling.builders.KotlinTargetBuilder
 import org.jetbrains.kotlin.idea.gradleTooling.builders.buildIdeaKotlinDependenciesContainer
 import org.jetbrains.kotlin.idea.gradleTooling.reflect.KotlinExtensionReflection
@@ -21,9 +22,10 @@ import org.jetbrains.kotlin.idea.projectModel.KotlinTarget
 import org.jetbrains.plugins.gradle.tooling.AbstractModelBuilderService
 import org.jetbrains.plugins.gradle.tooling.Message
 import org.jetbrains.plugins.gradle.tooling.ModelBuilderContext
+import org.jetbrains.plugins.gradle.tooling.ModelBuilderService
 
 
-class KotlinMPPGradleModelBuilder : AbstractModelBuilderService() {
+class KotlinMPPGradleModelBuilder : AbstractModelBuilderService(), ModelBuilderService.ParameterizedModelBuilderService {
 
     override fun reportErrorMessage(modelName: String, project: Project, context: ModelBuilderContext, exception: Exception) {
         context.messageReporter.createMessage()
@@ -39,7 +41,16 @@ class KotlinMPPGradleModelBuilder : AbstractModelBuilderService() {
         return modelName == KotlinMPPGradleModel::class.java.name
     }
 
-    override fun buildAll(modelName: String, project: Project, builderContext: ModelBuilderContext): KotlinMPPGradleModel? {
+    override fun buildAll(modelName: String, project: Project, builderContext: ModelBuilderContext): KotlinMPPGradleModel? =
+        buildAll(modelName, project, builderContext, parameter = null)
+
+    override fun buildAll(
+        modelName: String,
+        project: Project,
+        builderContext: ModelBuilderContext,
+        parameter: ModelBuilderService.Parameter?,
+    ): KotlinMPPGradleModel? {
+        if (ProjectsImportedByTransportParameter.includes(parameter?.value, project.path, project.projectDir, builderContext)) return null
         return GradleOpenTelemetry.callWithSpan("kotlin_import_daemon_mpp_buildAll") {
             buildAll(project, builderContext)
         }
