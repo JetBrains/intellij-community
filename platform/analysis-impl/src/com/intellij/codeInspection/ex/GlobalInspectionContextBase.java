@@ -31,6 +31,7 @@ import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.modcommand.ModCommandQuickFix;
 import com.intellij.modcommand.ModHighlight;
 import com.intellij.modcommand.ModNavigate;
+import com.intellij.modcommand.ModRegisterTabOut;
 import com.intellij.modcommand.ModUpdateFileText;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
@@ -602,6 +603,9 @@ public class GlobalInspectionContextBase extends UserDataHolderBase implements G
    * It applies only the {@link ModCommandQuickFix} fixes whose commands change the copy only. It skips the other fixes.
    * The scope of the inspections of the original file selects the inspections.
    * The cleanup can replace the PSI of the elements. Keep a {@link com.intellij.psi.SmartPsiElementPointer} to use an element after it.
+   * <p>
+   * It does not support injected fragments. It does not inspect the injected fragments inside the elements.
+   * For elements inside an injected fragment, it does nothing.
    *
    * @param scope the elements to clean up. They must be in the same non-physical file that has a document.
    */
@@ -634,7 +638,7 @@ public class GlobalInspectionContextBase extends UserDataHolderBase implements G
       .filter(descriptor -> {
         if (descriptor == null) return false;
         TextRange range = descriptor.getTextRange();
-        return range != null && ContainerUtil.exists(ranges, r -> r.contains(range));
+        return range != null && ContainerUtil.exists(ranges, r -> r.intersects(range));
       })
       .sorted(Comparator.comparingInt((ProblemDescriptorBase descriptor) -> descriptor.getTextRange().getStartOffset()).reversed())
       .toList();
@@ -657,7 +661,7 @@ public class GlobalInspectionContextBase extends UserDataHolderBase implements G
    */
   private static boolean changesOnlyFile(@NotNull ModCommand command, @Nullable VirtualFile file) {
     return ContainerUtil.and(command.unpack(), c -> c instanceof ModUpdateFileText update ? update.file().equals(file) :
-                                                    c instanceof ModNavigate || c instanceof ModHighlight);
+                                                    c instanceof ModNavigate || c instanceof ModHighlight || c instanceof ModRegisterTabOut);
   }
 
   /**
