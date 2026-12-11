@@ -63,7 +63,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.replaceService
 import com.siyeh.ig.style.SizeReplaceableByIsEmptyInspection
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -932,7 +932,7 @@ class JavaCommandsCompletionTest {
         
         public class CrudRepo.<caret> <T, ID> {
         }""".trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val elements = myFixture.completeBasic()
     val lookupElement = elements.firstOrNull { element -> element.lookupString.contains("Rename File", ignoreCase = true) }
     assertNotNull(lookupElement)
@@ -951,7 +951,7 @@ class JavaCommandsCompletionTest {
       } 
     }
     """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     myFixture.type(".")
     val elements = myFixture.completeBasic()
     val item = elements.first { element -> element.lookupString.contains("Convert literal to", ignoreCase = true) }
@@ -978,40 +978,36 @@ class JavaCommandsCompletionTest {
   @Test
   fun testRedCodeImport(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
-    runBlocking {
-      myFixture.configureByText(JavaFileType.INSTANCE, """
-      class A { 
-        void foo() {
-          List<String> y = new ArrayList<caret><String>;
-        } 
+    myFixture.configureByText(JavaFileType.INSTANCE, """
+    class A {
+      void foo() {
+        List<String> y = new ArrayList<caret><String>;
       }
-      """.trimIndent())
-      myFixture.doHighlighting()
-      myFixture.type(".")
-      val elements = myFixture.completeBasic()
-      assertTrue(elements.any { element -> element.lookupString.contains("Import", ignoreCase = true) })
     }
+    """.trimIndent())
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
+    myFixture.type(".")
+    val elements = myFixture.completeBasic()
+    assertTrue(elements.any { element -> element.lookupString.contains("Import", ignoreCase = true) })
   }
 
   @Test
   fun testRedCodeImportWithTags(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     Registry.get("ide.completion.command.force.enabled").setValue(true, myFixture.testRootDisposable)
-    runBlocking {
-      myFixture.configureByText(JavaFileType.INSTANCE, """
-        private record Person(String name, int age) {
-            private Person(String name) {
-                this.name = name;
-            }
-        
-            public static void main(String[] args) {
-                var person = new Person()<caret>;
-            }
-        }""".trimIndent())
-      myFixture.doHighlighting()
-      myFixture.type(".")
-      val elements = myFixture.completeBasic()
-      assertTrue(elements.any { element -> element.lookupString.contains("Change signature of Person(String)", ignoreCase = true) })
-    }
+    myFixture.configureByText(JavaFileType.INSTANCE, """
+      private record Person(String name, int age) {
+          private Person(String name) {
+              this.name = name;
+          }
+
+          public static void main(String[] args) {
+              var person = new Person()<caret>;
+          }
+      }""".trimIndent())
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
+    myFixture.type(".")
+    val elements = myFixture.completeBasic()
+    assertTrue(elements.any { element -> element.lookupString.contains("Change signature of Person(String)", ignoreCase = true) })
   }
 
   @Test
@@ -1032,7 +1028,7 @@ class JavaCommandsCompletionTest {
               }<caret>
           }
         }""".trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     myFixture.type(".")
     val elements = myFixture.completeBasic()
     completion.selectItem(elements.first { element -> element.lookupString.contains("Collapse loop with stream 'forEach()'", ignoreCase = true) })
@@ -1072,7 +1068,7 @@ class JavaCommandsCompletionTest {
     myFixture.configureByText(JavaFileType.INSTANCE, text.replace("<caret>", ""))
     for (index in indexes) {
       myFixture.editor.caretModel.moveToOffset(index)
-      myFixture.doHighlighting()
+      withContext(Dispatchers.Default) { myFixture.doHighlighting() }
       myFixture.type(".")
       val elements = myFixture.completeBasic()
       assertNotNull(elements.firstOrNull { element -> element.lookupString.contains("Change Sign", ignoreCase = true) })
@@ -1109,7 +1105,7 @@ class JavaCommandsCompletionTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     myFixture.type(".")
     val elements = myFixture.completeBasic()
     val item = elements.first { element -> element.lookupString.contains("flip '=='", ignoreCase = true) }
@@ -1135,7 +1131,7 @@ class JavaCommandsCompletionTest {
             }*/<caret>
         }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     myFixture.type(".")
     val elements = myFixture.completeBasic()
     completion.selectItem(elements.first { element -> element.lookupString.contains("uncomment", ignoreCase = true) })
@@ -1225,7 +1221,7 @@ class JavaCommandsCompletionTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     myFixture.type(".")
     val elements = myFixture.completeBasic()
     completion.selectItem(elements.first { element -> element.lookupString.contains("isEmpty", ignoreCase = true) })
@@ -1761,7 +1757,7 @@ class JavaCommandsCompletionTest {
       }""")
 
     myFixture.enableInspections(RemoveLiteralUnderscoresInspection())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val elements = myFixture.completeBasic()
     completion.selectItem(elements.first { element -> element.lookupString.contains("Replace '1_000_000' with '1000000'", ignoreCase = true) })
     NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
@@ -1869,7 +1865,7 @@ class JavaCommandsCompletionTest {
         }
       """.trimIndent())
     myFixture.enableInspections(UnusedDeclarationInspection())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val elements = myFixture.completeBasic()
     assertTrue(elements.none { element -> element.lookupString.contains("Rename 's'", ignoreCase = true) })
   }
@@ -2132,7 +2128,7 @@ class JavaCommandsCompletionTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     myFixture.type(".")
     val elements = myFixture.completeBasic()
     val command = elements.first { element ->
@@ -2160,7 +2156,7 @@ class JavaCommandsCompletionTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     myFixture.type(".")
     val elements = myFixture.completeBasic()
     val command = elements.first { element ->

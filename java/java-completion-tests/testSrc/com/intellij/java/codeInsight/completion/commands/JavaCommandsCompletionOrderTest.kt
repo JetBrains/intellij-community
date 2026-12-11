@@ -18,6 +18,7 @@ import com.intellij.testFramework.NeedsIndex
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -62,7 +63,7 @@ class JavaCommandsCompletionOrderTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val elements = myFixture.completeBasic()
     checkSeparators(elements, hashSetOf())
   }
@@ -79,7 +80,7 @@ class JavaCommandsCompletionOrderTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val elements = myFixture.completeBasic()
     checkSeparators(elements, hashSetOf(CommandCompletionLookupElement::class.java))
   }
@@ -95,7 +96,7 @@ class JavaCommandsCompletionOrderTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val elements = myFixture.completeBasic()
     checkSeparators(elements, hashSetOf(PostfixTemplateLookupElement::class.java))
   }
@@ -114,7 +115,7 @@ class JavaCommandsCompletionOrderTest {
         } 
       }
       """.trimIndent())
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val elements = myFixture.completeBasic()
     checkSeparators(elements, hashSetOf(PostfixTemplateLookupElement::class.java, CommandCompletionLookupElement::class.java))
   }

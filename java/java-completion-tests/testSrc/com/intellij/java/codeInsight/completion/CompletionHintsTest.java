@@ -72,6 +72,7 @@ public class CompletionHintsTest {
       String doc = JavaDocumentationTestUtil.getDocumentationText(getEditor());
       assertTrue(doc.contains("If the named charset is not supported"));
     });
+    EdtTestUtil.runInEdtAndWait(() -> waitForAllAsyncStuff(), false);
   }
 
   @Test
@@ -109,7 +110,7 @@ public class CompletionHintsTest {
       waitForAllAsyncStuff();
       checkResultWithInlays("class C { int mmm(short a, int b, long c){ return 0; } void m() { mmm(<HINT text=\"a:\"/>1<caret>, <Hint text=\"b:\"/>2, <Hint text=\"c:\"/>3) } }");
       checkHintContents("<html><b>short</b></html>");
-    });
+    }, false);
   }
 
   @Test
@@ -144,7 +145,7 @@ public class CompletionHintsTest {
       waitForAllAsyncStuff();
       checkResultWithInlays("class C { int mmm(short a, int b, long c){ return 0; } void m() { mmm(<HINT text=\"a:\"/><caret><Hint text=\",b:\"/><Hint text=\",c:\"/>) } }");
       checkHintContents("<html><b>short</b></html>");
-    });
+    }, false);
   }
 
   @Test
@@ -195,7 +196,7 @@ public class CompletionHintsTest {
                                   int mmm(int a, int b, int c, int d) { return 0; }
                                   void m2() { mmm(<hint text="a:"/>1, <hint text="b:"/>2, <hint text="c:"/>3, <hint text="d:"/>4)<caret> }
                               }""");
-    });
+    }, false);
   }
 
   @Test
@@ -270,7 +271,7 @@ public class CompletionHintsTest {
                                   int mmm(int a, int b, int c, int d) { return 0; }
                                   void m2() { mmm(<HINT text="a:"/><caret><Hint text=",b:"/><Hint text="...more:"/>) }
                               }""");
-    });
+    }, false);
   }
 
   @Test
@@ -289,7 +290,7 @@ public class CompletionHintsTest {
       next();
       waitForAllAsyncStuff();
       checkResultWithInlays("class C { void m() { System.getProperty(<hint text=\"key:\"/>\"a\", <hint text=\"def:\"/>\"b\")<caret> } }");
-    });
+    }, false);
   }
 
   @Test
@@ -338,7 +339,7 @@ public class CompletionHintsTest {
                                   int mmm(int a, int b, int c, int d) { return 0; }
                                   void m2() { mmm(<hint text="a:"/>1, <hint text="b:"/>2, <hint text="c:"/>3, <hint text="d:"/>4)<caret> }
                               }""");
-    });
+    }, false);
   }
 
   @Test
@@ -366,7 +367,7 @@ public class CompletionHintsTest {
       next();
       waitForAllAsyncStuff();
       checkResultWithInlays("class C { void m() { System.getProperty(new String(<Hint text=\"bytes:\"/>null, <HINT text=\"charsetName:\"/><caret>)) } }");
-    });
+    }, false);
   }
 
   @Test
@@ -401,7 +402,7 @@ public class CompletionHintsTest {
                                 void some(int a, int b) {}
                                 void other() { some(<Hint text="a:"/>this.x, <HINT text="b:"/><caret>); }
                               }""");
-    });
+    }, false);
   }
 
   @Test
@@ -437,7 +438,7 @@ public class CompletionHintsTest {
       type(' ');
       waitForAllAsyncStuff();
       checkResultWithInlays(" <caret>class C { void m() { System.getProperty(<hint text=\"key:\"/><hint text=\",def:\"/>) } }");
-    });
+    }, false);
   }
 
   @Test
@@ -471,7 +472,7 @@ public class CompletionHintsTest {
                           [<html><b>int a</b>, int b</html>]
                           -
                           <html><b>int c</b>, int d, int e</html>""");
-    });
+    }, false);
   }
 
   @Test
@@ -491,7 +492,7 @@ public class CompletionHintsTest {
         waitForAllAsyncStuff();
       });
       checkResultWithInlays("class C { void some(int a) {} void some(int a, int b) {} void m() { some(<Hint text=\"a:\"/>1, <HINT text=\"b:\"/><caret>); } }");
-    });
+    }, false);
   }
 
   @Test
@@ -504,7 +505,7 @@ public class CompletionHintsTest {
       checkResultWithInlays("class C { int codePoint = 123; void m() { Character.toChars(<Hint text=\"codePoint:\"/>codePoint, <HINT text=\"dst:\"/><caret><Hint text=\",dstIndex:\"/>) } }");
       waitForAllAsyncStuff();
       checkResultWithInlays("class C { int codePoint = 123; void m() { Character.toChars(<Hint text=\"codePoint:\"/>codePoint, <HINT text=\"dst:\"/><caret><Hint text=\",dstIndex:\"/>) } }");
-    });
+    }, false);
   }
 
   @Test
@@ -557,7 +558,7 @@ public class CompletionHintsTest {
       home();
       waitForAllAsyncStuff();
       checkResultWithInlays("<caret>class C { void m() { System.getProperty(\"a\") } }");
-    });
+    }, false);
   }
 
   @Test
@@ -595,7 +596,7 @@ public class CompletionHintsTest {
       myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PREVIOUS_WORD);
       waitForAllAsyncStuff();
       checkResultWithInlays("class C { void m() { Character.toChars(<Hint text=\"codePoint:\"/>, <Hint text=\"dst:\"/>, <HINT text=\"dstIndex:\"/><caret>) } }");
-    });
+    }, false);
   }
 
   @Test
@@ -665,11 +666,11 @@ public class CompletionHintsTest {
   }
 
   private void complete(String partOfItemText) {
-    info.complete(partOfItemText);
+    EdtTestUtil.runInEdtAndWait(() -> info.complete(partOfItemText));
   }
 
   private void completeSmart(String partOfItemText) {
-    info.completeSmart(partOfItemText);
+    EdtTestUtil.runInEdtAndWait(() -> info.completeSmart(partOfItemText));
   }
 
   private void type(String s) {
