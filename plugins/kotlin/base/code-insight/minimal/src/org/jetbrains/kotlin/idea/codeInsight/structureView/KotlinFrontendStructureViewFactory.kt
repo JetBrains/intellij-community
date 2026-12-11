@@ -17,6 +17,8 @@ import org.jetbrains.kotlin.idea.structureView.getStructureViewChildren
 import org.jetbrains.kotlin.idea.structureView.isStructureViewNode
 
 internal class KotlinFrontendStructureViewFactory: PsiStructureViewFactory {
+  override fun isSuitableForFileStructure(): Boolean = false
+
   override fun getStructureViewBuilder(psiFile: PsiFile): StructureViewBuilder? {
     if (psiFile.fileType !is KotlinFileType) return null
     return object: TreeBasedStructureViewBuilder() {

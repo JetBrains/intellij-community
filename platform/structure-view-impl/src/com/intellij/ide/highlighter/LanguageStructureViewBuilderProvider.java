@@ -5,6 +5,7 @@ package com.intellij.ide.highlighter;
 import com.intellij.ide.structureView.StructureViewBuilder;
 import com.intellij.ide.structureView.StructureViewBuilderProvider;
 import com.intellij.ide.structureView.logical.PhysicalAndLogicalStructureViewBuilder;
+import com.intellij.lang.Language;
 import com.intellij.lang.LanguageStructureViewBuilder;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.Project;
@@ -20,7 +21,7 @@ class LanguageStructureViewBuilderProvider implements StructureViewBuilderProvid
     PsiFile psiFile = PsiManager.getInstance(project).findFile(file);
     if (psiFile == null) return null;
 
-    StructureViewBuilder physicalBuilder = LanguageStructureViewBuilder.getInstance().getStructureViewBuilder(psiFile);
+    StructureViewBuilder physicalBuilder = LanguageStructureViewBuilder.getInstance().getStructureViewBuilder(psiFile, true);
     return PhysicalAndLogicalStructureViewBuilder.Companion.wrapPhysicalBuilderIfPossible(physicalBuilder, psiFile);
   }
 }

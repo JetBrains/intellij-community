@@ -142,7 +142,7 @@ public abstract class TemplateLanguageStructureViewBuilder extends TreeBasedStru
     if (psi == null) return null;
     if (language == baseLanguage) return createMainBuilder(psi);
     PsiStructureViewFactory factory = LanguageStructureViewBuilder.getInstance().forLanguage(language);
-    return factory == null ? null : factory.getStructureViewBuilder(psi);
+    return factory == null || !factory.isSuitableForFileStructure() ? null : factory.getStructureViewBuilder(psi);
   }
 
   protected boolean isAcceptableBaseLanguageFile(PsiFile dataFile) {

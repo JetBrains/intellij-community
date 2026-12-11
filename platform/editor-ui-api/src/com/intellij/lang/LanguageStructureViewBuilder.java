@@ -23,7 +23,14 @@ public final class LanguageStructureViewBuilder extends LanguageExtension<PsiStr
   }
 
   public @Nullable StructureViewBuilder getStructureViewBuilder(@NotNull PsiFile file) {
+    return getStructureViewBuilder(file, false);
+  }
+
+  public @Nullable StructureViewBuilder getStructureViewBuilder(@NotNull PsiFile file, boolean toShowStructureView) {
     PsiStructureViewFactory factory = forLanguage(file.getLanguage());
+    if (factory != null && toShowStructureView && !factory.isSuitableForFileStructure()) {
+      factory = null;
+    }
     if (factory == null) {
       factory = forLanguage(Language.ANY);
     }

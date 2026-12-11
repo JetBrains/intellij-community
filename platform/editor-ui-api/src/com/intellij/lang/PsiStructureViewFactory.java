@@ -18,4 +18,11 @@ public interface PsiStructureViewFactory {
 
   @Nullable
   StructureViewBuilder getStructureViewBuilder(@NotNull PsiFile psiFile);
+
+  /**
+   * @return false to provide only code navigation
+   */
+  default boolean isSuitableForFileStructure() {
+    return true;
+  }
 }
