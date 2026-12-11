@@ -6,17 +6,20 @@ import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable;
 import com.intellij.openapi.options.SchemeImportException;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.LightVirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.idea.eclipse.importer.EclipseCodeStylePropertiesImporter;
 import org.jetbrains.idea.eclipse.importer.EclipseCodeStyleSchemeImporter;
 import org.jetbrains.idea.eclipse.importer.colors.EclipseColorSchemeImporter;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,9 +27,17 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static org.jetbrains.idea.eclipse.importer.EclipseProjectCodeStyleData.CORE_PREFS_FILE_NAME;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class EclipseSettingsImportTest extends LightPlatformTestCase {
+@TestApplication
+public class EclipseSettingsImportTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
   
   private static String getTestDataPath() {
     return PluginPathManager.getPluginHomePath("eclipse") + "/testData/import/settings/";
@@ -39,6 +50,7 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
     return found;
   }
 
+  @Test
   public void testImportCodeStyleSettingsFromXmlProfile() throws Exception {
     VirtualFile input = findTestInputFile("eclipse_exported.xml");
     CodeStyleSettings settings = CodeStyle.createTestSettings();
@@ -458,6 +470,7 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testImportCodeStyleProperties() throws IOException, SchemeImportException {
     VirtualFile input = findTestInputFile(CORE_PREFS_FILE_NAME);
     CodeStyleSettings settings = CodeStyle.createTestSettings();
@@ -479,6 +492,7 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testReadXmlWithMultipleProfiles() throws SchemeImportException {
     VirtualFile input = findTestInputFile("eclipseMultipleProfiles.xml");
     Map<String, String> imported =
@@ -487,6 +501,7 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
     assertEquals(1, imported.size());
   }
 
+  @Test
   public void testImportCodeStyleSettingsWithTabCharMixed() throws SchemeImportException {
     VirtualFile input = findTestInputFile("tabCharMixed.xml");
     CodeStyleSettings settings = CodeStyle.createTestSettings();
@@ -505,6 +520,7 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
     assertEquals(8, indentOptions.CONTINUATION_INDENT_SIZE);
   }
 
+  @Test
   public void testImportCodeStyleSettingsWithTabCharTab() throws SchemeImportException {
     VirtualFile input = findTestInputFile("tabCharTab.xml");
     CodeStyleSettings settings = CodeStyle.createTestSettings();
@@ -523,6 +539,7 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
     assertEquals(6, indentOptions.CONTINUATION_INDENT_SIZE);
   }
 
+  @Test
   public void testImportCodeStyleSettingsWithTabCharSpace() throws SchemeImportException {
     VirtualFile input = findTestInputFile("tabCharSpace.xml");
     CodeStyleSettings settings = CodeStyle.createTestSettings();
@@ -553,6 +570,7 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
            rootBody;
   }
 
+  @Test
   public void testXmlProfileReaderRejectsDoctype() {
     String content = maliciousXmlWithDoctypeEntity(
       "<profiles><profile kind=\"CodeFormatterProfile\" name=\"p\">" +
@@ -568,12 +586,13 @@ public class EclipseSettingsImportTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testColorThemeReaderRejectsDoctype() {
     String content = maliciousXmlWithDoctypeEntity("<colorTheme name=\"&xxe;\"/>");
     VirtualFile input = new LightVirtualFile("malicious-theme.xml", content);
     try {
       new EclipseColorSchemeImporter().importScheme(
-        getProject(), input, EditorColorsManager.getInstance().getGlobalScheme(),
+        projectFixture.get(), input, EditorColorsManager.getInstance().getGlobalScheme(),
         name -> { throw new AssertionError("The scheme factory must not be called for name: " + name); });
       fail("Expected a SchemeImportException because the DOCTYPE declaration must be rejected.");
     }

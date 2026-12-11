@@ -18,15 +18,22 @@ import com.intellij.openapi.editor.colors.impl.EmptyColorScheme
 import com.intellij.openapi.editor.markup.EffectType
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.vfs.VfsUtil
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.ColorUtil
 import org.jetbrains.idea.eclipse.importer.colors.EclipseColorSchemeImporter
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.awt.Color
 import java.awt.Font
 import kotlin.io.path.div
 
-class EclipseColorSchemeImportTest : LightPlatformTestCase() {
+@TestApplication
+class EclipseColorSchemeImportTest {
+  private val project get() = projectFixture.get()
+
+  @Test
   fun testImport() {
     val input = VfsUtil.findFile(eclipseTestDataRoot / "import" / "colorSchemes" / "eclipseColorTheme.xml", false)!!
     val importer = EclipseColorSchemeImporter()
@@ -157,21 +164,17 @@ class EclipseColorSchemeImportTest : LightPlatformTestCase() {
     else {
       actualFixed = actual
     }
-    assertEquals("Attributes \"${key.externalName}\" do not match.", expected, actualFixed)
+    assertEquals(expected, actualFixed, "Attributes \"${key.externalName}\" do not match.")
   }
 
   private fun EditorColorsScheme.assertColor(key: ColorKey, expected: Color) {
     val actual = this.getColor(key) ?: fail("Color \"${key.externalName}\" not found.")
-    assertEquals("Color \"${key.externalName}\" does not match.", expected, actual)
+    assertEquals(expected, actual, "Color \"${key.externalName}\" does not match.")
   }
 
   companion object {
-    private fun String.toColor(): Color = Color.decode(this)!!
+    private val projectFixture = projectFixture()
 
-    private fun fail(msg: String): Nothing {
-      Assert.fail(msg)
-      // unreachable
-      throw AssertionError(msg)
-    }
+    private fun String.toColor(): Color = Color.decode(this)!!
   }
 }

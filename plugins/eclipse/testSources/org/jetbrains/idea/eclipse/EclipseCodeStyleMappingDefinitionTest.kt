@@ -3,8 +3,7 @@ package org.jetbrains.idea.eclipse
 
 import com.intellij.application.options.CodeStyle
 import com.intellij.openapi.vfs.VfsUtil
-import com.intellij.testFramework.LightPlatformTestCase
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.eclipse.codeStyleMapping.buildEclipseCodeStyleMappingTo
 import org.jetbrains.idea.eclipse.codeStyleMapping.util.MappingDefinitionElement
 import org.jetbrains.idea.eclipse.codeStyleMapping.util.UnexpectedIncomingValue
@@ -12,9 +11,17 @@ import org.jetbrains.idea.eclipse.codeStyleMapping.valueConversions.EclipseWrapV
 import org.jetbrains.idea.eclipse.importer.EclipseCodeStyleSchemeImporter.Companion.readEclipseXmlProfileOptions
 import org.jetbrains.idea.eclipse.importer.EclipseFormatterOptions
 import org.jetbrains.idea.eclipse.importer.EclipseFormatterOptions.LineWrapPolicy
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.io.path.div
 
-class EclipseCodeStyleMappingDefinitionTest : LightPlatformTestCase() {
+@TestApplication
+class EclipseCodeStyleMappingDefinitionTest {
+  @Test
   fun testEveryEclipseIdIsMapped() {
     val codeStyleSettings = CodeStyle.createTestSettings()
     val mapping = buildEclipseCodeStyleMappingTo(codeStyleSettings)
@@ -29,6 +36,7 @@ class EclipseCodeStyleMappingDefinitionTest : LightPlatformTestCase() {
     assertEquals(idsInMapping.toSet(), idsInExportFromEclipse)
   }
 
+  @Test
   fun testEclipseWrapValue() {
     var wrap = EclipseWrapValue.decode(16)
     assertEquals(LineWrapPolicy.WRAP_WHERE_NECESSARY, wrap.lineWrapPolicy)
@@ -42,16 +50,13 @@ class EclipseCodeStyleMappingDefinitionTest : LightPlatformTestCase() {
     assertTrue(wrap.isAligned)
   }
 
+  @Test
   fun testInvalidEclipseWrapValue() {
-    assertThrows(UnexpectedIncomingValue::class.java, object : ThrowableRunnable<Throwable> {
-      override fun run() {
-        EclipseWrapValue.decode(6)
-      }
-    })
-    assertThrows(UnexpectedIncomingValue::class.java, object : ThrowableRunnable<Throwable> {
-      override fun run() {
-        EclipseWrapValue.decode(96)
-      }
-    })
+    assertThrows(UnexpectedIncomingValue::class.java) {
+      EclipseWrapValue.decode(6)
+    }
+    assertThrows(UnexpectedIncomingValue::class.java) {
+      EclipseWrapValue.decode(96)
+    }
   }
 }

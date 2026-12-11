@@ -3,7 +3,7 @@ package org.jetbrains.idea.eclipse
 
 import com.intellij.psi.codeStyle.CodeStyleSchemes
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.eclipse.codeStyleMapping.AllJavaCodeStyleSettings
 import org.jetbrains.idea.eclipse.exporter.EclipseCodeStyleSchemeExporter
 import org.jetbrains.idea.eclipse.importer.EclipseCodeStyleSchemeImporter.Companion.readEclipseXmlProfileOptions
@@ -21,13 +21,27 @@ import org.jetbrains.idea.eclipse.importer.EclipseFormatterOptions.VALUE_NEXT_LI
 import org.jetbrains.idea.eclipse.importer.EclipseFormatterOptions.VALUE_NEXT_LINE_SHIFTED
 import org.jetbrains.idea.eclipse.importer.EclipseFormatterOptions.VALUE_TRUE
 import org.jetbrains.idea.eclipse.importer.EclipseFormatterOptions.completeId
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-class EclipseSettingsExportTest : LightPlatformTestCase() {
+@TestApplication
+class EclipseSettingsExportTest {
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = testInfo.testMethod.get().name.removePrefix("test")
+  }
+
   private inline fun exportAndTestCodeStyleSettings(setup: AllJavaCodeStyleSettings.() -> Unit, test: Map<String, String>.() -> Unit) {
     val schemes = CodeStyleSchemes.getInstance()
-    val scheme = schemes.createNewScheme(getTestName(false), null)
+    val scheme = schemes.createNewScheme(testName, null)
     val settings = AllJavaCodeStyleSettings.from(scheme.codeStyleSettings)
     val ensureNewLineAtEOFBackup = settings.isEnsureNewLineAtEOF
 
@@ -47,6 +61,7 @@ class EclipseSettingsExportTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun testExportCodeStyleSettingsToXmlProfile() {
     exportAndTestCodeStyleSettings(
       setup = {
@@ -326,6 +341,7 @@ class EclipseSettingsExportTest : LightPlatformTestCase() {
     )
   }
 
+  @Test
   fun testExportCodeStyleSettingsWithUseTab() {
     exportAndTestCodeStyleSettings(
       setup = {
@@ -346,6 +362,7 @@ class EclipseSettingsExportTest : LightPlatformTestCase() {
     )
   }
 
+  @Test
   fun testExportCodeStyleSettingsWithoutUseTab() {
     exportAndTestCodeStyleSettings(
       setup = {
@@ -374,8 +391,8 @@ class EclipseSettingsExportTest : LightPlatformTestCase() {
     fun Map<String, String>.assertIdEquals(idPostfix: String, expectedValue: String) {
       val id = completeId(idPostfix)
       val actualValue = this[id]
-      assertNotNull("$id was not exported", actualValue)
-      assertEquals("$id: values do not match", expectedValue, actualValue!!)
+      assertNotNull(actualValue, "$id was not exported")
+      assertEquals(expectedValue, actualValue!!, "$id: values do not match")
     }
   }
 }
