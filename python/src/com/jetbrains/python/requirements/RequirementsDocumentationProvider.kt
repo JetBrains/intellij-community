@@ -4,18 +4,17 @@ package com.jetbrains.python.requirements
 import com.intellij.python.requirements.RequirementsFile
 import com.intellij.codeInsight.documentation.DocumentationManagerProtocol
 import com.intellij.icons.AllIcons
-import com.intellij.ide.BrowserUtil
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.projectView.ProjectView
 import com.intellij.model.Pointer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.backend.documentation.DocumentationLinkHandler
 import com.intellij.platform.backend.documentation.DocumentationResult
@@ -42,7 +41,6 @@ import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.findPackageSpecification
 import com.jetbrains.python.packaging.repository.PyPiPackageRepository
 import com.jetbrains.python.packaging.repository.PyPackageRepository
-import com.jetbrains.python.ui.PyEmbeddedBrowserProvider
 import com.intellij.python.requirements.parser.psi.NameReq
 import com.intellij.python.requirements.parser.psi.UrlReq
 import java.net.URLDecoder
@@ -187,8 +185,7 @@ internal class RequirementDocumentationTarget(
     buf.raw("<html><body style=\"margin:0;padding:0\">")
 
     val summary = metadata?.summary?.takeIf { it.isNotBlank() }
-    // safeProjectUrls, not the raw map: unsafe-scheme URLs (e.g. javascript:) must never become a
-    // clickable link that RequirementDocumentationLinkHandler would hand to HTMLEditorProvider (PY-90871).
+    // safeProjectUrls, not the raw map: unsafe-scheme URLs (e.g. javascript:) must never become a clickable link (PY-90871).
     val projectUrls = metadata?.safeProjectUrls?.entries?.toList().orEmpty()
     val link = packageLink(installed, repository, localPackagePath)
 
@@ -219,7 +216,7 @@ internal class RequirementDocumentationTarget(
       newRow()
       projectUrls.forEachIndexed { i, (label, url) ->
         if (i > 0) buf.raw(" · ")
-        buf.appendExternalLink(wrapBrowseUrl(url), label)
+        buf.appendExternalLink(url, label)
       }
     }
 
@@ -236,7 +233,7 @@ internal class RequirementDocumentationTarget(
       // Skip the registry link when METADATA contributed upstream URLs above (more useful than the generic landing page).
       projectUrls.isEmpty() -> {
         newRow()
-        buf.appendExternalLink(wrapBrowseUrl(link.url), link.label)
+        buf.appendExternalLink(link.url, link.label)
       }
     }
     val editableLocation = installed.editableLocation
@@ -260,9 +257,9 @@ internal class RequirementDocumentationTarget(
   }
 
   // Icon must live inside the <a> so it inherits link styling and stays attached when the row wraps.
-  // `url` here is already the `psi_element://py_doc_browse/<url-encoded>` wrapper — safe to embed raw.
+  // The documentation popup opens an external link in the system browser.
   private fun HtmlBuffer.appendExternalLink(url: String, label: String) {
-    raw("<a href=\"").raw(url).raw("\">").text(label).raw(EXTERNAL_LINK_ICON).raw("</a>")
+    raw("<a href=\"").raw(StringUtil.escapeXmlEntities(url)).raw("\">").text(label).raw(EXTERNAL_LINK_ICON).raw("</a>")
   }
 
   // Priority: local folder > editable-install-no-folder (null) > Conda > PyPI > custom repo > PyPI fallback.
@@ -293,9 +290,7 @@ internal class RequirementDocumentationTarget(
 
 
 /**
- * Routes our two link schemes:
- *  - `psi_element://py_doc_localdir/<path>` → select folder in the Project view.
- *  - `psi_element://py_doc_browse/<url>` → open in a JCEF editor tab (or system browser if JCEF is unavailable).
+ * Routes `psi_element://py_doc_localdir/<path>` → select folder in the Project view.
  *
  * The `psi_element://` prefix stops the platform from auto-routing to `BrowserUtil.browse`.
  * Returning `null` leaves the doc browser in place; the side effect is scheduled on EDT.
@@ -315,29 +310,12 @@ internal class RequirementDocumentationLinkHandler : DocumentationLinkHandler {
         }
         return null
       }
-      url.startsWith(BROWSE_URL_PREFIX) -> {
-        val target = URLDecoder.decode(url.removePrefix(BROWSE_URL_PREFIX), StandardCharsets.UTF_8)
-        ApplicationManager.getApplication().invokeLater {
-          if (PyEmbeddedBrowserProvider.isSupported()) {
-            HTMLEditorProvider.openEditor(project, target, HTMLEditorProvider.Request.url(target))
-          }
-          else {
-            BrowserUtil.browse(target, project)
-          }
-          IdeEventQueue.getInstance().popupManager.closeAllPopups(/* forceRestoreFocus = */ false)
-        }
-        return null
-      }
       else -> return null
     }
   }
 }
 
 private const val LOCAL_FOLDER_PREFIX: String = DocumentationManagerProtocol.PSI_ELEMENT_PROTOCOL + "py_doc_localdir/"
-private const val BROWSE_URL_PREFIX: String = DocumentationManagerProtocol.PSI_ELEMENT_PROTOCOL + "py_doc_browse/"
 
 // Same `<icon …/>` markup Quick Doc uses to inline AllIcons references in HTML.
 private const val EXTERNAL_LINK_ICON: String = "<icon src=\"AllIcons.Ide.External_link_arrow\"/>"
-
-// Routes the click into RequirementDocumentationLinkHandler (JCEF tab) instead of BrowserUtil.
-private fun wrapBrowseUrl(url: String): String = BROWSE_URL_PREFIX + URLEncoder.encode(url, StandardCharsets.UTF_8)

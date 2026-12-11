@@ -5,9 +5,7 @@ import com.intellij.ide.BrowserUtil
 import com.intellij.ide.actions.RevealFileAction
 import com.intellij.ide.projectView.ProjectView
 import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -42,14 +40,11 @@ import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.findPackageSpecification
 import com.jetbrains.python.packaging.repository.PyPiPackageRepository
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
-import com.jetbrains.python.ui.PyEmbeddedBrowserProvider
 import com.intellij.python.requirements.parser.psi.NameReq
 import com.intellij.python.requirements.parser.psi.PackageName
 import com.intellij.python.requirements.parser.psi.Path
 import com.intellij.python.requirements.parser.psi.UrlReq
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -237,17 +232,7 @@ private class RemoteRequirementNavTarget(
       // Background progress so the user sees that the click did register; cancellable so a
       // long wait on init can be aborted from the status bar.
       withBackgroundProgress(project, PyBundle.message("python.requirements.resolve.package.page", packageName), cancellable = true) {
-        val url = packageManager.resolvePackageUrl(packageName)
-
-        // JCEF tab when available, system browser as a fallback (headless / JCEF-stripped runtimes).
-        if (PyEmbeddedBrowserProvider.isSupported()) {
-          withContext(Dispatchers.EDT) {
-            HTMLEditorProvider.openEditor(project, packageName, HTMLEditorProvider.Request.url(url))
-          }
-        }
-        else {
-          BrowserUtil.browse(url, project)
-        }
+        BrowserUtil.browse(packageManager.resolvePackageUrl(packageName), project)
       }
     }
 
