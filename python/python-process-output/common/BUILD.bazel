@@ -32,6 +32,7 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
+    exports = ["//platform/project/shared:project"],
     runtime_deps = [
         # do not sort,
         "//platform/projectModel-api:projectModel",
@@ -40,7 +41,6 @@ jvm_library(
         "//platform/execution",
         "//platform/execution-impl",
         "//platform/util/coroutines",
-        "//platform/project/shared:project",
     ],
     deps = [
         # do not sort,
@@ -50,6 +50,7 @@ jvm_library(
         "//platform/platform-impl:ide-impl",
         "//libraries/kotlinx/coroutines/core",
         "//libraries/kotlinx/serialization/core",
+        "//platform/project/shared:project",
         "//platform/remote-topics/shared:rpc-topics",
     ],
 )

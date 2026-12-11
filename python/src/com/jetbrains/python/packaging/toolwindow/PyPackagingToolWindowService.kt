@@ -516,7 +516,7 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
         // The process already wrote its command and its output to the Process Output tool window, so link to it
         // there instead of repeating either in a column too narrow to hold them (PY-90174).
         add(PackagesUnavailableAction(message("python.packaging.unavailable.show.output")) {
-          showProcessExecutionErrorDialog(failed)
+          showProcessExecutionErrorDialog(failed, project)
         })
       }
       val fixCommand = state.fixCommand

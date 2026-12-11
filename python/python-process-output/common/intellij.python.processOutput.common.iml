@@ -43,7 +43,7 @@
     <orderEntry type="module" module-name="intellij.platform.execution" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.execution.impl" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.util.coroutines" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.project" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.project" exported="" />
     <orderEntry type="module" module-name="intellij.platform.rpc.topics" />
   </component>
 </module>

@@ -2,6 +2,8 @@ package com.intellij.python.processOutput
 
 import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.platform.project.ProjectId
+import com.intellij.platform.project.projectId
 import com.intellij.python.processOutput.common.ExecErrorDto
 import com.intellij.python.processOutput.common.ExecErrorReasonDto
 import com.intellij.python.processOutput.common.ExecutableDto
@@ -52,7 +54,8 @@ internal class UIEventListenerRoutingTest {
       val context = startListener()
       val process = registerProcess(context, id = 701)
 
-      ProcessOutputTopic.sendExecErrorEvent(execError(loggedProcessId = process.data.id))
+      // The error names its project: each open project listens to the errors, and only that project shows it (PY-94878).
+      ProcessOutputTopic.sendExecErrorEvent(execError(loggedProcessId = process.data.id, projectId = projectFixture.get().projectId()))
 
       waitUntil("the errored process is selected") { context.controller.selectedProcess.value != null }
       assertEquals(process.data.id, context.controller.selectedProcess.value?.data?.id)
@@ -109,12 +112,13 @@ private val TEST_TIMEOUT = 2.minutes
 private const val PROBE_ID = 999_001
 private const val TOOL_WINDOW_ID = "UIEventListenerRoutingTestToolWindow"
 
-private fun execError(loggedProcessId: ProcessId?): ExecErrorDto = ExecErrorDto(
+private fun execError(loggedProcessId: ProcessId?, projectId: ProjectId?): ExecErrorDto = ExecErrorDto(
   message = "unexpected termination",
   command = "bin/exe",
   reason = ExecErrorReasonDto.UnexpectedTermination(stdout = "", stderr = "boom", exitCode = 1),
   loggedProcessId = loggedProcessId,
   additionalMessageToUser = "the command could not complete",
+  projectId = projectId,
 )
 
 private fun processDto(id: Int): LoggedProcessDto = LoggedProcessDto(

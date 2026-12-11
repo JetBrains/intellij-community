@@ -396,6 +396,25 @@ private class ProcessOutputControllerImplTest {
       assertNull(noProcessIdResult.associatedProcess)
     }
 
+  /** Each open project has a controller, and an error shows only in the controller whose rule accepts it (PY-94878). */
+  @Test
+  fun `ExecError event that the controller does not show reports nothing`() =
+    runOutputControllerImplTest(30.seconds, showsExecError = { it.command == "shown" }) {
+      fun error(command: String) = ExecErrorDto(
+        message = "could not start",
+        command = command,
+        reason = ExecErrorReasonDto.CantStart(cantExecProcessError = "no such file"),
+      )
+
+      val displayed = awaitDisplayExecError {
+        sendExecError(error("hidden"))
+        sendExecError(error("shown"))
+      }
+
+      // The controller handles the events in order, so a shown "hidden" error would come first.
+      assertEquals("shown", displayed.execErrorDto.command)
+    }
+
   companion object {
     val testScope = applicationScope("ProcessOutputControllerImplTestScope")
 
@@ -558,6 +577,7 @@ private class ProcessOutputControllerImplTest {
 
     private fun runOutputControllerImplTest(
       timeout: Duration = 10.seconds,
+      showsExecError: (ExecErrorDto) -> Boolean = { true },
       testBody: suspend TestContext.() -> Unit,
     ) {
       timeoutRunBlocking(timeout) {
@@ -575,7 +595,8 @@ private class ProcessOutputControllerImplTest {
               override val matchers: List<ProcessMatcher> = emptyList()
             },
           usageCollector = {},
-          clipboardCopier = { copiedStrings += it }
+          clipboardCopier = { copiedStrings += it },
+          showsExecError = showsExecError,
         )
 
         TestContext(controller, eventsFlow, copiedStrings).testBody()

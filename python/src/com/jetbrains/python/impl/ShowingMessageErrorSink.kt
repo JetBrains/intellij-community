@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
  */
 internal class ShowingMessageErrorSink : ErrorSink {
   override suspend fun emit(value: PyErrorDetail) {
-    val (error, _) = value
+    val (error, project) = value
 
     // In unit tests dialogs are not supported
     if (ApplicationManager.getApplication().isUnitTestMode) {
@@ -35,7 +35,7 @@ internal class ShowingMessageErrorSink : ErrorSink {
    
     when (error) {
       is ExecError -> {
-        showProcessExecutionErrorDialog(error)
+        showProcessExecutionErrorDialog(error, project)
       }
       is MessageError -> {
         withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
