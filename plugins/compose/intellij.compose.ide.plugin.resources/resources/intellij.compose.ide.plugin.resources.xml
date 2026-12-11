@@ -133,8 +133,6 @@
     <postStartupActivity
       implementation="com.intellij.compose.ide.plugin.resources.ComposeResourcesGenerationService$ComposeResourcesWatcherActivity"/>
     <externalProjectDataService implementation="com.intellij.compose.ide.plugin.resources.gradle.ComposeResourcesDataService"/>
-    <postStartupActivity
-      implementation="com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionManager"/>
     <usageTypeProvider implementation="com.intellij.compose.ide.plugin.resources.ComposeResourcesUsageTypeProvider" order="first"/>
     <!-- find usages -->
     <findUsagesHandlerFactory
@@ -191,5 +189,10 @@
 
   <extensions defaultExtensionNs="org.jetbrains.plugins.gradle">
     <projectResolve implementation="com.intellij.compose.ide.plugin.resources.gradle.ComposeResourcesProjectResolver"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="org.jetbrains.kotlin">
+    <kaResolveExtensionProvider
+      implementation="com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionProvider"/>
   </extensions>
 </idea-plugin>
