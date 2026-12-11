@@ -7,6 +7,11 @@ import re
 import sys
 import textwrap
 
+# The bundled docutils. The interpreter of the user does not have to provide it.
+_bundled_libraries = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'py2only' if sys.version_info[0] == 2 else 'py3only')
+if _bundled_libraries not in sys.path:
+    sys.path.insert(1, _bundled_libraries)
+
 from six import text_type
 from six import u
 from six import PY2

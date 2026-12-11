@@ -1,13 +1,20 @@
 __author__ = 'catherine'
 
 if __name__ == "__main__":
+    import os
+    import sys
+
+    # The bundled docutils. The interpreter of the user does not have to provide it.
+    _helpers_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _bundled_libraries = os.path.join(_helpers_root, 'py2only' if sys.version_info[0] == 2 else 'py3only')
+    if _bundled_libraries not in sys.path:
+        sys.path.insert(1, _bundled_libraries)
+
     try:
         from docutils.core import publish_cmdline
         from docutils.utils import Reporter
     except:
         raise NameError("Cannot find `docutils` for the selected interpreter.")
-
-    import sys
 
     command = sys.argv[1]
     args = sys.argv[2:]
