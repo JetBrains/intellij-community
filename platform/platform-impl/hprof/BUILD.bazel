@@ -3,6 +3,13 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+jps_test(
+    name = "ide-hprof-tests_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":ide-hprof-tests_test_lib"],
+)
+### skip generation section `test intellij.platform.ide.hprof.tests`
+
 ### auto-generated section `dev intellij.platform.ide.hprof` start
 content_module_jar(
     libraries = ["@lib//:diogen-analysis"],
@@ -95,10 +102,3 @@ jps_module(
     target = "ide-hprof-tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.ide.hprof.tests` end
-
-### auto-generated section `test intellij.platform.ide.hprof.tests` start
-jps_test(
-    name = "ide-hprof-tests_test",
-    runtime_deps = [":ide-hprof-tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.ide.hprof.tests` end
