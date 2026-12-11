@@ -48,6 +48,26 @@ internal class PyProjectTomlRootModuleTest {
     )
   }
 
+  /**
+   * PY-94839: when the `[project] name` is the name of the project directory, the move frees that name. The recreated root
+   * module must not take it in the same update, or the rename of the moved module fails with `SymbolicIdAlreadyExistsException`.
+   */
+  @Test
+  fun `recreated root module takes no name that the move frees`(): Unit = timeoutRunBlocking(30.seconds) {
+    val name = f.root.name
+    edtWriteAction { f.root.writePyprojectTomlWithProject(name) }
+    f.reloadProject()
+    f.assertProjectStructure(ExpectedModule(name, contentRoot = "."))
+
+    movePyprojectTomlToSubDir()
+
+    f.reloadProject()
+    f.assertProjectStructure(
+      ExpectedModule("$name@1", contentRoot = "sub"),
+      ExpectedModule("$name@2", type = PYTHON, contentRoot = "."),
+    )
+  }
+
   /** The root module is created once and only once: repeated syncs must not add a second one nor move it away again. */
   @Test
   fun `module at the project root survives repeated syncs`(): Unit = timeoutRunBlocking(30.seconds) {
