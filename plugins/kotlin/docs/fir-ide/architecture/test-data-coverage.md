@@ -168,6 +168,22 @@ fun useAnon() = "abc".anon()
 More issues: KTIJ-40484, KTIJ-41382, KTIJ-41406, KTIJ-41488, KTIJ-41111.
 KTIJ-41510: "Convert to 'value class'" adds `value` to a data class, and the two modifiers are incompatible.
 
+A declaration kind can have its own compiler rule for the part that the action removes.
+For example, each parameter of the primary constructor of a data class, a value class, and an inline class must be a `val`.
+For each part that the action removes, find the compiler diagnostics that require this part.
+Then write one negative case for each declaration kind of these diagnostics.
+
+KTIJ-41475, inspection "Constructor parameter is never used as a property". The inspection skipped a data class, but not a value class.
+
+```kotlin
+@JvmInline
+value class Id(<caret>val v: Int) {
+    init { require(v > 0) }
+}
+// Expected: no problem
+// Actual:   "Remove 'val' from parameter" gives value class Id(v: Int)   // VALUE_CLASS_CONSTRUCTOR_NOT_FINAL_READ_ONLY_PARAMETER
+```
+
 ### Types
 
 Vary these:
@@ -395,6 +411,40 @@ class Child(val amount: Long) : <caret>Base()
 
 In the code of the action, look for `addAnnotation(..., searchForExistingEntry = false)` and for the text `"@OptIn("`.
 Each one needs a case with the annotation already on the target.
+
+### Annotation and modifier forms
+
+The parser accepts more forms of a modifier list than the usual `@A public value class`.
+A shared PSI helper can expect the usual form, and then each action that calls it fails on the other forms.
+Vary these:
+- an annotation group `@[A]` with one entry, and `@[A B]` with two entries;
+- an annotation between two keywords, for example `value @A class`;
+- an annotation before all keywords, and after all keywords;
+- a qualified name, and a use-site target, for example `@param:A`;
+- a comment between the entries.
+
+When the action deletes an annotation entry, use `deleteAnnotationEntry` from `KotlinPsiModificationUtils.kt`.
+`KtAnnotationEntry.delete()` leaves `@[]` from a group with one entry, and `@[]` is a syntax error.
+Then search for each `delete()` of an annotation entry in the same area. Each one needs a case with `@[A]`.
+
+KTIJ-41528, quick fix "Replace with 'inline value'". The fix deleted the `@JvmInline` entry, and the group stayed.
+The other value class actions that delete `@JvmInline`, `@WillBecomeValue` or `@OptIn` had the same defect.
+
+```kotlin
+@[JvmInline]
+<caret>inline class Br(val value: Int)
+// Expected: inline value class Br(val value: Int)
+// Actual:   @[] inline value class Br(val value: Int)   // Syntax error: Expecting a list of annotations
+```
+
+KTIJ-41529, quick fix "Add 'inline' modifier". `addModifier` in `KtPsiMutationServiceImpl.kt` put the new keyword after the last annotation.
+That is correct only when no keyword follows the annotation.
+
+```kotlin
+<caret>value @Suppress("unused") class Score(val points: Int)
+// Expected: inline value @Suppress("unused") class Score(val points: Int)
+// Actual:   value @Suppress("unused") inline class Score(val points: Int)
+```
 
 ### Imports and typing
 
