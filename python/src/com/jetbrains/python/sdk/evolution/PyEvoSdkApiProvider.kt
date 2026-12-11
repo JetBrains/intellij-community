@@ -1135,7 +1135,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
   override suspend fun showToolProcessOutput(projectId: ProjectId, nodeId: String, traceId: String) {
     // Only a scope that already exists: toolScope would mint a fresh trace, which no process was ever run under.
     val trace = toolScopes.getIfPresent("$traceId|$nodeId")?.coroutineContext?.get(TraceContext) ?: return
-    ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid, openIfNotFound = true)
+    ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid, projectId, openIfNotFound = true)
   }
 
   override suspend fun sdkConfigurationInProgress(projectId: ProjectId): Flow<Boolean> =

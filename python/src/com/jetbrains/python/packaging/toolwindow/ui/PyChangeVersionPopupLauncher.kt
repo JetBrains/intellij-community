@@ -3,6 +3,7 @@ package com.jetbrains.python.packaging.toolwindow.ui
 
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
+import com.intellij.platform.project.projectId
 import com.intellij.python.processOutput.common.ProcessOutputTopic
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.ui.awt.RelativePoint
@@ -52,7 +53,7 @@ object PyChangeVersionPopupLauncher {
       val trace = TraceContext(PyBundle.message("trace.context.packaging.tool.window.change.version", packageName), null)
       val details = manager.repositoryManager.getPackageDetails(packageName, null).getOrNull()
       if (details == null) {
-        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid)
+        ProcessOutputTopic.sendOpenToolWindowByTraceUuidEvent(trace.uuid, project.projectId())
         return@launch
       }
       val scope = if (workspaceMember == null) PyPackageScope.NONE else PyPackageScope(workspaceMember = workspaceMember)

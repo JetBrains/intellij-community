@@ -7,6 +7,8 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.platform.project.ProjectId
+import com.intellij.platform.project.projectId
 import com.intellij.python.processOutput.common.ExecErrorDto
 import com.intellij.python.processOutput.common.FrontendTopicListener
 import com.intellij.python.processOutput.common.FrontendTopicService
@@ -56,6 +58,7 @@ internal class ProcessOutputControllerService(project: Project, coroutineScope: 
       usageCollector = ProcessOutputUsageCollectorImpl,
       clipboardCopier = { CopyPasteManager.copyTextToClipboard(it) },
       showsExecError = { it.isOf(project) ?: (project == projectForErrorWithoutProject()) },
+      isOwnProject = { it == project.projectId() },
     )
 }
 
@@ -79,6 +82,8 @@ internal class ProcessOutputControllerImpl(
   private val clipboardCopier: ClipboardCopier,
   /** Whether this controller shows an error. Each open project has a controller, and one error shows only once (PY-94878). */
   private val showsExecError: (ExecErrorDto) -> Boolean,
+  /** Whether a project is the project of this controller. A request to open the tool window names its project. */
+  private val isOwnProject: (ProjectId) -> Boolean,
 ) : ProcessOutputController {
   private var processMap = LinkedHashMap<ProcessId, MutableLoggedProcess>()
   private val isInfoExpandedFlow = MutableStateFlow(false)
@@ -315,6 +320,8 @@ internal class ProcessOutputControllerImpl(
             }
           }
           is ProcessOutputEventDto.OpenToolWindowByTraceUuid -> {
+            // The topic is application-wide, so each open project gets the request (PY-93151).
+            if (!isOwnProject(event.projectId)) return@collect
             coroutineScope.launch {
               val process =
                 withTimeoutOrNull(Limits.OPEN_TOOL_WINDOW_BY_TRACE_UUID_TIMEOUT) {

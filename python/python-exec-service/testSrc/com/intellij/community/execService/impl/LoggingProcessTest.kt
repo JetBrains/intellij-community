@@ -2,6 +2,7 @@
 package com.intellij.community.execService.impl
 
 import com.intellij.idea.TestFor
+import com.intellij.platform.project.ProjectId
 import com.intellij.python.community.execService.ConcurrentProcessWeight
 import com.intellij.python.community.execService.impl.LoggingInputStream
 import com.intellij.python.community.execService.impl.LoggingProcessImpl
@@ -334,11 +335,11 @@ internal class LoggingProcessTest {
               unexpectedMethodCalledException()
             }
 
-            override fun sendOpenToolWindowByTraceUuidEvent(uuid: UUID, openIfNotFound: Boolean) {
+            override fun sendOpenToolWindowByTraceUuidEvent(uuid: UUID, projectId: ProjectId, openIfNotFound: Boolean) {
               unexpectedMethodCalledException()
             }
 
-            override fun sendOpenToolWindowByTraceUuidEvent(uuid: String, openIfNotFound: Boolean) {
+            override fun sendOpenToolWindowByTraceUuidEvent(uuid: String, projectId: ProjectId, openIfNotFound: Boolean) {
               unexpectedMethodCalledException()
             }
 
