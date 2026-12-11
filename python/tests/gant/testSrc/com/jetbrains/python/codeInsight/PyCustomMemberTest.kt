@@ -227,6 +227,30 @@ class PyCustomMemberTest : PyCodeInsightTestCase() {
     }
   }
 
+  @Nested
+  @TestFor(issues = ["PY-94638"])
+  inner class CustomElement {
+    @Test
+    fun `the custom element of a class loads no AST of the file of the class`() = withModule {
+      val member = PyCustomMember("member", "mymod.Outer", true)
+      val element = member.resolve(context, resolveContext)
+      val otherElement = member.resolve(context, resolveContext)
+      assertNotNull(element, "Expected a custom element for the class")
+      assertEquals(element, otherElement)
+      assertEquals(element.hashCode(), otherElement.hashCode())
+      assertTrue(element!!.isValid)
+      assertEquals("mymod.py", element.containingFile.name)
+      assertFileNotParsed("mymod.py")
+    }
+
+    @Test
+    fun `the custom element of a module is valid`() = withModule {
+      val element = PyCustomMember("member").resolvesTo("mymod").resolve(context, resolveContext)
+      assertNotNull(element, "Expected a custom element for the module")
+      assertTrue(element!!.isValid)
+    }
+  }
+
   private lateinit var context: PsiElement
   private lateinit var resolveContext: PyResolveContext
 

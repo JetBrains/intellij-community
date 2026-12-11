@@ -1,9 +1,14 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.codeInsight;
 
-import com.intellij.extapi.psi.ASTWrapperPsiElement;
+import com.intellij.extapi.psi.ASTDelegatePsiElement;
+import com.intellij.lang.ASTNode;
+import com.intellij.lang.Language;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.util.Function;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyPsiFacade;
@@ -37,10 +42,15 @@ final class PyCustomMemberProviderImpl extends PyCustomMemberProvider {
     return ((MyInstanceElement)element).getThis().equals(member);
   }
 
-  private static class MyInstanceElement extends ASTWrapperPsiElement implements PyTypedElement {
+  /**
+   * The target of a custom member. It wraps the node of its anchor: the resolve target of the member, or its class.
+   * It takes the node of the anchor only on demand.
+   */
+  private static class MyInstanceElement extends ASTDelegatePsiElement implements PyTypedElement {
     private final PyCustomMember myMember;
     private final PyClass myClass;
     private final PsiElement myContext;
+    private final @NotNull PsiElement myAnchor;
     private final Function<? super PsiElement, ? extends PyType> myTypeCallback;
     private final PyCustomMemberTypeInfo<?> myCustomTypeInfo;
     private final boolean myResolveToInstance;
@@ -51,7 +61,7 @@ final class PyCustomMemberProviderImpl extends PyCustomMemberProvider {
                       PsiElement resolveTarget,
                       Function<? super PsiElement, ? extends PyType> typeCallback,
                       PyCustomMemberTypeInfo<?> customTypeInfo, boolean resolveToInstance) {
-      super(resolveTarget != null ? resolveTarget.getNode() : clazz.getNode());
+      myAnchor = resolveTarget != null ? resolveTarget : clazz;
       myMember = member;
       myClass = clazz;
       myContext = context;
@@ -62,6 +72,36 @@ final class PyCustomMemberProviderImpl extends PyCustomMemberProvider {
 
     private PyCustomMember getThis() {
       return myMember;
+    }
+
+    @Override
+    public @NotNull ASTNode getNode() {
+      return myAnchor.getNode();
+    }
+
+    @Override
+    public PsiFile getContainingFile() {
+      return myAnchor.getContainingFile();
+    }
+
+    @Override
+    public boolean isValid() {
+      return myAnchor.isValid();
+    }
+
+    @Override
+    public @NotNull Project getProject() {
+      return myAnchor.getProject();
+    }
+
+    @Override
+    public PsiManagerEx getManager() {
+      return PsiManagerEx.getInstanceEx(myAnchor.getProject());
+    }
+
+    @Override
+    public @NotNull Language getLanguage() {
+      return myAnchor.getLanguage();
     }
 
     @Override
@@ -77,7 +117,7 @@ final class PyCustomMemberProviderImpl extends PyCustomMemberProvider {
       return Objects.equals(getThis(), element.getThis()) &&
              Objects.equals(myClass, element.myClass) &&
              Objects.equals(myContext, element.myContext) &&
-             Objects.equals(getNode(), element.getNode());
+             Objects.equals(myAnchor, element.myAnchor);
     }
 
     @Override
@@ -85,14 +125,14 @@ final class PyCustomMemberProviderImpl extends PyCustomMemberProvider {
       return "MyInstanceElement{" +
              "myClass=" + myClass +
              "member=" + getThis() +
-             "node=" + getNode() +
+             "anchor=" + myAnchor +
              ", myContext=" + myContext +
              '}';
     }
 
     @Override
     public int hashCode() {
-      return Objects.hash(myClass, myContext, getNode(), getThis());
+      return Objects.hash(myClass, myContext, myAnchor, getThis());
     }
 
     @Override
