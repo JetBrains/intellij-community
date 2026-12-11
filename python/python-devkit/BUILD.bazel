@@ -23,6 +23,7 @@ jps_test(
         "@kotlin_test_deps//:kotlin-test.jar",
         "@kotlin_test_deps//:kotlin-test-junit.jar",
     ],
+    tags = ["python-devkit-tests"],
     runtime_deps = [":devkit-tests_test_lib"],
 )
 ### skip generation section `test intellij.python.devkit.tests`
