@@ -88,6 +88,7 @@ class WelcomeScreenLeftPanelActions(val project: Project) {
     }
 
     return WelcomeScreenLeftToolbarPanel(toolbar, WelcomeScreenPaintTracker.getInstance(project), onActionsPainted) { sink ->
+      if (project.isDisposed) return@WelcomeScreenLeftToolbarPanel
       sink[WelcomeScreenActionsUtil.NON_MODAL_WELCOME_SCREEN] = true
       sink[CommonDataKeys.PROJECT] = project
       sink[LangDataKeys.IDE_VIEW] = getIdeView(project)
