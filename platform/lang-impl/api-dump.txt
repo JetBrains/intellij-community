@@ -3962,9 +3962,6 @@ f:com.intellij.openapi.projectRoots.impl.SdkConfigurationUtil
 - s:removeSdk(com.intellij.openapi.projectRoots.Sdk):V
 - s:selectSdkHome(com.intellij.openapi.projectRoots.SdkType,java.awt.Component,java.nio.file.Path,com.intellij.openapi.project.Project,com.intellij.util.Consumer):V
 - s:selectSdkHome(com.intellij.openapi.projectRoots.SdkType,java.awt.Component,java.nio.file.Path,com.intellij.util.Consumer):V
-f:com.intellij.openapi.projectRoots.impl.SdkListCellRenderer
-- com.intellij.ui.ColoredListCellRenderer
-- <init>(java.lang.String):V
 c:com.intellij.openapi.projectRoots.impl.UnknownSdkCollector
 - <init>(com.intellij.openapi.project.Project):V
 com.intellij.openapi.projectRoots.impl.UnknownSdkContributor

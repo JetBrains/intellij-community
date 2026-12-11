@@ -5731,8 +5731,6 @@ f:com.intellij.openapi.projectRoots.impl.SdkConfigurationUtil
 - s:selectSdkHomeForTests(com.intellij.openapi.projectRoots.SdkType,com.intellij.util.Consumer):Z
 - s:setDirectoryProjectSdk(com.intellij.openapi.project.Project,com.intellij.openapi.projectRoots.Sdk):V
 - s:setupSdk(com.intellij.openapi.projectRoots.Sdk[],com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.projectRoots.SdkType,Z,com.intellij.openapi.projectRoots.SdkAdditionalData,java.lang.String):com.intellij.openapi.projectRoots.Sdk
-f:com.intellij.openapi.projectRoots.impl.SdkListCellRenderer
-- <init>(java.lang.String,Z):V
 c:com.intellij.openapi.projectRoots.impl.UnknownSdkCollector
 - p:checkProjectSdk(com.intellij.openapi.project.Project):Z
 - p:collectModulesToCheckSdk(com.intellij.openapi.project.Project):java.util.List
