@@ -559,6 +559,94 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     )
   }
 
+  @Test
+  fun `test output during close is ignored and parser events of the flush pass`() {
+    val buildId = Any()
+    val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
+    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+
+    lateinit var dispatcher: GradleOutputMessageDispatcher
+
+    val parserLines = CopyOnWriteArrayList<String>()
+    val parser = BuildOutputParser { line, reader, messageConsumer ->
+      parserLines.add(line)
+      parserLines.addAll(reader.readAllLines()) // returns once the close flushes the parsers
+
+      dispatcher.notifyTextAvailable("late output\n", ProcessOutputType.STDOUT)
+
+      messageConsumer.accept(
+        MessageEvent.builder("late message", MessageEvent.Kind.ERROR)
+          .withParentId(reader.parentEventId)
+          .build()
+      )
+
+      true
+    }
+
+    val multicaster = RecordingBuildEventMulticaster()
+    dispatcher = GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
+    dispatcher.use {
+      dispatcher.notifyBuildEvent(startBuildEvent)
+      dispatcher.notifyTextAvailable("root output 1\n", ProcessOutputType.STDOUT)
+      dispatcher.notifyTextAvailable("root output 2\n", ProcessOutputType.STDOUT)
+      dispatcher.notifyBuildEvent(finishBuildEvent)
+    }
+
+    assertEquals(listOf("root output 1", "root output 2"), parserLines)
+    assertEvents(
+      expectedEvents {
+        root {
+          event(startBuildEvent)
+          rootOutput("root output 1\n")
+          rootOutput("root output 2\n")
+          event(finishBuildEvent)
+        }
+        node(buildId) {
+          messageEvent(MessageEvent.Kind.ERROR, "late message")
+        }
+      },
+      multicaster.events
+    )
+  }
+
+  @Test
+  fun `test calls after close are ignored`() {
+    val buildId = Any()
+    val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
+    val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
+    val lateStartEvent = StartEvent.builder(Any(), ":task").withParentId(buildId).build()
+    val completionCounter = AtomicInteger()
+
+    val parser = RecordingBuildOutputParser()
+    val multicaster = RecordingBuildEventMulticaster()
+    val dispatcher = GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
+    dispatcher.use {
+      dispatcher.notifyBuildEvent(startBuildEvent)
+      dispatcher.notifyTextAvailable("root output\n", ProcessOutputType.STDOUT)
+      dispatcher.notifyBuildEvent(finishBuildEvent)
+      dispatcher.invokeOnCompletion { completionCounter.incrementAndGet() }
+    }
+    dispatcher.notifyTextAvailable("late output\n", ProcessOutputType.STDOUT)
+    dispatcher.notifyBuildEvent(lateStartEvent)
+    dispatcher.invokeOnCompletion { completionCounter.incrementAndGet() }
+    dispatcher.close()
+
+    assertEquals(1, completionCounter.get())
+    parser.assertLines(
+      buildId to listOf("root output")
+    )
+    assertEvents(
+      expectedEvents {
+        root {
+          event(startBuildEvent)
+          rootOutput("root output\n")
+          event(finishBuildEvent)
+        }
+      },
+      multicaster.events
+    )
+  }
+
   sealed class TestBuildOutputParser : BuildOutputParser {
 
     lateinit var beforeReadCallback: () -> Unit

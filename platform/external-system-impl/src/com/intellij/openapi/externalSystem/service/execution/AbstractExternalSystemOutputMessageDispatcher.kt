@@ -23,6 +23,7 @@ import com.intellij.util.containers.ContainerUtil
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.ApiStatus.OverrideOnly
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import java.util.function.Consumer
 import kotlin.concurrent.withLock
@@ -36,10 +37,16 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
   protected val consoleSettings: BuildViewSettingsProvider,
 ) : ExternalSystemOutputMessageDispatcher {
 
-  @Volatile
-  private var isClosed: Boolean = false
+  /**
+   * The close shuts the buses one by one, in the order of the states: each later state keeps the earlier buses closed.
+   * The text bus closes first, so the parsers still report the events of the flush.
+   * The completion bus closes last, so the handlers run on a list that no longer changes.
+   */
+  private enum class State { OPEN, TEXT_BUS_CLOSED, EVENT_BUS_CLOSED, COMPLETION_BUS_CLOSED }
 
-  private val onCompletionHandlers = ContainerUtil.createConcurrentList<Consumer<in Throwable?>>()
+  private val state = AtomicReference(State.OPEN)
+
+  private val completionHandlers = ContainerUtil.createConcurrentList<Consumer<in Throwable?>>()
 
   private val buildEventLock = ReentrantLock()
   private val parserTextLock = ReentrantLock()
@@ -58,6 +65,11 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
   abstract suspend fun notifyTextAvailableImpl(text: BuildOutputText, outputType: ProcessOutputType)
 
   final override fun notifyTextAvailable(text: @NlsSafe String, outputType: ProcessOutputType) {
+    if (state.get() >= State.TEXT_BUS_CLOSED) {
+      LOG.warn("The output of the build $buildId arrived after its output dispatcher started to close, the output is ignored", debugTrace())
+      return
+    }
+
     if (consoleSettings.isSingleBuildConsoleView) {
       val outputId = OutputId()
 
@@ -75,6 +87,7 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
 
   private fun notifyTextAvailable(text: BuildOutputText, outputType: ProcessOutputType) {
     if (outputType == ProcessOutputType.SYSTEM) return
+
     parserTextLock.withLock {
       @Suppress("RAW_RUN_BLOCKING") runBlocking {
         notifyTextAvailableImpl(text, outputType)
@@ -83,6 +96,11 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
   }
 
   final override fun notifyBuildEvent(event: BuildEvent) {
+    if (state.get() >= State.EVENT_BUS_CLOSED) {
+      LOG.warn("An event of the build $buildId arrived after its output dispatcher closed, the event is ignored", debugTrace())
+      return
+    }
+
     buildEventLock.withLock {
       notifyBuildEventImpl(event)
     }
@@ -98,23 +116,28 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
   }
 
   override fun invokeOnCompletion(handler: Consumer<in Throwable?>) {
-    if (isClosed) {
-      LOG.warn("Attempt to add completion handler for closed output dispatcher, the handler will be ignored",
-               if (LOG.isDebugEnabled) Throwable() else null)
+    if (state.get() >= State.COMPLETION_BUS_CLOSED) {
+      LOG.warn("Attempt to add completion handler for closed output dispatcher, the handler will be ignored", debugTrace())
+      return
     }
-    else {
-      onCompletionHandlers.add(handler)
-    }
+
+    completionHandlers.add(handler)
   }
 
   abstract fun doClose()
 
   final override fun close() {
+    if (!state.compareAndSet(State.OPEN, State.TEXT_BUS_CLOSED)) {
+      LOG.warn("Attempt to close the output dispatcher of the build $buildId again, the call is ignored", debugTrace())
+      return
+    }
+
     val exception = runCatching { doClose() }.exceptionOrNull()
 
-    isClosed = true
+    state.set(State.EVENT_BUS_CLOSED)
+    state.set(State.COMPLETION_BUS_CLOSED)
 
-    for (handler in onCompletionHandlers) {
+    for (handler in completionHandlers) {
       try {
         handler.accept(exception)
       }
@@ -129,5 +152,7 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
 
   companion object {
     private val LOG = logger<AbstractExternalSystemOutputMessageDispatcher>()
+
+    private fun debugTrace(): Throwable? = if (LOG.isDebugEnabled) Throwable() else null
   }
 }

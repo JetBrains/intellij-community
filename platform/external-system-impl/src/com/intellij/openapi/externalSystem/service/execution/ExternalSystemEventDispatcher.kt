@@ -70,8 +70,8 @@ class ExternalSystemEventDispatcher(
   }
 
   override fun close() {
-    outputMessageDispatcher.close()
     Disposer.dispose(disposable)
+    outputMessageDispatcher.close()
   }
 
   fun attachToProcess(processHandler: ExternalSystemProcessHandler) {
