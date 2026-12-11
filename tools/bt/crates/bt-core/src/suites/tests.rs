@@ -19,7 +19,7 @@ fn argv_of(resolution: &Resolution) -> Vec<String> {
     let lane = resolution.lane.as_deref().and_then(|lane| lanes().get(lane));
     build_bazel_args(&RunPlan {
         resolution: resolution.clone(),
-        extra: lane.map(|lane| lane.extra.clone()).unwrap_or_default(),
+        extra: lane.map_or_default(|lane| lane.extra.clone()),
         unsharded: lane.is_some_and(|lane| lane.unsharded),
         bep_path: "/tmp/bep.json".to_owned(),
         ..RunPlan::default()

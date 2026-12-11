@@ -59,8 +59,7 @@ fn child_process() {
                 "cwd={}",
                 std::env::current_dir()
                     .and_then(|dir| dir.canonicalize())
-                    .map(|dir| dir.display().to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|dir| dir.display().to_string())
             );
             0
         }
