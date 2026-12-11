@@ -18,6 +18,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createDirectories
+import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeText
 
 /**
@@ -53,7 +54,7 @@ internal class VenvEnvironmentTest {
       "version_info = \nversion = 3.14.4" to "3.14.4",
       "version_info = unknown\nversion = 3.14.4" to "3.14.4",
       // No version key gives no version.
-      "home = /usr/bin" to null,
+      "include-system-site-packages = false" to null,
     )
     assertAll(cases.mapIndexed { index, (config, expected) ->
       Executable {
@@ -64,8 +65,8 @@ internal class VenvEnvironmentTest {
   }
 
   @Test
-  fun venvLayout(@TempDir root: Path) {
-    val config = "home = /usr/bin\ninclude-system-site-packages = false\nversion = 3.14.4"
+  fun venvLayout(@TempDir root: Path, @TempDir baseHome: Path) {
+    val config = "home = $baseHome\ninclude-system-site-packages = false\nversion = 3.14.4"
     val binary = createVenv(root, config)
 
     val venv = assertInstanceOf(VenvEnvironment::class.java, binary.detectPythonEnvironment().orThrow())
@@ -73,10 +74,22 @@ internal class VenvEnvironmentTest {
     assertEquals(binary, venv.pythonBinaryPath)
     assertEquals(root, venv.pythonHomePath)
     assertEquals("3.14.4", venv.version)
-    assertEquals(mapOf("home" to "/usr/bin", "include-system-site-packages" to "false", "version" to "3.14.4"), venv.config)
+    assertEquals(mapOf("home" to baseHome.toString(), "include-system-site-packages" to "false", "version" to "3.14.4"), venv.config)
     assertTrue(venv.libRoot.startsWith(root.resolve("lib")), "${venv.libRoot} is outside the lib root")
     // The `id` the xml declares. The MCP `get_python_environment` tool reports it.
     assertEquals("venv", venv.kindId)
+  }
+
+  /** A virtual environment whose base interpreter is gone cannot start, so the detection fails and names the `home` (PY-94875). */
+  @Test
+  fun goneBaseInterpreter(@TempDir root: Path) {
+    val baseHome = root.resolve("base").createDirectories()
+    val binary = createVenv(root.resolve("venv"), "home = $baseHome\nversion = 3.14.4")
+    baseHome.deleteExisting()
+
+    val error = binary.detectPythonEnvironment().errorOrNull
+
+    assertTrue(error?.message?.contains(baseHome.toString()) == true, "The detection must fail and name $baseHome: $error")
   }
 
   /** A Python 2.7-era `virtualenv` has no `pyvenv.cfg`. It marks the layout with `activate_this.py` and records no version. */
