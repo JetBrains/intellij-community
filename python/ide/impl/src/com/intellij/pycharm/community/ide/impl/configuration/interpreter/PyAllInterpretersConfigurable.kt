@@ -361,9 +361,10 @@ internal class PyAllInterpretersConfigurable(private val project: Project) : Sea
   ) {
     override fun perform(interpreter: PythonInterpreter) {
       PyPackageCoroutine.launch(project) {
-        interpreter.openPathsDialog(project) {
+        if (!interpreter.openPathsDialog(project)) return@launch
+        withContext(Dispatchers.EDT) {
           markSdkModifiedFromRowAction()
-          reloadList(preferredSelection = it)
+          reloadList(preferredSelection = interpreter.sdk)
         }
       }
     }
@@ -612,10 +613,9 @@ internal fun PythonInterpreter.editorFor(project: Project, parent: Configurable)
   return PyInterpreterEditDialogLauncher.editorFor(project, this, associationTarget, parent)
 }
 
-/** Opens the legacy interpreter-paths dialog for this interpreter and reports the mutated SDK. */
-internal suspend fun PythonInterpreter.openPathsDialog(project: Project, onCommit: (Sdk) -> Unit) {
-  PyInterpreterPathsDialogLauncher.open(project, sdk, onCommit)
-}
+/** Opens the legacy interpreter-paths dialog for this interpreter. Returns `true` when the user changed the paths. */
+internal suspend fun PythonInterpreter.openPathsDialog(project: Project): Boolean =
+  PyInterpreterPathsDialogLauncher.open(project, sdk)
 
 /**
  * Pure filter for the "hide interpreters that belong to another project" toggle. Passing `hideOthers = false`
