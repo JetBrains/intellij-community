@@ -58,11 +58,23 @@ public final class XDependentBreakpointManager {
     breakpoints.forEach(myEventPublisher::dependencyCleared);
   }
 
+  void fireDependenciesSet(Map<XBreakpoint<?>, XBreakpoint<?>> restoredDependencies) {
+    assert !myBreakpointManager.isStateLockHeldByCurrentThread();
+    restoredDependencies.forEach(myEventPublisher::dependencySet);
+  }
+
   public void loadState() {
     assert myBreakpointManager.isStateLockHeldByCurrentThread();
+    mySlave2Info.clear();
+    myMaster2Info.clear();
+    loadDependencies(List.of(myBreakpointManager.getAllBreakpoints()), null);
+  }
+
+  void loadDependencies(Collection<XBreakpointBase<?, ?, ?>> breakpoints,
+                        @Nullable Map<XBreakpoint<?>, XBreakpoint<?>> restoredDependencies) {
+    assert myBreakpointManager.isStateLockHeldByCurrentThread();
     Map<String, XBreakpointBase<?,?,?>> id2Breakpoint = new HashMap<>();
-    XBreakpointBase<?, ?, ?>[] allBreakpoints = myBreakpointManager.getAllBreakpoints();
-    for (XBreakpointBase<?,?,?> breakpoint : allBreakpoints) {
+    for (XBreakpointBase<?,?,?> breakpoint : breakpoints) {
       XBreakpointDependencyState state = breakpoint.getDependencyState();
       if (state != null) {
         String id = state.getId();
@@ -71,9 +83,7 @@ public final class XDependentBreakpointManager {
         }
       }
     }
-    mySlave2Info.clear();
-    myMaster2Info.clear();
-    for (XBreakpointBase<?, ?, ?> breakpoint : allBreakpoints) {
+    for (XBreakpointBase<?, ?, ?> breakpoint : breakpoints) {
       XBreakpointDependencyState state = breakpoint.getDependencyState();
       if (state != null) {
         String masterId = state.getMasterBreakpointId();
@@ -81,6 +91,7 @@ public final class XDependentBreakpointManager {
           XBreakpointBase<?, ?, ?> master = id2Breakpoint.get(masterId);
           if (master != null) {
             addDependency(master, breakpoint, state.isLeaveEnabled());
+            if (restoredDependencies != null) restoredDependencies.put(breakpoint, master);
           }
         }
       }
@@ -88,10 +99,15 @@ public final class XDependentBreakpointManager {
   }
 
   public void saveState() {
+    saveState(Set.of());
+  }
+
+  void saveState(Set<String> pendingIds) {
     assert myBreakpointManager.isStateLockHeldByCurrentThread();
     Map<XBreakpointBase<?, ?, ?>, String> breakpointToId = new HashMap<>();
     int id = 0;
     for (XBreakpointBase breakpoint : myMaster2Info.keySet()) {
+      while (pendingIds.contains(String.valueOf(id))) id++;
       breakpointToId.put(breakpoint, String.valueOf(id++));
     }
 

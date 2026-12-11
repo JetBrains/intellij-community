@@ -63,6 +63,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -73,6 +74,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static com.intellij.util.progress.CancellationUtil.withLockMaybeCancellable;
@@ -87,6 +90,7 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
   private final MultiMap<XBreakpointType, XBreakpointBase<?, ?, ?>> myBreakpoints = MultiMap.createLinkedSet();
   private final Map<XBreakpointType, Set<XBreakpointBase<?, ?, ?>>> myDefaultBreakpoints = new LinkedHashMap<>();
   private final Map<XBreakpointType, BreakpointState> myBreakpointsDefaults = new LinkedHashMap<>();
+  private final PendingBreakpoints myPendingBreakpoints = new PendingBreakpoints();
   private final Set<XBreakpointBase<?, ?, ?>> myAllBreakpoints = new LinkedHashSet<>();
   private final Map<XBreakpointType, EventDispatcher<XBreakpointListener>> myDispatchers = new ConcurrentHashMap<>();
   private volatile XBreakpointsDialogState myBreakpointsDialogSettings;
@@ -117,9 +121,11 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
       public void extensionAdded(@NotNull XBreakpointType type, @NotNull PluginDescriptor pluginDescriptor) {
         //the project may be 'temporarily disposed' in tests if this class was created from a light test
         if (project.isDisposed()) return;
+        myPendingBreakpoints.typeAdded(type);
         var breakpoint = createDefaultBreakpoint(type);
         if (breakpoint != null) {
           boolean breakpointAdded = withLockMaybeCancellable(myLock, () -> {
+            if (!myPendingBreakpoints.canAddDefaultOnRegistration(type)) return false;
             var defaultBreakpoints = myDefaultBreakpoints.get(type);
             if (defaultBreakpoints == null ||
                 !hasSimilarBreakpointState(breakpoint.getState(), ContainerUtil.map(defaultBreakpoints, XBreakpointBase::getState))) {
@@ -131,12 +137,16 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
           if (breakpointAdded) {
             sendBreakpointEvent(type, listener -> listener.breakpointAdded(breakpoint));
           }
+          else {
+            breakpoint.dispose();
+          }
         }
       }
 
       @Override
       public void extensionRemoved(@NotNull XBreakpointType type, @NotNull PluginDescriptor pluginDescriptor) {
         withLockMaybeCancellable(myLock, () -> {
+          myPendingBreakpoints.typeRemoved(type);
           //noinspection unchecked
           for (Object b : getBreakpoints(type)) {
             XBreakpoint<?> breakpoint = (XBreakpoint<?>)b;
@@ -367,10 +377,17 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
   }
 
   private void doRemoveBreakpointImpl(XBreakpoint<?> breakpoint, boolean isDefaultBreakpoint) {
-    assert myLock.isHeldByCurrentThread();
-    XBreakpointType<?, ?> type = breakpoint.getType();
     XBreakpointBase<?, ?, ?> breakpointBase = (XBreakpointBase<?, ?, ?>)breakpoint;
+    unregisterBreakpoint(breakpointBase, isDefaultBreakpoint);
+    List<XBreakpoint<?>> breakpointsToClear = myDependentBreakpointManager.onBreakpointRemoved(breakpoint);
 
+    UIUtil.invokeLaterIfNeeded(() -> breakpointBase.dispose());
+    sendBreakpointEvent(breakpoint.getType(), listener -> listener.breakpointRemoved(breakpoint));
+    myDependentBreakpointManager.fireDependenciesCleared(breakpointsToClear);
+  }
+
+  private void unregisterBreakpoint(XBreakpointBase<?, ?, ?> breakpoint, boolean isDefaultBreakpoint) {
+    assert myLock.isHeldByCurrentThread();
     if (isDefaultBreakpoint) {
       Set<XBreakpointBase<?, ?, ?>> typeDefaultBreakpoints = myDefaultBreakpoints.get(breakpoint.getType());
       if (typeDefaultBreakpoints != null) {
@@ -378,17 +395,12 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
       }
     }
     else {
-      myBreakpoints.remove(type, breakpointBase);
+      myBreakpoints.remove(breakpoint.getType(), breakpoint);
     }
-    myAllBreakpoints.remove(breakpointBase);
-    if (breakpointBase instanceof XLineBreakpointImpl<?> lineBreakpoint) {
+    myAllBreakpoints.remove(breakpoint);
+    if (breakpoint instanceof XLineBreakpointImpl<?> lineBreakpoint) {
       myLineBreakpointManager.unregisterBreakpoint(asProxy(lineBreakpoint));
     }
-    List<XBreakpoint<?>> breakpointsToClear = myDependentBreakpointManager.onBreakpointRemoved(breakpoint);
-
-    UIUtil.invokeLaterIfNeeded(() -> breakpointBase.dispose());
-    sendBreakpointEvent(type, listener -> listener.breakpointRemoved(breakpoint));
-    myDependentBreakpointManager.fireDependenciesCleared(breakpointsToClear);
   }
 
   private void sendBreakpointEvent(XBreakpointType type, Consumer<? super XBreakpointListener<XBreakpoint<?>>> event) {
@@ -582,16 +594,21 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
   @ApiStatus.Internal
   public @NotNull BreakpointManagerState saveState(@NotNull BreakpointManagerState state) {
     assert !myLock.isHeldByCurrentThread();
-    // collect breakpoint states without locking
-    Map<XBreakpointType<?, ?>, BreakpointState> breakpointTypeToDefaultState = new HashMap<>();
-    for (XBreakpointBase<?, ?, ?> breakpoint : createDefaultBreakpoints()) {
-      breakpointTypeToDefaultState.put(breakpoint.getType(), breakpoint.getState());
-    }
-
     while (true) {
       Map<XBreakpointBase<?, ?, ?>, BreakpointState> breakpointStates = new LinkedHashMap<>();
       for (XBreakpointBase<?, ?, ?> breakpoint : getAllBreakpoints()) {
         breakpointStates.put(breakpoint, breakpoint.getState());
+      }
+      Map<XBreakpointType<?, ?>, BreakpointState> breakpointTypeToDefaultState = new HashMap<>();
+      for (var type : XBreakpointUtil.breakpointTypes()) {
+        var breakpoint = createDefaultBreakpoint(type);
+        if (breakpoint == null) continue;
+        try {
+          breakpointTypeToDefaultState.put(breakpoint.getType(), breakpoint.getState());
+        }
+        finally {
+          breakpoint.dispose();
+        }
       }
 
       boolean saved = withLockMaybeCancellable(myLock, () -> {
@@ -612,7 +629,10 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
                              Map<? extends XBreakpointType<?, ?>, ? extends BreakpointState> breakpointTypeToDefaultState,
                              Map<XBreakpointBase<?, ?, ?>, ? extends BreakpointState> breakpointStates) {
     assert myLock.isHeldByCurrentThread();
-    myDependentBreakpointManager.saveState();
+    for (var breakpointState : breakpointStates.values()) {
+      breakpointState.setDependencyState(null);
+    }
+    myDependentBreakpointManager.saveState(myPendingBreakpoints.dependencyIds());
 
     List<BreakpointState> defaultBreakpoints = new SmartList<>();
     for (var entry : myDefaultBreakpoints.entrySet()) {
@@ -640,6 +660,7 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
     state.getBreakpoints().addAll(breakpoints);
     state.getBreakpointsDefaults().clear();
     state.getBreakpointsDefaults().addAll(breakpointsDefaults);
+    myPendingBreakpoints.addTo(state);
 
     state.setBreakpointsDialogProperties(myBreakpointsDialogSettings);
     state.setDefaultGroup(myDefaultGroup);
@@ -681,53 +702,79 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
   public void loadState(@NotNull BreakpointManagerState state) {
     assert !myLock.isHeldByCurrentThread();
     // Prepare plug-in data before taking myLock.
-    var generatedDefaultBreakpoints = createDefaultBreakpoints();
-    var preparedDefaultBreakpoints = prepareBreakpoints(distinctDefaultBreakpoints(state.getDefaultBreakpoints()));
-    var preparedBreakpoints = prepareBreakpoints(ContainerUtil.notNullize(state.getBreakpoints()));
+    var defaultTypesToReplace = withStateLock(() -> new HashSet<>(myDefaultBreakpoints.keySet()));
+    var types = XBreakpointUtil.breakpointTypes();
+    defaultTypesToReplace.addAll(types);
+    Map<String, XBreakpointType<?, ?>> typesById = new HashMap<>();
+    types.forEach(type -> typesById.putIfAbsent(type.getId(), type));
+    var generatedDefaultBreakpoints = createDefaultBreakpoints(types);
+    var savedDefaults = distinctDefaultBreakpoints(state.getDefaultBreakpoints());
+    var pending = new LinkedHashMap<String, BreakpointManagerState>();
+    Function<String, BreakpointManagerState> pendingGroup = id -> pending.computeIfAbsent(id, _ -> new BreakpointManagerState());
+    Consumer<BreakpointState> deferDefault = saved -> pendingGroup.apply(saved.getTypeId()).getDefaultBreakpoints().add(saved);
+    Consumer<BreakpointState> deferBreakpoint = saved -> pendingGroup.apply(saved.getTypeId()).getBreakpoints().add(saved);
+    var preparedDefaultBreakpoints = prepareBreakpoints(savedDefaults, typesById, deferDefault);
+    var preparedBreakpoints = prepareBreakpoints(state.getBreakpoints(), typesById, deferBreakpoint);
 
     // Replace manager state while holding myLock.
-    withLockMaybeCancellable(myLock, () -> {
+    withStateLock(() -> {
+      if (typesById.values().removeIf(myPendingBreakpoints::isTypeRemoved)) {
+        pending.clear();
+        Predicate<BreakpointState> missingType = saved -> !typesById.containsKey(saved.getTypeId());
+        savedDefaults.stream().filter(missingType).forEach(deferDefault);
+        state.getBreakpoints().stream().filter(missingType).forEach(deferBreakpoint);
+        preparedDefaultBreakpoints.removeIf(prepared -> missingType.test(prepared.state()));
+        preparedBreakpoints.removeIf(prepared -> missingType.test(prepared.state()));
+      }
+      myPendingBreakpoints.setSavedDefaultTypes(savedDefaults);
       myBreakpointsDialogSettings = state.getBreakpointsDialogProperties();
 
-      List.copyOf(myAllBreakpoints).forEach(breakpoint -> doRemoveBreakpointImpl(breakpoint, isDefaultBreakpoint(breakpoint)));
-      myAllBreakpoints.clear();
-      myBreakpoints.clear();
-      myDefaultBreakpoints.clear();
+      for (var breakpoint : List.copyOf(myAllBreakpoints)) {
+        boolean isDefault = isDefaultBreakpoint(breakpoint);
+        if (isDefault && myPendingBreakpoints.keepDefaultAddedDuringLoad(breakpoint.getType(), defaultTypesToReplace)) continue;
+        doRemoveBreakpointImpl(breakpoint, isDefault);
+      }
+      myDefaultBreakpoints.values().removeIf(Set::isEmpty);
       myBreakpointsDefaults.clear();
+      for (var saved : ContainerUtil.concat(state.getDefaultBreakpoints(), state.getBreakpoints())) {
+        myTime = Math.max(myTime, saved.getTimeStamp());
+      }
 
-      for (PreparedBreakpoint preparedBreakpoint : preparedDefaultBreakpoints) {
-        loadBreakpoint(preparedBreakpoint, true);
-        myTime = Math.max(myTime, preparedBreakpoint.state().getTimeStamp());
+      for (var prepared : preparedDefaultBreakpoints) {
+        loadBreakpoint(prepared, true);
       }
 
       for (XBreakpointBase<?, ?, ?> b : generatedDefaultBreakpoints) {
-        if (!myDefaultBreakpoints.containsKey(b.getType())) {
+        if (!myPendingBreakpoints.isTypeRemoved(b.getType()) && !myDefaultBreakpoints.containsKey(b.getType())) {
           addBreakpoint(b, true, false);
         }
-      }
-
-      for (PreparedBreakpoint preparedBreakpoint : preparedBreakpoints) {
-        loadBreakpoint(preparedBreakpoint, false);
-        myTime = Math.max(myTime, preparedBreakpoint.state().getTimeStamp());
-      }
-
-      for (BreakpointState defaults : state.getBreakpointsDefaults()) {
-        XBreakpointType<?, ?> type = findBreakpointType(defaults);
-        if (type != null) {
-          myBreakpointsDefaults.put(type, defaults);
+        else {
+          b.dispose();
         }
+      }
+
+      for (var prepared : preparedBreakpoints) {
+        loadBreakpoint(prepared, false);
+      }
+
+      for (var defaults : state.getBreakpointsDefaults()) {
+        var type = typesById.get(defaults.getTypeId());
+        if (type != null) myBreakpointsDefaults.put(type, defaults);
+        else pendingGroup.apply(defaults.getTypeId()).getBreakpointsDefaults().add(defaults);
       }
 
       myDependentBreakpointManager.loadState();
       myDefaultGroup = state.getDefaultGroup();
       myFirstLoadDone = true;
+      myPendingBreakpoints.replaceWith(pending);
     });
+    myPendingBreakpoints.restoreRegistered(pending);
   }
 
   public void noStateLoaded() {
     assert !myLock.isHeldByCurrentThread();
     // create default breakpoint without locking
-    var defaultBreakpoints = createDefaultBreakpoints();
+    var defaultBreakpoints = createDefaultBreakpoints(XBreakpointUtil.breakpointTypes());
 
     withLockMaybeCancellable(myLock, () -> {
       myDefaultBreakpoints.clear();
@@ -736,9 +783,9 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
     });
   }
 
-  private List<? extends XBreakpointBase<?, ?, ?>> createDefaultBreakpoints() {
+  private List<? extends XBreakpointBase<?, ?, ?>> createDefaultBreakpoints(List<XBreakpointType<?, ?>> types) {
     assert !myLock.isHeldByCurrentThread();
-    return XBreakpointUtil.breakpointTypes().stream().map(this::createDefaultBreakpoint).filter(Objects::nonNull).toList();
+    return types.stream().map(this::createDefaultBreakpoint).filter(Objects::nonNull).toList();
   }
 
   private @Nullable <P extends XBreakpointProperties> XBreakpointBase<?, P, ?> createDefaultBreakpoint(final XBreakpointType<? extends XBreakpoint<P>, P> type) {
@@ -750,13 +797,15 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
     });
   }
 
-  private @NotNull List<PreparedBreakpoint> prepareBreakpoints(@NotNull List<? extends BreakpointState> states) {
+  private @NotNull List<PreparedBreakpoint> prepareBreakpoints(List<? extends BreakpointState> states,
+                                                               Map<String, XBreakpointType<?, ?>> typesById,
+                                                               Consumer<BreakpointState> defer) {
     assert !myLock.isHeldByCurrentThread();
     List<PreparedBreakpoint> result = new ArrayList<>();
-    for (BreakpointState state : states) {
-      XBreakpointType<?, ?> type = findBreakpointType(state);
-      if (type == null) continue;
-      result.add(prepareBreakpoint(type, state));
+    for (var state : states) {
+      var type = typesById.get(state.getTypeId());
+      if (type == null) defer.accept(state);
+      else ContainerUtil.addIfNotNull(result, prepareSavedBreakpoint(type, state));
     }
     return result;
   }
@@ -771,6 +820,15 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
       ComponentSerializationUtil.loadComponentState((PersistentStateComponent<?>)properties, state.getPropertiesElement());
     }
     return new PreparedBreakpoint(state, () -> createBreakpoint(type, properties, state));
+  }
+
+  private @Nullable PreparedBreakpoint prepareSavedBreakpoint(XBreakpointType<?, ?> type, BreakpointState state) {
+    if (type instanceof XLineBreakpointType<?> &&
+        (!(state instanceof LineBreakpointState line) || line.getFileUrl() == null || line.getFileUrl().isBlank())) {
+      LOG.warn("Skipping a saved line breakpoint without a URL for type " + type.getId());
+      return null;
+    }
+    return prepareBreakpoint(type, state);
   }
 
   private void loadBreakpoint(@NotNull PreparedBreakpoint preparedBreakpoint, boolean defaultBreakpoint) {
@@ -938,6 +996,129 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
       lineBreakpoint.getState().setLine(line);
     }
     return data.restore(false);
+  }
+
+  /** Keeps saved breakpoints until their type registers. The manager's state lock protects the groups. */
+  private final class PendingBreakpoints {
+    private final Map<String, BreakpointManagerState> myByType = new LinkedHashMap<>();
+    private final Set<XBreakpointType<?, ?>> myRemovedTypes = ContainerUtil.createWeakSet();
+    private final Set<String> mySavedDefaultTypes = new HashSet<>();
+
+    private void setSavedDefaultTypes(List<BreakpointState> savedDefaults) {
+      assert myLock.isHeldByCurrentThread();
+      mySavedDefaultTypes.clear();
+      for (var saved : savedDefaults) mySavedDefaultTypes.add(saved.getTypeId());
+    }
+
+    private void replaceWith(Map<String, BreakpointManagerState> pending) {
+      assert myLock.isHeldByCurrentThread();
+      myByType.clear();
+      myByType.putAll(pending);
+    }
+
+    private void restoreRegistered(Map<String, BreakpointManagerState> pending) {
+      // A type can register while loadState prepares its breakpoints.
+      pending.forEach((id, group) -> {
+        var type = XBreakpointUtil.findType(id);
+        if (type != null) restore(type, group);
+      });
+    }
+
+    private boolean keepDefaultAddedDuringLoad(XBreakpointType<?, ?> type, Set<XBreakpointType> typesToReplace) {
+      assert myLock.isHeldByCurrentThread();
+      return !typesToReplace.contains(type) && !mySavedDefaultTypes.contains(type.getId());
+    }
+
+    private boolean canAddDefaultOnRegistration(XBreakpointType<?, ?> type) {
+      assert myLock.isHeldByCurrentThread();
+      return !isTypeRemoved(type) && !mySavedDefaultTypes.contains(type.getId());
+    }
+
+    private boolean isTypeRemoved(XBreakpointType<?, ?> type) {
+      assert myLock.isHeldByCurrentThread();
+      return myRemovedTypes.contains(type);
+    }
+
+    private void addTo(BreakpointManagerState state) {
+      assert myLock.isHeldByCurrentThread();
+      for (var group : myByType.values()) {
+        state.getDefaultBreakpoints().addAll(group.getDefaultBreakpoints());
+        state.getBreakpoints().addAll(group.getBreakpoints());
+        state.getBreakpointsDefaults().addAll(group.getBreakpointsDefaults());
+      }
+    }
+
+    private Set<String> dependencyIds() {
+      assert myLock.isHeldByCurrentThread();
+      var ids = new HashSet<String>();
+      for (var group : myByType.values()) {
+        for (var saved : ContainerUtil.concat(group.getDefaultBreakpoints(), group.getBreakpoints())) {
+          var dependency = saved.getDependencyState();
+          if (dependency != null) {
+            ContainerUtil.addIfNotNull(ids, dependency.getId());
+            ContainerUtil.addIfNotNull(ids, dependency.getMasterBreakpointId());
+          }
+        }
+      }
+      return ids;
+    }
+
+    private void typeRemoved(XBreakpointType<?, ?> type) {
+      assert myLock.isHeldByCurrentThread();
+      myRemovedTypes.add(type);
+      mySavedDefaultTypes.remove(type.getId());
+      myByType.remove(type.getId());
+    }
+
+    private void typeAdded(XBreakpointType<?, ?> type) {
+      var group = withStateLock(() -> {
+        myRemovedTypes.remove(type);
+        return myByType.get(type.getId());
+      });
+      if (group != null) restore(type, group);
+    }
+
+    private void restore(XBreakpointType<?, ?> type, BreakpointManagerState group) {
+      var preparedDefaults = ContainerUtil.mapNotNull(group.getDefaultBreakpoints(), state -> prepareSavedBreakpoint(type, state));
+      var preparedBreakpoints = ContainerUtil.mapNotNull(group.getBreakpoints(), state -> prepareSavedBreakpoint(type, state));
+      var restored = new ArrayList<XBreakpointBase<?, ?, ?>>();
+      var restoredDependencies = new LinkedHashMap<XBreakpoint<?>, XBreakpoint<?>>();
+      withStateLock(() -> {
+        if (myByType.get(type.getId()) != group || isTypeRemoved(type)) return;
+        try {
+          addSavedBreakpoints(preparedDefaults, true, restored);
+          addSavedBreakpoints(preparedBreakpoints, false, restored);
+          myByType.remove(type.getId());
+        }
+        finally {
+          if (myByType.get(type.getId()) == group) {
+            ProgressManager.getInstance().executeNonCancelableSection(() -> {
+              for (var breakpoint : restored) {
+                unregisterBreakpoint(breakpoint, isDefaultBreakpoint(breakpoint));
+                breakpoint.dispose();
+              }
+            });
+          }
+        }
+        for (var saved : group.getBreakpointsDefaults()) {
+          myBreakpointsDefaults.put(type, saved);
+        }
+        myDependentBreakpointManager.loadDependencies(restored, restoredDependencies);
+      });
+      myDependentBreakpointManager.fireDependenciesSet(restoredDependencies);
+      for (var breakpoint : restored) {
+        sendBreakpointEvent(type, listener -> listener.breakpointAdded(breakpoint));
+      }
+    }
+
+    private void addSavedBreakpoints(List<PreparedBreakpoint> preparedBreakpoints, boolean defaultBreakpoint,
+                                     List<XBreakpointBase<?, ?, ?>> restored) {
+      for (var prepared : preparedBreakpoints) {
+        var breakpoint = prepared.breakpointFactory().get();
+        restored.add(breakpoint);
+        addBreakpointImpl(breakpoint, defaultBreakpoint, false);
+      }
+    }
   }
 
   /**

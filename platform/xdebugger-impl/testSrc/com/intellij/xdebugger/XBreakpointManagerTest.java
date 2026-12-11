@@ -4,11 +4,15 @@ package com.intellij.xdebugger;
 import com.intellij.execution.ExecutionException;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.EditorFactory;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.EdtTestUtil;
@@ -27,15 +31,20 @@ import com.intellij.xdebugger.breakpoints.XBreakpointListener;
 import com.intellij.xdebugger.breakpoints.XBreakpointType;
 import com.intellij.xdebugger.breakpoints.XLineBreakpoint;
 import com.intellij.xdebugger.breakpoints.XLineBreakpointAdditionalInfo;
+import com.intellij.xdebugger.breakpoints.XLineBreakpointType;
+import com.intellij.xdebugger.breakpoints.XLineBreakpointTypeBase;
 import com.intellij.xdebugger.breakpoints.XLineBreakpointVerticalPlacement;
 import com.intellij.xdebugger.evaluation.EvaluationMode;
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider;
 import com.intellij.xdebugger.frame.XSuspendContext;
 import com.intellij.xdebugger.impl.BreakpointManagerState;
 import com.intellij.xdebugger.impl.breakpoints.BreakpointState;
+import com.intellij.xdebugger.impl.breakpoints.LineBreakpointState;
 import com.intellij.xdebugger.impl.breakpoints.ThreadDumpCapturePolicy;
 import com.intellij.xdebugger.impl.breakpoints.XBreakpointBase;
+import com.intellij.xdebugger.impl.breakpoints.XBreakpointDependencyState;
 import com.intellij.xdebugger.impl.breakpoints.XBreakpointManagerImpl;
+import com.intellij.xdebugger.impl.breakpoints.XDependentBreakpointListener;
 import com.intellij.xdebugger.impl.breakpoints.XLineBreakpointImpl;
 import org.jdom.Element;
 import org.jdom.JDOMException;
@@ -456,6 +465,186 @@ public class XBreakpointManagerTest {
     finally {
       access.cancel(true);
     }
+  }
+
+  @Test
+  public void testLoadLineBreakpointsWhenTypeRegisters(@TestDisposable Disposable disposable) {
+    var fixture = breakpointsFixture.get();
+    var manager = fixture.getBreakpointManager();
+    var file = fixture.createFile("source.txt");
+    var document = ReadAction.compute(() -> FileDocumentManager.getInstance().getDocument(file));
+    assertNotNull(document);
+    WriteCommandAction.runWriteCommandAction(fixture.getProject(), () -> document.setText("first\nsecond\nthird\nfourth\n"));
+    var type = createLateLineBreakpointType();
+    var state = new BreakpointManagerState();
+    var master = new LineBreakpointState(true, type.getId(), file.getUrl(), 0, 1, SuspendPolicy.ALL);
+    master.setDependencyState(new XBreakpointDependencyState("0"));
+    var child = new LineBreakpointState(true, type.getId(), file.getUrl(), 1, 2, SuspendPolicy.ALL);
+    child.setPropertiesElement(new Element("properties").setAttribute("option", "saved"));
+    child.setDependencyState(new XBreakpointDependencyState(null, "0", true));
+    state.getBreakpoints().addAll(List.of(master, child));
+    manager.loadState(state);
+    assertThat(manager.getAllBreakpoints()).noneMatch(b -> b instanceof XLineBreakpoint<?> line && file.getUrl().equals(line.getFileUrl()));
+    var knownMaster = fixture.addLineBreakpoint(file.getUrl(), 2, null);
+    var knownChild = fixture.addLineBreakpoint(file.getUrl(), 3, null);
+    var dependencies = manager.getDependentBreakpointManager();
+    dependencies.setMasterBreakpoint(knownChild, knownMaster, false);
+    var saved = fixture.save();
+    fixture.load(saved);
+    knownChild = manager.findBreakpointAtLine(MY_LINE_BREAKPOINT_TYPE, file, 3);
+    knownMaster = manager.findBreakpointAtLine(MY_LINE_BREAKPOINT_TYPE, file, 2);
+    assertNotNull(knownMaster);
+    WriteCommandAction.runWriteCommandAction(fixture.getProject(), () -> document.insertString(0, "inserted\n"));
+
+    XBreakpointType.EXTENSION_POINT_NAME.getPoint().registerExtension(type, disposable);
+    var restored = manager.findBreakpointAtLine(type, file, 1);
+    assertNotNull(restored);
+    assertEquals("saved", restored.getProperties().myOption);
+    assertThat(dependencies.getMasterBreakpoint(restored)).isNotNull().isSameAs(manager.findBreakpointAtLine(type, file, 0));
+    assertTrue(dependencies.isLeaveEnabled(restored));
+    assertSame(knownMaster, dependencies.getMasterBreakpoint(knownChild));
+
+    fixture.load(saved);
+    var known = manager.findBreakpointAtLine(MY_LINE_BREAKPOINT_TYPE, file, 3);
+    assertThat(dependencies.getMasterBreakpoint(known)).isNotNull().isSameAs(manager.findBreakpointAtLine(MY_LINE_BREAKPOINT_TYPE, file, 2));
+    var reloadedChild = manager.findBreakpointAtLine(type, file, 1);
+    assertThat(dependencies.getMasterBreakpoint(reloadedChild)).isNotNull().isSameAs(manager.findBreakpointAtLine(type, file, 0));
+  }
+
+  @Test
+  public void testLoadSavedDefaultWhenTypeRegisters(@TestDisposable Disposable disposable) {
+    var manager = breakpointsFixture.get().getBreakpointManager();
+    var type = createExtensionType("generated", SuspendPolicy.ALL);
+    var state = new BreakpointManagerState();
+    state.getDefaultBreakpoints().add(createDefaultState(type.getId(), false, SuspendPolicy.NONE));
+    state.getBreakpointsDefaults().add(createDefaultState(type.getId(), true, SuspendPolicy.THREAD));
+    manager.loadState(state);
+    reload();
+    XBreakpointType.EXTENSION_POINT_NAME.getPoint().registerExtension(type, disposable);
+
+    var restored = assertThat(manager.getDefaultBreakpoints(type)).singleElement().actual();
+    assertFalse(restored.isEnabled());
+    assertEquals(SuspendPolicy.NONE, restored.getSuspendPolicy());
+    assertEquals(SuspendPolicy.THREAD, manager.getBreakpointDefaults(type).getSuspendPolicy());
+  }
+
+  @Test
+  public void testTypeRegistersDuringLoadState(@TestDisposable Disposable disposable) {
+    var fixture = breakpointsFixture.get();
+    var manager = fixture.getBreakpointManager();
+    var file = fixture.createFile("source.txt");
+    var lateType = createLateLineBreakpointType();
+    var point = XBreakpointType.EXTENSION_POINT_NAME.getPoint();
+    var trigger = new XBreakpointType<XBreakpoint<MyBreakpointProperties>, MyBreakpointProperties>("trigger", "Trigger") {
+      @Override
+      public String getDisplayText(XBreakpoint<MyBreakpointProperties> breakpoint) {
+        return "";
+      }
+
+      @Override
+      public MyBreakpointProperties createProperties() {
+        point.registerExtension(lateType, disposable);
+        return null;
+      }
+    };
+    point.registerExtension(trigger, disposable);
+    var state = new BreakpointManagerState();
+    var master = new LineBreakpointState(true, lateType.getId(), file.getUrl(), 0, 1, SuspendPolicy.ALL);
+    master.setDependencyState(new XBreakpointDependencyState("0"));
+    var slave = new LineBreakpointState(true, lateType.getId(), file.getUrl(), 1, 2, SuspendPolicy.ALL);
+    slave.setDependencyState(new XBreakpointDependencyState(null, "0", true));
+    state.getBreakpoints().addAll(List.of(master, createDefaultState(trigger.getId(), true, SuspendPolicy.ALL), slave));
+    manager.loadState(state);
+
+    assertThat(manager.getBreakpoints(lateType)).hasSize(2);
+    var restored = manager.findBreakpointAtLine(lateType, file, 1);
+    var dependencies = manager.getDependentBreakpointManager();
+    assertThat(dependencies.getMasterBreakpoint(restored)).isNotNull().isSameAs(manager.findBreakpointAtLine(lateType, file, 0));
+    assertTrue(dependencies.isLeaveEnabled(restored));
+  }
+
+  @Test
+  public void testTypeRemovedDuringLoadState(@TestDisposable Disposable disposable) {
+    var fixture = breakpointsFixture.get();
+    var manager = fixture.getBreakpointManager();
+    var file = fixture.createFile("source.txt");
+    var replacement = createLateLineBreakpointType();
+    var registration = Disposer.newCheckedDisposable(disposable);
+    var original = new XLineBreakpointTypeBase(replacement.getId(), "Test Line", null) {
+      @Override
+      public MyBreakpointProperties createProperties() {
+        if (!registration.isDisposed()) Disposer.dispose(registration);
+        return null;
+      }
+    };
+    var point = XBreakpointType.EXTENSION_POINT_NAME.getPoint();
+    point.registerExtension(original, registration);
+    var state = new BreakpointManagerState();
+    state.getDefaultBreakpoints().add(new LineBreakpointState(false, original.getId(), file.getUrl(), 0, 1, SuspendPolicy.NONE));
+    state.getBreakpoints().add(new LineBreakpointState(true, original.getId(), file.getUrl(), 1, 2, SuspendPolicy.ALL));
+    manager.loadState(state);
+
+    assertThat(manager.getBreakpoints(original)).isEmpty();
+    point.registerExtension(replacement, disposable);
+    assertThat(manager.getDefaultBreakpoints(replacement)).extracting(XLineBreakpoint::getLine).containsExactly(0);
+    assertThat(manager.getBreakpoints(replacement)).extracting(XLineBreakpoint::getLine).containsExactlyInAnyOrder(0, 1);
+  }
+
+  @Test
+  public void testLateRestoreNotifiesListenersOutsideManagerLock(@TestDisposable Disposable disposable) {
+    var fixture = breakpointsFixture.get();
+    var manager = fixture.getBreakpointManager();
+    var type = createExtensionType("generated", SuspendPolicy.ALL);
+    var state = new BreakpointManagerState();
+    var masterState = new BreakpointState(true, type.getId(), 1, SuspendPolicy.ALL);
+    masterState.setDependencyState(new XBreakpointDependencyState("0"));
+    var slaveState = createDefaultState(type.getId(), true, SuspendPolicy.ALL);
+    slaveState.setDependencyState(new XBreakpointDependencyState(null, "0", true));
+    state.getBreakpoints().add(masterState);
+    state.getDefaultBreakpoints().add(slaveState);
+    manager.loadState(state);
+
+    var events = new ArrayList<String>();
+    var connection = fixture.getProject().getMessageBus().connect(disposable);
+    connection.subscribe(XDependentBreakpointListener.TOPIC, new XDependentBreakpointListener() {
+      @Override
+      public void dependencySet(@NotNull XBreakpoint<?> slave, @NotNull XBreakpoint<?> master) {
+        if (master.getType() != type) return;
+        assertBreakpointManagerIsAvailable();
+        assertSame(master, manager.getDependentBreakpointManager().getMasterBreakpoint(slave));
+        events.add("dependency set");
+      }
+
+      @Override
+      public void dependencyCleared(XBreakpoint<?> breakpoint) {
+      }
+    });
+    connection.subscribe(XBreakpointListener.TOPIC, new XBreakpointListener<>() {
+      @Override
+      public void breakpointAdded(@NotNull XBreakpoint<?> breakpoint) {
+        if (breakpoint.getType() != type) return;
+        assertBreakpointManagerIsAvailable();
+        events.add(manager.isDefaultBreakpoint(breakpoint) ? "added default" : "added master");
+      }
+    });
+
+    XBreakpointType.EXTENSION_POINT_NAME.getPoint().registerExtension(type, disposable);
+
+    assertThat(events).containsExactly("dependency set", "added default", "added master");
+  }
+
+  private static XLineBreakpointType<MyBreakpointProperties> createLateLineBreakpointType() {
+    return new XLineBreakpointType<>("late-line", "Test Line") {
+      @Override
+      public MyBreakpointProperties createBreakpointProperties(@NotNull VirtualFile file, int line) {
+        return null;
+      }
+
+      @Override
+      public MyBreakpointProperties createProperties() {
+        return new MyBreakpointProperties();
+      }
+    };
   }
 
   @Test
