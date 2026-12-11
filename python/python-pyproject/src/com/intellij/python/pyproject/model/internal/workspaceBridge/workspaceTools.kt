@@ -1088,6 +1088,8 @@ internal fun createEntitySourceImpl(project: Project, externalSource: ProjectMod
  *
  * Hence: look for a root module in [storage], then call [applyChanges], and if after them we have no root module (but had before),
  * recreate it as a plain (non-`pyproject.toml`-based) module.
+ *
+ * The recreated module takes no name that [applyChanges] freed, for the same reason as in [assignNames] (PY-94839).
  */
 private fun preserveRootModule(
   project: Project,
@@ -1097,6 +1099,7 @@ private fun preserveRootModule(
   val root = project.stateStore.projectBasePath
   fun hasRootModule(): Boolean = storage.entities<ModuleEntity>().any { m -> m.contentRoots.any { it.url.toPath() == root } }
   val rootModuleExistedBeforeChanged = hasRootModule()
+  val namesBeforeChanges = storage.entities<ModuleEntity>().map { it.name }.toSet()
   applyChanges()
   if (rootModuleExistedBeforeChanged && !hasRootModule()) {
     val virtualFileUrlManager = project.workspaceModel.getVirtualFileUrlManager()
@@ -1104,7 +1107,7 @@ private fun preserveRootModule(
     val entitySource = createEntitySourceImpl(project, null)
     val moduleName = nextUnusedModuleName(
       naturalName = root.fileName?.toString() ?: project.name,
-      usedNames = storage.entities<ModuleEntity>().map { it.name }.toSet(),
+      usedNames = namesBeforeChanges + storage.entities<ModuleEntity>().map { it.name },
     )
     storage.addEntity(ModuleEntity(moduleName, emptyList(), entitySource) {
       contentRoots = listOf(ContentRootEntity(rootUrl, emptyList(), entitySource))
