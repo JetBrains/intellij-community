@@ -374,9 +374,9 @@ fn render_time(time: &RunTime) -> Vec<String> {
     }
     if time.check_record_ms >= SLOW_PART_MS {
         lines.push(format!(
-            "note   the check record read the status of the checkout for {}. A heavy load of the machine, or an \
-             index without an untracked cache, makes the read slow. With `core.untrackedCache=true`, one `git status` in \
-             the checkout writes that cache into the index",
+            "note   the check record read the status of the checkout for {}. A heavy load of the machine, or a new \
+             copy of the index after a commit, makes the read slow. Without `core.fsmonitor=true` and \
+             `core.untrackedCache=true`, each read checks each file of the checkout",
             format_duration(time.check_record_ms)
         ));
     }

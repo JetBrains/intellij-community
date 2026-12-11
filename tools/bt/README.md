@@ -269,7 +269,9 @@ bt is the only writer. `bins/bt/src/check.rs` holds the rules:
    `git status` in the mode of `status.showUntrackedFiles`, because git uses the untracked cache of the index only for
    that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The paths
    are the paths of `git status --untracked-files=all`. A status in the other mode walks each directory of the
-   monorepo and takes minutes.
+   monorepo and takes minutes. The status reads and refreshes `bt-status-index-<size>-<mtime>`, a copy of the index in
+   the git directory. The copy keeps the fsmonitor token and the untracked cache current, so a status takes about 1 s
+   in the monorepo. The first status after a change of the index makes a new copy and takes longer.
 4. A record of a tree with local changes names those paths on the stderr. The pick finds the record only for a commit
    of the same files, so commit or delete scratch files before the last check.
 5. A `--host` run records the tree of the commit that the report of `brd-host` names as the one that ran, and the
