@@ -1,21 +1,15 @@
 package com.intellij.configurationScript
 
 import com.intellij.openapi.components.BaseState
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ReflectionUtil
 import org.intellij.lang.annotations.Language
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.snakeyaml.engine.v2.nodes.NodeTuple
 
+@TestApplication
 class ComponentStateTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
-  }
-
   @Test
   fun read() {
     val result = doReadComponentConfiguration("versionControl.git", """

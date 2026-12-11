@@ -6,27 +6,45 @@ import com.intellij.codeInsight.lookup.LookupElementPresentation
 import com.intellij.configurationScript.execution.RunConfigurationJsonSchemaGenerator
 import com.intellij.configurationScript.schemaGenerators.ComponentStateJsonSchemaGenerator
 import com.intellij.json.JsonFileType
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.components.BaseState
 import com.intellij.openapi.updateSettings.impl.PluginsConfiguration
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PlatformTestUtil.getCommunityPath
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.sanitizeFileName
 import com.intellij.util.xmlb.annotations.XCollection
 import com.jetbrains.jsonSchema.impl.JsonSchemaCompletionContributor
 import com.jetbrains.jsonSchema.impl.JsonSchemaReader
 import org.intellij.lang.annotations.Language
 import org.jetbrains.io.JsonObjectBuilder
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.nio.file.Paths
 
 // this test requires YamlJsonSchemaCompletionContributor, that's why intellij.yaml is added as test dependency
-internal class ConfigurationSchemaTest : BasePlatformTestCase() {
+@TestApplication
+internal class ConfigurationSchemaTest {
   companion object {
     private val testSnapshotDir = Paths.get(getCommunityPath(), "plugins/configuration-script", "testSnapshots")
+    private val projectFixture = sharedCodeInsightProjectFixture()
   }
 
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  private lateinit var name: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    name = testInfo.testMethod.get().name
+  }
+
+  @Test
   fun `test map and description`() {
     val variants = testRunConfigurations("""
     runConfigurations:
@@ -40,6 +58,7 @@ internal class ConfigurationSchemaTest : BasePlatformTestCase() {
     checkDescription(variants, "isShowConsoleOnStdOut", "Show console when a message is printed to standard output stream")
   }
 
+  @Test
   fun `test array or object`() {
     val variants = testRunConfigurations("""
     runConfigurations:
@@ -54,6 +73,7 @@ internal class ConfigurationSchemaTest : BasePlatformTestCase() {
     assertThat(texts).contains("{...}", "[...]")
   }
 
+  @Test
   fun `test no isAllowRunningInParallel if singleton policy not configurable`() {
     val variants = testRunConfigurations("""
     runConfigurations:
@@ -71,6 +91,7 @@ internal class ConfigurationSchemaTest : BasePlatformTestCase() {
     var a by string()
   }
 
+  @Test
   fun `test component state`() {
     testFooComponentState("foo".trimIndent(), """
       foo:
@@ -78,6 +99,7 @@ internal class ConfigurationSchemaTest : BasePlatformTestCase() {
     """)
   }
 
+  @Test
   fun `test component state - nested key`() {
     testFooComponentState("foo.bar", """
       foo:
@@ -86,6 +108,7 @@ internal class ConfigurationSchemaTest : BasePlatformTestCase() {
     """)
   }
 
+  @Test
   fun `test list of objects`() {
     testComponentState("sdks", """
       sdks:
@@ -93,6 +116,7 @@ internal class ConfigurationSchemaTest : BasePlatformTestCase() {
     """, beanClass = JdkAutoHints::class.java, expectedVariants = """sdks (array)""")
   }
 
+  @Test
   fun `test list of strings`() {
     testComponentState("plugins", """
       plugins:
@@ -141,17 +165,17 @@ internal class ConfigurationSchemaTest : BasePlatformTestCase() {
 
     @Suppress("SpellCheckingInspection")
     val file = myFixture.configureByText("intellij.yaml", text.replace("<caret>", "<caret>IntelliJIDEARulezzz"))
-    val element = file.findElementAt(myFixture.editor.caretModel.offset)
+    val element = runReadAction { file.findElementAt(myFixture.editor.caretModel.offset) }
     assertThat(element).isNotNull
 
     val schemaContent = doGenerateConfigurationSchema(generators)
     schemaValidator?.invoke(schemaContent)
     val schemaFile = LightVirtualFile("scheme.json", JsonFileType.INSTANCE, schemaContent, Charsets.UTF_8, 0)
 
-    val schemaObject = JsonSchemaReader.readFromFile(project, schemaFile)
+    val schemaObject = runReadAction { JsonSchemaReader.readFromFile(myFixture.project, schemaFile) }
     assertThat(schemaObject).isNotNull
 
-    return JsonSchemaCompletionContributor.getCompletionVariants(schemaObject, element!!, element, CompletionType.BASIC)
+    return runReadAction { JsonSchemaCompletionContributor.getCompletionVariants(schemaObject, element!!, element, CompletionType.BASIC) }
   }
 }
 

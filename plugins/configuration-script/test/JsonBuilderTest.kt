@@ -2,7 +2,7 @@ package com.intellij.configurationScript
 
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import org.jetbrains.io.json
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class JsonBuilderTest {
   @Test

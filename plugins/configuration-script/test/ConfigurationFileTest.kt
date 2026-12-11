@@ -5,24 +5,18 @@ import com.intellij.configurationScript.execution.rcTypeIdToPropertyName
 import com.intellij.configurationScript.execution.readRunConfigurations
 //import com.intellij.execution.application.JvmMainMethodRunConfigurationOptions
 import com.intellij.execution.configurations.ConfigurationTypeBase
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.SmartList
 import com.intellij.util.text.CharSequenceReader
 import org.intellij.lang.annotations.Language
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import tools.jackson.core.ObjectReadContext
 import tools.jackson.core.json.JsonFactory
 import javax.swing.Icon
 
+@TestApplication
 class ConfigurationFileTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
-  }
-
   @Test
   fun `file name`() {
     assertThat(isConfigurationFile("foo")).isFalse()

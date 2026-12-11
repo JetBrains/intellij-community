@@ -2,20 +2,14 @@ package com.intellij.configurationScript
 
 import com.intellij.configurationScript.schemaGenerators.PluginJsonSchemaGenerator
 import com.intellij.openapi.updateSettings.impl.PluginsConfiguration
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.snakeyaml.engine.v2.nodes.MappingNode
 
+@TestApplication
 class PropertyValueReaderTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
-  }
-
   @Test
   fun collection() {
     val result = doReadPluginsConfiguration("""
