@@ -890,6 +890,17 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
       myBreakpointsDefaults.computeIfAbsent(type, _ -> createBreakpointDefaults(type)));
   }
 
+  /**
+   * Returns the default suspend policy of {@code type}.
+   * Unlike {@link #getBreakpointDefaults}, this method adds no defaults entry for {@code type}.
+   */
+  public @NotNull SuspendPolicy getDefaultSuspendPolicy(@NotNull XBreakpointType type) {
+    return withLockMaybeCancellable(myLock, () -> {
+      BreakpointState defaults = myBreakpointsDefaults.get(type);
+      return defaults != null ? defaults.getSuspendPolicy() : type.getDefaultSuspendPolicy();
+    });
+  }
+
   public void setDefaultSuspendPolicy(@NotNull XBreakpointType type, @NotNull SuspendPolicy suspendPolicy) {
     withLockMaybeCancellable(myLock, () -> {
       getBreakpointDefaults(type).setSuspendPolicy(suspendPolicy);

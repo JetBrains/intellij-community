@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.debugger.impl.backend
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.rpc.DocumentPatchVersion
 import com.intellij.ide.rpc.util.toRpc
 import com.intellij.ide.ui.icons.rpcId
@@ -72,13 +73,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import org.jetbrains.concurrency.asDeferred
 import org.jetbrains.concurrency.await
@@ -93,16 +94,16 @@ internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
     val project = project.findProjectOrNull()
                   ?: return XBreakpointTypeList(emptyList(), emptyFlow<List<XBreakpointTypeDto>>().toRpc())
     val initialTypes = getCurrentBreakpointTypeDtos(project)
-    val typesFlow = channelFlow {
-      val channelCs = this@channelFlow
-      XBreakpointType.EXTENSION_POINT_NAME.addExtensionPointListener(channelCs, object : ExtensionPointAdapter<XBreakpointType<*, *>>() {
+    // The listener sends only a change signal. The flow reads the list after each signal, so the last list sent is always current.
+    val typesFlow = callbackFlow {
+      XBreakpointType.EXTENSION_POINT_NAME.addExtensionPointListener(this, object : ExtensionPointAdapter<XBreakpointType<*, *>>() {
         override fun extensionListChanged() {
-          trySend(getCurrentBreakpointTypeDtos(project))
+          trySend(Unit)
         }
       })
-      send(getCurrentBreakpointTypeDtos(project))
+      send(Unit)
       awaitClose()
-    }.buffer(1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    }.conflate().mapNotNull { getCurrentBreakpointTypeDtosOrNull(project) }.conflate()
 
     return XBreakpointTypeList(
       initialTypes,
@@ -344,6 +345,17 @@ internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
     return XBreakpointType.EXTENSION_POINT_NAME.extensionList.map { it.toRpc(project) }
   }
 
+  private fun getCurrentBreakpointTypeDtosOrNull(project: Project): List<XBreakpointTypeDto>? {
+    try {
+      return getCurrentBreakpointTypeDtos(project)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.error("Failed to read the breakpoint types; dropping the update", e)
+      return null
+    }
+  }
+
   private fun XBreakpointType<*, *>.toRpc(project: Project): XBreakpointTypeDto {
     val lineTypeInfo = if (this is XLineBreakpointType<*>) {
       XLineBreakpointTypeInfo(priority, supportsInterLinePlacement())
@@ -352,7 +364,7 @@ internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
       null
     }
     val index = XBreakpointType.EXTENSION_POINT_NAME.extensionList.indexOf(this)
-    val defaultState = getBreakpointManager(project).getBreakpointDefaults(this)
+    val defaultSuspendPolicy = getBreakpointManager(project).getDefaultSuspendPolicy(this)
     val icons = XBreakpointTypeIcons(
       enabledIcon = enabledIcon.rpcId(),
       disabledIcon = disabledIcon.rpcId(),
@@ -364,9 +376,9 @@ internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
       inactiveDependentIcon = inactiveDependentIcon.rpcId(),
       temporaryIcon = (this as? XLineBreakpointType<*>)?.temporaryIcon?.rpcId(),
     )
-    // TODO: do we need to subscribe on [defaultState] changes?
+    // TODO: do we need to subscribe on [defaultSuspendPolicy] changes?
     return XBreakpointTypeDto(
-      XBreakpointTypeId(id), index, title, isSuspendThreadSupported, isTemporaryBreakpointSupported, lineTypeInfo, defaultState.suspendPolicy,
+      XBreakpointTypeId(id), index, title, isSuspendThreadSupported, isTemporaryBreakpointSupported, lineTypeInfo, defaultSuspendPolicy,
       standardPanels = visibleStandardPanels.mapTo(mutableSetOf()) { it.toDto() },
       isAddBreakpointButtonVisible,
       isNewBadgeVisible,
