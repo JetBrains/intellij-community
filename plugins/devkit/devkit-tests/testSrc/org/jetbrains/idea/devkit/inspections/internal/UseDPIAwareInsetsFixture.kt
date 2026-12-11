@@ -35,8 +35,8 @@ class UseDPIAwareInsetsFixture internal constructor(
   fun doTest(fixName: String, before: String, after: String) {
     fixture.configureByText("TestClass.$fileExtension", before)
     fixture.checkHighlighting()
+    val intention = fixture.findSingleIntention(fixName)
     runInEdtAndWait {
-      val intention = fixture.findSingleIntention(fixName)
       fixture.checkPreviewAndLaunchAction(intention)
       fixture.checkResult(after, true)
     }

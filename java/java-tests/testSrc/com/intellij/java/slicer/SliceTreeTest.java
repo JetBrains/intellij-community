@@ -74,22 +74,28 @@ public class SliceTreeTest {
   private SliceTreeStructure configureTree(@NonNls String name) {
     LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
     fixture.configureByFile(name + ".java");
-    return EdtTestUtil.runInEdtAndGet(() -> new SliceTreeStructure(fixture.getProject(), createRoot(fixture)));
+    SliceRootNode root = createRoot(fixture);
+    return EdtTestUtil.runInEdtAndGet(() -> new SliceTreeStructure(fixture.getProject(), root));
   }
 
   private static SliceRootNode createRoot(LightJavaCodeInsightTestFixture fixture) {
-    PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments();
-    PsiElement element = SliceHandler.create(true).getExpressionAtCaret(fixture.getEditor(), fixture.getFile());
-    assertNotNull(element);
+    PsiElement element = EdtTestUtil.runInEdtAndGet(() -> {
+      PsiDocumentManager.getInstance(fixture.getProject()).commitAllDocuments();
+      PsiElement expression = SliceHandler.create(true).getExpressionAtCaret(fixture.getEditor(), fixture.getFile());
+      assertNotNull(expression);
+      return expression;
+    });
     Collection<HighlightInfo> errors = fixture.doHighlighting(HighlightSeverity.ERROR);
     assertThat(errors).isNullOrEmpty();
 
-    SliceAnalysisParams params = new SliceAnalysisParams();
-    params.scope = new AnalysisScope(fixture.getProject());
-    params.dataFlowToThis = true;
+    return EdtTestUtil.runInEdtAndGet(() -> {
+      SliceAnalysisParams params = new SliceAnalysisParams();
+      params.scope = new AnalysisScope(fixture.getProject());
+      params.dataFlowToThis = true;
 
-    SliceUsage usage = LanguageSlicing.getProvider(element).createRootUsage(element, params);
-    return new SliceRootNode(fixture.getProject(), new DuplicateMap(), usage);
+      SliceUsage usage = LanguageSlicing.getProvider(element).createRootUsage(element, params);
+      return new SliceRootNode(fixture.getProject(), new DuplicateMap(), usage);
+    });
   }
 
   private static void expandNodesTo(SliceNode node, List<? super SliceNode> to) {
@@ -106,8 +112,8 @@ public class SliceTreeTest {
   public void testTypingDoesNotInterfereWithDuplicates() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile("DupSlice.java");
+    SliceRootNode root = createRoot(myFixture);
     EdtTestUtil.runInEdtAndWait(() -> {
-      SliceRootNode root = createRoot(myFixture);
       List<SliceNode> nodes = new ArrayList<>();
       expandNodesTo(root, nodes);
 

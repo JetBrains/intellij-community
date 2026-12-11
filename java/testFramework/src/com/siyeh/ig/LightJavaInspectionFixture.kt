@@ -4,6 +4,7 @@ package com.siyeh.ig
 import com.intellij.JavaTestUtil
 import com.intellij.codeHighlighting.HighlightDisplayLevel
 import com.intellij.codeInsight.daemon.HighlightDisplayKey
+import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.codeInspection.InspectionProfileEntry
 import com.intellij.codeInspection.InspectionsBundle
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
@@ -95,8 +96,9 @@ class LightJavaInspectionFixture internal constructor(
   }
 
   override fun checkQuickFix(name: String, @Language("JAVA") result: String) {
+    val intention = findIntention(name)
     runInEdtAndWait {
-      invokeIntention(name)
+      invokeIntention(intention)
       fixture.checkResult(result)
     }
   }
@@ -105,8 +107,9 @@ class LightJavaInspectionFixture internal constructor(
    * Runs the intention [name] and compares the file with `<test name>.after.java` of the test data.
    */
   override fun checkQuickFix(name: String) {
+    val intention = findIntention(name)
     runInEdtAndWait {
-      invokeIntention(name)
+      invokeIntention(intention)
       fixture.checkResultByFile(getTestName(false) + ".after.java")
     }
   }
@@ -120,11 +123,17 @@ class LightJavaInspectionFixture internal constructor(
     checkQuickFix(InspectionsBundle.message("fix.all.inspection.problems.in.file", tool.displayName))
   }
 
-  private fun invokeIntention(name: String) {
-    assertFalse(fixture.caretOffset == 0) { "No <caret> in " + fixture.file.name }
+  private fun findIntention(name: String): IntentionAction {
+    runInEdtAndWait {
+      assertFalse(fixture.caretOffset == 0) { "No <caret> in " + fixture.file.name }
+    }
     val intention = fixture.getAvailableIntention(name)
     assertNotNull(intention) { "Intention \"$name\" not found\navailable intentions: " + fixture.availableIntentions }
-    fixture.launchAction(intention!!)
+    return intention!!
+  }
+
+  private fun invokeIntention(intention: IntentionAction) {
+    fixture.launchAction(intention)
     NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
   }
 

@@ -66,8 +66,8 @@ public class StaticImportMethodImplicitClassTest {
         }
       }""");
     myFixture.doHighlighting();
+    myFixture.launchAction(JavaBundle.message("qualify.static.call.fix.text"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(JavaBundle.message("qualify.static.call.fix.text"));
       myFixture.checkResult(
         """
           void main() {

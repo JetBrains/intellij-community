@@ -5,7 +5,6 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
-import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.idea.devkit.inspections.quickfix.LightDevKitInspectionFixture
 import org.jetbrains.idea.devkit.inspections.quickfix.lightDevKitInspectionFixture
 
@@ -18,12 +17,10 @@ class UnsafeOpenServiceCastFixture(fixture: LightJavaCodeInsightTestFixture, fil
   LightDevKitInspectionFixture(fixture, fileExtension) {
   /**
    * Checks the highlighting of [codeFilePath] and [xmlFilePath] together.
-   * Call it from any thread. It checks the highlighting on the EDT, because it opens an editor for each file.
+   * Call it without read access.
    */
   fun doTest(codeFilePath: String, xmlFilePath: String) {
-    runInEdtAndWait {
-      fixture.testHighlightingAllFiles(true, false, false, codeFilePath, xmlFilePath)
-    }
+    fixture.testHighlightingAllFiles(true, false, false, codeFilePath, xmlFilePath)
   }
 }
 

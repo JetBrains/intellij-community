@@ -2,6 +2,7 @@
 package com.intellij.java.codeInsight.completion;
 
 import com.intellij.codeInsight.CodeInsightSettings;
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.impl.LookupImpl;
 import com.intellij.java.codeInsight.ParameterInfoFixture;
@@ -109,9 +110,10 @@ public class EditorTabOutTest {
                     class C {
                       java.util.List<caret>
                     }""");
+    EdtTestUtil.runInEdtAndWait(() -> info.type("<ArrayList"));
+    IntentionAction intention = info.getFixture().findSingleIntention("Import class");
     EdtTestUtil.runInEdtAndWait(() -> {
-      info.type("<ArrayList");
-      runImportClassIntention();
+      info.getFixture().launchAction(intention);
       tabOut();
       info.checkResult("""
                   import java.util.ArrayList;
@@ -250,9 +252,5 @@ public class EditorTabOutTest {
 
   private void right() {
     parameterInfo.get().getFixture().performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT);
-  }
-
-  private void runImportClassIntention() {
-    parameterInfo.get().getFixture().launchAction(parameterInfo.get().getFixture().findSingleIntention("Import class"));
   }
 }

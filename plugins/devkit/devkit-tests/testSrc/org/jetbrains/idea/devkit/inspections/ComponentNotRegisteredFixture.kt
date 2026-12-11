@@ -57,8 +57,8 @@ class ComponentNotRegisteredFixture(fixture: LightJavaCodeInsightTestFixture, fi
 
     RegisterActionFix.ourTestActionData = TestActionData("UnregisteredAction")
     try {
+      val registerAction = fixture.findSingleIntention("Register Action")
       runInEdtAndWait {
-        val registerAction = fixture.findSingleIntention("Register Action")
         fixture.launchAction(registerAction)
         fixture.checkResultByFile("META-INF/plugin.xml", "unregisteredAction-plugin_after.xml", true)
       }
