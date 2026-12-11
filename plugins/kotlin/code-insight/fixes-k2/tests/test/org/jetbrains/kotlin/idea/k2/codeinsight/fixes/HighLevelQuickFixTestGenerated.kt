@@ -1957,6 +1957,12 @@ abstract class HighLevelQuickFixTestGenerated {
     @TestMetadata("../../../idea/tests/testData/quickfix/addInlineToValueClass")
     class AddInlineToValueClass : AbstractHighLevelQuickFixTest() {
         @Test
+        @TestMetadata("annotationAfterValue.kt")
+        fun testAnnotationAfterValue() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/annotationAfterValue.kt")
+        }
+
+        @Test
         @TestMetadata("backticks.kt")
         fun testBackticks() {
             runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/backticks.kt")

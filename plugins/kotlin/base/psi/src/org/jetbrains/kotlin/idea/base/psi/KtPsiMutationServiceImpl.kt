@@ -892,7 +892,11 @@ internal class KtPsiMutationServiceImpl : KtPsiMutationService {
 
             fun placeAfter(child: PsiElement): Boolean {
                 if (child is PsiWhiteSpace) return false
-                if (child is KtAnnotation || child is KtAnnotationEntry) return true
+                if (child is KtAnnotation || child is KtAnnotationEntry) {
+                    // A keyword that must follow the new modifier can stand before the annotation, as in `value @A class`
+                    return child.siblings(forward = false, withItself = false)
+                        .none { MODIFIER_KEYWORDS_ARRAY.indexOf(it.node.elementType) > newModifierOrder }
+                }
                 val order = MODIFIER_KEYWORDS_ARRAY.indexOf(child.node.elementType)
                 return newModifierOrder > order
             }
