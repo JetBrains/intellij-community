@@ -3,19 +3,25 @@ package com.jetbrains.python.types
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.python.community.testFramework.fixme
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider
+import com.jetbrains.python.documentation.PythonDocumentationProvider
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.LanguageLevel
+import com.jetbrains.python.psi.PyCallExpression
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.types.PyTypeChecker
 import com.jetbrains.python.psi.types.TypeEvalContext
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.lang.ref.Reference
 
 /**
  * Type inference tests for generics and type parameters: [typing.Generic](https://docs.python.org/3/library/typing.html#typing.Generic),
@@ -1794,6 +1800,35 @@ class PyGenericTypeTest : PyCodeInsightTestCase() {
       expr = foo(42)
       #          ^^ WARNING Expected type 'T ≤: str | bool', got 'Literal[42]' instead
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94872"], classes = [PyTypingTypeProvider::class])
+    fun `a type parameter in the base class list of a class of another file with a loaded AST`() {
+      val otherFile = """
+        class Base[T]:
+            def get(self) -> T: ...
+
+        class Sub[M](Base[M]): ...
+      """.trimIndent()
+      withCaret("""
+        from other import Sub
+
+        def f(s: Sub[int]):
+            s.get()
+        #   └ CARET
+      """, "other.py" to otherFile) { file ->
+        runReadActionBlocking {
+          val other = myFixture.psiManager.findFile(myFixture.findFileInTempDir("other.py")) as PyFile
+          // While the test holds the AST, the base class list of `Sub` comes from the AST and not from the class stub
+          val otherAst = other.node
+          val call = PsiTreeUtil.getParentOfType(file.findElementAt(myFixture.editor.caretModel.offset), PyCallExpression::class.java)!!
+          for (context in listOf(TypeEvalContext.codeAnalysis(file.project, file), TypeEvalContext.userInitiated(file.project, file))) {
+            assertEquals("int", PythonDocumentationProvider.getTypeName(context.getType(call), context), context.toString())
+          }
+          Reference.reachabilityFence(otherAst)
+        }
+      }
+    }
   }
 
   @Nested
