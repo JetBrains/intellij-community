@@ -3,9 +3,8 @@ package com.intellij.platform.navbar.frontend.ui
 
 import com.intellij.ide.actions.OpenInRightSplitAction
 import com.intellij.ide.ui.UISettings
-import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.platform.navbar.frontend.actions.navBarContextMenuActionGroup
+import com.intellij.platform.navbar.frontend.actions.showNavBarContextMenu
 import com.intellij.platform.navbar.frontend.vm.NavBarPopupItem
 import com.intellij.platform.navbar.frontend.vm.NavBarPopupVm
 import com.intellij.ui.CollectionListModel
@@ -47,7 +46,11 @@ internal fun <T : NavBarPopupItem> navBarPopupList(
   list.addListSelectionListener {
     vm.itemsSelected(list.selectedValuesList)
   }
-  PopupHandler.installPopupMenu(list, navBarContextMenuActionGroup(), ActionPlaces.NAVIGATION_BAR_POPUP)
+  list.addMouseListener(object : PopupHandler() {
+    override fun invokePopup(comp: Component, x: Int, y: Int) {
+      showNavBarContextMenu(comp, list, x, y)
+    }
+  })
   list.addMouseListener(object : MouseAdapter() {
 
     override fun mousePressed(e: MouseEvent) {

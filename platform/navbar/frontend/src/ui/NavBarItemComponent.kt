@@ -3,13 +3,11 @@ package com.intellij.platform.navbar.frontend.ui
 
 import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.UISettings
-import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.navbar.NavBarItemPresentationData
-import com.intellij.platform.navbar.frontend.actions.navBarContextMenuActionGroup
+import com.intellij.platform.navbar.frontend.actions.showNavBarContextMenu
 import com.intellij.platform.navbar.frontend.ui.AbstractNavBarUI.getDecorationOffset
 import com.intellij.platform.navbar.frontend.ui.AbstractNavBarUI.getFirstElementLeftOffset
 import com.intellij.platform.navbar.frontend.vm.NavBarItemVm
@@ -100,13 +98,7 @@ internal class NavBarItemComponent(
     override fun invokePopup(comp: Component?, x: Int, y: Int) {
       focusItem()
       vm.select()
-      ActionManager.getInstance()
-        .createActionPopupMenu(ActionPlaces.NAVIGATION_BAR_POPUP, navBarContextMenuActionGroup())
-        .also {
-          it.setTargetComponent(panel)
-        }
-        .component
-        .show(panel, this@NavBarItemComponent.x + x, this@NavBarItemComponent.y + y)
+      showNavBarContextMenu(panel, panel, this@NavBarItemComponent.x + x, this@NavBarItemComponent.y + y)
     }
   }
 

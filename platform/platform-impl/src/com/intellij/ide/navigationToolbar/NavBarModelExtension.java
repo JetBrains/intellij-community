@@ -56,7 +56,16 @@ public interface NavBarModelExtension {
   default void uiDataSnapshot(@NotNull DataSink sink, @NotNull DataSnapshot snapshot) {
   }
 
-  /** @noinspection LambdaUnfriendlyMethodOverload*/
+  /**
+   * The id of the group that the navigation bar shows as its context menu, or {@code null} to leave the answer to the
+   * next extension. The first answer wins, and with no answer the bar shows the platform group. A
+   * {@link com.intellij.openapi.actionSystem.DefaultActionGroup} that is registered with no child and keeps the
+   * {@code getChildren} of that class gives the bar no context menu.
+   * <p>
+   * The bar calls this method on a background thread in a read action.
+   *
+   * @noinspection LambdaUnfriendlyMethodOverload
+   */
   default @Nullable String getPopupMenuGroup(@NotNull DataContext dataContext) { return null; }
 
   /** @noinspection LambdaUnfriendlyMethodOverload*/
