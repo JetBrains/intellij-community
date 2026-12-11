@@ -1,0 +1,15 @@
+owner 'IJPL DevEnv'
+
+/src/com/intellij/execution/runToolbar/**
+
+# Backported from 'master' branch, community/plugins/execution-multilaunch/OWNERSHIP, rule "owner 'Rider'"
+/**/com/intellij/execution/multilaunch/**
+owner 'Rider'
+
+# Backported from 'master' branch, community/platform/terminal/OWNERSHIP, rule "owner 'IJPL UI Terminal'"
+/src/com/intellij/terminal/**
+owner 'IJPL UI Terminal'
+
+# review-class: ijpl-tests
+/testSources/**
+owner 'IJPL DevEnv'

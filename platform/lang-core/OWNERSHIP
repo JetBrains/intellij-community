@@ -1,0 +1,5 @@
+owner 'IJPL'
+
+# Backported from 'master' branch, community/platform/execution/OWNERSHIP, rule "owner 'IJPL DevEnv'"
+/src/com/intellij/execution/**
+owner 'IJPL DevEnv'

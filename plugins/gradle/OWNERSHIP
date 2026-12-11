@@ -1,0 +1,7 @@
+owner 'Java Build tools'
+
+# Backported from 'master' branch, community/plugins/gradle/generated/OWNERSHIP, review class 'generated'
+/generated/**/*Modifications.kt
+/generated/**/impl/*Impl.kt
+# review-class: generated
+owner 'Java Build tools'

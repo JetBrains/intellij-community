@@ -1,0 +1,8 @@
+owner 'IJPL Version Control Experience'
+
+# Backported from 'master' branch, community/plugins/git4idea/testSrc/OWNERSHIP, rule "owner 'IJPL Version Control Experience'"
+/tests/git4idea/changes/GitTextFilePatchWithHistoryTest.kt
+/tests/git4idea/commit/signing/PinentryTestUtil.kt
+/tests/git4idea/ignore/ModuleExtensions.kt
+# review-class: ijpl-tests
+owner 'IJPL Version Control Experience'

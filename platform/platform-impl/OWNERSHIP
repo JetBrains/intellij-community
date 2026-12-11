@@ -1,0 +1,73 @@
+owner 'IJPL'
+
+# Backported from 'master' branch, community/plugins/minimap/OWNERSHIP, rule "owner 'Python Ecosystem'"
+/src/com/intellij/ide/minimap/**
+owner 'Python Ecosystem'
+
+# Backported from 'master' branch, community/platform/undo/OWNERSHIP, rule "owner 'IJPL Editor'"
+/src/com/intellij/codeInsight/actions/ReaderMode*
+/src/com/intellij/codeInsight/hints/**
+/src/com/intellij/openapi/editor/**
+/src/com/intellij/openapi/fileEditor/**
+/src/com/intellij/codeInsight/daemon/impl/**
+/src/com/intellij/openapi/command/**
+owner 'IJPL Editor'
+
+# Backported from 'master' branch, community/platform/vfs-impl/OWNERSHIP, rule "owner 'IJPL Code Platform'"
+/src/com/intellij/openapi/vfs/newvfs/**
+/src/com/intellij/openapi/vfs/impl/http/**
+/src/com/intellij/openapi/vfs/impl/jar/**
+/src/com/intellij/openapi/vfs/impl/*.java
+/src/com/intellij/openapi/editor/impl/multiverse/**
+/src/com/intellij/openapi/vfs/impl/local/**
+owner 'IJPL Code Platform'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL'
+
+/src/com/intellij/accessibility/**
+/src/com/intellij/ide/ProjectWindowCustomizerService.kt
+/src/com/intellij/notification/**
+/src/com/intellij/toolWindow/**
+/src/com/intellij/ui/**
+/testSrc/com/intellij/toolWindow/**
+/src/com/intellij/ide/actions/**
+/src/com/intellij/ide/navigationToolbar/**
+/src/com/intellij/ide/ui/**
+/src/com/intellij/openapi/ui/**
+/src/com/intellij/openapi/wm/**
+/src/com/intellij/ide/lightEdit/statusBar/**
+/src/com/intellij/openapi/actionSystem/impl/Action*Menu*
+/src/com/intellij/openapi/fileEditor/impl/EditorTabbedContainer.kt
+/src/com/intellij/platform/ide/menu/**
+/src/com/intellij/openapi/application/impl/islands/**
+/src/com/intellij/openapi/fileEditor/impl/tabActions/**
+owner 'IJPL UI'
+
+/src/com/intellij/codeStyle/**
+/src/com/intellij/formatting/**
+owner 'IJPL Code Style'
+
+/src/com/intellij/ide/browsers/**
+owner 'JS/TS Browser'
+
+# Backported from 'master' branch, community/platform/platform-impl/jcef/OWNERSHIP, rule "owner 'IJPL JetBrains Runtime'"
+/src/com/intellij/ide/browsers/actions/WebPreviewEditorProvider.kt
+/src/com/intellij/openapi/wm/impl/status/TestRubberDuckDebuggerAction.kt
+owner 'IJPL JetBrains Runtime'
+
+/src/com/intellij/ide/plugins/**
+owner 'IJPL Plugins Core'
+
+/src/com/intellij/openapi/options/**
+owner 'IJPL Settings'
+
+/src/com/intellij/openapi/progress/**
+/src/com/intellij/openapi/application/rw/**
+owner 'IJPL Threading Model'
+
+# Backported from 'master' branch, community/platform/platform-impl/OWNERSHIP, rule "owner 'IJPL'"
+/src/com/intellij/openapi/ui/playback/**
+/src/com/intellij/openapi/wm/impl/welcomeScreen/learnIde/**
+owner 'IJPL'
