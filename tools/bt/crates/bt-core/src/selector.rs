@@ -882,14 +882,14 @@ fn repo_relative_dir(runtime: &dyn Runtime, raw: &str) -> Result<String, Refusal
 fn repo_relative_path(platform: Platform, root: &str, raw: &str) -> Option<String> {
     match platform {
         Platform::Windows => {
-            // Either separator, a drive letter, and a rooted-but-driveless path such as `\plugins\air`, compared
+            // Either separator, a drive letter, and a rooted-but-driveless path such as `\platform\util`, compared
             // without case.
             let clean_root = distpath::clean(&root.replace('\\', "/"));
             let raw = raw.replace('\\', "/");
             let absolute = if paths::has_windows_drive(&raw) {
                 distpath::clean(&raw)
             } else if raw.starts_with('/') {
-                // `\plugins\air` names the current drive, and the repository's is the only drive this wrapper has
+                // `\platform\util` names the current drive, and the repository's is the only drive this wrapper has
                 // an opinion about.
                 let volume = if paths::has_windows_drive(&clean_root) {
                     &clean_root[..2]
@@ -920,7 +920,7 @@ fn repo_relative_path(platform: Platform, root: &str, raw: &str) -> Option<Strin
 /// The root itself has no tail, and neither does a path outside it: both are outside what a target pattern can name.
 ///
 /// `fold_case` is how Windows compares a path, and it applies to the root prefix, which is discarded. Without it
-/// `c:\repo\plugins\air` was refused as outside a repository at `C:\repo`. The tail is answered verbatim, so a
+/// `c:\repo\platform\util` was refused as outside a repository at `C:\repo`. The tail is answered verbatim, so a
 /// caller who mis-cased *that* half gets a target pattern naming no package, as a relative selector would.
 fn repo_tail(clean_root: &str, absolute: &str, fold_case: bool) -> Option<String> {
     let prefix = format!("{clean_root}/");

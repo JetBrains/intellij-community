@@ -48,7 +48,7 @@ fn class_time_budget_tree(baseline: &str) -> FakeRuntime {
 }
 
 const CORE_LABEL: &str = "//plugins/air/shared/core:ai-agent-core-tests_test";
-const BEP_PATH: &str = "/tmp/air-bazel-test-bep.json";
+const BEP_PATH: &str = "/tmp/bt-test-bep.json";
 const XML_PATH: &str = "/exec/testlogs/p/t/test.xml";
 
 fn run(argv: &[&str], fake: &FakeRuntime) -> Outcome {

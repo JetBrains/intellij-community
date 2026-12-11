@@ -1,9 +1,8 @@
 //! The exit codes of `bt`, and the refusals that name one.
 //!
 //! `bt` has six *outcomes*, numbered 0-6, and they are the numbers an agent's shell script already branches on
-//! ("exit 4 means nothing ran"). [`USAGE`] coincides with the usage status of the Air UI-lane controller: a bad
-//! invocation of `bt` and of the controller is one failure. The [`Refusal`] type is the shared one of the `refusal`
-//! crate, and each tool keeps its own exit codes.
+//! ("exit 4 means nothing ran"). The [`Refusal`] type is the shared one of the `refusal` crate, and each tool keeps
+//! its own exit codes.
 
 use refusal::Refusal;
 

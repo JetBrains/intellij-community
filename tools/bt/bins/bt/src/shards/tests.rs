@@ -9,7 +9,7 @@ use bt_core::runtime::SpawnResult;
 
 const LABEL: &str = "//plugins/air/x:x-tests_test";
 const FILE: &str = "plugins/air/x/x-tests_test.class-weights.tsv";
-const BEP_PATH: &str = "/tmp/air-bazel-test-bep.json";
+const BEP_PATH: &str = "/tmp/bt-test-bep.json";
 const HEADER: &str = "# Share of the class time of //plugins/air/x:x-tests_test, in percent, for its heavy test classes. Written by: bt shards --write //plugins/air/x:x-tests_test\n";
 
 /// A checkout with the packages of the tests, whose `bazel test` writes no file of its own.

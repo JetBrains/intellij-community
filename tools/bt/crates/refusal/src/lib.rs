@@ -2,12 +2,10 @@
 //!
 //! A refusal has a stable code, a message, the exit code and optional details. A caller automates against the code
 //! and the exit code. Each tool defines its own exit codes: the type parameter of [`Refusal`] is the exit vocabulary of
-//! the tool. `bt` uses the default `u8`, and `bt_core::exit` holds its codes. The Air UI-lane controller and its guest
-//! agent each use a type of their own.
+//! the tool. `bt` uses the default `u8`, and `bt_core::exit` holds its codes. Another tool uses a type of its own.
 //!
 //! The details are JSON text, so this crate has no dependency. A caller that links another build of `serde_json`
-//! parses the text with its own build. The Air UI-lane controller converts a refusal of `bt_core` into its own type
-//! in that way.
+//! parses the text with its own build, and so converts a refusal of `bt_core` into its own type.
 
 use std::borrow::Cow;
 use std::fmt;

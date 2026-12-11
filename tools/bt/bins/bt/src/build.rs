@@ -26,7 +26,7 @@ pub(crate) fn execute_build(args: &BuildArgs, runtime: &dyn Runtime) -> Result<O
     }
     let overridden_bep = bep_override(&args.passthrough);
     let owns_bep_file = overridden_bep.is_none();
-    let bep_path = overridden_bep.unwrap_or_else(|| runtime.temp_file("air-bazel-build-bep").to_string_lossy().into_owned());
+    let bep_path = overridden_bep.unwrap_or_else(|| runtime.temp_file("bt-build-bep").to_string_lossy().into_owned());
     let _bep_file = owns_bep_file.then(|| TempFile {
         runtime,
         path: PathBuf::from(&bep_path),

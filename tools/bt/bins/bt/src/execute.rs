@@ -406,7 +406,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         None
     };
     let owns_bep_file = overridden_bep.is_none();
-    let bep_path = overridden_bep.unwrap_or_else(|| runtime.temp_file("air-bazel-test-bep").to_string_lossy().into_owned());
+    let bep_path = overridden_bep.unwrap_or_else(|| runtime.temp_file("bt-test-bep").to_string_lossy().into_owned());
     // The file is ours from the moment it is named, because the OS runtime creates it to reserve the name: it goes
     // away on every way out, a dry run and a panic included. A leaked BEP file is tens of MB for a lane run.
     let _bep_file = owns_bep_file.then(|| TempFile {

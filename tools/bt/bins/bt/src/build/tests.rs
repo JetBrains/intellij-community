@@ -6,7 +6,7 @@ use bt_core::fake::{FakeRuntime, area_files, bep_lines, loading_failure_events, 
 use bt_core::runtime::SpawnResult;
 use serde_json::json;
 
-const BEP_PATH: &str = "/tmp/air-bazel-build-bep.json";
+const BEP_PATH: &str = "/tmp/bt-build-bep.json";
 
 /// A checkout with the fixture area.
 fn checkout() -> FakeRuntime {

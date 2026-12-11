@@ -16,11 +16,10 @@
 //!
 //! # A library with more than one consumer
 //!
-//! The `bt` binary is one consumer. The Air UI-lane controller and its trace planner resolve a lane or a selector
-//! through the same [`Lanes`], [`Selector`], [`ResolutionInputs`] and [`resolve_selector`], so the lane table and
-//! selector resolution are spelled once. For the same reason the production [`Runtime`] is injected by each
-//! consumer: `bt` runs bazel, and the controller's selector resolution starts nothing but the pinned accio from
-//! inside a held lease.
+//! The `bt` binary is one consumer. Another tool can resolve a lane or a selector through the same [`Lanes`],
+//! [`Selector`], [`ResolutionInputs`] and [`resolve_selector`], so the lane table and selector resolution are spelled
+//! once. For the same reason the production [`Runtime`] is injected by each consumer: `bt` runs bazel, and a caller
+//! that only resolves starts nothing but the pinned accio ([`OsRuntime::resolver`]).
 
 pub mod accio;
 pub mod affected_targets;

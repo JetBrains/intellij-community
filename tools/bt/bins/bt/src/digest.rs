@@ -473,7 +473,7 @@ const fn whole_seconds(milliseconds: u64) -> u64 {
     milliseconds.saturating_add(500) / 1000
 }
 
-/// `//plugins/air/shared/core:air-shared-core-tests_test` as `air-shared-core-tests_test`.
+/// `//platform/util:util-tests_test` as `util-tests_test`.
 fn target_name(label: &str) -> &str {
     label.rsplit_once(':').map_or(label, |(_, name)| name)
 }

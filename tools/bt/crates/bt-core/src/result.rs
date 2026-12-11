@@ -457,8 +457,8 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
                     failing.push((index, case));
                 }
             }
-            // A runner that reruns a failed test, as the Air lane-run does, writes each attempt as a case of the same
-            // name. A failure that a later pass follows is flaky, not failed.
+            // A runner that reruns a failed test writes each attempt as a case of the same name. A failure that a later
+            // pass follows is flaky, not failed.
             let (retried, failed): (Vec<_>, Vec<_>) = failing
                 .into_iter()
                 .partition(|(index, case)| passed_later(&suite.cases[index + 1..], case));
@@ -711,7 +711,7 @@ pub fn parse_compile_errors(text: &str) -> Vec<String> {
     // indented and absolute:
     //
     //   Kotlinc Runner: Error: Unresolved reference 'foo'.
-    //   \t/…/execroot/_main/plugins/air/x/testSrc/FooTest.kt:17:16
+    //   \t/…/execroot/_main/platform/x/testSrc/FooTest.kt:17:16
     let worker_diagnostic = crate::regex!(r"^(?:[A-Za-z0-9_][A-Za-z0-9_ ]*: )?(?:Error|error):\s*(.+)$");
     let worker_location = crate::regex!(r"^(\S+\.(?:kt|java|kts)):(\d+)(?::(\d+))?$");
     // javac and plain kotlinc use the one-line form instead, so both are recognised.

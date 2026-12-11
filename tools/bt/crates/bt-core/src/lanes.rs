@@ -20,8 +20,8 @@ use crate::selector::Resolution;
 /// One lane table, a flat object. Only `lanes` is required:
 ///
 /// - `lanes`: every lane in declared order, which is the order a caller sees in the "Known lanes" refusal. Each
-///   is a [`LaneSpec`]. An IDE-launching lane also carries its catalog name and its test label, which the Air
-///   UI-lane controller and its trace planner read instead of a table of their own.
+///   is a [`LaneSpec`]. An IDE-launching lane also carries its catalog name and its test label, which the tools of
+///   the area read instead of a table of their own.
 /// - `tags`: every Bazel tag a test target of the area may carry, each a [`TagSpec`]. It is the one description of
 ///   them. The area's own tests hold the BUILD files to it, and [`Lanes::parse`] refuses a table whose lanes and
 ///   tags disagree. The categories with an exclusion reason, in table order, are what a lane with all of them
@@ -33,8 +33,8 @@ use crate::selector::Resolution;
 /// - The suite catalog, both or none ([`Catalog`]): `flowProfileDir`, where the flow catalog generator writes
 ///   one document per generated suite; `flowTextDir`, where the flow text generator writes one plain-text rendering
 ///   per story flow.
-/// - `specDir`, `laneWideModules`, `laneWidePaths` and `declarationReach`: what the Air UI-lane controller joins a
-///   changed path through. The controller reads them from [`Lanes::text`]. This crate reads none of them, and accepts
+/// - `specDir`, `laneWideModules`, `laneWidePaths` and `declarationReach`: what a tool of the area joins a changed
+///   path through. That tool reads them from [`Lanes::text`]. This crate reads none of them, and accepts
 ///   them so that an unknown key stays a refusal.
 /// - `affected`: what `--affected` reads beside the Bazel graph, an [`AffectedInputs`].
 #[derive(Debug, Deserialize)]
@@ -104,9 +104,8 @@ pub struct LaneSpec {
     /// Whether the lane runs each target in one shard, whatever its `shard_count`: `"shards": 1` in the table. The
     /// table takes no other count, because the `shard_count` of the `BUILD.bazel` of a target gives its shards.
     ///
-    /// An IDE-launching lane is one execution slot: each shard is another test JVM and another IDE. Flow lanes
-    /// rely on one shared IDE, while GUI-chat may also own the physical pointer. A VM lease serialises *callers*
-    /// and cannot see a shard split inside one invocation, so these lanes pin one shard explicitly.
+    /// A lane whose targets share one machine resource, such as one IDE, pins one shard explicitly: each shard is
+    /// another test JVM, and a lock that serialises callers cannot see a shard split inside one invocation.
     #[serde(default, rename = "shards", deserialize_with = "one_shard")]
     pub unsharded: bool,
     /// The Bazel tag that marks this lane's one target, for an IDE-launching lane. The module holding a lane's

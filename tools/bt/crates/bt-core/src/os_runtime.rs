@@ -1,10 +1,9 @@
 //! [`Runtime`] over the real operating system, and the only production implementation of that seam.
 //!
 //! Three behaviours differ between the consumers, and those are injected rather than branched on: the spawn,
-//! because the lane controller resolves a selector from inside a held lease and must not start bazel while `bt`'s
-//! whole job is to run one; and the two output sinks, because the controller routes them into its own
-//! worker-tagged reporter while `bt` writes to the process's descriptors. The pinned accio is no injected spawn:
-//! the resolution of each consumer runs it ([`Runtime::accio`]).
+//! because a caller that only resolves a selector must not start bazel while `bt`'s whole job is to run one; and the
+//! two output sinks, because such a caller routes them into its own reporter while `bt` writes to the process's
+//! descriptors. The pinned accio is no injected spawn: the resolution of each consumer runs it ([`Runtime::accio`]).
 //!
 //! Portable on purpose, with no unix-only call anywhere below, because `bt.cmd` runs on Windows.
 
@@ -89,14 +88,12 @@ impl OsRuntime {
         }
     }
 
-    /// The runtime a caller resolves selectors and suites through without running anything: the controller and the
-    /// trace planner.
+    /// The runtime a caller resolves selectors through without running anything.
     ///
     /// It spawns nothing but the pinned accio ([`Spawner::Refuse`]), because such a caller resolves from the checkout
-    /// and its accio index, and a resolution that reached for bazel would start it from inside a held lease or a
-    /// server request. Its digest
-    /// goes nowhere, since a runtime that refuses to spawn bazel has no test run to digest, and its diagnostics go
-    /// to `notes`, the caller's own reporter rather than the process's stderr.
+    /// and its accio index, and a resolution that reached for bazel would start it where the caller forbids it. Its
+    /// digest goes nowhere, since a runtime that refuses to spawn bazel has no test run to digest, and its diagnostics
+    /// go to `notes`, the caller's own reporter rather than the process's stderr.
     pub fn resolver(repo_root: impl Into<PathBuf>, notes: impl Fn(&str) + Send + Sync + 'static) -> Self {
         Self::builder(repo_root)
             .spawn(Spawner::Refuse)
@@ -202,8 +199,8 @@ pub fn git_command() -> Command {
 impl OsRuntime {
     /// The stdout of one git command in the checkout, or an error with what git said.
     ///
-    /// Not through the injected spawn: a read of the checkout is not a subprocess that the controller must keep out of a
-    /// held lease.
+    /// Not through the injected spawn: a read of the checkout is not a subprocess that a resolving caller must keep
+    /// out.
     fn git(&self, args: &[&str]) -> io::Result<String> {
         let ran = git_command()
             .arg("-C")
@@ -297,11 +294,11 @@ fn failed_output(stdout: &[u8], stderr: &[u8]) -> String {
     sections.concat()
 }
 
-/// The controller's spawn: exit 127 with the argv it was asked to run.
+/// The spawn of a resolving caller: exit 127 with the argv it was asked to run.
 ///
-/// A selector is resolved from the checkout and the pinned accio, and a resolution that reached for bazel would start
-/// it from inside a held lease. [`Runtime::spawn`] cannot fail by contract, so the refusal arrives as the 127 the classifier
-/// reads as infrastructure. A panic would be worse: the controller holds a lease and a worker lock.
+/// A selector is resolved from the checkout and the pinned accio, and a resolution must not reach for bazel.
+/// [`Runtime::spawn`] cannot fail by contract, so the refusal arrives as the 127 the classifier reads as
+/// infrastructure. A panic would be worse: it would stop the caller in the middle of its own work.
 pub fn refuse_spawn(command: &[OsString]) -> SpawnResult {
     SpawnResult {
         exit_code: 127,
