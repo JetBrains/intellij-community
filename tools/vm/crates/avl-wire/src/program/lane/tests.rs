@@ -263,3 +263,52 @@ fn the_passes_of_one_scenario_share_the_artifact_path_of_their_series() {
     ]);
     assert_eq!(parse(&passes).unwrap().performance_series.len(), 2);
 }
+
+// A lane with no variant leaves the field out. A variant is a name and the launch properties that it adds, and the
+// document finds it by its name.
+#[test]
+fn a_lane_with_no_variant_leaves_them_out_and_a_variant_is_read_by_its_name() {
+    assert_eq!(parse(&document()).unwrap().variants, Vec::<LaneVariant>::new());
+    let mut with_variant = document();
+    with_variant["variants"] = json!([{"name": "UPGRADED", "properties": {"intellij.platform.product.mode": "monolith"}}]);
+    let document = parse(&with_variant).unwrap();
+    assert_eq!(
+        document.variant("UPGRADED"),
+        Some(&LaneVariant {
+            name: "UPGRADED".to_owned(),
+            properties: BTreeMap::from([("intellij.platform.product.mode".to_owned(), "monolith".to_owned())]),
+        })
+    );
+    assert_eq!(document.variant("OTHER"), None);
+}
+
+// The variants are sorted by name, each name once. A name becomes a part of a launch key, so it is a plain word, and a
+// variant with no property would launch the IDE of the lane again.
+#[test]
+fn a_variant_that_does_not_fit_the_document_is_refused() {
+    let mut unsorted = document();
+    unsorted["variants"] = json!([
+        {"name": "UPGRADED", "properties": {"a": "1"}},
+        {"name": "BASIC", "properties": {"b": "2"}},
+    ]);
+    assert_eq!(
+        parse(&unsorted).unwrap_err(),
+        r#"the variants ["UPGRADED", "BASIC"] are not sorted by name, or a name is stated twice"#
+    );
+    let mut twice = document();
+    twice["variants"] = json!([{"name": "UPGRADED", "properties": {"a": "1"}}, {"name": "UPGRADED", "properties": {"a": "2"}}]);
+    assert_eq!(
+        parse(&twice).unwrap_err(),
+        r#"the variants ["UPGRADED", "UPGRADED"] are not sorted by name, or a name is stated twice"#
+    );
+    let mut odd = document();
+    odd["variants"] = json!([{"name": "up-graded", "properties": {}}]);
+    assert_eq!(
+        parse(&odd).unwrap_err(),
+        "the variant name 'up-graded' is no name of uppercase letters, digits and underscores; the variant 'up-graded' \
+         states no launch property, so its IDE is the IDE of the lane"
+    );
+    let mut unknown = document();
+    unknown["variants"] = json!([{"name": "UPGRADED", "properties": {"a": "1"}, "requirements": []}]);
+    assert!(parse(&unknown).unwrap_err().contains("unknown field `requirements`"));
+}

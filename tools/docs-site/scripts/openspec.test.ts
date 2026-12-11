@@ -22,31 +22,31 @@ const INVALID_REPORT = JSON.stringify({
 })
 
 describe('the OpenSpec check', () => {
-  it('counts the items of both validate runs and finds nothing in a valid report', () => {
+  it('counts the items of both validate runs and finds nothing in a valid report', async () => {
     const root = temporaryTree('openspec-', { 'os/openspec/config.yaml': 'schema: spec-driven\n' })
-    assert.deepEqual(openspecFindings(config(), fakeCli(VALID_REPORT), root), { findings: [], items: 2 })
-    assert.equal(checkOpenSpec(config(), fakeCli(VALID_REPORT), root), 2)
+    assert.deepEqual(await openspecFindings(config(), fakeCli(VALID_REPORT), root), { findings: [], items: 2 })
+    assert.equal(await checkOpenSpec(config(), fakeCli(VALID_REPORT), root), 2)
   })
 
-  it('names the root, the item, the level and the message of each issue, and an invalid item without an issue', () => {
+  it('names the root, the item, the level and the message of each issue, and an invalid item without an issue', async () => {
     const root = temporaryTree('openspec-', { 'os/openspec/config.yaml': 'schema: spec-driven\n' })
-    const { findings } = openspecFindings(config(), fakeCli(`noise before the report\n${INVALID_REPORT}`, 1), root)
+    const { findings } = await openspecFindings(config(), fakeCli(`noise before the report\n${INVALID_REPORT}`, 1), root)
     assert.deepEqual(findings.slice(0, 2), [
       'os/openspec: spec cache: ERROR: Requirement must have at least one scenario (requirements[0])',
       'os/openspec: change one: ERROR: invalid',
     ])
-    assert.throws(() => checkOpenSpec(config(), fakeCli(INVALID_REPORT, 1), root), /^Error: openspec: 4 finding\(s\)/)
+    await assert.rejects(checkOpenSpec(config(), fakeCli(INVALID_REPORT, 1), root), /^Error: openspec: 4 finding\(s\)/)
   })
 
-  it('throws an infrastructure error when the CLI gives no report', () => {
+  it('rejects with an infrastructure error when the CLI gives no report', async () => {
     const root = temporaryTree('openspec-', { 'os/openspec/config.yaml': 'schema: spec-driven\n' })
-    assert.throws(() => openspecFindings(config(), fakeCli('not a report', 2), root), OpenSpecInfrastructureError)
-    assert.throws(() => openspecFindings(config(), ['/no/such/program'], root), OpenSpecInfrastructureError)
+    await assert.rejects(openspecFindings(config(), fakeCli('not a report', 2), root), OpenSpecInfrastructureError)
+    await assert.rejects(openspecFindings(config(), ['/no/such/program'], root), OpenSpecInfrastructureError)
   })
 
-  it('refuses a root that is not a folder named openspec, because the CLI finds only that name', () => {
+  it('refuses a root that is not a folder named openspec, because the CLI finds only that name', async () => {
     const root = temporaryTree('openspec-', { 'os/specs/config.yaml': 'schema: spec-driven\n' })
-    assert.throws(() => openspecFindings(config(['os/specs']), fakeCli(VALID_REPORT), root), /is not a folder named openspec/)
+    await assert.rejects(openspecFindings(config(['os/specs']), fakeCli(VALID_REPORT), root), /is not a folder named openspec/)
   })
 })
 

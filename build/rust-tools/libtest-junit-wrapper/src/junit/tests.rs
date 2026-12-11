@@ -15,9 +15,7 @@ fn report_with_class(results: Vec<TestResult>, class: Option<&str>) -> String {
 
 fn report_with_classes(results: Vec<TestResult>, classes: &Classes) -> String {
     let mut report = Report::new("//a/b:c".to_owned());
-    report.record(Event::SuiteStarted {
-        test_count: results.len(),
-    });
+    report.record(Event::SuiteStarted { test_count: results.len() });
     for result in results {
         report.record(Event::TestFinished(result));
     }
@@ -39,10 +37,7 @@ fn result(name: &str, outcome: Outcome) -> TestResult {
 
 #[test]
 fn writes_one_test_case_per_test() {
-    let written = report_of(vec![
-        result("a::b::passes", Outcome::Passed),
-        result("fails", Outcome::Failed),
-    ]);
+    let written = report_of(vec![result("a::b::passes", Outcome::Passed), result("fails", Outcome::Failed)]);
 
     assert!(written.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
     assert!(written.contains(r#"<testsuites tests="2" failures="1" errors="0" skipped="0""#));
@@ -65,9 +60,7 @@ fn names_every_case_by_the_class_of_the_report() {
     );
 
     assert!(
-        written.contains(
-            r#"<testcase classname="com.example.ModelTest" name="authoredModelIsValid" time="0.125"/>"#
-        ),
+        written.contains(r#"<testcase classname="com.example.ModelTest" name="authoredModelIsValid" time="0.125"/>"#),
         "{written}"
     );
     assert!(
@@ -154,8 +147,7 @@ fn reports_the_duration_of_the_whole_run() {
 
     // The sum of the durations of the tests is larger than the run, because libtest runs them in
     // parallel. The report holds the wall clock of the run instead.
-    assert!(written
-        .contains(r#"<testsuites tests="1" failures="0" errors="0" skipped="0" time="0.500">"#));
+    assert!(written.contains(r#"<testsuites tests="1" failures="0" errors="0" skipped="0" time="0.500">"#));
 }
 
 #[test]
@@ -186,16 +178,11 @@ fn puts_the_panic_of_a_test_in_its_message() {
     let written = report_of(vec![failed]);
 
     assert!(
-        written.contains(
-            r#"<failure message="thread 'main' panicked at src/a.rs:3:5: assertion failed">"#
-        ),
+        written.contains(r#"<failure message="thread 'main' panicked at src/a.rs:3:5: assertion failed">"#),
         "{written}"
     );
     // The body still holds every word.
-    assert!(
-        written.contains("note: run with `RUST_BACKTRACE=1`"),
-        "{written}"
-    );
+    assert!(written.contains("note: run with `RUST_BACKTRACE=1`"), "{written}");
 }
 
 #[test]
@@ -206,10 +193,7 @@ fn reports_the_message_libtest_gave_over_the_output() {
 
     let written = report_of(vec![failed]);
 
-    assert!(
-        written.contains(r#"<failure message="libtest said this">"#),
-        "{written}"
-    );
+    assert!(written.contains(r#"<failure message="libtest said this">"#), "{written}");
 }
 
 #[test]
@@ -219,10 +203,7 @@ fn reports_a_failure_which_wrote_nothing() {
 
     let written = report_of(vec![failed]);
 
-    assert!(
-        written.contains(r#"<failure message="the test failed""#),
-        "{written}"
-    );
+    assert!(written.contains(r#"<failure message="the test failed""#), "{written}");
 }
 
 #[test]

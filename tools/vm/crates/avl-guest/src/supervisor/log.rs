@@ -63,3 +63,6 @@ pub(crate) fn last_complete_lines(raw: &str, tail: usize) -> (String, bool) {
     content.push('\n');
     (content, lines.len() > tail)
 }
+
+#[cfg(test)]
+mod tests;

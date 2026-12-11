@@ -23,6 +23,7 @@
 //! inside a held lease.
 
 pub mod accio;
+pub mod affected_targets;
 pub mod areas;
 pub mod bep;
 pub mod catalog;

@@ -129,3 +129,6 @@ impl SuperviseLaunch {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

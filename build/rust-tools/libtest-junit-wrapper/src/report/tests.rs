@@ -27,11 +27,7 @@ fn keeps_the_order_of_the_results() {
     report.record(result("b", Outcome::Passed));
     report.record(result("a", Outcome::Passed));
 
-    let names: Vec<&str> = report
-        .results()
-        .iter()
-        .map(|result| result.name.as_str())
-        .collect();
+    let names: Vec<&str> = report.results().iter().map(|result| result.name.as_str()).collect();
 
     assert!(report.started());
     assert_eq!(names, vec!["b", "a"]);
@@ -45,11 +41,7 @@ fn keeps_the_last_result_of_a_test_which_forks() {
     report.record(Event::SuiteStarted { test_count: 1 });
     report.record(result("a", Outcome::Failed));
 
-    let outcomes: Vec<Outcome> = report
-        .results()
-        .iter()
-        .map(|result| result.outcome)
-        .collect();
+    let outcomes: Vec<Outcome> = report.results().iter().map(|result| result.outcome).collect();
 
     assert_eq!(outcomes, vec![Outcome::Failed]);
 }
@@ -58,15 +50,9 @@ fn keeps_the_last_result_of_a_test_which_forks() {
 fn holds_the_tests_which_reported_no_result() {
     let mut report = Report::new("suite".to_owned());
     report.record(Event::SuiteStarted { test_count: 3 });
-    report.record(Event::TestStarted {
-        name: "b".to_owned(),
-    });
-    report.record(Event::TestStarted {
-        name: "a".to_owned(),
-    });
-    report.record(Event::TestStarted {
-        name: "c".to_owned(),
-    });
+    report.record(Event::TestStarted { name: "b".to_owned() });
+    report.record(Event::TestStarted { name: "a".to_owned() });
+    report.record(Event::TestStarted { name: "c".to_owned() });
     report.record(result("c", Outcome::Passed));
 
     assert_eq!(report.running(), vec!["a", "b"]);
@@ -75,9 +61,7 @@ fn holds_the_tests_which_reported_no_result() {
 #[test]
 fn holds_no_test_which_reported_a_result() {
     let mut report = Report::new("suite".to_owned());
-    report.record(Event::TestStarted {
-        name: "a".to_owned(),
-    });
+    report.record(Event::TestStarted { name: "a".to_owned() });
     report.record(result("a", Outcome::Failed));
 
     assert_eq!(report.running(), Vec::<&str>::new());
@@ -87,12 +71,8 @@ fn holds_no_test_which_reported_a_result() {
 #[test]
 fn keeps_a_slow_test_among_the_tests_which_reported_no_result() {
     let mut report = Report::new("suite".to_owned());
-    report.record(Event::TestStarted {
-        name: "a".to_owned(),
-    });
-    report.record(Event::TestStillRunning {
-        name: "a".to_owned(),
-    });
+    report.record(Event::TestStarted { name: "a".to_owned() });
+    report.record(Event::TestStillRunning { name: "a".to_owned() });
 
     assert_eq!(report.running(), vec!["a"]);
     assert_eq!(report.results(), []);

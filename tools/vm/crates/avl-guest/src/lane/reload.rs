@@ -155,6 +155,9 @@ pub(crate) fn fallback_reason(answer: &ReloadAnswer, refused: bool, wanted: &str
 /// Reloads Air in place in the IDE behind `client`, the IDE of `launch`, within `within`, and waits until the lifecycle
 /// names the bridge plugin of before the reload again.
 ///
+/// The reload route gets at most [`RELOAD_WAIT`] of `within` to answer. An unload that hangs never answers, so a longer
+/// wait only delays the relaunch.
+///
 /// The route gets no staged directory and no digest, so the resident plugin unloads Air and loads it again from the same
 /// files. The bridge plugin depends on Air, so it reloads too, with the same digest. The resident plugin outlives the
 /// reload, so it answers after the load. A refusal, an unload that did not happen and a load that did not happen fail
@@ -174,7 +177,7 @@ pub(crate) fn reload_air(client: &Client, launch: &str, within: Duration, note: 
             RELOAD_ROUTE,
             &json!({ "pluginId": AIR_PLUGIN_ID }).to_string(),
             &[REFUSED_STATUS],
-            requested + within,
+            requested + within.min(RELOAD_WAIT),
         )
         .map_err(|error| format!("the reload request of Air failed: {error}"))?;
     let answer: ReloadAnswer = serde_json::from_slice(&body).map_err(|error| {
