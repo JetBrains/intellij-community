@@ -184,6 +184,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.JComponent;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.lang.ref.Reference;
@@ -466,15 +467,15 @@ public class DaemonRespondToChangesTest {
   public void testCompletedFileRenewalDoesNotRetainEditor() {
     DaemonRespondToChangesFixture fixture = daemonFixture.get();
     fixture.runTest(() -> {
-      var file = new LightVirtualFile("renew.txt", "text");
-      var editorFactory = EditorFactory.getInstance();
+      LightVirtualFile file = new LightVirtualFile("renew.txt", "text");
+      EditorFactory editorFactory = EditorFactory.getInstance();
       Project project = fixture.getProject();
       DaemonCodeAnalyzerImpl daemonCodeAnalyzer = fixture.getDaemonCodeAnalyzer();
       TestDaemonCodeAnalyzerImpl testDaemonCodeAnalyzer = fixture.getTestDaemonCodeAnalyzer();
       AtomicReference<Editor> editorRef = new AtomicReference<>();
       Future<?> future = EdtTestUtil.runInEdtAndGet(() -> {
-        var document = Objects.requireNonNull(ReadAction.computeBlocking(()->FileDocumentManager.getInstance().getDocument(file)));
-        var editor = editorFactory.createEditor(document, project);
+        Document document = Objects.requireNonNull(ReadAction.computeBlocking(()->FileDocumentManager.getInstance().getDocument(file)));
+        Editor editor = editorFactory.createEditor(document, project);
         editorRef.set(editor);
         try {
           fixture.setActiveEditors(editor);
@@ -494,7 +495,7 @@ public class DaemonRespondToChangesTest {
           fixture.setActiveEditors();
           editorFactory.releaseEditor(editor);
         }
-      });
+      }, false);
       Editor editor = editorRef.get();
       LeakHunter.checkLeak(future, Editor.class, leaked -> leaked == editor);
     });
@@ -1922,14 +1923,14 @@ public class DaemonRespondToChangesTest {
   private void checkSharedHighlightingPassWithHiddenEditor(boolean duplicateFirst) {
     DaemonRespondToChangesFixture fixture = daemonFixture.get();
     Project project = fixture.getProject();
-    var enabled = new AtomicBoolean();
-    var owner = new AtomicReference<Editor>();
-    var ownerStarted = new CountDownLatch(1);
-    var ownerStopped = new CountDownLatch(1);
-    var duplicateStopped = new CountDownLatch(1);
-    var collected = new AtomicInteger();
-    var applied = new AtomicInteger();
-    var sharedPass = new AtomicReference<ProgressableTextEditorHighlightingPass>();
+    AtomicBoolean enabled = new AtomicBoolean();
+    AtomicReference<Editor> owner = new AtomicReference<>();
+    CountDownLatch ownerStarted = new CountDownLatch(1);
+    CountDownLatch ownerStopped = new CountDownLatch(1);
+    CountDownLatch duplicateStopped = new CountDownLatch(1);
+    AtomicInteger collected = new AtomicInteger();
+    AtomicInteger applied = new AtomicInteger();
+    AtomicReference<ProgressableTextEditorHighlightingPass> sharedPass = new AtomicReference<>();
     class SharedPass extends ProgressableTextEditorHighlightingPass implements DumbAware {
       SharedPass(PsiFile file, Editor editor) {
         super(project, editor.getDocument(), "Test pass", file, editor,
@@ -1955,7 +1956,7 @@ public class DaemonRespondToChangesTest {
       if (editor != owner.get()) {
         awaitSharedHighlightingPass(duplicateFirst ? ownerStarted : ownerStopped);
       }
-      var pass = new SharedPass(file, editor);
+      SharedPass pass = new SharedPass(file, editor);
       if (editor == owner.get()) {
         sharedPass.set(pass);
       }
@@ -1964,25 +1965,25 @@ public class DaemonRespondToChangesTest {
     fixture.configureByText(JavaFileType.INSTANCE, "class X {}");
     PsiFile psiFile = fixture.getFile();
     waitForDaemonToFinish(psiFile);
-    var document = fixture.getEditor().getDocument();
-    var provider = new PsiAwareTextEditorProvider();
+    Document document = fixture.getEditor().getDocument();
+    PsiAwareTextEditorProvider provider = new PsiAwareTextEditorProvider();
     Editor[] editors = EdtTestUtil.runInEdtAndGet(() -> {
-      var ownerEditor = EditorFactory.getInstance().createEditor(document, project);
-      var duplicateEditor = EditorFactory.getInstance().createEditor(document, project);
+      Editor ownerEditor = EditorFactory.getInstance().createEditor(document, project);
+      Editor duplicateEditor = EditorFactory.getInstance().createEditor(document, project);
       Disposer.register(fixture.getTestRootDisposable(), () -> EditorFactory.getInstance().releaseEditor(ownerEditor));
       Disposer.register(fixture.getTestRootDisposable(), () -> EditorFactory.getInstance().releaseEditor(duplicateEditor));
       return new Editor[]{ownerEditor, duplicateEditor};
-    });
-    var ownerEditor = editors[0];
-    var duplicateEditor = editors[1];
+    }, false);
+    Editor ownerEditor = editors[0];
+    Editor duplicateEditor = editors[1];
     owner.set(ownerEditor);
-    var ownerComponent = EdtTestUtil.runInEdtAndGet(() -> provider.getTextEditor(ownerEditor).getComponent());
-    var duplicateComponent = EdtTestUtil.runInEdtAndGet(() -> provider.getTextEditor(duplicateEditor).getComponent());
+    JComponent ownerComponent = EdtTestUtil.runInEdtAndGet(() -> provider.getTextEditor(ownerEditor).getComponent(), false);
+    JComponent duplicateComponent = EdtTestUtil.runInEdtAndGet(() -> provider.getTextEditor(duplicateEditor).getComponent(), false);
     project.getMessageBus().connect(fixture.getTestRootDisposable()).subscribe(DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC,
       new DaemonCodeAnalyzer.DaemonListener() {
         @Override
         public void daemonFinished(@NotNull Collection<? extends FileEditor> fileEditors) {
-          for (var fileEditor : fileEditors) {
+          for (FileEditor fileEditor : fileEditors) {
             if (fileEditor instanceof TextEditor textEditor) {
               if (textEditor.getEditor() == ownerEditor) {
                 ownerStopped.countDown();
@@ -2022,7 +2023,7 @@ public class DaemonRespondToChangesTest {
         duplicateStopped.countDown();
         ComponentUtil.forceMarkAsShowing(duplicateComponent, false);
       }
-    });
+    }, false);
   }
 
   private static void awaitSharedHighlightingPass(CountDownLatch latch) {
@@ -3223,15 +3224,15 @@ public class DaemonRespondToChangesTest {
   public void testModalityChangesRespectNestedDaemonSuspensions() {
     DaemonRespondToChangesFixture fixture = daemonFixture.get();
     fixture.runTest(() -> {
-      var first = Disposer.newDisposable(fixture.getTestRootDisposable());
-      var second = Disposer.newDisposable(fixture.getTestRootDisposable());
+      Disposable first = Disposer.newDisposable(fixture.getTestRootDisposable());
+      Disposable second = Disposer.newDisposable(fixture.getTestRootDisposable());
       DaemonCodeAnalyzerImpl daemonCodeAnalyzer = fixture.getDaemonCodeAnalyzer();
       assertTrue(daemonCodeAnalyzer.isUpdateByTimerEnabled());
       EdtTestUtil.runInEdtAndWait(() -> {
           daemonCodeAnalyzer.disableUpdateByTimer(first);
           daemonCodeAnalyzer.disableUpdateByTimer(second);
           try {
-            var modalEntity = new Object();
+            Object modalEntity = new Object();
             LaterInvocator.enterModal(modalEntity);
             try {
               assertFalse(daemonCodeAnalyzer.isUpdateByTimerEnabled());

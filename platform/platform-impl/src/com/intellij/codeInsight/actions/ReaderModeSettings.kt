@@ -7,7 +7,9 @@ import com.intellij.codeWithMe.ClientId
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.readActionBlocking
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -66,7 +68,7 @@ interface ReaderModeSettings : Disposable {
       }
 
       if (canComputeSynchronously()) {
-        val matchMode = matchMode(project, file, editor)
+        val matchMode = ReadAction.computeBlocking<Boolean, RuntimeException> {matchMode(project, file, editor) }
         if (matchMode || forceUpdate) {
           applyModeChanged(project = project, editor = editor, matchMode = matchMode, fileIsOpenAlready = fileIsOpenAlready)
         }

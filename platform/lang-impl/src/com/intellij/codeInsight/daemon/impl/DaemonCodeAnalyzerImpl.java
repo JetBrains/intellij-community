@@ -691,6 +691,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
   @Override
   @ApiStatus.Internal
   @VisibleForTesting
+  @RequiresReadLock
   public boolean isAllAnalysisFinished(@NotNull PsiFile psiFile) {
     if (myDisposed) {
       return false;
@@ -1449,7 +1450,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
       EditorColorsScheme scheme = editor == null ? null : editor.getColorsScheme();
       CodeInsightContext cachedContext = editor != null ? EditorContextManager.getCachedEditorContext(editor, myProject) : null;
       CodeInsightContext context = cachedContext != null ? cachedContext : CodeInsightContexts.anyContext();
-      PsiFile psiFileToSubmit = TextEditorBackgroundHighlighter.getCachedFileToHighlight(myProject, virtualFile, context);
+      PsiFile psiFileToSubmit = ReadAction.computeBlocking(()->TextEditorBackgroundHighlighter.getCachedFileToHighlight(myProject, virtualFile, context));
       if (psiFileToSubmit == null || document == null) {
         if (PassExecutorService.LOG.isDebugEnabled()) {
           String reason = document == null

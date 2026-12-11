@@ -87,6 +87,7 @@ public abstract class DaemonCodeAnalyzerEx extends DaemonCodeAnalyzer {
    * Do not perform any meaningful work inside the processor because iteration is performed under MarkupModel lock
    */
   // todo IJPL-339 mark deprecated
+  @RequiresReadLock
   public static boolean processHighlights(@NotNull MarkupModelEx model,
                                           @NotNull Project project,
                                           @Nullable("null means all") HighlightSeverity minSeverity,

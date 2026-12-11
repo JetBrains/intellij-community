@@ -313,7 +313,7 @@ public interface CodeInsightTestFixture extends IdeaProjectTestFixture {
   long checkHighlighting(boolean checkWarnings, boolean checkInfos, boolean checkWeakWarnings);
 
   /**
-   * Checks highlighting of the file loaded into the in-memory editor.
+   * Runs highlighting of the file loaded into the in-memory editor.
    * <p>
    * To load the file in to the in-memory editor, use the {@code configure*} family of methods,
    * for example {@link #configureByText(String, String)} or {@link #configureByFile(String)}}.

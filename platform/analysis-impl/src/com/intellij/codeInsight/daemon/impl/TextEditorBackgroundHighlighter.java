@@ -26,6 +26,7 @@ import com.intellij.psi.impl.PsiFileEx;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -55,6 +56,7 @@ public final class TextEditorBackgroundHighlighter implements BackgroundEditorHi
   }
 
   @RequiresBackgroundThread
+  @RequiresReadLock
   private @NotNull List<TextEditorHighlightingPass> createPasses() {
     ThreadingAssertions.assertBackgroundThread();
     if (project.isDisposed()) {
@@ -119,6 +121,7 @@ public final class TextEditorBackgroundHighlighter implements BackgroundEditorHi
   }
 
   @ApiStatus.Internal
+  @RequiresReadLock
   public static @Nullable PsiFile renewFile(@NotNull Project project, @NotNull Document document, @NotNull CodeInsightContext context)  {
     PsiFile psiFile = PsiDocumentManager.getInstance(project).getPsiFile(document, context);
     if (psiFile instanceof PsiCompiledFile compiled) {
@@ -135,6 +138,7 @@ public final class TextEditorBackgroundHighlighter implements BackgroundEditorHi
    * Guarantees no expensive PSI creation/decompilation ops are performed here
    */
   @ApiStatus.Internal
+  @RequiresReadLock
   public static @Nullable PsiFile getCachedFileToHighlight(@NotNull Project project,
                                                            @NotNull VirtualFile virtualFile,
                                                            @NotNull CodeInsightContext context) {
