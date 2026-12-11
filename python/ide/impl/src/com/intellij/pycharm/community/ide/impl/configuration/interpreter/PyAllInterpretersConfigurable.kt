@@ -251,7 +251,7 @@ internal class PyAllInterpretersConfigurable(private val project: Project) : Sea
   override fun reset() {
     pendingRemovals.clear()
     perRowSdkModified = false
-    reloadList()
+    reloadList(forceRefresh = true)
   }
 
   override fun apply() {
@@ -263,11 +263,11 @@ internal class PyAllInterpretersConfigurable(private val project: Project) : Sea
   }
 
   @RequiresEdt
-  private fun reloadList(preferredSelection: Sdk? = null) {
+  private fun reloadList(preferredSelection: Sdk? = null, forceRefresh: Boolean = false) {
     val previouslySelected = (preferredSelection?.name ?: selectedInterpreter()?.sdk?.name)?.let(::PySdkName)
     val allEditable = listedPythonSdks(project, pendingRemovals)
     PyPackageCoroutine.launch(project, Dispatchers.IO) {
-      val interpreters = allEditable.map { it.pythonInterpreterAsync() }
+      val interpreters = interpretersOf(allEditable, forceRefresh)
       val moduleBasePaths = project.getPyProjects().mapTo(HashSet()) { it.baseDir }
       val visible = filterInterpreters(interpreters, hideOthers, moduleBasePaths)
       withContext(Dispatchers.EDT) {
@@ -616,6 +616,10 @@ internal fun PythonInterpreter.editorFor(project: Project, parent: Configurable)
 /** Opens the legacy interpreter-paths dialog for this interpreter. Returns `true` when the user changed the paths. */
 internal suspend fun PythonInterpreter.openPathsDialog(project: Project): Boolean =
   PyInterpreterPathsDialogLauncher.open(project, sdk)
+
+/** The interpreters of [sdks]. With [forceRefresh], each one is detected again, so an interpreter that is gone shows as invalid. */
+internal suspend fun interpretersOf(sdks: List<Sdk>, forceRefresh: Boolean): List<PythonInterpreter> =
+  sdks.map { it.pythonInterpreterAsync(forceRefresh) }
 
 /**
  * Pure filter for the "hide interpreters that belong to another project" toggle. Passing `hideOthers = false`
