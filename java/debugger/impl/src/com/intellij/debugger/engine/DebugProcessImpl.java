@@ -2725,6 +2725,9 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
   }
 
   private class PauseCommand extends DebuggerCommandImpl {
+    /** Active debugger agent thread. Shouldn't take the lead on pause. */
+    private static final String OVERHEAD_DETECTOR_TIMER_THREAD_NAME = "IntelliJ Debugger Overhead Detector Coarse Timer";
+
     private final @Nullable ThreadReferenceProxyImpl myPredefinedThread;
 
     PauseCommand(@Nullable ThreadReferenceProxyImpl thread) {
@@ -2764,6 +2767,11 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
 
         @Override
         public boolean processLocatableEvent(@NotNull SuspendContextCommandImpl action, LocatableEvent event) {
+          SuspendContextImpl context = action.getSuspendContext();
+          var eventThread = context != null ? context.getEventThread() : null;
+          if (eventThread != null && OVERHEAD_DETECTOR_TIMER_THREAD_NAME.equals(eventThread.name())) {
+            return false;
+          }
           getRequestsManager().deleteRequest(this);
           var evaluatableContext = action.getSuspendContext();
           // evaluatableContextObtained future is used to timeout on getting the suspendContext,
