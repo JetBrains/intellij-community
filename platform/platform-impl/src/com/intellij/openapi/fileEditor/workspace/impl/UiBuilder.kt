@@ -175,6 +175,9 @@ internal class UiBuilder(
             openedFiles = openedFiles,
           )
           window.pendingTabs.addAll(pendingTabs)
+          if (openedFiles.none { it.isCurrentTab } && pendingTabs.any { it.fileEntry.currentInTab }) {
+            window.startupFallbackSelection = window.selectedComposite
+          }
           window.updateTabsVisibility()
           addChild(window.component)
           splitters.addWindow(window)

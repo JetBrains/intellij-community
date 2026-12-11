@@ -117,10 +117,19 @@ private suspend fun ProjectEditorTree.restorePendingTabsOfWindow(
         if (window.owner.currentWindow == null) {
           window.owner.setCurrentWindow(window)
         }
+        val selectedBeforeAdd = window.selectedComposite
         window.tabbedPane.addRestoredTab(tabToOpen.tab, entry.index.coerceAtMost(window.tabCount))
         restoredTabAdded(window, tabToOpen.tab)
-        if (tabToOpen.isCurrentTab && window.selectedComposite == null) {
-          window.setCurrentCompositeAndSelectTab(tabToOpen.tab)
+        if (tabToOpen.isCurrentTab) {
+          // the restore selected a fallback tab while this tab was pending, so the saved current tab takes the selection back
+          if (window.selectedComposite == null || window.selectedComposite === window.startupFallbackSelection) {
+            window.setCurrentCompositeAndSelectTab(tabToOpen.tab)
+          }
+          window.startupFallbackSelection = null
+        }
+        else if (selectedBeforeAdd == null && window.selectedComposite != null) {
+          // the empty window selected this restored tab on its own, so it is a fallback too
+          window.startupFallbackSelection = window.selectedComposite
         }
       }
       window.updateTabsVisibility()

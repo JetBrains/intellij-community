@@ -145,6 +145,9 @@ class EditorWindow internal constructor(
   /** The pending tabs of this window. The save writes them at their index. Use it only on the EDT. */
   internal val pendingTabs: MutableList<PendingTabEntry> = ArrayList()
 
+  /** The composite that the startup restore selected while the saved current tab was still pending. Use it only on the EDT. */
+  internal var startupFallbackSelection: EditorComposite? = null
+
   val isShowing: Boolean
     get() = component.isShowing
 

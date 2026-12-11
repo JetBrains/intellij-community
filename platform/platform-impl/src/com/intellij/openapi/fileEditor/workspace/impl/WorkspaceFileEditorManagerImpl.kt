@@ -505,7 +505,7 @@ internal class WorkspaceFileEditorManagerImpl(
           pendingTabs.add(PendingTabEntry(memberKey = place.memberKey, index = index, element = place.element, fileEntry = place.fileEntry))
         }
         else if (place is TabInfo && place in closingTabs) {
-          val element = writeFileEntry(project = project, tab = place, isSelected = false, delayedStates = delayedStates)
+          val element = writeFileEntry(project = project, tab = place, isSelected = place.composite === window.selectedComposite, delayedStates = delayedStates)
           pendingTabs.add(PendingTabEntry(memberKey = memberKey, index = index, element = element, fileEntry = parseFileEntry(element, ideFingerprint())))
         }
       }
