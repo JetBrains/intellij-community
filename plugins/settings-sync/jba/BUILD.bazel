@@ -110,8 +110,8 @@ jvm_library(
         "//platform/testFramework",
         "//libraries/mockito",
         "//libraries/kotlinx/coroutines/test",
-        "//libraries/junit4",
         "//libraries/junit6",
+        "//platform/testFramework/junit5",
     ],
 )
 ### auto-generated section `build intellij.settingsSync.tests` end
