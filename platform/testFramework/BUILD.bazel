@@ -210,6 +210,7 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/structure-view-impl:structureView",
         "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
         "//platform/todo",
         "//platform/util-class-loader:util-classLoader",
         "//platform/workspace/jps",

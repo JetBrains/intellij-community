@@ -5,15 +5,15 @@ import com.intellij.GroupBasedTestClassFilter;
 import com.intellij.PatternListTestClassFilter;
 import com.intellij.TestClassesFilter;
 import com.intellij.openapi.util.text.StringUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
 import java.util.Collections;
 import java.util.List;
 
 import static com.intellij.GroupBasedTestClassFilter.createOn;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestClassesFilterTest {
   private static final String FILTER_TEXT = """

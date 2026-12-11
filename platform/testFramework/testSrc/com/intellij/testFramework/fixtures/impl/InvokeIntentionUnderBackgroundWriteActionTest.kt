@@ -3,17 +3,28 @@ package com.intellij.testFramework.fixtures.impl
 
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.application.useBackgroundWriteAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.TimeoutUtil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -25,47 +36,57 @@ import kotlin.concurrent.thread
  * have run (IJPL-257006).
  *
  * The test holds the write-intent lock on the EDT, so a background write action that it starts stays pending, and the
- * EDT queue holds back every `invokeLater` runnable until that write action ends. Each `test*` method only calls its
- * `doTest*` body, because JUnit 3 reports the synthetic `test...$lambda$N` method of a Kotlin lambda as a non-public test.
+ * EDT queue holds back every `invokeLater` runnable until that write action ends. Each `doTest*` body runs on the EDT, which
+ * holds the write-intent lock.
  */
-class InvokeIntentionUnderBackgroundWriteActionTest : BasePlatformTestCase() {
+@TestApplication
+class InvokeIntentionUnderBackgroundWriteActionTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  override fun shouldRunTest(): Boolean {
-    return super.shouldRunTest() && useBackgroundWriteAction
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun assumeBackgroundWriteAction() {
+    assumeTrue(useBackgroundWriteAction)
   }
 
   /**
    * A background write action is pending before the intention runs (IJPL-257006); `invokeIntention` must release the
    * write-intent lock while it waits.
    */
-  fun testIntentionRunsWhileBackgroundWriteActionIsPending() {
-    this.doTestIntentionRunsWhileBackgroundWriteActionIsPending()
+  @Test
+  fun testIntentionRunsWhileBackgroundWriteActionIsPending(): Unit = timeoutRunBlocking {
+    doTestIntentionRunsWhileBackgroundWriteActionIsPending()
   }
 
   /**
    * The intention queues a runnable, and a background write action becomes pending before that runnable runs. Swift
    * create-from-usage fixes start their template in such a runnable.
    */
-  fun testRunnableQueuedByIntentionRunsWhenWriteActionBecomesPending() {
-    this.doTestRunnableQueuedByIntentionRuns()
+  @Test
+  fun testRunnableQueuedByIntentionRunsWhenWriteActionBecomesPending(): Unit = timeoutRunBlocking {
+    doTestRunnableQueuedByIntentionRuns()
   }
 
-  fun testExceptionFromIntentionReachesCaller() {
-    this.doTestExceptionFromIntentionReachesCaller()
+  @Test
+  fun testExceptionFromIntentionReachesCaller(): Unit = timeoutRunBlocking {
+    doTestExceptionFromIntentionReachesCaller()
   }
 
-  private fun doTestIntentionRunsWhileBackgroundWriteActionIsPending() {
-    this.myFixture.configureByText("a.txt", "<caret>before")
+  private suspend fun doTestIntentionRunsWhileBackgroundWriteActionIsPending(): Unit = withContext(Dispatchers.EDT) {
+    myFixture.configureByText("a.txt", "<caret>before")
     val intention = ReplaceTextIntention("after")
     val writeActionRan = AtomicBoolean()
     val writeActionFinished = CompletableFuture<Unit>()
     startPendingBackgroundWriteAction(100, writeActionRan, writeActionFinished)
     try {
-      this.myFixture.launchAction(intention)
+      myFixture.launchAction(intention)
 
-      assertEquals("launchAction returned before the intention ran", 1, intention.invocationCount.get())
-      assertTrue("The background write action did not run, so the case was not reproduced", writeActionRan.get())
-      this.myFixture.checkResult("after")
+      assertEquals(1, intention.invocationCount.get(), "launchAction returned before the intention ran")
+      assertTrue(writeActionRan.get(), "The background write action did not run, so the case was not reproduced")
+      myFixture.checkResult("after")
       writeActionFinished.get(30, TimeUnit.SECONDS)
     }
     finally {
@@ -74,24 +95,25 @@ class InvokeIntentionUnderBackgroundWriteActionTest : BasePlatformTestCase() {
     }
   }
 
-  private fun doTestRunnableQueuedByIntentionRuns() {
-    this.myFixture.configureByText("a.txt", "<caret>text")
+  private suspend fun doTestRunnableQueuedByIntentionRuns(): Unit = withContext(Dispatchers.EDT) {
+    myFixture.configureByText("a.txt", "<caret>text")
     val intention = QueueingIntention()
 
-    this.myFixture.launchAction(intention)
+    myFixture.launchAction(intention)
 
-    assertTrue("launchAction returned while the EDT queue held back a runnable that the intention queued",
-               intention.queuedRunnableExecuted.get())
-    assertTrue("The queued runnable ran before the write action, so the case was not reproduced",
-               intention.queuedRunnableRanAfterWriteAction.get())
+    assertTrue(intention.queuedRunnableExecuted.get(),
+               "launchAction returned while the EDT queue held back a runnable that the intention queued")
+    assertTrue(intention.queuedRunnableRanAfterWriteAction.get(),
+               "The queued runnable ran before the write action, so the case was not reproduced")
     intention.writeActionFinished.get(30, TimeUnit.SECONDS)
   }
 
-  private fun doTestExceptionFromIntentionReachesCaller() {
-    this.myFixture.configureByText("a.txt", "<caret>text")
-    assertThrows(IllegalStateException::class.java, ThrowingIntention.MESSAGE, ThrowableRunnable<Throwable> {
-      this.myFixture.launchAction(ThrowingIntention())
-    })
+  private suspend fun doTestExceptionFromIntentionReachesCaller(): Unit = withContext(Dispatchers.EDT) {
+    myFixture.configureByText("a.txt", "<caret>text")
+    val exception = assertThrows(IllegalStateException::class.java) {
+      myFixture.launchAction(ThrowingIntention())
+    }
+    assertTrue(exception.message.orEmpty().contains(ThrowingIntention.MESSAGE), exception.message)
   }
 }
 

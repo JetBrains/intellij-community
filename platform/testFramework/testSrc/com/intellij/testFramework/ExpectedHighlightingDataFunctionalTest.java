@@ -4,19 +4,32 @@ package com.intellij.testFramework;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.codeInspection.ProblemsHolder;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiPlainText;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.junit.ComparisonFailure;
+import org.junit.jupiter.api.Test;
 
-public class ExpectedHighlightingDataFunctionalTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@TestApplication
+public class ExpectedHighlightingDataFunctionalTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  @Test
   public void testExpectedWarning() {
     doTest("<warning descr=\"Magic problem\">just some text</warning>", new MySimpleInspection());
   }
 
+  @Test
   public void testUnexpectedWarning() {
     try {
       doTest("just some text", new MySimpleInspection());
@@ -24,11 +37,12 @@ public class ExpectedHighlightingDataFunctionalTest extends BasePlatformTestCase
     catch (ComparisonFailure failure) {
       String message = failure.getMessage();
       String firstLine = message.split("\n")[0];
-      assertSameLines(
+      assertEquals(
         "hello.txt: extra (1:1/14 at offset 0): 'just some text' (Magic problem) [HighlightInfoTypeImpl[severity=WARNING, key=WARNING_ATTRIBUTES]]", firstLine);
     }
   }
 
+  @Test
   public void testDoubleMessage() {
     try {
       doTest("<warning descr=\"Magic problem\">just some text</warning>", new MyDoubleInspection());
@@ -36,10 +50,11 @@ public class ExpectedHighlightingDataFunctionalTest extends BasePlatformTestCase
     catch (ComparisonFailure failure) {
       String message = failure.getMessage();
       String firstLine = message.split("\n")[0];
-      assertSameLines("hello.txt: duplicated (1:1/14 at offset 0): 'just some text' (Magic problem)", firstLine);
+      assertEquals("hello.txt: duplicated (1:1/14 at offset 0): 'just some text' (Magic problem)", firstLine);
     }
   }
 
+  @Test
   public void testExpectedDuplicationWasNotFound() {
     try {
       ExpectedHighlightingData.expectedDuplicatedHighlighting(
@@ -48,20 +63,20 @@ public class ExpectedHighlightingDataFunctionalTest extends BasePlatformTestCase
     }
     catch (IllegalStateException failure) {
       String message = failure.getMessage();
-      assertSameLines(ExpectedHighlightingData.EXPECTED_DUPLICATION_MESSAGE, message);
+      assertEquals(ExpectedHighlightingData.EXPECTED_DUPLICATION_MESSAGE, message);
     }
   }
 
 
   private void doTest(@NotNull String text, LocalInspectionTool inspection) {
-    myFixture.configureByText("hello.txt", text);
+    codeInsightFixture.get().configureByText("hello.txt", text);
 
     try {
-      myFixture.enableInspections(inspection);
-      myFixture.checkHighlighting();
+      codeInsightFixture.get().enableInspections(inspection);
+      codeInsightFixture.get().checkHighlighting();
     }
     finally {
-      myFixture.disableInspections(inspection);
+      codeInsightFixture.get().disableInspections(inspection);
     }
   }
 

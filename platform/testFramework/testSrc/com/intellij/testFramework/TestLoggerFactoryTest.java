@@ -3,15 +3,17 @@ package com.intellij.testFramework;
 
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.LowMemoryWatcher;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestLoggerFactoryTest {
   static {
@@ -19,13 +21,14 @@ public class TestLoggerFactoryTest {
   }
   private Logger LOG;
 
-  @Before
+  @BeforeEach
   public void setup() {
     LOG = Logger.getInstance(TestLoggerFactoryTest.class);
     assertTrue(LOG.isDebugEnabled());
     assertEquals("com.intellij.testFramework.TestLoggerFactory$TestLogger", LOG.getClass().getName());
   }
-  @Test(timeout=60_000)
+  @Test
+  @Timeout(value = 60, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testHugeLogDebugWontCauseOOME() {
     String string = " ".repeat(40_000_000);
     for (int i=0; i<1000*40; i++) {
@@ -45,7 +48,8 @@ public class TestLoggerFactoryTest {
       return null;
     });
   }
-  @Test(timeout=30_000)
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testTimeStampIsNotReformattedConstantlyPerformance() {
     String smallStr = " ".repeat(10);
     for (int i=0; i<100_100_000; i++) {
@@ -54,6 +58,6 @@ public class TestLoggerFactoryTest {
 
     final int MAX_BUFFER_LENGTH = Math.max(1024, Integer.getInteger("idea.single.test.log.max.length", 10_000_000));
     String buffer = ((TestLoggerFactory)Logger.getFactory()).toBuffer();
-    assertTrue(buffer.length() +":"+MAX_BUFFER_LENGTH, buffer.length() <= MAX_BUFFER_LENGTH);
+    assertTrue(buffer.length() <= MAX_BUFFER_LENGTH, buffer.length() +":"+MAX_BUFFER_LENGTH);
   }
 }
