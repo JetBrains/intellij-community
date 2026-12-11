@@ -26,6 +26,7 @@ import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
+import com.intellij.util.concurrency.ThreadingAssertions
 import org.jetbrains.annotations.Nls
 import java.net.MalformedURLException
 import java.net.URL
@@ -40,27 +41,30 @@ class RemoteRepositoriesConfigurable(private val project: Project) : SearchableC
   private val servicesModel = CollectionListModel<String>()
   private val reposModel = CollectionListModel<RemoteRepositoryDescription>()
 
-  private val jarRepositoryList = JBList<RemoteRepositoryDescription>()
-  private val serviceList = JBList<String>()
-
-  private val addRepoButton = mnemonicButton(JavaUiBundle.message("button.add2")).apply { isFocusable = false }
-  private val editRepoButton = mnemonicButton(JavaUiBundle.message("button.edit2"))
-  private val removeRepoButton = mnemonicButton(JavaUiBundle.message("button.remove2"))
-  private val resetToDefaultReposButton = mnemonicButton(JavaUiBundle.message("button.reset.defaults"))
-
-  private val addServiceButton = mnemonicButton(JavaUiBundle.message("button.add")).apply { isFocusable = false }
-  private val editServiceButton = mnemonicButton(JavaUiBundle.message("button.edit"))
-  private val removeServiceButton = mnemonicButton(JavaUiBundle.message("button.remove"))
-  private val testServiceButton = mnemonicButton(JavaUiBundle.message("button.test"))
-  private val resetToDefaultServicesButton = mnemonicButton(JavaUiBundle.message("button.reset.defaults"))
-
   private val workspaceModel: WorkspaceModel = WorkspaceModel.getInstance(project)
   private var mutableEntityStorage: MutableEntityStorage = MutableEntityStorage.from(workspaceModel.currentSnapshot)
 
-  private val mainPanel: JComponent = buildMainPanel()
+  // The platform can instantiate a configurable on a background thread. Swing components must be created on the EDT,
+  // so the UI is built lazily from createComponent(), which the platform calls on the EDT.
+  private val jarRepositoryList: JBList<RemoteRepositoryDescription> by lazy { JBList() }
+  private val serviceList: JBList<String> by lazy { JBList() }
 
-  init {
+  private val addRepoButton by lazy { mnemonicButton(JavaUiBundle.message("button.add2")).apply { isFocusable = false } }
+  private val editRepoButton by lazy { mnemonicButton(JavaUiBundle.message("button.edit2")) }
+  private val removeRepoButton by lazy { mnemonicButton(JavaUiBundle.message("button.remove2")) }
+  private val resetToDefaultReposButton by lazy { mnemonicButton(JavaUiBundle.message("button.reset.defaults")) }
+
+  private val addServiceButton by lazy { mnemonicButton(JavaUiBundle.message("button.add")).apply { isFocusable = false } }
+  private val editServiceButton by lazy { mnemonicButton(JavaUiBundle.message("button.edit")) }
+  private val removeServiceButton by lazy { mnemonicButton(JavaUiBundle.message("button.remove")) }
+  private val testServiceButton by lazy { mnemonicButton(JavaUiBundle.message("button.test")) }
+  private val resetToDefaultServicesButton by lazy { mnemonicButton(JavaUiBundle.message("button.reset.defaults")) }
+
+  private val mainPanel: JComponent by lazy {
+    ThreadingAssertions.assertEventDispatchThread()
+    val panel = buildMainPanel()
     configControls()
+    panel
   }
 
   override fun getDisplayName(): String = JavaUiBundle.message("configurable.RemoteRepositoriesConfigurable.display.name")
