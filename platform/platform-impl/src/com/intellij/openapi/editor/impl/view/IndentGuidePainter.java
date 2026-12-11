@@ -57,6 +57,7 @@ public final class IndentGuidePainter {
   private final CharSequence chars;
   private final FoldingModelInternal foldingModel;
   private final boolean joinedLines; // a collapsed fold region joins lines
+  private final boolean collapsedFolds; // the editor has a collapsed fold region
   private final InlayModel inlayModel;
   private final VisualLineRows visualLineRows;
   private final Rectangle clip;
@@ -101,6 +102,8 @@ public final class IndentGuidePainter {
     this.chars = document.luckyChars();
     this.foldingModel = view.getFoldingModel();
     this.joinedLines = foldingModel.getTotalNumberOfFoldedLines() > 0;
+    FoldRegion[] topLevelFolds = foldingModel.fetchTopLevel();
+    this.collapsedFolds = topLevelFolds != null && topLevelFolds.length > 0;
     this.inlayModel = view.getInlayModel();
     this.visualLineRows = new VisualLineRows(document, view, view.getSoftWrapModel().getRegisteredSoftWraps());
     this.clip = clip;
@@ -395,16 +398,31 @@ public final class IndentGuidePainter {
   }
 
   /**
-   * Returns the guide column on the opening line and its x. When a collapsed fold region joins the opening line to an
-   * earlier visual line, the column is the indent of the opening line.
+   * Returns the guide column on the opening line and its x. When a collapsed fold region covers a part of the opening line
+   * before its first character, or joins the line to an earlier visual line, the column is the indent of the opening line.
    */
   private VisualPoint guideStart(int openingLine, int indentOffset, int indentVisualLine) {
-    int lineStart = document.lineStartOffset(openingLine);
-    if (!joinedLines || EditorUtil.getNotFoldedLineStartOffset(document, foldingModel, lineStart, false) == lineStart) {
+    if (!collapsedFolds || !isIndentFolded(document.lineStartOffset(openingLine), indentOffset)) {
       return view.offsetToVisualPoint(indentOffset);
     }
     VisualPosition position = new VisualPosition(indentVisualLine, viewSnapshot.offsetToLogicalPosition(indentOffset).column);
     return new VisualPoint(position, (float)view.visualPositionToXY(position).getX());
+  }
+
+  /**
+   * Tells whether a collapsed fold region covers an offset before {@code indentOffset} that is at or after
+   * {@code lineStart}, or the line separator before {@code lineStart}.
+   */
+  private boolean isIndentFolded(int lineStart, int indentOffset) {
+    if (indentOffset == 0) {
+      return false;
+    }
+    if (foldingModel.getCollapsedRegionAtOffset(indentOffset - 1) != null) {
+      return true;
+    }
+    int index = foldingModel.getLastCollapsedRegionBefore(indentOffset - 1);
+    FoldRegion[] topLevelFolds = foldingModel.fetchTopLevel();
+    return index >= 0 && topLevelFolds != null && topLevelFolds[index].getEndOffset() >= lineStart;
   }
 
   /**

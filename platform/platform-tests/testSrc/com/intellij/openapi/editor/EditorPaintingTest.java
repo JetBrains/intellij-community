@@ -355,6 +355,23 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
     myFixture.runTest(() -> checkIndentGuideAfterFold("  if {\n    a\n  } else {\n    b\n  }\nx", "{\n    a\n  }"));
   }
 
+  @Test
+  public void testIndentGuideAfterFoldThatEndsAtStartOfOpeningLine() {
+    myFixture.runTest(() -> checkIndentGuideAfterFold("a\nb\n    c {\n      d\n    }\nx", "b\n"));
+  }
+
+  @Test
+  public void testIndentGuideAfterFoldInIndent() {
+    myFixture.runTest(() -> {
+      checkIndentGuideAfterFold("a\nb\n    c {\n      d\n    }\nx", "  ");
+      Editor editor = myFixture.getEditor();
+      editor.getColorsScheme().setColor(EditorColors.SELECTED_INDENT_GUIDE_COLOR, Color.blue);
+      editor.getCaretModel().moveToLogicalPosition(new LogicalPosition(3, 4));
+      editor.getIndentsModel().assumeIndents(List.of(new IndentGuideDescriptor(4, 2, 4)));
+      assertTrue(containsColor(paintEditor(false, null, null), Color.blue), "the guide in the logical indent column is the caret guide");
+    });
+  }
+
   /**
    * Adds a red indent guide from the line 2 to the line 4 of {@code text}. Checks that a collapsed fold region of
    * {@code foldedText} keeps the guide at the indent of the line 2.
