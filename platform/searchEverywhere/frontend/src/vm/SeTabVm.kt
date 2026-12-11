@@ -231,7 +231,7 @@ class SeTabVmImpl(
                 SeLog.log(SeLog.THROTTLING) { "Will throttle with accumulation (pattern = $searchPattern, searchId = $searchId)" }
                 resultsFlowWithAdaptedPresentations.throttledWithAccumulation(shouldPassItem = {
                   item -> item !is SeResultEndEvent && item !is SeResultSkippedEvent
-                })
+                }, firstItemThrottlingMs = FIRST_ITEM_THROTTLE)
               }
               else {
                 SeLog.log(SeLog.THROTTLING) { "Will not throttle (pattern = $searchPattern, searchId = $searchId)" }
@@ -394,6 +394,9 @@ class SeTabVmImpl(
 private const val ESSENTIALS_THROTTLE_DELAY: Long = 100
 private const val ESSENTIALS_ENOUGH_COUNT: Int = 15
 private const val FAST_PASS_THROTTLE: Long = 100
+
+/** The wait after the first result on a tab without essential providers. The full window is too long for a slow provider. */
+private const val FIRST_ITEM_THROTTLE: Long = 100
 
 private fun Flow<SeResultEvent>.throttleUntilEssentialsArrive(essentialProviderIds: Set<SeProviderId>): Flow<ThrottledItems<SeResultEvent>> {
   val essentialProvidersCounts = essentialProviderIds.associateWith { 0 }.toMutableMap()

@@ -18,12 +18,16 @@ private const val DEFAULT_RESULT_COUNT_TO_STOP_THROTTLING: Int = 15
 /**
  * Accumulate results until DEFAULT_RESULT_THROTTLING_MS has past or DEFAULT_RESULT_COUNT_TO_STOP_THROTTLING items where received,
  * then send the first batch of items inside ThrottledAccumulatedItems, and then send on demand one by one ThrottledOneItem.
+ *
+ * [firstItemThrottlingMs] counts from the first accumulated item. When it elapses first, the batch goes out then.
+ * So a slow producer does not hold its first results for the whole [resultThrottlingMs] window.
  */
 @ApiStatus.Internal
 fun <T> Flow<T>.throttledWithAccumulation(resultThrottlingMs: Long = DEFAULT_RESULT_THROTTLING_MS,
                                           shouldPassItem: (T) -> Boolean = { true },
-                                          resultCountToStopThrottling: Int = DEFAULT_RESULT_COUNT_TO_STOP_THROTTLING): Flow<ThrottledItems<T>> =
-  throttledWithAccumulation(resultThrottlingMs, shouldPassItem, 0, { false }) { _, accumulatedSize ->
+                                          resultCountToStopThrottling: Int = DEFAULT_RESULT_COUNT_TO_STOP_THROTTLING,
+                                          firstItemThrottlingMs: Long? = null): Flow<ThrottledItems<T>> =
+  throttledWithAccumulation(resultThrottlingMs, shouldPassItem, 0, { false }, firstItemThrottlingMs) { _, accumulatedSize ->
     if (accumulatedSize >= resultCountToStopThrottling) 0 else null
   }
 
@@ -33,6 +37,7 @@ fun <T> Flow<T>.throttledWithAccumulation(resultThrottlingMs: Long = DEFAULT_RES
                                           shouldPassItem: (T) -> Boolean,
                                           fastPassThrottlingMs: Long,
                                           shouldFastPassItem: (T) -> Boolean,
+                                          firstItemThrottlingMs: Long? = null,
                                           shouldStopThrottlingAfterDelay: (T, Int) -> Long?): Flow<ThrottledItems<T>> {
   val originalFlow = this
   return channelFlow {
@@ -40,6 +45,7 @@ fun <T> Flow<T>.throttledWithAccumulation(resultThrottlingMs: Long = DEFAULT_RES
     var pendingBatch: MutableList<T>? = mutableListOf() // null -> no more throttling
     var stopRequestWasScheduled = false
     var sendFastPassBatchWasScheduled = false
+    var firstItemSendWasScheduled = false
     val mutex = Mutex()
 
     fun getAndMarkSentFastPassBatch(): List<T> {
@@ -105,6 +111,17 @@ fun <T> Flow<T>.throttledWithAccumulation(resultThrottlingMs: Long = DEFAULT_RES
               }
               else {
                 batch += item
+              }
+
+              if (firstItemThrottlingMs != null && !firstItemSendWasScheduled) {
+                firstItemSendWasScheduled = true
+                parentScope.launch {
+                  delay(firstItemThrottlingMs)
+
+                  mutex.withLock {
+                    sendBatchIfNeeded()
+                  }
+                }
               }
             }
 
