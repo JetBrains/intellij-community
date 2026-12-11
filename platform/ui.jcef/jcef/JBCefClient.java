@@ -43,11 +43,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.beans.PropertyChangeListener;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Vector;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -698,66 +699,50 @@ public final class JBCefClient implements JBCefDisposable {
     myRequestHandler.removeAll(browser);
   }
 
+  /**
+   * The handlers of one kind, for each browser. A callback iterates a snapshot of the list, so a handler that a thread
+   * adds or removes during a callback never breaks it. The {@code onInit} and {@code onClear} actions run under the lock of
+   * this object, so the handler of {@link #myCefClient} follows the empty state of the map.
+   */
   private class HandlerSupport<T> {
     private volatile Map<CefBrowser, List<T>> myMap;
 
-    private synchronized void syncInitMap() {
-      if (myMap == null) {
-        myMap = Collections.synchronizedMap(new LinkedHashMap<>());
+    public synchronized JBCefClient add(@NotNull T handler, @NotNull CefBrowser browser, @NotNull Runnable onInit) {
+      Map<CefBrowser, List<T>> map = myMap;
+      if (map == null) {
+        myMap = map = new ConcurrentHashMap<>();
       }
-    }
-
-    private synchronized List<T> syncInitList(@NotNull CefBrowser browser, @NotNull Runnable onInit) {
-      List<T> list = myMap.get(browser);
+      List<T> list = map.get(browser);
       if (list == null) {
-        if (myMap.isEmpty()) {
+        if (map.isEmpty()) {
           onInit.run();
         }
-        myMap.put(browser, list = Collections.synchronizedList(new LinkedList<>()));
-      }
-      return list;
-    }
-
-    private synchronized void syncRemoveFromMap(@NotNull List<T> list, @NotNull CefBrowser browser, @NotNull Runnable onClear) {
-      if (list.isEmpty()) {
-        myMap.remove(browser);
-        if (myMap.isEmpty()) {
-          onClear.run();
-        }
-      }
-    }
-
-    public JBCefClient add(@NotNull T handler, @NotNull CefBrowser browser, @NotNull Runnable onInit) {
-      if (myMap == null) {
-        syncInitMap();
-      }
-      List<T> list = myMap.get(browser);
-      if (list == null) {
-        list = syncInitList(browser, onInit);
+        map.put(browser, list = new CopyOnWriteArrayList<>());
       }
       list.add(handler);
       return JBCefClient.this;
     }
 
-    public void remove(@NotNull T handler, @NotNull CefBrowser browser, @NotNull Runnable onClear) {
-      if (myMap != null) {
-        List<T> list = myMap.get(browser);
-        if (list != null) {
-          list.remove(handler);
-          if (list.isEmpty()) {
-            syncRemoveFromMap(list, browser, onClear);
-          }
+    public synchronized void remove(@NotNull T handler, @NotNull CefBrowser browser, @NotNull Runnable onClear) {
+      Map<CefBrowser, List<T>> map = myMap;
+      List<T> list = map == null ? null : map.get(browser);
+      if (list == null) return;
+      list.remove(handler);
+      if (list.isEmpty()) {
+        map.remove(browser);
+        if (map.isEmpty()) {
+          onClear.run();
         }
       }
     }
 
-    public void clear() {
+    public synchronized void clear() {
       if (myMap != null) {
         myMap.clear();
       }
     }
 
-    public void removeAll(CefBrowser browser) {
+    public synchronized void removeAll(CefBrowser browser) {
       if (myMap != null) {
         myMap.remove(browser);
       }
