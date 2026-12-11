@@ -287,8 +287,6 @@ public final class JavaPsiModuleUtil {
 
   // The requires graph reads all modules of the project. This search reads only the modules that the source requires.
   private static @NotNull Set<PsiJavaModule> collectTransitiveDependencies(@NotNull PsiJavaModule source) {
-    Project project = source.getProject();
-    GlobalSearchScope scope = GlobalSearchScope.allScope(project);
     Set<PsiJavaModule> dependencies = new HashSet<>();
     Queue<PsiJavaModule> queue = new ArrayDeque<>();
     queue.add(RequiresGraph.getPhysicalModule(source));
@@ -297,8 +295,8 @@ public final class JavaPsiModuleUtil {
         if (!statement.hasModifierProperty(PsiModifier.TRANSITIVE)) continue;
         PsiJavaModuleReference ref = statement.getModuleReference();
         if (ref == null) continue;
-        for (PsiJavaModule dependency : JavaModuleSearch.search(ref.getCanonicalText(), project, scope).findAll()) {
-          if (dependencies.add(dependency)) queue.add(dependency);
+        for (ResolveResult result : ref.multiResolve(false)) {
+          if (result.getElement() instanceof PsiJavaModule dependency && dependencies.add(dependency)) queue.add(dependency);
         }
       }
     }
