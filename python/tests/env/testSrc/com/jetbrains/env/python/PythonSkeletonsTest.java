@@ -109,7 +109,7 @@ public class PythonSkeletonsTest {
         });
 
         myFixture.enableInspections(PyUnresolvedReferencesInspection.class);
-        EdtTestUtil.runInEdtAndWait((() -> myFixture.checkHighlighting(true, false, false)));
+        myFixture.checkHighlighting(true, false, false);
       }
     });
   }
@@ -123,7 +123,7 @@ public class PythonSkeletonsTest {
         EdtTestUtil.runInEdtAndWait((() -> myFixture.configureByFile(runner.get().getTestName() + ".py")));
         myFixture.enableInspections(PyUnresolvedReferencesInspection.class);
 
-        EdtTestUtil.runInEdtAndWait((() -> myFixture.checkHighlighting(true, false, false)));
+        myFixture.checkHighlighting(true, false, false);
       }
     });
   }

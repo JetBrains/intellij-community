@@ -36,10 +36,8 @@ class PyStringConversionWithoutDunderMethodEnvTest {
       override fun runTestOn(sdkHome: String, interpreter: PythonInterpreter?) {
         createTempSdk(sdkHome, SdkCreationType.SDK_PACKAGES_AND_SKELETONS)
         myFixture.enableInspections(PyStringConversionWithoutDunderMethodInspection::class.java)
-        runInEdtAndWait {
-          myFixture.configureByFile("StringConversion.py")
-          myFixture.checkHighlighting(true, false, true)
-        }
+        runInEdtAndWait { myFixture.configureByFile("StringConversion.py") }
+        myFixture.checkHighlighting(true, false, true)
       }
     })
   }
