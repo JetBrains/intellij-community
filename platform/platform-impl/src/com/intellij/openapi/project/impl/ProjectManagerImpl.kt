@@ -871,9 +871,7 @@ open class ProjectManagerImpl : ProjectManagerEx(), Disposable {
     }
   }
 
-  private fun getProjectToClose(options: OpenProjectTask): Project? {
-    return resolveProjectToClose(options, openProjects.toList(), lastFocusedProject = { IdeFocusManager.getGlobalInstance().lastFocusedFrame?.project })
-  }
+  private fun getProjectToClose(options: OpenProjectTask): Project? = projectToCloseOf(options)
 
   private suspend fun doOpenAsync(options: OpenProjectTask, projectIdentityFile: Path): Project? {
     val frameAllocator = createFrameAllocator(projectIdentityFile, options)
@@ -1659,6 +1657,23 @@ internal fun resolveProjectToClose(
   if (openProjects.isEmpty()) return null
   val projectToClose = lastFocusedProject()?.takeIf { it !is LightEditCompatible } ?: openProjects.last()
   return ownerOf(projectToClose)
+}
+
+/**
+ * The project whose frame an open of [options] may reuse now, see [resolveProjectToClose]. The project manager reads the
+ * same answer when the open starts.
+ *
+ * A caller reads it before the open, to decide about the frame from the state of that project, see
+ * [OpenProjectTask.forceReuseFrame]. A caller that then names the project in [OpenProjectTask.projectToClose] gets
+ * the frame of exactly that project.
+ */
+@Internal
+fun projectToCloseOf(options: OpenProjectTask): Project? {
+  return resolveProjectToClose(
+    options = options,
+    openProjects = ProjectManagerEx.getOpenProjects(),
+    lastFocusedProject = { IdeFocusManager.getGlobalInstance().lastFocusedFrame?.project },
+  )
 }
 
 private class ProjectInitHelper(
