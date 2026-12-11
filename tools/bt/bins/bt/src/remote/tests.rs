@@ -46,16 +46,13 @@ fn outcome(argv: &[&str], fake: &FakeRuntime, link: &FakeLink) -> Outcome {
 
 #[test]
 fn the_flags_of_the_host_stay_here_and_the_rest_goes_to_the_host() {
-    let argv: Vec<OsString> = ["--host", "studio", "FooTest", "--host-repo=~/r", "--json", "--", "--host", "x"]
+    let argv: Vec<OsString> = ["--host", "studio", "FooTest", "--json", "--", "--host", "x"]
         .into_iter()
         .map(OsString::from)
         .collect();
     assert_eq!(host_args(&argv), ["FooTest", "--json", "--", "--host", "x"]);
 
-    let after: Vec<OsString> = ["--lane", "fast", "--host=studio", "--host-repo", "~/r"]
-        .into_iter()
-        .map(OsString::from)
-        .collect();
+    let after: Vec<OsString> = ["--lane", "fast", "--host=studio"].into_iter().map(OsString::from).collect();
     assert_eq!(host_args(&after), ["--lane", "fast"]);
 }
 
@@ -83,7 +80,6 @@ fn a_run_goes_to_brd_host_with_the_wrapper_and_answers_its_payload() {
         [RecordedRun {
             alias: "studio".to_owned(),
             checkout: REPO_ROOT.into(),
-            repo: None,
             command: ["./community/tools/bt.cmd", "AgentLaunchTokensTest", "--json"]
                 .map(str::to_owned)
                 .to_vec(),
@@ -115,16 +111,6 @@ fn the_payload_stays_alone_on_the_stdout() {
         serde_json::from_str::<serde_json::Value>(PAYLOAD).expect("the payload of the host")
     );
     assert!(stderr.is_empty(), "{}", String::from_utf8_lossy(&stderr));
-}
-
-#[test]
-fn the_repository_of_the_command_line_reaches_brd_host() {
-    let fake = checkout();
-    let link = link_ending(0, "PASS\n", &[]);
-    outcome(&["--host", "studio", "--host-repo", "/w/idea", "FooTest"], &fake, &link);
-    let run = &link.runs()[0];
-    assert_eq!(run.repo.as_deref(), Some("/w/idea"));
-    assert_eq!(run.command, ["./community/tools/bt.cmd", "FooTest"]);
 }
 
 /// A failed run answers the code of the host, and its kept logs that came back are named once per run directory.

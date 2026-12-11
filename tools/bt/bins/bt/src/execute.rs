@@ -230,10 +230,7 @@ where
         }),
         Invocation::Build(args) => match &args.shared.host {
             Some(alias) => {
-                let host = Host {
-                    alias,
-                    repo: args.shared.host_repo.as_deref(),
-                };
+                let host = Host { alias };
                 run_on_host(&host, args.shared.json, &argv, runtime, link)
             }
             None => execute_build(&args, runtime),
@@ -241,10 +238,7 @@ where
         Invocation::Shards(args) => execute_shards(&args, runtime, &areas),
         Invocation::Run(args) => match &args.shared.host {
             Some(alias) => {
-                let host = Host {
-                    alias,
-                    repo: args.shared.host_repo.as_deref(),
-                };
+                let host = Host { alias };
                 if args.selector.is_none() && args.module.is_none() && args.lane.is_none() {
                     return Err(fail_usage("Pass a selector, --module or --lane; see --help"));
                 }

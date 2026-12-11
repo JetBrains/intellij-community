@@ -263,15 +263,14 @@ it. Without it, bt refuses with 6 and `host_not_installed`, and the message name
 `brd-host` is `openspec/specs/cli/host/spec.md` of Branch Deck. No step of a run uses ssh. The command line is:
 
 ```sh
-brd-host run <alias> --nice 0 --no-outputs --fetch out/bt-runs [--repo <path>] --report-fd 3 -- ./community/tools/bt.cmd <args>
+brd-host run <alias> --nice 0 --no-outputs --fetch out/bt-runs --report-fd 3 -- ./community/tools/bt.cmd <args>
 ```
 
 1. `brd-host` writes HEAD and the local changes as one commit, untracked files included and ignored files left out.
    The index, the files and the refs of the checkout stay as they are, and no ref names the commit. A clean checkout
    ships HEAD itself.
 2. `brd-host` sends the git objects that the host lacks, as a thin pack, to the main repository of the host.
-   `--host-repo` or `BT_HOST_REPO` names that repository. Without them, the host file that `brd-host setup` writes
-   names it.
+   The host file that `brd-host setup` writes names that repository.
 3. The agent checks out the commit in a host slot, and runs `./community/tools/bt.cmd` there with the same arguments,
    less `--host`. Its stderr and the lines of `brd-host` stream here as they come. The stdout of `brd-host` is the
    digest or the `--json` payload, and bt reads it. `brd-host` writes one JSON report of the run to the descriptor 3:

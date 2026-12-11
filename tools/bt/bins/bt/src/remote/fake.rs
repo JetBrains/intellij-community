@@ -12,7 +12,6 @@ type Answer<T> = Mutex<Option<Result<T, HostRefusal>>>;
 pub(crate) struct RecordedRun {
     pub(crate) alias: String,
     pub(crate) checkout: PathBuf,
-    pub(crate) repo: Option<String>,
     pub(crate) command: Vec<String>,
     pub(crate) fetch: Vec<String>,
 }
@@ -62,7 +61,6 @@ impl HostLink for FakeLink {
         self.runs.lock().unwrap_or_else(PoisonError::into_inner).push(RecordedRun {
             alias: alias.to_owned(),
             checkout: request.checkout.to_path_buf(),
-            repo: request.repo.map(str::to_owned),
             command: request.command.to_vec(),
             fetch: request.fetch.to_vec(),
         });

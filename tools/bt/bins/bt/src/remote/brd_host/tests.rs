@@ -91,12 +91,7 @@ impl FakeBrdHost {
 }
 
 fn run_request<'a>(checkout: &'a Path, command: &'a [String], fetch: &'a [String]) -> HostRun<'a> {
-    HostRun {
-        checkout,
-        repo: Some("/w/idea"),
-        command,
-        fetch,
-    }
+    HostRun { checkout, command, fetch }
 }
 
 /// The body of a script that writes `report` to the descriptor 3, `stdout` to the stdout, a line of its own to the
@@ -148,8 +143,6 @@ fn a_run_passes_the_contract_arguments_and_answers_the_stdout_and_the_report() {
             "--no-outputs",
             "--fetch",
             "out/bt-runs",
-            "--repo",
-            "/w/idea",
             "--report-fd",
             "3",
             "--",
@@ -189,8 +182,7 @@ fn the_exit_code_of_the_command_passes_through_bt() {
             "--",
             "./community/tools/bt.cmd",
             "FooTest"
-        ],
-        "without --host-repo, brd-host takes the repository of the host file"
+        ]
     );
 }
 

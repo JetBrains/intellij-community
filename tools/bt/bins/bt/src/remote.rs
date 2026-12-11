@@ -30,8 +30,8 @@ use crate::execute::{JsonPayload, Outcome, infra_payload};
 
 pub(crate) mod brd_host;
 
-/// The flags of this module with a value, which the host run does not get.
-const HOST_FLAGS: [&str; 2] = ["--host", "--host-repo"];
+/// The flag of this module, with a value, which the host run does not get.
+const HOST_FLAG: &str = "--host";
 
 /// The exit code of `brd-host` when the host did not run the command, so a caller can run it locally.
 pub(crate) const NOT_RUN: i32 = 75;
@@ -51,8 +51,6 @@ pub(crate) mod code {
 pub(crate) struct Host<'a> {
     /// The alias of the host file, which `brd-host setup` writes.
     pub(crate) alias: &'a str,
-    /// `--host-repo`: the main repository on the host.
-    pub(crate) repo: Option<&'a str>,
 }
 
 /// A refusal of `brd-host`: the code and the message of its report, and its exit code.
@@ -79,8 +77,6 @@ impl HostRefusal {
 pub(crate) struct HostRun<'a> {
     /// The local checkout. `brd-host` runs in it and finds the commit there.
     pub(crate) checkout: &'a Path,
-    /// `--repo` of `brd-host run`: the main repository on the host.
-    pub(crate) repo: Option<&'a str>,
     pub(crate) command: &'a [String],
     /// The directories whose new entries come back, relative to the slot root.
     pub(crate) fetch: &'a [String],
@@ -117,7 +113,6 @@ pub(crate) fn run_on_host(
     let fetch = [RUNS_DIR.to_owned()];
     let request = HostRun {
         checkout: runtime.repo_root(),
-        repo: host.repo,
         command: &command,
         fetch: &fetch,
     };
@@ -146,13 +141,11 @@ pub(crate) fn host_args(argv: &[OsString]) -> Vec<String> {
             forwarded.extend(arguments.by_ref());
             break;
         }
-        if HOST_FLAGS.contains(&argument.as_str()) {
+        if argument == HOST_FLAG {
             arguments.next();
             continue;
         }
-        let is_host_flag = HOST_FLAGS
-            .iter()
-            .any(|flag| argument.strip_prefix(flag).is_some_and(|rest| rest.starts_with('=')));
+        let is_host_flag = argument.strip_prefix(HOST_FLAG).is_some_and(|rest| rest.starts_with('='));
         if !is_host_flag {
             forwarded.push(argument);
         }

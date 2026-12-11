@@ -86,8 +86,6 @@ Options:
                            stream its output, copy back the kept logs of out/bt-runs; Ctrl+C cancels
                            the run there; `brd install` puts brd-host into ~/.local/bin, and
                            `brd-host setup <alias>` readies the machine
-  --host-repo <path>       the main repository on the --host machine (env BT_HOST_REPO, default
-                           the one of the host file that `brd-host setup` writes)
   --help
 
 Examples:
@@ -129,7 +127,6 @@ Options:
   --dry-run                print the argv; run nothing
   --verbose                also echo bazel's own captured output
   --host <ssh alias>       build the working tree on that machine, as bt --host does
-  --host-repo <path>       the main repository on the --host machine (env BT_HOST_REPO)
   --help
 
 Examples:
@@ -289,10 +286,6 @@ pub(crate) struct SharedFlags {
     /// An ssh alias: the command goes to that machine.
     #[arg(long, allow_hyphen_values = true, value_parser = flag_value)]
     pub(crate) host: Option<String>,
-    /// The main repository on the `--host` machine. A command without `--host` ignores it, so an exported variable
-    /// changes no local command.
-    #[arg(long, env = "BT_HOST_REPO", allow_hyphen_values = true, value_parser = flag_value)]
-    pub(crate) host_repo: Option<String>,
 }
 
 /// One parsed invocation of `bt build`.
