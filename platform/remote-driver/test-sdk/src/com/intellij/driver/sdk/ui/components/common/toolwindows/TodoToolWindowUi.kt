@@ -135,6 +135,7 @@ class TodoToolWindowUi(data: ComponentData) : ToolWindowUiComponent(data) {
 
   val nextTodoButton: ActionButtonUi get() = toolbarButton("Next TODO")
   val previousTodoButton: ActionButtonUi get() = toolbarButton("Previous TODO")
+  val jumpToSourceButton: ActionButtonUi get() = toolbarButton("Jump to Source")
   val filterButton: ActionButtonUi get() = toolbarButton("Filter TODO Items")
 
   /** The entries in the filter popup. The popup stays open for a selection. */
