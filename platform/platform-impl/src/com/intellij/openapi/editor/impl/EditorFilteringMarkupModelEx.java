@@ -64,8 +64,8 @@ public final class EditorFilteringMarkupModelEx implements MarkupModelEx {
 
   @Override
   @ApiStatus.Internal
-  public MarkupIterator<RangeHighlighterEx> overlappingFontFamiliesIterator(int startOffset, int endOffset) {
-    MarkupIterator<RangeHighlighterEx> iterator = myDelegate.overlappingFontFamiliesIterator(startOffset, endOffset);
+  public MarkupIterator<RangeHighlighterEx> overlappingTextFontsIterator(int startOffset, int endOffset) {
+    MarkupIterator<RangeHighlighterEx> iterator = myDelegate.overlappingTextFontsIterator(startOffset, endOffset);
     return FilteringMarkupIterator.create(iterator, IS_AVAILABLE);
   }
 

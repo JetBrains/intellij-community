@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 public final class RangeHighlighterTree extends RangeMarkerTree<RangeHighlighterEx> {
   static final byte ERROR_STRIPE_FLAVOR_FLAG = nextAvailableFlavorFlag();
   static final byte RENDER_IN_GUTTER_FLAVOR_FLAG = nextAvailableFlavorFlag();
-  static final byte FONT_FAMILIES_FLAVOR_FLAG = nextAvailableFlavorFlag();
+  static final byte TEXT_FONTS_FLAVOR_FLAG = nextAvailableFlavorFlag();
   static final byte LINE_SEPARATOR_FLAVOR_FLAG = nextAvailableFlavorFlag();
   private final MarkupModelImpl myMarkupModel;
 

@@ -182,7 +182,7 @@ internal class EditorMarkupRepainter(
    * Resolves the font families of the highlighters that [documentMarkup] has before the editor listens to it.
    * The editor calls it after it starts to listen.
    * So a highlighter that another thread adds meanwhile reaches the editor here or in [afterAdded].
-   * The pass visits only the highlighters with forced font families, see [MarkupModelEx.overlappingFontFamiliesIterator].
+   * The pass visits only the highlighters with forced font families, see [MarkupModelEx.overlappingTextFontsIterator].
    * When a value is new, it joins a request that lays out the text of these highlighters again.
    * The editor can have laid out that text already, and that layout can have recorded the value, see [recordUnresolvedFontFamilies].
    * So on the EDT it applies the pending request at once, and the new editor keeps no layout from before the resolution.
@@ -190,7 +190,7 @@ internal class EditorMarkupRepainter(
   fun resolveExistingFontFamilies(documentMarkup: MarkupModelEx) {
     var values: HashSet<FontFamilies>? = null
     var fontStyleArea = RepaintArea.NONE
-    documentMarkup.overlappingFontFamiliesIterator(0, documentMarkup.document.textLength).use { iterator ->
+    documentMarkup.overlappingTextFontsIterator(0, documentMarkup.document.textLength).use { iterator ->
       for (highlighter in iterator) {
         val value = highlighter.forcedTextAttributes?.fontFamilies
         if (value != null) {

@@ -145,12 +145,12 @@ public class MarkupModelTest {
   }
 
   @Test
-  public void testFontFamiliesIteratorFindsHighlightersWithForcedFontFamilies() {
+  public void testTextFontsIteratorFindsHighlightersWithForcedFontFamilies() {
     myFixture.runTest(() -> {
       myFixture.initText("abc\ndef");
       Document document = getDocument(myFixture.getFile());
       MarkupModelEx markupModel = (MarkupModelEx)DocumentMarkupModel.forDocument(document, myFixture.getProject(), true);
-      assertIteratorEmpty(markupModel.overlappingFontFamiliesIterator(0, document.getTextLength()));
+      assertIteratorEmpty(markupModel.overlappingTextFontsIterator(0, document.getTextLength()));
       TextAttributes withFontFamilies = attributes(Color.RED, FontFamilies.of("Noto Serif"));
       TextAttributes withoutFontFamilies = new TextAttributes(null, Color.RED, null, null, Font.PLAIN);
       RangeHighlighterEx exact =
@@ -158,21 +158,21 @@ public class MarkupModelTest {
       RangeHighlighterEx lines =
         (RangeHighlighterEx)markupModel.addRangeHighlighter(4, 5, 0, withFontFamilies, HighlighterTargetArea.LINES_IN_RANGE);
       markupModel.addRangeHighlighter(2, 3, 0, withoutFontFamilies, HighlighterTargetArea.EXACT_RANGE);
-      assertThat(fontFamiliesHighlighters(markupModel, document)).containsExactlyInAnyOrder(exact, lines);
+      assertThat(textFontsHighlighters(markupModel, document)).containsExactlyInAnyOrder(exact, lines);
 
       exact.setTextAttributes(withoutFontFamilies);
-      assertThat(fontFamiliesHighlighters(markupModel, document)).containsExactly(lines);
+      assertThat(textFontsHighlighters(markupModel, document)).containsExactly(lines);
 
       markupModel.changeAttributesInBatch(exact, highlighter -> highlighter.setTextAttributes(withFontFamilies));
-      assertThat(fontFamiliesHighlighters(markupModel, document)).containsExactlyInAnyOrder(exact, lines);
+      assertThat(textFontsHighlighters(markupModel, document)).containsExactlyInAnyOrder(exact, lines);
 
       lines.dispose();
-      assertThat(fontFamiliesHighlighters(markupModel, document)).containsExactly(exact);
+      assertThat(textFontsHighlighters(markupModel, document)).containsExactly(exact);
     });
   }
 
   @Test
-  public void testFilteredFontFamiliesIteratorSkipsHighlightersThatTheEditorHides() {
+  public void testFilteredTextFontsIteratorSkipsHighlightersThatTheEditorHides() {
     myFixture.runTest(() -> {
       myFixture.initText("abc\ndef");
       Document document = getDocument(myFixture.getFile());
@@ -185,7 +185,7 @@ public class MarkupModelTest {
       hidden.setEditorFilter(_ -> false);
       MarkupModelEx filteredMarkupModel = ((EditorEx)myFixture.getEditor()).getFilteredDocumentMarkupModel();
 
-      assertThat(fontFamiliesHighlighters(filteredMarkupModel, document)).containsExactly(shown);
+      assertThat(textFontsHighlighters(filteredMarkupModel, document)).containsExactly(shown);
     });
   }
 
@@ -272,8 +272,8 @@ public class MarkupModelTest {
     return result;
   }
 
-  private static List<RangeHighlighterEx> fontFamiliesHighlighters(MarkupModelEx markupModel, Document document) {
-    try (MarkupIterator<RangeHighlighterEx> iterator = markupModel.overlappingFontFamiliesIterator(0, document.getTextLength())) {
+  private static List<RangeHighlighterEx> textFontsHighlighters(MarkupModelEx markupModel, Document document) {
+    try (MarkupIterator<RangeHighlighterEx> iterator = markupModel.overlappingTextFontsIterator(0, document.getTextLength())) {
       List<RangeHighlighterEx> result = new ArrayList<>();
       iterator.forEachRemaining(result::add);
       return result;

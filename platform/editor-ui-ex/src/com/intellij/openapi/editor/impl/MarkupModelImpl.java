@@ -457,13 +457,13 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
   }
 
   /**
-   * Visits only the tree nodes with {@link RangeHighlighterTree#FONT_FAMILIES_FLAVOR_FLAG}.
+   * Visits only the tree nodes with {@link RangeHighlighterTree#TEXT_FONTS_FLAVOR_FLAG}.
    * So a markup model without such highlighters gives an empty iterator at once.
    */
   @Override
   @ApiStatus.Internal
-  public MarkupIterator<RangeHighlighterEx> overlappingFontFamiliesIterator(int startOffset, int endOffset) {
-    return overlappingIterator(startOffset, endOffset, RangeHighlighterTree.FONT_FAMILIES_FLAVOR_FLAG);
+  public MarkupIterator<RangeHighlighterEx> overlappingTextFontsIterator(int startOffset, int endOffset) {
+    return overlappingIterator(startOffset, endOffset, RangeHighlighterTree.TEXT_FONTS_FLAVOR_FLAG);
   }
 
   /**

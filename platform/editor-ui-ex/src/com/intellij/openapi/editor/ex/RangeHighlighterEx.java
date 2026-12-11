@@ -40,10 +40,10 @@ public interface RangeHighlighterEx extends RangeHighlighter, RangeMarkerEx {
    * Tells whether the forced text attributes have font families.
    * The attributes of a text attributes key do not count, because they depend on the scheme.
    *
-   * @see MarkupModelEx#overlappingFontFamiliesIterator
+   * @see MarkupModelEx#overlappingTextFontsIterator
    */
   @ApiStatus.Internal
-  default boolean hasForcedFontFamilies() {
+  default boolean hasForcedTextFonts() {
     TextAttributes attributes = getForcedTextAttributes();
     return attributes != null && attributes.getFontFamilies() != null;
   }
