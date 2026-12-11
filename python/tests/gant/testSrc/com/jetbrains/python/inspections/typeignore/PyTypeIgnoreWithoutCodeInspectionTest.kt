@@ -3,7 +3,6 @@ package com.jetbrains.python.inspections.typeignore
 
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.idea.TestFor
-import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.allure.Layers
@@ -208,17 +207,15 @@ class PyTypeIgnoreWithoutCodeInspectionTest : PyCodeInsightTestCase() {
   )
 
   private fun doQuickFixTest(before: String, after: String, inspection: LocalInspectionTool = PyTypeCheckerInspection()) {
-    runInEdtAndWait {
-      val inspections = arrayOf(inspection, PyTypeIgnoreWithoutCodeInspection())
-      myFixture.enableInspections(*inspections)
-      try {
-        myFixture.configureByText(PythonFileType.INSTANCE, before)
-        myFixture.launchAction(myFixture.findSingleIntention(PyPsiBundle.message("INSP.type.ignore.add.code.fix")))
-        myFixture.checkResult(after)
-      }
-      finally {
-        myFixture.disableInspections(*inspections)
-      }
+    val inspections = arrayOf(inspection, PyTypeIgnoreWithoutCodeInspection())
+    myFixture.enableInspections(*inspections)
+    try {
+      myFixture.configureByText(PythonFileType.INSTANCE, before)
+      myFixture.launchAction(myFixture.findSingleIntention(PyPsiBundle.message("INSP.type.ignore.add.code.fix")))
+      myFixture.checkResult(after)
+    }
+    finally {
+      myFixture.disableInspections(*inspections)
     }
   }
 }

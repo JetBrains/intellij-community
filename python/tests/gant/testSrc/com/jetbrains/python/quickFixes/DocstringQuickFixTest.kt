@@ -25,7 +25,7 @@ class DocstringQuickFixTest : PyCodeInsightTestCase() {
   @Test
   @TestFor(issues = ["PY-92940"])
   @TestInspections(enableInspections = [PyIncorrectDocstringInspection::class])
-  fun `the fix keeps its name and is not available after the missing parameter is deleted`() = runInEdtAndWait {
+  fun `the fix keeps its name and is not available after the missing parameter is deleted`() {
     myFixture.configureByText("a.py", """
       def f(x, y):
           '''
@@ -35,12 +35,14 @@ class DocstringQuickFixTest : PyCodeInsightTestCase() {
     val name = PyPsiBundle.message("QFIX.docstring.add.parameter", "x")
     withInspections {
       val action = myFixture.getAllQuickFixes().single { it.text == name }.asModCommandAction()!!
-      val parameter = findFunction(myFixture.file as PyFile, "f").parameterList.findParameterByName("x")!!
+      runInEdtAndWait {
+        val parameter = findFunction(myFixture.file as PyFile, "f").parameterList.findParameterByName("x")!!
 
-      WriteCommandAction.runWriteCommandAction(myFixture.project) { parameter.delete() }
+        WriteCommandAction.runWriteCommandAction(myFixture.project) { parameter.delete() }
 
-      assertEquals(name, action.familyName)
-      assertNull(action.getPresentation(ActionContext.from(myFixture.editor, myFixture.file)))
+        assertEquals(name, action.familyName)
+        assertNull(action.getPresentation(ActionContext.from(myFixture.editor, myFixture.file)))
+      }
     }
   }
 }

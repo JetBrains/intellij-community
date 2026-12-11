@@ -2,7 +2,6 @@
 package com.jetbrains.python.inspections.typeignore
 
 import com.intellij.idea.TestFor
-import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.allure.Layers
@@ -90,7 +89,7 @@ class PyUnknownIgnoreCodeInspectionTest : PyCodeInsightTestCase() {
 
   /** Only foreign codes would stay, and such a comment suppresses every inspection on the line. */
   @Test
-  fun `no quick fix when only foreign codes stay`() = runInEdtAndWait {
+  fun `no quick fix when only foreign codes stay`() {
     withInspection {
       myFixture.configureByText(PythonFileType.INSTANCE, "x = 1  # type: ignore[attr-defined, pycharm:amo<caret>ngus]")
       assertTrue(myFixture.filterAvailableIntentions(REMOVE_FIX).isEmpty())
@@ -135,7 +134,7 @@ class PyUnknownIgnoreCodeInspectionTest : PyCodeInsightTestCase() {
     after = "x = 1  # a note",
   )
 
-  private fun doQuickFixTest(before: String, after: String) = runInEdtAndWait {
+  private fun doQuickFixTest(before: String, after: String) {
     withInspection {
       myFixture.configureByText(PythonFileType.INSTANCE, before)
       myFixture.launchAction(myFixture.findSingleIntention(REMOVE_FIX))

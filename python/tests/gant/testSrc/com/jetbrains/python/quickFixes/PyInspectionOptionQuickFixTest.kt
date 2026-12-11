@@ -43,7 +43,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [AddIgnoredIdentifierQuickFix::class], issues = ["PY-65562"])
-  fun `a second ignored unresolved reference keeps the first`() = runInEdtAndWait {
+  fun `a second ignored unresolved reference keeps the first`() {
     withInspections {
       launchFix("""
         def fn1():
@@ -60,7 +60,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [AddIgnoredIdentifierQuickFix::class], issues = ["PY-65562"])
-  fun `ignoring all attributes of a second class keeps the first`() = runInEdtAndWait {
+  fun `ignoring all attributes of a second class keeps the first`() {
     withInspections {
       launchFix("""
         class A:
@@ -81,7 +81,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyShadowingBuiltinsInspection::class])
-  fun `a second ignored built-in name keeps the first`() = runInEdtAndWait {
+  fun `a second ignored built-in name keeps the first`() {
     withInspections {
       launchFix("""
         def f(list):
@@ -98,7 +98,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyPep8NamingInspection::class])
-  fun `a second ignored naming error keeps the first`() = runInEdtAndWait {
+  fun `a second ignored naming error keeps the first`() {
     withInspections {
       launchFix("""
         def MyFunction():
@@ -116,7 +116,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyPep8NamingInspection::class])
-  fun `a second ignored base class keeps the first and the defaults`() = runInEdtAndWait {
+  fun `a second ignored base class keeps the first and the defaults`() {
     withInspections {
       launchChooserOption("""
         class Base:
@@ -139,7 +139,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
-  fun `a second ignored type keeps the first`() = runInEdtAndWait {
+  fun `a second ignored type keeps the first`() {
     withInspections {
       launchFix("""
         class A:
@@ -160,7 +160,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
-  fun `a second removed reported type keeps the first removed`() = runInEdtAndWait {
+  fun `a second removed reported type keeps the first removed`() {
     withInspections {
       launchFix("""
         def g():
@@ -181,7 +181,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
-  fun `an ignored built-in class is stored by its qualified name and stops the warning`() = runInEdtAndWait {
+  fun `an ignored built-in class is stored by its qualified name and stops the warning`() {
     withInspections {
       launchFix("""
         f"{zip()}"
@@ -195,7 +195,7 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
-  fun `a removed reported built-in class is removed by its qualified name`() = runInEdtAndWait {
+  fun `a removed reported built-in class is removed by its qualified name`() {
     withInspections {
       launchFix("""
         f"{object()}"
@@ -214,15 +214,17 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
   private fun launchChooserOption(code: String, fixName: String, optionName: String) {
     myFixture.configureByText("aaa.py", code.trimIndent())
     val fix = findFix(fixName).asModCommandAction()!!
-    val context = myFixture.actionContext
+    val context = runReadAction { myFixture.actionContext }
     val command = runReadAction {
       val chooser = fix.perform(context) as ModChooseAction
       val option = chooser.actions().single { it.getPresentation(context)?.name == optionName }
       option.perform(context)
     }
-    CommandProcessor.getInstance().executeCommand(myFixture.project, {
-      ModCommandExecutor.getInstance().executeInteractively(context, command, myFixture.editor)
-    }, null, null)
+    runInEdtAndWait {
+      CommandProcessor.getInstance().executeCommand(myFixture.project, {
+        ModCommandExecutor.getInstance().executeInteractively(context, command, myFixture.editor)
+      }, null, null)
+    }
   }
 
   private fun findFix(fixName: String): IntentionAction {
@@ -233,8 +235,8 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
     return fix
   }
 
-  private inline fun <reified T : InspectionProfileEntry> currentTool(): T {
+  private inline fun <reified T : InspectionProfileEntry> currentTool(): T = runReadAction {
     val profile = InspectionProfileManager.getInstance(myFixture.project).currentProfile
-    return profile.getUnwrappedTool(T::class.java.getDeclaredConstructor().newInstance().shortName, myFixture.file) as T
+    profile.getUnwrappedTool(T::class.java.getDeclaredConstructor().newInstance().shortName, myFixture.file) as T
   }
 }
