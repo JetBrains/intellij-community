@@ -13435,6 +13435,12 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("usedInFullValueClass.kt")
+        fun testUsedInFullValueClass() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInFullValueClass.kt")
+        }
+
+        @Test
         @TestMetadata("usedInFunction.kt")
         fun testUsedInFunction() {
             runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInFunction.kt")
@@ -13456,6 +13462,18 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("usedInInitializer.kt")
         fun testUsedInInitializer() {
             runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInInitializer.kt")
+        }
+
+        @Test
+        @TestMetadata("usedInInlineClass.kt")
+        fun testUsedInInlineClass() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInInlineClass.kt")
+        }
+
+        @Test
+        @TestMetadata("usedInInlineValueClass.kt")
+        fun testUsedInInlineValueClass() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInInlineValueClass.kt")
         }
 
         @Test
@@ -13519,6 +13537,12 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("usedInPrivateValueClass.kt")
+        fun testUsedInPrivateValueClass() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInPrivateValueClass.kt")
+        }
+
+        @Test
         @TestMetadata("usedInProperty.kt")
         fun testUsedInProperty() {
             runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInProperty.kt")
@@ -13546,6 +13570,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("usedInSuper.kt")
         fun testUsedInSuper() {
             runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInSuper.kt")
+        }
+
+        @Test
+        @TestMetadata("usedInValueClass.kt")
+        fun testUsedInValueClass() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/canBeParameter/usedInValueClass.kt")
         }
 
         @Test

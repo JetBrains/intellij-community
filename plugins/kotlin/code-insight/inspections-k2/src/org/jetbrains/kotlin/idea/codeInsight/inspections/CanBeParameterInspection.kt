@@ -59,7 +59,8 @@ internal class CanBeParameterInspection : AbstractKotlinInspection() {
             if (parameter.hasModifier(KtTokens.OVERRIDE_KEYWORD) || parameter.hasModifier(KtTokens.ACTUAL_KEYWORD)) return
             val constructor = parameter.parents.match(KtParameterList::class, last = KtPrimaryConstructor::class) ?: return
             val klass = constructor.getContainingClassOrObject() as? KtClass ?: return
-            if (klass.isData()) return
+            // A data class and a value class need `val` on each parameter of the primary constructor
+            if (klass.isData() || klass.isValue() || klass.isInline()) return
 
             val scopeToSearch = getScopeToSearchParameterReferences(parameter) ?: return
             // Find all references and check them
