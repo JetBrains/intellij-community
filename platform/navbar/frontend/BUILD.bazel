@@ -3,6 +3,13 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+jps_test(
+    name = "frontend-tests_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":frontend-tests_test_lib"],
+)
+### skip generation section `test intellij.platform.navbar.frontend.tests`
+
 ### auto-generated section `dev intellij.platform.navbar.frontend` start
 content_module_jar(module = ":frontend")
 ### auto-generated section `dev intellij.platform.navbar.frontend` end
@@ -105,10 +112,3 @@ jps_module(
     target = "frontend-tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.navbar.frontend.tests` end
-
-### auto-generated section `test intellij.platform.navbar.frontend.tests` start
-jps_test(
-    name = "frontend-tests_test",
-    runtime_deps = [":frontend-tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.navbar.frontend.tests` end
