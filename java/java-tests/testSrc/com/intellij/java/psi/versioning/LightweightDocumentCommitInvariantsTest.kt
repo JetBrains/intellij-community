@@ -496,8 +496,11 @@ internal class LightweightDocumentCommitInvariantsTest {
 
     // `doForkTimeline` derives the forked version from the current main version, so two forks taken with no write action
     // between them are one and the same version. Separate them with a write action to get two distinct timelines.
-    writeCommandAction(project, "") {
+    val psiFile = writeCommandAction(project, "") {
+      val file = currentPsiFile(document)
       document.setText(UPDATED_TEXT)
+      Assertions.assertFalse(documentManager.isCommitted(document), "The edit must leave the document uncommitted")
+      file
     }
     val first = PsiVersioningService.forkTimeline()
     writeCommandAction(project, "") {
@@ -509,11 +512,13 @@ internal class LightweightDocumentCommitInvariantsTest {
         PsiVersioningService.executeWithTimeline(first) {
           documentManager.commitDocument(document)
           Assertions.assertTrue(documentManager.isCommitted(document))
+          Assertions.assertEquals(UPDATED_TEXT, psiFile.text)
         }
         PsiVersioningService.executeWithTimeline(second) {
           Assertions.assertFalse(documentManager.isCommitted(document),
                                  "A commit in one forked timeline must not commit another one")
           Assertions.assertEquals(BASE_TEXT, documentManager.getLastCommittedText(document).toString())
+          Assertions.assertEquals(BASE_TEXT, psiFile.text)
         }
       }
     }
