@@ -99,12 +99,11 @@ impl Change {
     }
 }
 
-/// Reads the change against `base`, or against [`DEFAULT_BASE`]. `local` holds the paths with local changes when the
-/// caller read them already, as the tree of the check record does.
+/// Reads the change against `base`, or against [`DEFAULT_BASE`].
 ///
 /// A host slot of `brd-host` has another `master` than the client, so a run there without `base` is refused: the
 /// `bt --host` client names the merge base of its own checkout.
-pub fn read_change(runtime: &dyn Runtime, base: Option<&str>, local: Option<&[String]>) -> Result<Change, Refusal> {
+pub fn read_change(runtime: &dyn Runtime, base: Option<&str>) -> Result<Change, Refusal> {
     if base.is_none() && runtime.host_slot() {
         return Err(fail_usage(
             "--affected in a host slot of brd-host needs --base <rev>: the master of the slot is not the master of the client. \
@@ -118,7 +117,7 @@ pub fn read_change(runtime: &dyn Runtime, base: Option<&str>, local: Option<&[St
         ))
     })?;
     let paths = runtime
-        .changed_paths(&merge_base, local)
+        .changed_paths(&merge_base)
         .map_err(|error| fail_infra(format!("--affected cannot list the paths changed since {merge_base}: {error}")))?;
     Ok(Change {
         base: base.to_owned(),

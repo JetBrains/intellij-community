@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use refusal::Refusal;
 
 use crate::accio::accio_failed;
-use crate::runtime::{CheckoutTree, DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
+use crate::runtime::{DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
 
 /// How much of a child's output is kept.
 ///
@@ -113,10 +113,7 @@ impl OsRuntimeBuilder {
         self
     }
 
-    /// Whether the checkout is a host slot of `brd-host`. A host slot is a linked work tree too, but no `brd lease pick`
-    /// lands it: the `bt --host` client records the tree of the commit that the host ran. So the runtime of a host slot
-    /// answers no tree, and the run skips the two scans of the untracked files that a tree costs. The default is
-    /// `false`.
+    /// Whether the checkout is a host slot of `brd-host`, see [`Runtime::host_slot`]. The default is `false`.
     #[must_use]
     pub const fn host_slot(mut self, host_slot: bool) -> Self {
         self.host_slot = host_slot;
@@ -541,7 +538,7 @@ struct Git<'a> {
     refresh: bool,
 }
 
-/// The mode of the untracked files for the `git status` of [`Runtime::checkout_tree`].
+/// The mode of the untracked files for the `git status` of [`local_change_paths`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UntrackedMode {
     /// Each file. The status names a nested checkout as `dir/`.
@@ -917,8 +914,8 @@ impl Runtime for OsRuntime {
 
     /// A `git diff` of the trees of `commit` and `HEAD` gives the paths of the commits. It reads no file of the work
     /// tree, where a diff against the work tree checks the stat of each file of the monorepo for 20 s under load. The
-    /// local changes are the paths of [`local_change_paths`], or `local`.
-    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>> {
+    /// local changes are the paths of [`local_change_paths`].
+    fn changed_paths(&self, commit: &str) -> io::Result<Vec<String>> {
         let root = &self.repo_root;
         let diff = git(
             root,
@@ -930,14 +927,11 @@ impl Runtime for OsRuntime {
             .filter(|path| !path.is_empty())
             .map(|path| String::from_utf8_lossy(path).into_owned())
             .collect();
-        match local {
-            Some(local) => paths.extend(local.iter().cloned()),
-            None => paths.extend(
-                local_change_paths(root)?
-                    .iter()
-                    .map(|path| String::from_utf8_lossy(path).into_owned()),
-            ),
-        }
+        paths.extend(
+            local_change_paths(root)?
+                .iter()
+                .map(|path| String::from_utf8_lossy(path).into_owned()),
+        );
         paths.sort_unstable();
         paths.dedup();
         Ok(paths)
@@ -949,83 +943,6 @@ impl Runtime for OsRuntime {
 
     fn exists(&self, path: &Path) -> bool {
         path.exists()
-    }
-
-    /// Asks git, not through the injected spawn, for the reason of [`OsRuntime::list_files`].
-    ///
-    /// A checkout whose `.git` is no file is not a linked work tree, and it costs one stat. A clean linked work tree
-    /// costs one `git status` in the mode of [`untracked_mode`], of the copy of [`status_index`], so git uses the
-    /// fsmonitor token and the untracked cache of that copy. With
-    /// local changes, a copy of the index takes the changed paths, and `git write-tree` writes the tree of the copy.
-    /// The index of the checkout stays as it was. The paths are the paths of `git status --untracked-files=all`:
-    /// [`untracked_files`] lists the files of each untracked directory that the status names.
-    ///
-    /// Two cases differ from `git add -A`. An untracked nested checkout (`?? dir/`) is left out, where `add -A` would
-    /// add a gitlink. A directory replaced by a symbolic link makes `update-index` fail, so the answer is an error.
-    fn checkout_tree(&self) -> io::Result<Option<CheckoutTree>> {
-        let root = &self.repo_root;
-        if self.host_slot || !root.join(".git").is_file() {
-            return Ok(None);
-        }
-        // `HEAD:` is the root tree of HEAD.
-        let named = git_text(root, &["rev-parse", "HEAD", "HEAD:", "--git-path", "index"], &Git::default())?;
-        let mut lines = named.lines();
-        let (Some(head), Some(head_tree), Some(index)) = (lines.next(), lines.next(), lines.next()) else {
-            return Err(io::Error::other(format!(
-                "git rev-parse named no HEAD, tree and index in {}",
-                root.display()
-            )));
-        };
-        let paths = local_change_paths(root)?;
-        let mut input = Vec::new();
-        let mut changed = Vec::new();
-        for path in &paths {
-            input.extend_from_slice(path);
-            input.push(0);
-            changed.push(String::from_utf8_lossy(path).into_owned());
-        }
-        if changed.is_empty() {
-            return Ok(Some(CheckoutTree {
-                head: head.to_owned(),
-                tree: head_tree.to_owned(),
-                changed,
-            }));
-        }
-        // Git replaces its index by a rename, so the copy is the index before a concurrent commit or after it.
-        let copy = tempfile::Builder::new().prefix("bt-check-index-").tempfile()?;
-        std::fs::copy(root.join(index), copy.path())?;
-        let with_copy = Git {
-            index: Some(copy.path()),
-            ..Git::default()
-        };
-        git(
-            root,
-            &["update-index", "--add", "--remove", "-z", "--stdin"],
-            &Git {
-                input: Some(&input),
-                ..with_copy
-            },
-        )?;
-        let tree = git_text(root, &["write-tree"], &with_copy)?;
-        Ok(Some(CheckoutTree {
-            head: head.to_owned(),
-            tree,
-            changed,
-        }))
-    }
-
-    fn commit_tree(&self, commit: &str) -> io::Result<String> {
-        git_text(
-            &self.repo_root,
-            &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
-            &Git::default(),
-        )
-    }
-
-    fn git_path(&self, name: &str) -> io::Result<PathBuf> {
-        let path = git_text(&self.repo_root, &["rev-parse", "--git-path", name], &Git::default())?;
-        // Relative to the checkout root in a main checkout, absolute in a linked work tree.
-        Ok(self.repo_root.join(path))
     }
 
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {

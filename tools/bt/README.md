@@ -46,7 +46,10 @@ flow or a suite selector refuses. The ultimate checkout names `plugins/air`, wit
 `crates/bt-core/src/affected_targets.rs` holds the rules. The change is each path that differs from the merge base of
 HEAD and `master`, or of HEAD and `<rev>`: the commits after the merge base, the index, the work tree and each untracked
 file that git does not ignore. A `git diff` of the two trees gives the commits, and one `git status` gives the local
-changes. A run that reads the tree for the check record takes the local changes of that status. `--affected` takes no
+changes. The status runs in the mode of `status.showUntrackedFiles`, because git keeps the untracked cache of the index
+only for that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The
+status reads and refreshes `bt-status-index-<size>-<mtime>`, a copy of the index in the git directory, so the fsmonitor
+token and the untracked cache stay current and the status takes about 1 s in the monorepo. `--affected` takes no
 selector and no `--filter`.
 
 A path joins the selection by the first rule that answers:
@@ -184,7 +187,7 @@ no more shards than its top-level classes. When one more shard cannot help, beca
 shards or one class fills a shard alone, the line says to raise the timeout or to split the class.
 
 The digest of a test run ends with a `time` line: the build of bt by `bt.cmd` (`BT_SELF_BUILD_MS`, from the build
-metrics of its `bazel build`), the two reads of the check record, and the bazel commands with the analysis phase that
+metrics of its `bazel build`), and the bazel commands with the analysis phase that
 bazel reports. A narrow cached run is almost all of that, so the line shows where its time went without a profile. A
 part of 10 s or more gets a `note` line with its cause and what to do.
 
@@ -245,50 +248,12 @@ any other exit of bazel.
 
 Bazel exits 0 for a pattern under an ignored directory: it only warns, and it builds nothing for that pattern. So a
 green build is `BUILD OK` only when the BEP names a completed target and bazel dropped no pattern. Otherwise the digest
-is `BUILD EMPTY`, the exit code is 4, and the build records nothing. In the ultimate root, the root `.bazelignore`
+is `BUILD EMPTY` and the exit code is 4. In the ultimate root, the root `.bazelignore`
 lists `community`, so `//community/<rest>` runs as `@community//<rest>`, as a directory selector does. A test run maps
 its label the same way. bt runs every pattern in the checkout root, whatever the working directory. A `//` pattern
 whose directory is not in the checkout is refused with exit 2, and the message names the `@community` spelling when
 the directory is under `community/`.
 `--json`, `--dry-run`, `--verbose` and `--host` work as for a test run.
-
-## The check record
-
-A green run records the tree of the checkout that it saw, for `brd lease pick` of Branch Deck. A repository whose
-`.branchdeck.toml` sets `pick_requires_check` in `[lease]` lands a lease only when a record names the tree of its HEAD.
-bt is the only writer. `bins/bt/src/check.rs` holds the rules:
-
-1. Only a linked work tree records, such as a lease of Branch Deck: its `.git` is a file. The main checkout pays one
-   stat and records nothing, because no pick lands it. A host slot of `brd-host` records nothing either: the agent
-   sets `BD_HOST_RUN` for its command, no pick lands the slot, and the client records the commit (rule 5).
-2. The tree is `HEAD^{tree}` of a clean work tree. With local changes, it is the tree that `git add -A` would give,
-   which `Runtime::checkout_tree` writes from a copy of the index. The index of the work tree stays as it was. An
-   untracked nested checkout is left out, and a directory replaced by a symbolic link gives a warning and no record.
-3. A local run reads the tree before its first bazel spawn and again after a green result. It records only when both
-   are the same tree. A red run, a dry run and a run during which the files changed record nothing. Each read is one
-   `git status` in the mode of `status.showUntrackedFiles`, because git uses the untracked cache of the index only for
-   that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The paths
-   are the paths of `git status --untracked-files=all`. A status in the other mode walks each directory of the
-   monorepo and takes minutes. The status reads and refreshes `bt-status-index-<size>-<mtime>`, a copy of the index in
-   the git directory. The copy keeps the fsmonitor token and the untracked cache current, so a status takes about 1 s
-   in the monorepo. The first status after a change of the index makes a new copy and takes longer.
-4. A record of a tree with local changes names those paths on the stderr. The pick finds the record only for a commit
-   of the same files, so commit or delete scratch files before the last check.
-5. A `--host` run records the tree of the commit that the report of `brd-host` names as the one that ran, and the
-   HEAD that the report names. That commit holds the local changes of the checkout, so rule 4 applies to it too.
-6. A green `--affected` run records the tree, as each green run does. Its patterns are the patterns of the lane, then
-   `--affected <merge base>`. A selection without a test target runs no test and records nothing.
-7. The file is `bd-checks.jsonl` in the git directory (`git rev-parse --git-path bd-checks.jsonl`), so each linked work
-   tree has its own. Each write replaces the file in one step. It keeps the last 100 records, one JSON object a line:
-
-```json
-{"schema":1,"tree":"<tree>","head":"<commit>","tool":"bt","command":"test","patterns":["//plugins/air/..."],"exit":0,"at":1793112160851}
-```
-
-`command` is `test` or `build`. `patterns` holds the target patterns of bazel, then `--filter <value>` for a test run
-that took only some classes. For a `--host` run it holds the arguments of bt on the host, and that record also has
-`"host":"<alias>"`. `at` is in milliseconds since the epoch. A raw
-`./bazel.cmd` run records nothing, because `bazel.cmd` gives the process to bazelisk.
 
 ## Runs on another machine
 

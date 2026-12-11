@@ -179,13 +179,6 @@ struct RunReport {
     exit: i32,
     /// The exit code of the command, `None` when it did not run or its end is unknown.
     command_exit: Option<i32>,
-    /// The commit that the host ran: HEAD, or a commit of the working tree on top of it.
-    commit: Option<String>,
-    /// HEAD of the checkout. An older `brd-host` writes no such field.
-    head: Option<String>,
-    /// Whether the run shipped the working tree. An older `brd-host` writes no such field.
-    #[serde(default)]
-    working_tree: bool,
     refusal: Option<ReportRefusal>,
     #[serde(default)]
     fetched: Vec<String>,
@@ -222,9 +215,6 @@ fn outcome_of(exit: i32, stdout: String, report: &str) -> Result<HostOutcome, Ho
         });
     }
     Ok(HostOutcome {
-        commit: report.commit.unwrap_or_default(),
-        head: report.head.unwrap_or_default(),
-        working_tree: report.working_tree,
         code: report.command_exit.unwrap_or(report.exit),
         stdout,
         fetched: report.fetched,

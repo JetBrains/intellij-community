@@ -15,7 +15,7 @@ fn fast() -> &'static LaneSpec {
 /// The selection of the fast lane for `paths` changed since [`MERGE_BASE`].
 fn select_fast(fake: &FakeRuntime, paths: &[&str]) -> Selection {
     fake.set_changed(DEFAULT_BASE, MERGE_BASE, paths);
-    let change = read_change(fake, None, None).expect("the change reads");
+    let change = read_change(fake, None).expect("the change reads");
     select(fake, area(), fast(), change, None).expect("the selection answers")
 }
 
@@ -288,7 +288,7 @@ fn a_failed_query_is_an_infrastructure_refusal() {
     let fake = affected_tree();
     answer_affected_query(&fake, 2, "ERROR: Unrecognized option: --proto:locations", &[]);
     fake.set_changed(DEFAULT_BASE, MERGE_BASE, &[AFFECTED_LEAF]);
-    let change = read_change(&fake, None, None).expect("the change reads");
+    let change = read_change(&fake, None).expect("the change reads");
     let refused = refusal(select(&fake, area(), fast(), change, None));
     assert_eq!(refused.exit, crate::exit::INFRA);
     assert!(refused.message.contains("exited with 2"), "{}", refused.message);
@@ -301,10 +301,10 @@ fn a_host_slot_needs_the_base_of_the_client() {
     let fake = affected_tree();
     fake.set_changed(DEFAULT_BASE, MERGE_BASE, &[AFFECTED_LEAF]);
     fake.state().host_slot = true;
-    let refused = refusal(read_change(&fake, None, None));
+    let refused = refusal(read_change(&fake, None));
     assert_eq!(refused.exit, crate::exit::USAGE);
     assert!(refused.message.contains("--base"), "{}", refused.message);
-    let change = read_change(&fake, Some(MERGE_BASE), None).expect("a named base reads");
+    let change = read_change(&fake, Some(MERGE_BASE)).expect("a named base reads");
     assert_eq!(change.base, MERGE_BASE);
     assert_eq!(change.merge_base, MERGE_BASE);
 }
@@ -312,7 +312,7 @@ fn a_host_slot_needs_the_base_of_the_client() {
 #[test]
 fn a_base_without_a_merge_base_is_refused() {
     let fake = affected_tree();
-    let refused = refusal(read_change(&fake, Some("no-such-branch"), None));
+    let refused = refusal(read_change(&fake, Some("no-such-branch")));
     assert_eq!(refused.exit, crate::exit::USAGE);
     assert!(
         refused.message.contains("no merge base of HEAD and no-such-branch"),

@@ -8,7 +8,6 @@ use bt_core::{Refusal, ResolutionInputs, exit, fail_usage};
 use serde::{Deserialize, Serialize};
 
 use crate::build::execute_build;
-use crate::check::{Check, CheckCommand, record_green_run, tree_before_run};
 use crate::digest::{
     DEFAULT_MAX_FRAMES, RenderOptions, RunTime, failure_detail, failure_message, failure_type, format_duration, render_digest,
     rerun_filter, tail_lines, trim_frames,
@@ -235,7 +234,7 @@ where
                     alias,
                     repo: args.shared.host_repo.as_deref(),
                 };
-                run_on_host(&host, CheckCommand::Build, args.shared.json, &argv, runtime, link)
+                run_on_host(&host, args.shared.json, &argv, runtime, link)
             }
             None => execute_build(&args, runtime),
         },
@@ -250,7 +249,7 @@ where
                     return Err(fail_usage("Pass a selector, --module or --lane; see --help"));
                 }
                 let argv = with_affected_base(&args, argv, runtime)?;
-                run_on_host(&host, CheckCommand::Test, args.shared.json, &argv, runtime, link)
+                run_on_host(&host, args.shared.json, &argv, runtime, link)
             }
             None => execute_args(&args, runtime, &areas),
         },
@@ -387,17 +386,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     };
     resolution.notes.extend(filter_form.as_ref().and_then(|form| form.note.clone()));
 
-    // A green run records this tree only when the files are the same after it. bt reads it before the first bazel
-    // command of the run, and before the changed paths of `--affected`. A dry run records nothing.
-    let record_started = runtime.now_ms();
-    let tree_before = if args.shared.dry_run { None } else { tree_before_run(runtime) };
-    let mut check_record_ms = runtime.now_ms().saturating_sub(record_started);
-
     let affected = match lane {
         Some((area, spec)) if args.affected => {
-            // The tree of the check record names the local changes already, so the change reads only the commits.
-            let local = tree_before.as_ref().map(|tree| tree.changed.as_slice());
-            let change = read_change(runtime, args.base.as_deref(), local)?;
+            let change = read_change(runtime, args.base.as_deref())?;
             let heartbeat = |elapsed: u64| {
                 runtime.write_error(&format!(
                     "  … the query of --affected still runs, {} elapsed",
@@ -564,27 +555,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     } else if result.status == RunStatus::Infra || (result.status == RunStatus::BuildFailed && result.build_errors.is_empty()) {
         runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
     }
-    if result.exit_code == exit::GREEN {
-        let patterns = match (&affected, lane) {
-            (Some(selection), Some((_, spec))) if selection.labels().is_some() => {
-                let mut patterns = spec.targets.clone();
-                patterns.extend(["--affected".to_owned(), selection.change.merge_base.clone()]);
-                patterns
-            }
-            _ => checked_patterns(&plan.resolution),
-        };
-        let check = Check {
-            command: CheckCommand::Test,
-            patterns: &patterns,
-            host: None,
-        };
-        let record_started = runtime.now_ms();
-        record_green_run(runtime, tree_before.as_ref(), &check);
-        check_record_ms += runtime.now_ms().saturating_sub(record_started);
-    }
     let time = RunTime {
         self_build_ms: runtime.self_build_ms(),
-        check_record_ms,
         bazel_ms: result.duration_ms,
         analysis_ms: bep.analysis_ms,
     };
@@ -619,16 +591,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         json,
         text,
     })
-}
-
-/// What the check record of a test run names: the labels, then `--filter <value>` when the run took only some
-/// classes, so a reader sees that `bt FooTest#one` ran one method and not the target.
-fn checked_patterns(resolution: &Resolution) -> Vec<String> {
-    let mut patterns = resolution.labels.clone();
-    if let Some(filter) = filter_text(resolution) {
-        patterns.extend(["--filter".to_owned(), filter]);
-    }
-    patterns
 }
 
 /// The test filter of a run as one value: a class or a method, a package, or the JUnit 5 filters of the suites.

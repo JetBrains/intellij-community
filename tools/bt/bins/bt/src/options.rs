@@ -19,10 +19,6 @@ Usage:
   bt build <pattern>... [options] [-- <raw bazel args>...]   (see bt build --help)
   bt shards --write <pattern>... [--fresh] [--dry-run]       (see bt shards --help)
 
-A green run in a linked work tree, such as a lease, records the tree that it saw, for
-`brd lease pick`: one line in bd-checks.jsonl of the git directory. A run during which the files
-changed records nothing. A raw ./bazel.cmd run records nothing either.
-
 Selectors (at most one):
   ClassName                  bare simple name, in the whole repository; the pinned accio
                              (community/tools/accio.cmd) gives the label and the FQN
@@ -54,8 +50,7 @@ of the lane that depend on them. A file of the Bazel configuration (MODULE.bazel
 Cargo.toml, a lock file), the lane table, a toolchain path of the lane table, a package that came or
 went, and a path in no package select the whole lane. A test target that reads the checkout outside
 the sandbox runs when its row in the lane table names a changed path. No reached target is exit 0
-and runs nothing. --dry-run runs the query and prints each target with its reason. A green run
-records the tree like any other run; a run that selects nothing records nothing.
+and runs nothing. --dry-run runs the query and prints each target with its reason.
 
 A run covering several targets (a directory or a //pkg/... pattern) gets
 --build_tests_only and the integration tag exclusions of the areas, so it cannot accidentally launch a real IDE;
@@ -119,10 +114,7 @@ Usage:
   bt build <pattern>... [options] [-- <raw bazel args>...]
 
 Builds the target patterns with -k and the UI of bazel silenced, and answers one digest: BUILD OK,
-or BUILD FAILED with the build errors. A green build in a linked work tree, such as a lease,
-records the tree that it saw, for `brd lease pick`: one line in bd-checks.jsonl of the git
-directory. A build during which the files changed records nothing. A raw ./bazel.cmd build
-records nothing either.
+or BUILD FAILED with the build errors.
 
 Patterns:
   //pkg:target   //pkg/...   @repo//pkg/...

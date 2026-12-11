@@ -7,57 +7,30 @@ use super::*;
 use crate::execute::execute_with;
 use bt_core::fake::{FakeRuntime, REPO_ROOT, area_files, refusal};
 use bt_core::result::RunStatus;
-use bt_core::runtime::CheckoutTree;
 
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// A green payload as the host writes it with `--json`.
 const PAYLOAD: &str = r#"{"status":"PASS","exitCode":0,"durationMs":5,"cachedTargets":0,"ranTargets":1,"targets":[],"failures":[],"flaky":[],"shardTimeouts":[],"errors":[],"shardAdvice":[],"degraded":false}"#;
 
-/// The tree of [`COMMIT`].
-const TREE: &str = "fedcba9876543210fedcba9876543210fedcba98";
-
-/// Where the check records of the fake checkout go.
-const RECORDS: &str = "/repo/.git/bd-checks.jsonl";
-
-/// An ultimate checkout with `bt.json`, whose git knows the tree of [`COMMIT`].
+/// An ultimate checkout with `bt.json`.
 fn checkout() -> FakeRuntime {
     let fake = FakeRuntime::new([("community/MODULE.bazel", "")]);
     for (path, text) in area_files() {
         fake.put(&path, &text);
     }
-    fake.state().commit_trees.insert(COMMIT.to_owned(), TREE.to_owned());
     fake
 }
 
-fn records(fake: &FakeRuntime) -> Option<String> {
-    fake.state().files.get(RECORDS).cloned()
-}
-
-/// HEAD of the fake checkout, the parent of [`COMMIT`] in a run of the working tree.
+/// HEAD of the fake checkout.
 const HEAD: &str = "89abcdef0123456789abcdef0123456789abcdef";
 
-/// A link whose run of the committed HEAD ends with `code`, `stdout` and the fetched files.
+/// A link whose run ends with `code`, `stdout` and the fetched files.
 fn link_ending(code: i32, stdout: &str, fetched: &[&str]) -> FakeLink {
     link_answering(HostOutcome {
-        commit: COMMIT.to_owned(),
-        head: COMMIT.to_owned(),
-        working_tree: false,
         code,
         stdout: stdout.to_owned(),
         fetched: fetched.iter().map(|path| (*path).to_owned()).collect(),
-    })
-}
-
-/// A link whose run of the working tree on [`HEAD`] passes: the host ran [`COMMIT`].
-fn link_of_working_tree() -> FakeLink {
-    link_answering(HostOutcome {
-        commit: COMMIT.to_owned(),
-        head: HEAD.to_owned(),
-        working_tree: true,
-        code: 0,
-        stdout: "PASS  12 tests\n".to_owned(),
-        fetched: Vec::new(),
     })
 }
 
@@ -65,15 +38,6 @@ fn link_answering(ran: HostOutcome) -> FakeLink {
     let link = FakeLink::default();
     link.answer_run(Ok(ran));
     link
-}
-
-/// A checkout tree on [`HEAD`] with the tree `tree` and the changed paths `changed`.
-fn checkout_tree(tree: &str, changed: &[&str]) -> CheckoutTree {
-    CheckoutTree {
-        head: HEAD.to_owned(),
-        tree: tree.to_owned(),
-        changed: changed.iter().map(|path| (*path).to_owned()).collect(),
-    }
 }
 
 fn outcome(argv: &[&str], fake: &FakeRuntime, link: &FakeLink) -> Outcome {
@@ -242,7 +206,6 @@ fn a_refusal_with_the_exit_not_run_never_runs_the_command_here() {
         );
         assert_eq!(link.calls(), ["run studio"], "{code}: one run, and on the host");
         assert!(fake.spawned().is_empty(), "{code}: bt ran something here: {:#?}", fake.spawned());
-        assert_eq!(records(&fake), None, "{code}");
     }
 }
 
@@ -279,130 +242,13 @@ fn a_second_ctrl_c_is_infrastructure_with_a_json_payload() {
     assert_eq!((failure.code.as_ref(), failure.exit), ("host_interrupted", exit::INFRA));
 }
 
-/// A green run on the host records the tree of the commit that the host ran, with the arguments of bt there.
+/// A build on the host runs `bt build` there with the patterns of the local command.
 #[test]
-fn a_green_run_on_a_host_records_the_tree_of_the_commit_it_ran() {
-    let fake = checkout();
-    let link = link_ending(0, "PASS  12 tests\n", &[]);
-    outcome(&["--host", "studio", "--lane", "fast"], &fake, &link);
-    assert_eq!(
-        records(&fake).as_deref(),
-        Some(
-            format!(
-                r#"{{"schema":1,"tree":"{TREE}","head":"{COMMIT}","tool":"bt","command":"test","patterns":["--lane","fast"],"exit":0,"at":1000,"host":"studio"}}
-"#
-            )
-            .as_str()
-        )
-    );
-
+fn a_build_on_a_host_runs_bt_build_there() {
     let fake = checkout();
     let link = link_ending(0, "BUILD OK  //plugins/air/...  3.0s\n", &[]);
     outcome(&["build", "//plugins/air/...", "--host", "studio"], &fake, &link);
     assert_eq!(link.runs()[0].command, ["./community/tools/bt.cmd", "build", "//plugins/air/..."]);
-    let text = records(&fake).expect("a record of the build");
-    assert!(text.contains(r#""command":"build","patterns":["//plugins/air/..."]"#), "{text}");
-}
-
-/// A red run records nothing, and neither does a run whose report names no commit.
-#[test]
-fn a_red_run_on_a_host_or_one_without_a_commit_records_nothing() {
-    let fake = checkout();
-    outcome(
-        &["--host", "studio", "FooTest"],
-        &fake,
-        &link_ending(3, "FAIL  1 of 3 tests failed\n", &[]),
-    );
-    assert_eq!(records(&fake), None);
-
-    let fake = checkout();
-    let link = FakeLink::default();
-    link.answer_run(Ok(HostOutcome {
-        commit: String::new(),
-        head: String::new(),
-        working_tree: false,
-        code: 0,
-        stdout: "PASS\n".to_owned(),
-        fetched: Vec::new(),
-    }));
-    outcome(&["--host", "studio", "FooTest"], &fake, &link);
-    assert_eq!(records(&fake), None);
-}
-
-/// A run of the working tree records the tree that the host ran with the real HEAD, and names the local changes of
-/// that tree, as a local run does: the pick finds the record only for a commit of these files.
-#[test]
-fn a_green_run_of_the_working_tree_records_its_tree_with_head_and_names_the_changes() {
-    let fake = checkout();
-    fake.state().checkout_trees = std::iter::once(checkout_tree(TREE, &["src/A.kt", "src/New.kt"])).collect();
-    outcome(&["--host", "studio", "FooTest"], &fake, &link_of_working_tree());
-    assert_eq!(
-        records(&fake).as_deref(),
-        Some(
-            format!(
-                r#"{{"schema":1,"tree":"{TREE}","head":"{HEAD}","tool":"bt","command":"test","patterns":["FooTest"],"exit":0,"at":1000,"host":"studio"}}
-"#
-            )
-            .as_str()
-        )
-    );
-    assert_eq!(
-        fake.state().stderr,
-        [
-            "> studio: bt FooTest".to_owned(),
-            "bt: the check record names the tree with the local changes of src/A.kt, src/New.kt. Commit them, or delete \
-             the ones that are not part of the work, before brd lease pick: the pick finds the record only for a commit \
-             of these files"
-                .to_owned(),
-        ]
-    );
-}
-
-/// An edit during the run leaves the record of the tree that ran, since the host ran exactly that tree, and a line
-/// that says so.
-#[test]
-fn an_edit_during_a_run_of_the_working_tree_keeps_the_record_and_says_so() {
-    let fake = checkout();
-    fake.state().checkout_trees = std::iter::once(checkout_tree("edited", &["src/A.kt"])).collect();
-    outcome(&["--host", "studio", "FooTest"], &fake, &link_of_working_tree());
-    let text = records(&fake).expect("a record of the tree that ran");
-    assert!(text.contains(&format!(r#""tree":"{TREE}","head":"{HEAD}""#)), "{text}");
-    assert_eq!(
-        fake.state().stderr.last().map(String::as_str),
-        Some(
-            format!(
-                "bt: the files changed after the start of the run (tree {TREE} ran, the checkout has edited). The check \
-                 record names the tree that ran: the pick finds it only for a commit of that tree"
-            )
-            .as_str()
-        )
-    );
-}
-
-/// A run of the committed HEAD reads no tree of the checkout and names no change. A report of an older brd-host has no
-/// HEAD, and the record names the commit as its HEAD.
-#[test]
-fn a_run_of_the_committed_head_reads_no_tree_of_the_checkout() {
-    let fake = checkout();
-    fake.state().checkout_trees = std::iter::once(checkout_tree("edited", &["src/A.kt"])).collect();
-    outcome(&["--host", "studio", "FooTest"], &fake, &link_ending(0, "PASS\n", &[]));
-    let link = link_answering(HostOutcome {
-        commit: COMMIT.to_owned(),
-        head: String::new(),
-        working_tree: false,
-        code: 0,
-        stdout: "PASS\n".to_owned(),
-        fetched: Vec::new(),
-    });
-    outcome(&["--host", "studio", "FooTest"], &fake, &link);
-    let text = records(&fake).expect("the records");
-    let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines.len(), 2, "{text}");
-    for line in lines {
-        assert!(line.contains(&format!(r#""tree":"{TREE}","head":"{COMMIT}""#)), "{line}");
-    }
-    assert_eq!(fake.state().checkout_trees.len(), 1, "the tree of the checkout was read");
-    assert_eq!(fake.state().stderr, ["> studio: bt FooTest", "> studio: bt FooTest"]);
 }
 
 #[test]

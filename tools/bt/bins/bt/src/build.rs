@@ -1,7 +1,4 @@
 //! `bt build <pattern>...`: one `bazel build` with the UI of bazel silenced, read from its BEP, answered as a digest.
-//!
-//! It exists for the check record ([`crate::check`]): a green build records the tree that it saw, and a raw
-//! `./bazel.cmd build` cannot, because `bazel.cmd` hands the process over to bazelisk.
 
 use std::path::PathBuf;
 
@@ -13,7 +10,6 @@ use bt_core::runtime::Runtime;
 use bt_core::selector::{check_package_dir, checkout_label};
 use bt_core::{Refusal, bazel_command, exit};
 
-use crate::check::{Check, CheckCommand, record_green_run, tree_before_run};
 use crate::digest::{format_duration, tail_lines};
 use crate::execute::{BazelRun, DIGEST_TAIL_LINES, Outcome, TempFile, run_bazel, to_json};
 use crate::options::BuildArgs;
@@ -45,7 +41,6 @@ pub(crate) fn execute_build(args: &BuildArgs, runtime: &dyn Runtime) -> Result<O
         });
     }
 
-    let tree_before = tree_before_run(runtime);
     let BazelRun {
         spawned,
         bep,
@@ -64,14 +59,6 @@ pub(crate) fn execute_build(args: &BuildArgs, runtime: &dyn Runtime) -> Result<O
     } else if exit_code != exit::GREEN {
         // A failed build has the words of bazel as its evidence, beside the compile errors the digest names.
         runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
-    }
-    if exit_code == exit::GREEN {
-        let check = Check {
-            command: CheckCommand::Build,
-            patterns: &patterns,
-            host: None,
-        };
-        record_green_run(runtime, tree_before.as_ref(), &check);
     }
     Ok(Outcome {
         exit_code,

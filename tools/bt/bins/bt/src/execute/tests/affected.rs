@@ -65,17 +65,10 @@ fn an_affected_dry_run_names_each_target_with_its_reason() {
     );
 }
 
-/// The run reads the tree for the check record first, then the change. A green run records the patterns of the lane
-/// and the merge base, so the record of a selection reads apart from the record of the whole lane.
+/// A green run of `--affected` runs the targets of the selection from a target file, never the patterns of the lane.
 #[test]
-fn a_green_affected_run_records_the_lane_and_its_merge_base() {
+fn a_green_affected_run_runs_the_selected_targets() {
     let fake = affected_checkout(&[bt_core::fake::AFFECTED_LEAF], &bt_core::fake::affected_graph());
-    let tree = bt_core::runtime::CheckoutTree {
-        head: "head-a".to_owned(),
-        tree: "tree-a".to_owned(),
-        changed: Vec::new(),
-    };
-    fake.state().checkout_trees = [tree.clone(), tree].into_iter().collect();
     affected_test_passes(&fake);
     let outcome = run(&["--lane", "fast", "--affected"], &fake);
     assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
@@ -90,20 +83,6 @@ fn a_green_affected_run_records_the_lane_and_its_merge_base() {
         !fake.spawned().iter().any(|argv| argv.contains(&"build".to_owned())),
         "{:?}",
         fake.spawned()
-    );
-    let order = fake.state().order.clone();
-    let tree_at = order.iter().position(|step| step == "tree").expect("the tree was read");
-    let changed_at = order
-        .iter()
-        .position(|step| step.starts_with("changed "))
-        .expect("the change was read");
-    assert!(tree_at < changed_at, "{order:?}");
-    let records = fake.state().files.get("/repo/.git/bd-checks.jsonl").cloned().unwrap_or_default();
-    assert!(
-        records.contains(
-            r#""patterns":["//plugins/air/...","@community//tools/bt/...","@community//tools/vm/...","--affected","base0123456789"]"#
-        ),
-        "{records}"
     );
     assert_mentions(&fake.state().stderr.join("\n"), &["note: --affected selects 3 test target(s)"]);
 }
@@ -160,7 +139,6 @@ fn an_affected_run_that_reaches_no_target_runs_nothing() {
             selected: Vec::new(),
         })
     );
-    assert!(!fake.state().files.contains_key("/repo/.git/bd-checks.jsonl"));
 }
 
 /// A file of the Bazel configuration runs the lane as `--lane fast` does, with a note of the reason.

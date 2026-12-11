@@ -17,7 +17,7 @@ use refusal::Refusal;
 
 use crate::areas::{AREAS_FILE, Area, Areas};
 use crate::lanes::Lanes;
-use crate::runtime::{CheckoutTree, DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
+use crate::runtime::{DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
 
 pub const REPO_ROOT: &str = "/repo";
 
@@ -110,8 +110,8 @@ pub struct State {
     pub spawned: Vec<Vec<String>>,
     /// The absolute paths whose [`Runtime::write_text_file`] fails.
     pub write_failures: BTreeSet<String>,
-    /// Each spawn as `spawn <command line>` and each [`Runtime::checkout_tree`] as `tree`, in order, so a test can pin
-    /// which comes first.
+    /// Each spawn as `spawn <command line>` and each [`Runtime::changed_paths`] as `changed <commit>`, in order, so a
+    /// test can pin which comes first.
     pub order: Vec<String>,
     pub removed: Vec<String>,
     pub stdout: Vec<String>,
@@ -142,11 +142,6 @@ pub struct State {
     pub changed_paths: BTreeMap<String, Vec<String>>,
     /// The answer of [`Runtime::host_slot`].
     pub host_slot: bool,
-    /// The answers of the next [`Runtime::checkout_tree`] calls, in order. A call takes the first one, and answers
-    /// `None`, a checkout that is no linked work tree, when none is left.
-    pub checkout_trees: VecDeque<CheckoutTree>,
-    /// The tree of each commit, for [`Runtime::commit_tree`].
-    pub commit_trees: BTreeMap<String, String>,
     /// The model that [`Runtime::accio`] answers from.
     pub accio: FakeAccio,
     /// Each [`Runtime::accio`] call, as its arguments joined by spaces, in order.
@@ -561,19 +556,15 @@ impl Runtime for FakeRuntime {
             .ok_or_else(|| io::Error::other(format!("fatal: Not a valid object name {revision}")))
     }
 
-    /// The paths of [`FakeRuntime::set_changed`], with the `local` paths that the caller names.
-    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>> {
+    /// The paths of [`FakeRuntime::set_changed`].
+    fn changed_paths(&self, commit: &str) -> io::Result<Vec<String>> {
         let mut state = self.state();
-        state.order.push(format!("changed {commit} local={}", local.is_some()));
-        let mut paths = state
+        state.order.push(format!("changed {commit}"));
+        state
             .changed_paths
             .get(commit)
             .cloned()
-            .ok_or_else(|| io::Error::other(format!("fatal: bad revision '{commit}'")))?;
-        paths.extend(local.into_iter().flatten().cloned());
-        paths.sort_unstable();
-        paths.dedup();
-        Ok(paths)
+            .ok_or_else(|| io::Error::other(format!("fatal: bad revision '{commit}'")))
     }
 
     fn host_slot(&self) -> bool {
@@ -585,25 +576,6 @@ impl Runtime for FakeRuntime {
         let prefix = format!("{path}/");
         let state = self.state();
         state.files.contains_key(&path) || state.files.keys().any(|held| held.starts_with(&prefix))
-    }
-
-    fn checkout_tree(&self) -> io::Result<Option<CheckoutTree>> {
-        let mut state = self.state();
-        state.order.push("tree".to_owned());
-        Ok(state.checkout_trees.pop_front())
-    }
-
-    fn commit_tree(&self, commit: &str) -> io::Result<String> {
-        self.state()
-            .commit_trees
-            .get(commit)
-            .cloned()
-            .ok_or_else(|| io::Error::other(format!("fatal: Needed a single revision: {commit}^{{tree}}")))
-    }
-
-    /// The spelling of a main checkout: the git directory is `.git` of the root.
-    fn git_path(&self, name: &str) -> io::Result<PathBuf> {
-        Ok(self.root.join(".git").join(name))
     }
 
     /// Records the argv, beats once as a 30 s run would, and answers the scripted result.

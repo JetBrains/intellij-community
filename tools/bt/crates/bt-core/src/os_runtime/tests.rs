@@ -356,18 +356,6 @@ fn add_lease(main: &Path) -> PathBuf {
     main.parent().expect("a parent of the main checkout").join("lease")
 }
 
-/// The tree of HEAD with the files of the work tree that `add -A` stages for `pathspec`, written through a scratch
-/// index outside the checkout, so `add -A` does not stage the index file itself.
-fn expected_tree(repo: &Path, pathspec: &[&str]) -> String {
-    let scratch = tempfile::tempdir().expect("a temporary directory");
-    let expected_index = scratch.path().join("expected-index");
-    git_in(repo, &["read-tree", "HEAD"], Some(&expected_index));
-    let mut add = vec!["add", "-A"];
-    add.extend_from_slice(pathspec);
-    git_in(repo, &add, Some(&expected_index));
-    git_in(repo, &["write-tree"], Some(&expected_index))
-}
-
 /// The listing is that of `git ls-files`, so the case needs a repository that git makes: a tracked file, an untracked
 /// one, an ignored one, and a tracked file that is gone from the disk. Skipped where no git is installed.
 #[test]
@@ -493,7 +481,7 @@ fn a_revision_reads_its_files_and_the_upstream_base_is_the_merge_base() {
 }
 
 /// The changed paths since the merge base hold the commits after it, the index, the work tree, a deleted file and an
-/// untracked file under an untracked directory, and no ignored file. Named local paths stand in for the status.
+/// untracked file under an untracked directory, and no ignored file.
 #[test]
 fn the_changed_paths_hold_the_commits_and_the_local_changes() {
     let Some(dir) = repository_dir() else {
@@ -519,13 +507,8 @@ fn the_changed_paths_hold_the_commits_and_the_local_changes() {
     let merge_base = host.merge_base("published").expect("the branch meets HEAD");
     assert_eq!(merge_base, git_in(&repo, &["rev-parse", "published"], None));
     assert_eq!(
-        host.changed_paths(&merge_base, None).expect("git lists the paths"),
+        host.changed_paths(&merge_base).expect("git lists the paths"),
         ["a/Committed.kt", "a/Deleted.kt", "a/Edited.kt", "a/Staged.kt", "b/c/Untracked.kt"]
-    );
-    assert_eq!(
-        host.changed_paths(&merge_base, Some(&["z/Named.kt".to_owned()]))
-            .expect("git lists the paths"),
-        ["a/Committed.kt", "z/Named.kt"]
     );
     host.merge_base("no-such-branch").expect_err("the checkout holds no such branch");
 }
@@ -543,18 +526,16 @@ fn a_directory_that_cannot_be_listed_is_an_error() {
     assert!(error.to_string().contains(&absent.display().to_string()), "{error}");
 }
 
-/// Only a linked work tree has a tree: no git, a main checkout and a host slot answer none. The tree of a clean work
-/// tree is the tree of HEAD. With local changes it is the tree that `git add -A` would stage: a changed file, a new
-/// file, the files of a new directory, a deleted file, and no ignored file. A nested checkout is left out, both under
-/// a tracked directory and under a new directory. The answer
-/// is the same in each mode of `status.showUntrackedFiles`. The index of the work tree stays as it was.
+/// The local changes are the paths that `git add -A` would stage: a changed file, a new file, the files of a new
+/// directory, a deleted file, and no ignored file. A nested checkout is left out, both under a tracked directory and
+/// under a new directory. The answer is the same in each mode of `status.showUntrackedFiles`. The index of the work
+/// tree stays as it was.
 #[test]
-fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
+fn the_local_changes_leave_out_nested_checkouts_and_ignored_files() {
     let Some(dir) = repository_dir() else {
         return;
     };
     let main = dir.path().join("main");
-    let main_runtime = OsRuntime::builder(&main).build();
     for (path, text) in [
         (".gitignore", "out/\n"),
         ("src/Changed.kt", "before"),
@@ -562,32 +543,13 @@ fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
     ] {
         write_in(&main, path, text);
     }
-    assert_eq!(main_runtime.checkout_tree().expect("no git is no error"), None);
-
     commit_everything(&main);
-    assert_eq!(main_runtime.checkout_tree().expect("a main checkout is no error"), None);
     let repo = &add_lease(&main);
     let runtime = OsRuntime::builder(repo).build();
-    let head = git_in(repo, &["rev-parse", "HEAD"], None);
-    let head_tree = git_in(repo, &["rev-parse", "HEAD^{tree}"], None);
-
-    let clean = runtime
-        .checkout_tree()
-        .expect("git reads a clean checkout")
-        .expect("a linked work tree");
     assert_eq!(
-        clean,
-        CheckoutTree {
-            head: head.clone(),
-            tree: head_tree.clone(),
-            changed: Vec::new(),
-        }
+        runtime.changed_paths("HEAD").expect("git reads a clean checkout"),
+        Vec::<String>::new()
     );
-    assert_eq!(runtime.commit_tree(&head).expect("the tree of HEAD"), head_tree);
-    let host_slot = OsRuntime::builder(repo).host_slot(true).build();
-    assert_eq!(host_slot.checkout_tree().expect("a host slot is no error"), None);
-    let records = runtime.git_path("bd-checks.jsonl").expect("a git path");
-    assert!(records.ends_with(".git/worktrees/lease/bd-checks.jsonl"), "{}", records.display());
 
     for (path, text) in [
         ("src/Changed.kt", "after"),
@@ -610,39 +572,18 @@ fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
     std::fs::remove_file(repo.join("src/Deleted.kt")).expect("remove");
     let status = git_in(repo, &["status", "--porcelain"], None);
 
-    let dirty = runtime
-        .checkout_tree()
-        .expect("git reads a changed checkout")
-        .expect("a git checkout");
-
-    let expected = expected_tree(
-        repo,
-        &[
-            "--",
-            ".",
-            ":(exclude)src/nested",
-            ":(exclude)added/nested",
-            ":(exclude)only-nested/nested",
-        ],
-    );
+    let changed = runtime.changed_paths("HEAD").expect("git reads a changed checkout");
     assert_eq!(
-        dirty,
-        CheckoutTree {
-            head,
-            tree: expected,
-            changed: [
-                "added/Top.kt",
-                "added/deep/File.kt",
-                "glob[1]/File.kt",
-                "src/Changed.kt",
-                "src/Deleted.kt",
-                "src/with space.kt",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-        }
+        changed,
+        [
+            "added/Top.kt",
+            "added/deep/File.kt",
+            "glob[1]/File.kt",
+            "src/Changed.kt",
+            "src/Deleted.kt",
+            "src/with space.kt",
+        ]
     );
-    assert_ne!(dirty.tree, head_tree);
     assert_eq!(
         git_in(repo, &["status", "--porcelain"], None),
         status,
@@ -651,12 +592,9 @@ fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
 
     git_in(repo, &["config", "status.showUntrackedFiles", "all"], None);
     assert_eq!(
-        runtime
-            .checkout_tree()
-            .expect("git reads a changed checkout")
-            .expect("a git checkout"),
-        dirty,
-        "the mode `all` gives another tree"
+        runtime.changed_paths("HEAD").expect("git reads a changed checkout"),
+        changed,
+        "the mode `all` gives other paths"
     );
 }
 
@@ -673,7 +611,7 @@ fn status_index_names(lease_git_dir: &Path) -> Vec<String> {
 
 /// The status reads a copy of the index in the git directory of the lease and never writes the index of the lease. A
 /// change of the index gives a new copy, which replaces the old one. A file that is staged and then edited back to HEAD
-/// is a local change, so the tree holds the work tree and not the staged text.
+/// is a local change.
 #[test]
 fn the_status_reads_a_copy_of_the_index_that_follows_each_change_of_the_index() {
     let Some(dir) = repository_dir() else {
@@ -687,18 +625,13 @@ fn the_status_reads_a_copy_of_the_index_that_follows_each_change_of_the_index() 
     let index = lease_git_dir.join("index");
     let runtime = OsRuntime::builder(repo).build();
 
-    runtime.checkout_tree().expect("git reads a clean checkout");
+    runtime.changed_paths("HEAD").expect("git reads a clean checkout");
     let first = status_index_names(&lease_git_dir);
     assert_eq!(first.len(), 1, "{first:?}");
 
     write_in(repo, "src/A.kt", "second");
     let index_bytes = std::fs::read(&index).expect("the index reads");
-    let edited = runtime
-        .checkout_tree()
-        .expect("git reads a changed checkout")
-        .expect("a linked work tree");
-    assert_eq!(edited.changed, ["src/A.kt"]);
-    assert_eq!(edited.tree, expected_tree(repo, &[]));
+    assert_eq!(runtime.changed_paths("HEAD").expect("git reads a changed checkout"), ["src/A.kt"]);
     assert_eq!(
         std::fs::read(&index).expect("the index reads"),
         index_bytes,
@@ -708,12 +641,7 @@ fn the_status_reads_a_copy_of_the_index_that_follows_each_change_of_the_index() 
 
     git_in(repo, &["add", "src/A.kt"], None);
     write_in(repo, "src/A.kt", "first");
-    let reverted = runtime
-        .checkout_tree()
-        .expect("git reads a changed checkout")
-        .expect("a linked work tree");
-    assert_eq!(reverted.changed, ["src/A.kt"]);
-    assert_eq!(reverted.tree, git_in(repo, &["rev-parse", "HEAD^{tree}"], None));
+    assert_eq!(runtime.changed_paths("HEAD").expect("git reads a changed checkout"), ["src/A.kt"]);
     let second = status_index_names(&lease_git_dir);
     assert_eq!(second.len(), 1, "{second:?}");
     assert_ne!(second, first, "a changed index keeps the old copy");
@@ -729,11 +657,11 @@ fn the_pathspecs_go_in_parts_of_at_most_the_limit() {
     assert_eq!(pathspec_parts(&dirs, 1024), [&dirs[..]]);
 }
 
-/// A new directory with a name that is not UTF-8 gives the same tree as `git add -A`: the files come from one status in
-/// the mode `all`. Only Linux makes such a name, because macOS and Windows refuse it.
+/// A new directory with a name that is not UTF-8 gives its files: they come from one status in the mode `all`. Only
+/// Linux makes such a name, because macOS and Windows refuse it.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_new_directory_with_a_name_that_is_not_utf8_is_in_the_tree() {
+fn a_new_directory_with_a_name_that_is_not_utf8_is_in_the_local_changes() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
@@ -743,20 +671,18 @@ fn a_new_directory_with_a_name_that_is_not_utf8_is_in_the_tree() {
     let main = dir.path().join("main");
     write_in(&main, "src/Kept.kt", "kept");
     commit_everything(&main);
-    let repo = &add_lease(&main);
+    let repo = &main;
     let odd = repo.join(OsStr::from_bytes(b"odd-\xff"));
     std::fs::create_dir_all(odd.join("deep")).expect("mkdir");
     std::fs::write(odd.join("deep/File.kt"), "new").expect("write");
     write_in(repo, "added/Top.kt", "new");
 
-    let tree = OsRuntime::builder(repo)
+    let changed = OsRuntime::builder(repo)
         .build()
-        .checkout_tree()
-        .expect("git reads a changed checkout")
-        .expect("a linked work tree");
+        .changed_paths("HEAD")
+        .expect("git reads a changed checkout");
 
-    assert_eq!(tree.tree, expected_tree(repo, &[]));
-    assert_eq!(tree.changed, ["added/Top.kt", "odd-\u{fffd}/deep/File.kt"]);
+    assert_eq!(changed, ["added/Top.kt", "odd-\u{fffd}/deep/File.kt"]);
 }
 
 /// The kept evidence of a run: a copy creates its directories, a copy of a read-only bazel output is a file the
