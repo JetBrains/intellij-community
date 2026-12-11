@@ -80,6 +80,10 @@ class LspRequestExecutor(
     return cache
   }
 
+  /** The stamp of an in-flight request about [file], see [LspInFlightRequests]: a new document version outdates the request. */
+  private fun documentStamp(file: VirtualFile): Long =
+    lspClient.documentSyncManager.currentDocumentVersion(file).toLong()
+
   override fun afterShutdown() {
     clearCaches()
   }
@@ -133,8 +137,9 @@ class LspRequestExecutor(
   fun getElementDefinitions(file: VirtualFile, offset: Int): List<LocationLink> {
     return definitionCache.getOrCompute(file, offset) {
       documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
-        val result = collectPartialResultsSync(
-          idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+        val result = collectPartialResultsSyncShared(
+          key = LspInFlightKey("textDocument/definition", file.url, offset),
+          stamp = documentStamp(file),
           chunkDecoder = ::decodeLocationLinksChunk,
         ) { server, partialResultToken ->
           val params = DefinitionParams(lspDocument.id, position)
@@ -154,7 +159,9 @@ class LspRequestExecutor(
     return signatureHelpCache.getOrCompute(file, offset) {
       documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
         val params = SignatureHelpParams(lspDocument.id, position)
-        sendRequestSync { it.textDocumentService.signatureHelp(params) }
+        sendRequestSyncShared(LspInFlightKey("textDocument/signatureHelp", file.url, offset), documentStamp(file)) {
+          it.textDocumentService.signatureHelp(params)
+        }
       }
     }
   }
@@ -164,8 +171,9 @@ class LspRequestExecutor(
   internal fun getTypeDefinitions(file: VirtualFile, offset: Int): List<LocationLink> {
     return typeDefinitionCache.getOrCompute(file, offset) {
       documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
-        val result = collectPartialResultsSync(
-          idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+        val result = collectPartialResultsSyncShared(
+          key = LspInFlightKey("textDocument/typeDefinition", file.url, offset),
+          stamp = documentStamp(file),
           chunkDecoder = ::decodeLocationLinksChunk,
         ) { server, partialResultToken ->
           val params = TypeDefinitionParams(lspDocument.id, position)
@@ -343,8 +351,9 @@ class LspRequestExecutor(
     return documentSymbolCache.getOrCompute(file) {
       val lspDocuments = documentMapping.getDocumentsInFileSync(file)
       val perDocument = lspDocuments.map { lspDocument ->
-        val result = collectPartialResultsSync(
-          idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+        val result = collectPartialResultsSyncShared(
+          key = LspInFlightKey("textDocument/documentSymbol", lspDocument.id.uri, null),
+          stamp = documentStamp(file),
           chunkDecoder = ::decodeDocumentSymbolsChunk,
         ) { server, partialResultToken ->
           val params = DocumentSymbolParams(lspDocument.id)
@@ -365,8 +374,9 @@ class LspRequestExecutor(
   internal fun getDocumentHighlightsCaching(file: VirtualFile, offset: Int): List<TextRangeAndHighlightKind>? {
     return documentHighlightCache.getOrCompute(file, offset) {
       documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
-        val result = collectPartialResultsSync(
-          idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+        val result = collectPartialResultsSyncShared(
+          key = LspInFlightKey("textDocument/documentHighlight", file.url, offset),
+          stamp = documentStamp(file),
           chunkDecoder = { decodeTypedChunk(it, Array<DocumentHighlight>::class.java) },
         ) { server, partialResultToken ->
           val params = DocumentHighlightParams(lspDocument.id, position)
@@ -390,9 +400,10 @@ class LspRequestExecutor(
       documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
         val params = SelectionRangeParams(lspDocument.id, listOf(position))
         // Healthy servers respond instantly, typically much faster than 100 ms. A larger timeout may cause unwanted modal progress dialog
-        val result: List<SelectionRange>? = sendRequestSync(timeoutMs = 100) {
-          it.textDocumentService.selectionRange(params)
-        }
+        val result: List<SelectionRange>? =
+          sendRequestSyncShared(LspInFlightKey("textDocument/selectionRange", file.url, offset), documentStamp(file), timeoutMs = 100) {
+            it.textDocumentService.selectionRange(params)
+          }
         // SelectionRangeParams include exactly one Position, so the result should contain at most one SelectionRange
         result?.firstOrNull()?.let(lspDocument::mapSelectionRange)
       }
@@ -405,8 +416,9 @@ class LspRequestExecutor(
     return hoverResultCache.getOrCompute(file, offset) {
       val hover = documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
         val params = HoverParams(lspDocument.id, position)
-        val hover = sendRequestSync(timeoutMs) { it.textDocumentService.hover(params) }
-                    ?: return@withDocumentAtFileOffset null
+        val hover = sendRequestSyncShared(LspInFlightKey("textDocument/hover", file.url, offset), documentStamp(file), timeoutMs) {
+                      it.textDocumentService.hover(params)
+                    } ?: return@withDocumentAtFileOffset null
         Hover().also {
           it.contents = hover.contents
           it.range = hover.range?.let { range -> lspDocument.toHostRange(range) }
