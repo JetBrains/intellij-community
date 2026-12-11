@@ -19,6 +19,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.fileEditor.FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ThrowableComputable
@@ -54,25 +55,7 @@ open class HighlightingPanel(project: Project, state: ProblemsViewState) // open
     project.messageBus.connect(this)
       .subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, this)
     project.workspace.messageBus.connect(this)
-      .subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
-        override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
-          updateCurrentFileOnLocalEvent()
-        }
-
-        override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
-          updateCurrentFileOnLocalEvent()
-        }
-
-        override fun selectionChanged(event: FileEditorManagerEvent) {
-          updateCurrentFileOnLocalEvent()
-        }
-
-        private fun updateCurrentFileOnLocalEvent() {
-          if (ClientId.isCurrentlyUnderLocalId) {
-            updateCurrentFileIfLocalId()
-          }
-        }
-      })
+      .subscribe(WORKSPACE_FILE_EDITOR_MANAGER, this)
     ApplicationManager.getApplication().messageBus.connect(this)
       .subscribe(PowerSaveMode.TOPIC, this)
   }
@@ -99,21 +82,15 @@ open class HighlightingPanel(project: Project, state: ProblemsViewState) // open
     updateToolWindowContent()
   }
 
-  /** The workspace bus gives the local events, so this listener updates the panel only for a remote client. */
   override fun fileOpened(manager: FileEditorManager, file: VirtualFile) {
-    if (ClientId.isCurrentlyUnderLocalId) return
     updateCurrentFileIfLocalId()
   }
 
-  /** The workspace bus gives the local events, so this listener updates the panel only for a remote client. */
   override fun fileClosed(manager: FileEditorManager, file: VirtualFile) {
-    if (ClientId.isCurrentlyUnderLocalId) return
     updateCurrentFileIfLocalId()
   }
 
-  /** The workspace bus gives the local events, so this listener updates the panel only for a remote client. */
   override fun selectionChanged(event: FileEditorManagerEvent) {
-    if (ClientId.isCurrentlyUnderLocalId) return
     updateCurrentFileIfLocalId()
   }
 
