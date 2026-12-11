@@ -39,7 +39,6 @@ jvm_library(
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//libraries/assertj-core",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//libraries/mockito",

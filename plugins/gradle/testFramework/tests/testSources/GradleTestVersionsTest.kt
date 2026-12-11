@@ -3,7 +3,7 @@ package com.intellij.gradle.testFramework.tests
 
 import com.intellij.gradle.testFramework.GradleTestVersions
 import org.assertj.core.api.BDDAssertions.then
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.io.InputStream
 
 class GradleTestVersionsTest {
