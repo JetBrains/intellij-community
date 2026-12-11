@@ -442,11 +442,10 @@ fn an_integration_lane_without_a_catalog_name_is_explicit_only() {
         .map(|spec| spec.name.as_str())
         .collect();
     assert_eq!(explicit, ["ui-live", "ui-perf", "jcp"]);
-    for (name, catalog_lane) in [("ui-live", "UI_LIVE"), ("ui-perf", "UI_PERF"), ("jcp", "JCP")] {
+    for name in ["ui-live", "ui-perf", "jcp"] {
         let spec = lane(name);
         assert!(!spec.is_multi_target(), "{:?}", spec.targets);
         assert_eq!(spec.test_label.as_deref(), Some(spec.targets[0].as_str()));
-        assert_eq!(lanes().by_catalog_lane(catalog_lane).map(|spec| spec.name.as_str()), None);
     }
     // The suites of ui-live and ui-perf have documents, so their lanes name the document lane; jcp has none.
     for (suite_lane, name) in [("UI_LIVE", Some("ui-live")), ("UI_PERF", Some("ui-perf")), ("JCP", None)] {

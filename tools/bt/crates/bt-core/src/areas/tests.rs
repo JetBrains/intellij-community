@@ -51,19 +51,6 @@ fn a_malformed_bt_json_or_a_missing_lane_table_is_refused() {
     }
 }
 
-/// A path belongs to the area whose directory holds it, and a nested area wins over the one around it.
-#[test]
-fn by_dir_answers_the_innermost_owning_area() {
-    let areas = Areas::new(vec![
-        Area::new("plugins", "plugins/lanes.json", table("")),
-        Area::new("plugins/air", "plugins/air/lanes.json", table("")),
-    ]);
-    assert_eq!(areas.by_dir("plugins/air/shared").map(Area::dir), Some("plugins/air"));
-    assert_eq!(areas.by_dir("plugins/air").map(Area::dir), Some("plugins/air"));
-    assert_eq!(areas.by_dir("plugins/airx").map(Area::dir), Some("plugins"));
-    assert_eq!(areas.by_dir("community/x").map(Area::dir), None);
-}
-
 /// Two areas that declare one lane name are refused: which one runs would depend on the order of `bt.json`.
 #[test]
 fn a_lane_two_areas_declare_is_refused() {

@@ -382,11 +382,6 @@ impl Lanes {
             .collect()
     }
 
-    /// The lane the flow catalog calls `UI`, `UI_REAL` or `GUI_CHAT`.
-    pub fn by_catalog_lane(&self, catalog_lane: &str) -> Option<&LaneSpec> {
-        self.lanes.iter().find(|lane| lane.catalog_lane.as_deref() == Some(catalog_lane))
-    }
-
     /// The lane of a suite document whose lane is `suite_lane`: a catalog lane, or the document lane of an
     /// explicit-only lane.
     pub fn by_suite_lane(&self, suite_lane: &str) -> Option<&LaneSpec> {

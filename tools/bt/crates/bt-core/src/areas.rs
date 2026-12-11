@@ -132,11 +132,6 @@ impl Areas {
         self.areas.is_empty()
     }
 
-    /// The area that owns a repo-relative path. A nested area wins over the area around it.
-    pub fn by_dir(&self, path: &str) -> Option<&Area> {
-        self.areas.iter().filter(|area| area.owns(path)).max_by_key(|area| area.dir.len())
-    }
-
     /// The lane of that name and its area, or `None` for a name no area declares.
     ///
     /// Two areas that declare one name are refused rather than chosen between: which of the two runs would depend
