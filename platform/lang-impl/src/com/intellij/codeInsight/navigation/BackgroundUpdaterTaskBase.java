@@ -40,6 +40,7 @@ public abstract class BackgroundUpdaterTaskBase<T> extends Task.Backgroundable {
 
   private volatile boolean myCanceled;
   private volatile boolean myFinished;
+  private volatile boolean myModelRefreshed;
   private volatile ProgressIndicator myIndicator;
 
   public BackgroundUpdaterTaskBase(@Nullable Project project, @ProgressTitle @NotNull String title, @Nullable Comparator<? super T> comparator) {
@@ -98,7 +99,7 @@ public abstract class BackgroundUpdaterTaskBase<T> extends Task.Backgroundable {
     myAlarm.addRequest(() -> {
       myAlarm.cancelAllRequests();
       refreshModelImmediately();
-    }, 200, modalityState);
+    }, getRefreshDelayMs(), modalityState);
     return true;
   }
 
@@ -134,14 +135,23 @@ public abstract class BackgroundUpdaterTaskBase<T> extends Task.Backgroundable {
     myAlarm.addRequest(() -> WriteIntentReadAction.run(() -> {
       myAlarm.cancelAllRequests();
       refreshModelImmediately();
-    }), 200, ModalityState.stateForComponent(myPopup.getContent()));
+    }), getRefreshDelayMs(), ModalityState.stateForComponent(myPopup.getContent()));
     return true;
+  }
+
+  /**
+   * The first result paints at once, so a fast producer fills the popup without a visible pause.
+   * The later results batch, so the popup does not repack on every element.
+   */
+  private int getRefreshDelayMs() {
+    return myModelRefreshed ? 200 : 0;
   }
 
   private void refreshModelImmediately() {
     ThreadingAssertions.assertEventDispatchThread();
     if (myCanceled) return;
     if (myPopup.isDisposed()) return;
+    myModelRefreshed = true;
     List<T> data;
     synchronized (lock) {
       data = new ArrayList<>(myData);
