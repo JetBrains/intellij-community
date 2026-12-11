@@ -32,7 +32,7 @@ internal fun isJUnit5Or6InScope(file: PsiFile): Boolean {
 
 private fun hasInModuleScope(file: PsiFile, detectionClass: String): Boolean {
   val vFile = file.originalFile.virtualFile ?: return false
-  val module = ModuleUtil.findModuleForFile(file) ?: return false
+  val module = ModuleUtil.findModuleForFile(file.originalFile) ?: return false
   val productionScope = module.getModuleScope(false)
   if (!productionScope.contains(vFile)) {
     return JavaLibraryUtil.hasLibraryClass(module, detectionClass)
