@@ -176,9 +176,6 @@ takes each row from the run. The line names how many rows changed, entered and l
 with `--fresh`, and bt does not write a file whose text stays. For a new file the output names the line `class_weights = "<file name>"` to add to the `jps_test`
 call. `--dry-run` runs the targets and writes nothing. `bins/bt/src/shards.rs` holds the command.
 
-A run over many targets writes the Bazel profile `out/bt/profile.json.gz`. A run of one target writes no profile, so
-the profile of the last run over many targets stays.
-
 A shard that hits the Bazel timeout of its target is a shard timeout. The digest names the shard and the test where it
 stopped, and that test is not a failure. The `--json` payload lists the shard in `shardTimeouts`. Such a target also
 gets a `shards` line, without the margin, because its times are lower bounds: it wants one shard more than it ran, but

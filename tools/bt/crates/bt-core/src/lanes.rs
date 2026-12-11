@@ -683,8 +683,6 @@ pub struct RunPlan {
     pub no_cache: bool,
     pub test_env: Vec<String>,
     pub passthrough: Vec<String>,
-    /// Where bazel writes its profile, for a multi-target run.
-    pub profile: Option<String>,
     /// The file that names the labels of the run, one a line, as `--target_pattern_file`. The labels of the resolution
     /// then stay off the command line, which on Windows takes at most 8191 characters through `cmd.exe`.
     pub target_pattern_file: Option<String>,
@@ -751,9 +749,6 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     // One variable for every entry: a second `--test_env` of the same name would replace the first.
     if !resolution.junit5_filters.is_empty() {
         args.push(format!("--test_env=JB_TEST_JUNIT5_FILTERS={}", resolution.junit5_filters.join(";")));
-    }
-    if let Some(profile) = &plan.profile {
-        args.push(format!("--profile={profile}"));
     }
     if plan.no_cache {
         args.push("--cache_test_results=no".to_owned());

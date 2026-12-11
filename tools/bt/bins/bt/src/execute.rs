@@ -31,10 +31,6 @@ use bt_core::selector::{
 use bt_core::shard_advice::{ShardAdvice, shard_advice};
 use bt_core::suites::resolve_suite_run;
 
-/// The Bazel profile of the last run over many targets, relative to the checkout root. It shows the compile and the
-/// tests apart: `bazel analyze-profile out/bt/profile.json.gz`.
-const PROFILE_FILE: &str = "out/bt/profile.json.gz";
-
 /// The labels of the last `--affected` run, one a line, relative to the checkout root. The test command reads them
 /// through `--target_pattern_file`.
 const AFFECTED_TARGETS_FILE: &str = "out/bt/affected-targets.txt";
@@ -404,9 +400,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     let overridden_bep = bep_override(&args.passthrough);
     let lane_spec = lane.map(|(_, spec)| spec);
     let unsharded = args.shards.is_some() || lane_spec.is_some_and(|spec| spec.unsharded);
-    let profile = resolution
-        .multi_target
-        .then(|| repo_file(runtime, PROFILE_FILE).to_string_lossy().into_owned());
     let class_time_budget_config = if resolution.multi_target {
         lane_spec.and_then(|spec| spec.class_time_budget.as_ref())
     } else {
@@ -437,7 +430,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         no_cache: args.no_cache,
         test_env: args.test_env.clone(),
         passthrough: args.passthrough.clone(),
-        profile,
         target_pattern_file,
     };
     let all_classes = runs_all_classes(&plan);
@@ -505,13 +497,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     }
 
     let class_time_budget_baseline = class_time_budget.map(|budget| budget.load_baseline(runtime)).transpose()?;
-
-    // Bazel writes the profile into `out/bt/`.
-    if let Some(dir) = plan.profile.as_deref().and_then(|profile| Path::new(profile).parent())
-        && let Err(error) = runtime.create_dir_all(dir)
-    {
-        runtime.write_error(&format!("cannot create the directory of the profile {}: {error}", dir.display()));
-    }
 
     let BazelRun { spawned, bep, mut result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path);
 

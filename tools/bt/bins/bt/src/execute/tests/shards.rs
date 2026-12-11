@@ -8,9 +8,9 @@ use pretty_assertions::assert_eq;
 #[test]
 fn a_run_without_a_filter_takes_the_shard_count_of_each_target() {
     let lane = dry_run(&["--lane", "fast"]);
-    assert_mentions(&lane, &["--profile=/repo/out/bt/profile.json.gz"]);
+    assert_mentions(&lane, &[" -k "]);
     let single = dry_run(&[CORE_LABEL]);
-    assert!(!single.contains("--profile") && !single.contains(" -k "), "{single}");
+    assert!(!single.contains(" -k "), "{single}");
     for text in [&lane, &single] {
         assert_eq!(text.lines().filter(|line| line.starts_with("argv    ")).count(), 1, "{text}");
         for forbidden in [

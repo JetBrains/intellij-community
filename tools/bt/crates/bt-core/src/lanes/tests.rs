@@ -117,18 +117,6 @@ fn the_fast_lane_has_a_class_time_budget() {
     assert_eq!(budget.baseline, "plugins/air/tests/integration/class-time-budget.tsv");
 }
 
-#[test]
-fn a_run_over_many_targets_names_the_profile() {
-    let broad = build_bazel_args(&RunPlan {
-        profile: Some("/repo/out/bt/profile.json.gz".to_owned()),
-        ..base_plan(labelled("//p/..."))
-    });
-    assert!(has(&broad, "--profile=/repo/out/bt/profile.json.gz"), "{broad:?}");
-
-    let plain = build_bazel_args(&base_plan(labelled("//p:t")));
-    assert!(!plain.iter().any(|argument| argument.starts_with("--profile")), "{plain:?}");
-}
-
 /// A package goes through `--test_filter`, because the `JB_TEST_JUNIT5_FILTERS` of a target wins over a `--test_env`.
 #[test]
 fn a_package_runs_through_the_test_filter_and_keeps_the_shards() {
