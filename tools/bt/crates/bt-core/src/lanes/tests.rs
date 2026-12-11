@@ -4,8 +4,7 @@ use std::path::Path;
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::accio::ACCIO_FAILED;
-use crate::fake::{FakeRuntime, area, areas, fake_air_tree, lanes, refusal};
+use crate::fake::{areas, lanes};
 use crate::runtime::Platform;
 use crate::selector::Resolution;
 
@@ -190,81 +189,6 @@ fn the_acp_lane_forwards_folded_agent_requirements() {
     ] {
         assert!(has(&lane("acp").extra, expected), "the acp lane does not forward {expected}");
     }
-}
-
-/// `--build_tests_only` drops an excluded target from the build as well, so the validation lane has to compile what
-/// it will not run. It names the libraries outright, so the spawn must stay a build of libraries: a wildcard or a
-/// `*_test` label here brings back the dev distribution the list exists to avoid.
-#[test]
-fn the_fast_lane_builds_what_it_excludes_from_the_run() {
-    let fast = lane("fast");
-    assert!(has(&fast.extra, &lanes().broad_run_exclusions()), "{:?}", fast.extra);
-    let fake = fake_air_tree();
-    let args = fast
-        .build_only_args(&fake, area())
-        .unwrap_or_else(|failure| panic!("{failure:?}"))
-        .expect("the fast lane excludes targets from its run and compiles none of them");
-    assert_eq!(args, ["build", "//plugins/air/frontend/llm:air-frontend-llm-tests_test_lib"]);
-}
-
-/// The libraries come from the `BUILD.bazel` files under the area: each `*_test_lib` of a rule call that carries an
-/// excluded category, once, sorted, as an absolute label. A lane test has no library, and a target of another
-/// category, or of no area, adds none.
-#[test]
-fn the_excluded_libraries_are_the_libraries_of_the_targets_with_an_excluded_category() {
-    let fake = FakeRuntime::new([
-        (
-            "plugins/air/a/BUILD.bazel",
-            "jps_test(\n    name = \"a_test\",\n    tags = [\"air-slow\"],\n    runtime_deps = [\":a_test_lib\"],\n)\n\n\
-             jps_test(\n    name = \"a-budget_test\",\n    tags = [\"air-slow\"],\n    runtime_deps = [\":a_test_lib\"],\n)\n\n\
-             jps_test(\n    name = \"a-unit_test\",\n    tags = [\"air-unit\"],\n    runtime_deps = [\":unit_test_lib\"],\n)\n",
-        ),
-        (
-            "plugins/air/a/sweep/BUILD.bazel",
-            "jps_test(\n    name = \"sweep_test\",\n    tags = [\"air-property\"],\n    runtime_deps = [\"//plugins/air/a:a_test_lib\", \"//plugins/air/b:b_test_lib\"],\n)\n",
-        ),
-        (
-            "plugins/air/tests/integration/ui/BUILD.bazel",
-            "air_lane_test(\n    name = \"ui_lane_test\",\n    tags = [\"air-integration-ui\", \"air-integration-ui-flow\"],\n)\n",
-        ),
-        (
-            "plugins/other/BUILD.bazel",
-            "jps_test(\n    name = \"o_test\",\n    tags = [\"air-slow\"],\n    runtime_deps = [\":o_test_lib\"],\n)\n",
-        ),
-    ]);
-    assert_eq!(
-        excluded_test_libs(&fake, area()),
-        Ok(vec![
-            "//plugins/air/a:a_test_lib".to_owned(),
-            "//plugins/air/b:b_test_lib".to_owned()
-        ])
-    );
-    assert_eq!(fake.accio_calls(), ["files BUILD.bazel --scope plugins/air/ --limit 100000"]);
-}
-
-/// A cut answer of accio would drop libraries without a word, so it is refused.
-#[test]
-fn a_cut_file_list_is_refused() {
-    let fake = FakeRuntime::new([]);
-    fake.answer_accio(
-        "files BUILD.bazel --scope plugins/air/ --limit 100000",
-        Ok(r#"[{"complete": false, "hits": ["plugins/air/BUILD.bazel"], "note": "cut by --limit"}]"#.to_owned()),
-    );
-    let failure = refusal(excluded_test_libs(&fake, area()));
-    assert_eq!(
-        (failure.code.as_ref(), failure.message.as_str()),
-        (ACCIO_FAILED, "accio files cut its answer at 1 files: cut by --limit")
-    );
-}
-
-/// A lane that runs its targets needs no second spawn, and paying for one would double its analysis.
-#[test]
-fn a_lane_that_excludes_nothing_builds_nothing_extra() {
-    let fake = fake_air_tree();
-    for name in ["ui", "gui-chat", "ui-real", "all"] {
-        assert_eq!(lane(name).build_only_args(&fake, area()), Ok(None), "lane {name}");
-    }
-    assert!(fake.accio_calls().is_empty(), "{:?}", fake.accio_calls());
 }
 
 /// The point of the module-per-lane split: a lane is selected by its own Bazel tag, so no lane narrows a run by

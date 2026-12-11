@@ -11,13 +11,10 @@ use refusal::Refusal;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
 
-use crate::accio::parse_files;
-use crate::areas::{Area, Areas};
+use crate::areas::Areas;
 use crate::class_time_budget::ClassTimeBudget;
 use crate::exit::fail_infra;
-use crate::modules::Layout;
-use crate::rule_calls::rule_calls;
-use crate::runtime::{Platform, Runtime, par_map, read_text, repo_file};
+use crate::runtime::{Platform, Runtime, repo_file};
 use crate::selector::Resolution;
 
 /// One lane table, a flat object. Only `lanes` is required:
@@ -129,10 +126,6 @@ pub struct LaneSpec {
     /// it is.
     #[serde(default)]
     pub test_label: Option<String>,
-    /// Whether the lane compiles the libraries of the targets that it excludes in a second spawn; see
-    /// [`LaneSpec::build_only`].
-    #[serde(default)]
-    builds_excluded_test_libs: bool,
 }
 
 /// One Bazel tag of the area's test targets, as the lane table describes it.
@@ -432,14 +425,6 @@ impl Lanes {
             })
             .map(|tag| &tag.name)
     }
-
-    /// The one `--test_tag_filters` value a broad local run carries.
-    ///
-    /// One value rather than one flag per axis: bazel's `--test_tag_filters` is last-wins, so a second occurrence
-    /// would silently replace the first instead of adding to it.
-    pub fn broad_run_exclusions(&self) -> String {
-        tag_exclusions(self.broad_run_excluded_tags())
-    }
 }
 
 fn tag_exclusions<'t>(tags: impl Iterator<Item = &'t String>) -> String {
@@ -448,100 +433,10 @@ fn tag_exclusions<'t>(tags: impl Iterator<Item = &'t String>) -> String {
 }
 
 impl LaneSpec {
-    /// The labels of a second bazel spawn that compiles what this lane excludes from its run: the
-    /// [`excluded_test_libs`] of its area.
-    ///
-    /// `--build_tests_only` builds only the test targets bazel is going to run, so a `--test_tag_filters` exclusion
-    /// drops those targets from the *build* as well. `--lane fast` therefore reported green while `ui_test` was
-    /// never compiled, and the documented remedy was a second command nobody remembered.
-    ///
-    /// Only a lane carries this. A wildcard pattern the caller spelled out gets [`wildcard_guards`], which exists
-    /// to keep such a run safe rather than complete.
-    pub fn build_only(&self, runtime: &dyn Runtime, area: &Area) -> Result<Vec<String>, Refusal> {
-        if self.builds_excluded_test_libs {
-            excluded_test_libs(runtime, area)
-        } else {
-            Ok(Vec::new())
-        }
-    }
-
-    /// The argv of the lane's extra `bazel build`, or `None` when the lane needs none. The labels are the whole
-    /// target list: the lane's own target is not appended, because a library is named outright and a wildcard
-    /// would drag the test rules back in.
-    pub fn build_only_args(&self, runtime: &dyn Runtime, area: &Area) -> Result<Option<Vec<String>>, Refusal> {
-        Ok(build_args(self.build_only(runtime, area)?))
-    }
-
     /// Whether the run can hit more than one test target: the lane names several, or a wildcard pattern.
     pub fn is_multi_target(&self) -> bool {
         self.targets.len() > 1 || self.targets.iter().any(|target| target.ends_with("/..."))
     }
-}
-
-/// The argv of a `bazel build` of `labels`, or `None` for no label.
-pub fn build_args(labels: Vec<String>) -> Option<Vec<String>> {
-    if labels.is_empty() {
-        return None;
-    }
-    Some(std::iter::once("build".to_owned()).chain(labels).collect())
-}
-
-/// The `*_test_lib` library behind each target of the area that a broad run excludes, sorted: the libraries in the
-/// `runtime_deps` of every rule call whose `tags` hold a category of [`Lanes::broad_run_excluded_tags`].
-///
-/// The library and not the `*_test` rule: an IDE-launching rule declares the assembled dev distribution as `data`,
-/// and building the rule recomposes it. A tag filter cannot select a library, so bt reads the libraries from the text
-/// of each `BUILD.bazel` under the directory of the area ([`rule_calls`]). One `accio files` call lists the files.
-/// A rule call whose tags a macro adds is not read, and neither is a target that a `.bzl` macro declares.
-pub fn excluded_test_libs(runtime: &dyn Runtime, area: &Area) -> Result<Vec<String>, Refusal> {
-    let excluded: Vec<&String> = area.lanes().broad_run_excluded_tags().collect();
-    if excluded.is_empty() {
-        return Ok(Vec::new());
-    }
-    let scope = format!("{}/", area.dir());
-    let files = parse_files(&runtime.accio(&["files", BUILD_FILE, "--scope", &scope, "--limit", "100000"])?)?;
-    let files: Vec<&str> = files
-        .iter()
-        .filter_map(|file| build_file_dir(file).map(|_| file.as_str()))
-        .collect();
-    let texts = par_map(&files, |file| read_text(runtime, file));
-    let layout = Layout::detect(runtime);
-    let mut libraries = BTreeSet::new();
-    for (file, text) in files.iter().zip(texts) {
-        let text = text?;
-        let dir = build_file_dir(file).unwrap_or_default();
-        for call in rule_calls(&text) {
-            if !call.tags().iter().any(|tag| excluded.contains(&tag)) {
-                continue;
-            }
-            for dependency in call.strings("runtime_deps") {
-                if dependency.ends_with("_test_lib") {
-                    libraries.insert(absolute_label(layout, dir, &dependency));
-                }
-            }
-        }
-    }
-    Ok(libraries.into_iter().collect())
-}
-
-/// The name of a build file that [`excluded_test_libs`] reads.
-const BUILD_FILE: &str = "BUILD.bazel";
-
-/// The repo-relative directory of a `BUILD.bazel` path, or `None` for another file.
-fn build_file_dir(file: &str) -> Option<&str> {
-    if file == BUILD_FILE {
-        return Some("");
-    }
-    file.strip_suffix(BUILD_FILE)?.strip_suffix('/')
-}
-
-/// A label of a `BUILD.bazel` in the repo-relative directory `dir`, with its repository and its package: `:name` and
-/// `name` are targets of the package of `dir`.
-fn absolute_label(layout: Layout, dir: &str, label: &str) -> String {
-    if label.starts_with("//") || label.starts_with('@') {
-        return label.to_owned();
-    }
-    layout.label(dir, label.strip_prefix(':').unwrap_or(label))
 }
 
 /// What `--lane fast` adds, for a multi-target run the caller spelled out themselves.

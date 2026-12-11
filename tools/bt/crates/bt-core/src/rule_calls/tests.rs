@@ -45,13 +45,16 @@ fn reads_each_rule_call_at_the_start_of_a_line() {
 #[test]
 fn reads_the_strings_of_a_list_attribute_on_one_line_or_on_many() {
     let call = rule_calls(BUILD_FILE).nth(1).expect("the jps_test call");
-    assert_eq!(call.tags(), ["air-unit", "manual"]);
+    assert_eq!(call.strings("tags"), ["air-unit", "manual"]);
     assert_eq!(call.strings("runtime_deps"), [":a_test_lib"]);
     assert_eq!(call.strings("data"), Vec::<String>::new());
     let one_line = rule_calls("rust_test(name = \"b\", tags = [\"air-slow\"])\n")
         .next()
         .expect("a call");
-    assert_eq!((one_line.name(), one_line.tags()), (Some("b"), vec!["air-slow".to_owned()]));
+    assert_eq!(
+        (one_line.name(), one_line.strings("tags")),
+        (Some("b"), vec!["air-slow".to_owned()])
+    );
 }
 
 /// The value of an `env` key is read on one line or on many, and the escapes of Starlark are gone.

@@ -158,11 +158,7 @@ pub enum Scope {
     /// reported an error of the graph.
     WholeLane { path: String, reason: String },
     /// The selected targets, sorted by label. Empty when no target of the lane reads a changed path.
-    Targets {
-        targets: Vec<SelectedTarget>,
-        /// Every rule label of the query result: the selection and the rules between it and the changed files.
-        reached: BTreeSet<String>,
-    },
+    Targets { targets: Vec<SelectedTarget> },
 }
 
 /// The selection of one lane run.
@@ -182,14 +178,6 @@ impl Selection {
         match &self.scope {
             Scope::WholeLane { .. } => None,
             Scope::Targets { targets, .. } => Some(targets.iter().map(|target| target.label.clone()).collect()),
-        }
-    }
-
-    /// The labels of `build_only` that the change reaches, or all of them for the whole lane.
-    pub fn reached_build_only(&self, build_only: Vec<String>) -> Vec<String> {
-        match &self.scope {
-            Scope::WholeLane { .. } => build_only,
-            Scope::Targets { reached, .. } => build_only.into_iter().filter(|label| reached.contains(label)).collect(),
         }
     }
 }
@@ -240,10 +228,7 @@ pub fn select(
         return Ok(Selection {
             change,
             paths: Vec::new(),
-            scope: Scope::Targets {
-                targets: Vec::new(),
-                reached: BTreeSet::new(),
-            },
+            scope: Scope::Targets { targets: Vec::new() },
             query: None,
         });
     }
@@ -329,11 +314,10 @@ pub fn select(
         .into_iter()
         .map(|(label, reasons)| SelectedTarget { label, reasons })
         .collect();
-    let reached = graph.rules().map(str::to_owned).collect();
     Ok(Selection {
         change,
         paths,
-        scope: Scope::Targets { targets, reached },
+        scope: Scope::Targets { targets },
         query: Some(query.command),
     })
 }

@@ -81,11 +81,6 @@ fn a_leaf_file_selects_the_lane_tests_that_depend_on_it() {
         "{expression}"
     );
     assert_eq!(selection.change.merge_base, MERGE_BASE);
-    let built = selection.reached_build_only(vec![
-        "//plugins/air/tests/integration/ui:ui_test_lib".to_owned(),
-        "//plugins/air/tests/integration/gui-chat:gui-chat_test_lib".to_owned(),
-    ]);
-    assert_eq!(built, vec!["//plugins/air/tests/integration/ui:ui_test_lib".to_owned()]);
 }
 
 /// A file of the Bazel configuration selects the whole lane before any query.

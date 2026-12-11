@@ -651,18 +651,8 @@ jps_test(
     )
 }
 
-/// The `BUILD.bazel` of the fixture area whose test target a broad run excludes, and whose library the fast lane
-/// therefore compiles in a spawn of its own.
-pub const EXCLUDED_BUILD_TEXT: &str = r#"jps_test(
-    name = "air-frontend-llm-tests_test",
-    tags = ["air-integration-headless"],
-    runtime_deps = [":air-frontend-llm-tests_test_lib"],
-)
-"#;
-
 /// The files of the fixture area: three modules with a test target, one with a test root and no target, and one
-/// production-only module. [`air_accio`] is what accio knows of them. One more `BUILD.bazel` holds the target of
-/// [`EXCLUDED_BUILD_TEXT`], which accio does not know.
+/// production-only module. [`air_accio`] is what accio knows of them.
 pub fn air_tree() -> BTreeMap<String, String> {
     [
         ("plugins/air/shared/core/BUILD.bazel", build_bazel_text("ai-agent-core-tests_test")),
@@ -690,7 +680,6 @@ pub fn air_tree() -> BTreeMap<String, String> {
             "plugins/air/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
             "package com.intellij.air.frontend.prompt.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
         ),
-        ("plugins/air/frontend/llm/BUILD.bazel", EXCLUDED_BUILD_TEXT.to_owned()),
         (
             "plugins/air/notest/testSrc/OrphanTest.kt",
             "package com.intellij.air.notest\n\nclass OrphanTest {\n}\n".to_owned(),

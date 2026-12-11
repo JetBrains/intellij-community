@@ -19,7 +19,7 @@ use crate::shards::execute_shards;
 use bt_core::affected_targets::{DEFAULT_BASE, Reach, Scope, Selection, read_change, select};
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
-use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_args, build_bazel_args, wildcard_guards};
+use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_bazel_args, wildcard_guards};
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
 use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results};
@@ -408,8 +408,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     let owns_bep_file = overridden_bep.is_none();
     let bep_path = overridden_bep.unwrap_or_else(|| runtime.temp_file("air-bazel-test-bep").to_string_lossy().into_owned());
     // The file is ours from the moment it is named, because the OS runtime creates it to reserve the name: it goes
-    // away on every way out, a dry run, a failed excluded build and a panic included. A leaked BEP file is tens of
-    // MB for a lane run.
+    // away on every way out, a dry run and a panic included. A leaked BEP file is tens of MB for a lane run.
     let _bep_file = owns_bep_file.then(|| TempFile {
         runtime,
         path: PathBuf::from(&bep_path),
@@ -436,17 +435,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     let class_time_budget = class_time_budget_config.filter(|_| all_classes);
     let bazel_args = build_bazel_args(&plan);
     let command = bazel_command(runtime.repo_root(), runtime.platform(), &bazel_args);
-    let build_only = match lane {
-        Some((area, spec)) => {
-            let labels = spec.build_only(runtime, area)?;
-            build_args(match &affected {
-                Some(selection) => selection.reached_build_only(labels),
-                None => labels,
-            })
-        }
-        None => None,
-    };
-
     if let Some(file) = &plan.target_pattern_file {
         let mut text = plan.resolution.labels.join("\n");
         text.push('\n');
@@ -461,15 +449,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             .as_ref()
             .and_then(Selection::labels)
             .is_some_and(|labels| labels.is_empty());
-        if nothing {
-            text.push_str(&build_only.as_ref().map_or_else(String::new, |args| {
-                format!(
-                    "build   {}",
-                    command_line(&bazel_command(runtime.repo_root(), runtime.platform(), args))
-                )
-            }));
-        } else {
-            text.push_str(&dry_run_text(runtime, &plan.resolution, &command, build_only.as_deref()));
+        if !nothing {
+            text.push_str(&dry_run_text(&plan.resolution, &command));
         }
         return Ok(Outcome {
             exit_code: exit::GREEN,
@@ -484,16 +465,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     if let Some(selection) = &affected {
         runtime.write_error(&format!("note: {}", affected_summary(selection)));
         if selection.labels().is_some_and(|labels| labels.is_empty()) {
-            return Ok(nothing_affected(runtime, args, selection, build_only.as_deref()));
+            return Ok(nothing_affected(args, selection));
         }
-    }
-
-    // Compile what the lane excludes from its run, before the run, so a compile break is the answer rather than a
-    // long green lane that proved nothing about those targets.
-    if let Some(build_only) = &build_only
-        && let Some(failed) = build_excluded_targets(runtime, build_only)
-    {
-        return Ok(failed);
     }
 
     let class_time_budget_baseline = class_time_budget.map(|budget| budget.load_baseline(runtime)).transpose()?;
@@ -673,7 +646,7 @@ impl Drop for TempFile<'_> {
 }
 
 /// The text of a dry run: the resolution, and the bazel commands that a real run would start.
-fn dry_run_text(runtime: &dyn Runtime, resolution: &Resolution, command: &[OsString], build_only: Option<&[String]>) -> String {
+fn dry_run_text(resolution: &Resolution, command: &[OsString]) -> String {
     let first = resolution.labels.first().map_or("", String::as_str);
     let suffix = match resolution.labels.len() {
         0 | 1 => String::new(),
@@ -690,12 +663,6 @@ fn dry_run_text(runtime: &dyn Runtime, resolution: &Resolution, command: &[OsStr
     lines.push(format!("filter  {filter}"));
     lines.extend(resolution.notes.iter().map(|note| format!("note    {note}")));
     lines.push(format!("argv    {}", command_line(command)));
-    if let Some(build_only) = build_only {
-        lines.push(format!(
-            "build   {}",
-            command_line(&bazel_command(runtime.repo_root(), runtime.platform(), build_only))
-        ));
-    }
     lines.join("\n")
 }
 
@@ -747,22 +714,10 @@ fn affected_text(selection: &Selection) -> String {
     text
 }
 
-/// The answer of an `--affected` run that selects no test target. The libraries that the lane builds apart still
-/// build when the change reaches one. Nothing ran a test, so the run records no tree.
-fn nothing_affected(runtime: &dyn Runtime, args: &Args, selection: &Selection, build_only: Option<&[String]>) -> Outcome {
-    if let Some(build_only) = build_only
-        && let Some(failed) = build_excluded_targets(runtime, build_only)
-    {
-        return failed;
-    }
-    let built = build_only.map_or(String::new(), |args| {
-        format!(
-            " The {} test librar(ies) that the change reaches and that the lane builds apart build.",
-            args.len() - 1
-        )
-    });
+/// The answer of an `--affected` run that selects no test target. Nothing ran a test, so the run records no tree.
+fn nothing_affected(args: &Args, selection: &Selection) -> Outcome {
     let text = format!(
-        "NOTHING AFFECTED  no test target of the lane reads the {} changed path(s) since {} ({}), so no test ran.{built}\n{}",
+        "NOTHING AFFECTED  no test target of the lane reads the {} changed path(s) since {} ({}), so no test ran.\n{}",
         selection.change.paths.len(),
         selection.change.short_merge_base(),
         selection.change.base,
@@ -781,30 +736,6 @@ fn nothing_affected(runtime: &dyn Runtime, args: &Args, selection: &Selection, b
         text,
         json,
     }
-}
-
-/// Runs a lane's extra `bazel build`, and answers the outcome when it failed.
-///
-/// A build failure here is [`exit::BUILD_FAILED`] like any other: nothing ran, and the reason is a compile or an
-/// analysis error. Bazel's own words are the only evidence a build spawn produces, so the tail is printed.
-fn build_excluded_targets(runtime: &dyn Runtime, args: &[String]) -> Option<Outcome> {
-    runtime.write_error(&format!("> bazel {}", args.join(" ")));
-    let heartbeat = |elapsed: u64| {
-        runtime.write_error(&format!("  … still building, {} elapsed", format_duration(elapsed)));
-    };
-    let spawned = runtime.spawn(&bazel_command(runtime.repo_root(), runtime.platform(), args), Some(&heartbeat));
-    if spawned.exit_code == 0 {
-        return None;
-    }
-    runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
-    Some(Outcome {
-        exit_code: exit::BUILD_FAILED,
-        text: format!(
-            "BUILD FAILED  the targets this lane excludes from its run do not compile. They were built by `bazel {}`",
-            args.join(" ")
-        ),
-        json: None,
-    })
 }
 
 #[cfg(test)]

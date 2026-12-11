@@ -200,8 +200,7 @@
       "extra": [
         "--build_tests_only",
         "--test_tag_filters=-air-integration-ui,-air-integration-headless,-air-property,-air-slow"
-      ],
-      "buildsExcludedTestLibs": true
+      ]
     },
     {
       "name": "property",

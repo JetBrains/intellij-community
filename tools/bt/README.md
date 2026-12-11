@@ -80,8 +80,7 @@ A selected target is a test rule under a pattern of the lane, without `manual`, 
 runs outside the sandbox and never caches (`no-sandbox` or `local`, with `external` or `no-cache`) reads files that the
 graph does not name. `affected.checkoutReaders` of the lane table names the globs of its inputs by its label: `*` inside
 one segment, `**` for any segments. A changed path that a glob matches selects the target. Such a test without a row
-runs on each change, so a missing row costs time and never misses a test. The libraries that the lane builds apart
-(`buildsExcludedTestLibs`) build only when the change reaches them.
+runs on each change, so a missing row costs time and never misses a test.
 
 The test run names the labels through `--target_pattern_file=out/bt/affected-targets.txt`, so no list passes the command
 line, and it passes `--skip_incompatible_explicit_targets`, because a named label of a target that is incompatible with

@@ -78,15 +78,6 @@ fn spawn_answers(fake: &FakeRuntime, exit_code: i32, output: &str) {
     };
 }
 
-/// Runs the fast lane over a tree whose excluded build fails, and checks that the run answers `BUILD_FAILED`.
-fn run_with_a_failed_excluded_build() -> FakeRuntime {
-    let fake = fake_air_tree();
-    spawn_answers(&fake, 1, "ERROR: ui_test does not compile");
-    let outcome = run(&["--lane", "fast"], &fake);
-    assert_eq!(outcome.exit_code, exit::BUILD_FAILED, "{}", outcome.text);
-    fake
-}
-
 /// A run of the core target whose BEP names one attempt with this status, reading the given test.xml.
 fn one_attempt(fake: &FakeRuntime, status: &'static str, xml: &str) {
     fake.put_absolute(XML_PATH, xml);

@@ -78,38 +78,7 @@ fn a_green_affected_run_runs_the_selected_targets() {
         "{command}"
     );
     assert!(!command.contains("//plugins/air/..."), "{command}");
-    // The fixture graph reaches no library that the lane builds apart, so no build runs.
-    assert!(
-        !fake.spawned().iter().any(|argv| argv.contains(&"build".to_owned())),
-        "{:?}",
-        fake.spawned()
-    );
     assert_mentions(&fake.state().stderr.join("\n"), &["note: --affected selects 3 test target(s)"]);
-}
-
-/// A library that the lane builds apart builds when the change reaches it.
-#[test]
-fn an_affected_run_builds_the_excluded_libraries_that_the_change_reaches() {
-    let mut graph = bt_core::fake::affected_graph();
-    graph.push(bt_core::fake::query_rule(
-        "//plugins/air/frontend/llm:air-frontend-llm-tests_test_lib",
-        "jvm_library",
-        &[],
-        &["//plugins/air/frontend/prompt/ui:ui"],
-    ));
-    let fake = affected_checkout(&[bt_core::fake::AFFECTED_LEAF], &graph);
-    affected_test_passes(&fake);
-    run(&["--lane", "fast", "--affected"], &fake);
-    let build = fake
-        .spawned()
-        .iter()
-        .map(|argv| argv.join(" "))
-        .find(|command| command.contains(" build "))
-        .unwrap_or_else(|| panic!("no build ran: {:?}", fake.spawned()));
-    assert!(
-        build.ends_with(" build //plugins/air/frontend/llm:air-frontend-llm-tests_test_lib"),
-        "{build}"
-    );
 }
 
 /// No target of the lane reads the change: exit 0, no test runs, and no record names the tree.
