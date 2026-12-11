@@ -9,7 +9,6 @@ import com.intellij.openapi.vfs.PersistentFSConstants
 import com.intellij.openapi.vfs.limits.FileSizeLimit.Companion.getDefaultContentLoadLimit
 import com.intellij.openapi.vfs.limits.FileSizeLimit.Companion.getDefaultIntellisenseLimit
 import com.intellij.openapi.vfs.limits.FileSizeLimit.Companion.getDefaultPreviewLimit
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 
 /**
@@ -34,15 +33,15 @@ interface FileSizeLimit {
   companion object {
     private val EP: ExtensionPointName<FileSizeLimit> = ExtensionPointName("com.intellij.fileEditor.fileSizeChecker")
 
-    private val limitsByExtension: AtomicReference<Map<String, ExtensionSizeLimitInfo>?> = AtomicReference(null)
-
+    /**
+     * The limits of the registered extensions, cached in the extension point of the current application.
+     * The extension point clears the cache on each change of its extensions.
+     * An application with its own extension area gets its own limits, as each analyzer context of the language server does.
+     * An application without the extension point has no limits by extension.
+     */
     private fun getLimitsByExtension(): Map<String, ExtensionSizeLimitInfo> {
-      return limitsByExtension.get() ?: limitsByExtension.updateAndGet { getLimits() }!!
-    }
-
-    init {
-      val extensionPoint = ApplicationManager.getApplication().extensionArea.getExtensionPointIfRegistered<FileSizeLimit>(EP.name)
-      extensionPoint?.addChangeListener({ limitsByExtension.set(null) }, null)
+      val area = ApplicationManager.getApplication()?.extensionArea ?: return emptyMap()
+      return if (area.hasExtensionPoint(EP)) EP.computeIfAbsent(FileSizeLimit::class.java) { getLimits() } else emptyMap()
     }
 
     /**

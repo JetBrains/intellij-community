@@ -47,6 +47,9 @@
     <extensionPoint name="psi.batchReferenceProcessingSuppressor"
                     interface="com.intellij.psi.impl.PsiFileEx$BatchReferenceProcessingSuppressor"
                     dynamic="true"/>
+    <extensionPoint name="fileEditor.fileSizeChecker"
+                    interface="com.intellij.openapi.vfs.limits.FileSizeLimit"
+                    dynamic="true"/>
   </extensionPoints>
   <extensions defaultExtensionNs="com.intellij">
     <applicationService serviceInterface="com.intellij.lang.PsiBuilderFactory"
