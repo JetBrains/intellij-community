@@ -297,7 +297,7 @@ public class XmlNamespacesTest {
     myFixture.disableInspections(new XmlUnusedNamespaceInspection());
     String text = "<all xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"/>";
     myFixture.configureByText(XmlFileType.INSTANCE, text);
-    doOptimizeImportsTest(text);
+    optimizeImportsAndCheckResult(text);
   }
 
   @Test
@@ -379,8 +379,12 @@ public class XmlNamespacesTest {
   }
 
   private void doOptimizeImportsTest(String after) {
+    codeInsightFixture.get().testHighlighting();
+    optimizeImportsAndCheckResult(after);
+  }
+
+  private void optimizeImportsAndCheckResult(String after) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    myFixture.testHighlighting();
     WriteCommandAction.writeCommandAction(myFixture.getProject(), myFixture.getFile()).run(() -> new OptimizeImportsProcessor(myFixture.getProject(), myFixture.getFile()).runWithoutProgress());
     myFixture.checkResult(after);
   }
