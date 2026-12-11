@@ -40,6 +40,19 @@ interface SettingsProvider<T: Any> {
   fun collectCurrentSettings(): T?
 
   /**
+   * Returns the current state of the settings, as [collectCurrentSettings] does. The Settings Sync calls this function
+   * when it collects the settings of the IDE at its start, and when it handles a [SyncSettingsEvent.ProviderChange]
+   * of this provider.
+   *
+   * A provider overrides it when a part of its state does not come from the IDE. An example is a value that the IDE
+   * must not change, because the user turned its sync category off. The provider takes that part from [lastRecorded].
+   *
+   * @param lastRecorded the state of this provider in the local settings log, or `null` when the log holds none
+   */
+  @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
+  fun collectCurrentSettings(lastRecorded: T?): T? = collectCurrentSettings()
+
+  /**
    * Applies settings received from the cloud, to the IDE.
    */
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)

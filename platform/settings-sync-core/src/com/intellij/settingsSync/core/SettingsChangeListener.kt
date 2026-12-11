@@ -19,6 +19,19 @@ sealed class SyncSettingsEvent {
   class IdeChange(snapshot: SettingsSnapshot) : EventWithSnapshot(snapshot)
   class CloudChange(snapshot: SettingsSnapshot, val serverVersionId: String?, val syncSettings: SettingsSyncState? = null)
     : EventWithSnapshot(snapshot)
+
+  /**
+   * Tells that the settings of the [SettingsProvider] with the id [providerId] changed in the IDE.
+   *
+   * The event holds no state. The Settings Sync asks the provider for its current state when it handles the event,
+   * after each event that came before it. So the state holds each change from the cloud that the Settings Sync
+   * applied to the IDE before. A provider that sends its whole state in an [IdeChange] can write an old state over
+   * such a change.
+   *
+   * Two events of one provider are equal, so the queue holds one of them at most.
+   */
+  data class ProviderChange(val providerId: String) : StandardEvent()
+
   object MustPushRequest : StandardEvent()
   object LogCurrentSettings : StandardEvent()
 

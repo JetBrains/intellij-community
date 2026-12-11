@@ -41,6 +41,8 @@ internal class MockSettingsSyncIdeMediator : SettingsSyncIdeMediator {
     return getAllFilesFromSettingsAsSnapshot(appConfigPath)
   }
 
+  override fun collectProviderSettings(providerId: String, lastSavedSnapshot: SettingsSnapshot): SettingsSnapshot? = null
+
   fun throwOnApply(exception: Exception) {
     exceptionToThrowOnApply = exception
   }

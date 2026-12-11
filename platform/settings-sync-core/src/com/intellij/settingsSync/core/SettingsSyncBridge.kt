@@ -489,6 +489,13 @@ class SettingsSyncBridge(
                 settingsLog.applyCloudState(event.snapshot, "Remote changes")
                 SettingsSyncLocalSettings.getInstance().knownAndAppliedServerId = event.serverVersionId
               }
+              is SyncSettingsEvent.ProviderChange -> {
+                // the provider is asked only now, when the IDE already has the changes of all the events before this one
+                val snapshot = ideMediator.collectProviderSettings(event.providerId, settingsLog.collectCurrentSnapshot())
+                if (snapshot != null) {
+                  settingsLog.applyIdeState(snapshot, "Local changes made in the IDE")
+                }
+              }
               is SyncSettingsEvent.LogCurrentSettings -> {
                 settingsLog.logExistingSettings()
               }

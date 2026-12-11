@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.div
 
 internal class SettingsProviderTest : SettingsSyncRealIdeTestBase() {
@@ -84,6 +85,80 @@ internal class SettingsProviderTest : SettingsSyncRealIdeTestBase() {
     assertEquals(expectedState, settingsProvider.settings, "Settings were not applied")
   }
 
+  @Test
+  fun `settings of a provider that tells about its change should be collected and pushed`() = timeoutRunBlockingAndStopBridge {
+    initSettingsSync()
+
+    val ideState = TestState("IDE value")
+    settingsProvider.settings = ideState
+    syncSettingsAndWait(SyncSettingsEvent.ProviderChange(settingsProvider.id))
+
+    val expectedContent = TestSettingsProvider().serialize(ideState)
+    assertFileWithContent(expectedContent, settingsSyncStorage / ".metainfo" / settingsProvider.id / settingsProvider.fileName)
+
+    val pushedSnapshot = remoteCommunicator.getVersionOnServer()
+    assertNotNull(pushedSnapshot, "Nothing has been pushed")
+    pushedSnapshot!!.assertSettingsSnapshot {
+      provided(settingsProvider.id, ideState)
+    }
+  }
+
+  @Test
+  fun `a provider that tells about its change is asked for its settings after the server change that came before`() = timeoutRunBlockingAndStopBridge {
+    val logAwareProvider = registerLogAwareProvider()
+    initSettingsSync()
+
+    val serverState = TestState("Server value")
+    // The bridge handles the events in the order of their arrival.
+    SettingsSyncEvents.getInstance().fireSettingsChanged(SyncSettingsEvent.CloudChange(settingsSnapshot {
+      provided(logAwareProvider.id, serverState)
+    }, null))
+    syncSettingsAndWait(SyncSettingsEvent.ProviderChange(logAwareProvider.id))
+
+    assertEquals(listOf(null, serverState), logAwareProvider.recordedStates,
+                 "The provider must get the state of the settings log that holds the server change")
+    assertEquals(serverState, logAwareProvider.settings, "Settings from server were not applied")
+  }
+
+  @Test
+  fun `the IDE mediator gives the recorded state of a provider to that provider`() {
+    val logAwareProvider = registerLogAwareProvider()
+    val recordedState = TestState("Recorded value")
+    val ideMediator = SettingsSyncIdeMediatorImpl(componentStore, configDir, enabledCondition = { true })
+
+    ideMediator.getInitialSnapshot(configDir, settingsSnapshot { provided(logAwareProvider.id, recordedState) })
+    ideMediator.getInitialSnapshot(configDir, settingsSnapshot { })
+
+    assertEquals(listOf(recordedState, null), logAwareProvider.recordedStates)
+  }
+
+  @Test
+  fun `a provider gets its state of the settings log at the next start of the sync`() = timeoutRunBlockingAndStopBridge {
+    val logAwareProvider = registerLogAwareProvider()
+    val ideState = TestState("IDE value")
+    logAwareProvider.settings = ideState
+
+    initSettingsSync()
+    assertEquals(listOf<TestState?>(null), logAwareProvider.recordedStates, "The settings log holds no state at the first start")
+
+    bridge.waitForAllExecuted()
+    // The stop makes the bridge not initialized at once. After a plain switch-off, the queue stops only at its next turn.
+    bridge.stop()
+    SettingsSyncSettings.getInstance().syncEnabled = true
+    bridge.initialize(SettingsSyncBridge.InitMode.JustInit)
+    waitUntil("Waiting for the second collection of the IDE settings") {
+      logAwareProvider.recordedStates.size == 2
+    }
+
+    assertEquals(listOf(null, ideState), logAwareProvider.recordedStates)
+  }
+
+  private fun registerLogAwareProvider(): LogAwareSettingsProvider {
+    val logAwareProvider = LogAwareSettingsProvider(TestSettingsProvider())
+    application.registerExtension(SettingsProvider.SETTINGS_PROVIDER_EP, logAwareProvider, disposable)
+    return logAwareProvider
+  }
+
   private suspend fun syncSettingsAndWait(event: SyncSettingsEvent = SyncSettingsEvent.SyncRequest) {
     SettingsSyncEvents.getInstance().fireSettingsChanged(event)
     bridge.waitForAllExecuted()
@@ -130,6 +205,20 @@ internal class SettingsProviderTest : SettingsSyncRealIdeTestBase() {
       val mergedProperty = if (newer.property == null) older.property else newer.property
       val mergedFoo = if (newer.foo == null) older.foo else newer.foo
       return TestState(mergedProperty, mergedFoo)
+    }
+  }
+
+  /** Records each state of the settings log that the Settings Sync gives to it when it collects the settings of the IDE. */
+  internal class LogAwareSettingsProvider(private val delegate: TestSettingsProvider) : SettingsProvider<TestState> by delegate {
+    val recordedStates = CopyOnWriteArrayList<TestState?>()
+
+    var settings: TestState? by delegate::settings
+
+    override val id: String = "testLogAware"
+
+    override fun collectCurrentSettings(lastRecorded: TestState?): TestState? {
+      recordedStates.add(lastRecorded)
+      return delegate.settings
     }
   }
 }

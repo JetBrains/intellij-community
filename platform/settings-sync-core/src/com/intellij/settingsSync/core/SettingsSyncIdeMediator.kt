@@ -27,4 +27,13 @@ interface SettingsSyncIdeMediator {
    */
   fun getInitialSnapshot(appConfigPath: Path, lastSavedSnapshot: SettingsSnapshot): SettingsSnapshot
 
+  /**
+   * Returns a snapshot that holds only the current state of the [SettingsProvider] with the id [providerId].
+   * This method is called when the provider tells about a change of its settings with [SyncSettingsEvent.ProviderChange].
+   *
+   * @param lastSavedSnapshot the state of the settings log. The provider gets its own state from it.
+   * @return `null` if there is no such provider, or if the provider gives no state
+   */
+  fun collectProviderSettings(providerId: String, lastSavedSnapshot: SettingsSnapshot): SettingsSnapshot?
+
 }
