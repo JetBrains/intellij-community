@@ -24,7 +24,6 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.actions.AbstractToggleUseSoftWrapsAction
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.project.DumbAware
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.util.containers.toArray
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
@@ -45,10 +44,10 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
 
   private var syncScrollSupport: SyncScrollSupport.Support? = null
   private val editors get() = editorsSupplier()
-  private val _appearanceGroup = AppearanceGroup()
+  private val _editorSettingsGroup = EditorSettingsGroup()
 
   @ApiStatus.Internal
-  val appearanceGroup: ActionGroup = _appearanceGroup
+  val editorSettingsGroup: ActionGroup = _editorSettingsGroup
 
   private var viewerSettingsActions = emptyList<AnAction>()
   private var diffSettingsActions = emptyList<AnAction>()
@@ -66,10 +65,7 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
 
   @ApiStatus.Internal
   fun applyDefaults() {
-    if (!Registry.`is`("diff.highlighting.level.visible")) {
-      textSettings.highlightingLevel = HighlightingLevel.INSPECTIONS
-    }
-    _appearanceGroup.applyDefaults(editors)
+    _editorSettingsGroup.applyDefaults(editors)
   }
 
   override fun getActionUpdateThread(): ActionUpdateThread {
@@ -86,11 +82,11 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
     add(ActionManager.getInstance().getAction(IdeActions.GROUP_DIFF_VIEWER_SETTINGS))
     addAll(diffSettingsActions)
     add(Separator.getInstance())
-    add(appearanceGroup)
+    add(editorSettingsGroup)
     add(ActionManager.getInstance().getAction(IdeActions.ACTION_CONTEXT_HELP))
   }.toArray(EMPTY_ARRAY)
 
-  private inner class AppearanceGroup : ActionGroup(), DumbAware, EditorSettingAction {
+  private inner class EditorSettingsGroup : ActionGroup(), DumbAware, EditorSettingAction {
     private val actions: Array<AnAction> = arrayOf(
       object : EditorSettingToggleAction("EditorToggleShowWhitespaces") {
         override var isSelected: Boolean
@@ -193,7 +189,7 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
     override fun getActionUpdateThread() = ActionUpdateThread.EDT
 
     override fun update(e: AnActionEvent) {
-      e.presentation.text = DiffBundle.message("settings.appearance")
+      e.presentation.text = DiffBundle.message("editor.settings")
       e.presentation.isPopupGroup = e.isFromToolbar()
     }
 
@@ -202,7 +198,7 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
         actions
       }
       else {
-        arrayOf<AnAction>(Separator.create(DiffBundle.message("settings.appearance"))) + actions
+        arrayOf<AnAction>(Separator.create(DiffBundle.message("editor.settings"))) + actions
       }
 
     override fun applyDefaults(editors: List<Editor>) {
@@ -251,10 +247,6 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-      if (!Registry.`is`("diff.highlighting.level.visible")) {
-        e.presentation.isEnabledAndVisible = false
-        return
-      }
       e.presentation.isPopupGroup = !e.isFromToolbar()
     }
 

@@ -48,8 +48,6 @@
 
 
     <registryKey key="diff.semantic.highlighting" defaultValue="false" description="Enables difference highlighting based on the semantics language"/>
-    <registryKey key="diff.highlighting.level.visible" defaultValue="false"
-                 description="Show the Highlighting Level option in the diff viewer settings menu"/>
     <registryKey key="diff.frontend.debug.inlays" defaultValue="false"
                  description="Show FrontendDiffExtension debug information in newly created diff editors"
                  restartRequired="false"/>

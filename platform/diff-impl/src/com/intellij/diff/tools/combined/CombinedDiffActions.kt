@@ -186,7 +186,7 @@ internal class CombinedEditorSettingsActionGroup(
         add(Separator.create(message("option.highlighting.policy.group.name")), Constraints.FIRST)
       })
       add(Separator.getInstance())
-      add(appearanceGroup)
+      add(editorSettingsGroup)
       add(ActionManager.getInstance().getAction(IdeActions.ACTION_CONTEXT_HELP))
     }.toTypedArray()
   }

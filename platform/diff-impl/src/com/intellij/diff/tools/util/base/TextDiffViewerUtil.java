@@ -87,7 +87,7 @@ public final class TextDiffViewerUtil {
     List<AnAction> gutterActions = new ArrayList<>();
     gutterActions.add(ActionManager.getInstance().getAction(IdeActions.GROUP_DIFF_EDITOR_GUTTER_POPUP));
     gutterActions.addAll(additionalActions);
-    gutterActions.add(settingsGroup.getAppearanceGroup());
+    gutterActions.add(settingsGroup.getEditorSettingsGroup());
     return new DefaultActionGroup(gutterActions);
   }
 
