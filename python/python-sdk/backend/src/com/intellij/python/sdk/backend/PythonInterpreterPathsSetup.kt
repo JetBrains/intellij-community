@@ -3,6 +3,7 @@ package com.intellij.python.sdk.backend
 
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.jetbrains.python.errorProcessing.PyResult
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -12,8 +13,11 @@ import org.jetbrains.annotations.ApiStatus
  */
 @ApiStatus.Internal
 interface PythonInterpreterPathsSetup {
-  /** Sets up the paths of [interpreter], see [PythonInterpreterPathsSetup]. It returns when the facts are read. */
-  suspend fun setUpPaths(interpreter: PythonInterpreter)
+  /**
+   * Sets up the paths of [interpreter], see [PythonInterpreterPathsSetup]. It returns when the facts are read. A failure
+   * means that the interpreter does not run, so the registry does not register it.
+   */
+  suspend fun setUpPaths(interpreter: PythonInterpreter): PyResult<Unit>
 
   companion object {
     fun getInstance(project: Project): PythonInterpreterPathsSetup = project.service()

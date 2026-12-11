@@ -2128,7 +2128,7 @@ internal class PixiPackageManagerTest(private val environmentFactory: PyEnvironm
         assertThat(installed.isSuccess).isTrue()
         val created = registry.build(pyProject, PyInterpreterRef.native(tool.fusId, PyEnvRef(environmentName)))
         assertThat(created.isSuccess).isTrue()
-        registry.register(created.getOrThrow())
+        registry.register(created.getOrThrow()).getOrThrow()
       }
       beforeManager(manifest)
       val manager = PythonPackageManager.forPythonInterpreter(interpreter)

@@ -59,7 +59,7 @@ private val logger = fileLogger()
  */
 @ApiStatus.Internal
 suspend fun PyProject.setPythonInterpreter(interpreter: PythonInterpreter?, waitForSnapshot: Boolean = true): PyResult<PythonInterpreter?> {
-  val set = interpreter?.let { PythonInterpreterRegistry.getInstance(project).register(it) }
+  val set = interpreter?.let { PythonInterpreterRegistry.getInstance(project).register(it).getOr { failure -> return failure } }
   val libraryFlow = isInterpreterLibraryFlowEnabled()
   val name = if (libraryFlow) set?.let { libraryNameOf(it) } else null
   val previous = residesOnModule.readStoredInterpreter()

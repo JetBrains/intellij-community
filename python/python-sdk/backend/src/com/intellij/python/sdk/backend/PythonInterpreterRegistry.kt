@@ -66,9 +66,10 @@ class PythonInterpreterRegistry(project: Project, scope: CoroutineScope) {
    *
    * When the owner already has an interpreter for the ref of [interpreter], the result is that interpreter. In the
    * legacy flow, a local SDK of the same binary is adopted, when it has the same owner or no owner. When the setup of
-   * the paths fails, the registry removes the interpreter again and the call throws.
+   * the paths fails, for example because the interpreter does not run, the registry removes the interpreter again and
+   * returns the failure.
    */
-  suspend fun register(interpreter: PythonInterpreter): PythonInterpreter = store.register(interpreter)
+  suspend fun register(interpreter: PythonInterpreter): PyResult<PythonInterpreter> = store.register(interpreter)
 
   /**
    * Removes [interpreter]. Returns when the list no longer holds it. The registry does not check that a module uses

@@ -280,23 +280,23 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
    * The owner keeps an interpreter it already has for the ref of [interpreter]. Otherwise a local SDK for the same
    * binary is adopted, when it has the same owner or none.
    */
-  suspend fun register(interpreter: PythonInterpreter): PythonInterpreter {
-    if (isRegistered(interpreter)) return interpreter
-    allFlow.first().firstOrNull { it.ownerDir == interpreter.ownerDir && it.ref == interpreter.ref }?.let { return it }
+  suspend fun register(interpreter: PythonInterpreter): PyResult<PythonInterpreter> {
+    if (isRegistered(interpreter)) return PyResult.success(interpreter)
+    allFlow.first().firstOrNull { it.ownerDir == interpreter.ownerDir && it.ref == interpreter.ref }?.let { return PyResult.success(it) }
     return registerInterpreter(interpreter) { it == null || it == interpreter.ownerDir }
   }
 
   /**
    * Adds the SDK of [interpreter] to the table, or adopts a local SDK whose owner directory passes [canAdopt], see
    * [ownerDirectory]. An adopted SDK takes the data of [interpreter], and [interpreter] then holds it. When the setup of
-   * the paths fails, the SDK is removed again.
+   * the paths fails, the SDK is removed again, and the result is the failure.
    */
-  private suspend fun registerInterpreter(interpreter: PythonInterpreter, canAdopt: (Path?) -> Boolean): PythonInterpreter {
+  private suspend fun registerInterpreter(interpreter: PythonInterpreter, canAdopt: (Path?) -> Boolean): PyResult<PythonInterpreter> {
     val sdk = interpreter.sdk
     val libraryFlow = isInterpreterLibraryFlowEnabled()
     // An interpreter that the store already holds is registered: adding its SDK again would add it twice.
     val held = if (libraryFlow) PythonInterpreterSdks.getInstance(project).sdkOf(interpreter.key) === sdk else PythonSdkTable.pythonSdks().any { it === sdk }
-    if (held) return awaitInterpreter(sdk)
+    if (held) return PyResult.success(awaitInterpreter(sdk))
     val data = sdk.sdkAdditionalData as PythonSdkAdditionalData
     val homePath = sdk.homePath ?: error("$interpreter has an SDK without a home path")
     val registered = registerMutex.withLock {
@@ -310,12 +310,12 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
             modificator.commitChanges()
           }
           interpreter.sdk = adopted
-          return awaitInterpreter(adopted)
+          return PyResult.success(awaitInterpreter(adopted))
         }
       }
       addSdk(sdk)
     }
-    try {
+    val setUp = try {
       PythonInterpreterPathsSetup.getInstance(project).setUpPaths(registered)
     }
     catch (e: Throwable) {
@@ -323,7 +323,12 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
       withContext(NonCancellable) { removeSdk(sdk) }
       throw e
     }
-    return registered
+    // An interpreter that does not run is not registered.
+    setUp.getOr { failure ->
+      removeSdk(sdk)
+      return failure
+    }
+    return PyResult.success(registered)
   }
 
   /**
