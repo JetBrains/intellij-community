@@ -100,11 +100,6 @@ To run one checker by hand: `uvx ty check test.py`, `uvx pyrefly check test.py`,
   covers — never a bare `// PY-XXXXX` comment.
 - Bind to the YouTrack issue with `issues`:
   `@TestFor(issues = ["PY-XXXXX"])`.
-- Bind to the production class(es) under test with `classes`:
-  `@TestFor(classes = [PySomething::class])` (multiple allowed:
-  `@TestFor(classes = [PyFoo::class, PyBar::class])`).
-- Both may be combined when a test covers an issue against a specific class:
-  `@TestFor(issues = ["PY-XXXXX"], classes = [PySomething::class])`.
 
 ### Running tests
 
