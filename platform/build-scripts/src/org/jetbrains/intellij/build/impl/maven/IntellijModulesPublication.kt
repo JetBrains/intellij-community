@@ -9,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
@@ -58,7 +59,12 @@ class IntellijModulesPublication(
 
     var uploadRetryCount: Int = 3
     var repositoryUser: String? = property("intellij.modules.publication.repository.user")
-    var repositoryPassword: String? = property("intellij.modules.publication.repository.password")
+    /**
+     * Read from the file `intellij.modules.publication.repository.credentialsFile` names, if set: a short-lived token, which
+     * TeamCity does not mask, must not reach the build log as a system property.
+     */
+    var repositoryPassword: String? = property("intellij.modules.publication.repository.credentialsFile")?.let { Files.readString(Path.of(it)).trim() }
+                                      ?: property("intellij.modules.publication.repository.password")
 
     /**
      * URL where the artifacts will be deployed
@@ -243,6 +249,12 @@ class IntellijModulesPublication(
     val connection = url.openConnection() as HttpURLConnection
     connection.requestMethod = "HEAD"
     connection.instanceFollowRedirects = true
+    // a private repository answers 403 to an anonymous request
+    val user = options.repositoryUser
+    val password = options.repositoryPassword
+    if (!user.isNullOrEmpty() && !password.isNullOrEmpty()) {
+      connection.setRequestProperty("Authorization", "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray()))
+    }
 
     val responseCode = connection.responseCode
     if (responseCode == 302) {
