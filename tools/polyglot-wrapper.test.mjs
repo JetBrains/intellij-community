@@ -1,7 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 // The bash half of the polyglot wrappers, without Bazel: the Git Bash hand-off, the roots in both checkout layouts,
-// the override, the user cache, the build step against a stand-in `bazel.cmd`, and the jscpd paths that need no Bazel.
+// the override, the user cache, the build step and the cached build step against a stand-in `bazel.cmd`, and the jscpd
+// paths that need no Bazel.
 // The event file reader of the CMD half runs when a PowerShell is on PATH.
 // Run with `node --test community/tools/polyglot-wrapper.test.mjs`.
 
@@ -40,7 +41,7 @@ async function writeExecutable(dir, name, body) {
  */
 function bash(args, options = {}) {
   const env = {...process.env, ...options.env}
-  for (const name of ["JSCPD_BIN", "AIR_BT_BIN", "AIR_VM_BIN", "AIR_TRACE_BIN"]) {
+  for (const name of ["JSCPD_BIN", "AIR_BT_BIN", "AIR_VM_BIN", "AIR_TRACE_BIN", "CODE_GATES_BIN"]) {
     if (!(name in (options.env ?? {}))) {
       delete env[name]
     }
@@ -266,7 +267,8 @@ describe("the build step", () => {
   /**
    * An Ultimate-shaped checkout whose `bazel.cmd` is a stand-in: it prints one line of noise on stderr, and it
    * writes the event file that its `--build_event_json_file=` argument names, with the content of
-   * `STUB_BAZEL_EVENTS`. `STUB_BAZEL_FAIL` makes it exit 1 before the event file.
+   * `STUB_BAZEL_EVENTS`. `STUB_BAZEL_FAIL` makes it exit 1 before the event file, and `STUB_BAZEL_TOUCH` names a
+   * file that it changes, as an edit during the build does.
    * @param {string} name
    * @param {string[]} wrappers
    */
@@ -278,6 +280,7 @@ describe("the build step", () => {
     await writeExecutable(root, "bazel.cmd", [
       'echo "bazel noise" >&2',
       '[ -n "${STUB_BAZEL_FAIL:-}" ] && exit 1',
+      '[ -n "${STUB_BAZEL_TOUCH:-}" ] && echo changed >> "$STUB_BAZEL_TOUCH"',
       'for a in "$@"; do case "$a" in --build_event_json_file=*) events="${a#--build_event_json_file=}" ;; esac; done',
       'printf "%s\\n" "$STUB_BAZEL_EVENTS" > "$events"',
     ].join("\n"))
@@ -373,6 +376,67 @@ describe("the build step", () => {
     bash([join(tools, "vm.cmd")], {env: {STUB_BAZEL_EVENTS: namedSetOfFiles([vm])}})
     bash([join(tools, "vm.cmd")], {env: {STUB_BAZEL_FAIL: "1", STUB_BAZEL_EVENTS: ""}})
     deepEqual(await readdir(join(root, "out", "air")), [])
+  })
+
+  /**
+   * A checkout for `code-gates.cmd` with every source path of its key, and a home of its own for the user cache.
+   * @param {string} name
+   */
+  async function codeGatesCheckout(name) {
+    const {root, tools} = await checkout(name, ["code-gates.cmd"])
+    const community = join(root, "community")
+    for (const dir of ["tools/jscpd-test/src", "build/dist-tools/crates/checkout-files", "build/dist-tools/crates/fscopy", "build/rust-tools"]) {
+      await mkdir(join(community, dir), {recursive: true})
+    }
+    await writeFile(join(community, "tools/jscpd-test/src/main.rs"), "fn main() {}\n")
+    await writeFile(join(community, "build/dist-tools/Cargo.lock"), "version = 4\n")
+    const binary = await fakeBinary(name, "runner", 'echo "$BUILD_WORKSPACE_DIRECTORY"; for a in "$@"; do printf "%s\\n" "$a"; done')
+    const env = {HOME: join(scratch, name, "home"), STUB_BAZEL_EVENTS: namedSetOfFiles([binary])}
+    return {root, tools, community, env}
+  }
+
+  it("code-gates runs a cached copy of the runner with no Bazel once a build put it there", async () => {
+    const {root, tools, env} = await codeGatesCheckout("gates-hit")
+    const built = bash([join(tools, "code-gates.cmd"), "plugins/air", "--unused"], {env})
+    equal(built.status, 0, built.stderr)
+    deepEqual(built.stdout.split("\n").filter(Boolean), [root, "plugins/air", "--unused"])
+    const cached = bash([join(tools, "code-gates.cmd"), "plugins/air"], {env: {...env, STUB_BAZEL_FAIL: "1"}})
+    equal(cached.status, 0, cached.stderr)
+    deepEqual(cached.stdout.split("\n").filter(Boolean), [root, "plugins/air"])
+    equal(cached.stderr, "")
+  })
+
+  it("code-gates builds again after an edit, a new file or a deleted file of a source", async () => {
+    const {tools, community, env} = await codeGatesCheckout("gates-miss")
+    equal(bash([join(tools, "code-gates.cmd"), "a"], {env}).status, 0)
+    const changes = [
+      () => writeFile(join(community, "tools/jscpd-test/src/main.rs"), "fn main() { }\n"),
+      () => writeFile(join(community, "build/rust-tools/new.bzl"), ""),
+      () => rm(join(community, "build/dist-tools/Cargo.lock")),
+    ]
+    for (const change of changes) {
+      await change()
+      const missed = bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_FAIL: "1"}})
+      equal(missed.status, 78, `${change}`)
+      match(missed.stderr, /code-gates: could not build @community\/\/tools\/jscpd-test:runner/)
+      equal(bash([join(tools, "code-gates.cmd"), "a"], {env}).status, 0)
+    }
+  })
+
+  it("code-gates keeps no copy of a build during which a source changed", async () => {
+    const {tools, community, env} = await codeGatesCheckout("gates-race")
+    const source = join(community, "tools/jscpd-test/src/main.rs")
+    equal(bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_TOUCH: source}}).status, 0)
+    const missed = bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_FAIL: "1"}})
+    equal(missed.status, 78)
+  })
+
+  it("code-gates runs CODE_GATES_BIN and asks no Bazel", async () => {
+    const {tools, env} = await codeGatesCheckout("gates-override")
+    const binary = await writeExecutable(scratch, "explicit-runner", 'echo explicit')
+    const result = bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_FAIL: "1", CODE_GATES_BIN: binary}})
+    equal(result.status, 0, result.stderr)
+    equal(result.stdout, "explicit\n")
   })
 })
 

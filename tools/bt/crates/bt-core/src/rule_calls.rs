@@ -10,6 +10,8 @@
 //! macro, a constant or a `select` gives.
 
 use crate::regex;
+use std::collections::HashMap;
+use std::sync::{LazyLock, PoisonError, RwLock};
 
 /// One rule call of a `BUILD.bazel` text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,10 +74,20 @@ impl<'t> RuleCall<'t> {
 /// The strings of the list attribute `attribute` in the text of a rule call, in declaration order. Empty when the
 /// text states no literal list of that name.
 pub fn list_strings(block: &str, attribute: &str) -> Vec<String> {
-    match regex::Regex::new(&format!(r"(?:^|[(,\n])\s*{}\s*=\s*\[([^\]]*)\]", regex::escape(attribute))) {
-        Ok(list) => quoted_strings(&list, block),
-        Err(_) => Vec::new(),
+    quoted_strings(&list_pattern(attribute), block)
+}
+
+/// The pattern of the list attribute `attribute`, compiled once for each attribute. A scan asks each call of every
+/// `BUILD.bazel` of an area for a list, and a compile costs more than the match.
+fn list_pattern(attribute: &str) -> regex::Regex {
+    static PATTERNS: LazyLock<RwLock<HashMap<String, regex::Regex>>> = LazyLock::new(RwLock::default);
+    if let Some(pattern) = PATTERNS.read().unwrap_or_else(PoisonError::into_inner).get(attribute) {
+        return pattern.clone();
     }
+    let pattern = regex::Regex::new(&format!(r"(?:^|[(,\n])\s*{}\s*=\s*\[([^\]]*)\]", regex::escape(attribute)))
+        .expect("the pattern of an escaped attribute compiles");
+    let mut patterns = PATTERNS.write().unwrap_or_else(PoisonError::into_inner);
+    patterns.entry(attribute.to_owned()).or_insert(pattern).clone()
 }
 
 /// The strings of the list that the first group of `list` captures in `block`.

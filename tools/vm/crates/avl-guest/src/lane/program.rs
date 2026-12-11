@@ -21,8 +21,12 @@
 //! A runner of `lane-run` then runs each failed scenario of the shared IDE once more, on a recycled IDE, see
 //! [`Runner::rerun_failed`] and [`super::rerun`].
 //!
-//! A suite of the launch profile `bare` runs after the suites of the shared IDE, on an IDE of its own, see
-//! [`Runner::bare_suite`]. Its scenarios run their programs with no reset and no preparation, and the IDE gets no request
+//! A suite of a variant of the lane runs after the suites of the IDE of the lane and their reruns, on the IDE of its
+//! variant, see [`Runner::variant_suites`]. The suites of each variant run together, the variants in name order, so the
+//! runner switches the IDE once for each variant. The scenarios of a variant run as those of the IDE of the lane run.
+//!
+//! A suite of the launch profile `bare` runs after the suites of the shared IDE and of the variants, on an IDE of its
+//! own, see [`Runner::bare_suite`]. Its scenarios run their programs with no reset and no preparation, and the IDE gets no request
 //! before the first instruction.
 //!
 //! An instruction that answers `attachments`, each `{title, contentType, fileName, text}`, gets each file attached to
@@ -190,6 +194,13 @@ pub(crate) trait Lane: Probes {
     /// Quits the bare IDE. The next run launches the IDE of the lane again.
     fn end_bare(&self) -> Result<(), String>;
 
+    /// Quits the held IDE and keeps its record, makes the IDE of the variant `variant` of the lane ready, and waits until
+    /// it is ready. The lane services stay.
+    fn launch_variant(&self, variant: &str) -> Result<(), String>;
+
+    /// Quits the IDE of a variant and keeps its record. The next run launches the IDE of the lane again on its context.
+    fn end_variant(&self) -> Result<(), String>;
+
     /// GETs the trace route `route` of the bridge, whose answer has the media type `accept`, within `within`.
     fn trace_get(&self, route: &str, accept: &str, within: Duration) -> Result<Vec<u8>, avl_bridge::Error>;
 
@@ -255,6 +266,42 @@ impl Suite {
                 self.raw_profiles.push(raw);
             }
         }
+    }
+}
+
+/// The suites of a run in run order: the suites of the IDE of the lane, then the suites of each variant in name order,
+/// then the suites of a bare IDE. Each group keeps the order of the selection.
+pub(crate) struct RunOrder<'s> {
+    pub lane: Vec<&'s Suite>,
+    pub variants: BTreeMap<&'s str, Vec<&'s Suite>>,
+    pub bare: Vec<&'s Suite>,
+}
+
+impl<'s> RunOrder<'s> {
+    pub(crate) fn of(suites: &'s [Suite]) -> Self {
+        let mut order = Self {
+            lane: Vec::new(),
+            variants: BTreeMap::new(),
+            bare: Vec::new(),
+        };
+        for suite in suites {
+            match (&suite.program.launch, suite.program.variant.as_deref()) {
+                (Some(_), _) => order.bare.push(suite),
+                (None, Some(variant)) => order.variants.entry(variant).or_default().push(suite),
+                (None, None) => order.lane.push(suite),
+            }
+        }
+        order
+    }
+
+    /// Every suite, in run order.
+    pub(crate) fn suites(&self) -> Vec<&'s Suite> {
+        self.lane
+            .iter()
+            .chain(self.variants.values().flatten())
+            .chain(&self.bare)
+            .copied()
+            .collect()
     }
 }
 
@@ -518,20 +565,20 @@ impl<'r, 's> Runner<'r, 's> {
         })
     }
 
-    /// Runs every scenario of `suites`, in order, and closes the trace. A run that the watchdog ended starts no further
-    /// scenario. The reruns follow the suites of the shared IDE. The suites of a bare IDE run last, so the IDE of the lane
-    /// quits once per run.
+    /// Runs every scenario of `suites` in [`RunOrder`], and closes the trace. A run that the watchdog ended starts no
+    /// further scenario. The reruns of the IDE of the lane follow its suites, and the reruns of a variant follow the
+    /// suites of that variant. The suites of a bare IDE run last, so the IDE of the lane quits once per run.
     pub(crate) fn run(self, suites: &[Suite]) {
         self.report_trace_failure();
-        let (bare, shared): (Vec<&Suite>, Vec<&Suite>) = suites.iter().partition(|suite| suite.program.launch.is_some());
-        for (position, suite) in shared.iter().enumerate() {
+        let order = RunOrder::of(suites);
+        self.shared_suites(&order.lane);
+        for (variant, suites) in &order.variants {
             if self.watch.expired().is_some() {
                 break;
             }
-            self.suite(position, suite);
+            self.variant_suites(variant, suites);
         }
-        self.rerun_failed(&shared);
-        for suite in bare {
+        for suite in order.bare.iter().copied() {
             if self.watch.expired().is_some() {
                 break;
             }
@@ -542,6 +589,77 @@ impl<'r, 's> Runner<'r, 's> {
         }
         self.trace().close();
         self.report_trace_failure();
+    }
+
+    /// The suites `suites` of the held IDE, each at its position, and then the reruns of their failed scenarios.
+    fn shared_suites(&self, suites: &[&Suite]) {
+        // A failure of an earlier group that no rerun took is no failure of these suites.
+        self.failed.take();
+        for (position, suite) in suites.iter().enumerate() {
+            if self.watch.expired().is_some() {
+                break;
+            }
+            self.suite(position, suite);
+        }
+        self.rerun_failed(suites);
+    }
+
+    /// The suites `suites` of the variant `variant`, on the IDE of the variant, and then their reruns. A suite whose lane
+    /// document does not declare the variant is a container failure, and so is each suite when the IDE of the variant
+    /// does not get ready. The IDE of the variant quits at the end, and the next run launches the IDE of the lane again.
+    fn variant_suites(&self, variant: &str, suites: &[&Suite]) {
+        let fitting: Vec<&Suite> = suites
+            .iter()
+            .copied()
+            .filter(|suite| {
+                let program = &suite.program;
+                let refusals = program.lane_refusals(self.document);
+                if refusals.is_empty() {
+                    return true;
+                }
+                let failure = Failure::runner(
+                    kind::DOCUMENT,
+                    format!(
+                        "the suite document '{}' does not fit its lane: {}",
+                        program.suite,
+                        refusals.join("; ")
+                    ),
+                );
+                self.stream
+                    .container_failed(&program.suite, &program.test_class_name, &class_label(program), failure.typed());
+                false
+            })
+            .collect();
+        if fitting.is_empty() {
+            return;
+        }
+        // The prologue of each suite changes the IDE, and a new IDE serves no clean handover.
+        self.clean_handover.set(false);
+        let launched = self
+            .watch
+            .step(&format!("variant {variant} launch"), || self.lane.launch_variant(variant));
+        match launched {
+            Ok(()) => self.shared_suites(&fitting),
+            Err(error) => {
+                for suite in &fitting {
+                    let program = &suite.program;
+                    let failure = Failure::runner(
+                        kind::LAUNCH,
+                        format!(
+                            "the IDE of the variant '{variant}' of the suite '{}' did not get ready: {error}",
+                            program.suite
+                        ),
+                    );
+                    self.stream
+                        .container_failed(&program.suite, &program.test_class_name, &class_label(program), failure.typed());
+                }
+            }
+        }
+        self.clean_handover.set(false);
+        if let Err(error) = self.lane.end_variant() {
+            self.stream
+                .note(format!("the IDE of the variant '{variant}' did not quit: {error}"));
+        }
     }
 
     /// The suite at `position` of the suites of the shared IDE: its prologue, then each scenario.
@@ -648,7 +766,7 @@ impl<'r, 's> Runner<'r, 's> {
     fn prologue<'p>(&self, suite: &'p SuiteProgram) -> Result<ScenarioReset<'p>, Failure> {
         // The prologue changes the IDE, and the next suite sends another reset, so its first scenario resets before.
         self.clean_handover.set(false);
-        document_fits(suite)?;
+        document_fits(suite, self.document)?;
         if self.document.lane != LIVE_LANE {
             refuse_live_host_ids(suite)?;
         }
@@ -943,7 +1061,7 @@ impl<'r, 's> Runner<'r, 's> {
     fn bare_suite(&self, suite: &Suite) {
         let program = &suite.program;
         let Some(launch) = &program.launch else { return };
-        if let Err(failure) = document_fits(program) {
+        if let Err(failure) = document_fits(program, self.document) {
             self.stream
                 .container_failed(&program.suite, &program.test_class_name, &class_label(program), failure.typed());
             return;
@@ -1877,8 +1995,9 @@ fn extension_of_media_type(media_type: &str) -> &'static str {
 }
 
 /// Refuses a suite document that does not fit its vocabulary.
-fn document_fits(suite: &SuiteProgram) -> Result<(), Failure> {
-    let refusals = suite.refusals();
+fn document_fits(suite: &SuiteProgram, lane: &LaneDocument) -> Result<(), Failure> {
+    let mut refusals = suite.refusals();
+    refusals.extend(suite.lane_refusals(lane));
     if refusals.is_empty() {
         return Ok(());
     }

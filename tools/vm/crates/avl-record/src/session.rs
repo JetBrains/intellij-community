@@ -5,6 +5,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
+use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use avl_bridge::Client;
@@ -48,6 +49,8 @@ pub(crate) struct Session<W: Write> {
     /// The test class and the name of each scenario of the session that did not pass. A later attempt of one of them
     /// keeps its video, because a scenario that passes on a retry is flaky.
     unpassed: HashSet<(String, String)>,
+    /// The thread that closes the bundle of the previous scenario, see [Session::finish_scenario].
+    closer: Option<thread::JoinHandle<()>>,
 }
 
 impl<W: Write> Session<W> {
@@ -64,6 +67,7 @@ impl<W: Write> Session<W> {
             source_reason: String::new(),
             scenario: None,
             unpassed: HashSet::new(),
+            closer: None,
         }
     }
 
@@ -134,7 +138,7 @@ impl<W: Write> Session<W> {
             }
             Command::Attach(attach) => {
                 let root = self.hello.as_ref().map_or("", |hello| hello.root.as_str());
-                scenario.attach(&attach, Path::new(root), at, budget).err()
+                scenario.attach(&attach, Path::new(root), at).err()
             }
             Command::Hello(_) | Command::Scenario(_) | Command::Done(_) => None,
         };
@@ -297,6 +301,10 @@ impl<W: Write> Session<W> {
     }
 
     /// Finishes the open scenario, reading the IDE's last spans and the facts at its end for the log slice.
+    ///
+    /// The rest of the bundle waits for its picture encoders, so a thread of its own closes it, and the `done` ack does
+    /// not wait for them. One bundle at most closes so: the next `done` first waits for the previous bundle, so the
+    /// encoders cannot fall behind the lane by more than one scenario.
     pub(crate) fn finish_scenario(&mut self, status: BundleStatus, details: AllureStatusDetails, at: SystemTime) {
         let Some(scenario) = self.scenario.take() else {
             return;
@@ -305,7 +313,21 @@ impl<W: Write> Session<W> {
             self.unpassed
                 .insert((scenario.command.test_class.clone(), scenario.command.name.clone()));
         }
-        scenario.finish(status, details, crate::unix_ms(at), self.client.as_ref(), &|| self.facts().ok());
+        let closing = scenario.finish(status, details, crate::unix_ms(at), self.client.as_ref(), &|| self.facts().ok());
+        self.settle();
+        self.closer = Some(thread::spawn(move || closing.close()));
+    }
+
+    /// Waits until the bundle of the previous scenario is closed.
+    pub(crate) fn settle(&mut self) {
+        if let Some(closer) = self.closer.take()
+            && closer.join().is_err()
+        {
+            say!(
+                self.options.diagnostics,
+                "the close of a bundle ended with a panic, so the bundle may have no manifest"
+            );
+        }
     }
 
     /// Ends the session: an open scenario is finished as truncated, and the capture source is released.
@@ -319,6 +341,7 @@ impl<W: Write> Session<W> {
             let now = (self.options.clock)();
             self.finish_scenario(BundleStatus::Truncated, AllureStatusDetails::default(), now);
         }
+        self.settle();
         self.source = None;
     }
 }

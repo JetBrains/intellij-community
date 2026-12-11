@@ -17,9 +17,10 @@ use crate::options::{Args, Invocation, parse_args};
 use crate::remote::brd_host::BrdHost;
 use crate::remote::{Host, HostLink, run_on_host};
 use crate::shards::execute_shards;
+use bt_core::affected_targets::{DEFAULT_BASE, Reach, Scope, Selection, read_change, select};
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
-use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_bazel_args, wildcard_guards};
+use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_args, build_bazel_args, wildcard_guards};
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
 use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results};
@@ -34,6 +35,13 @@ use bt_core::suites::resolve_suite_run;
 /// The Bazel profile of the last run over many targets, relative to the checkout root. It shows the compile and the
 /// tests apart: `bazel analyze-profile out/bt/profile.json.gz`.
 const PROFILE_FILE: &str = "out/bt/profile.json.gz";
+
+/// The labels of the last `--affected` run, one a line, relative to the checkout root. The test command reads them
+/// through `--target_pattern_file`.
+const AFFECTED_TARGETS_FILE: &str = "out/bt/affected-targets.txt";
+
+/// How many changed paths the text of an `--affected` run names one by one.
+const AFFECTED_PATH_LINES: usize = 40;
 
 /// What one invocation answers.
 ///
@@ -96,6 +104,38 @@ pub(crate) struct JsonPayload {
     #[serde(default)]
     pub(crate) shard_advice: Vec<ShardAdvice>,
     pub(crate) degraded: bool,
+    /// The selection of an `--affected` run. Absent for every other run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) affected: Option<AffectedPayload>,
+}
+
+/// The selection of an `--affected` run in the `--json` payload.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AffectedPayload {
+    /// The revision that the run compared with: `--base`, or `master`.
+    pub(crate) base: String,
+    pub(crate) merge_base: String,
+    pub(crate) changed_paths: usize,
+    /// Why the whole lane ran, or `None` for a selection.
+    pub(crate) whole_lane: Option<String>,
+    /// The selected labels. Empty for the whole lane.
+    pub(crate) selected: Vec<String>,
+}
+
+impl AffectedPayload {
+    fn of(selection: &Selection) -> Self {
+        Self {
+            base: selection.change.base.clone(),
+            merge_base: selection.change.merge_base.clone(),
+            changed_paths: selection.change.paths.len(),
+            whole_lane: match &selection.scope {
+                Scope::WholeLane { reason, .. } => Some(reason.clone()),
+                Scope::Targets { .. } => None,
+            },
+            selected: selection.labels().unwrap_or_default(),
+        }
+    }
 }
 
 /// The published payload of a run.
@@ -130,6 +170,7 @@ pub(crate) fn to_json(result: &RunResult) -> JsonPayload {
         class_time_budget_violations: Vec::new(),
         shard_advice: Vec::new(),
         degraded: result.degraded,
+        affected: None,
     }
 }
 
@@ -150,6 +191,7 @@ pub(crate) fn infra_payload(message: &str) -> JsonPayload {
         class_time_budget_violations: Vec::new(),
         shard_advice: Vec::new(),
         degraded: false,
+        affected: None,
     }
 }
 
@@ -207,11 +249,40 @@ where
                 if args.selector.is_none() && args.module.is_none() && args.lane.is_none() {
                     return Err(fail_usage("Pass a selector, --module or --lane; see --help"));
                 }
+                let argv = with_affected_base(&args, argv, runtime)?;
                 run_on_host(&host, CheckCommand::Test, args.shared.json, &argv, runtime, link)
             }
             None => execute_args(&args, runtime, &areas),
         },
     }
+}
+
+/// The command line of an `--affected` run for a host, with `--base <merge base>` of this checkout in place of the
+/// `--base` of the caller. A revision such as `master` or `HEAD` names another commit in a host slot, while the merge
+/// base is an ancestor of HEAD, so the host has it. The flag goes before `--`, whose arguments are bazel's.
+fn with_affected_base(args: &Args, argv: Vec<OsString>, runtime: &dyn Runtime) -> Result<Vec<OsString>, Refusal> {
+    if !args.affected {
+        return Ok(argv);
+    }
+    let base = args.base.as_deref().unwrap_or(DEFAULT_BASE);
+    let merge_base = runtime.merge_base(base).map_err(|error| {
+        fail_usage(format!(
+            "--affected finds no merge base of HEAD and {base}: {error}. Pass --base <rev>"
+        ))
+    })?;
+    let at = argv.iter().position(|arg| arg == "--").unwrap_or(argv.len());
+    let mut forwarded = Vec::with_capacity(argv.len() + 2);
+    let mut flags = argv[..at].iter();
+    while let Some(arg) = flags.next() {
+        if arg == "--base" {
+            flags.next();
+        } else if !arg.to_string_lossy().starts_with("--base=") {
+            forwarded.push(arg.clone());
+        }
+    }
+    forwarded.extend([OsString::from("--base"), OsString::from(merge_base)]);
+    forwarded.extend(argv[at..].iter().cloned());
+    Ok(forwarded)
 }
 
 /// Runs one parsed invocation.
@@ -316,6 +387,35 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     };
     resolution.notes.extend(filter_form.as_ref().and_then(|form| form.note.clone()));
 
+    // A green run records this tree only when the files are the same after it. bt reads it before the first bazel
+    // command of the run, and before the changed paths of `--affected`. A dry run records nothing.
+    let record_started = runtime.now_ms();
+    let tree_before = if args.shared.dry_run { None } else { tree_before_run(runtime) };
+    let mut check_record_ms = runtime.now_ms().saturating_sub(record_started);
+
+    let affected = match lane {
+        Some((area, spec)) if args.affected => {
+            // The tree of the check record names the local changes already, so the change reads only the commits.
+            let local = tree_before.as_ref().map(|tree| tree.changed.as_slice());
+            let change = read_change(runtime, args.base.as_deref(), local)?;
+            let heartbeat = |elapsed: u64| {
+                runtime.write_error(&format!(
+                    "  … the query of --affected still runs, {} elapsed",
+                    format_duration(elapsed)
+                ));
+            };
+            let selection = select(runtime, area, spec, change, Some(&heartbeat))?;
+            if let Some(labels) = selection.labels() {
+                resolution.labels = labels;
+                // A label of the selection can be incompatible with the host, such as a clippy test of a community crate
+                // from the ultimate root. A pattern of the lane skips it, and a named label fails without the flag.
+                extra.push("--skip_incompatible_explicit_targets".to_owned());
+            }
+            Some(selection)
+        }
+        _ => None,
+    };
+
     let overridden_bep = bep_override(&args.passthrough);
     let lane_spec = lane.map(|(_, spec)| spec);
     let unsharded = args.shards.is_some() || lane_spec.is_some_and(|spec| spec.unsharded);
@@ -338,11 +438,11 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     });
     let method_filtered = resolution.filter.as_deref().is_some_and(|filter| filter.contains('#'));
     let no_tests_hint = no_tests_hint(explicit_filter);
-    // A green run records this tree only when the files are the same after it. bt reads it before the first bazel
-    // command of the run. A dry run records nothing.
-    let record_started = runtime.now_ms();
-    let tree_before = if args.shared.dry_run { None } else { tree_before_run(runtime) };
-    let mut check_record_ms = runtime.now_ms().saturating_sub(record_started);
+    let target_pattern_file = affected
+        .as_ref()
+        .and_then(Selection::labels)
+        .filter(|labels| !labels.is_empty())
+        .map(|_| repo_file(runtime, AFFECTED_TARGETS_FILE).to_string_lossy().into_owned());
     let plan = RunPlan {
         resolution,
         extra,
@@ -353,26 +453,62 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         test_env: args.test_env.clone(),
         passthrough: args.passthrough.clone(),
         profile,
+        target_pattern_file,
     };
     let all_classes = runs_all_classes(&plan);
     let class_time_budget = class_time_budget_config.filter(|_| all_classes);
     let bazel_args = build_bazel_args(&plan);
     let command = bazel_command(runtime.repo_root(), runtime.platform(), &bazel_args);
     let build_only = match lane {
-        Some((area, spec)) => spec.build_only_args(runtime, area)?,
+        Some((area, spec)) => {
+            let labels = spec.build_only(runtime, area)?;
+            build_args(match &affected {
+                Some(selection) => selection.reached_build_only(labels),
+                None => labels,
+            })
+        }
         None => None,
     };
 
+    if let Some(file) = &plan.target_pattern_file {
+        let mut text = plan.resolution.labels.join("\n");
+        text.push('\n');
+        runtime
+            .write_text_file(Path::new(file), &text)
+            .map_err(|error| bt_core::fail_infra(format!("cannot write the labels of --affected to {file}: {error}")))?;
+    }
+
     if args.shared.dry_run {
+        let mut text = affected.as_ref().map_or_else(String::new, affected_text);
+        let nothing = affected
+            .as_ref()
+            .and_then(Selection::labels)
+            .is_some_and(|labels| labels.is_empty());
+        if nothing {
+            text.push_str(&build_only.as_ref().map_or_else(String::new, |args| {
+                format!(
+                    "build   {}",
+                    command_line(&bazel_command(runtime.repo_root(), runtime.platform(), args))
+                )
+            }));
+        } else {
+            text.push_str(&dry_run_text(runtime, &plan.resolution, &command, build_only.as_deref()));
+        }
         return Ok(Outcome {
             exit_code: exit::GREEN,
-            text: dry_run_text(runtime, &plan.resolution, &command, build_only.as_deref()),
+            text: text.trim_end().to_owned(),
             json: None,
         });
     }
 
     for note in &plan.resolution.notes {
         runtime.write_error(&format!("note: {note}"));
+    }
+    if let Some(selection) = &affected {
+        runtime.write_error(&format!("note: {}", affected_summary(selection)));
+        if selection.labels().is_some_and(|labels| labels.is_empty()) {
+            return Ok(nothing_affected(runtime, args, selection, build_only.as_deref()));
+        }
     }
 
     // Compile what the lane excludes from its run, before the run, so a compile break is the answer rather than a
@@ -429,7 +565,14 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
     }
     if result.exit_code == exit::GREEN {
-        let patterns = checked_patterns(&plan.resolution);
+        let patterns = match (&affected, lane) {
+            (Some(selection), Some((_, spec))) if selection.labels().is_some() => {
+                let mut patterns = spec.targets.clone();
+                patterns.extend(["--affected".to_owned(), selection.change.merge_base.clone()]);
+                patterns
+            }
+            _ => checked_patterns(&plan.resolution),
+        };
         let check = Check {
             command: CheckCommand::Test,
             patterns: &patterns,
@@ -454,6 +597,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         let mut payload = to_json(&result);
         payload.class_time_budget_violations = class_time_budget_violations.clone();
         payload.shard_advice = shard_advice.clone();
+        payload.affected = affected.as_ref().map(AffectedPayload::of);
         payload
     });
     let text = render_digest(
@@ -612,6 +756,90 @@ fn dry_run_text(runtime: &dyn Runtime, resolution: &Resolution, command: &[OsStr
         ));
     }
     lines.join("\n")
+}
+
+/// One line of the selection of an `--affected` run: what it runs, for how many changed paths since which commit.
+fn affected_summary(selection: &Selection) -> String {
+    let change = &selection.change;
+    let since = format!(
+        "{} changed path(s) since {} (the merge base of HEAD and {})",
+        change.paths.len(),
+        change.short_merge_base(),
+        change.base
+    );
+    match &selection.scope {
+        Scope::WholeLane { reason, .. } => format!("--affected runs the whole lane for {since}: {reason}"),
+        Scope::Targets { targets, .. } => format!("--affected selects {} test target(s) for {since}", targets.len()),
+    }
+}
+
+/// The lines of an `--affected` selection: the summary, each changed path with what it reaches, and each target with
+/// its first reason.
+fn affected_text(selection: &Selection) -> String {
+    let mut lines = vec![format!("affected  {}", affected_summary(selection))];
+    for reach in selection.paths.iter().take(AFFECTED_PATH_LINES) {
+        let what = match &reach.reach {
+            Reach::WholeLane(reason) => format!("the whole lane: {reason}"),
+            Reach::Targets(count) => format!("{count} target(s)"),
+            Reach::Nothing(reason) => format!("nothing: {reason}"),
+        };
+        lines.push(format!("path      {}: {what}", reach.path));
+    }
+    if selection.paths.len() > AFFECTED_PATH_LINES {
+        lines.push(format!("path      … {} more", selection.paths.len() - AFFECTED_PATH_LINES));
+    }
+    if let Scope::Targets { targets, .. } = &selection.scope {
+        for target in targets {
+            let first = target.reasons.first().map_or("", String::as_str);
+            let more = match target.reasons.len() {
+                0 | 1 => String::new(),
+                count => format!(" (+{} more)", count - 1),
+            };
+            lines.push(format!("target    {}  {first}{more}", target.label));
+        }
+    }
+    if let Some(query) = &selection.query {
+        lines.push(format!("query     {}", command_line(query)));
+    }
+    let mut text = lines.join("\n");
+    text.push('\n');
+    text
+}
+
+/// The answer of an `--affected` run that selects no test target. The libraries that the lane builds apart still
+/// build when the change reaches one. Nothing ran a test, so the run records no tree.
+fn nothing_affected(runtime: &dyn Runtime, args: &Args, selection: &Selection, build_only: Option<&[String]>) -> Outcome {
+    if let Some(build_only) = build_only
+        && let Some(failed) = build_excluded_targets(runtime, build_only)
+    {
+        return failed;
+    }
+    let built = build_only.map_or(String::new(), |args| {
+        format!(
+            " The {} test librar(ies) that the change reaches and that the lane builds apart build.",
+            args.len() - 1
+        )
+    });
+    let text = format!(
+        "NOTHING AFFECTED  no test target of the lane reads the {} changed path(s) since {} ({}), so no test ran.{built}\n{}",
+        selection.change.paths.len(),
+        selection.change.short_merge_base(),
+        selection.change.base,
+        affected_text(selection).trim_end()
+    );
+    let json = args.shared.json.then(|| {
+        let mut payload = infra_payload("");
+        payload.status = RunStatus::Pass;
+        payload.exit_code = exit::GREEN;
+        payload.errors = Vec::new();
+        payload.affected = Some(AffectedPayload::of(selection));
+        payload
+    });
+    Outcome {
+        exit_code: exit::GREEN,
+        text,
+        json,
+    }
 }
 
 /// Runs a lane's extra `bazel build`, and answers the outcome when it failed.

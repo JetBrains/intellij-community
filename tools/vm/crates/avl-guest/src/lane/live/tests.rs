@@ -50,6 +50,12 @@ esac
 exit 0
 "#;
 
+/// A temporary directory whose ancestors hold no agent instructions or configuration, so that a live project below it
+/// is isolated. It sits in `/tmp`, because the temporary directory of the environment can sit below a home.
+pub(crate) fn isolated_tempdir() -> tempfile::TempDir {
+    tempfile::Builder::new().prefix("avl-live-").tempdir_in("/tmp").unwrap()
+}
+
 /// What the fake sweep was asked to end. It ends nothing.
 struct Sweeps(Arc<Mutex<Vec<String>>>);
 
@@ -93,7 +99,7 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let directory = tempfile::tempdir().unwrap();
+        let directory = isolated_tempdir();
         let root = std::path::absolute(directory.path()).unwrap();
         let (account, secrets) = (root.join("account"), root.join("secrets"));
         fs::create_dir_all(&account).unwrap();

@@ -45,6 +45,7 @@ use super::monitor::{self, BUDGET_PROBLEM, LiveStop, MONITOR_THREAD, Monitor, Mo
 use super::own_display;
 use super::package::sha256_hex;
 use super::performance;
+use super::program::RunOrder;
 use super::rerun;
 use super::run_result::{self, RunEnd};
 use super::split::{RunnerSplit, SeasonDurations};
@@ -725,7 +726,8 @@ pub(crate) struct RunPlan {
     /// The names of the declared CLI runtimes of the descriptor, sorted. The descriptor of the live lane adds `central`,
     /// `claude` and `junie`.
     pub cli_runtimes: Vec<String>,
-    /// The suites of the shared IDE, then the suites of a bare IDE, as the program runner runs them.
+    /// The suites of the shared IDE, then the suites of each variant, then the suites of a bare IDE, as the program
+    /// runner runs them.
     pub suites: Vec<PlannedSuite>,
     /// The notes that the run stream of the run gives before its first suite: the notes of its flags and of the season
     /// file, then the note of the runner split. So the plan of a runner of a TeamCity job names its share and the
@@ -743,6 +745,9 @@ pub(crate) struct PlannedSuite {
     /// The launch key of a suite of a bare IDE.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bare_launch_key: Option<String>,
+    /// The variant of the lane IDE that the suite runs on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
 }
 
 /// The plan of `request` for the share `split`: the selection of a run, the key of the IDE that the run would launch,
@@ -761,15 +766,15 @@ pub(crate) fn plan(daemon: &channel::Daemon, request: &RunRequest, split: &Runne
     };
     let mut cli_runtimes: Vec<String> = daemon.with_ide(|owner| owner.runtimes().iter().map(|runtime| runtime.name.clone()).collect());
     cli_runtimes.sort();
-    let (bare, shared): (Vec<_>, Vec<_>) = selection.suites.iter().partition(|suite| suite.program.launch.is_some());
-    let suites = shared
+    let suites = RunOrder::of(&selection.suites)
+        .suites()
         .into_iter()
-        .chain(bare)
         .map(|suite| PlannedSuite {
             test_class_name: suite.program.test_class_name.clone(),
             suite: suite.program.suite.clone(),
             scenarios: suite.program.profiles.iter().map(|profile| profile.name.clone()).collect(),
             bare_launch_key: suite.program.launch.as_ref().map(|launch| launch.key.clone()),
+            variant: suite.program.variant.clone(),
         })
         .collect();
     Ok(RunPlan {
@@ -780,7 +785,7 @@ pub(crate) fn plan(daemon: &channel::Daemon, request: &RunRequest, split: &Runne
         context_plugin_files: request.ide_plugins.len(),
         cli_runtimes,
         suites,
-        notes: notes.iter().cloned().chain(selection.split_note.clone()).collect(),
+        notes: notes.iter().cloned().chain(selection.split_note).collect(),
     })
 }
 

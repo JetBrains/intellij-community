@@ -43,6 +43,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { lineAt } from './lineIndex.ts'
 import { contentDir, isMainModule, openspecArchiveDesigns, openspecDeltaFiles, posixRelative, repoRoot, runCheck, SPEC_SKIP_DIRS, specFiles, walkFiles } from './paths.ts'
 import { countWords, type LinedText, normalize, splitSentences } from './sentences.ts'
 import { readSourceFile } from './sourceCache.ts'
@@ -111,17 +112,6 @@ const LIST_MARKER = /^(?:[-*+]|\d+\.)\s+/
 
 function lines(text: string): string[] {
   return text.split(/\r\n|\n|\r/)
-}
-
-/** The 1-based line of the character at `offset`. */
-function lineAt(text: string, offset: number): number {
-  let line = 1
-  for (let i = 0; i < offset; i++) {
-    if (text.charCodeAt(i) === 10) {
-      line++
-    }
-  }
-  return line
 }
 
 /**
@@ -435,23 +425,43 @@ export function openspecStructureFindings(text: string, sections: ReadonlySet<st
   return findings.sort((a, b) => a.line - b.line)
 }
 
+/** The subdirectories and the files of one directory, as absolute paths. */
+interface DirectoryEntries {
+  dirs: string[]
+  files: string[]
+}
+
+/** The entries of each directory that a glob read, by its absolute path. Many globs of the specs share a directory. */
+const directoryEntries = new Map<string, DirectoryEntries>()
+
+function entriesOf(dir: string): DirectoryEntries {
+  let entries = directoryEntries.get(dir)
+  if (entries === undefined) {
+    entries = { dirs: [], files: [] }
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name)
+      // a symbolic link to a directory is not entered, as a Java file walk does not follow it
+      if (entry.isDirectory()) {
+        entries.dirs.push(path)
+      }
+      else if (entry.isFile() || (entry.isSymbolicLink() && existsSync(path) && statSync(path).isFile())) {
+        entries.files.push(path)
+      }
+    }
+    directoryEntries.set(dir, entries)
+  }
+  return entries
+}
+
 /** True when a file under `dir` matches `regex` by its POSIX path below `base`. */
 function anyFileMatches(dir: string, base: string, regex: RegExp): boolean {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    // a symbolic link to a directory is not entered, as a Java file walk does not follow it
-    if (entry.isDirectory()) {
-      if (anyFileMatches(path, base, regex)) {
-        return true
-      }
-    }
-    else if (entry.isFile() || (entry.isSymbolicLink() && existsSync(path) && statSync(path).isFile())) {
-      if (regex.test(relative(base, path).split(sep).join('/'))) {
-        return true
-      }
+  const { dirs, files } = entriesOf(dir)
+  for (const file of files) {
+    if (regex.test(relative(base, file).split(sep).join('/'))) {
+      return true
     }
   }
-  return false
+  return dirs.some(child => anyFileMatches(child, base, regex))
 }
 
 /**

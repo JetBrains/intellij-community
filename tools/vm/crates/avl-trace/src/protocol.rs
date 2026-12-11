@@ -43,9 +43,10 @@ impl Op {
     ///
     /// Four of them, and each has a reason to wait. The lane waits for the hello ack to learn whether anything
     /// will be captured, and for the scenario ack to know the bundle directory exists. It waits for a snap ack so
-    /// the moment is captured before the next instruction runs, and for the done ack so the bundle is complete
-    /// before the lane moves on or exits. Everything else is fire-and-forget: a span or a call record
-    /// costs the scenario no time.
+    /// the moment is captured before the next instruction runs, and for the done ack so the spans, the video and the
+    /// log slice of the scenario are done before the lane moves on. The recorder closes the rest of the bundle after
+    /// its picture encoders, before it exits. Everything else is fire-and-forget: a span or a call record costs the
+    /// scenario no time.
     pub const fn is_acked(self) -> bool {
         matches!(self, Self::Hello | Self::Scenario | Self::Snap | Self::Done)
     }

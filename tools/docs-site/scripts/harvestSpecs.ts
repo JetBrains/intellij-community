@@ -43,7 +43,7 @@ export interface HarvestedSpecFields {
   targets: string[]
   /** True for a spec of an OpenSpec root: its `targets` and `[@test]` paths are from the repository root. */
   rootPaths: boolean
-  /** The `[@test]` targets of the body, relative to the repository root, unique and sorted. */
+  /** The `[@test]` targets of the body that name an existing file, relative to the repository root, unique and sorted. */
   testFiles: string[]
   /** The `##` headings of the body, in document order. */
   headings: string[]
@@ -66,7 +66,7 @@ export interface SpecHarvest {
 
 /**
  * Harvests the specs of a site. Throws on a picture that is not a file under the content root, and warns on a
- * `[@test]` target that does not exist.
+ * `[@test]` target that does not exist. A `[@test]` glob gives no test file.
  */
 export function harvestSpecs(config: SpecHarvestConfig, root: string = repoRoot): SpecHarvest {
   const content = contentDir(config, root)
@@ -79,6 +79,10 @@ export function harvestSpecs(config: SpecHarvestConfig, root: string = repoRoot)
     const path = posixRelative(content, file)
     const specDir = dirname(path) === '.' ? '' : dirname(path)
     const testFiles = specTestFiles(config.contentRoot, specDir, body, (repoPath, target) => {
+      // a glob names no file to list or bundle, and the spec check fails on a glob that matches no file
+      if (/[*?]/.test(target)) {
+        return false
+      }
       if (existsSync(join(root, repoPath))) {
         return true
       }

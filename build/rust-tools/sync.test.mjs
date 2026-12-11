@@ -12,8 +12,10 @@ import {
   beginMarker,
   checkFailedExitCode,
   clippyAdditions,
+  clippyCrateCopies,
   configFiles,
   copyHeader,
+  copyNames,
   detectRoots,
   endMarker,
   manifestPaths,
@@ -48,8 +50,13 @@ const sources = {
 }
 
 // An added clippy source of the community workspace, so that the tests cover one whatever `clippyAdditions` holds.
-const added = {"more.toml": "# More.\ndisallowed-methods = [\n  { path = \"more::h\" },\n]\n"}
+const added = {
+  "more.toml": "# More.\ndisallowed-methods = [\n  { path = \"more::h\" },\n]\n",
+  "core.toml": "disallowed-types = [\n  { path = \"core::T\" },\n]\n",
+}
 const communityAdditions = {"community/build/dist-tools/Cargo.toml": ["more.toml"]}
+// A crate copy of the community workspace, so that the tests cover one whatever `clippyCrateCopies` holds.
+const communityCrateCopies = {"community/build/dist-tools/Cargo.toml": {additions: ["core.toml"], crates: ["core"]}}
 
 function manifestWith(inner) {
   const head = ["[workspace]", "members = [\"crates/*\"]", ""]
@@ -129,6 +136,32 @@ describe("renderCopy", () => {
     )
   })
 
+  it("puts the entries of each array after the same array of the source, and an array that the source lacks at the end", () => {
+    const additions = [
+      {name: "a.toml", text: "disallowed-methods = [\n  { path = \"a::f\" },\n]\n\n# Types.\ndisallowed-types = [\n  { path = \"a::T\" },\n]\n"},
+      {name: "b.toml", text: "disallowed-types = [\n  { path = \"b::U\" },\n]\n"},
+    ]
+    equal(
+      renderCopy("clippy.toml", bans, additions),
+      [
+        "# Generated from community/build/rust-tools/clippy.toml, a.toml and b.toml by sync.mjs. Edit those files.",
+        "# The bans.",
+        "disallowed-methods = [",
+        "  { path = \"std::f\" },",
+        "  { path = \"a::f\" },",
+        "]",
+        "",
+        "disallowed-types = [",
+        "  { path = \"a::T\" },",
+        "  { path = \"b::U\" },",
+        "]",
+        "",
+      ].join("\n"),
+    )
+    const withTypes = `${bans}\ndisallowed-types = [\n  { path = "std::T" },\n]\n`
+    match(renderCopy("clippy.toml", withTypes, [additions[1]]), /std::f" },\n\]\n\ndisallowed-types = \[\n {2}\{ path = "std::T" },\n {2}\{ path = "b::U" },\n\]\n$/)
+  })
+
   it("refuses an added source without the array lines", () => {
     const withoutLines = [{name: "a.toml", text: "disallowed-methods = []\n"}]
     throws(() => renderCopy("clippy.toml", bans, withoutLines), /a.toml has no line `disallowed-methods = \[`/)
@@ -156,6 +189,42 @@ describe("workspaceCopy", () => {
     )
     equal(workspaceCopy(path, "rustfmt.toml", readSource, communityAdditions), renderCopy("rustfmt.toml", sources["rustfmt.toml"]))
     equal(workspaceCopy("community/tools/bt/Cargo.toml", "clippy.toml", readSource, communityAdditions), renderCopy("clippy.toml", bans))
+  })
+
+  it("gives a crate copy the added sources of the workspace, then the added sources of its crates", () => {
+    const path = "community/build/dist-tools/Cargo.toml"
+    deepEqual(copyNames(path, communityCrateCopies), ["rustfmt.toml", "clippy.toml", "core/clippy.toml"])
+    deepEqual(copyNames("community/tools/bt/Cargo.toml", communityCrateCopies), configFiles)
+    equal(
+      workspaceCopy(path, "core/clippy.toml", readSource, communityAdditions, communityCrateCopies),
+      renderCopy("clippy.toml", bans, [
+        {name: "more.toml", text: added["more.toml"]},
+        {name: "core.toml", text: added["core.toml"]},
+      ]),
+    )
+    equal(
+      workspaceCopy(path, "clippy.toml", readSource, communityAdditions, communityCrateCopies),
+      renderCopy("clippy.toml", bans, [{name: "more.toml", text: added["more.toml"]}]),
+    )
+  })
+})
+
+describe("clippyCrateCopies", () => {
+  it("names a manifest of manifestPaths, its crate directories, and TOML sources here that render", () => {
+    const sourceDir = dirname(fileURLToPath(import.meta.url))
+    for (const [path, {additions, crates}] of Object.entries(clippyCrateCopies)) {
+      equal(manifestPaths.includes(path), true)
+      equal(crates.length > 0, true)
+      deepEqual(crates, crates.toSorted())
+      for (const crate of crates) {
+        match(crate, /^[^/]+$/)
+      }
+      const texts = additions.map((name) => {
+        match(name, /^[^/]+\.toml$/)
+        return {name, text: readFileSync(join(sourceDir, name), "utf8")}
+      })
+      match(renderCopy("clippy.toml", bans, texts), /^# Generated from /)
+    }
   })
 })
 
@@ -302,6 +371,31 @@ describe("runCli", () => {
     })
   })
 
+  it("write gives each crate of clippyCrateCopies its copy, check names a missing one, and render gives the same text", async () => {
+    await withCheckout(async ({roots, sourceDir, skippedCopies, communityDir}) => {
+      const options = {roots, sourceDir, skippedCopies, clippyAdditions: communityAdditions, clippyCrateCopies: communityCrateCopies}
+      mkdirSync(join(communityDir, "core"))
+      const {io, out} = createIo()
+      equal(runCli([], {io, ...options}), 0)
+      equal(out.includes("updated community/build/dist-tools/core/clippy.toml"), true)
+      const copy = readFileSync(join(communityDir, "core/clippy.toml"), "utf8")
+      match(copy, /more::h" },\n\]\n\ndisallowed-types = \[\n {2}\{ path = "core::T" },\n\]\n$/)
+      equal(runCli(["--check"], {io: createIo().io, ...options}), 0)
+      const outDir = await mkdtemp(join(tmpdir(), "rust-tools-render-test-"))
+      try {
+        const rendered = join(outDir, "clippy.toml")
+        equal(runCli(["--render", "community/build/dist-tools/Cargo.toml", "core/clippy.toml", rendered], {io: createIo().io, ...options}), 0)
+        equal(readFileSync(rendered, "utf8"), copy)
+      } finally {
+        await rm(outDir, {recursive: true, force: true})
+      }
+      await rm(join(communityDir, "core/clippy.toml"))
+      const check = createIo()
+      equal(runCli(["--check"], {io: check.io, ...options}), checkFailedExitCode)
+      match(check.err.join("\n"), /community\/build\/dist-tools\/core\/clippy.toml is missing/)
+    })
+  })
+
   it("render writes the copy that write gives the workspace, and writes nothing else", async () => {
     await withCheckout(async ({roots, sourceDir, skippedCopies, communityDir, communityManifest}) => {
       const options = {roots, sourceDir, skippedCopies, clippyAdditions: communityAdditions}
@@ -321,11 +415,12 @@ describe("runCli", () => {
     })
   })
 
-  it("render refuses a manifest outside manifestPaths, a file outside configFiles and a wrong count of arguments", () => {
+  it("render refuses a manifest outside manifestPaths, a file outside copyNames and a wrong count of arguments", () => {
     const options = {roots: {community: "/none", ultimate: null}, sourceDir: "/none"}
     for (const args of [
       ["other/Cargo.toml", "clippy.toml", "/none/out"],
       ["plugins/air/native/Cargo.toml", "lints.toml", "/none/out"],
+      ["plugins/air/native/Cargo.toml", "air-host/clippy.toml", "/none/out"],
       ["plugins/air/native/Cargo.toml", "clippy.toml"],
       ["plugins/air/native/Cargo.toml", "clippy.toml", "/none/out", "--check"],
     ]) {

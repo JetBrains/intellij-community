@@ -4,7 +4,7 @@ use pretty_assertions::assert_eq;
 
 use super::{ClassLoadLog, LoadedClass, Source, SourceCounts, by_loader, by_plugin, first_loads, parse, platform_count};
 use crate::bench::pluginlog::{self, Owner, Tally, Thread};
-use crate::bench::testing::testdata_dir;
+use crate::bench::testing::{counts, testdata_dir};
 
 fn fixture(name: &str) -> String {
     let path = testdata_dir().join("session/non-modal-run-01").join(name);
@@ -18,10 +18,6 @@ fn class(uptime_ms: f64, name: &str, source: Source) -> LoadedClass {
         source,
         tid: None,
     }
-}
-
-fn counts(pairs: &[(&str, u64)]) -> BTreeMap<String, u64> {
-    pairs.iter().map(|(name, count)| ((*name).to_owned(), *count)).collect()
 }
 
 #[test]
