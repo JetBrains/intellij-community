@@ -1854,6 +1854,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("accessorUsagesInInnerAndAnonymousClasses.java")
+        fun testAccessorUsagesInInnerAndAnonymousClasses() {
+            runTest("../../shared/tests/testData/newJ2k/detectProperties/accessorUsagesInInnerAndAnonymousClasses.java")
+        }
+
+        @Test
         @TestMetadata("AccessorsImplementInterface.java")
         fun testAccessorsImplementInterface() {
             runTest("../../shared/tests/testData/newJ2k/detectProperties/AccessorsImplementInterface.java")
