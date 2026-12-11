@@ -82,6 +82,12 @@ interface ProjectWizardTestFixture {
   /** Imports a new project from [path] with the first applicable provider and returns its first module. */
   suspend fun importProjectFrom(path: String, adjuster: ((Step) -> Unit)?, vararg providers: ProjectImportProvider): Module
 
+  /**
+   * Imports a new project from [path] with the first applicable provider and returns its first module.
+   * Returns null when the import creates no module.
+   */
+  suspend fun importProjectFromOrNull(path: String, adjuster: ((Step) -> Unit)?, vararg providers: ProjectImportProvider): Module?
+
   /** Imports a module from [path] into [project]. */
   suspend fun importModuleFrom(provider: ProjectImportProvider, path: String): Module
 
@@ -138,6 +144,16 @@ fun ProjectWizardTestFixture.importProjectFromBlocking(
   adjuster: Consumer<in Step>?,
   vararg providers: ProjectImportProvider,
 ): Module = timeoutRunBlocking(BLOCKING_TIMEOUT) { importProjectFrom(path, adjuster?.let { { step: Step -> it.accept(step) } }, *providers) }
+
+/** Runs [ProjectWizardTestFixture.importProjectFromOrNull] for a Java test. Call it off the EDT. */
+@TestOnly
+fun ProjectWizardTestFixture.importProjectFromOrNullBlocking(
+  path: String,
+  adjuster: Consumer<in Step>?,
+  vararg providers: ProjectImportProvider,
+): Module? = timeoutRunBlocking(BLOCKING_TIMEOUT) {
+  importProjectFromOrNull(path, adjuster?.let { { step: Step -> it.accept(step) } }, *providers)
+}
 
 /** Runs [ProjectWizardTestFixture.importModuleFrom] for a Java test. Call it off the EDT. */
 @TestOnly
@@ -320,11 +336,26 @@ private class ProjectWizardTestFixtureImpl(
     return module
   }
 
+  override suspend fun importProjectFromOrNull(path: String, adjuster: ((Step) -> Unit)?, vararg providers: ProjectImportProvider): Module? {
+    val module = computeInWriteSafeContext { doImportModuleOrNull(path, null, adjuster, providers) }
+    module?.let { createdProjects.add(it.project) }
+    return module
+  }
+
   override suspend fun importModuleFrom(provider: ProjectImportProvider, path: String): Module {
     return computeInWriteSafeContext { doImportModule(path, project, null, arrayOf(provider)) }
   }
 
   private fun doImportModule(path: String, project: Project?, adjuster: ((Step) -> Unit)?, providers: Array<out ProjectImportProvider>): Module {
+    return checkNotNull(doImportModuleOrNull(path, project, adjuster, providers)) { "The import of $path created no module" }
+  }
+
+  private fun doImportModuleOrNull(
+    path: String,
+    project: Project?,
+    adjuster: ((Step) -> Unit)?,
+    providers: Array<out ProjectImportProvider>,
+  ): Module? {
     val file = checkNotNull(StandardFileSystems.local().refreshAndFindFileByPath(path)) { "Can't find $path" }
     check(providers[0].canImport(file, project)) { "${providers[0]} cannot import $path" }
     val wizard = checkNotNull(ImportModuleAction.createImportWizard(project, null, file, *providers)) { "No import wizard for $path" }
@@ -332,7 +363,7 @@ private class ProjectWizardTestFixtureImpl(
     if (wizard.stepCount > 0) {
       runWizard(adjuster)
     }
-    return checkNotNull(ImportModuleAction.createFromWizard(project, wizard).firstOrNull()) { "The import of $path created no module" }
+    return ImportModuleAction.createFromWizard(project, wizard).firstOrNull()
   }
 
   /** Runs [supplier] in a write-safe context: an `invokeLater` event that the test pumps at once. */
