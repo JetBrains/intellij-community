@@ -1,8 +1,10 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.javaFX.packaging;
 
-import com.intellij.testFramework.UsefulTestCase;
-import junit.framework.TestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 import java.util.Collections;
@@ -10,7 +12,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class JavaFxAntTaskTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class JavaFxAntTaskTest {
 
   private static final String PRELOADER_CLASS = "preloaderClass";
   private static final String TITLE = "title";
@@ -23,6 +27,14 @@ public class JavaFxAntTaskTest extends TestCase {
   private static final String SIGNED = "signed";
   private static final String VERBOSE = "verbose";
 
+  private String myTestMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    myTestMethodName = testInfo.getTestMethod().orElseThrow().getName();
+  }
+
+  @Test
   public void testJarDeployNoInfo() {
     doTest("""
              <fx:fileset id="all_but_jarDeployNoInfo" dir="temp" includes="**/*.jar">
@@ -54,6 +66,7 @@ public class JavaFxAntTaskTest extends TestCase {
              """, Collections.emptyMap());
   }
 
+  @Test
   public void testJarDeployTitle() {
     doTest("""
              <fx:fileset id="all_but_jarDeployTitle" dir="temp" includes="**/*.jar">
@@ -91,6 +104,7 @@ public class JavaFxAntTaskTest extends TestCase {
              """, Collections.singletonMap(TITLE, "My App"));
   }
 
+  @Test
   public void testJarDeployIcon() {
     doTest("""
              <fx:fileset id="all_but_jarDeployIcon" dir="temp" includes="**/*.jar">
@@ -147,6 +161,7 @@ public class JavaFxAntTaskTest extends TestCase {
              );
   }
 
+  @Test
   public void testJarDeployIconAbsolute() {
     doTest("""
              <fx:fileset id="all_but_jarDeployIconAbsolute" dir="temp" includes="**/*.jar">
@@ -201,6 +216,7 @@ public class JavaFxAntTaskTest extends TestCase {
            Collections.singletonMap(ICONS, "/project_dir/app_icon.png,/project_dir/app_icon.icns,/project_dir/app_icon.ico"));
   }
 
+  @Test
   public void testJarDeployVersion() {
     doTest("""
              <fx:fileset id="all_but_jarDeployVersion" dir="temp" includes="**/*.jar">
@@ -236,6 +252,7 @@ public class JavaFxAntTaskTest extends TestCase {
              """, Collections.singletonMap(VERSION, "4.2"));
   }
 
+  @Test
   public void testJarDeployTemplate() {
     doTest("""
              <fx:fileset id="all_but_jarDeployTemplate" dir="temp" includes="**/*.jar">
@@ -273,6 +290,7 @@ public class JavaFxAntTaskTest extends TestCase {
              );
   }
 
+  @Test
   public void testJarDeploySigned() {
     doTest("""
              <fx:fileset id="all_but_jarDeploySigned" dir="temp" includes="**/*.jar">
@@ -306,6 +324,7 @@ public class JavaFxAntTaskTest extends TestCase {
              """, Collections.singletonMap(SIGNED, "true"));
   }
 
+  @Test
   public void testJarDeployPreloader() {
     final HashMap<String, String> options = new HashMap<>();
     options.put(PRELOADER_CLASS, "MyPreloader");
@@ -350,6 +369,7 @@ public class JavaFxAntTaskTest extends TestCase {
              """, options);
   }
 
+  @Test
   public void testJarDeployVerbose() {
     doTest("""
              <fx:fileset id="all_but_jarDeployVerbose" dir="temp" includes="**/*.jar">
@@ -382,7 +402,7 @@ public class JavaFxAntTaskTest extends TestCase {
   }
 
   private void doTest(final String expected, Map<String, String> options) {
-    final String artifactName = UsefulTestCase.getTestName(getName(), true);
+    final String artifactName = PlatformTestUtil.getTestName(myTestMethodName, true);
     final String artifactFileName = artifactName + ".jar";
     final MockJavaFxPackager packager = new MockJavaFxPackager(artifactName + "/" + artifactFileName);
 

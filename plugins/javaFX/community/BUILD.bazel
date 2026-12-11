@@ -131,7 +131,6 @@ jvm_library(
         "//java/java-syntax:syntax",
         "//java/java-psi-api:psi",
         "//java/java-frontback-psi-api:frontback-psi",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//libraries/assertj-core",
