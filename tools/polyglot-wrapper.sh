@@ -150,12 +150,16 @@ polyglot_bazel_build() {
 # (`community/common.bazelrc`) keeps the progress and result lines of Bazel short, and nothing of the build reaches
 # stdout, which a wrapper may answer on. Every call of this step builds: the binary comes from working-copy sources,
 # and the build is the freshness guarantee (note 1 of vm.cmd). `polyglot_cached_build` puts a cache in front of it.
+#
+# A non-empty `$6` is a line that the step writes to stderr before the build. When the output goes to the log file,
+# the line also names the log file.
 polyglot_build_binary() {
-  local name="$1" target="$2" code="$3" basename="$4" output="${5:-stderr}"
+  local name="$1" target="$2" code="$3" basename="$4" output="${5:-stderr}" announce="${6:-}"
   mkdir -p "$root/out/air"
   local events="$root/out/air/$name.events.$$.json"
   local build_log="$root/out/air/$name.build.$$.log"
   if [ "$output" = log ] && [ ! -t 2 ]; then
+    [ -z "$announce" ] || echo "$name: $announce (the output goes to $build_log)" >&2
     if ! polyglot_bazel_build "$events" "$target" >"$build_log" 2>&1; then
       cat "$build_log" >&2
       rm -f "$events" "$build_log"
@@ -163,10 +167,13 @@ polyglot_build_binary() {
       exit "$code"
     fi
     rm -f "$build_log"
-  elif ! polyglot_bazel_build "$events" "$target" >&2; then
-    rm -f "$events"
-    echo "$name: could not build $target; see the bazel output above" >&2
-    exit "$code"
+  else
+    [ -z "$announce" ] || echo "$name: $announce" >&2
+    if ! polyglot_bazel_build "$events" "$target" >&2; then
+      rm -f "$events"
+      echo "$name: could not build $target; see the bazel output above" >&2
+      exit "$code"
+    fi
   fi
   resolved="$(polyglot_built_file "$events" "$basename")"
   built_wall_ms="$(awk 'match($0, /"wallTimeInMs":"?[0-9]+/) {
@@ -183,9 +190,21 @@ polyglot_build_binary() {
   fi
 }
 
-# The key of the files under `$@`, paths relative to the Community root: the CRC and the length that `cksum` gives
-# for their sorted paths and their contents, with no space. A `target` directory is left out. The key answers the
-# empty string when a path is missing or a step fails, and the caller then builds.
+# The SHA-256 of stdin in hex, then the rest of the line of the program: `sha256sum`, or `shasum -a 256` where
+# `sha256sum` is missing. It returns 1 when neither program exists.
+polyglot_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256
+  else
+    return 1
+  fi
+}
+
+# The key of the files under `$@`, paths relative to the Community root: the SHA-256 of their sorted paths and their
+# contents, in hex (`polyglot_sha256`). A `target` directory is left out. The key answers the empty string when a path
+# is missing, when no SHA-256 program exists, or when a step fails, and the caller then builds.
 polyglot_source_key() {
   local files key path
   for path in "$@"; do
@@ -193,9 +212,13 @@ polyglot_source_key() {
   done
   files="$(cd "$community_root" && find "$@" -name target -prune -o -type f -print | LC_ALL=C sort)" || return 0
   [ -n "$files" ] || return 0
-  key="$(cd "$community_root" && { printf '%s\n' "$files"; printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 cat; } | cksum)" ||
-    return 0
-  printf '%s' "$key" | tr ' ' '-'
+  key="$(cd "$community_root" && { printf '%s\n' "$files"; printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 cat; } |
+    polyglot_sha256)" || return 0
+  key="${key%% *}"
+  case "$key" in
+    "" | *[!0-9a-f]*) return 0 ;;
+  esac
+  printf '%s' "$key"
 }
 
 # Sets `resolved` to the executable of `$2`, the Bazel target of the wrapper `$1`, with the base name `$4`, and takes
@@ -212,8 +235,9 @@ polyglot_source_key() {
 # A source that the arguments do not name is not in the key, so a wrapper names every file that can change the answer
 # of its binary. `bt.cmd` names the toolchain files too (its note 1).
 #
-# A store also removes each entry of the wrapper that no store changed for 7 days, so the edits of the sources do not
-# fill the cache. A removed entry that is still in use only builds again.
+# A hit sets the time of its entry to now. A store removes each entry of the wrapper with no hit and no store for 7
+# days, so the edits of the sources do not fill the cache. A miss writes one line to stderr before the build, so a
+# caller knows why it waits.
 polyglot_cached_build() {
   local name="$1" target="$2" code="$3" basename="$4"
   shift 4
@@ -222,11 +246,12 @@ polyglot_cached_build() {
   if [ -n "$key" ] && polyglot_user_cache "$name"; then
     entry="$user_cache/$key-${OSTYPE:-sh}-${HOSTTYPE:-host}/$basename"
     if [ -x "$entry" ]; then
+      touch -c "${entry%/*}" 2>/dev/null || true
       resolved="$entry"
       return 0
     fi
   fi
-  polyglot_build_binary "$name" "$target" "$code" "$basename" log
+  polyglot_build_binary "$name" "$target" "$code" "$basename" log "no cached $name for these sources, building $target"
   [ -n "$entry" ] || return 0
   [ "$(polyglot_source_key "$@")" = "$key" ] || return 0
   if mkdir -p "${entry%/*}" && cp "$resolved" "$entry.$$" && mv -f "$entry.$$" "$entry"; then

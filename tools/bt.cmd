@@ -19,8 +19,9 @@ GOTO :CMDSCRIPT
 #    starts the copy in the cache of the user with no Bazel. It takes no lock of the Bazel server of the checkout,
 #    and it starts no cold server. A miss runs `bazel build`, and the event file of the build names the binary.
 #    It is no `bazel run`, for the reason of note 1 of vm.cmd: a `bazel run` drops the analysis that the last build
-#    made. A miss keeps the build output in a log while stderr is a pipe, and shows it when the build fails, so a
-#    broken MODULE.bazel stops BT with its message. `BT_SELF_BUILD_MS` names the wall time of a miss, and a hit
+#    made. A miss writes one line to stderr before the build. While stderr is a pipe, the line names the log that
+#    keeps the build output, and the log reaches stderr when the build fails. So a broken MODULE.bazel stops BT
+#    with its message. `BT_SELF_BUILD_MS` names the wall time of a miss, and a hit
 #    unsets it. The key leaves out the C toolchain, the other files that the root `.bazelrc` imports, and the
 #    `.bazelrc` of the user. A new file that the build of bt reads gets its path in `bt_sources`.
 #

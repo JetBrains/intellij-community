@@ -9,8 +9,9 @@
 import {after, before, describe, it} from "node:test"
 import {deepEqual, equal, match} from "node:assert/strict"
 import {spawnSync} from "node:child_process"
+import {createHash} from "node:crypto"
 import {existsSync} from "node:fs"
-import {chmod, copyFile, mkdir, mkdtemp, readdir, realpath, rm, utimes, writeFile} from "node:fs/promises"
+import {chmod, copyFile, mkdir, mkdtemp, readdir, realpath, rm, stat, utimes, writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {dirname, join} from "node:path"
 import process from "node:process"
@@ -331,7 +332,10 @@ describe("the build step", () => {
     const result = bash([join(tools, "bt.cmd"), "x", "y z"], {env: {STUB_BAZEL_EVENTS: namedSetOfFiles([binary])}})
     equal(result.status, 0, result.stderr)
     deepEqual(result.stdout.split("\n").filter(Boolean), [root, "x", "y z"])
-    equal(result.stderr, "")
+    const log = `${root}/out/air/bt.build.`
+    equal(result.stderr.startsWith(`bt: no cached bt for these sources, building @community//tools/bt:bt (the output goes to ${log}`), true, result.stderr)
+    match(result.stderr, /\.log\)\n$/)
+    equal(result.stderr.split("\n").length, 2, result.stderr)
   })
 
   it("bt gets the wall time of its build from the build metrics, and an empty value without them", async () => {
@@ -350,7 +354,7 @@ describe("the build step", () => {
     const {tools} = await checkout("build-fails", ["bt.cmd"])
     const failed = bash([join(tools, "bt.cmd")], {env: {STUB_BAZEL_FAIL: "1", STUB_BAZEL_EVENTS: ""}})
     equal(failed.status, 6)
-    match(failed.stderr, /^bazel noise\nbt: could not build @community\/\/tools\/bt:bt; see the bazel output above\n$/)
+    match(failed.stderr, /^bt: no cached bt for these sources, building @community\/\/tools\/bt:bt \(the output goes to .*\)\nbazel noise\nbt: could not build @community\/\/tools\/bt:bt; see the bazel output above\n$/)
     const unresolved = bash([join(tools, "bt.cmd")], {env: {STUB_BAZEL_EVENTS: namedSetOfFiles(["/out/other"])}})
     equal(unresolved.status, 6)
     match(unresolved.stderr, /bt: could not resolve bt from @community\/\/tools\/bt:bt \(got ''\)\n$/)
@@ -507,6 +511,19 @@ describe("the build step", () => {
     equal(missed.status, 6)
   })
 
+  it("a hit sets the time of its entry to now, so a store keeps an entry in use", async () => {
+    const {tools, home, env} = await btCheckout("bt-touch")
+    equal(bash([join(tools, "bt.cmd")], {env}).status, 0)
+    const cache = join(home, process.platform === "darwin" ? "Library/Caches" : ".cache", "JetBrains/monorepo-tools/bt")
+    const [entry] = await readdir(cache)
+    match(entry, /^[0-9a-f]{64}-/)
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 3600 * 1000)
+    await utimes(join(cache, entry), eightDaysAgo, eightDaysAgo)
+    equal(bash([join(tools, "bt.cmd")], {env: {...env, STUB_BAZEL_FAIL: "1"}}).status, 0)
+    const age = Date.now() - (await stat(join(cache, entry))).mtimeMs
+    equal(age < 3600 * 1000, true, `${age}`)
+  })
+
   it("a store removes each entry of the wrapper that no store changed for 7 days", async () => {
     const {tools, home, env} = await btCheckout("bt-prune")
     const cache = join(home, process.platform === "darwin" ? "Library/Caches" : ".cache", "JetBrains/monorepo-tools/bt")
@@ -523,6 +540,36 @@ describe("the build step", () => {
     equal(entries.includes("1-1-old"), false, `${entries}`)
     equal(entries.includes("2-2-recent"), true, `${entries}`)
     equal(entries.length, 2, `${entries}`)
+  })
+
+  it("the key is the SHA-256 of the paths and the contents, through shasum where sha256sum is missing", async () => {
+    const checkoutDir = join(scratch, "sha-key")
+    await mkdir(join(checkoutDir, "tools"), {recursive: true})
+    await writeFile(join(checkoutDir, "tools", "a.txt"), "a\n")
+    const key = (path) => {
+      const script = `. "${toolsDir}/polyglot-wrapper.sh"; community_root="${checkoutDir}"; PATH="${path}"; polyglot_source_key tools`
+      const result = spawnSync("/bin/bash", ["-c", script], {encoding: "utf8"})
+      equal(result.status, 0, result.stderr)
+      return result.stdout
+    }
+    const expected = createHash("sha256").update("tools/a.txt\na\n").digest("hex")
+    equal(key(process.env.PATH ?? ""), expected)
+    const shasumOnly = join(scratch, "shasum-only")
+    await mkdir(shasumOnly, {recursive: true})
+    await writeExecutable(shasumOnly, "shasum", 'echo "SHASUM:$*" >&2; exec "${REAL_SHASUM}" "$@"')
+    const realShasum = spawnSync("/bin/bash", ["-c", "command -v shasum"], {encoding: "utf8"}).stdout.trim()
+    const tools = ["find", "sort", "tr", "xargs", "cat"]
+    for (const tool of tools) {
+      const real = spawnSync("/bin/bash", ["-c", `command -v ${tool}`], {encoding: "utf8"}).stdout.trim()
+      await writeExecutable(shasumOnly, tool, `exec "${real}" "$@"`)
+    }
+    if (realShasum !== "") {
+      process.env.REAL_SHASUM = realShasum
+      equal(key(shasumOnly), expected)
+      delete process.env.REAL_SHASUM
+    }
+    await rm(join(shasumOnly, "shasum"))
+    equal(key(shasumOnly), "")
   })
 
   it("code-gates runs CODE_GATES_BIN and asks no Bazel", async () => {
