@@ -70,7 +70,7 @@ public class GroovyAutoPopupTest {
               }
           \
       """);
-    EdtTestUtil.runInEdtAndWait(() -> groovy.get().doHighlighting());
+    groovy.get().doHighlighting();
     type("x");
     assertTrue(getLookup().isFocused());
   }

@@ -43,9 +43,9 @@ public class ResolveOperatorAssignmentTest {
           def foo = new Foo()
           foo.pr<caret>op += new B()
           """);
+        myFixture.enableInspections(GrUnresolvedAccessInspection.class, GroovyUnusedDeclarationInspection.class);
+        myFixture.checkHighlighting();
         EdtTestUtil.runInEdtAndWait(() -> {
-          myFixture.enableInspections(GrUnresolvedAccessInspection.class, GroovyUnusedDeclarationInspection.class);
-          myFixture.checkHighlighting();
           GrReferenceExpression ref =
             DefaultGroovyMethods.asType(myFixture.getFile().findReferenceAt(myFixture.getEditor().getCaretModel().getOffset()), GrReferenceExpression.class);
           GroovyResolveResult[] results = ref.multiResolve(false);
