@@ -33,6 +33,10 @@ const GATE_ENV_VAR: &str = "ACCIO_GATE";
 /// The variable of accio that stops a query from a build, a wait for a build, or a refresh of the index.
 const NO_BUILD_ENV_VAR: &str = "ACCIO_NO_BUILD";
 
+/// The variable of accio that builds the index without semantic search when it is `0`: no documents, embeddings or
+/// history of commits, and no embedding model. No query of the gates ranks by meaning.
+const SEMANTIC_ENV_VAR: &str = "ACCIO_SEMANTIC";
+
 /// The exit code of a query without a usable index. The answer is on the standard output: `available` is false, and
 /// `note` gives the reason.
 const NO_INDEX_EXIT: i32 = 3;
@@ -138,7 +142,8 @@ impl Accio {
     }
 
     /// A command of the wrapper, without arguments. A command of the prebuilt index names its closure and its gate,
-    /// or neither for the index of the whole checkout, and it builds nothing unless it is `accio index`. accio keeps
+    /// or neither for the index of the whole checkout, it builds nothing unless it is `accio index`, and the index has
+    /// no semantic search, so that its build loads no embedding model and a query writes no documents. accio keeps
     /// the index of each closure and gate apart, so the build and each query of one index name the same values. The
     /// command keeps every other variable of the process: accio opens an index with the library environment of its
     /// process, such as `CARGO_HOME` and `RUST_SRC_PATH`, so a query must see the environment that built the index.
@@ -146,6 +151,7 @@ impl Accio {
         let mut command = wrapper_command(&self.wrapper, &self.root);
         if self.index == IndexSource::Prebuilt {
             command.env(NO_BUILD_ENV_VAR, "1");
+            command.env(SEMANTIC_ENV_VAR, "0");
             for (variable, value) in [(CLOSURE_ENV_VAR, &self.closure), (GATE_ENV_VAR, &self.gate)] {
                 if value.is_empty() {
                     command.env_remove(variable);

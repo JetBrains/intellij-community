@@ -6,8 +6,8 @@
 //! A CI build runs the command once, before the Bazel step. The command needs `ACCIO_HOME`, the index home of the
 //! build, and it fails without it, so it never builds into the index home of the user. It sets `ACCIO_CLOSURE` to
 //! `index.closure` of the facts file and `ACCIO_GATE` to the gate of the facts, see `Facts::index_gate`, and runs
-//! `accio index` through `community/tools/accio.cmd` in the checkout. The index then holds only the files that the
-//! queries of the accio tests read. The tests set the same two variables for each query, see the `accio` module. The
+//! `accio index` through `community/tools/accio.cmd` in the checkout, with `ACCIO_SEMANTIC=0`. The index then holds
+//! only the files that the queries of the accio tests read, and no documents or embeddings, which none of them ranks. The tests set the same two variables for each query, see the `accio` module. The
 //! rest of the environment, such as `CARGO_HOME` and `RUST_SRC_PATH`, goes to accio as it is. The Bazel step then runs
 //! the tests with the same `ACCIO_HOME`, `CARGO_HOME` and `RUST_SRC_PATH`, and with `ACCIO_GATE_INDEX=prebuilt`, see the
 //! `accio` module. accio opens an index with the library environment of its process, so the test must see the

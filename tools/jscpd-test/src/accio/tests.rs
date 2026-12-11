@@ -116,12 +116,18 @@ fn a_command_of_the_prebuilt_index_names_its_closure_and_its_gate_or_neither() {
         [
             set("ACCIO_CLOSURE", "plugins/air/"),
             set("ACCIO_GATE", "check:rust unused:kotlin"),
-            set("ACCIO_NO_BUILD", "1")
+            set("ACCIO_NO_BUILD", "1"),
+            set("ACCIO_SEMANTIC", "0")
         ]
     );
     assert_eq!(
         variables("", ""),
-        [removed("ACCIO_CLOSURE"), removed("ACCIO_GATE"), set("ACCIO_NO_BUILD", "1")]
+        [
+            removed("ACCIO_CLOSURE"),
+            removed("ACCIO_GATE"),
+            set("ACCIO_NO_BUILD", "1"),
+            set("ACCIO_SEMANTIC", "0")
+        ]
     );
 }
 
