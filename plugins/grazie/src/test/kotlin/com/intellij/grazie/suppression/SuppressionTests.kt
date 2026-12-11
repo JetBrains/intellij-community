@@ -1,8 +1,7 @@
 package com.intellij.grazie.suppression
 
-import com.intellij.grazie.grazieTestFixture
+import com.intellij.grazie.grazieJavaTestFixture
 import com.intellij.grazie.ide.inspection.grammar.GrazieInspection
-import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_LATEST
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -15,7 +14,7 @@ class SuppressionTests {
   }
 
   @Suppress("unused")
-  private val grazie by grazieTestFixture(projectFixture, projectDescriptor = JAVA_LATEST)
+  private val grazie by grazieJavaTestFixture(projectFixture)
 
   @Test
   fun `test suppressing style inspection doesn't affect grammar issues`() {

@@ -4,7 +4,7 @@
 package com.intellij.grazie.ide.language
 
 import com.intellij.grazie.GrazieConfig
-import com.intellij.grazie.grazieTestFixture
+import com.intellij.grazie.grazieJavaTestFixture
 import com.intellij.grazie.jlanguage.Lang
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection
 import com.intellij.grazie.spellcheck.engine.GrazieSpellCheckerEngine
@@ -18,7 +18,6 @@ import com.intellij.spellchecker.ProjectDictionaryLayer
 import com.intellij.spellchecker.settings.SpellCheckerSettings
 import com.intellij.testFramework.DumbModeTestUtils.runInDumbModeSynchronously
 import com.intellij.testFramework.PerformanceUnitTest
-import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -38,7 +37,7 @@ class JavaSupportTest {
     private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  private val grazie by grazieTestFixture(projectFixture, projectDescriptor = JavaLightProjectDescriptors.JAVA_LATEST)
+  private val grazie by grazieJavaTestFixture(projectFixture)
 
   @Test
   fun `test spellcheck in constructs`() {

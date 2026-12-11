@@ -18,12 +18,9 @@ import com.intellij.grazie.utils.TextStyleDomain.Commit
 import com.intellij.lang.Language
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PathManager
-import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.projectRoots.ProjectJdkTable
-import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.bazel.runfiles.BazelLabel
@@ -32,12 +29,9 @@ import com.intellij.psi.PsiManager
 import com.intellij.spellchecker.ProjectDictionaryLayer
 import com.intellij.spellchecker.SpellCheckerManager
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.IndexingTestUtil
-import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.testFramework.runInEdtAndWait
@@ -54,8 +48,7 @@ import org.jetbrains.annotations.TestOnly
  * [testDataPath] is the test data directory of the [CodeInsightTestFixture].
  * [additionalEnabledRules] are the rules that the fixture enables in addition to [GrazieTestFixture.enabledRules].
  * [additionalEnabledContextLanguages] are the languages that the fixture enables in the checking context.
- * [projectDescriptor] configures the new module. It must be a [DefaultLightProjectDescriptor].
- * [moduleTypeId] is the type of the new module. By default, it is the module type of [projectDescriptor].
+ * [moduleTypeId] is the type of the new module.
  */
 @TestOnly
 @JvmOverloads
@@ -64,13 +57,12 @@ fun grazieTestFixture(
   testDataPath: String = GrazieTestFixture.defaultTestDataPath(),
   additionalEnabledRules: Set<String> = emptySet(),
   additionalEnabledContextLanguages: Set<Language> = emptySet(),
-  projectDescriptor: LightProjectDescriptor? = null,
-  moduleTypeId: String = projectDescriptor?.moduleTypeId ?: "",
+  moduleTypeId: String = "",
 ): TestFixture<GrazieTestFixture> = testFixture("grazieTestFixture") { context ->
   val fixture = codeInsightModuleFixture(projectFixture, moduleTypeId).init()
   fixture.testDataPath = testDataPath
   val result = GrazieTestFixture(fixture, context.extensionContext.requiredTestMethod.name, additionalEnabledRules, additionalEnabledContextLanguages)
-  result.setUp(projectDescriptor)
+  result.setUp()
   initialized(result) {
     result.tearDown()
   }
@@ -102,27 +94,12 @@ class GrazieTestFixture internal constructor(
    */
   fun getTestName(lowercaseFirstLetter: Boolean): String = PlatformTestUtil.getTestName(testMethodName, lowercaseFirstLetter)
 
-  internal fun setUp(projectDescriptor: LightProjectDescriptor?) {
-    if (projectDescriptor != null) {
-      setUpModule(projectDescriptor)
-    }
+  internal fun setUp() {
     fixture.enableInspections(*inspectionTools)
 
     maskSaxParserFactory(testRootDisposable)
     installTestChecker(testRootDisposable)
     enableProofreadingFor(enabledLanguages)
-  }
-
-  private fun setUpModule(projectDescriptor: LightProjectDescriptor) {
-    check(projectDescriptor is DefaultLightProjectDescriptor) { "Only a DefaultLightProjectDescriptor is supported: $projectDescriptor" }
-    val module = fixture.module
-    val sdk = projectDescriptor.sdk
-    if (sdk != null) {
-      WriteAction.runAndWait<RuntimeException> { ProjectJdkTable.getInstance().addJdk(sdk, testRootDisposable) }
-      ModuleRootModificationUtil.setModuleSdk(module, sdk)
-    }
-    ModuleRootModificationUtil.updateModel(module) { projectDescriptor.configureModule(module, it, it.contentEntries.single()) }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
   }
 
   internal fun tearDown() {
