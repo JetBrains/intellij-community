@@ -141,7 +141,8 @@ public final class FocusManagerImpl extends IdeFocusManager implements Disposabl
       if (project == null) {
         project = ProjectUtil.getProjectForComponent(c);
       }
-      if (project == activeProject) {
+      // the active window can belong to a frame with guests, and the editors there are the editors of the active guest
+      if (project == activeProject || project == IdeFrameGuests.activeProjectOf(activeProject)) {
         logFocusRequest(c, project, false);
         toFrontImpl(c);
         c.requestFocus();

@@ -50,6 +50,7 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.platform.util.coroutines.attachAsChildTo
 import com.intellij.platform.util.coroutines.childScope
@@ -438,6 +439,11 @@ class EditorWindow internal constructor(
 
     if (activation != EditorTabActivation.BACKGROUND) {
       setCurrentCompositeAndSelectTab(composite)
+      if (activation >= EditorTabActivation.FOCUS) {
+        // requestFocusInProject moves the focus between windows only in the active project,
+        // and the selection flow sets the active project only after the editor loads
+        WindowManagerEx.getInstanceEx().setActiveProject(composite.project)
+      }
 
       owner.setCurrentWindow(window = this@EditorWindow)
       // If you invoke action via context menu, then on mouse release we will process focus event,
