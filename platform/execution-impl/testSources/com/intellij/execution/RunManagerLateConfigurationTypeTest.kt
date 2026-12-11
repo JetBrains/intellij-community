@@ -27,20 +27,18 @@ import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.TestLoggerFactory
+import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.createOrLoadProject
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.Icon
 
@@ -60,24 +58,15 @@ private fun configurationText(name: String = "late"): String = """<configuration
  * A shared run configuration loads with the [UnknownConfigurationType] when a dynamic plugin registers its type later.
  * The registration of the type must give the configuration its type, the way it does for a workspace configuration.
  */
+@TestApplication
 class RunManagerLateConfigurationTypeTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule: ApplicationRule = ApplicationRule()
-  }
+  @JvmField
+  @RegisterExtension
+  val projectModel: ProjectModelExtension = ProjectModelExtension()
 
   @JvmField
-  @Rule
-  val projectModel: ProjectModelRule = ProjectModelRule()
-
-  @JvmField
-  @Rule
-  val tempDir: TemporaryDirectory = TemporaryDirectory()
-
-  @JvmField
-  @Rule
-  val logging = TestLoggerFactory.createTestWatcher()
+  @RegisterExtension
+  val tempDir: TemporaryDirectoryExtension = TemporaryDirectoryExtension()
 
   /** The project opens with the file in place, because the project open creates the run manager. */
   @Test
