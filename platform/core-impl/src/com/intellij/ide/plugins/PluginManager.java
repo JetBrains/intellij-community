@@ -3,7 +3,6 @@ package com.intellij.ide.plugins;
 
 import com.intellij.ide.plugins.cl.PluginAwareClassLoader;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.PluginId;
@@ -11,8 +10,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -27,9 +24,6 @@ import static com.intellij.ide.plugins.PluginManagerCore.CORE_ID;
 @Service
 public final class PluginManager {
   @ApiStatus.Internal
-  public static final String INSTALLED_TXT = "installed.txt";
-
-  @ApiStatus.Internal
   public static final Pattern EXPLICIT_BIG_NUMBER_PATTERN = Pattern.compile("(.*)\\.(9{4,}+|10{4,}+)");
 
   public static @NotNull PluginManager getInstance() {
@@ -37,14 +31,6 @@ public final class PluginManager {
   }
 
   private PluginManager() {}
-
-  /**
-   * @return file with a list of once installed plugins if it exists, null otherwise
-   */
-  public static @Nullable Path getOnceInstalledIfExists() {
-    Path onceInstalledFile = PathManager.getConfigDir().resolve(INSTALLED_TXT);
-    return Files.isRegularFile(onceInstalledFile) ? onceInstalledFile : null;
-  }
 
   /**
    * Internal. Use {@link PluginDetailsService} instead in plugins.

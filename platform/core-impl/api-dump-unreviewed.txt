@@ -242,7 +242,6 @@ a:com.intellij.ide.highlighter.custom.tokens.TokenParser
 c:com.intellij.ide.highlighter.custom.tokens.WhitespaceParser
 - hasToken(I):Z
 f:com.intellij.ide.plugins.PluginManager
-- s:getOnceInstalledIfExists():java.nio.file.Path
 f:com.intellij.ide.plugins.PluginManagerCore
 - sf:CORE_ID:com.intellij.openapi.extensions.PluginId
 - sf:CORE_PLUGIN_ID:java.lang.String
