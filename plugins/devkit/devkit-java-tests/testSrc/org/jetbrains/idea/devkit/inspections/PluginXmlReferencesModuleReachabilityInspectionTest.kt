@@ -18,6 +18,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.junit.jupiter.api.AfterEach
@@ -2978,9 +2979,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3011,9 +3010,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3053,9 +3050,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3104,9 +3099,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3159,9 +3152,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3229,9 +3220,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3283,9 +3272,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3334,9 +3321,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3388,9 +3373,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3439,9 +3422,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3484,9 +3465,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3536,9 +3515,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3585,9 +3562,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3617,9 +3592,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3658,9 +3631,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3702,9 +3673,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3748,9 +3717,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3789,9 +3756,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3833,9 +3798,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3879,9 +3842,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3923,9 +3884,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3954,9 +3913,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -3988,9 +3945,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -4023,9 +3978,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -4130,9 +4083,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -4160,9 +4111,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -4192,9 +4141,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -4222,9 +4169,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
       </idea-plugin>
       """.trimIndent()
     )
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
-    }
+    testHighlighting(testedFile, checkWarnings = true)
   }
 
   @Test
@@ -4533,9 +4478,10 @@ class PluginXmlReferencesModuleReachabilityInspectionTest {
     return myFixture.addFileToProject("plugin.xml", content)
   }
 
-  private fun testHighlighting(testedFile: PsiFile) {
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(false, false, false, testedFile.virtualFile)
+  private fun testHighlighting(testedFile: PsiFile, checkWarnings: Boolean = false) {
+    timeoutRunBlocking(timeout = 1.minutes) {
+      withContext(Dispatchers.EDT) { myFixture.openFileInEditor(testedFile.virtualFile) }
+      myFixture.checkHighlighting(checkWarnings, false, false)
     }
   }
 

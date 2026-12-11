@@ -11,6 +11,7 @@ import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.junit.jupiter.api.BeforeEach
@@ -349,8 +350,9 @@ class ContentModuleNamespaceInspectionTest {
   }
 
   private fun testHighlighting(testedFile: PsiFile) {
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes) {
+      withContext(Dispatchers.EDT) { myFixture.openFileInEditor(testedFile.virtualFile) }
+      myFixture.checkHighlighting(true, true, true)
     }
   }
 }
