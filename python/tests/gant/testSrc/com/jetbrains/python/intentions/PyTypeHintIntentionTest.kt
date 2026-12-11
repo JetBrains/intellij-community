@@ -4,6 +4,7 @@ package com.jetbrains.python.intentions
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.allure.Components
@@ -57,25 +58,27 @@ class PyTypeHintIntentionTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [SpecifyTypeInPy3AnnotationsIntention::class])
-  fun `return type annotation from a call goes to the function in another file`() = runInEdtAndWait {
+  fun `return type annotation from a call goes to the function in another file`() {
     val mod = myFixture.addFileToProject("mod.py", """
       def f():
           return 1
     """.trimIndent())
-    configureWithCaret("""
-      from mod import f
+    val text = runInEdtAndGet {
+      configureWithCaret("""
+        from mod import f
 
-      f()
-      #\ CARET
-    """)
-    val text = myFixture.file.text
+        f()
+        #\ CARET
+      """)
+      myFixture.file.text
+    }
 
     launch(PyPsiBundle.message("INTN.specify.return.type.in.annotation"))
 
     assertEquals("""
       def f() -> int:
           return 1
-    """.trimIndent(), mod.text)
+    """.trimIndent(), runInEdtAndGet { mod.text })
     assertEquals(text, myFixture.editor.document.text)
   }
 
@@ -139,18 +142,19 @@ class PyTypeHintIntentionTest : PyCodeInsightTestCase() {
     "x: list[int] = [] ",
   )
 
-  private fun assertPreview(@Language("Python") before: String, intentionText: String, preview: String) =
-    runInEdtAndWait {
+  private fun assertPreview(@Language("Python") before: String, intentionText: String, preview: String) {
+    val text = runInEdtAndGet {
       configureWithCaret(before)
-      val text = myFixture.file.text
-      val action = myFixture.findSingleIntention(intentionText)
-
-      assertEquals(preview.trimIndent(), myFixture.getIntentionPreviewText(action))
-      assertEquals(text, myFixture.file.text)
+      myFixture.file.text
     }
+    val action = myFixture.findSingleIntention(intentionText)
+
+    assertEquals(preview.trimIndent(), myFixture.getIntentionPreviewText(action))
+    assertEquals(text, runInEdtAndGet { myFixture.file.text })
+  }
 
   private fun launch(intentionText: String) {
     myFixture.launchAction(myFixture.findSingleIntention(intentionText))
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    runInEdtAndWait { NonBlockingReadActionImpl.waitForAsyncTaskCompletion() }
   }
 }

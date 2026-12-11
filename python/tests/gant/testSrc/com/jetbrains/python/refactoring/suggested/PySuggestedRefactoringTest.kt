@@ -949,9 +949,8 @@ class PySuggestedRefactoringTest {
       withContext(Dispatchers.EDT) {
         type(type)
         PsiDocumentManager.getInstance(py.fixture.project).commitAllDocuments()
-
-        executeIntention(intention ?: RefactoringBundle.message("suggested.refactoring.rename.intention.text", oldName, newName))
       }
+      executeIntention(intention ?: RefactoringBundle.message("suggested.refactoring.rename.intention.text", oldName, newName))
     }
 
     py.fixture.checkResult(after)
@@ -986,9 +985,8 @@ class PySuggestedRefactoringTest {
       withContext(Dispatchers.EDT) {
         editingActions()
         PsiDocumentManager.getInstance(py.fixture.project).commitAllDocuments()
-
-        executeIntention(changeSignatureIntention())
       }
+      executeIntention(changeSignatureIntention())
     }
 
     py.fixture.checkResult(after)
@@ -1002,16 +1000,17 @@ class PySuggestedRefactoringTest {
       withContext(Dispatchers.EDT) {
         editingActions()
         PsiDocumentManager.getInstance(py.fixture.project).commitAllDocuments()
-        assertNull(py.fixture.getAvailableIntention(intention))
       }
+      assertNull(py.fixture.getAvailableIntention(intention))
     }
   }
 
-  private fun executeIntention(intention: String) {
+  private suspend fun executeIntention(intention: String) {
     val project = py.fixture.project
-    py.fixture.findSingleIntention(intention).also {
+    val action = py.fixture.findSingleIntention(intention)
+    withContext(Dispatchers.EDT) {
       CommandProcessor.getInstance().executeCommand(
-        project, { it.invoke(project, py.fixture.editor, py.fixture.file) }, it.text, null)
+        project, { action.invoke(project, py.fixture.editor, py.fixture.file) }, action.text, null)
     }
   }
 

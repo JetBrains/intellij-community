@@ -3,6 +3,7 @@ package com.jetbrains.python.intentions
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.allure.Components
@@ -96,19 +97,21 @@ class PyModCommandIntentionTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyConvertStaticMethodToFunctionIntention::class])
-  fun `static method conversion removes the qualifier of a usage in another file`() = runInEdtAndWait {
+  fun `static method conversion removes the qualifier of a usage in another file`() {
     val usage = myFixture.addFileToProject("usage.py", """
       from mod import A
 
       A.m(1)
     """.trimIndent())
-    configureWithCaret("""
-      class A:
-          @staticmethod
-          def m(x):
-          #   └ CARET
-              return x
-    """, fileName = "mod.py")
+    runInEdtAndWait {
+      configureWithCaret("""
+        class A:
+            @staticmethod
+            def m(x):
+            #   └ CARET
+                return x
+      """, fileName = "mod.py")
+    }
 
     launch(PyPsiBundle.message("INTN.convert.static.method.to.function"))
 
@@ -124,23 +127,25 @@ class PyModCommandIntentionTest : PyCodeInsightTestCase() {
       from mod import A
 
       m(1)
-    """.trimIndent(), usage.text)
+    """.trimIndent(), runInEdtAndGet { usage.text })
   }
 
   @Test
   @TestFor(classes = [PyConvertMethodToPropertyIntention::class])
-  fun `method conversion turns a call in another file into an attribute access`() = runInEdtAndWait {
+  fun `method conversion turns a call in another file into an attribute access`() {
     val usage = myFixture.addFileToProject("usage.py", """
       from mod import A
 
       print(A().m())
     """.trimIndent())
-    configureWithCaret("""
-      class A:
-          def m(self):
-          #   └ CARET
-              return 1
-    """, fileName = "mod.py")
+    runInEdtAndWait {
+      configureWithCaret("""
+        class A:
+            def m(self):
+            #   └ CARET
+                return 1
+      """, fileName = "mod.py")
+    }
 
     launch(PyPsiBundle.message("INTN.convert.method.to.property"))
 
@@ -154,21 +159,22 @@ class PyModCommandIntentionTest : PyCodeInsightTestCase() {
       from mod import A
 
       print(A().m)
-    """.trimIndent(), usage.text)
+    """.trimIndent(), runInEdtAndGet { usage.text })
   }
 
-  private fun assertPreview(@Language("Python") before: String, intentionText: String, @Language("Python") preview: String) =
-    runInEdtAndWait {
+  private fun assertPreview(@Language("Python") before: String, intentionText: String, @Language("Python") preview: String) {
+    val text = runInEdtAndGet {
       configureWithCaret(before)
-      val text = myFixture.file.text
-      val action = myFixture.findSingleIntention(intentionText)
-
-      assertEquals(preview.trimIndent(), myFixture.getIntentionPreviewText(action))
-      assertEquals(text, myFixture.file.text)
+      myFixture.file.text
     }
+    val action = myFixture.findSingleIntention(intentionText)
+
+    assertEquals(preview.trimIndent(), myFixture.getIntentionPreviewText(action))
+    assertEquals(text, runInEdtAndGet { myFixture.file.text })
+  }
 
   private fun launch(intentionText: String) {
     myFixture.launchAction(myFixture.findSingleIntention(intentionText))
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    runInEdtAndWait { NonBlockingReadActionImpl.waitForAsyncTaskCompletion() }
   }
 }

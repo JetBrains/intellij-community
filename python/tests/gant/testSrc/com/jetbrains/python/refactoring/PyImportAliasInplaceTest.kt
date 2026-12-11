@@ -15,6 +15,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.refactoring.rename.inplace.MemberInplaceRenamer
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.allure.Layers
@@ -44,7 +45,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   lateinit var testDisposable: Disposable
 
   @Test
-  fun `add alias to import`() = runInEdtAndWait {
+  fun `add alias to import`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     startAliasTemplate("""
       import foo
@@ -61,7 +62,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `add alias to from import`() = runInEdtAndWait {
+  fun `add alias to from import`() {
     myFixture.addFileToProject("mod.py", "def bar(): pass")
     startAliasTemplate("""
       from mod import bar
@@ -78,7 +79,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `add alias to dotted import gives the alias to the whole qualifier`() = runInEdtAndWait {
+  fun `add alias to dotted import gives the alias to the whole qualifier`() {
     addDottedModule()
     startAliasTemplate("""
       import a.b.c
@@ -95,7 +96,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `add alias to unresolved import`() = runInEdtAndWait {
+  fun `add alias to unresolved import`() {
     startAliasTemplate("""
       import foo
       #      └ CARET
@@ -111,7 +112,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `unresolved import keeps the name that another declaration hides`() = runInEdtAndWait {
+  fun `unresolved import keeps the name that another declaration hides`() {
     startAliasTemplate("""
       import foo
       #      └ CARET
@@ -133,7 +134,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `unresolved import keeps the call in front of a name`() = runInEdtAndWait {
+  fun `unresolved import keeps the call in front of a name`() {
     startAliasTemplate("""
       import json
       #      └ CARET
@@ -151,7 +152,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `unresolved dotted import keeps a usage whose first name is a parameter`() = runInEdtAndWait {
+  fun `unresolved dotted import keeps a usage whose first name is a parameter`() {
     startAliasTemplate("""
       import x.y
       #      └ CARET
@@ -175,7 +176,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `template leaves out the imported name that repeats the placeholder`() = runInEdtAndWait {
+  fun `template leaves out the imported name that repeats the placeholder`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     val template = startAliasTemplate("""
       import foo
@@ -183,20 +184,22 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
       foo.bar()
     """, "foo")
 
-    val text = myFixture.editor.document.text
-    val segmentStarts = (0 until template.segmentsCount).map { template.getSegmentRange(it).startOffset }.sorted()
-    template.gotoEnd(true)
-    settle()
+    runInEdtAndWait {
+      val text = myFixture.editor.document.text
+      val segmentStarts = (0 until template.segmentsCount).map { template.getSegmentRange(it).startOffset }.sorted()
+      template.gotoEnd(true)
+      settle()
 
-    assertEquals("""
-      import foo as foo
-      foo.bar()
-    """.trimIndent(), text)
-    assertEquals(listOf(14, 18), segmentStarts, "Only the alias and the usage are template segments")
+      assertEquals("""
+        import foo as foo
+        foo.bar()
+      """.trimIndent(), text)
+      assertEquals(listOf(14, 18), segmentStarts, "Only the alias and the usage are template segments")
+    }
   }
 
   @Test
-  fun `dialog names the alias when in-place rename is off`() = runInEdtAndWait {
+  fun `dialog names the alias when in-place rename is off`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     answerInputDialog("f")
     addAliasWithoutInplaceRename("""
@@ -212,7 +215,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `cancelled dialog removes the placeholder alias`() = runInEdtAndWait {
+  fun `cancelled dialog removes the placeholder alias`() {
     addDottedModule()
     answerInputDialog(null)
     addAliasWithoutInplaceRename("""
@@ -228,12 +231,14 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `remove alias from unresolved from import keeps the module`() = runInEdtAndWait {
-    configureWithCaret("""
-      from foo import bar as foo
-      #               └ CARET
-      foo()
-    """)
+  fun `remove alias from unresolved from import keeps the module`() {
+    runInEdtAndWait {
+      configureWithCaret("""
+        from foo import bar as foo
+        #               └ CARET
+        foo()
+      """)
+    }
     myFixture.launchAction(myFixture.findSingleIntention(PyPsiBundle.message("INTN.remove.import.alias", "foo")))
 
     checkText("""
@@ -243,13 +248,15 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `remove alias stays non-interactive`() = runInEdtAndWait {
+  fun `remove alias stays non-interactive`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
-    configureWithCaret("""
-      import foo as f
-      #      └ CARET
-      f.bar()
-    """)
+    runInEdtAndWait {
+      configureWithCaret("""
+        import foo as f
+        #      └ CARET
+        f.bar()
+      """)
+    }
     myFixture.launchAction(myFixture.findSingleIntention(PyPsiBundle.message("INTN.remove.import.alias", "f")))
 
     checkText("""
@@ -259,7 +266,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `escape removes the placeholder alias`() = runInEdtAndWait {
+  fun `escape removes the placeholder alias`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     val template = startAliasTemplate("""
       import foo
@@ -267,8 +274,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
       foo.bar()
     """, "foo")
 
-    template.gotoEnd(true)
-    settle()
+    finishTemplate(template, true)
 
     checkText("""
       import foo
@@ -277,7 +283,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `escape restores the usages that the placeholder alias shortened`() = runInEdtAndWait {
+  fun `escape restores the usages that the placeholder alias shortened`() {
     addDottedModule()
     val template = startAliasTemplate("""
       import a.b.c
@@ -285,8 +291,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
       a.b.c.func()
     """, "a.b.c")
 
-    template.gotoEnd(true)
-    settle()
+    finishTemplate(template, true)
 
     checkText("""
       import a.b.c
@@ -295,7 +300,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `escape after typing discards the typed name`() = runInEdtAndWait {
+  fun `escape after typing discards the typed name`() {
     addDottedModule()
     val template = startAliasTemplate("""
       import a.b.c
@@ -304,8 +309,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
     """, "a.b.c")
 
     typeName(template, "x")
-    template.gotoEnd(true)
-    settle()
+    finishTemplate(template, true)
 
     checkText("""
       import a.b.c
@@ -314,7 +318,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `escape restores a usage that a parameter hides`() = runInEdtAndWait {
+  fun `escape restores a usage that a parameter hides`() {
     addDottedModule()
     val template = startAliasTemplate("""
       import a.b.c
@@ -325,8 +329,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
           a.b.c.func()
     """, "a.b.c")
 
-    template.gotoEnd(true)
-    settle()
+    finishTemplate(template, true)
 
     checkText("""
       import a.b.c
@@ -338,7 +341,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `placeholder alias skips a name that a parameter binds at a usage`() = runInEdtAndWait {
+  fun `placeholder alias skips a name that a parameter binds at a usage`() {
     addDottedModule()
     val template = startAliasTemplate("""
       import a.b.c
@@ -349,8 +352,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
           a.b.c.func()
     """, "a.b.c")
 
-    template.gotoEnd(false)
-    settle()
+    finishTemplate(template, false)
 
     checkText("""
       import a.b.c as c1
@@ -362,7 +364,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `new name reaches a usage that a parameter hides`() = runInEdtAndWait {
+  fun `new name reaches a usage that a parameter hides`() {
     addDottedModule()
     startAliasTemplate("""
       import a.b.c
@@ -385,7 +387,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `finish on the placeholder removes a pointless alias`() = runInEdtAndWait {
+  fun `finish on the placeholder removes a pointless alias`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     val template = startAliasTemplate("""
       import foo
@@ -393,8 +395,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
       foo.bar()
     """, "foo")
 
-    template.gotoEnd(false)
-    settle()
+    finishTemplate(template, false)
 
     checkText("""
       import foo
@@ -403,7 +404,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `finish on the placeholder keeps the shorter alias of a dotted import`() = runInEdtAndWait {
+  fun `finish on the placeholder keeps the shorter alias of a dotted import`() {
     addDottedModule()
     val template = startAliasTemplate("""
       import a.b.c
@@ -411,8 +412,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
       a.b.c.func()
     """, "a.b.c")
 
-    template.gotoEnd(false)
-    settle()
+    finishTemplate(template, false)
 
     checkText("""
       import a.b.c as c
@@ -422,7 +422,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
 
   /** In a test, the renamer rolls an invalid name back without a popup. This is the Cancel button of the popup. */
   @Test
-  fun `invalid name removes the placeholder alias`() = runInEdtAndWait {
+  fun `invalid name removes the placeholder alias`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     val template = startAliasTemplate("""
       import foo
@@ -431,8 +431,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
     """, "foo")
 
     typeName(template, "1x")
-    template.gotoEnd(false)
-    settle()
+    finishTemplate(template, false)
 
     checkText("""
       import foo
@@ -442,7 +441,7 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
 
   /** The platform cancels a template on an undo, and on an edit outside the template that makes its segments invalid. */
   @Test
-  fun `cancelled template removes the placeholder alias`() = runInEdtAndWait {
+  fun `cancelled template removes the placeholder alias`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     val template = startAliasTemplate("""
       import foo
@@ -450,8 +449,10 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
       foo.bar()
     """, "foo")
 
-    template.cancelTemplate()
-    settle()
+    runInEdtAndWait {
+      template.cancelTemplate()
+      settle()
+    }
 
     checkText("""
       import foo
@@ -461,31 +462,33 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
 
   /** `MemberInplaceRenamer.afterTemplateStart` restarts the template in this way when the user changes a rename option. */
   @Test
-  fun `restart of the template keeps the alias`() = runInEdtAndWait {
+  fun `restart of the template keeps the alias`() {
     myFixture.addFileToProject("foo.py", "def bar(): pass")
     val template = startAliasTemplate("""
       import foo
       #      └ CARET
       foo.bar()
     """, "foo")
-    try {
-      template.gotoEnd(true)
-      PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
-      val alias = PsiTreeUtil.findChildOfType(myFixture.file, PyImportElement::class.java)?.asNameElement
-      assertNotNull(alias, "The placeholder alias is not in the file")
-      myFixture.editor.caretModel.moveToOffset(alias!!.textOffset)
-      assertTrue(MemberInplaceRenamer(alias, alias, myFixture.editor).performInplaceRename(), "The template did not start again")
-      settle()
+    runInEdtAndWait {
+      try {
+        template.gotoEnd(true)
+        PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+        val alias = PsiTreeUtil.findChildOfType(myFixture.file, PyImportElement::class.java)?.asNameElement
+        assertNotNull(alias, "The placeholder alias is not in the file")
+        myFixture.editor.caretModel.moveToOffset(alias!!.textOffset)
+        assertTrue(MemberInplaceRenamer(alias, alias, myFixture.editor).performInplaceRename(), "The template did not start again")
+        settle()
 
-      checkText("""
-        import foo as foo
-        foo.bar()
-      """)
-      assertNotNull(TemplateManagerImpl.getTemplateState(myFixture.editor), "The restarted template is not active")
-    }
-    finally {
-      TemplateManagerImpl.getTemplateState(myFixture.editor)?.gotoEnd(true)
-      settle()
+        checkText("""
+          import foo as foo
+          foo.bar()
+        """)
+        assertNotNull(TemplateManagerImpl.getTemplateState(myFixture.editor), "The restarted template is not active")
+      }
+      finally {
+        TemplateManagerImpl.getTemplateState(myFixture.editor)?.gotoEnd(true)
+        settle()
+      }
     }
   }
 
@@ -496,40 +499,50 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
   }
 
   private fun startAliasTemplate(@Language("Python") before: String, importedName: String): TemplateState {
-    configureWithCaret(before)
-    TemplateManagerImpl.setTemplateTesting(testDisposable)
-    myFixture.editor.settings.isVariableInplaceRenameEnabled = true
+    runInEdtAndWait {
+      configureWithCaret(before)
+      TemplateManagerImpl.setTemplateTesting(testDisposable)
+      myFixture.editor.settings.isVariableInplaceRenameEnabled = true
+    }
     invokeAddAlias(importedName)
 
-    val template = TemplateManagerImpl.getTemplateState(myFixture.editor)
-    assertNotNull(template, "The in-place template did not start")
-    return template!!
+    return runInEdtAndGet {
+      val template = TemplateManagerImpl.getTemplateState(myFixture.editor)
+      assertNotNull(template, "The in-place template did not start")
+      template!!
+    }
   }
 
   private fun addAliasWithoutInplaceRename(@Language("Python") before: String, importedName: String) {
-    configureWithCaret(before)
-    myFixture.editor.settings.isVariableInplaceRenameEnabled = false
+    runInEdtAndWait {
+      configureWithCaret(before)
+      myFixture.editor.settings.isVariableInplaceRenameEnabled = false
+    }
     invokeAddAlias(importedName)
-    assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor), "The in-place template started")
+    runInEdtAndWait {
+      assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor), "The in-place template started")
+    }
   }
 
-  private fun answerInputDialog(answer: String?) {
+  private fun answerInputDialog(answer: String?) = runInEdtAndWait {
     val previous = TestDialogManager.setTestInputDialog { answer }
     Disposer.register(testDisposable) { TestDialogManager.setTestInputDialog(previous) }
   }
 
   private fun invokeAddAlias(importedName: String) {
     val intention = myFixture.findSingleIntention(PyPsiBundle.message("INTN.add.import.alias.to.name", importedName))
-    CommandProcessor.getInstance().executeCommand(
-      myFixture.project,
-      { intention.invoke(myFixture.project, myFixture.editor, myFixture.file) },
-      intention.text,
-      null
-    )
-    settle()
+    runInEdtAndWait {
+      CommandProcessor.getInstance().executeCommand(
+        myFixture.project,
+        { intention.invoke(myFixture.project, myFixture.editor, myFixture.file) },
+        intention.text,
+        null
+      )
+      settle()
+    }
   }
 
-  private fun typeName(template: TemplateState, name: String) {
+  private fun typeName(template: TemplateState, name: String) = runInEdtAndWait {
     val range = template.currentVariableRange
     assertNotNull(range, "The template has no variable under edit")
     WriteCommandAction.runWriteCommandAction(myFixture.project) {
@@ -537,11 +550,15 @@ class PyImportAliasInplaceTest : PyCodeInsightTestCase() {
     }
   }
 
-  private fun typeNameAndFinish(name: String) {
+  private fun typeNameAndFinish(name: String) = runInEdtAndWait {
     val template = TemplateManagerImpl.getTemplateState(myFixture.editor)
     assertNotNull(template, "The in-place template is not active")
     typeName(template!!, name)
-    template.gotoEnd(false)
+    finishTemplate(template, false)
+  }
+
+  private fun finishTemplate(template: TemplateState, brokenOff: Boolean) = runInEdtAndWait {
+    template.gotoEnd(brokenOff)
     settle()
   }
 

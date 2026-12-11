@@ -7,6 +7,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.allure.Components
@@ -47,25 +48,29 @@ class PyTemplateIntentionTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [PyConvertLambdaToFunctionIntention::class])
-  fun `the name typed in the lambda template also renames the use`() = runInEdtAndWait {
-    TemplateManagerImpl.setTemplateTesting(testDisposable)
-    configureWithCaret("""
-      print(lambda x: x + 5)
-      #     └ CARET
-    """)
+  fun `the name typed in the lambda template also renames the use`() {
+    runInEdtAndWait {
+      TemplateManagerImpl.setTemplateTesting(testDisposable)
+      configureWithCaret("""
+        print(lambda x: x + 5)
+        #     └ CARET
+      """)
+    }
 
     launch(PyPsiBundle.message("INTN.convert.lambda.to.function"))
-    val nameRange = TemplateManagerImpl.getTemplateState(myFixture.editor)?.currentVariableRange
-    assertEquals("def ".length, nameRange?.startOffset, "The template starts on the name of the new function")
-    typeAndFinish("add_five")
+    runInEdtAndWait {
+      val nameRange = TemplateManagerImpl.getTemplateState(myFixture.editor)?.currentVariableRange
+      assertEquals("def ".length, nameRange?.startOffset, "The template starts on the name of the new function")
+      typeAndFinish("add_five")
 
-    myFixture.checkResult("""
-      def add_five(x):
-          return x + 5
+      myFixture.checkResult("""
+        def add_five(x):
+            return x + 5
 
 
-      print(add_five)
-    """.trimIndent(), true)
+        print(add_five)
+      """.trimIndent(), true)
+    }
   }
 
   @Test
@@ -86,37 +91,42 @@ class PyTemplateIntentionTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(classes = [TypeAssertionIntention::class])
-  fun `the type typed in the assertion template replaces object`() = runInEdtAndWait {
-    TemplateManagerImpl.setTemplateTesting(testDisposable)
-    configureWithCaret("""
-      def f(a):
-          print(a)
-      #         └ CARET
-    """)
+  fun `the type typed in the assertion template replaces object`() {
+    runInEdtAndWait {
+      TemplateManagerImpl.setTemplateTesting(testDisposable)
+      configureWithCaret("""
+        def f(a):
+            print(a)
+        #         └ CARET
+      """)
+    }
 
     launch(PyPsiBundle.message("INTN.insert.assertion"))
-    typeAndFinish("int")
+    runInEdtAndWait {
+      typeAndFinish("int")
 
-    myFixture.checkResult("""
-      def f(a):
-          assert isinstance(a, int)
-          print(a)
-    """.trimIndent(), true)
+      myFixture.checkResult("""
+        def f(a):
+            assert isinstance(a, int)
+            print(a)
+      """.trimIndent(), true)
+    }
   }
 
-  private fun assertPreview(@Language("Python") before: String, intentionText: String, @Language("Python") preview: String) =
-    runInEdtAndWait {
+  private fun assertPreview(@Language("Python") before: String, intentionText: String, @Language("Python") preview: String) {
+    val text = runInEdtAndGet {
       configureWithCaret(before)
-      val text = myFixture.file.text
-      val action = myFixture.findSingleIntention(intentionText)
-
-      assertEquals(preview.trimIndent(), myFixture.getIntentionPreviewText(action))
-      assertEquals(text, myFixture.file.text)
+      myFixture.file.text
     }
+    val action = myFixture.findSingleIntention(intentionText)
+
+    assertEquals(preview.trimIndent(), myFixture.getIntentionPreviewText(action))
+    assertEquals(text, runInEdtAndGet { myFixture.file.text })
+  }
 
   private fun launch(intentionText: String) {
     myFixture.launchAction(myFixture.findSingleIntention(intentionText))
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    runInEdtAndWait { NonBlockingReadActionImpl.waitForAsyncTaskCompletion() }
   }
 
   private fun typeAndFinish(text: String) {
