@@ -4436,17 +4436,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.intellij.deps/jb-jdi-3.1.jar_copy",
-    src = "@org_jetbrains_intellij_deps-jb-jdi-3_1_http//file",
-    out = "org.jetbrains.intellij.deps/jb-jdi-3.1.jar",
+    name = "org.jetbrains.intellij.deps/jb-jdi-3.2.jar_copy",
+    src = "@org_jetbrains_intellij_deps-jb-jdi-3_2_http//file",
+    out = "org.jetbrains.intellij.deps/jb-jdi-3.2.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "java-debugger-libraries-jb-jdi-jb-jdi",
-    jar = "@org_jetbrains_intellij_deps-jb-jdi-3_1_http//file",
-    source_jar = "@org_jetbrains_intellij_deps-jb-jdi-3_1-sources_http//file",
+    jar = "@org_jetbrains_intellij_deps-jb-jdi-3_2_http//file",
+    source_jar = "@org_jetbrains_intellij_deps-jb-jdi-3_2-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

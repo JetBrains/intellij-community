@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jb-jdi" type="repository">
-        <properties maven-id="org.jetbrains.intellij.deps:jb-jdi:3.1">
+        <properties maven-id="org.jetbrains.intellij.deps:jb-jdi:3.2">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jb-jdi/3.1/jb-jdi-3.1.jar">
-              <sha256sum>3bba19ab6a0e69b9762023454b2a1d18c22baaf439d3d21bfa10df2a8ffa925e</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jb-jdi/3.2/jb-jdi-3.2.jar">
+              <sha256sum>81e0e909ea1bfc6538b605ec2e85cd4a4fc01ab16d6df8d1e4128385be898799</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jb-jdi/3.1/jb-jdi-3.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jb-jdi/3.2/jb-jdi-3.2.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jb-jdi/3.1/jb-jdi-3.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jb-jdi/3.2/jb-jdi-3.2-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
