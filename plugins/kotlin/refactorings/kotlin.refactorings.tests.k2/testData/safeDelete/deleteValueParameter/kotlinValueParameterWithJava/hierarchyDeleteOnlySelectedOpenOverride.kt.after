@@ -1,0 +1,8 @@
+// SAFE_DELETE_OPTIONS: deleteHierarchy=false
+open class Base {
+    open fun foo() {}
+}
+
+open class Mid : Base() {
+    open fun foo(value: Int) {}
+}

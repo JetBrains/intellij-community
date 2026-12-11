@@ -1,0 +1,6 @@
+class Base {
+}
+
+class Leaf extends Mid {
+    public void foo() {}
+}

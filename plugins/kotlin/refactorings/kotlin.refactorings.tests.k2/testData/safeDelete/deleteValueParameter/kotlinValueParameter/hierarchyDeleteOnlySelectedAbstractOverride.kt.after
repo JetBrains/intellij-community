@@ -1,0 +1,12 @@
+// SAFE_DELETE_OPTIONS: deleteHierarchy=false
+open class Base {
+    open fun foo() {}
+}
+
+abstract class Mid : Base() {
+    abstract fun foo(x: Int)
+}
+
+class Leaf : Mid() {
+    override fun foo(x: Int) {}
+}

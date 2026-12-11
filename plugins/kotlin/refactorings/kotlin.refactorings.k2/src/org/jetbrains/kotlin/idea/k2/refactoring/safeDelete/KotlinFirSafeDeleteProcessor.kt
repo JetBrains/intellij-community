@@ -263,25 +263,18 @@ private fun findOverrideModifiersToDelete(
     if (parameter.getCopyableUserData(REMOVE_OVERRIDES) == null) return
     parameter.putCopyableUserData(REMOVE_OVERRIDES, null)
 
-    val changedDeclarations = allElementsToDelete.mapNotNullTo(HashSet<PsiElement>()) { element ->
-        when (element) {
-            is KtParameter -> element.ownerDeclaration
-            is PsiParameter -> element.declarationScope as? PsiMethod
-            else -> null
-        }
-    }
+    val changedDeclarations = allElementsToDelete.mapNotNullTo(HashSet(), ::parameterOwner)
+    val hierarchy = collectParameterHierarchy(parameter)
 
-    collectParameterHierarchy(parameter).forEach { hierarchyParameter ->
+    hierarchy.forEach { hierarchyParameter ->
         //the declaration the parameter belongs to loses it, the rest of the hierarchy keeps it
         if (hierarchyParameter != parameter && hierarchyParameter in allElementsToDelete) return@forEach
-        val declaration = (hierarchyParameter as? KtParameter)?.ownerDeclaration as? KtCallableDeclaration
-            ?: (hierarchyParameter as? PsiParameter)?.declarationScope as? PsiMethod ?: return@forEach
+        val declaration = parameterOwner(hierarchyParameter) ?: return@forEach
         //`override` survives as long as one overridden declaration is changed the same way as `declaration` itself
         val keepsParameter = declaration !in changedDeclarations
         val losesOverride = analyze(hierarchyParameter) {
-            val overridden = ((declaration as? KtCallableDeclaration)?.symbol as? KaCallableSymbol
-                ?: (declaration as? PsiMethod)?.callableSymbol)?.allOverriddenSymbols?.toList().orEmpty()
-            overridden.isNotEmpty() && overridden.all { ((it.psi?.unwrapped ?: it.psi) !in changedDeclarations) != keepsParameter }
+            val overridden = overriddenSymbols(declaration)
+            overridden.firstOrNull() != null && overridden.all { ((it.psi?.unwrapped ?: it.psi) !in changedDeclarations) != keepsParameter }
         }
         if (losesOverride) {
             JavaSafeDeleteDelegate.EP.forLanguage(declaration.language)
@@ -289,6 +282,17 @@ private fun findOverrideModifiersToDelete(
         }
     }
 }
+
+private fun parameterOwner(element: PsiElement): PsiElement? = when (element) {
+    is KtParameter -> element.ownerDeclaration
+    is PsiParameter -> element.declarationScope as? PsiMethod
+    else -> null
+}
+
+context(_: KaSession)
+private fun overriddenSymbols(declaration: PsiElement): Sequence<KaCallableSymbol> =
+    ((declaration as? KtCallableDeclaration)?.symbol as? KaCallableSymbol
+        ?: (declaration as? PsiMethod)?.callableSymbol)?.allOverriddenSymbols.orEmpty()
 
 private fun findCallsWithContextParameters(
     result: MutableList<in UsageInfo>,

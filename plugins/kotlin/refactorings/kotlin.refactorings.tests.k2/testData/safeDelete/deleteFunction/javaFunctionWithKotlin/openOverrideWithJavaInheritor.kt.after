@@ -1,0 +1,8 @@
+open class Mid : Base() {
+    open fun foo() {}
+}
+
+fun use(mid: Mid, leaf: Leaf) {
+    mid.foo()
+    leaf.foo()
+}

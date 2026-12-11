@@ -7,6 +7,7 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiParameter
 import com.intellij.psi.PsiReference
+import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.isAncestor
 import com.intellij.refactoring.modplan.ModPlanEdit
@@ -14,17 +15,22 @@ import com.intellij.refactoring.safeDelete.JavaSafeDeleteDelegate
 import com.intellij.refactoring.safeDelete.usageInfo.SafeDeleteCustomUsageInfo
 import com.intellij.refactoring.safeDelete.usageInfo.SafeDeleteReferenceSimpleDeleteUsageInfo
 import com.intellij.usageView.UsageInfo
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.javaInterop.callableSymbol
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.asJava.unwrapped
+import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
 import org.jetbrains.kotlin.idea.refactoring.parentLabeledExpression
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCallElement
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtConstructorCalleeExpression
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtModifierListOwner
@@ -133,7 +139,28 @@ class KotlinJavaSafeDeleteDelegate : JavaSafeDeleteDelegate {
       elements2Delete: Array<PsiElement>,
       result: MutableList<in UsageInfo>
     ) {
-        result.add(SafeDeleteOverrideModifierUsageInfo(overriddenFunction))
+        val declaration = overriddenFunction.unwrapped as? KtCallableDeclaration ?: return
+        val isOpen = analyze(declaration) {
+            when ((declaration.symbol as? KaCallableSymbol)?.modality) {
+                KaSymbolModality.OPEN -> true
+                KaSymbolModality.FINAL, KaSymbolModality.ABSTRACT, KaSymbolModality.SEALED, null -> false
+            }
+        }
+        val changedDeclarations = elements2Delete.mapNotNullTo(HashSet()) {
+            when (val element = it.unwrapped) {
+                is KtParameter -> element.ownerDeclaration
+                is PsiParameter -> element.declarationScope as? PsiMethod
+                else -> null
+            }
+        }
+        val changesParameters = declaration in changedDeclarations
+        val preserveOpen = isOpen && DefinitionsScopedSearch.search(declaration).any { overriding ->
+            val otherDeclaration = overriding.unwrapped ?: overriding
+            (otherDeclaration is KtCallableDeclaration || otherDeclaration is PsiMethod) &&
+                    elements2Delete.none { PsiTreeUtil.isAncestor(it.unwrapped, otherDeclaration, false) } &&
+                    (otherDeclaration in changedDeclarations) == changesParameters
+        }
+        result.add(SafeDeleteOverrideModifierUsageInfo(declaration, preserveOpen))
     }
 
     override fun createExtendsListUsageInfo(refElement: PsiElement, reference: PsiReference): UsageInfo? {
@@ -147,16 +174,22 @@ class KotlinJavaSafeDeleteDelegate : JavaSafeDeleteDelegate {
     }
 }
 
-/** Drops the `override` modifier of a function that stays after the deletion of the function it overrides. */
-private class SafeDeleteOverrideModifierUsageInfo(
+/** Removes `override`. With [preserveOpen], it adds `open` for surviving overrides. */
+@ApiStatus.Internal
+class SafeDeleteOverrideModifierUsageInfo(
     overriddenFunction: PsiElement,
+    private val preserveOpen: Boolean = false,
 ) : SafeDeleteReferenceSimpleDeleteUsageInfo(overriddenFunction, overriddenFunction, true), SafeDeleteCustomUsageInfo {
     override fun performRefactoring() {
-        (element as? KtModifierListOwner)?.modifierList?.getModifier(KtTokens.OVERRIDE_KEYWORD)?.delete()
+        val declaration = element as? KtModifierListOwner ?: return
+        if (preserveOpen) {
+            declaration.addModifierKeyword(KtTokens.OPEN_KEYWORD)
+        }
+        declaration.modifierList?.getModifier(KtTokens.OVERRIDE_KEYWORD)?.delete()
     }
 
     override fun asModPlanEdit(): ModPlanEdit? {
         val function = element ?: return null
-        return ModPlanEdit.update(function) { copy -> SafeDeleteOverrideModifierUsageInfo(copy).performRefactoring() }
+        return ModPlanEdit.update(function) { copy -> SafeDeleteOverrideModifierUsageInfo(copy, preserveOpen).performRefactoring() }
     }
 }

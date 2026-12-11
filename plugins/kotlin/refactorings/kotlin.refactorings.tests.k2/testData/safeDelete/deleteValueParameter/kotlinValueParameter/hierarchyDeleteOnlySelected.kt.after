@@ -4,7 +4,7 @@ open class A {
 }
 
 open class B : A() {
-    fun foo(value: Int) {}
+    open fun foo(value: Int) {}
 }
 
 class C : B() {
