@@ -10,6 +10,7 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.DumbService
@@ -27,6 +28,7 @@ import com.intellij.psi.search.UsageSearchContext
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.LineSeparator
 import kotlinx.coroutines.Dispatchers
@@ -69,18 +71,20 @@ abstract class CodeMetaInfoTestCase(
     }
 
     fun getLineMarkerCodeMetaInfos(configuration: LineMarkerConfiguration): Collection<CodeMetaInfo> {
-        if ("!CHECK_HIGHLIGHTING" in file.text)
+        if (runReadActionBlocking { "!CHECK_HIGHLIGHTING" in file.text })
             return emptyList()
 
         CodeInsightTestFixtureImpl.instantiateAndRun(file, editor, intArrayOf(), false)
-        val lineMarkers = getDisplayedLineMarkers(getDocument(file), project)
-        return getCodeMetaInfo(lineMarkers, filterMetaInfo) { info ->
-            listOf(LineMarkerCodeMetaInfo(configuration, info))
+        return runInEdtAndGet {
+            val lineMarkers = getDisplayedLineMarkers(getDocument(file), project)
+            getCodeMetaInfo(lineMarkers, filterMetaInfo) { info ->
+                listOf(LineMarkerCodeMetaInfo(configuration, info))
+            }
         }
     }
 
     protected fun getHighlightingCodeMetaInfos(configuration: HighlightingConfiguration): Collection<CodeMetaInfo> {
-        if ("!CHECK_HIGHLIGHTING" in file.text)
+        if (runReadActionBlocking { "!CHECK_HIGHLIGHTING" in file.text })
             return emptyList()
 
         val infos = CodeInsightTestFixtureImpl.instantiateAndRun(file, editor, intArrayOf(), false)
@@ -101,15 +105,17 @@ abstract class CodeMetaInfoTestCase(
         }
     }
 
-    private fun getFileLevelHighlightingCodeMetaInfos(configuration: FileLevelHighlightingConfiguration): Collection<CodeMetaInfo> {
+    private fun getFileLevelHighlightingCodeMetaInfos(
+        configuration: FileLevelHighlightingConfiguration
+    ): Collection<CodeMetaInfo> = runInEdtAndGet {
         if ("!CHECK_FILE_LEVEL_HIGHLIGHTING" in file.text)
-            return emptyList()
+            return@runInEdtAndGet emptyList()
 
         val fileLevelHighlights = (DaemonCodeAnalyzer.getInstance(project) as DaemonCodeAnalyzerImpl).getFileLevelHighlights(project, file)
 
         val highlightingInfos = fileLevelHighlights.filterNot { it.severity < configuration.severityLevel }
 
-        return getCodeMetaInfo(highlightingInfos, filterMetaInfo) { info ->
+        getCodeMetaInfo(highlightingInfos, filterMetaInfo) { info ->
             if (info.isFileLevelAnnotation)
                 listOf(FileLevelHighlightingCodeMetaInfo(configuration, info))
             else emptyList()
@@ -131,25 +137,27 @@ abstract class CodeMetaInfoTestCase(
     ) {
         myProject = project
         myPsiManager = PsiManagerEx.getInstanceEx(myProject)
-        configureByExistingFile(file)
+        runInEdtAndWait { configureByExistingFile(file) }
         check(expectedFile, postprocessActualTestData)
     }
 
     fun check(expectedFile: File, postprocessActualTestData: (String, Editor) -> String = { s, _ -> s }) {
         val codeMetaInfoForCheck = mutableListOf<CodeMetaInfo>()
-        PsiDocumentManager.getInstance(myProject).commitAllDocuments()
+        runInEdtAndWait {
+            PsiDocumentManager.getInstance(myProject).commitAllDocuments()
 
-        //to load text
-        ApplicationManager.getApplication().runWriteAction { TreeUtil.clearCaches(myFile.node as TreeElement) }
+            //to load text
+            ApplicationManager.getApplication().runWriteAction { TreeUtil.clearCaches(myFile.node as TreeElement) }
 
-        //to initialize caches
-        if (!dumbMode && !DumbService.Companion.isDumb(myProject)) {
-            CacheManager.getInstance(myProject).getFilesWithWord(
-                "XXX",
-                UsageSearchContext.IN_COMMENTS,
-                GlobalSearchScope.allScope(myProject),
-                true,
-            )
+            //to initialize caches
+            if (!dumbMode && !DumbService.Companion.isDumb(myProject)) {
+                CacheManager.getInstance(myProject).getFilesWithWord(
+                    "XXX",
+                    UsageSearchContext.IN_COMMENTS,
+                    GlobalSearchScope.allScope(myProject),
+                    true,
+                )
+            }
         }
 
         fun task() {
