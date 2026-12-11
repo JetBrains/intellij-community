@@ -5,40 +5,62 @@ import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.LocalInspectionEP;
 import com.intellij.lang.LanguageExtensionPoint;
 import com.intellij.notification.impl.NotificationGroupEP;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.module.Module;
 import com.intellij.openapi.options.Configurable;
+import com.intellij.openapi.project.Project;
+import com.intellij.pom.java.LanguageLevel;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestDataPath;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.components.JBList;
 import com.intellij.util.PathUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-@TestDataPath("$CONTENT_ROOT/../testData/inspections/pluginXmlI18n")
-public class PluginXmlI18nInspectionTest extends JavaCodeInsightFixtureTestCase {
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-  @Override
-  protected String getBasePath() {
-    return DevkitI18nTestUtil.TESTDATA_PATH + "inspections/pluginXmlI18n";
+@TestDataPath("$PROJECT_ROOT/community/plugins/devkit/intellij.devkit.i18n/testData/inspections/pluginXmlI18n")
+@TestApplication
+public class PluginXmlI18nInspectionTest {
+  private static final TestFixture<Project> projectFixture =
+    javaSharedModuleProjectFixture(LanguageLevel.JDK_1_7, PluginXmlI18nInspectionTest::addPlatformLibraries);
+
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture = javaSourceRootCodeInsightFixture(
+    projectFixture, PathManager.getHomePath().replace(File.separatorChar, '/') + DevkitI18nTestUtil.TESTDATA_PATH + "inspections/pluginXmlI18n");
+
+  private final TestFixture<Disposable> testDisposable = disposableFixture();
+
+  private JavaCodeInsightTestFixture myFixture;
+
+  private static void addPlatformLibraries(Module module) {
+    addLibrary(module, "core-api", PathUtil.getJarPathForClass(LanguageExtensionPoint.class));
+    addLibrary(module, "analysis-api", PathUtil.getJarPathForClass(LocalInspectionEP.class));
+    addLibrary(module, "platform-resources", PathManager.getResourceRoot(LocalInspectionEP.class, "/intellij.platform.resources.xml"));
+    addLibrary(module, "ide-core", PathUtil.getJarPathForClass(Configurable.class));
+    addLibrary(module, "ide-core-impl", PathUtil.getJarPathForClass(NotificationGroupEP.class));
   }
 
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {
-    moduleBuilder.addLibrary("core-api", PathUtil.getJarPathForClass(LanguageExtensionPoint.class));
-    moduleBuilder.addLibrary("analysis-api", PathUtil.getJarPathForClass(LocalInspectionEP.class));
-    moduleBuilder.addLibrary("platform-resources", PathManager.getResourceRoot(LocalInspectionEP.class, "/intellij.platform.resources.xml"));
-    moduleBuilder.addLibrary("ide-core", PathUtil.getJarPathForClass(Configurable.class));
-    moduleBuilder.addLibrary("ide-core-impl", PathUtil.getJarPathForClass(NotificationGroupEP.class));
+  private static void addLibrary(Module module, String libraryName, String classRoot) {
+    File file = new File(classRoot);
+    PsiTestUtil.addLibrary(module, libraryName, file.getParent(), file.getName());
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
+    myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new PluginXmlI18nInspection());
   }
 
+  @Test
   public void testHighlighting() {
     setupPlatformLibraries202();
     myFixture.addClass("package foo.bar; public class BarAction extends com.intellij.openapi.actionSystem.AnAction { }");
@@ -46,6 +68,7 @@ public class PluginXmlI18nInspectionTest extends JavaCodeInsightFixtureTestCase 
     myFixture.testHighlighting("PluginXmlI18nInspection.xml");
   }
 
+  @Test
   public void testInspectionFix() {
     setupPlatformLibraries202();
     myFixture.addClass("package foo.bar; public class Inspection1 extends com.intellij.codeInspection.LocalInspectionTool { }");
@@ -78,11 +101,13 @@ public class PluginXmlI18nInspectionTest extends JavaCodeInsightFixtureTestCase 
                             </idea-plugin>""");
   }
 
+  @Test
   public void testLiveTemplateHighlighting() {
     myFixture.enableInspections(new LiveTemplateI18nInspection());
     myFixture.testHighlighting("templates.xml");
   }
 
+  @Test
   public void testLiveTemplatesFix() {
     myFixture.enableInspections(new LiveTemplateI18nInspection());
     myFixture.addFileToProject("messages/FooBundle.properties", "");
@@ -96,6 +121,6 @@ public class PluginXmlI18nInspectionTest extends JavaCodeInsightFixtureTestCase 
   private void setupPlatformLibraries202() {
     String platformApiJar = PathUtil.getJarPathForClass(JBList.class);
     File file = new File(platformApiJar);
-    PsiTestUtil.addLibrary(getModule(), "idea:202.123", file.getParent(), file.getName());
+    PsiTestUtil.addLibrary(testDisposable.get(), myFixture.getModule(), "idea:202.123", file.getParent(), file.getName());
   }
 }
