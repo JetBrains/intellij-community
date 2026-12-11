@@ -9,6 +9,7 @@ import com.intellij.workspaceModel.codegen.impl.writer.LibraryEntity
 import com.intellij.workspaceModel.codegen.impl.writer.ModifiableWorkspaceEntityBase
 import com.intellij.workspaceModel.codegen.impl.writer.MutableWorkspaceList
 import com.intellij.workspaceModel.codegen.impl.writer.MutableWorkspaceSet
+import com.intellij.workspaceModel.codegen.impl.writer.VirtualFileUrl
 import com.intellij.workspaceModel.codegen.impl.writer.WorkspaceEntity
 import com.intellij.workspaceModel.codegen.impl.writer.WorkspaceEntityBaseMembers
 import com.intellij.workspaceModel.codegen.impl.writer.WorkspaceEntityBaseMembers.calculateSymbolicIdFun
@@ -86,25 +87,29 @@ fun CodeContext.entityBuilderImplementationCode(objClass: ObjClass<*>, hasConnec
 
     val vfuProperties = getVfuProperties(objClass)
     if (vfuProperties.isNotEmpty() || objClass.name == LibraryEntity.simpleName) {
-      section("override fun index()") {
-        for (vfuList in vfuProperties.values) {
-          for (vfu in vfuList) {
-            +"index(this, ${vfu.quotedName}, ${vfu.indexAccess})"
+      section("override fun collectVirtualFileUrls(): Set<${VirtualFileUrl.simpleName}>") {
+        +"val result = HashSet<${VirtualFileUrl.simpleName}>()"
+        +"entitySource.virtualFileUrl?.let { result.add(it) }"
+        for (vfu in vfuProperties.values.flatten()) {
+          when {
+            vfu.isCollection && vfu.nullable -> +"result.addAll(this.${vfu.access}.filterNotNull())"
+            vfu.isCollection -> +"result.addAll(this.${vfu.access})"
+            vfu.nullable -> +"this.${vfu.access}?.let { result.add(it) }"
+            else -> +"result.add(this.${vfu.access})"
           }
         }
+        +"return result"
+      }
+    }
+    if (objClass.name == LibraryEntity.simpleName) {
+      section("override fun index()") {
+        +"index(this, collectVirtualFileUrls())"
         if (objClass.name == LibraryEntity.simpleName) {
-          +"val jarDirectories = roots.filter { it.inclusionOptions != LibraryRoot.InclusionOptions.ROOT_ITSELF }.map { it.url }.toHashSet()"
+          +"val jarDirectories = roots.filter { it.inclusionOptions != LibraryRoot.InclusionOptions.ROOT_ITSELF }.mapTo(HashSet()) { it.url }"
           +"indexJarDirectories(this, jarDirectories)"
         }
       }
     }
-
-    //if (objClass.name == SdkEntity.simpleName) {
-    //  section("private fun indexSdkRoots(sdkRoots: List<SdkRoot>)") {
-    //    line("val sdkRootList = sdkRoots.map { it.url }.toHashSet()")
-    //    line("index(this, \"roots\", sdkRootList)")
-    //  }
-    //}
 
     val referencesInSymbolicId = referencesInSymbolicId(objClass)
 

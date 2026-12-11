@@ -3,7 +3,6 @@ package com.intellij.workspaceModel.codegen.impl.writer
 import com.intellij.workspaceModel.codegen.deft.meta.ObjClass
 import com.intellij.workspaceModel.codegen.deft.meta.OwnProperty
 import com.intellij.workspaceModel.codegen.deft.meta.ValueType
-import com.intellij.workspaceModel.codegen.impl.metadata.withDoubleQuotes
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.isOverride
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.kotlinClassName
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.safeAnnotations
@@ -17,23 +16,24 @@ internal fun ValueType<*>.isVfuType(): Boolean {
 internal sealed interface VfuProperty {
   val name: String
   val access: String
-  
-  val quotedName: String
-    get() = name.withDoubleQuotes()
-  
-  val indexAccess: String
-    get() = "this.$access"
-  
-  val setterAccess: String
-    get() = "value${access.dropWhile { it != '.' }}"
+  val nullable: Boolean
+  val isCollection: Boolean
 }
 
-private data class SimpleVfuProperty(override val name: String) : VfuProperty {
+private data class SimpleVfuProperty(override val name: String, override val nullable: Boolean = false) : VfuProperty {
   override val access: String
     get() = name
+
+  override val isCollection: Boolean
+    get() = false
 }
 
-private data class CollectionVfuProperty(override val name: String, override val access: String) : VfuProperty
+private data class CollectionVfuProperty(override val name: String,
+                                         override val access: String,
+                                         override val nullable: Boolean = false) : VfuProperty {
+  override val isCollection: Boolean
+    get() = true
+}
 
 private fun OwnProperty<*, *>.isIndexVfuAnnotated() = safeAnnotations.firstOrNull { it.fqName == IndexVfu.decoded } != null
 
@@ -59,12 +59,12 @@ private fun collectVfus(property: ValueType.ClassProperty<*>, result: MutableLis
     }
     is ValueType.Optional<*> -> {
       if (valueType.type.isVfuType())
-        result.add(SimpleVfuProperty("$prefix$propertyName"))
+        result.add(SimpleVfuProperty("$prefix$propertyName", nullable = true))
     }
     is ValueType.Collection<*, *> -> {
       val elementType = valueType.elementType
       if (elementType.isVfuType()) {
-        result.add(CollectionVfuProperty("$prefix$propertyName", "$prefix$propertyName"))
+        result.add(CollectionVfuProperty("$prefix$propertyName", "$prefix$propertyName", nullable = elementType is ValueType.Optional<*>))
         return
       }
       if (elementType is ValueType.FinalClass<*>) {
@@ -75,10 +75,12 @@ private fun collectVfus(property: ValueType.ClassProperty<*>, result: MutableLis
         for (midProperty in midList) {
           if (midProperty is SimpleVfuProperty)
             result.add(CollectionVfuProperty("$prefix$propertyName.${midProperty.name}",
-                                             "$prefix$propertyName.map { it.${midProperty.name} }"))
+                                             "$prefix$propertyName.map { it.${midProperty.name} }",
+                                             nullable = midProperty.nullable))
           else {
             result.add(CollectionVfuProperty("$prefix$propertyName.${midProperty.name}",
-                                             "$prefix$propertyName.flatMap { it.${midProperty.access} }"))
+                                             "$prefix$propertyName.flatMap { it.${midProperty.access} }",
+                                             nullable = midProperty.nullable))
           }
         }
       }

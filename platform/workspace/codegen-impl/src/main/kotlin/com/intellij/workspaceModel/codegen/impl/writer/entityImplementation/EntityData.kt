@@ -179,6 +179,13 @@ fun CodeContext.entityDataClassCode(objClass: ObjClass<*>) {
         val name = property.name
         +"if (this.$name != other.$name) return false"
       }
+      for (reference in referencesInSymbolicId) {
+        val referencedSymbolicId = unwrapReferenceType(reference.valueType)?.target?.symbolicIdProperty
+        if (referencedSymbolicId != null) {
+          val syntheticName = referenceNameToSyntheticSymbolicIdFieldName(reference.name)
+          +"if (this.$syntheticName != other.$syntheticName) return false"
+        }
+      }
 
       line("return true")
     }
@@ -192,6 +199,13 @@ fun CodeContext.entityDataClassCode(objClass: ObjClass<*>) {
       for(property in getAllProperties(objClass, withSymbolicId = false, withRefs = false, withEntitySource = false)) {
         val name = property.name
         +"if (this.$name != other.$name) return false"
+      }
+      for (reference in referencesInSymbolicId) {
+        val referencedSymbolicId = unwrapReferenceType(reference.valueType)?.target?.symbolicIdProperty
+        if (referencedSymbolicId != null) {
+          val syntheticName = referenceNameToSyntheticSymbolicIdFieldName(reference.name)
+          +"if (this.$syntheticName != other.$syntheticName) return false"
+        }
       }
 
       line("return true")

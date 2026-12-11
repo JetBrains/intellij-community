@@ -87,7 +87,7 @@ private fun CodeContext.builderProperty(
       }
       +"private val ${objProperty.javaName}Updater: (value: List<${getJavaType(objProperty, elementType)}>) -> Unit = { value ->"
       val vfuList = vfuProperties[objProperty.name]
-      if (vfuList != null) virtualFileIndexUpdater(objProperty, vfuList)
+      if (vfuList != null) virtualFileIndexUpdater(objProperty)
       changedProperty(objProperty.javaName)
       +"}"
       +"override var ${objProperty.javaName}: MutableList<${getJavaType(objProperty, elementType)}>"
@@ -119,7 +119,7 @@ private fun CodeContext.builderProperty(
       else {
         +"private val ${objProperty.javaName}Updater: (value: Set<${getJavaType(objProperty, elementType)}>) -> Unit = { value ->"
         val vfuList = vfuProperties[objProperty.name]
-        if (vfuList != null) virtualFileIndexUpdater(objProperty, vfuList)
+        if (vfuList != null) virtualFileIndexUpdater(objProperty)
         changedProperty(objProperty.javaName)
         +"}"
         +"override var ${objProperty.javaName}: MutableSet<${getJavaType(objProperty, elementType)}>"
@@ -163,9 +163,7 @@ private fun CodeContext.builderProperty(
         val vfuList = vfuProperties[objProperty.name]
         if (vfuList != null) {
           `if`("${WorkspaceEntityBaseMembers.inDiffFun}()") {
-            for (vfu in vfuList) {
-              +"index(this, ${vfu.quotedName}, ${vfu.setterAccess})"
-            }
+            +"index(this, collectVirtualFileUrls())"
           }
         }
       }
@@ -219,16 +217,14 @@ private fun CodeContext.isInitializedBaseCode(field: ObjProperty<*, *>, expressi
   }
 }
 
-private fun CodeContext.virtualFileIndexUpdater(property: ObjProperty<*, *>, vfuList: List<VfuProperty>) {
+private fun CodeContext.virtualFileIndexUpdater(property: ObjProperty<*, *>) {
   val propertyValueType = property.valueType
   val isLibraryRootList = propertyValueType is ValueType.List<*> && (propertyValueType.elementType as? ValueType.JvmClass)?.kotlinClassName == LibraryRoot.decoded
   
   `if`("${WorkspaceEntityBaseMembers.inDiffFun}()") {
-    for (vfu in vfuList) {
-      +"index(this, ${vfu.quotedName}, ${vfu.setterAccess})"
-    }
+    +"index(this, collectVirtualFileUrls())"
     if (isLibraryRootList) {
-      +"val jarDirectories = value.filter { it.inclusionOptions != LibraryRoot.InclusionOptions.ROOT_ITSELF }.map { it.url }.toHashSet()"
+      +"val jarDirectories = value.filter { it.inclusionOptions != LibraryRoot.InclusionOptions.ROOT_ITSELF }.mapTo(HashSet()) { it.url }"
       +"indexJarDirectories(this, jarDirectories)"
     }
   }
