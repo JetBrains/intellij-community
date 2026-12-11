@@ -19,6 +19,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -59,16 +60,16 @@ class InlayHintsPassFactoryInternalTest {
     }), testRootDisposable)
 
     CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, testRootDisposable)
-    withContext(Dispatchers.EDT) {
-      DumbModeTestUtils.runInDumbModeSynchronously(myFixture.project) {
-
-        myFixture.doHighlighting()
-        assertEquals(1, myFixture.editor.inlayModel.getInlineElementsInRange(0, 1).size)
-
-        CodeInsightTestFixtureImpl.mustWaitForSmartMode(true, testRootDisposable)
-      }
-
+    DumbModeTestUtils.runInDumbModeSynchronously(myFixture.project) {
       myFixture.doHighlighting()
+      runInEdtAndWait {
+        assertEquals(1, myFixture.editor.inlayModel.getInlineElementsInRange(0, 1).size)
+      }
+      CodeInsightTestFixtureImpl.mustWaitForSmartMode(true, testRootDisposable)
+    }
+
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
       assertEquals(2, myFixture.editor.inlayModel.getInlineElementsInRange(0, 1).size)
     }
   }

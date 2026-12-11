@@ -24,6 +24,7 @@ import com.intellij.testFramework.utils.codeVision.CodeVisionTestUtil
 import com.intellij.util.ArrayUtilRt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
@@ -54,15 +55,17 @@ class CodeVisionPassTest {
   }
 
   @Test
-  fun `failing provider does not stop other providers`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `failing provider does not stop other providers`() = timeoutRunBlocking {
     suspendUntilIndexesAreReady(project)
     val loggedError = LoggedErrorProcessor.executeAndReturnLoggedError {
       CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
     }
     assertSame(error, loggedError.cause)
 
-    project.service<CodeVisionHost>().calculateCodeVisionSync(editor, testDisposable).await()
-    assertEquals("content/*<# [lens] #>*/", CodeVisionTestUtil.dumpCodeVisionHints(editor.document.text, editor, true))
+    withContext(Dispatchers.EDT) {
+      project.service<CodeVisionHost>().calculateCodeVisionSync(editor, testDisposable).await()
+      assertEquals("content/*<# [lens] #>*/", CodeVisionTestUtil.dumpCodeVisionHints(editor.document.text, editor, true))
+    }
   }
 }
 

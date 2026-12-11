@@ -22,6 +22,7 @@ import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.util.ArrayUtilRt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.concurrency.CancellablePromise
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -50,15 +51,17 @@ class ParameterHintsPassTest {
   }
 
   @Test
-  fun `hints collected before provider failure are inserted`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `hints collected before provider failure are inserted`() = timeoutRunBlocking {
     suspendUntilIndexesAreReady(projectFixture.get())
     val loggedError = LoggedErrorProcessor.executeAndReturnLoggedError {
       CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
     }
     assertSame(error, loggedError.cause)
-    val manager = ParameterHintsPresentationManager.getInstance()
-    val hints = manager.getParameterHintsInRange(editor, 0, editor.document.textLength)
-    assertEquals(listOf(0 to "hint:"), hints.map { it.offset to manager.getHintText(it) })
+    withContext(Dispatchers.EDT) {
+      val manager = ParameterHintsPresentationManager.getInstance()
+      val hints = manager.getParameterHintsInRange(editor, 0, editor.document.textLength)
+      assertEquals(listOf(0 to "hint:"), hints.map { it.offset to manager.getHintText(it) })
+    }
   }
 
   @Test

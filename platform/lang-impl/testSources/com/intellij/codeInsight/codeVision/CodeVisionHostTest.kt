@@ -24,6 +24,7 @@ import com.intellij.testFramework.utils.codeVision.CodeVisionTestUtil
 import com.intellij.util.ArrayUtilRt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -56,18 +57,20 @@ class CodeVisionHostTest {
     }
 
     @Test
-    fun `test computeCodeVisionUnderReadAction does not get code vision stuck when write action interferes`() = timeoutRunBlocking(context = Dispatchers.EDT) {
-      val codeVisionHost = project.service<CodeVisionHost>()
+    fun `test computeCodeVisionUnderReadAction does not get code vision stuck when write action interferes`() = timeoutRunBlocking {
+      val codeVisionHost = withContext(Dispatchers.EDT) { project.service<CodeVisionHost>() }
       // need to run highlighting passes so that DaemonBasedCodeVisionProviders results are ready when calculateCodeVisionSync runs
       runHighlighting(editor, psiFile)
-      val done = codeVisionHost.calculateCodeVisionSync(editor, testDisposable)
-      computeStateReachedRA.await()
-      // cancels currently running RA in TestCodeVisionProvider#computeCodeVision
-      runWriteAction { }
-      computeStateCanProceed.complete(Unit)
-      // the cancellation due to WA should not cancel the whole computation
-      done.await()
-      assertEquals("/*<# [foo] #>*/", dumpCodeVisionHints(editor))
+      withContext(Dispatchers.EDT) {
+        val done = codeVisionHost.calculateCodeVisionSync(editor, testDisposable)
+        computeStateReachedRA.await()
+        // cancels currently running RA in TestCodeVisionProvider#computeCodeVision
+        runWriteAction { }
+        computeStateCanProceed.complete(Unit)
+        // the cancellation due to WA should not cancel the whole computation
+        done.await()
+        assertEquals("/*<# [foo] #>*/", dumpCodeVisionHints(editor))
+      }
     }
   }
 }

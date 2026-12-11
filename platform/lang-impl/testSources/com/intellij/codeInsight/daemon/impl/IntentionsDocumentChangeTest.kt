@@ -32,11 +32,14 @@ internal class IntentionsDocumentChangeTest {
   fun `semicolon fix disappears without moving the caret`(): Unit = timeoutRunBlocking {
     val text = "class Main { void main() { int value = 0\n} }"
     val offset = text.indexOf('\n')
-    val cachedIntentions = withContext(Dispatchers.EDT) {
+    withContext(Dispatchers.EDT) {
       val file = myFixture.addFileToProject("Main.java", text)
       myFixture.configureFromExistingVirtualFile(file.virtualFile)
       myFixture.editor.caretModel.moveToOffset(offset)
-      myFixture.doHighlighting()
+    }
+    myFixture.doHighlighting()
+    val cachedIntentions = withContext(Dispatchers.EDT) {
+      val file = myFixture.file
       IntentionsUI.getInstance(myFixture.project).getCachedIntentions(myFixture.editor, file).also {
         it.wrapAndUpdateActions(ShowIntentionsPass.getActionsToShow(myFixture.editor, file), false)
       }
@@ -51,8 +54,8 @@ internal class IntentionsDocumentChangeTest {
     }
     assertEquals(offset, caretAfterFix)
 
+    myFixture.doHighlighting()
     val fixesAfterHighlighting = withContext(Dispatchers.EDT) {
-      myFixture.doHighlighting()
       val file = myFixture.file
       val refreshed = IntentionsUI.getInstance(myFixture.project).getCachedIntentions(myFixture.editor, file)
       refreshed.wrapAndUpdateActions(ShowIntentionsPass.getActionsToShow(myFixture.editor, file), false)

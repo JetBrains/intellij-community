@@ -6,7 +6,6 @@ import com.intellij.codeInsight.intention.CustomizableIntentionAction
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.codeInsight.intention.IntentionActionDelegate
 import com.intellij.lang.annotation.HighlightSeverity
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
@@ -113,9 +112,7 @@ class LspCodeActionsTest {
         }
       }
 
-      withContext(Dispatchers.EDT) {
-        codeInsightFixture.launchAction("Multiple edits")
-      }
+      codeInsightFixture.launchAction("Multiple edits")
       serverSession.awaitExpected()
       codeInsightFixture.checkResult("AB2\nC\nD\n\n4")
     }
@@ -140,7 +137,7 @@ class LspCodeActionsTest {
         }
       }
 
-      val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+      val intentions = codeInsightFixture.availableIntentions
       codeActionRequest.await()
 
       val lspIntentionTexts = intentions.filter { it.familyName == LspBundle.message("intention.family.name") }.map { it.text }
@@ -161,7 +158,7 @@ class LspCodeActionsTest {
         }))
       }
 
-      val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+      val intentions = codeInsightFixture.availableIntentions
       codeActionRequest.await()
 
       val lspIntention = intentions.single { it.familyName == LspBundle.message("intention.family.name") }
@@ -259,7 +256,7 @@ class LspCodeActionsTest {
         }
       }
 
-      val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+      val intentions = codeInsightFixture.availableIntentions
       codeActionRequest.await()
 
       val lspIntentionTexts = intentions.filter { it.familyName == LspBundle.message("intention.family.name") }.map { it.text }
@@ -338,7 +335,7 @@ class LspCodeActionsTest {
       }
 
       // The intentions list asks the server for code actions synchronously.
-      withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+      codeInsightFixture.availableIntentions
 
       // An intention request has no `only` filter. A quick fix request has `only = [quickfix]`.
       val intentionRequests = serverSession.receivedRequests(serverSession.CODE_ACTION).filter {
@@ -367,9 +364,7 @@ class LspCodeActionsTest {
         }))
       }
 
-      withContext(Dispatchers.EDT) {
-        codeInsightFixture.launchAction("Replace hello")
-      }
+      codeInsightFixture.launchAction("Replace hello")
       serverSession.awaitExpected()
       codeInsightFixture.checkResult("bye world")
     }
@@ -399,9 +394,7 @@ class LspCodeActionsTest {
         }
       }
 
-      withContext(Dispatchers.EDT) {
-        codeInsightFixture.launchAction("Replace hello")
-      }
+      codeInsightFixture.launchAction("Replace hello")
       serverSession.awaitExpected()
       codeInsightFixture.checkResult("bye world")
     }
@@ -428,7 +421,7 @@ class LspCodeActionsTest {
       }
 
       // `isAvailable()` decides about the resolve and sends it synchronously, before the list is ready.
-      val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+      val intentions = codeInsightFixture.availableIntentions
       codeActionRequest.await()
 
       assertTrue(intentions.any { it.text == "Run the command" }, "Expected the action in the intentions list")
@@ -529,7 +522,7 @@ class LspCodeActionsTest {
     awaitFileOpenedByLspServer(project, virtualFile)
     val serverSession = fakeLspIntegration.serverSession(virtualFile)
 
-    val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+    val intentions = codeInsightFixture.availableIntentions
 
     val lspIntentionTexts = intentions.filter { it.familyName == LspBundle.message("intention.family.name") }.map { it.text }
     assertEquals(emptyList<String>(), lspIntentionTexts)

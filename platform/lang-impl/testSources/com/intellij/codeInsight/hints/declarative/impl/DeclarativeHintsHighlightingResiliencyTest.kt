@@ -124,12 +124,13 @@ internal class DeclarativeHintsHighlightingResiliencyTest {
 
   private suspend fun runHighlighting(): Pair<Throwable, List<Pair<Int, String>>> {
     suspendUntilIndexesAreReady(projectFixture.get())
-    return withContext(Dispatchers.EDT) {
-      val loggedError = LoggedErrorProcessor.executeAndReturnLoggedError {
-        CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
-      }
-      loggedError to editor.inlineDeclarativeHintInlays.map { it.offset to it.toText() }
+    val loggedError = LoggedErrorProcessor.executeAndReturnLoggedError {
+      CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
     }
+    val hints = withContext(Dispatchers.EDT) {
+      editor.inlineDeclarativeHintInlays.map { it.offset to it.toText() }
+    }
+    return loggedError to hints
   }
 }
 

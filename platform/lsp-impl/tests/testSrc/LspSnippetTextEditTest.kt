@@ -234,8 +234,8 @@ class LspSnippetTextEditTest {
       )
     }
 
+    val intention = codeInsightFixture.findSingleIntention("Insert snippet")
     withContext(Dispatchers.EDT) {
-      val intention = codeInsightFixture.findSingleIntention("Insert snippet")
       assertEquals("foo(arg);", codeInsightFixture.getIntentionPreviewText(intention))
       codeInsightFixture.launchAction(intention)
     }

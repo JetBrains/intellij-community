@@ -127,8 +127,8 @@ internal class CodeVisionTechnologiesTest {
 
   /** Runs the highlighting passes, which fill the lenses of the daemon-bound providers, then waits for the lens of the test provider. */
   private suspend fun awaitLens(editor: Editor, present: Boolean) {
+    CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
     withContext(Dispatchers.EDT) {
-      CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
       while (editor.lensContext?.hasProviderCodeVision(MARKING_PROVIDER_ID) != present) {
         delay(10)
       }
