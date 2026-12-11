@@ -123,7 +123,7 @@ class JavaCommentingStrategy extends JavaIntentionPolicy {
                                       intentionText.equals("Suppress all inspections for class") || // While suppress 'all' adds an annotation, it may remove individual suppressions from comments
                                       intentionText.startsWith("Suppress for ") || // Suppressions often modify comments 
                                       intentionText.startsWith("Move comment to separate line") ||//merge comments on same line
-                                      intentionText.startsWith("Remove redundant arguments to call") ||//removes arg with all comments inside
+                                      intentionText.startsWith("Remove redundant argument") ||//removes arg with all comments inside
                                       intentionText.startsWith("Convert to 'enum'") ||//removes constructor with javadoc?
                                       intentionText.startsWith("Remove redundant constructor") ||
                                       intentionText.startsWith("Remove block marker comment") ||
