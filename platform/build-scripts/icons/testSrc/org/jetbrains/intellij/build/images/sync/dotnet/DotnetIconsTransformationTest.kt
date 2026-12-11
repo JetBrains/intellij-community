@@ -7,27 +7,25 @@ import org.jetbrains.intellij.build.images.sync.dotnet.DotnetIconsTransformation
 import org.jetbrains.intellij.build.images.sync.dotnet.DotnetIconsTransformation.dotnetLightSuffices
 import org.jetbrains.intellij.build.images.sync.dotnet.DotnetIconsTransformation.ideaDarkSuffix
 import org.jetbrains.intellij.build.images.sync.isAncestorOf
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 
-@RunWith(Parameterized::class)
+@ParameterizedClass(name = "{index}")
+@MethodSource("braces")
 internal class DotnetIconsTransformationTest(private val braces: DotnetIcon.Braces) {
   companion object {
     @JvmStatic
-    @Parameterized.Parameters
     fun braces(): Collection<Array<Any>> = DotnetIcon.BRACES.map {
       @Suppress("RemoveExplicitTypeArguments")
       arrayOf<Any>(it)
     }
   }
 
-  @Rule
-  @JvmField
-  val iconsRepo = TemporaryFolder()
+  @TempDir
+  lateinit var iconsRepo: File
 
   private fun String.brace() : String = if (isNotEmpty()) "${braces.start}$this${braces.end}" else this
 
@@ -38,10 +36,10 @@ internal class DotnetIconsTransformationTest(private val braces: DotnetIcon.Brac
     val ext = "svg"
     suffices.forEach {
       val suffix = it.brace()
-      iconsRepo.newFile("$name$suffix.$ext").writeText(suffix)
+      iconsRepo.resolve("$name$suffix.$ext").writeText(suffix)
     }
-    DotnetIconsTransformation.transformToIdeaFormat(iconsRepo.root.toPath())
-    iconsRepo.root.walkTopDown().filter { it.isFile }.toList().also {
+    DotnetIconsTransformation.transformToIdeaFormat(iconsRepo.toPath())
+    iconsRepo.walkTopDown().filter { it.isFile }.toList().also {
       assert(it.count() == expected.count()) {
         "Expected: $expected, actual $it"
       }
@@ -59,7 +57,7 @@ internal class DotnetIconsTransformationTest(private val braces: DotnetIcon.Brac
     }
   }
 
-  private fun File.isInExpUi() = iconsRepo.root.resolve("expui").toPath().isAncestorOf(this.toPath())
+  private fun File.isInExpUi() = iconsRepo.resolve("expui").toPath().isAncestorOf(this.toPath())
 
   @Test
   fun `light icons test`() = `icons test`(
