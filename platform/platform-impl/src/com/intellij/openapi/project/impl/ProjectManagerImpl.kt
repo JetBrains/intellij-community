@@ -1798,10 +1798,15 @@ private suspend fun runApprovedExtensions(project: Project, epName: String, esse
   for (adapter in ep.sortedAdapters) {
     val pluginDescriptor = adapter.pluginDescriptor
     val assignableToClassName = adapter.assignableToClassName
-    if (!isCorePlugin(pluginDescriptor)
-        // todo develar
-        && !(pluginDescriptor.pluginId.idString == "org.jetbrains.bazel" && assignableToClassName == "org.jetbrains.bazel.flow.open.OpenBazelProjectAndSyncStartupActivity")
-        && !(pluginDescriptor.pluginId.idString == "com.jetbrains.remoteDevelopment" && assignableToClassName == "com.intellij.platform.frontend.split.baseline.core.ThinClientProjectExtensionsConfigurator")) {
+    val approved = isCorePlugin(pluginDescriptor) || when (pluginDescriptor.pluginId.idString) {
+      "org.jetbrains.bazel" -> assignableToClassName == "org.jetbrains.bazel.flow.open.OpenBazelProjectAndSyncStartupActivity"
+      "com.jetbrains.remoteDevelopment" ->
+        assignableToClassName == "com.intellij.platform.frontend.split.baseline.core.ThinClientProjectExtensionsConfigurator"
+      "com.intellij.platform.unified.customization" ->
+        assignableToClassName == "com.intellij.platform.unified.workspace.projectView.frontend.IjLightProjectViewConfigurator"
+      else -> false
+    }
+    if (!approved) {
       LOG.error(PluginException("Plugin $pluginDescriptor is not approved to add ${ep.name}", pluginDescriptor.pluginId))
       continue
     }
