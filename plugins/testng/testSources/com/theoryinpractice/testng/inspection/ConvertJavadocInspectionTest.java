@@ -15,38 +15,52 @@
  */
 package com.theoryinpractice.testng.inspection;
 
-import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.openapi.application.PluginPathManager;
+import com.intellij.openapi.project.Project;
+import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.testNameFixture;
 
 /**
  * @author Dmitry Batkovich
  */
-public class ConvertJavadocInspectionTest extends BaseTestNGInspectionsTest {
+@TestApplication
+public class ConvertJavadocInspectionTest {
+  private static final TestFixture<Project> projectFixture =
+    javaSharedModuleProjectFixture(LanguageLevel.JDK_1_7, TestNGInspectionTestUtil::setUpConversionModule);
+
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaSourceRootCodeInsightFixture(projectFixture, PluginPathManager.getPluginHomePath("testng") + "/testData/javadoc2Annotation");
+  private final TestFixture<String> testName = testNameFixture(false);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().enableInspections(new ConvertJavadocInspection());
+  }
+
+  @Test
   public void test1() {
     doTestWithPreview();
   }
 
+  @Test
   public void test2() {
     doTestWithPreview();
   }
 
+  @Test
   public void test3() {
     doTestWithPreview();
   }
 
-  @Override
-  protected String getActionName() {
-    return "Convert TestNG Javadoc to 1.5 annotations";
-  }
-
-  @Override
-  protected String getBasePath() {
-    return PluginPathManager.getPluginHomePathRelative("testng") + "/testData/javadoc2Annotation";
-  }
-
-
-  @Override
-  protected LocalInspectionTool getEnabledTool() {
-    return new ConvertJavadocInspection();
+  private void doTestWithPreview() {
+    TestNGInspectionTestUtil.doTestWithPreview(codeInsightFixture.get(), testName.get(), "Convert TestNG Javadoc to 1.5 annotations");
   }
 }

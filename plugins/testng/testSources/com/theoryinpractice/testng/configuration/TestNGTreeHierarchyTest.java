@@ -6,9 +6,8 @@ import com.intellij.rt.testng.IDEATestNGRemoteListener;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ArrayUtilRt;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
 import org.junit.ComparisonFailure;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.testng.IClass;
 import org.testng.ISuite;
 import org.testng.ITestContext;
@@ -28,6 +27,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestNGTreeHierarchyTest {
 
@@ -60,14 +62,14 @@ public class TestNGTreeHierarchyTest {
     listener.onTestSkipped(new MockTestNGResult("ATest", "testName"));
     listener.onFinish((ISuite)null);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testStarted name='ATest.testName' nodeId='ATest/testName' parentNodeId='ATest' locationHint='java:test://ATest/testName']
       ##teamcity[testIgnored name='ATest.testName' nodeId='ATest/testName']
       ##teamcity[testFinished name='ATest.testName' nodeId='ATest/testName']
       ##teamcity[testSuiteFinished name='ATest' nodeId='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -84,7 +86,7 @@ public class TestNGTreeHierarchyTest {
     }
     listener.onFinish((ISuite)null);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testStarted name='ATest.testName' nodeId='ATest/testName' parentNodeId='ATest' locationHint='java:test://ATest/testName']
@@ -94,7 +96,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testStarted name='ATest.testName (1)' nodeId='ATest/testName|[1|]' parentNodeId='ATest' locationHint='java:test://ATest/testName|[1|]']
       ##teamcity[testFinished name='ATest.testName (1)' nodeId='ATest/testName|[1|]']
       ##teamcity[testSuiteFinished name='ATest' nodeId='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -112,7 +114,7 @@ public class TestNGTreeHierarchyTest {
     }
     listener.onFinish((ISuite)null);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testStarted name='ATest.testName' nodeId='ATest/testName' parentNodeId='ATest' locationHint='java:test://ATest/testName']
@@ -122,7 +124,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testFinished name='ATest.testName' nodeId='ATest/testName']
       ##teamcity[testFinished name='BTest.testName' nodeId='BTest/testName']
       ##teamcity[testSuiteFinished name='BTest' nodeId='BTest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -134,14 +136,14 @@ public class TestNGTreeHierarchyTest {
     listener.onTestFailure(new MockTestNGResult("ATest", "testName", createExceptionWithoutTrace(), ArrayUtilRt.EMPTY_OBJECT_ARRAY));
     listener.onFinish((ISuite)null);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testStarted name='ATest.testName' nodeId='ATest/testName' parentNodeId='ATest' locationHint='java:test://ATest/testName']
       ##teamcity[testFailed name='ATest.testName' nodeId='ATest/testName' error='true' message='' details='java.lang.Exception|n']
       ##teamcity[testFinished name='ATest.testName' nodeId='ATest/testName']
       ##teamcity[testSuiteFinished name='ATest' nodeId='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -154,14 +156,14 @@ public class TestNGTreeHierarchyTest {
     listener.onTestSkipped(result);
     listener.onFinish((ISuite)null);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testStarted name='ATest.testName' nodeId='ATest/testName' parentNodeId='ATest' locationHint='java:test://ATest/testName']
       ##teamcity[testIgnored name='ATest.testName' nodeId='ATest/testName']
       ##teamcity[testFinished name='ATest.testName' nodeId='ATest/testName']
       ##teamcity[testSuiteFinished name='ATest' nodeId='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -207,7 +209,7 @@ public class TestNGTreeHierarchyTest {
     }
     listener.onSuiteFinish(className);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='a.ATest' parentNodeId='0' locationHint = 'java:suite://a.ATest']
       ##teamcity[testStarted name='ATest.setUp' nodeId='a.ATest/setUp' parentNodeId='a.ATest' locationHint='java:test://a.ATest/setUp' config='true']
@@ -225,7 +227,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testFinished name='ATest.tearDown (1)' nodeId='a.ATest/tearDown|[1|]']
       ##teamcity[testSuiteFinished name='test1' nodeId='a.ATest/test1']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -241,7 +243,7 @@ public class TestNGTreeHierarchyTest {
     }
     listener.onSuiteFinish(className);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='a.ATest' parentNodeId='0' locationHint = 'java:suite://a.ATest']
       ##teamcity[testSuiteStarted name='test1' nodeId='a.ATest/test1' parentNodeId='a.ATest' locationHint='java:test://a.ATest/test1']
@@ -253,7 +255,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testFinished name='|[0|]' nodeId='a.ATest/test2|[0|]']
       ##teamcity[testSuiteFinished name='test2' nodeId='a.ATest/test2']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -270,7 +272,7 @@ public class TestNGTreeHierarchyTest {
     listener.onTestFinished(plain);
     listener.onSuiteFinish(className);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='a.ATest' parentNodeId='0' locationHint = 'java:suite://a.ATest']
       ##teamcity[testSuiteStarted name='test1' nodeId='a.ATest/test1' parentNodeId='a.ATest' locationHint='java:test://a.ATest/test1']
@@ -280,7 +282,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testStarted name='ATest.test2' nodeId='a.ATest/test2' parentNodeId='a.ATest' locationHint='java:test://a.ATest/test2']
       ##teamcity[testFinished name='ATest.test2' nodeId='a.ATest/test2']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -299,7 +301,7 @@ public class TestNGTreeHierarchyTest {
     listener.onTestFinished(result);
     listener.onSuiteFinish(className);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='a.ATest' parentNodeId='0' locationHint = 'java:suite://a.ATest']
       ##teamcity[testSuiteStarted name='test1' nodeId='a.ATest/test1' parentNodeId='a.ATest' locationHint='java:test://a.ATest/test1']
@@ -307,7 +309,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testFinished name='prime check|[2, true|]' nodeId='a.ATest/test1|[0|]']
       ##teamcity[testSuiteFinished name='test1' nodeId='a.ATest/test1']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -322,7 +324,7 @@ public class TestNGTreeHierarchyTest {
     }
     listener.onFinish((ISuite)null);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testSuiteStarted name='testName' nodeId='ATest/testName' parentNodeId='ATest' locationHint='java:test://ATest/testName']
@@ -334,7 +336,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testFinished name='|[2|]' nodeId='ATest/testName|[2|]']
       ##teamcity[testSuiteFinished name='testName' nodeId='ATest/testName']
       ##teamcity[testSuiteFinished name='ATest' nodeId='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -356,7 +358,7 @@ public class TestNGTreeHierarchyTest {
     }
     listener.onSuiteFinish(className);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='a.ATest' parentNodeId='0' locationHint = 'java:suite://a.ATest']
       ##teamcity[testStarted name='ATest.setUp' nodeId='a.ATest/setUp' parentNodeId='a.ATest' locationHint='java:test://a.ATest/setUp' config='true']
@@ -372,7 +374,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testStarted name='ATest.tearDown (1)' nodeId='a.ATest/tearDown|[1|]' parentNodeId='a.ATest' locationHint='java:test://a.ATest/tearDown|[1|]' config='true']
       ##teamcity[testFinished name='ATest.tearDown (1)' nodeId='a.ATest/tearDown|[1|]']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -386,14 +388,14 @@ public class TestNGTreeHierarchyTest {
     listener.onConfigurationFailure(setUp);
     listener.onSuiteFinish(className);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='a.ATest' parentNodeId='0' locationHint = 'java:suite://a.ATest']
       ##teamcity[testStarted name='ATest.setUp' nodeId='a.ATest/setUp' parentNodeId='a.ATest' locationHint='java:test://a.ATest/setUp' config='true']
       ##teamcity[testFailed name='ATest.setUp' nodeId='a.ATest/setUp' error='true' message='' details='java.lang.Exception|n']
       ##teamcity[testFinished name='ATest.setUp' nodeId='a.ATest/setUp']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -408,7 +410,7 @@ public class TestNGTreeHierarchyTest {
     String message = buf.toString();
     String expectedFailureMessage =
       "##teamcity[testFailed name='ATest.testFoo' nodeId='a.ATest/testFoo' message='java.lang.AssertionError:' expected='expected|nnewline' actual='actual|nnewline'";
-    Assert.assertTrue(message, message.contains(expectedFailureMessage));
+    assertTrue(message.contains(expectedFailureMessage), message);
   }
 
   @Test
@@ -423,7 +425,7 @@ public class TestNGTreeHierarchyTest {
     String message = buf.toString();
     String expectedFailureMessage =
       "##teamcity[testFailed name='ATest.testFoo' nodeId='a.ATest/testFoo' message='java.lang.AssertionError: expected a new line' expected='expected|nnewline' actual='actual|nnewline'";
-    Assert.assertTrue(message, message.contains(expectedFailureMessage));
+    assertTrue(message.contains(expectedFailureMessage), message);
   }
 
   @Test
@@ -438,7 +440,7 @@ public class TestNGTreeHierarchyTest {
     String message = buf.toString();
     String expectedFailureMessage =
       "##teamcity[testFailed name='ATest.testFoo' nodeId='a.ATest/testFoo' message='org.junit.ComparisonFailure: |[there is an unexpected value|] ' expected='1' actual='0' ";
-    Assert.assertTrue(message, message.contains(expectedFailureMessage));
+    assertTrue(message.contains(expectedFailureMessage), message);
   }
 
   @Test
@@ -457,7 +459,7 @@ public class TestNGTreeHierarchyTest {
     listener.onConfigurationSuccess(tearDown);
     listener.onSuiteFinish(className);
 
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='a.ATest' parentNodeId='0' locationHint = 'java:suite://a.ATest']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
@@ -471,7 +473,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testStarted name='ATest.tearDown|[testName|]' nodeId='a.ATest/tearDown' parentNodeId='a.ATest' locationHint='java:test://a.ATest/tearDown' config='true']
       ##teamcity[testFinished name='ATest.tearDown|[testName|]' nodeId='a.ATest/tearDown']
       ##teamcity[testSuiteFinished name='ATest' nodeId='a.ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -482,7 +484,7 @@ public class TestNGTreeHierarchyTest {
     listener.onTestStart(result);
     listener.onTestFinished(result);
     listener.onFinish((ISuite)null);
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testSuiteStarted name='testMe' nodeId='ATest/testMe' parentNodeId='ATest' locationHint='java:test://ATest/testMe']
@@ -490,7 +492,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testFinished name='|[null, null|]' nodeId='ATest/testMe|[0|]']
       ##teamcity[testSuiteFinished name='testMe' nodeId='ATest/testMe']
       ##teamcity[testSuiteFinished name='ATest' nodeId='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   @Test
@@ -508,7 +510,7 @@ public class TestNGTreeHierarchyTest {
       listener.onTestFinished(result);
     }
     listener.onFinish((ISuite)null);
-    Assert.assertEquals("output: " + buf, """
+    assertEquals("""
       ##teamcity[enteredTheMatrix]
       ##teamcity[testSuiteStarted name ='ATest' nodeId='ATest' parentNodeId='0' locationHint = 'java:suite://ATest']
       ##teamcity[testSuiteStarted name='testMe' nodeId='ATest/testMe' parentNodeId='ATest' locationHint='java:test://ATest/testMe']
@@ -520,7 +522,7 @@ public class TestNGTreeHierarchyTest {
       ##teamcity[testFinished name='|[null, null|] (5)' nodeId='ATest/testMe|[5|]']
       ##teamcity[testSuiteFinished name='testMe' nodeId='ATest/testMe']
       ##teamcity[testSuiteFinished name='ATest' nodeId='ATest']
-      """, prepare(buf.toString()));
+      """, prepare(buf.toString()), "output: " + buf);
   }
 
   private static void doTest(XmlSuite suite, String expected) {
@@ -546,7 +548,7 @@ public class TestNGTreeHierarchyTest {
     }
     listener.onFinish((ISuite)null);
 
-    Assert.assertEquals("output: " + buf, expected, prepare(buf.toString()));
+    assertEquals(expected, prepare(buf.toString()), "output: " + buf);
   }
 
   @NotNull

@@ -3,53 +3,24 @@
 package com.theoryinpractice.testng.inspection;
 
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.testFramework.JavaInspectionTestCase;
+import com.intellij.testFramework.JavaInspectionFixture;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ui.UIUtil;
 import com.theoryinpractice.testng.util.TestNGUtil;
-import org.jetbrains.annotations.NonNls;
-import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
-public class UndeclaredTestsInspectionTest extends JavaInspectionTestCase {
+import static com.intellij.testFramework.JavaInspectionFixtureKt.javaInspectionFixture;
+import static com.intellij.testFramework.JavaInspectionFixtureKt.javaInspectionProjectFixture;
 
-  @Override
-  public String getName() {
-    return "test";
-  }
+@TestApplication
+public class UndeclaredTestsInspectionTest {
+  private static final TestFixture<LightJavaProject> projectFixture = javaInspectionProjectFixture();
 
-  @Override
-  @BeforeMethod
-  protected void setUp() {
-    UIUtil.invokeAndWaitIfNeeded(() -> {
-      try {
-        super.setUp();
-      }
-      catch (Exception e) {
-        throw new RuntimeException(e);
-      }
-    });
-  }
-
-  @Override
-  @AfterMethod
-  protected void tearDown() {
-    UIUtil.invokeAndWaitIfNeeded(() -> {
-      try {
-        super.tearDown();
-      }
-      catch (Exception e) {
-        throw new RuntimeException(e);
-      }
-    });
-  }
-
-  @Override
-  @NonNls
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("testng") + "/testData/inspection";
-  }
+  private final TestFixture<JavaInspectionFixture> inspectionFixture =
+    javaInspectionFixture(projectFixture, PluginPathManager.getPluginHomePath("testng") + "/testData/inspection");
 
   @DataProvider
   public Object[][] data() {
@@ -61,7 +32,7 @@ public class UndeclaredTestsInspectionTest extends JavaInspectionTestCase {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       try {
         TestNGUtil.hasDocTagsSupport = true;
-        doTest("undeclaredTests/" + name, new UndeclaredTestInspection());
+        inspectionFixture.get().doTest("undeclaredTests/" + name, new UndeclaredTestInspection());
       }
       catch (Exception e) {
         throw new RuntimeException(e);
@@ -72,5 +43,6 @@ public class UndeclaredTestsInspectionTest extends JavaInspectionTestCase {
   /**
    * @see junit.framework.TestSuite warning
    */
+  @org.junit.jupiter.api.Test
   public void test() {}
 }

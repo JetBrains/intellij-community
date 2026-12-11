@@ -16,36 +16,31 @@
 package com.theoryinpractice.testng.inspection;
 
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
-import com.intellij.util.PathUtil;
-import org.jetbrains.annotations.NotNull;
-import org.testng.annotations.DataProvider;
+import com.intellij.openapi.project.Project;
+import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
 
 /**
  * @author Dmitry Batkovich
  */
-public class DuplicatedDataProviderNamesInspectionTest extends JavaCodeInsightFixtureTestCase {
-  @Override
-  protected boolean runInDispatchThread() {
-    return false;
-  }
+@TestApplication
+public class DuplicatedDataProviderNamesInspectionTest {
+  private static final TestFixture<Project> projectFixture =
+    javaSharedModuleProjectFixture(LanguageLevel.JDK_1_7, TestNGInspectionTestUtil::addTestNGLibrary);
 
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaSourceRootCodeInsightFixture(projectFixture, PluginPathManager.getPluginHomePath("testng") + "/testData/inspection/");
 
+  @Test
   public void testInspection() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(DuplicatedDataProviderNamesInspection.class);
     myFixture.testHighlighting("duplicatedDataProviders.java");
   }
-
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {
-    moduleBuilder.addLibrary("testng", PathUtil.getJarPathForClass(DataProvider.class));
-  }
-
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("testng") + "/testData/inspection/";
-  }
-
 }

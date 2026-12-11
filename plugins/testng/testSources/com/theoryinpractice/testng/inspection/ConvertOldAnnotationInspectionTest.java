@@ -15,29 +15,42 @@
  */
 package com.theoryinpractice.testng.inspection;
 
-import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.openapi.application.PluginPathManager;
+import com.intellij.openapi.project.Project;
+import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.testNameFixture;
 
 /**
  * @author Dmitry Batkovich
  */
-public class ConvertOldAnnotationInspectionTest extends BaseTestNGInspectionsTest {
-  @Override
-  protected LocalInspectionTool getEnabledTool() {
-    return new ConvertOldAnnotationInspection();
+@TestApplication
+public class ConvertOldAnnotationInspectionTest {
+  private static final TestFixture<Project> projectFixture =
+    javaSharedModuleProjectFixture(LanguageLevel.JDK_1_7, TestNGInspectionTestUtil::setUpConversionModule);
+
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaSourceRootCodeInsightFixture(projectFixture, PluginPathManager.getPluginHomePath("testng") + "/testData/configuration");
+  private final TestFixture<String> testName = testNameFixture(false);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().enableInspections(new ConvertOldAnnotationInspection());
   }
 
-  @Override
-  protected String getActionName() {
-    return "Convert old @Configuration TestNG annotations";
-  }
-
-  @Override
-  protected String getBasePath() {
-    return PluginPathManager.getPluginHomePathRelative("testng") + "/testData/configuration";
-  }
-
+  @Test
   public void test1() {
     doTestWithPreview();
+  }
+
+  private void doTestWithPreview() {
+    TestNGInspectionTestUtil.doTestWithPreview(codeInsightFixture.get(), testName.get(), "Convert old @Configuration TestNG annotations");
   }
 }

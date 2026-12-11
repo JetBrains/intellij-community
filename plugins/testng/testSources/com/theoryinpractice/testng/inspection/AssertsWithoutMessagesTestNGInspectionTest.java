@@ -5,30 +5,40 @@ import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
-import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
-import com.intellij.util.PathUtil;
+import com.intellij.openapi.project.Project;
+import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.siyeh.ig.testFrameworks.AssertWithoutMessageInspection;
-import org.jetbrains.annotations.NotNull;
-import org.testng.annotations.DataProvider;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Bas Leijdekkers
  */
-public class AssertsWithoutMessagesTestNGInspectionTest extends JavaCodeInsightFixtureTestCase {
-  @Override
-  protected boolean runInDispatchThread() {
-    return false;
-  }
+@TestApplication
+public class AssertsWithoutMessagesTestNGInspectionTest {
+  private static final TestFixture<Project> projectFixture =
+    javaSharedModuleProjectFixture(LanguageLevel.JDK_1_7, TestNGInspectionTestUtil::addTestNGLibrary);
 
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture = javaSourceRootCodeInsightFixture(
+    projectFixture, PluginPathManager.getPluginHomePath("testng") + "/testData/inspection/asserts_without_messages/");
 
+  @Test
   public void testInspection() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(AssertWithoutMessageInspection.class);
     myFixture.testHighlighting("AssertsWithoutMessages.java");
   }
 
+  @Test
   public void testQuickFix() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText(JavaFileType.INSTANCE, """
       import org.testng.annotations.Test;
       import static org.testng.Assert.*;
@@ -43,7 +53,7 @@ public class AssertsWithoutMessagesTestNGInspectionTest extends JavaCodeInsightF
 
     final IntentionAction intention = myFixture.getAvailableIntention("Add error message");
     assertNotNull(intention);
-    EdtTestUtil.runInEdtAndWait(() -> {
+    runInEdtAndWait(() -> {
       myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
     });
@@ -56,16 +66,5 @@ public class AssertsWithoutMessagesTestNGInspectionTest extends JavaCodeInsightF
                                     assertEquals(1, 1, "<caret>");
                                 }
                             }""");
-  }
-
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {
-    moduleBuilder.addLibrary("testng", PathUtil.getJarPathForClass(DataProvider.class));
-  }
-
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("testng") + "/testData/inspection/asserts_without_messages/";
   }
 }

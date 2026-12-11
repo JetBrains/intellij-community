@@ -15,50 +15,67 @@
  */
 package com.theoryinpractice.testng.inspection;
 
-import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.openapi.application.PluginPathManager;
+import com.intellij.openapi.project.Project;
+import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.testNameFixture;
 
 /**
  * @author Dmitry Batkovich
  */
-public class ConvertJUnitInspectionTest extends BaseTestNGInspectionsTest {
-  @Override
-  protected LocalInspectionTool getEnabledTool() {
-    return new JUnitConvertTool();
+@TestApplication
+public class ConvertJUnitInspectionTest {
+  private static final TestFixture<Project> projectFixture =
+    javaSharedModuleProjectFixture(LanguageLevel.JDK_1_7, TestNGInspectionTestUtil::setUpConversionModule);
+
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaSourceRootCodeInsightFixture(projectFixture, PluginPathManager.getPluginHomePath("testng") + "/testData/junit");
+  private final TestFixture<String> testName = testNameFixture(false);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().enableInspections(new JUnitConvertTool());
   }
 
-  @Override
-  protected String getActionName() {
-    return "Convert TestCase to TestNG";
-  }
-
+  @Test
   public void testClass() {
     doTestWithPreview();
   }
 
+  @Test
   public void testFail() {
     doTestWithPreview();
   }
 
+  @Test
   public void testUnaryAssertions() {
     doTestWithPreview();
   }
 
+  @Test
   public void testBinaryAssertions() {
     doTestWithPreview();
   }
 
+  @Test
   public void testIncompatible() {
     doTestWithPreview();
   }
 
+  @Test
   public void testDelta() {
     doTestWithPreview();
   }
 
-  @Override
-  protected String getBasePath() {
-    return PluginPathManager.getPluginHomePathRelative("testng") + "/testData/junit";
+  private void doTestWithPreview() {
+    TestNGInspectionTestUtil.doTestWithPreview(codeInsightFixture.get(), testName.get(), "Convert TestCase to TestNG");
   }
-
 }
