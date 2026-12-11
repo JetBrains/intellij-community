@@ -6,6 +6,7 @@ import com.intellij.psi.PsiReferenceExpression
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.j2k.ConverterContext
 import org.jetbrains.kotlin.j2k.JKImportStorage
+import org.jetbrains.kotlin.j2k.Nullability
 import org.jetbrains.kotlin.j2k.escaped
 import org.jetbrains.kotlin.j2k.hasAnnotations
 import org.jetbrains.kotlin.j2k.isEmpty
@@ -129,6 +130,7 @@ import org.jetbrains.kotlin.j2k.types.JKContextType
 import org.jetbrains.kotlin.j2k.types.isAnnotationMethod
 import org.jetbrains.kotlin.j2k.types.isInterface
 import org.jetbrains.kotlin.j2k.types.isUnit
+import org.jetbrains.kotlin.j2k.types.updateNullability
 
 class JKCodeBuilder(private val context: ConverterContext) {
     private val printer = JKPrinter(context.project, context.importStorage)
@@ -930,7 +932,7 @@ class JKCodeBuilder(private val context: ConverterContext) {
         override fun visitLambdaExpressionRaw(lambdaExpression: JKLambdaExpression) {
             if (lambdaExpression.functionalType.isPresent()) {
                 // print SAM constructor
-                printer.renderType(lambdaExpression.functionalType.type, lambdaExpression, false)
+                printer.renderType(lambdaExpression.functionalType.type.updateNullability(Nullability.NotNull), lambdaExpression, false)
                 printer.print(" ")
             }
 

@@ -4701,6 +4701,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         fun testParameterReassignment() {
             runTest("../../shared/tests/testData/newJ2k/lambda/parameterReassignment.java")
         }
+
+        @Test
+        @TestMetadata("samConstructorForNullableField.java")
+        fun testSamConstructorForNullableField() {
+            runTest("../../shared/tests/testData/newJ2k/lambda/samConstructorForNullableField.java")
+        }
     }
 
     @TestApplication
