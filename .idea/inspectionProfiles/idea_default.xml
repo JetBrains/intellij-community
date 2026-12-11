@@ -1756,7 +1756,6 @@
         </modules-set>
         <modules-set>
           <module name="intellij.ml.llm.codeGeneration" />
-          <module name="intellij.ml.llm.terminal" />
           <module name="intellij.ml.llm.vcs" />
           <module name="intellij.ml.llm.voice" />
         </modules-set>
