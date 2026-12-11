@@ -12261,9 +12261,21 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("typedEqualsSafeCallChainPlatformType.kt")
+            fun testTypedEqualsSafeCallChainPlatformType() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainPlatformType.kt")
+            }
+
+            @Test
             @TestMetadata("typedEqualsSafeCallElvis.kt")
             fun testTypedEqualsSafeCallElvis() {
                 runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallElvis.kt")
+            }
+
+            @Test
+            @TestMetadata("typedEqualsSafeCallElvisComment.kt")
+            fun testTypedEqualsSafeCallElvisComment() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallElvisComment.kt")
             }
 
             @Test
@@ -12279,9 +12291,27 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("typedEqualsSafeCastComment.kt")
+            fun testTypedEqualsSafeCastComment() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCastComment.kt")
+            }
+
+            @Test
             @TestMetadata("typedEqualsWhen.kt")
             fun testTypedEqualsWhen() {
                 runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsWhen.kt")
+            }
+
+            @Test
+            @TestMetadata("typedEqualsWhenNullBranch.kt")
+            fun testTypedEqualsWhenNullBranch() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsWhenNullBranch.kt")
+            }
+
+            @Test
+            @TestMetadata("typedEqualsWhenNullCondition.kt")
+            fun testTypedEqualsWhenNullCondition() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsWhenNullCondition.kt")
             }
 
             @Test

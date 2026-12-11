@@ -15,11 +15,11 @@ import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaType
-import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
-import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
+import org.jetbrains.kotlin.analysis.api.types.isNullable
 import org.jetbrains.kotlin.analysis.api.types.semanticallyEquals
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.shortenReferences
+import org.jetbrains.kotlin.idea.base.psi.EditCommaSeparatedListHelper
 import org.jetbrains.kotlin.idea.base.psi.addMemberDeclarationAfter
 import org.jetbrains.kotlin.idea.base.psi.removeModifierKeyword
 import org.jetbrains.kotlin.idea.base.psi.setCallableTypeReference
@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
 import org.jetbrains.kotlin.idea.references.mainReference
+import org.jetbrains.kotlin.idea.util.CommentSaver
 import org.jetbrains.kotlin.idea.util.withQualifiedDenotableSupertypes
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.render
@@ -49,6 +50,9 @@ import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression
 import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtWhenConditionIsPattern
+import org.jetbrains.kotlin.psi.KtWhenConditionWithExpression
+import org.jetbrains.kotlin.psi.KtWhenEntry
+import org.jetbrains.kotlin.psi.KtWhenExpression
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
@@ -85,8 +89,9 @@ internal object AddTypedEqualsFixFactory {
 
     /**
      * Returns the checks of [parameter] in [function], with the ranges relative to [function]:
-     * the `is`, `!is` and `as` checks against [classType], the comparisons with `null`, the safe calls and the elvis operators.
- * They apply to [parameter] and to each call chain on it that has a non-null type in the typed function, as in `other?.v?.rem(10)`.
+     * the `is`, `!is` and `as` checks against [classType], the comparisons with `null`, the `null` conditions of `when`,
+     * the safe calls and the elvis operators.
+     * They apply to [parameter] and to each call chain on it that has a non-null type in the typed function, as in `other?.v?.rem(10)`.
      * Returns `null` when [function] checks [parameter] against another type, because that check does not compile on the typed parameter.
      */
     context(_: KaSession)
@@ -143,6 +148,14 @@ internal object AddTypedEqualsFixFactory {
                     right.isNonNullInTypedEquals() && KtPsiUtil.isNullConstant(left)
             if (isNullCheck) add(comparison, kind)
         }
+        for (whenExpression in function.collectDescendantsOfType<KtWhenExpression>()) {
+            val subject = whenExpression.subjectVariable?.initializer ?: whenExpression.subjectExpression
+            if (!subject.isNonNullInTypedEquals()) continue
+            for (condition in whenExpression.entries.flatMap { it.conditions.asList() }) {
+                val nullConstant = (condition as? KtWhenConditionWithExpression)?.expression ?: continue
+                if (KtPsiUtil.isNullConstant(nullConstant)) add(nullConstant, ParameterCheckKind.WHEN_NULL_CONDITION)
+            }
+        }
         for (safeCall in function.collectDescendantsOfType<KtSafeQualifiedExpression>()) {
             if (safeCall.receiverExpression.isNonNullInTypedEquals()) add(safeCall, ParameterCheckKind.SAFE_CALL)
         }
@@ -156,8 +169,7 @@ internal object AddTypedEqualsFixFactory {
             is KtNameReferenceExpression -> resolveSuccessfulCall()
             else -> null
         } ?: return false
-        val returnType = call.signature.returnType
-        return returnType !is KaTypeParameterType && !returnType.isMarkedNullable
+        return !call.signature.returnType.isNullable
     }
 
     context(_: KaSession)
@@ -173,7 +185,7 @@ internal object AddTypedEqualsFixFactory {
         return reference.mainReference.resolveToSymbol() == symbol
     }
 
-    private enum class ParameterCheckKind { ALWAYS_TRUE, ALWAYS_FALSE, CAST, SAFE_CALL, ELVIS }
+    private enum class ParameterCheckKind { ALWAYS_TRUE, ALWAYS_FALSE, CAST, SAFE_CALL, ELVIS, WHEN_NULL_CONDITION }
 
     private data class ParameterCheck(val range: TextRange, val kind: ParameterCheckKind)
 
@@ -246,7 +258,7 @@ internal object AddTypedEqualsFixFactory {
 
                     ParameterCheckKind.ELVIS -> {
                         val left = (expression as? KtBinaryExpression)?.left ?: continue
-                        expression.replace(left)
+                        replaceKeepingComments(expression, left)
                     }
 
                     ParameterCheckKind.CAST -> {
@@ -254,10 +266,21 @@ internal object AddTypedEqualsFixFactory {
                         val cast = expression.parent as? KtParenthesizedExpression ?: expression
                         val elvis = (cast.parent as? KtBinaryExpression)?.takeIf { it.operationToken == KtTokens.ELVIS && it.left == cast }
                         val replaced = elvis ?: cast
-                        if (replaced.parent is KtBlockExpression) replaced.delete() else replaced.replace(operand)
+                        if (replaced.parent is KtBlockExpression) replaced.delete() else replaceKeepingComments(replaced, operand)
+                    }
+
+                    ParameterCheckKind.WHEN_NULL_CONDITION -> {
+                        val condition = expression.parent as? KtWhenConditionWithExpression ?: continue
+                        val entry = condition.parent as? KtWhenEntry ?: continue
+                        if (entry.conditions.size == 1) entry.delete() else EditCommaSeparatedListHelper.removeItem(condition)
                     }
                 }
             }
+        }
+
+        private fun replaceKeepingComments(expression: KtExpression, replacement: KtExpression) {
+            val commentSaver = CommentSaver(expression)
+            commentSaver.restore(expression.replace(replacement))
         }
 
         private fun simplifyBooleanConstants(function: KtNamedFunction) {
