@@ -8,6 +8,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiTreeAnyChangeAbstractAdapter
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.util.PsiUtilCore
 import org.jetbrains.annotations.ApiStatus
@@ -66,13 +67,12 @@ abstract class UsagesCountManagerBase<ELEMENT>(project: Project, private val con
       }
       //external usages should be counted first to ensure heavy cases are skipped and to avoid freezes in ScopeOptimizer
       //CompilerReferenceServiceBase#getScopeWithCodeReferences method invokes kotlin resolve and can be very slow
-      val localScope = GlobalSearchScope.fileScope(file)
-      val externalScope = GlobalSearchScope.notScope(localScope)
+      val externalScope = GlobalSearchScope.notScope(GlobalSearchScope.fileScope(file))
       val externalUsages = externalUsagesCache.getOrPut(key) { configuration.countUsages(file, superMembers, externalScope) }
       // a negative value means "not computed", Int.MAX_VALUE means "exceeded the display cap"; in both cases
       // propagate the sentinel as-is instead of summing (also avoids Int overflow on the addition below)
       if (externalUsages < 0 || externalUsages == Int.MAX_VALUE) return externalUsages
-      val localUsages = configuration.countUsages(file, superMembers, localScope)
+      val localUsages = configuration.countUsages(file, superMembers, LocalSearchScope(file))
       if (localUsages < 0 || localUsages == Int.MAX_VALUE) return localUsages
       return externalUsages + localUsages
     }
@@ -89,6 +89,8 @@ interface UsageCounterConfigurationBase<ELEMENT> {
   /**
    * Returns the number of usages, or one of two sentinels: a negative value when the count could not be
    * computed, and [Int.MAX_VALUE] when the count exceeded the display cap (rendered as "N+").
+   * For the usages in [file] alone, the [scope] is a [LocalSearchScope] of [file].
+   * In the other calls, the [scope] is a [GlobalSearchScope].
    */
   fun countUsages(file: PsiFile, members: List<ELEMENT>, scope: SearchScope): Int
 }
