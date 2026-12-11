@@ -27,6 +27,7 @@ import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.refactoring.listeners.RefactoringElementAdapter;
 import com.intellij.refactoring.listeners.RefactoringElementListener;
 import com.intellij.sh.psi.ShFile;
+import com.intellij.util.PathUtil;
 import org.jdom.Element;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -118,6 +119,29 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     if (scriptPath == null) return false;
     PathVerdict script = AsyncPathVerdictCache.getInstance().getVerdict(scriptPath);
     return !Boolean.FALSE.equals(script.getExists()) && Boolean.FALSE.equals(script.getExecutable());
+  }
+
+  /**
+   * Returns the file name of the script path for a script file, and the command for a command.
+   * Returns {@code null} when the script path or the command is blank.
+   */
+  @Override
+  public @Nullable String suggestedName() {
+    if (myExecuteScriptFile) {
+      return myScriptPath.isBlank() ? null : PathUtil.getFileName(myScriptPath);
+    }
+    String command = notNullize(myScriptText).trim();
+    return command.isEmpty() ? null : command;
+  }
+
+  /**
+   * Returns {@code true} when the user did not change the name.
+   * Unlike the base method, the result is also {@code true} without a suggested name when the script path is blank.
+   * Thus the run configuration dialog gives a new configuration the name of its first command or script file.
+   */
+  @Override
+  public boolean isGeneratedName() {
+    return getOptions().isNameGenerated() && (suggestedName() != null || myScriptPath.isBlank());
   }
 
   private static @Nullable Path toPathOrNull(@NotNull String path) {
