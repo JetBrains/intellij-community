@@ -3,6 +3,7 @@ package com.intellij.python.processOutput.common
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.platform.project.ProjectId
 import com.intellij.platform.rpc.topics.ApplicationRemoteTopic
 import com.intellij.platform.rpc.topics.ApplicationRemoteTopicListener
 import com.intellij.platform.rpc.topics.sendToClient
@@ -97,6 +98,8 @@ data class ExecErrorDto(
   val reason: ExecErrorReasonDto,
   val loggedProcessId: ProcessId? = null,
   val additionalMessageToUser: @NlsContexts.DialogTitle String? = null,
+  /** The project that shows the error, or `null` when the sender knows none, see [isOf]. */
+  val projectId: ProjectId? = null,
 )
 
 @ApiStatus.Internal

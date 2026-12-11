@@ -481,7 +481,8 @@ private class ProcessOutputControllerImplTest {
               override val matchers: List<ProcessMatcher> = emptyList()
             },
           usageCollector = {},
-          clipboardCopier = { copiedStrings += it }
+          clipboardCopier = { copiedStrings += it },
+          showsExecError = { true },
         )
 
         TestContext(controller, eventsFlow, copiedStrings).testBody()

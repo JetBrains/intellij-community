@@ -31,6 +31,7 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
+    exports = ["//platform/project/shared:project"],
     deps = [
         # do not sort,
         "//platform/kernel/rpc",
@@ -62,6 +63,11 @@ jvm_library(
     kotlinc_opts = ":custom_common",
     module_name = "intellij.python.processOutput.common",
     visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        "//platform/project/shared:project",
+        "//platform/project/shared:project_test_lib",
+    ],
     runtime_deps = [
         # do not sort,
         ":common",
