@@ -21,10 +21,9 @@
 
 use crate::accio::{Accio, RuleInput};
 use crate::unused::failed_case;
-use crate::{Case, finish};
+use crate::{Case, finish, suite_name, test_target};
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::env;
 use std::error::Error;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -42,9 +41,6 @@ pub(crate) const CLASS: &str = "code_rules";
 
 /// The name of the case that fails when accio gives no complete answer on a full index.
 pub(crate) const ANSWER_CASE: &str = "answer_is_complete";
-
-/// The variable of Bazel that holds the label of the test target, which names the suite of the report.
-const TARGET_ENV_VAR: &str = "TEST_TARGET";
 
 /// A limit above the violations and the undecided sites of any scope of the repository, so the answer lists each one.
 const LIMIT: usize = 100_000;
@@ -175,12 +171,7 @@ pub(crate) struct Checked {
 pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
     let input = RuleInput::read(PREFIX)?;
     let cases = check_cases(&input.accio()?, &input.system, &input.facts.check_guide);
-    Ok(finish(&suite_name(env::var(TARGET_ENV_VAR).ok()), CLASS, &cases)?)
-}
-
-/// The suite of the report: the label of the test target, or [`CLASS`] when Bazel names no target.
-pub(crate) fn suite_name(target: Option<String>) -> String {
-    target.filter(|target| !target.is_empty()).unwrap_or_else(|| CLASS.to_owned())
+    Ok(finish(&suite_name(test_target(), CLASS), CLASS, &cases)?)
 }
 
 /// The cases of the check of the directory `system`. The line of the undecided sites goes to the standard output.

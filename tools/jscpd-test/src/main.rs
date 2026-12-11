@@ -58,11 +58,16 @@ const CONFIG_PATH_ENV_VAR: &str = "JSCPD_TEST_CONFIG_PATH";
 /// Set when the test scans the checkout instead of the runfiles.
 const WORKING_COPY_ENV_VAR: &str = "JSCPD_TEST_WORKING_COPY";
 
-/// The class name and the three case names of the report.
-const CLASS_ENV_VAR: &str = "JSCPD_TEST_CLASS";
-const CLONE_CASE_ENV_VAR: &str = "JSCPD_TEST_CLONE_CASE";
-const MARKER_CASE_ENV_VAR: &str = "JSCPD_TEST_MARKER_CASE";
-const TEST_FILE_CASE_ENV_VAR: &str = "JSCPD_TEST_TEST_FILE_CASE";
+/// The class of every case of the copy-paste report, as a Rust test names the module of its cases.
+pub(crate) const CLASS: &str = "copy_paste";
+
+/// The three case names of the copy-paste report.
+const CLONE_CASE: &str = "no_copy_paste_clone";
+const MARKER_CASE: &str = "every_clone_marker_states_its_reason_and_ends";
+const TEST_FILE_CASE: &str = "every_rust_test_file_has_at_most_1000_lines";
+
+/// The variable of Bazel that holds the label of the test target, which names the suite of the report.
+const TARGET_ENV_VAR: &str = "TEST_TARGET";
 
 /// The runfiles path of the facts file of the system, see the `facts` module. The rule sets it when the system has one.
 const FACTS_ENV_VAR: &str = "JSCPD_TEST_FACTS";
@@ -78,13 +83,6 @@ const JSON_REPORT: &str = "jscpd-report.json";
 struct Case {
     name: String,
     failure: Option<String>,
-}
-
-/// The three case names of a copy-paste check.
-pub(crate) struct CaseNames {
-    pub(crate) clone: String,
-    pub(crate) marker: String,
-    pub(crate) test_file: String,
 }
 
 /// The input of a copy-paste check: the configuration file, the root that holds it, the work directory, whether the
@@ -132,11 +130,6 @@ fn run() -> Result<bool, Box<dyn Error>> {
     let root = root_of(&config_file, &config_path)?;
     let work = PathBuf::from(env::var_os(TMPDIR_ENV_VAR).unwrap_or_else(|| env::temp_dir().into_os_string()));
     let facts = rule_facts(&runfiles, FACTS_ENV_VAR)?;
-    let names = CaseNames {
-        clone: env_var(CLONE_CASE_ENV_VAR)?,
-        marker: env_var(MARKER_CASE_ENV_VAR)?,
-        test_file: env_var(TEST_FILE_CASE_ENV_VAR)?,
-    };
     let scan = Scan {
         config_file: &config_file,
         root: &root,
@@ -145,9 +138,18 @@ fn run() -> Result<bool, Box<dyn Error>> {
         guide: &facts.guide,
         change: None,
     };
-    let cases = copy_paste_cases(Command::new(jscpd), &scan, names)?;
-    let class = env_var(CLASS_ENV_VAR)?;
-    Ok(finish(&class, &class, &cases)?)
+    let cases = copy_paste_cases(Command::new(jscpd), &scan)?;
+    Ok(finish(&suite_name(test_target(), CLASS), CLASS, &cases)?)
+}
+
+/// The suite of the report of a Bazel test: the label of the test target, or `class` when Bazel names no target.
+pub(crate) fn suite_name(target: Option<String>, class: &str) -> String {
+    target.filter(|target| !target.is_empty()).unwrap_or_else(|| class.to_owned())
+}
+
+/// The label of the test target that Bazel runs, which [`suite_name`] reads.
+pub(crate) fn test_target() -> Option<String> {
+    env::var(TARGET_ENV_VAR).ok()
 }
 
 /// The facts of the system that the rule names in `variable`, or the defaults when the rule names no facts file.
@@ -159,7 +161,7 @@ pub(crate) fn rule_facts(runfiles: &Runfiles, variable: &str) -> Result<Facts, B
 }
 
 /// The three cases of a copy-paste check: `jscpd` is the command that starts jscpd, without arguments.
-pub(crate) fn copy_paste_cases(jscpd: Command, scan: &Scan<'_>, names: CaseNames) -> Result<Vec<Case>, Box<dyn Error>> {
+pub(crate) fn copy_paste_cases(jscpd: Command, scan: &Scan<'_>) -> Result<Vec<Case>, Box<dyn Error>> {
     let config = Config::read(scan.config_file)?;
     let scanned_config = if scan.working_copy {
         scan.config_file.to_path_buf()
@@ -169,7 +171,7 @@ pub(crate) fn copy_paste_cases(jscpd: Command, scan: &Scan<'_>, names: CaseNames
         copy
     };
     let clone_case = Case {
-        name: names.clone,
+        name: CLONE_CASE.to_owned(),
         failure: clone_failure(jscpd, &scanned_config, scan),
     };
     let listing = if scan.working_copy { Listing::Checkout } else { Listing::Runfiles };
@@ -181,14 +183,14 @@ pub(crate) fn copy_paste_cases(jscpd: Command, scan: &Scan<'_>, names: CaseNames
             .collect(),
     });
     let marker_case = Case {
-        name: names.marker,
+        name: MARKER_CASE.to_owned(),
         failure: match &files {
             Ok(files) => marker_failure(files, scan.root),
             Err(error) => Some(error.to_string()),
         },
     };
     let test_file_case = Case {
-        name: names.test_file,
+        name: TEST_FILE_CASE.to_owned(),
         failure: match &files {
             Ok(files) => test_file_failure(files, scan.root),
             Err(error) => Some(error.to_string()),
@@ -389,9 +391,8 @@ fn env_var(name: &str) -> io::Result<String> {
     env::var(name).map_err(|error| io::Error::other(format!("the rule sets {name}: {error}")))
 }
 
-/// The JUnit report of the cases: one suite named `suite`, and all cases under one class. A copy-paste test and an unused
-/// test name the suite by the class, as the JUnit test that each replaces did. The accio check names it by the label of
-/// the target, as a Rust test does.
+/// The JUnit report of the cases in the form of a Rust test: one suite named `suite`, the label of the target, and all
+/// cases under one class.
 fn junit_report(suite: &str, class: &str, cases: &[Case]) -> String {
     let failures = cases.iter().filter(|case| case.failure.is_some()).count();
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");

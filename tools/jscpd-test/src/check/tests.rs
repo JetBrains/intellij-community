@@ -1,6 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use super::{ANSWER_CASE as CASE, CLASS, LIMIT, cases_of, suite_name};
+use super::{ANSWER_CASE as CASE, CLASS, LIMIT, cases_of};
 use crate::tests::{failed, pairs, passed};
 const GUIDE: &str = "See the guide.";
 
@@ -176,16 +176,9 @@ fn an_answer_without_a_verdict_names_each_library_tier_that_the_index_lacks() {
     );
 }
 
-/// The report has the form of a Rust test: the suite is the label of the target, and the class is the same for each
-/// case.
+/// The class and the case of the answer have the form of a Rust test.
 #[test]
-fn the_suite_is_the_label_of_the_target() {
+fn the_class_and_the_case_of_the_answer_are_snake_case() {
     assert_eq!(CLASS, "code_rules");
     assert_eq!(CASE, "answer_is_complete");
-    assert_eq!(
-        suite_name(Some("//plugins/air:air-code-rules_test".to_owned())),
-        "//plugins/air:air-code-rules_test"
-    );
-    assert_eq!(suite_name(None), CLASS);
-    assert_eq!(suite_name(Some(String::new())), CLASS);
 }

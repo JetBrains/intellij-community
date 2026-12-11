@@ -24,7 +24,7 @@ use crate::check::check_cases;
 use crate::facts::Facts;
 use crate::index;
 use crate::unused::unused_cases;
-use crate::{Case, CaseNames, Scan, copy_paste_cases, finish, wrapper_command};
+use crate::{Case, Scan, copy_paste_cases, finish, wrapper_command};
 use std::env;
 use std::error::Error;
 use std::fs;
@@ -40,12 +40,6 @@ const ROOT_ENV_VAR: &str = "BUILD_WORKSPACE_DIRECTORY";
 
 /// The name of the jscpd configuration in the directory of a system.
 const CONFIG_NAME: &str = ".jscpd.json";
-
-/// The case names of the command line: the defaults of `code_gates`, which the Bazel tests of most systems keep.
-const CLONE_CASE: &str = "noCopyPasteClone";
-const MARKER_CASE: &str = "everyCloneMarkerStatesItsReasonAndEnds";
-const TEST_FILE_CASE: &str = "everyRustTestFileHasAtMost1000Lines";
-const UNUSED_CASE: &str = "noUnusedDeclaration";
 
 const USAGE: &str = "usage: code-gates.cmd <directory of a .jscpd.json, relative to the checkout root> \
                      [--changed [--base <commit>] | --unused | --check | --index]";
@@ -133,7 +127,7 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
             let change = Change::of_checkout(&root, &request.system, base.as_deref())?;
             copy_paste(&jscpd, &root, &config_file, &facts.guide, Some(&change))?
         }
-        Gate::Unused => unused_cases(&accio()?, &system, &facts, UNUSED_CASE),
+        Gate::Unused => unused_cases(&accio()?, &system, &facts),
         Gate::Check => check_cases(&accio()?, &system, &facts.check_guide),
         Gate::Index => return index::run(&wrapper, &root, &request.system, &facts),
     };
@@ -156,12 +150,7 @@ fn copy_paste(jscpd: &Path, root: &Path, config_file: &Path, guide: &str, change
         guide,
         change,
     };
-    let names = CaseNames {
-        clone: CLONE_CASE.to_owned(),
-        marker: MARKER_CASE.to_owned(),
-        test_file: TEST_FILE_CASE.to_owned(),
-    };
-    let cases = copy_paste_cases(wrapper_command(jscpd, root), &scan, names);
+    let cases = copy_paste_cases(wrapper_command(jscpd, root), &scan);
     let _ = fs::remove_dir_all(&work);
     cases
 }

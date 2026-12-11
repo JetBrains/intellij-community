@@ -1,6 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use super::{Case, clone_message, junit_report, root_of, xml_text};
+use super::{CLASS, Case, clone_message, junit_report, root_of, suite_name, xml_text};
 use crate::change::Change;
 use crate::clones::{Clone, Place};
 use std::path::{Path, PathBuf};
@@ -30,45 +30,40 @@ fn the_root_is_the_resolved_path_without_the_repository_path() {
 }
 
 #[test]
-fn the_report_holds_both_cases_under_one_class() {
+fn the_report_holds_the_cases_under_one_class_in_the_suite_of_the_label() {
     let cases = [
         Case {
-            name: "airHasNoCopyPasteClone".to_owned(),
+            name: "no_copy_paste_clone".to_owned(),
             failure: Some("jscpd found 1 copy-paste clones.\na.rs:1-5 ~ b.rs:2-6".to_owned()),
         },
         Case {
-            name: "everyCloneMarkerStatesItsReasonAndEnds".to_owned(),
+            name: "every_clone_marker_states_its_reason_and_ends".to_owned(),
             failure: None,
         },
     ];
     let expected = r#"<?xml version="1.0" encoding="UTF-8"?>
 <testsuites tests="2" failures="1">
-  <testsuite name="a.B" tests="2" failures="1">
-    <testcase classname="a.B" name="airHasNoCopyPasteClone">
+  <testsuite name="//plugins/air:air-duplicate-code_test" tests="2" failures="1">
+    <testcase classname="copy_paste" name="no_copy_paste_clone">
       <failure message="jscpd found 1 copy-paste clones.">jscpd found 1 copy-paste clones.
 a.rs:1-5 ~ b.rs:2-6</failure>
     </testcase>
-    <testcase classname="a.B" name="everyCloneMarkerStatesItsReasonAndEnds"/>
+    <testcase classname="copy_paste" name="every_clone_marker_states_its_reason_and_ends"/>
   </testsuite>
 </testsuites>
 "#;
-    assert_eq!(junit_report("a.B", "a.B", &cases), expected);
+    assert_eq!(junit_report("//plugins/air:air-duplicate-code_test", CLASS, &cases), expected);
 }
 
+/// The suite is the label of the target, as a Rust test names it, or the class when Bazel names no target.
 #[test]
-fn the_report_can_name_the_suite_apart_from_the_class() {
-    let cases = [Case {
-        name: "answer_is_complete".to_owned(),
-        failure: None,
-    }];
-    let report = junit_report("//plugins/air:air-code-rules_test", "code_rules", &cases);
-    assert!(
-        report.contains(
-            "  <testsuite name=\"//plugins/air:air-code-rules_test\" tests=\"1\" failures=\"0\">\n    \
-             <testcase classname=\"code_rules\" name=\"answer_is_complete\"/>\n"
-        ),
-        "{report}"
+fn the_suite_is_the_label_of_the_target() {
+    assert_eq!(
+        suite_name(Some("//plugins/air:air-code-rules_test".to_owned()), "code_rules"),
+        "//plugins/air:air-code-rules_test"
     );
+    assert_eq!(suite_name(None, "code_rules"), "code_rules");
+    assert_eq!(suite_name(Some(String::new()), "code_rules"), "code_rules");
 }
 
 #[test]

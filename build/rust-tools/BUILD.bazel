@@ -60,7 +60,5 @@ code_gates(
     duplicate_code_name = "duplicate-code_test",
     facts = "code-gates.json",
     jscpd_config = ".jscpd.json",
-    junit_class = "community.build.rust-tools.DuplicateCode",
     target_compatible_with = NOT_ON_WINDOWS,
-    unused_junit_class = "community.build.rust-tools.UnusedCode",
 )

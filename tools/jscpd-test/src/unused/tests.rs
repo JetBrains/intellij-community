@@ -1,6 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use super::{cases_of, language_args, scope_args};
+use super::{ANSWER_CASE as CASE, cases_of, language_args, scope_args};
 use crate::tests::{failed, pairs, passed};
 use std::path::Path;
 
@@ -30,7 +30,7 @@ fn each_language_is_one_lang_argument() {
 }
 
 fn cases(json: &str, guide: &str) -> Vec<(String, Option<String>)> {
-    pairs(cases_of(json, "noUnusedDeclaration", guide))
+    pairs(cases_of(json, guide))
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn each_listed_declaration_is_a_failed_case_named_without_its_line() {
     assert_eq!(
         cases(json, "See the guide."),
         [
-            passed("noUnusedDeclaration"),
+            passed(CASE),
             failed(
                 "plugins/air/a.kt method AcpPathConverter.fromAgentPath",
                 &format!("plugins/air/a.kt:27: {advice}")
@@ -64,36 +64,30 @@ fn a_name_that_two_declarations_share_gets_the_line_of_the_later_one() {
         {"file": "a.kt", "line": 9, "kind": "function", "name": "f"}
     ]}"#;
     let names: Vec<String> = cases(json, "").into_iter().map(|(name, _)| name).collect();
-    assert_eq!(names, ["noUnusedDeclaration", "a.kt function f", "a.kt function f (line 9)"]);
+    assert_eq!(names, [CASE, "a.kt function f", "a.kt function f (line 9)"]);
 }
 
 #[test]
 fn an_empty_complete_answer_passes() {
-    assert_eq!(
-        cases(r#"{"total": 0, "complete": true, "hits": []}"#, ""),
-        [passed("noUnusedDeclaration")]
-    );
+    assert_eq!(cases(r#"{"total": 0, "complete": true, "hits": []}"#, ""), [passed(CASE)]);
 }
 
 #[test]
 fn an_answer_that_is_not_complete_or_not_available_fails_its_own_case_with_its_note() {
     assert_eq!(
         cases(r#"{"complete": false, "note": "cut by --limit", "hits": []}"#, ""),
-        [failed(
-            "noUnusedDeclaration",
-            "the answer of accio unused is not complete: cut by --limit"
-        )]
+        [failed(CASE, "the answer of accio unused is not complete: cut by --limit")]
     );
     assert_eq!(
         cases(r#"{"available": false, "note": "no index"}"#, ""),
-        [failed("noUnusedDeclaration", "accio unused has no answer: no index")]
+        [failed(CASE, "accio unused has no answer: no index")]
     );
 }
 
 #[test]
 fn text_instead_of_an_answer_fails_its_own_case_with_the_text() {
     let [(name, failure)]: [(String, Option<String>); 1] = cases("Error: no index at /h", "").try_into().expect("one case");
-    assert_eq!(name, "noUnusedDeclaration");
+    assert_eq!(name, CASE);
     let failure = failure.expect("a failure");
     assert!(failure.starts_with("accio unused printed no answer ("), "{failure}");
     assert!(failure.ends_with("):\nError: no index at /h"), "{failure}");
