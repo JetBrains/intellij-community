@@ -30,8 +30,10 @@ Run `bun plugins/terminal/docs/scripts/checks.ts` from the repository root after
 `config.yaml`, an `AGENTS.md` or this file, and after a move or a rename of a target or a test. Before a push, run `./community/tools/bt.cmd //plugins/terminal/docs:docs-site_test`. Both
 need an Ultimate checkout.
 
-The Safe Push check of the Terminal tests also runs the gate, but only for a change in `community/plugins/terminal`.
-A change of only an `AGENTS.md`, a README or a file in `docs/` does not start that check.
+The Safe Push check of the Terminal tests also runs the gate, for a change in `community/plugins/terminal`,
+`plugins/terminal`, `remote-dev/terminal` or `remote-dev/cwm-guest/plugins/terminal`. A change of only an
+`AGENTS.md`, a README or a Markdown file in `docs/` does not start that check. A change of the docs-site kernel or of
+`tools/openspec` does not start it either. After such a change, run the gate yourself.
 
 ## After a task
 
