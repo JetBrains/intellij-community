@@ -70,9 +70,6 @@
     <extensionPoint qualifiedName="intellij.vcs.github.titleAndDescriptionGenerator"
                     interface="org.jetbrains.plugins.github.pullrequest.ui.toolwindow.create.GHPRTitleAndDescriptionGeneratorExtension"
                     dynamic="true"/>
-    <extensionPoint qualifiedName="intellij.vcs.github.aiReviewExtension"
-                    interface="org.jetbrains.plugins.github.ai.GHPRAIReviewExtension"
-                    dynamic="true"/>
 
     <extensionPoint qualifiedName="intellij.vcs.github.aiSummaryExtension"
                     interface="org.jetbrains.plugins.github.ai.GHPRAISummaryExtension"

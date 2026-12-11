@@ -9,9 +9,7 @@ import com.intellij.collaboration.util.Hideable
 import com.intellij.openapi.editor.Editor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.jetbrains.plugins.github.ai.GHPRAICommentViewModel
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRCompactReviewThreadViewModel
-import javax.swing.Icon
 
 internal sealed interface GHPREditorMappedComponentModel : CodeReviewInlayModel.Ranged {
 
@@ -26,20 +24,10 @@ internal sealed interface GHPREditorMappedComponentModel : CodeReviewInlayModel.
 
   abstract class NewComment<VM : GHPRReviewNewCommentEditorViewModel>(val vm: VM) : GHPREditorMappedComponentModel,
                                                                                     CodeReviewInlayModel.Ranged.Adjustable
-
-  abstract class AIComment(val vm: GHPRAICommentViewModel) : GHPREditorMappedComponentModel, Hideable {
-    final override val key: Any = vm.key
-    final override val hiddenState = MutableStateFlow(false)
-
-    final override fun setHidden(hidden: Boolean) {
-      hiddenState.value = hidden
-    }
-  }
 }
 
-internal fun CoroutineScope.createRenderer(editor: Editor, model: GHPREditorMappedComponentModel, userIcon: Icon, activeRangesTracker: CodeReviewActiveRangesTracker): CodeReviewComponentInlayRenderer =
+internal fun CoroutineScope.createRenderer(editor: Editor, model: GHPREditorMappedComponentModel, activeRangesTracker: CodeReviewActiveRangesTracker): CodeReviewComponentInlayRenderer =
   when (model) {
     is GHPREditorMappedComponentModel.Thread<*> -> GHPRReviewThreadEditorInlayRenderer(this, editor, model, activeRangesTracker)
     is GHPREditorMappedComponentModel.NewComment<*> -> GHPRNewCommentEditorInlayRenderer(this, editor, model, activeRangesTracker)
-    is GHPREditorMappedComponentModel.AIComment -> GHPRAICommentEditorInlayRenderer(userIcon, model.vm)
   }

@@ -8,7 +8,6 @@ import com.intellij.collaboration.ui.VerticalListPanel
 import com.intellij.collaboration.ui.codereview.avatar.Avatar
 import com.intellij.collaboration.ui.codereview.avatar.CodeReviewAvatarUtils
 import com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsStatusComponentFactory
-import com.intellij.collaboration.ui.util.bindChildIn
 import com.intellij.collaboration.ui.util.bindContentIn
 import com.intellij.collaboration.ui.util.bindTextIn
 import com.intellij.collaboration.ui.util.toAnAction
@@ -17,7 +16,6 @@ import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.EdtImmediate
-import com.intellij.openapi.project.Project
 import com.intellij.ui.ExperimentalUI
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.components.panels.Wrapper
@@ -28,7 +26,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.plugins.github.ai.GHPRAIReviewExtension
 import org.jetbrains.plugins.github.api.data.GHRepositoryPermissionLevel
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestRequestedReviewer
 import org.jetbrains.plugins.github.i18n.GithubBundle
@@ -54,7 +51,6 @@ import javax.swing.JScrollPane
 object GHPRStatusChecksComponentFactory {
   fun create(
     parentScope: CoroutineScope,
-    project: Project,
     detailsVm: GHPRDetailsViewModel,
   ): JComponent {
     val scope = parentScope.childScope(this::class, Dispatchers.EdtImmediate)
@@ -89,10 +85,6 @@ object GHPRStatusChecksComponentFactory {
         statusIcon = { _, reviewState -> GHPRReviewerStateUIUtil.getStatusIcon(reviewState) },
         actionGroup = { reviewer, reviewState -> createReviewerActionGroup(scope, reviewFlowVm, reviewer, reviewState) },
       ))
-      bindChildIn(scope, GHPRAIReviewExtension.singleIn(scope)) { extension ->
-        if (extension == null) return@bindChildIn null
-        extension.createAIReviewAction(project, detailsVm.prId)
-      }
     }
     val scrollableStatusesPanel = ScrollPaneFactory.createScrollPane(statusesPanel, true).apply {
       isOpaque = false

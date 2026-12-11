@@ -188,7 +188,7 @@ internal class GHPRDiffViewModelImpl(
   }
 
   private fun CoroutineScope.createFileReviewVm(change: RefComparisonChange, diffData: GitTextFilePatchWithHistory) =
-    GHPRDiffReviewViewModelImpl(project, this, dataContext, dataProvider, change, diffData, threadsVm, mappedThreads)
+    GHPRDiffReviewViewModelImpl(this, dataContext, dataProvider, change, diffData, threadsVm, mappedThreads)
 
   suspend fun handleSelection(listener: (ListSelection<RefComparisonChange>?) -> Unit): Nothing {
     delegate.handleSelection(listener)

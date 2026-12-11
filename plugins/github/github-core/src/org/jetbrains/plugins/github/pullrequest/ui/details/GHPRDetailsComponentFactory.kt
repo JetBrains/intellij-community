@@ -75,7 +75,7 @@ object GHPRDetailsComponentFactory {
     val commits = CodeReviewDetailsCommitsComponentFactory.create(scope, detailsVm.changesVm) { commit: GHCommitModel ->
       createCommitsPopupPresenter(commit, detailsVm.securityService.ghostUser)
     }
-    val statusChecks = GHPRStatusChecksComponentFactory.create(scope, project, detailsVm)
+    val statusChecks = GHPRStatusChecksComponentFactory.create(scope, detailsVm)
     val actionsComponent = GHPRDetailsActionsComponentFactory.create(scope, project, detailsVm.reviewRequestState, detailsVm.reviewFlowVm)
 
     return JPanel(MigLayout(

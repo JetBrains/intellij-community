@@ -22,8 +22,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.plugins.github.ai.GHPRAIReviewExtension
-import org.jetbrains.plugins.github.ai.GHPRAIReviewViewModel
 import org.jetbrains.plugins.github.ai.GHPRAISummaryExtension
 import org.jetbrains.plugins.github.ai.GHPRAISummaryViewModel
 import org.jetbrains.plugins.github.pullrequest.config.GithubPullRequestsProjectUISettings
@@ -46,7 +44,6 @@ import org.jetbrains.plugins.github.pullrequest.ui.toolwindow.model.GHPRInfoView
 
 @ApiStatus.Internal
 internal interface GHPRViewModelContainer {
-  val aiReviewVm: StateFlow<GHPRAIReviewViewModel?>
   val aiSummaryVm: StateFlow<GHPRAISummaryViewModel?>
 
   val infoVm: GHPRInfoViewModel
@@ -81,10 +78,6 @@ internal class GHPRViewModelContainerImpl(
   override val infoVm: GHPRInfoViewModel by lazyInfoVm
   private val reviewVmHelper: GHPRReviewViewModelHelper by lazy { GHPRReviewViewModelHelper(cs, project, dataProvider) }
 
-  override val aiReviewVm: StateFlow<GHPRAIReviewViewModel?> =
-    GHPRAIReviewExtension.singleFlow
-      .mapScoped { it?.provideReviewVm(project, this, dataContext, dataProvider) }
-      .stateIn(cs, SharingStarted.Eagerly, null)
   override val aiSummaryVm: StateFlow<GHPRAISummaryViewModel?> =
     GHPRAISummaryExtension.singleFlow
       .mapScoped { extension ->

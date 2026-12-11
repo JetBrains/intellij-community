@@ -143,9 +143,8 @@ private suspend fun showReview(
     }
     launchNow {
       val activeRangesTracker = CodeReviewActiveRangesTracker()
-      val userIcon = fileVm.iconProvider.getIcon(fileVm.currentUser.url, 16)
       editor.renderInlays(model.inlays, HashingUtil.mappingStrategy(GHPREditorMappedComponentModel::key)) { inlayModel ->
-        createRenderer(editor, inlayModel, userIcon, activeRangesTracker).also { inlayRenderer ->
+        createRenderer(editor, inlayModel, activeRangesTracker).also { inlayRenderer ->
           launch {
             CodeReviewEditorInlayRangeOutlineUtils.showInlayOutline(editor, model, inlayModel, inlayRenderer, activeRangesTracker)
           }

@@ -8,7 +8,6 @@ import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.mapStateInNow
 import com.intellij.collaboration.async.mapStatefulToStateful
-import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
 import com.intellij.collaboration.ui.codereview.diff.UnifiedCodeReviewItemPosition
@@ -47,7 +46,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import org.jetbrains.plugins.github.ai.GHPRAICommentViewModel
 import org.jetbrains.plugins.github.pullrequest.GHPRStatisticsCollector
 import org.jetbrains.plugins.github.pullrequest.comment.GHSuggestedChange
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRCompactReviewThreadViewModel
@@ -85,8 +83,6 @@ internal class GHPRReviewDiffExtension : DiffExtension() {
             viewer.context.putUserData(GHPRDiffReviewViewModel.KEY, changeVm)
             if (changeVm == null) return@collectScoped
 
-            val userIcon = reviewVm.iconProvider.getIcon(reviewVm.currentUser.url, 16)
-
             if (settings.isAutomaticallyMarkAsViewed) {
               changeVm.setViewedState(isViewed = true)
             }
@@ -99,7 +95,7 @@ internal class GHPRReviewDiffExtension : DiffExtension() {
                 }
                 val activeRangesTracker = CodeReviewActiveRangesTracker()
                 editor.showCodeReview(model) { inlayModel ->
-                  createRenderer(editor, inlayModel, userIcon, activeRangesTracker).also { inlayRenderer ->
+                  createRenderer(editor, inlayModel, activeRangesTracker).also { inlayRenderer ->
                     launchNow {
                       CodeReviewEditorInlayRangeOutlineUtils.showInlayOutline(editor, model, inlayModel, inlayRenderer, activeRangesTracker)
                     }
@@ -129,10 +125,9 @@ private class DiffEditorModel(
 ) : GHPRReviewDiffEditorModel {
   private val threads = diffVm.threads.mapStatefulToStateful { MappedThread(this, it) }.stateInNow(cs, emptyList())
   private val newComments = diffVm.newComments.mapStatefulToStateful { MappedNewComment(this, it) }.stateInNow(cs, emptyList())
-  private val aiComments = diffVm.aiComments.mapStatefulToStateful { MappedAIComment(it) }.stateInNow(cs, emptyList())
 
   override val inlays: StateFlow<Collection<GHPREditorMappedComponentModel>> =
-    combineStateIn(cs, threads, newComments, aiComments) { threads, new, ai -> threads + new + ai }
+    combineStateIn(cs, threads, newComments) { threads, new -> threads + new }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val linesWithNewCommentsFlow: StateFlow<Set<Int>> =
@@ -289,13 +284,6 @@ private class DiffEditorModel(
         vm.requestFocus()
       }
     }
-  }
-
-  private inner class MappedAIComment(vm: GHPRAICommentViewModel)
-    : GHPREditorMappedComponentModel.AIComment(vm) {
-    override val isVisible: StateFlow<Boolean> = vm.isVisible
-    override val line: StateFlow<Int?> = MutableStateFlow(vm.location?.let(locationToLine))
-    override val range: StateFlow<LineRange?> = stateFlowOf(null)
   }
 }
 
