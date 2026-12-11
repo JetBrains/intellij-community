@@ -8,6 +8,7 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.python.pyproject.PyDependencyGroup
+import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.requirements.pyRequirement
 import com.intellij.python.requirements.pyRequirementVersionSpec
 import com.jetbrains.python.NON_INTERACTIVE_ROOT_TRACE_CONTEXT
@@ -72,6 +73,14 @@ fun PythonPackageManager.getInstalledPackageSnapshot(packageName: String, versio
 @ApiStatus.Internal
 fun PythonPackageManager.hasInstalledPackageSnapshot(packageName: String, version: String? = null): Boolean =
   getInstalledPackageSnapshot(packageName, version) != null
+
+/**
+ * Whether the last package list of the package manager of [interpreter] has the package [packageName]. It reads the
+ * list and does not wait. The list is empty before its first load.
+ */
+@ApiStatus.Internal
+fun isPackageInstalledInPackageManager(interpreter: PythonInterpreter, packageName: String): Boolean =
+  PythonPackageManager.forPythonInterpreter(interpreter).hasInstalledPackageSnapshot(packageName)
 
 
 @ApiStatus.Internal

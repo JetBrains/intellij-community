@@ -18,6 +18,7 @@ import com.jetbrains.python.configuration.findModuleInterpreterIfReady
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.PythonPackageManagerService
+import com.jetbrains.python.packaging.management.isPackageInstalledInPackageManager
 import com.jetbrains.python.psi.PyExpressionCodeFragment
 import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.psi.resolve.PackageAvailabilityService
@@ -74,7 +75,7 @@ internal class PackageAvailabilityServiceImpl : PackageAvailabilityService {
     val interpreter = findModuleInterpreterIfReady(module) ?: return false
 
     // 1. First check package manager (has its own snapshot cache)
-    if (isPackageInstalledInPackageManager(module.project, interpreter, spec.packageName)) {
+    if (isPackageInstalledInPackageManager(interpreter, spec.packageName)) {
       return true
     }
 
@@ -84,7 +85,7 @@ internal class PackageAvailabilityServiceImpl : PackageAvailabilityService {
 
   override fun isPackageAvailable(project: Project, interpreter: PythonInterpreter, spec: PackageAvailabilitySpec): Boolean {
     // 1. First check package manager (has its own snapshot cache)
-    if (isPackageInstalledInPackageManager(project, interpreter, spec.packageName)) {
+    if (isPackageInstalledInPackageManager(interpreter, spec.packageName)) {
       return true
     }
 
@@ -117,13 +118,6 @@ internal class PackageAvailabilityServiceImpl : PackageAvailabilityService {
     }
     val context = fromFoothold(file).copyWithMembers()
     return spec.fqns.any { resolveQualifiedName(QualifiedName.fromDottedString(it), context).isNotEmpty() }
-  }
-
-  private fun isPackageInstalledInPackageManager(project: Project, interpreter: PythonInterpreter, packageName: String): Boolean {
-    val packageManager = PythonPackageManager.forPythonInterpreter(interpreter)
-    val normalizedName = PyPackageName.from(packageName)
-    return packageManager.listInstalledPackagesSnapshot()
-      .any { it.normalizedName == normalizedName }
   }
 
   private fun canResolveFqnCached(module: Module, spec: PackageAvailabilitySpec): Boolean {
