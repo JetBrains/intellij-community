@@ -10,8 +10,6 @@
 //! of its test class. A link to a lane's generated file names no suite, because that file holds every suite of its
 //! lane.
 
-use bt_core::areas::Area;
-
 use bt_core::runtime::{Runtime, par_map};
 use bt_core::runtime::{read_text_or_none, walk_dirs};
 use regex::Regex;
@@ -57,9 +55,13 @@ impl SpecLink {
 /// A lane table without `specDir` and a checkout without the directory answer no spec, and so does a spec that
 /// cannot be read: the relation adds suites and never refuses, and the kernel spec check owns that every spec
 /// parses and resolves.
-pub(crate) fn read_spec_links(runtime: &dyn Runtime, area: &Area, own_suites: &(dyn Fn(&str) -> Vec<usize> + Sync)) -> Vec<SpecLink> {
+pub(crate) fn read_spec_links(
+    runtime: &dyn Runtime,
+    spec_dir: Option<&str>,
+    own_suites: &(dyn Fn(&str) -> Vec<usize> + Sync),
+) -> Vec<SpecLink> {
     let mut specs = Vec::new();
-    let roots = area.lanes().spec_dir().map(str::to_owned).into_iter().collect();
+    let roots = spec_dir.map(str::to_owned).into_iter().collect();
     walk_dirs(runtime, roots, |dir, entries, next| {
         for entry in entries {
             let child = format!("{dir}/{}", entry.name);

@@ -16,6 +16,8 @@ use bt_core::OsRuntime;
 use bt_core::areas::{AREAS_FILE, Area, Areas};
 use bt_core::lanes::Lanes;
 
+use crate::harness::Harness;
+
 /// The directory of the Air area.
 pub const AIR_DIR: &str = "plugins/air";
 
@@ -28,13 +30,14 @@ static AREAS: OnceLock<&'static Areas> = OnceLock::new();
 /// Reads `bt.json` of the checkout at `root`, and installs the Air area that it names. When the areas are installed
 /// already, it reads nothing.
 ///
-/// `bt.json` and every lane table that it names must be valid, as `bt` requires. The installed areas hold the Air area
-/// alone, because the controller resolves only in the Air area.
+/// `bt.json` and every lane table that it names must be valid, as `bt` requires, and the keys of the join in the Air
+/// lane table must be valid too. The installed areas hold the Air area alone, because the controller resolves only in
+/// the Air area.
 ///
 /// # Errors
 ///
-/// A BT refusal when `bt.json` or a lane table that it names cannot be read, and `air_area_missing` when `bt.json`
-/// names no Air area.
+/// A BT refusal when `bt.json` or a lane table that it names cannot be read or when the keys of the join are
+/// malformed, and `air_area_missing` when `bt.json` names no Air area.
 pub fn install(root: &Path) -> Result<(), Refusal> {
     if AREAS.get().is_some() {
         return Ok(());
@@ -43,7 +46,9 @@ pub fn install(root: &Path) -> Result<(), Refusal> {
     let areas = Areas::load(&runtime).map_err(refusal)?;
     let lanes_file = air_area_of(&areas)?.lanes_file().to_owned();
     let lanes = Lanes::load(&runtime, &lanes_file).map_err(refusal)?;
-    install_areas(Box::leak(Box::new(Areas::new(vec![Area::new(AIR_DIR, lanes_file, lanes)]))))
+    let area = Area::new(AIR_DIR, lanes_file, lanes);
+    Harness::of(&area).map_err(refusal)?;
+    install_areas(Box::leak(Box::new(Areas::new(vec![area]))))
 }
 
 /// Installs `areas`, which hold the Air area. The first call wins, and a later call keeps the areas of the first.

@@ -104,6 +104,7 @@ use bt_core::suites::{Affected, UnmappedPath, VIA_MODULE, Via, affected_answer, 
 use bt_core::{Refusal, fail_usage, paths};
 
 use crate::declarations::{Baseline, BaselineText, DeclarationIndex, Reach, SuiteRequests};
+use crate::harness::Harness;
 use crate::regex;
 use crate::specs::{SpecLink, VIA_SPEC, read_spec_links};
 
@@ -143,7 +144,8 @@ pub fn affected_suites(runtime: &dyn Runtime, area: &Area, paths: &[String], bas
         return Err(fail_usage("Name at least one changed path"));
     }
     let documents = read_suite_documents(runtime, area)?;
-    let join = SuiteJoin::new(runtime, area, &documents, baseline);
+    let harness = Harness::of(area)?;
+    let join = SuiteJoin::new(runtime, area, &harness, &documents, baseline);
     let (files, mut unmapped) = expand_directories(runtime, &normalize_paths(runtime, paths));
     // `via` accumulates every reason a suite is in the answer, so two paths reaching one suite produce one entry
     // carrying both. The paths are joined concurrently and merged in the order they were named.
@@ -162,6 +164,7 @@ pub fn affected_suites(runtime: &dyn Runtime, area: &Area, paths: &[String], bas
 struct SuiteJoin<'a> {
     runtime: &'a dyn Runtime,
     area: &'a Area,
+    harness: &'a Harness,
     documents: &'a [SuiteDocument],
     by_suite: HashMap<&'a str, usize>,
     /// The two files that are a suite: its document, and the source of its test class.
@@ -197,10 +200,11 @@ impl PathJoin {
 }
 
 impl<'a> SuiteJoin<'a> {
-    fn new(runtime: &'a dyn Runtime, area: &'a Area, documents: &'a [SuiteDocument], baseline: Baseline<'a>) -> Self {
+    fn new(runtime: &'a dyn Runtime, area: &'a Area, harness: &'a Harness, documents: &'a [SuiteDocument], baseline: Baseline<'a>) -> Self {
         let mut join = SuiteJoin {
             runtime,
             area,
+            harness,
             documents,
             by_suite: suites_by_id(documents),
             by_path: HashMap::new(),
@@ -226,7 +230,7 @@ impl<'a> SuiteJoin<'a> {
                 join.by_module.entry(module).or_default().push(index);
             }
         }
-        join.specs = read_spec_links(runtime, area, &|path| join.own_suites(path));
+        join.specs = read_spec_links(runtime, harness.spec_dir(), &|path| join.own_suites(path));
         join
     }
 
@@ -258,8 +262,8 @@ impl<'a> SuiteJoin<'a> {
         let lanes = self.area.lanes();
         if let Some((harness, served)) = modules
             .iter()
-            .find_map(|module| Some((module.as_str(), lanes.lane_wide_lanes(module)?)))
-            .or_else(|| lanes.lane_wide_path_lanes(path))
+            .find_map(|module| Some((module.as_str(), self.harness.lane_wide_lanes(module)?)))
+            .or_else(|| self.harness.lane_wide_path_lanes(path))
         {
             let serves = |index: usize| {
                 let lane = self.documents[index].lane_name(lanes);
@@ -354,7 +358,7 @@ impl<'a> SuiteJoin<'a> {
     /// of the module so, the path is no Kotlin source and no vocabulary file of it, or the sources cannot be read. The
     /// caller answers lane-wide for `None`.
     fn declaration_reach(&self, module: &str, path: &str, text: &str) -> Option<Reach> {
-        let reach = self.area.lanes().declaration_reach(module)?;
+        let reach = self.harness.declaration_reach(module)?;
         let is_vocabulary = reach.vocabulary.as_deref() == Some(path);
         let in_sources = path.ends_with(".kt")
             && reach
@@ -381,7 +385,7 @@ impl<'a> SuiteJoin<'a> {
 
     /// The declaration index of `module`, built on its first use.
     fn declaration_index(&self, module: &str) -> Option<Arc<Option<DeclarationIndex>>> {
-        let reach = self.area.lanes().declaration_reach(module)?;
+        let reach = self.harness.declaration_reach(module)?;
         let mut indexes = avl_base::sync::lock(&self.indexes);
         if let Some(index) = indexes.get(module) {
             return Some(Arc::clone(index));

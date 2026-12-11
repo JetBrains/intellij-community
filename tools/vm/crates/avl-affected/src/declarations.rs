@@ -64,11 +64,11 @@ use std::sync::OnceLock;
 
 use bt_core::areas::Area;
 use bt_core::catalog::{SuiteDocument, read_suite_documents};
-use bt_core::lanes::DeclarationReach;
 use bt_core::runtime::walk_dirs;
 use bt_core::runtime::{Runtime, par_map, repo_file};
 use serde_json::Value;
 
+use crate::harness::{DeclarationReach, Harness};
 use crate::regex;
 use kotlin::{Kind, Source};
 
@@ -719,8 +719,8 @@ impl DeclarationReport {
     /// A module that the lane table joins by no declaration, a catalog that cannot be read, or a source that cannot be
     /// read.
     pub fn read(runtime: &dyn Runtime, area: &Area, module: &str) -> Result<Self, String> {
-        let reach = area
-            .lanes()
+        let harness = Harness::of(area).map_err(|refused| refused.message)?;
+        let reach = harness
             .declaration_reach(module)
             .ok_or_else(|| format!("the lane table joins no source of {module} by declaration"))?;
         let documents = read_suite_documents(runtime, area).map_err(|refused| refused.message)?;

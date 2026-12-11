@@ -16,6 +16,7 @@ checkout-files.workspace = true
 distpath.workspace = true
 refusal.workspace = true
 regex.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

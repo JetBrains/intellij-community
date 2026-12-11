@@ -8,6 +8,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use refusal::Refusal;
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
 
 use crate::accio::parse_files;
@@ -36,11 +37,8 @@ use crate::selector::Resolution;
 ///   one document per generated suite; `flowTextDir`, where the flow text generator writes one plain-text rendering
 ///   per story flow.
 /// - `specDir`, `laneWideModules`, `laneWidePaths` and `declarationReach`: what the Air UI-lane controller joins a
-///   changed path through. `specDir` is where the specs live. `laneWideModules` names every JPS module that holds the
-///   lane harness, with the lanes it serves (`[]` is every lane). `laneWidePaths` names every harness file or
-///   directory that no module of the area holds, by its repo-relative path, in the same shape. `declarationReach`
-///   names the harness modules whose Kotlin sources the controller joins by declaration, each a [`DeclarationReach`].
-///   This crate reads none of them.
+///   changed path through. The controller reads them from [`Lanes::text`]. This crate reads none of them, and accepts
+///   them so that an unknown key stays a refusal.
 /// - `affected`: what `--affected` reads beside the Bazel graph, an [`AffectedInputs`].
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -50,20 +48,23 @@ pub struct Lanes {
     #[serde(default)]
     flow_text_dir: Option<String>,
     #[serde(default)]
-    spec_dir: Option<String>,
-    #[serde(default)]
     integration_root: Option<String>,
     #[serde(default)]
     tags: Vec<TagSpec>,
     #[serde(default)]
-    lane_wide_modules: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
-    lane_wide_paths: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
-    declaration_reach: BTreeMap<String, DeclarationReach>,
-    #[serde(default)]
     affected: AffectedInputs,
     lanes: Vec<LaneSpec>,
+    #[serde(default, rename = "specDir")]
+    _spec_dir: IgnoredAny,
+    #[serde(default, rename = "laneWideModules")]
+    _lane_wide_modules: IgnoredAny,
+    #[serde(default, rename = "laneWidePaths")]
+    _lane_wide_paths: IgnoredAny,
+    #[serde(default, rename = "declarationReach")]
+    _declaration_reach: IgnoredAny,
+    /// The table as [`Lanes::parse`] got it.
+    #[serde(skip)]
+    text: String,
 }
 
 /// What a lane run with `--affected` reads beside the Bazel graph, see [`crate::affected_targets`].
@@ -79,23 +80,6 @@ pub struct AffectedInputs {
     /// segments. A changed path that a glob matches selects the target.
     #[serde(default)]
     pub checkout_readers: BTreeMap<String, Vec<String>>,
-}
-
-/// A harness module whose Kotlin sources the Air UI-lane controller joins by declaration: a changed declaration reaches
-/// the suites whose requests reach it, and only a declaration that every suite reaches is lane-wide. All paths are
-/// repo-relative.
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct DeclarationReach {
-    /// The source directories of the module, and those of the modules that call into it inside the IDE.
-    pub sources: Vec<String>,
-    /// The module descriptors whose classes the IDE creates by itself, such as a service or an HTTP handler.
-    pub descriptors: Vec<String>,
-    /// The simple name of the sealed type of every request that the server decodes.
-    pub request_type: String,
-    /// The flow vocabulary file of the module, which the controller joins by its entries.
-    #[serde(default)]
-    pub vocabulary: Option<String>,
 }
 
 /// The suite catalog of a lane table: the two paths the suite join reads, both repo-relative.
@@ -223,7 +207,8 @@ fn one_or_many<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>
 impl Lanes {
     /// Parses a lane table, and answers why it is not one otherwise.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let lanes: Self = serde_json::from_str(text).map_err(|error| error.to_string())?;
+        let mut lanes: Self = serde_json::from_str(text).map_err(|error| error.to_string())?;
+        text.clone_into(&mut lanes.text);
         if lanes.flow_profile_dir.is_some() != lanes.flow_text_dir.is_some() {
             return Err("a suite catalog names flowProfileDir and flowTextDir together".to_owned());
         }
@@ -235,15 +220,6 @@ impl Lanes {
         lanes.check_tags()?;
         lanes.check_document_lanes()?;
         lanes.check_affected()?;
-        if let Some(module) = lanes
-            .declaration_reach
-            .keys()
-            .find(|module| !lanes.lane_wide_modules.contains_key(*module))
-        {
-            return Err(format!(
-                "declarationReach names {module}, which laneWideModules does not name: the reach narrows a harness module"
-            ));
-        }
         Ok(lanes)
     }
 
@@ -410,8 +386,9 @@ impl Lanes {
         &self.affected
     }
 
-    pub fn spec_dir(&self) -> Option<&str> {
-        self.spec_dir.as_deref()
+    /// The table as [`Lanes::parse`] got it, for a reader of the keys that this crate does not read.
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     pub fn integration_root(&self) -> Option<&str> {
@@ -436,43 +413,6 @@ impl Lanes {
     /// The lane axis, in table order.
     pub fn lane_tags(&self) -> impl Iterator<Item = &TagSpec> {
         self.tags.iter().filter(|tag| tag.axis == TagAxis::Lane)
-    }
-
-    /// The lanes a harness module serves, `[]` meaning every lane, or `None` when the module is not the harness.
-    /// The module name must match exactly: the dotted-prefix rule of the module relation would make a parent module
-    /// cover every test module under it, and those run in no UI lane.
-    pub fn lane_wide_lanes(&self, module: &str) -> Option<&[String]> {
-        self.lane_wide_modules.get(module).map(Vec::as_slice)
-    }
-
-    pub fn lane_wide_modules(&self) -> impl Iterator<Item = (&str, &[String])> {
-        self.lane_wide_modules
-            .iter()
-            .map(|(module, lanes)| (module.as_str(), lanes.as_slice()))
-    }
-
-    /// The harness directory that holds a repo-relative path, with the lanes it serves (`[]` meaning every lane), or
-    /// `None` when no harness directory holds the path. A directory holds itself and every path under it. When two
-    /// directories hold the path, the longer one answers.
-    pub fn lane_wide_path_lanes(&self, path: &str) -> Option<(&str, &[String])> {
-        self.lane_wide_paths()
-            .filter(|(directory, _)| {
-                path.strip_prefix(directory)
-                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-            })
-            .max_by_key(|(directory, _)| directory.len())
-    }
-
-    /// How the controller joins the Kotlin sources of a harness module by declaration, or `None` when every path of
-    /// the module is lane-wide.
-    pub fn declaration_reach(&self, module: &str) -> Option<&DeclarationReach> {
-        self.declaration_reach.get(module)
-    }
-
-    pub fn lane_wide_paths(&self) -> impl Iterator<Item = (&str, &[String])> {
-        self.lane_wide_paths
-            .iter()
-            .map(|(directory, lanes)| (directory.as_str(), lanes.as_slice()))
     }
 
     /// The tags a broad local run excludes: the categories with an exclusion reason, in table order.

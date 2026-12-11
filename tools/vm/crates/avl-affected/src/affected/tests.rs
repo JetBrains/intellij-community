@@ -617,9 +617,9 @@ fn a_headless_module_under_the_harness_is_not_the_harness() {
 #[test]
 fn every_lane_the_harness_list_names_is_a_lane_the_controller_runs() {
     crate::bridge::install_fixture();
-    let lanes = air_area().lanes();
-    let integration = lanes.integration_lane_names();
-    for (entry, served) in lanes.lane_wide_modules().chain(lanes.lane_wide_paths()) {
+    let integration = air_area().lanes().integration_lane_names();
+    let harness = Harness::of(air_area()).expect("the fixture lane table holds valid keys of the join");
+    for (entry, served) in harness.lane_wide_modules().chain(harness.lane_wide_paths()) {
         for lane in served {
             assert!(
                 integration.contains(&lane.as_str()),

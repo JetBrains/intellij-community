@@ -163,8 +163,8 @@ data class AirFlowActionAuthoredStep(val suite: String, val key: String) : AirUi
     }
     // The lane table names more source directories and descriptors of the module. Each one that the tree does not hold
     // gets a stub, so that the index can read it.
-    let reach = area()
-        .lanes()
+    let harness = Harness::of(area()).expect("the fixture lane table holds valid keys of the join");
+    let reach = harness
         .declaration_reach(MODULE)
         .expect("the lane table joins the bridge by declaration");
     for (index, source) in reach.sources.iter().enumerate() {

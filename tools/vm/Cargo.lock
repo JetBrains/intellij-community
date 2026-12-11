@@ -175,6 +175,7 @@ dependencies = [
  "pretty_assertions",
  "refusal",
  "regex",
+ "serde",
  "serde_json",
 ]
 
