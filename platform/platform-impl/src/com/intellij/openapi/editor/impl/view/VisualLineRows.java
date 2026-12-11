@@ -9,7 +9,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The visual lines of an editor from one line on: the y of each line, and the indent of the soft wrap that starts it.
+ * The visual lines of an editor from one line on. For each line, it keeps the y range of the line and the indent of the
+ * soft wrap that starts it.
  * <p>
  * It reads each visual line once. A call for a later line goes on from the line where the last call stopped. A call for a
  * line before the first one reads the lines again from that line.
@@ -24,6 +25,7 @@ final class VisualLineRows {
   private @Nullable VisualLinesIterator iterator; // the next visual line to read
   private int firstLine; // the first visual line that the rows hold
   private int[] ys = EMPTY;
+  private int[] bottomYs = EMPTY;
   private int[] softWrapIndents = EMPTY;
   private int size;
 
@@ -41,14 +43,23 @@ final class VisualLineRows {
   }
 
   /**
-   * Returns the y of {@code visualLine}, as {@link EditorView#visualLineToY} gives it. Returns {@link Integer#MAX_VALUE}
-   * when the editor has no such visual line.
+   * Returns the top of the whole {@code visualLine}, as {@link EditorView#visualLineToYRange} gives it.
+   * Returns {@link Integer#MAX_VALUE} when the editor has no such visual line.
    */
   int y(int visualLine) {
     if (!read(visualLine)) {
       return Integer.MAX_VALUE;
     }
     return ys[visualLine - firstLine];
+  }
+
+  /**
+   * Returns the bottom of the whole {@code visualLine}, as {@link EditorView#visualLineToYRange} gives it.
+   * The visual line must exist.
+   */
+  int bottomY(int visualLine) {
+    read(visualLine);
+    return bottomYs[visualLine - firstLine];
   }
 
   /**
@@ -77,19 +88,22 @@ final class VisualLineRows {
       if (iterator.startsWithSoftWrap()) {
         softWrapIndent = softWraps.get(iterator.getStartOrPrevWrapIndex()).getIndentInColumns();
       }
-      add(iterator.getY(), softWrapIndent);
+      int y = iterator.getY();
+      add(y, y + iterator.getLineHeight(), softWrapIndent);
       iterator.advance();
     }
     return true;
   }
 
-  private void add(int y, int softWrapIndent) {
+  private void add(int y, int bottomY, int softWrapIndent) {
     if (size == ys.length) {
       int capacity = Math.max(16, size * 2);
       ys = Arrays.copyOf(ys, capacity);
+      bottomYs = Arrays.copyOf(bottomYs, capacity);
       softWrapIndents = Arrays.copyOf(softWrapIndents, capacity);
     }
     ys[size] = y;
+    bottomYs[size] = bottomY;
     softWrapIndents[size] = softWrapIndent;
     size++;
   }

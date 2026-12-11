@@ -582,6 +582,22 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testIndentGuideToDocumentEndOverCustomFoldRegion() {
+    myFixture.runTest(() -> {
+      String text = "  a\n    b\n    c";
+      myFixture.initText(text);
+      myFixture.getEditor().getColorsScheme().setColor(EditorColors.INDENT_GUIDE_COLOR, Color.red);
+      RangeHighlighter guide = addRangeHighlighter(0, text.length(), 0, null);
+      guide.setCustomRenderer(IndentGuideHighlighterRenderer.GUIDE);
+      assertNotNull(myFixture.addCustomFoldRegion(2, 2, 50));
+      int lineHeight = myFixture.getEditor().getLineHeight();
+      BufferedImage image = paintEditor(false, null, null);
+      assertEquals(lineHeight + 50, rowsWithColor(image, Color.red), "the guide covers the whole last line");
+      checkPartialRepaint(2);
+    });
+  }
+
+  @Test
   public void testIndentGuideFromBlankLine() {
     myFixture.runTest(() -> {
       addRedIndentGuide("  a\n\n    b\n  c\nx", 1, 3);

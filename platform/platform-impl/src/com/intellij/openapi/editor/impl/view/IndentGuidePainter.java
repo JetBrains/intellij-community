@@ -69,7 +69,6 @@ public final class IndentGuidePainter {
   private final VisualLineRows visualLineRows;
   private final Rectangle clip;
   private final CaretGuideRule caretGuideRule;
-  private final int lineHeight;
   private final int shift; // the x of a guide line from the x of its column
   private final @Nullable Color guideColor;
   private final @Nullable Color caretGuideColor;
@@ -117,7 +116,6 @@ public final class IndentGuidePainter {
     this.clipFirstVisualLine = clipFirstVisualLine;
     this.clipLastVisualLine = clipLastVisualLine;
     this.caretGuideRule = caretGuideRule;
-    this.lineHeight = viewSnapshot.lineHeight();
     this.shift = EditorPainter.getIndentGuideShift(viewSnapshot.metrics().editorFontSize());
     this.guideColor = scheme.getColor(EditorColors.INDENT_GUIDE_COLOR);
     this.caretGuideColor = scheme.getColor(EditorColors.SELECTED_INDENT_GUIDE_COLOR);
@@ -167,7 +165,7 @@ public final class IndentGuidePainter {
       indentOffset = indentOffset(openingLine);
     }
     int indentVisualLine = view.offsetToVisualLine(indentOffset, openingLine, false);
-    int minY = lineY(indentVisualLine) + lineHeight;
+    int minY = lineBottomY(indentVisualLine);
     int clipBottom = clip.y + clip.height;
     if (minY >= clipBottom) {
       return;
@@ -190,7 +188,7 @@ public final class IndentGuidePainter {
    */
   public void paintPart(Graphics2D g, VisualPosition guideStart, int endVisualLine, int indentOffset, int endOffset) {
     guideCount++;
-    int minY = lineY(guideStart.line) + lineHeight;
+    int minY = lineBottomY(guideStart.line);
     int maxY = visibleEndY(endVisualLine);
     if (maxY <= minY) {
       return;
@@ -283,13 +281,14 @@ public final class IndentGuidePainter {
       if (rowY >= maxY) {
         break;
       }
-      if (rowY + lineHeight > segmentY) {
+      int rowBottomY = visualLineRows.bottomY(visualLine);
+      if (rowBottomY > segmentY) {
         int softWrapIndent = visualLineRows.softWrapIndent(visualLine);
         if (softWrapIndent >= 0 && softWrapIndent < guideColumn) {
           if (segmentY < rowY) {
             drawLine(g, x, segmentY, rowY - 1, zombie);
           }
-          segmentY = rowY + lineHeight;
+          segmentY = rowBottomY;
         }
       }
     }
@@ -313,13 +312,31 @@ public final class IndentGuidePainter {
   }
 
   /**
-   * Returns the y of a visual line, as {@link EditorView#visualLineToY} gives it.
+   * Returns the top of the whole visual line, as {@link EditorView#visualLineToYRange} gives it.
    */
-  private int lineY(int visualLine) {
-    if (guideCount > 1 && visualLineRows.hasSoftWraps() && isClipLine(visualLine)) {
+  private int lineTopY(int visualLine) {
+    if (isRowLine(visualLine)) {
       return visualLineRows.y(visualLine);
     }
-    return view.visualLineToY(visualLine);
+    return view.visualLineToYRange(visualLine)[0];
+  }
+
+  /**
+   * Returns the bottom of the whole visual line, as {@link EditorView#visualLineToYRange} gives it.
+   */
+  private int lineBottomY(int visualLine) {
+    if (isRowLine(visualLine)) {
+      return visualLineRows.bottomY(visualLine);
+    }
+    return view.visualLineToYRange(visualLine)[1];
+  }
+
+  /**
+   * Tells whether the y range of a visual line comes from the visual line rows. From the second guide on, the rows hold
+   * the clip lines of an editor with soft wraps.
+   */
+  private boolean isRowLine(int visualLine) {
+    return guideCount > 1 && visualLineRows.hasSoftWraps() && isClipLine(visualLine);
   }
 
   /**
@@ -341,10 +358,9 @@ public final class IndentGuidePainter {
    * to the document end also covers the last line. Returns {@link Integer#MIN_VALUE} when the guide ends above the clip.
    */
   private int visibleEndY(int endVisualLine) {
-    int endY = lineY(endVisualLine);
-    if (endVisualLine == documentEndVisualLine()) {
-      endY += lineHeight;
-    }
+    int endY = endVisualLine == documentEndVisualLine()
+               ? lineBottomY(endVisualLine)
+               : lineTopY(endVisualLine);
     if (endY <= clip.y) {
       return Integer.MIN_VALUE;
     }
