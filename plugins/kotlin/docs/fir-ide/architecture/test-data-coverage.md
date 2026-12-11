@@ -222,6 +222,39 @@ fun <T : CharSequence> b2(t: T, h: Holder) = t === h
 // Actual:   t == h   // EQUALITY_NOT_APPLICABLE
 ```
 
+### Checks that the action removes
+
+An action can remove a check that the result makes redundant, for example a `null` check of a parameter that becomes non-null.
+The compiler reports such a check with a warning, for example `USELESS_ELVIS` or `SENSELESS_NULL_IN_WHEN`.
+Make a list of all the forms of the check. Then write one case for each form, and one case for each removal with a comment in it.
+Vary these:
+- each form of the check: `== null`, `!= null`, `?.`, `?:`, `as?`, and a `null` condition of `when`;
+- the `when` subject as an expression, and as a `val` subject variable;
+- a value that can still be `null`: a Java platform type, a type parameter, and a nullable return type;
+- a comment in the removed part, for each form.
+
+Use an Analysis API helper for nullability, for example `KaType.isNullable`.
+`isMarkedNullable` is `false` for a platform type, so the action removes a check that the result still needs.
+A fix of one form does not prove the other forms.
+KTIJ-41463 kept the comments in a removed safe call, but not in a removed elvis or a removed cast.
+
+KTIJ-41521 and KTIJ-41522, quick fix "Add 'equals(other: C)' and call it from 'equals(Any?)'".
+The fix removed an elvis on a platform type, lost a comment in a removed elvis, and kept a `null ->` branch of `when`.
+
+```kotlin
+val p = other?.f?.parent ?: return false   // File.getParent() can return null
+// Expected: val p = other.f.parent ?: return false
+// Actual:   val p = other.f.parent         // equals gives a different result
+
+val ov = other?.v /* keep */ ?: return false
+// Expected: val ov = other.v /* keep */
+// Actual:   val ov = other.v
+
+when (val ov = other?.v) { null -> false; else -> v == ov }
+// Expected: when (val ov = other.v) { else -> v == ov }
+// Actual:   the null branch stays   // SENSELESS_NULL_IN_WHEN
+```
+
 ### Java
 
 Vary these:
