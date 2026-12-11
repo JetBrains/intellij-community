@@ -588,11 +588,6 @@ impl Runtime for FakeRuntime {
         result
     }
 
-    /// Records the argv and answers the scripted result, whose output stands for the stdout of the child.
-    fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult {
-        self.scripted_spawn(command)
-    }
-
     /// Records the call and answers it from [`State::accio`]. A `files` call without a scripted answer lists the files
     /// of the tree whose name is the pattern, under the directory of `--scope`.
     fn accio(&self, args: &[&str]) -> Result<String, Refusal> {

@@ -232,9 +232,6 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
         fn spawn(&self, command: &[OsString], heartbeat: Option<bt_core::runtime::Heartbeat<'_>>) -> SpawnResult {
             self.0.spawn(command, heartbeat)
         }
-        fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult {
-            self.0.spawn_streaming(command)
-        }
         fn home_dir(&self) -> Option<PathBuf> {
             self.0.home_dir()
         }

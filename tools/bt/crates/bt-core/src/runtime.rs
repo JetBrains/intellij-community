@@ -117,14 +117,6 @@ pub trait Runtime: Sync {
     /// code 127, a run outcome the classifier can reason about rather than an error to re-classify.
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult;
 
-    /// Runs a child to completion, passes each line of its stderr to [`Runtime::write_error`] as it comes, and answers
-    /// its whole stdout as the [`SpawnResult`] output. Never fails, as [`Runtime::spawn`].
-    ///
-    /// The stdin of the child is a pipe that the runtime keeps open and never writes, until the child exits. So the
-    /// child sees the end of its stdin only when this process is gone. `bt --host` relies on it: ssh passes the end
-    /// to the host, and the host stops the run.
-    fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult;
-
     /// The stdout of one call of the pinned accio of the checkout, as `--format json` prints it. `args` are the
     /// command and its arguments, such as `["symbol", "FooTest", "--kind", "class"]`. The runtime adds the project
     /// and the format.

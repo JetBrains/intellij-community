@@ -323,49 +323,6 @@ pub fn spawn_child(dir: Option<&Path>, command: &[OsString], heartbeat: Option<H
     command_for(dir, command).map_or_else(nothing_to_spawn, |child| run_to_end(child, HEARTBEAT_INTERVAL, heartbeat))
 }
 
-/// Runs a child to completion, in `dir` when one is given, with the stdin and the streams of
-/// [`Runtime::spawn_streaming`]: each stderr line goes to `error_line` as it comes, and the output is the whole stdout.
-///
-/// Never fails, as [`spawn_child`].
-pub fn spawn_streaming_child(dir: Option<&Path>, command: &[OsString], error_line: &(dyn Fn(&str) + Sync)) -> SpawnResult {
-    command_for(dir, command).map_or_else(nothing_to_spawn, |child| stream_to_end(child, error_line))
-}
-
-/// Runs a prepared command to completion, with the stdin and the streams of [`spawn_streaming_child`].
-fn stream_to_end(mut child: Command, error_line: &(dyn Fn(&str) + Sync)) -> SpawnResult {
-    let mut process = match spawn_piped(&mut child) {
-        Ok(process) => process,
-        Err(refusal) => return refusal,
-    };
-    // Held, never written, and dropped only after the child is reaped: the end of the stdin is the signal that this
-    // process is gone.
-    let stdin = process.stdin.take();
-    let (Some(mut stdout), Some(stderr)) = (process.stdout.take(), process.stderr.take()) else {
-        return SpawnResult {
-            exit_code: 127,
-            output: format!("{}: the pipes of the child are missing", child.get_program().to_string_lossy()),
-        };
-    };
-    let output = thread::scope(|scope| {
-        scope.spawn(move || {
-            let mut reader = BufReader::new(stderr);
-            let mut line = Vec::new();
-            while matches!(reader.read_until(b'\n', &mut line), Ok(read) if read > 0) {
-                let text = String::from_utf8_lossy(&line);
-                error_line(text.trim_end_matches(['\n', '\r']));
-                line.clear();
-            }
-        });
-        let mut bytes = Vec::new();
-        // What arrived before a broken pipe is what the child said; waiting for it is still the right answer.
-        let _ = stdout.read_to_end(&mut bytes);
-        String::from_utf8_lossy(&bytes).into_owned()
-    });
-    let waited = process.wait();
-    drop(stdin);
-    reaped(waited, output)
-}
-
 fn command_for(dir: Option<&Path>, command: &[OsString]) -> Option<Command> {
     let (program, args) = command.split_first()?;
     let mut child = isolated_command(program);
@@ -381,12 +338,6 @@ fn nothing_to_spawn() -> SpawnResult {
         exit_code: 127,
         output: "nothing to spawn: the command line is empty".to_owned(),
     }
-}
-
-/// Starts a prepared command with a pipe on each of its three descriptors.
-fn spawn_piped(child: &mut Command) -> Result<std::process::Child, SpawnResult> {
-    child.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    child.spawn().map_err(|error| could_not_start(child, &error))
 }
 
 /// Starts a prepared command with stdout and stderr on one pipe, and answers the child, the read end and the program.
@@ -874,15 +825,6 @@ impl Runtime for OsRuntime {
             Spawner::Refuse => refuse_spawn(command),
             Spawner::Child => spawn_child(None, command, heartbeat),
             Spawner::ChildIn(dir) => spawn_child(Some(dir), command, heartbeat),
-        }
-    }
-
-    fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult {
-        let error_line = |line: &str| (self.write_error)(line);
-        match &self.spawner {
-            Spawner::Refuse => refuse_spawn(command),
-            Spawner::Child => spawn_streaming_child(None, command, &error_line),
-            Spawner::ChildIn(dir) => spawn_streaming_child(Some(dir), command, &error_line),
         }
     }
 
