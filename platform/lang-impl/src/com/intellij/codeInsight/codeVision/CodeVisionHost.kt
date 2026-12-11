@@ -463,9 +463,20 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
       .restartTimerOnAdd(true)
       .runBatched { updateProvidersBatch(it) }
 
+    // A provider invalidates itself when its result arrives, not on every keystroke. The short throttle
+    // only merges the providers that answer together, so their lenses do not wait for the debounce above.
+    val providerResultsUpdateQueue = DebouncedUpdates.forScope<UpdateLensesRequest>(
+      editorLifetime.coroutineScope, "${CodeVisionHost::class.simpleName!!}ProviderResults", 50.milliseconds)
+      .withContext(Dispatchers.EDT + ClientId.coroutineContext())
+      .withComponentModality(editor.contentComponent)
+      .runBatched { updateProvidersBatch(it) }
+
     fun pokeEditor(request: UpdateLensesRequest = UpdateLensesRequest.All) {
       context.notifyPendingLenses()
-      frontLensesUpdateQueue.queue(request)
+      when (request) {
+        is UpdateLensesRequest.Specific -> providerResultsUpdateQueue.queue(request)
+        is UpdateLensesRequest.All -> frontLensesUpdateQueue.queue(request)
+      }
     }
 
     invalidateProviderSignal.advise(editorLifetime) {
