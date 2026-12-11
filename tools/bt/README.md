@@ -48,9 +48,8 @@ HEAD and `master`, or of HEAD and `<rev>`: the commits after the merge base, the
 file that git does not ignore. A `git diff` of the two trees gives the commits, and one `git status` gives the local
 changes. The status runs in the mode of `status.showUntrackedFiles`, because git keeps the untracked cache of the index
 only for that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The
-status reads and refreshes `bt-status-index-<size>-<mtime>`, a copy of the index in the git directory, so the fsmonitor
-token and the untracked cache stay current and the status takes about 1 s in the monorepo. `--affected` takes no
-selector and no `--filter`.
+status writes no index. `brd lease get` hands out a lease whose index holds a current fsmonitor token and untracked
+cache, so the status takes about 1.4 s in the monorepo. `--affected` takes no selector and no `--filter`.
 
 A path joins the selection by the first rule that answers:
 

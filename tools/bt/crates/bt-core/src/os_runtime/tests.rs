@@ -597,55 +597,6 @@ fn the_local_changes_leave_out_nested_checkouts_and_ignored_files() {
     );
 }
 
-/// The names of the copies of the index for the status in the git directory of the lease.
-fn status_index_names(lease_git_dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(lease_git_dir)
-        .expect("the git directory lists")
-        .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
-        .filter(|name| name.starts_with(STATUS_INDEX_PREFIX))
-        .collect();
-    names.sort();
-    names
-}
-
-/// The status reads a copy of the index in the git directory of the lease and never writes the index of the lease. A
-/// change of the index gives a new copy, which replaces the old one. A file that is staged and then edited back to HEAD
-/// is a local change.
-#[test]
-fn the_status_reads_a_copy_of_the_index_that_follows_each_change_of_the_index() {
-    let Some(dir) = repository_dir() else {
-        return;
-    };
-    let main = dir.path().join("main");
-    write_in(&main, "src/A.kt", "first");
-    commit_everything(&main);
-    let repo = &add_lease(&main);
-    let lease_git_dir = main.join(".git/worktrees/lease");
-    let index = lease_git_dir.join("index");
-    let runtime = OsRuntime::builder(repo).build();
-
-    runtime.changed_paths("HEAD").expect("git reads a clean checkout");
-    let first = status_index_names(&lease_git_dir);
-    assert_eq!(first.len(), 1, "{first:?}");
-
-    write_in(repo, "src/A.kt", "second");
-    let index_bytes = std::fs::read(&index).expect("the index reads");
-    assert_eq!(runtime.changed_paths("HEAD").expect("git reads a changed checkout"), ["src/A.kt"]);
-    assert_eq!(
-        std::fs::read(&index).expect("the index reads"),
-        index_bytes,
-        "the index of the lease changed"
-    );
-    assert_eq!(status_index_names(&lease_git_dir), first, "an unchanged index keeps its copy");
-
-    git_in(repo, &["add", "src/A.kt"], None);
-    write_in(repo, "src/A.kt", "first");
-    assert_eq!(runtime.changed_paths("HEAD").expect("git reads a changed checkout"), ["src/A.kt"]);
-    let second = status_index_names(&lease_git_dir);
-    assert_eq!(second.len(), 1, "{second:?}");
-    assert_ne!(second, first, "a changed index keeps the old copy");
-}
-
 /// The pathspecs of the untracked directories go in parts of at most the limit, one separator byte for each name, in
 /// their order. A name over the limit is a part of its own.
 #[test]

@@ -530,12 +530,7 @@ impl Tail {
 /// The environment and the stdin of one [`git`] command.
 #[derive(Clone, Copy, Default)]
 struct Git<'a> {
-    /// The index file the command reads and writes, in place of the index of the checkout.
-    index: Option<&'a Path>,
     input: Option<&'a [u8]>,
-    /// The command may write a refresh of its index file. Only for a copy of the index that bt owns, see
-    /// [`status_index`].
-    refresh: bool,
 }
 
 /// The mode of the untracked files for the `git status` of [`local_change_paths`].
@@ -577,23 +572,15 @@ fn untracked_mode(root: &Path) -> io::Result<UntrackedMode> {
 /// each untracked directory that the status names. These are the paths of `git status --untracked-files=all`, without
 /// an untracked nested checkout.
 ///
-/// The status reads the copy of [`status_index`]. When bt cannot keep that copy, or the status of the copy fails, the
-/// status reads the index of the checkout and writes nothing.
+/// The status writes nothing, so it uses the fsmonitor token and the untracked cache that the index of the checkout
+/// holds. `brd lease get` hands out a lease whose index holds current ones.
 fn local_change_paths(root: &Path) -> io::Result<Vec<Vec<u8>>> {
     let mode = untracked_mode(root)?;
-    let args = ["status", "--porcelain=v1", "-z", mode.option(), "--no-renames"];
-    let of_copy = status_index(root).and_then(|copy| {
-        let with_copy = Git {
-            index: Some(&copy),
-            refresh: true,
-            ..Git::default()
-        };
-        git(root, &args, &with_copy).ok()
-    });
-    let status = match of_copy {
-        Some(status) => status,
-        None => git(root, &args, &Git::default())?,
-    };
+    let status = git(
+        root,
+        &["status", "--porcelain=v1", "-z", mode.option(), "--no-renames"],
+        &Git::default(),
+    )?;
     // Each entry is `XY <path>`. A path that ends with `/` is an untracked directory in the normal mode, or a nested
     // checkout, which `update-index` refuses.
     let mut paths: Vec<Vec<u8>> = Vec::new();
@@ -618,64 +605,6 @@ fn local_change_paths(root: &Path) -> io::Result<Vec<Vec<u8>>> {
     paths.sort_unstable();
     paths.dedup();
     Ok(paths)
-}
-
-/// The name prefix of the copies of [`status_index`] in the git directory of the checkout.
-const STATUS_INDEX_PREFIX: &str = "bt-status-index-";
-
-/// A copy of the index of the checkout for the `git status` of [`local_change_paths`], or `None` when bt cannot keep
-/// one.
-///
-/// The fsmonitor token and the untracked cache of an index let `git status` skip a stat of each file and each
-/// directory. Only a status that writes the index keeps them current. A status that writes the index of the checkout
-/// can race a commit, so the status writes this copy, which only bt uses.
-///
-/// The name of the copy holds the size and the modification time of the index. A change of the index gives a new
-/// name, so a write by git always refreshes a copy of the same index. A new copy replaces the old ones.
-fn status_index(root: &Path) -> Option<PathBuf> {
-    let index = git_text(
-        root,
-        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
-        &Git::default(),
-    )
-    .ok()?;
-    let index = PathBuf::from(index);
-    let dir = index.parent()?;
-    let metadata = std::fs::metadata(&index).ok()?;
-    let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-    let name = format!("{STATUS_INDEX_PREFIX}{}-{}", metadata.len(), modified.as_nanos());
-    let copy = dir.join(&name);
-    if copy.is_file() {
-        return Some(copy);
-    }
-    // In the git directory, so the rename stays on one file system.
-    let mut temp = tempfile::Builder::new()
-        .prefix(".bt-status-copy-")
-        .tempfile_in(dir)
-        .ok()?
-        .into_temp_path();
-    std::fs::copy(&index, &temp).ok()?;
-    std::fs::rename(&temp, &copy).ok()?;
-    temp.disable_cleanup(true);
-    remove_old_status_indexes(dir, &name);
-    Some(copy)
-}
-
-/// Removes each copy of [`status_index`] in `dir` except `kept`. A lock file of a git that still runs stays.
-fn remove_old_status_indexes(dir: &Path, kept: &str) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else {
-            continue;
-        };
-        if name.starts_with(STATUS_INDEX_PREFIX) && name != kept && !name.ends_with(".lock") {
-            // A concurrent bt can remove it first.
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
 }
 
 /// The pathspec bytes of one `git ls-files` command of [`untracked_files`]. Windows limits a command line to 32767
@@ -735,7 +664,7 @@ fn pathspec_parts<'a>(dirs: &'a [&'a str], limit: usize) -> Vec<&'a [&'a str]> {
 /// Runs one git command in `root`, and answers its stdout. An error names the command and gives its stderr.
 ///
 /// `GIT_OPTIONAL_LOCKS=0` keeps `git status` from a refresh of the index, which would take `index.lock` from a commit
-/// that runs at the same time. [`Git::refresh`] removes it.
+/// that runs at the same time.
 fn git(root: &Path, args: &[&str], with: &Git<'_>) -> io::Result<Vec<u8>> {
     let mut command = git_command();
     command
@@ -744,13 +673,8 @@ fn git(root: &Path, args: &[&str], with: &Git<'_>) -> io::Result<Vec<u8>> {
         .args(args)
         .stdin(if with.input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if !with.refresh {
-        command.env("GIT_OPTIONAL_LOCKS", "0");
-    }
-    if let Some(index) = with.index {
-        command.env("GIT_INDEX_FILE", index);
-    }
+        .stderr(Stdio::piped())
+        .env("GIT_OPTIONAL_LOCKS", "0");
     let refused = |said: String| io::Error::other(format!("git {} in {}: {said}", args.join(" "), root.display()));
     let mut child = command.spawn().map_err(|error| refused(error.to_string()))?;
     let stdin = child.stdin.take();
