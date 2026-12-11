@@ -30,16 +30,16 @@ public class XmlQuickFixTest {
 
   @Test
   public void testEscapeAmpersandInInjected() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    XmlFile file = (XmlFile)myFixture.configureByText(XmlFileType.INSTANCE, "<a b=\" &<caret>\"/>");
     EdtTestUtil.runInEdtAndWait(() -> {
-      CodeInsightTestFixture myFixture = codeInsightFixture.get();
-      XmlFile file = (XmlFile)myFixture.configureByText(XmlFileType.INSTANCE, "<a b=\" &<caret>\"/>");
       PsiElement element = file.getRootTag().getAttribute("b").getValueElement();
       LanguageInjectionSupport support = TemporaryPlacesRegistry.getInstance(myFixture.getProject()).getLanguageInjectionSupport();
       assertTrue(support.addInjectionInPlace(PlainTextLanguage.INSTANCE, (PsiLanguageInjectionHost)element));
-      IntentionAction intention = myFixture.getAvailableIntention(XmlAnalysisBundle.message("xml.quickfix.escape.character", "&", "&amp;"));
-      assertNotNull(intention);
-      ShowIntentionActionsHandler.chooseActionAndInvoke(file, myFixture.getEditor(), intention, "");
-      myFixture.checkResult("<a b=\" &amp;\"/>");
     });
+    IntentionAction intention = myFixture.getAvailableIntention(XmlAnalysisBundle.message("xml.quickfix.escape.character", "&", "&amp;"));
+    assertNotNull(intention);
+    EdtTestUtil.runInEdtAndWait(() -> ShowIntentionActionsHandler.chooseActionAndInvoke(file, myFixture.getEditor(), intention, ""));
+    myFixture.checkResult("<a b=\" &amp;\"/>");
   }
 }

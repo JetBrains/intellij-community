@@ -72,22 +72,20 @@ public class CollapseTagTest {
 
   @Test
   public void testCollapseInnerTag() {
-    EdtTestUtil.runInEdtAndWait(() -> {
-      CodeInsightTestFixture myFixture = codeInsightFixture.get();
-      myFixture.enableInspections(new CheckTagEmptyBodyInspection());
-      PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, """
-        <a>
-            <b><caret></b>
-        </a>""");
-      assertTrue(new CollapseTagIntention().isAvailable(myFixture.getProject(), myFixture.getEditor(), file));
-      IntentionAction action = myFixture.findSingleIntention("Collapse");
-      assertNotNull(action);
-      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> action.invoke(myFixture.getProject(), myFixture.getEditor(), file));
-      myFixture.checkResult("""
-                              <a>
-                                  <b/>
-                              </a>""");
-    });
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.enableInspections(new CheckTagEmptyBodyInspection());
+    PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, """
+      <a>
+          <b><caret></b>
+      </a>""");
+    assertTrue(EdtTestUtil.runInEdtAndGet(() -> new CollapseTagIntention().isAvailable(myFixture.getProject(), myFixture.getEditor(), file)));
+    IntentionAction action = myFixture.findSingleIntention("Collapse");
+    assertNotNull(action);
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> action.invoke(myFixture.getProject(), myFixture.getEditor(), file));
+    myFixture.checkResult("""
+      <a>
+          <b/>
+      </a>""");
   }
 
   @Test
