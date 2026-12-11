@@ -553,7 +553,7 @@ private abstract class BaseUpdateQueue<T>(
   channelCapacity: Int
 ) : UpdateQueue<T> {
 
-  private data class QueuedItem<T>(val item: T, val epoch: Long)
+  protected data class QueuedItem<T>(val item: T, val epoch: Long)
 
   init {
     require(context[Job] == null) { "context must not contain a Job" }
@@ -568,7 +568,7 @@ private abstract class BaseUpdateQueue<T>(
   protected val notifyChannel: Channel<Unit> = Channel(capacity = channelCapacity)
 
   // Incremented by cancelPending() to invalidate queued or collected items that have not been dispatched.
-  private val epoch = AtomicLong(0)
+  protected val epoch = AtomicLong(0)
 
   protected abstract val job: Job
 
@@ -701,7 +701,7 @@ private abstract class BaseUpdateQueue<T>(
    * @param restartTimerOnAdd If true, uses debounce mode (timer resets on each new item).
    *                          If false, uses throttle mode (timer starts on the first item, collects items during delay).
    * @param onReceive Called when a new item is received. Should either add to the buffer or replace the current item.
-   * @param onPrepare Called to prepare the batch after delay expires. Runs in the collector coroutine to ensure happens-before.
+   * @param onPrepare Called to prepare the batch after the delay. Receives the cycle epoch that passed the cancellation check.
    * @param onProcess Called to process the prepared batch. Runs in a separate coroutine with the specified context.
    * @param onCancel Called instead of [onPrepare] when [cancelPending] invalidated the collected items. Should discard them.
    * @param modalityComponent If not null, the modality state of this component is resolved right before every
@@ -714,7 +714,7 @@ private abstract class BaseUpdateQueue<T>(
     context: CoroutineContext,
     restartTimerOnAdd: Boolean,
     onReceive: (T) -> Unit,
-    onPrepare: () -> R,
+    onPrepare: (epoch: Long) -> R,
     onProcess: suspend (R) -> Unit,
     onCancel: () -> Unit,
     modalityComponent: JComponent? = null
@@ -790,7 +790,7 @@ private abstract class BaseUpdateQueue<T>(
       }
 
       // Prepare the data in the current coroutine (ensures happens-before with onReceive)
-      val data = onPrepare()
+      val data = onPrepare(cycleEpoch)
 
       val dispatchContext = if (modalityComponent == null) context
       else context + ModalityState.stateForComponent(modalityComponent).asContextElement()
@@ -953,11 +953,11 @@ private class SingleComponentQueue<T>(
 ) : BaseUpdateQueue<T>(name, context, channelCapacity = 1) {
 
   // Delivers debounced items to launchOnShow for action execution; DROP_OLDEST keeps the latest
-  private val processingChannel = Channel<T>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val processingChannel = Channel<QueuedItem<T>>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   // Pending item from canceled action (persists across launchOnShow restarts)
   @Volatile
-  private var pendingItem: T? = null
+  private var pendingItem: QueuedItem<T>? = null
 
   // Global scope job for channel processing (delay/debouncing)
   @OptIn(DelicateCoroutinesApi::class)
@@ -1010,9 +1010,9 @@ private class SingleComponentQueue<T>(
       context = EmptyCoroutineContext,
       restartTimerOnAdd = restartTimerOnAdd,
       onReceive = { latestItem = it },
-      onPrepare = {
+      onPrepare = { epoch ->
         @Suppress("UNCHECKED_CAST")
-        latestItem as T
+        QueuedItem(latestItem as T, epoch)
       },
       onProcess = { item ->
         processingChannel.send(item)
@@ -1046,14 +1046,20 @@ private class SingleComponentQueue<T>(
   }
 
   private suspend fun processItem(
-    item: T,
+    item: QueuedItem<T>,
     context: CoroutineContext,
     action: suspend (T) -> Unit,
   ) {
+    if (item.epoch != epoch.get()) {
+      if (pendingItem === item) {
+        pendingItem = null
+      }
+      return
+    }
     pendingItem = item
     try {
       withContext(context) {
-        action(item)
+        action(item.item)
       }
       pendingItem = null
     } catch (e: CancellationException) {
