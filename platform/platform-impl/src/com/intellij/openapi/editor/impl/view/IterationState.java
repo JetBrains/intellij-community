@@ -24,6 +24,7 @@ import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.markup.EffectType;
 import com.intellij.openapi.editor.markup.FontFamilies;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import com.intellij.openapi.editor.markup.HighlighterLayer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
 import com.intellij.openapi.editor.markup.TextAttributes;
@@ -357,8 +358,9 @@ public final class IterationState {
   }
 
   /**
-   * Keeps the attributes of the steps without effects, so that the steps with the same colors, font type and font families
-   * share one flyweight. The colors and the font families match by identity, so a lookup needs no {@code equals}.
+   * Keeps the attributes of the steps without effects.
+   * The steps with the same colors, font type, font families and font size in em share one flyweight.
+   * The colors, the font families and the font size in em match by identity, so a lookup needs no {@code equals}.
    * The iterations of one paint share one cache, on one thread. The editor painter keeps one cache for each editor,
    * and it clears the cache at the end of each paint. So a paint allocates no cache, and no attributes stay between paints.
    * <p>
@@ -392,15 +394,16 @@ public final class IterationState {
       @Nullable Color foreground,
       @Nullable Color background,
       @FontStyle int fontType,
-      @Nullable FontFamilies fontFamilies
+      @Nullable FontFamilies fontFamilies,
+      @Nullable FontSizeEm fontSizeEm
     ) {
       TextAttributes[] attributes = myAttributes;
       if (attributes == null) {
         attributes = new TextAttributes[SLOTS];
         myAttributes = attributes;
       }
-      int hash = ((System.identityHashCode(foreground) * 31 + System.identityHashCode(background)) * 31 +
-                  System.identityHashCode(fontFamilies)) * 31 + fontType;
+      int hash = (((System.identityHashCode(foreground) * 31 + System.identityHashCode(background)) * 31 +
+                   System.identityHashCode(fontFamilies)) * 31 + System.identityHashCode(fontSizeEm)) * 31 + fontType;
       int home = (hash ^ (hash >>> 16)) & (SLOTS - 1);
       int free = -1;
       for (int probe = 0; probe < PROBES; probe++) {
@@ -413,12 +416,13 @@ public final class IterationState {
         if (cached.getForegroundColor() == foreground &&
             cached.getBackgroundColor() == background &&
             cached.getFontType() == fontType &&
-            cached.getFontFamilies() == fontFamilies) {
+            cached.getFontFamilies() == fontFamilies &&
+            cached.getFontSizeEm() == fontSizeEm) {
           target.copyFrom(cached);
           return;
         }
       }
-      target.setAttributesNoCache(foreground, background, null, null, null, fontType, fontFamilies);
+      target.setAttributesNoCache(foreground, background, null, null, null, fontType, fontFamilies, fontSizeEm);
       attributes[free >= 0 ? free : home] = target.clone();
       myEmpty = false;
     }
@@ -1150,6 +1154,7 @@ public final class IterationState {
     boolean syntaxErased = false;
     int syntaxIndex = -1; // the index of the syntax attributes in cachedAttributes, or -1 for the end
     int syntaxLayerIndex = -1; // the index of the syntax layer in layers, or -1 for the end
+    FontSizeEm fontSizeEm = null; // only forced attributes support a font size in em now, see FontSizeEm
     for (int i = 0; i < size; i++) {
       RangeHighlighterEx highlighter = myCurrentHighlighters.get(i);
       TextAttributes textAttributes = highlighter.getTextAttributes(myColorsScheme);
@@ -1190,6 +1195,9 @@ public final class IterationState {
 
       if (textAttributes != null && textAttributes != TextAttributes.ERASE_MARKER) {
         addAttributes(layers, textAttributes, highlighterLayer(highlighter, textAttributes));
+        if (fontSizeEm == null) {
+          fontSizeEm = highlighter.getForcedFontSizeEm();
+        }
       }
     }
 
@@ -1239,10 +1247,10 @@ public final class IterationState {
     if (fontType == Font.PLAIN) fontType = myDefaultFontType;
 
     if (effectsBuilder == null && myAttributesCache != null) {
-      myAttributesCache.apply(attributes, fore, back, fontType, fontFamilies);
+      myAttributesCache.apply(attributes, fore, back, fontType, fontFamilies, fontSizeEm);
     }
     else {
-      attributes.setAttributesNoCache(fore, back, null, null, null, fontType, fontFamilies);
+      attributes.setAttributesNoCache(fore, back, null, null, null, fontType, fontFamilies, fontSizeEm);
       if (effectsBuilder != null) {
         effectsBuilder.applyTo(attributes);
       }

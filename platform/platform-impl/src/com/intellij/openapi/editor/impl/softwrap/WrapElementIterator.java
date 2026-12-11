@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.impl.view.IterationState;
 import com.intellij.openapi.editor.markup.FontFamilies;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import com.intellij.util.ui.JdkConstants.FontStyle;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -181,6 +182,13 @@ public class WrapElementIterator {
    */
   public @Nullable FontFamilies getFontFamilies() {
     return iterationState.getMergedAttributes().getFontFamilies();
+  }
+
+  /**
+   * Returns the font size in em of the current element, or {@code null} when the element has the editor font size.
+   */
+  public @Nullable FontSizeEm getFontSizeEm() {
+    return iterationState.getMergedAttributes().getFontSizeEm();
   }
 
   private void setElementOffsets() {

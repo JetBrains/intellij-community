@@ -1541,7 +1541,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
       if (myHasInlaysWithGutterIcons) {
         Rectangle clip = g.getClipBounds();
-        int curY = y;
+        int curY = y - visLinesIterator.getHeadroom();
         for (Inlay<?> inlay : visLinesIterator.getBlockInlaysAbove()) {
           if (curY <= clip.y) break;
           int height = inlay.getHeightInPixels();
@@ -1551,7 +1551,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
             curY = newY;
           }
         }
-        curY = y + visLinesIterator.getLineHeight();
+        curY = y + visLinesIterator.getLineHeight() + visLinesIterator.getFootroom();
         for (Inlay<?> inlay : visLinesIterator.getBlockInlaysBelow()) {
           if (curY >= clip.y + clip.height) break;
           int height = inlay.getHeightInPixels();

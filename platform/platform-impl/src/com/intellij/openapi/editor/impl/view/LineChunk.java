@@ -6,6 +6,7 @@ import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.FontFallbackIterator;
 import com.intellij.openapi.editor.markup.FontFamilies;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.util.text.CharArrayUtil;
 import com.intellij.util.ui.JdkConstants.FontStyle;
@@ -16,6 +17,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 class LineChunk {
   private static final Logger LOG = Logger.getInstance(LineChunk.class);
@@ -131,6 +133,7 @@ class LineChunk {
       null
     );
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
+    boolean stickyLayout = view.isStickyLayout(); // the sticky lines panel shows its lines in the regular size
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),
       fontResolver.fontRenderContext(),
@@ -152,6 +155,7 @@ class LineChunk {
     Color currentColor = null;
     TextFonts currentFonts = fontResolver.editorFonts();
     FontFamilies lastFontFamilies = null;
+    FontSizeEm lastFontSizeEm = null;
     TextFonts lastFonts = currentFonts;
     TextFonts.PrintableAsciiLayout currentAsciiLayout = printableAsciiText ? currentFonts.printableAsciiLayout(currentFontType) : null;
     int maxAscent = 0;
@@ -162,9 +166,11 @@ class LineChunk {
       @FontStyle int fontType = attributes.getFontType();
       Color color = attributes.getForegroundColor();
       FontFamilies fontFamilies = attributes.getFontFamilies();
-      if (fontFamilies != lastFontFamilies) {
-        lastFonts = fontsOf(fontFamilies, fontResolver, editor, start, end);
+      FontSizeEm fontSizeEm = stickyLayout ? null : attributes.getFontSizeEm();
+      if (fontFamilies != lastFontFamilies || fontSizeEm != lastFontSizeEm) {
+        lastFonts = fontsOf(fontFamilies, fontSizeEm, fontResolver, editor, start, end);
         lastFontFamilies = fontFamilies;
+        lastFontSizeEm = fontSizeEm;
         maxAscent = Math.max(maxAscent, lastFonts.ascent());
         maxDescent = Math.max(maxDescent, lastFonts.descent());
       }
@@ -215,7 +221,9 @@ class LineChunk {
     fragments = laidOut;
     fontFamiliesAscent = toMetric(maxAscent);
     fontFamiliesDescent = toMetric(maxDescent);
-    view.getSizeManager().textLayoutPerformed(line, start, end);
+    if (!stickyLayout) {
+      view.getSizeManager().textLayoutPerformed(line, start, end);
+    }
     return laidOut;
   }
 
@@ -329,22 +337,21 @@ class LineChunk {
   }
 
   /**
-   * Returns the fonts of the font families. An unresolved value gets the editor fonts, and the editor resolves it later.
+   * Returns the fonts of the font families and the font size in em.
+   * An unresolved key gets the editor fonts, and the editor resolves it later.
    * The chunk from {@code start} to {@code end} is the text that the editor lays out again then.
    */
   private static TextFonts fontsOf(
     @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
     EditorFontResolver fontResolver,
     EditorImpl editor,
     int start,
     int end
   ) {
-    if (fontFamilies == null) {
-      return fontResolver.editorFonts();
-    }
-    TextFonts fonts = fontResolver.resolvedFonts(fontFamilies);
+    TextFonts fonts = fontResolver.resolvedFonts(fontFamilies, fontSizeEm);
     if (fonts == null) {
-      editor.recordUnresolvedFontFamilies(fontFamilies, start, end);
+      editor.recordUnresolvedTextFonts(Objects.requireNonNull(TextFontsKey.of(fontFamilies, fontSizeEm)), start, end);
       return fontResolver.editorFonts();
     }
     return fonts;

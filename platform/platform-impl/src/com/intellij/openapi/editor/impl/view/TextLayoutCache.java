@@ -12,9 +12,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.text.Bidi;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -33,12 +30,12 @@ final class TextLayoutCache implements Disposable {
   private final EditorView myView;
   private final ComponentVisibilityTracker myVisibilityTracker;
   /**
-   * What the cache knows about each line, see {@link DocumentLineState}.
+   * What the cache knows about each line, see {@link DocumentLineState}, or null after the disposal.
    */
-  private ArrayList<DocumentLineState> myLines;
+  private DocumentLineStates myLines;
 
   /**
-   * The text that {@link #myLines} describes. The list has one element for each line of this text.
+   * The text that {@link #myLines} describes. The states have the line count of this text.
    */
   private DocumentText myDocumentText;
 
@@ -57,16 +54,20 @@ final class TextLayoutCache implements Disposable {
 
   /**
    * Creates an empty cache of {@code document}, the document text of the view snapshot.
+   * With {@code sparse}, the cache keeps only the lines that it knows something about, see {@link DocumentLineStates.Sparse}.
    */
   TextLayoutCache(
     EditorView view,
     @NotNull DocumentText document,
-    ComponentVisibilityTracker visibilityTracker
+    ComponentVisibilityTracker visibilityTracker,
+    boolean sparse
   ) {
     myView = view;
     myVisibilityTracker = visibilityTracker;
     myDocumentText = document;
-    myLines = new ArrayList<>(Collections.nCopies(document.lineCount(), null));
+    myLines = sparse
+              ? new DocumentLineStates.Sparse(document.lineCount())
+              : new DocumentLineStates.Dense(document.lineCount());
     myVisibilityTracker.runWhenHidden(this, this::trimChunkCache);
   }
 
@@ -82,7 +83,7 @@ final class TextLayoutCache implements Disposable {
       reportDocumentMismatch();
       return DocumentLineLayout.create(viewSnapshot, line, false);
     }
-    if (line >= myLines.size()) {
+    if (line >= myLines.lineCount()) {
       LOG.error(
         "Unexpected cache state",
         new Attachment("editorState.txt", myView.getEditor().dumpState())
@@ -114,7 +115,7 @@ final class TextLayoutCache implements Disposable {
    * Returns null for a line outside the cache, and after the disposal.
    */
   @Nullable DocumentLineLayout getCachedLineLayout(int line) {
-    if (myLines == null || line < 0 || line >= myLines.size()) {
+    if (myLines == null || line < 0 || line >= myLines.lineCount()) {
       return null;
     }
     return switch (myLines.get(line)) {
@@ -165,8 +166,8 @@ final class TextLayoutCache implements Disposable {
     layoutInputs = null;
     myDocumentText = document;
     myDocumentMismatchReported = false;
-    invalidateLines(0, myLines.size() - 1, document.lineCount() - 1, true);
-    if (myLines.size() != document.lineCount()) {
+    invalidateLines(0, myLines.lineCount() - 1, document.lineCount() - 1, true);
+    if (myLines.lineCount() != document.lineCount()) {
       LOG.error(
         "Error resetting text layout cache",
         new Attachment("editorState.txt", myView.getEditor().dumpState())
@@ -204,7 +205,7 @@ final class TextLayoutCache implements Disposable {
     myDocumentText = newDocument;
     myDocumentMismatchReported = false;
     invalidateLines(startLine, oldEndLine, newEndLine, bidiRequired);
-    if (myLines.size() != newDocument.lineCount()) {
+    if (myLines.lineCount() != newDocument.lineCount()) {
       LOG.error(
         "Error updating text layout cache after " + event,
         new Attachment("editorState.txt", myView.getEditor().dumpState())
@@ -233,30 +234,19 @@ final class TextLayoutCache implements Disposable {
   private void invalidateLines(int startLine, int oldEndLine, int newEndLine, boolean dropLeftToRightStates) {
     checkDisposed();
     int endLine = Math.min(oldEndLine, newEndLine);
-    for (int line = startLine; line <= endLine; line++) {
-      DocumentLineState state = myLines.get(line);
-      if (state != null) {
-        removeChunksFromCache(state);
-        boolean leftToRight = !dropLeftToRightStates && isLeftToRight(state);
-        myLines.set(line, leftToRight ? DocumentLineState.LEFT_TO_RIGHT_TEXT : null);
-      }
-    }
-    if (oldEndLine < newEndLine) {
-      myLines.addAll(oldEndLine + 1, Collections.nCopies(newEndLine - oldEndLine, null));
-    } else if (oldEndLine > newEndLine) {
-      List<DocumentLineState> states = myLines.subList(newEndLine + 1, oldEndLine + 1);
-      for (DocumentLineState state : states) {
-        removeChunksFromCache(state);
-      }
-      states.clear();
-    }
+    myLines.replaceAll(startLine, endLine, state -> {
+      removeChunksFromCache(state);
+      boolean leftToRight = !dropLeftToRightStates && isLeftToRight(state);
+      return leftToRight ? DocumentLineState.LEFT_TO_RIGHT_TEXT : null;
+    });
+    myLines.moveLinesAfter(oldEndLine, newEndLine, this::removeChunksFromCache);
   }
 
   /**
    * Returns the state of the line, or null for a line outside the cache and after the disposal.
    */
   private @Nullable DocumentLineState stateOf(int line) {
-    return myLines != null && line >= 0 && line < myLines.size() ? myLines.get(line) : null;
+    return myLines != null && line >= 0 && line < myLines.lineCount() ? myLines.get(line) : null;
   }
 
   private void removeChunksFromCache(@Nullable DocumentLineState state) {

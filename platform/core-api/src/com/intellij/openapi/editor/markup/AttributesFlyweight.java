@@ -53,7 +53,7 @@ public final class AttributesFlyweight {
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
     @Nullable Color errorStripeColor
   ) {
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, null, errorStripeColor);
+    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, null, null, errorStripeColor);
   }
 
   @ApiStatus.Experimental
@@ -65,19 +65,23 @@ public final class AttributesFlyweight {
     @Nullable EffectType effectType,
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
     @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
     @Nullable Color errorStripeColor
   ) {
-    int hashCode =
-      computeHashCode(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    int hashCode = computeHashCode(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
     int slot = (hashCode ^ (hashCode >>> 16)) & (FRONT.length - 1);
     AttributesFlyweight cached = FRONT[slot];
     if (cached != null && cached.matches(
-      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor, hashCode
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor,
+      hashCode
     )) {
       return cached;
     }
     AttributesFlyweight flyweight = intern(new AttributesFlyweight(
-      foreground, background, fontType, effectColor, effectType, copyOf(additionalEffects), fontFamilies, errorStripeColor, hashCode
+      foreground, background, fontType, effectColor, effectType, copyOf(additionalEffects), fontFamilies, fontSizeEm,
+      errorStripeColor, hashCode
     ));
     if (cached == null) {
       FRONT[slot] = flyweight;
@@ -94,12 +98,15 @@ public final class AttributesFlyweight {
     EffectType effectType,
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
     @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
     Color errorStripeColor
   ) {
-    int hashCode =
-      computeHashCode(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    int hashCode = computeHashCode(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
     return new AttributesFlyweight(
-      foreground, background, fontType, effectColor, effectType, copyOf(additionalEffects), fontFamilies, errorStripeColor, hashCode
+      foreground, background, fontType, effectColor, effectType, copyOf(additionalEffects), fontFamilies, fontSizeEm,
+      errorStripeColor, hashCode
     );
   }
 
@@ -110,6 +117,7 @@ public final class AttributesFlyweight {
   private final EffectType effectType;
   private final @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects; // unmodifiable map
   private final @Nullable FontFamilies fontFamilies;
+  private final @Nullable FontSizeEm fontSizeEm;
   private final Color errorStripeColor;
   private final int hashCode;
 
@@ -121,6 +129,7 @@ public final class AttributesFlyweight {
     @Nullable EffectType effectType,
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
     @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
     @Nullable Color errorStripeColor,
     int hashCode
   ) {
@@ -131,6 +140,7 @@ public final class AttributesFlyweight {
     this.effectType = effectType;
     this.additionalEffects = additionalEffects;
     this.fontFamilies = fontFamilies;
+    this.fontSizeEm = fontSizeEm;
     this.errorStripeColor = errorStripeColor;
     this.hashCode = hashCode;
   }
@@ -188,6 +198,11 @@ public final class AttributesFlyweight {
     return fontFamilies;
   }
 
+  @ApiStatus.Experimental
+  public @Nullable FontSizeEm getFontSizeEm() {
+    return fontSizeEm;
+  }
+
   Color getErrorStripeColor() {
     return errorStripeColor;
   }
@@ -196,42 +211,54 @@ public final class AttributesFlyweight {
     if (ComparableColor.equalColors(foreground, this.foreground)) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   public @NotNull AttributesFlyweight withBackground(Color background) {
     if (ComparableColor.equalColors(background, this.background)) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   public @NotNull AttributesFlyweight withFontType(@FontStyle int fontType) {
     if (fontType == this.fontType) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   public @NotNull AttributesFlyweight withEffectColor(Color effectColor) {
     if (ComparableColor.equalColors(effectColor, this.effectColor)) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   public @NotNull AttributesFlyweight withEffectType(EffectType effectType) {
     if (Comparing.equal(effectType, this.effectType)) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   public @NotNull AttributesFlyweight withErrorStripeColor(Color stripeColor) {
     if (ComparableColor.equalColors(stripeColor, errorStripeColor)) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, stripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, stripeColor
+    );
   }
 
   /**
@@ -242,7 +269,9 @@ public final class AttributesFlyweight {
     if (Comparing.equal(additionalEffects, this.additionalEffects)) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   /**
@@ -253,7 +282,22 @@ public final class AttributesFlyweight {
     if (Objects.equals(fontFamilies, this.fontFamilies)) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
+  }
+
+  /**
+   * @see TextAttributes#setFontSizeEm(FontSizeEm)
+   */
+  @ApiStatus.Experimental
+  public @NotNull AttributesFlyweight withFontSizeEm(@Nullable FontSizeEm fontSizeEm) {
+    if (Objects.equals(fontSizeEm, this.fontSizeEm)) {
+      return this;
+    }
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   /**
@@ -267,12 +311,17 @@ public final class AttributesFlyweight {
     @Nullable Color effectColor,
     @Nullable EffectType effectType,
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
-    @Nullable FontFamilies fontFamilies
+    @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm
   ) {
-    if (hasFields(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor)) {
+    if (hasFields(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    )) {
       return this;
     }
-    return create(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return create(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   @Override
@@ -288,6 +337,7 @@ public final class AttributesFlyweight {
       that.effectType,
       that.additionalEffects,
       that.fontFamilies,
+      that.fontSizeEm,
       that.errorStripeColor
     );
   }
@@ -303,11 +353,13 @@ public final class AttributesFlyweight {
     @Nullable EffectType effectType,
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
     @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
     @Nullable Color errorStripeColor,
     int hashCode
   ) {
-    return this.hashCode == hashCode &&
-           hasFields(foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, errorStripeColor);
+    return this.hashCode == hashCode && hasFields(
+      foreground, background, fontType, effectColor, effectType, additionalEffects, fontFamilies, fontSizeEm, errorStripeColor
+    );
   }
 
   private boolean hasFields(
@@ -318,6 +370,7 @@ public final class AttributesFlyweight {
     @Nullable EffectType effectType,
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
     @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
     @Nullable Color errorStripeColor
   ) {
     return this.fontType == fontType &&
@@ -327,6 +380,7 @@ public final class AttributesFlyweight {
            ComparableColor.equalColors(this.errorStripeColor, errorStripeColor) &&
            ComparableColor.equalColors(this.foreground, foreground) &&
            Objects.equals(this.fontFamilies, fontFamilies) &&
+           Objects.equals(this.fontSizeEm, fontSizeEm) &&
            this.additionalEffects.equals(additionalEffects);
   }
 
@@ -339,6 +393,7 @@ public final class AttributesFlyweight {
   public @NonNls String toString() {
     return "AttributesFlyweight{foreground=" + foreground + ", background=" + background + ", fontType=" + fontType +
            ", effectColor=" + effectColor + ", effectType=" + effectType + ", fontFamilies=" + fontFamilies +
+           ", fontSizeEm=" + fontSizeEm +
            ", errorStripeColor=" + errorStripeColor + '}';
   }
 
@@ -362,6 +417,7 @@ public final class AttributesFlyweight {
     @Nullable EffectType effectType,
     @NotNull Map<@NotNull EffectType, ? extends @NotNull Color> additionalEffects,
     @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
     @Nullable Color errorStripeColor
   ) {
     int result = ComparableColor.colorHashCode(foreground);
@@ -372,6 +428,7 @@ public final class AttributesFlyweight {
     result = 31 * result + ComparableColor.colorHashCode(errorStripeColor);
     result = 31 * result + additionalEffects.hashCode();
     result = 31 * result + Objects.hashCode(fontFamilies);
+    result = 31 * result + Objects.hashCode(fontSizeEm);
     return result;
   }
 

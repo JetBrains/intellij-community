@@ -36,6 +36,7 @@ import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
@@ -147,20 +148,60 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
       for (ScrollRequestListener listener : scrollRequestListeners) {
         listener.scrollRequested(logicalPosition, scrollType);
       }
-      scrollTo(supplier.getScrollingHelper().calculateScrollingLocation(editor, visualPosition), scrollType);
+      Point targetLocation = supplier.getScrollingHelper().calculateScrollingLocation(editor, visualPosition);
+      scrollTo(targetLocation, scrollType, tallLineBox(editor, visualPosition.line));
     });
   }
 
-  private void scrollTo(@NotNull Point targetLocation, @NotNull ScrollType scrollType) {
+  /**
+   * Scrolls to {@code targetLocation}.
+   * With {@code lineBox}, a {@link ScrollType#MAKE_VISIBLE} scroll also shows that y range when it fits.
+   */
+  private void scrollTo(Point targetLocation, ScrollType scrollType, int @Nullable [] lineBox) {
     AnimatedScrollingRunnable canceledThread = cancelAnimatedScrolling(false);
     Rectangle viewRect = canceledThread == null ? getVisibleArea() : canceledThread.getTargetVisibleArea();
 
     // the model knows nothing about the sticky panel rendering on top of the editor
     // we should adjust target and view rectangle to avoid hidden caret by the sticky panel
-    targetLocation = stickyPanelAdjust(targetLocation, viewRect);
+    Point adjustedLocation = stickyPanelAdjust(targetLocation, viewRect);
 
-    Point p = calcOffsetsToScroll(targetLocation, scrollType, viewRect);
+    Point p = calcOffsetsToScroll(adjustedLocation, scrollType, viewRect);
+    if (lineBox != null && scrollType == ScrollType.MAKE_VISIBLE) {
+      int shift = adjustedLocation.y - targetLocation.y;
+      p = new Point(p.x, keepVisible(p.y, viewRect.height, lineBox[0] + shift, lineBox[1] + shift));
+    }
     scroll(p.x, p.y);
+  }
+
+  /**
+   * Gives the y range of the line box of {@code visualLine} when the line is taller than its text row, and null otherwise.
+   */
+  private static int @Nullable [] tallLineBox(Editor editor, int visualLine) {
+    if (!(editor instanceof EditorImpl editorImpl)) {
+      return null;
+    }
+    if (!editorImpl.getView().getLineRooms().room(visualLine).isTallLine()) {
+      return null;
+    }
+    return editor.visualLineToYRange(visualLine);
+  }
+
+  /**
+   * Gives the scroll offset nearest to {@code y} that shows the range from {@code top} to {@code bottom} in a view of {@code height}.
+   * Keeps {@code y} when the range does not fit.
+   */
+  @VisibleForTesting
+  static int keepVisible(int y, int height, int top, int bottom) {
+    if (bottom - top > height) {
+      return y;
+    }
+    if (top < y) {
+      return top;
+    }
+    if (bottom > y + height) {
+      return bottom - height;
+    }
+    return y;
   }
 
   private @NotNull Point stickyPanelAdjust(@NotNull Point targetLocation, @NotNull Rectangle viewRect) {
@@ -185,7 +226,9 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
       for (ScrollRequestListener listener : scrollRequestListeners) {
         listener.scrollRequested(logicalPosition, scrollType);
       }
-      scrollTo(supplier.getScrollingHelper().calculateScrollingLocation(editor, logicalPosition), scrollType);
+      Point targetLocation = supplier.getScrollingHelper().calculateScrollingLocation(editor, logicalPosition);
+      int visualLine = editor.logicalToVisualPosition(logicalPosition).line;
+      scrollTo(targetLocation, scrollType, tallLineBox(editor, visualLine));
     });
   }
 

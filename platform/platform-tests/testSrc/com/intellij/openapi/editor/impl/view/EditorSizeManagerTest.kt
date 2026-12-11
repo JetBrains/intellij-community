@@ -77,6 +77,21 @@ internal class EditorSizeManagerTest {
   }
 
   @Test
+  fun `a layout in a sticky line paint of an editor without resized text replaces the estimated width`(): Unit = fixture.runTest {
+    initNarrowLastLineText()
+    assertEquals(ESTIMATED_WIDTH, preferredWidth())
+    val editorImpl = editor as EditorImpl
+    editorImpl.isStickyLinePainting = true
+    try {
+      layOutLastLine()
+    } finally {
+      editorImpl.isStickyLinePainting = false
+    }
+
+    assertEquals(EXACT_WIDTH, preferredWidth())
+  }
+
+  @Test
   fun `a layout of a line below a collapsed fold region replaces its estimated width`(): Unit = fixture.runTest {
     initNarrowLastLineText()
     addCollapsedFoldRegion(7, 12, ".")

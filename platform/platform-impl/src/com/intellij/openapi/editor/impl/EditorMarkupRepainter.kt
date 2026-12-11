@@ -12,6 +12,7 @@ import com.intellij.openapi.editor.ex.PrioritizedDocumentListener
 import com.intellij.openapi.editor.ex.RangeHighlighterEx
 import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.editor.impl.event.MarkupModelListener
+import com.intellij.openapi.editor.impl.view.TextFontsKey
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -28,9 +29,9 @@ import java.util.concurrent.atomic.AtomicReference
  * The repainter joins the changes into the repaint request and applies it on the EDT.
  *
  * An added highlighter and an attributes change resolve the font families of the highlighter at once, on the thread of the change.
- * The layout and the soft wraps record the values that no source resolved, see [recordUnresolvedFontFamilies].
+ * The layout and the soft wraps record the keys that no source resolved, see [recordUnresolvedTextFonts].
  * So the fonts of the families exist before the request lays out the text again,
- * see [com.intellij.openapi.editor.impl.view.EditorView.resolveFontFamilies].
+ * see [com.intellij.openapi.editor.impl.view.EditorView.resolveTextFonts].
  */
 internal class EditorMarkupRepainter(
   private val editor: EditorImpl,
@@ -48,14 +49,14 @@ internal class EditorMarkupRepainter(
    */
   private val repaintRequest = AtomicReference<RepaintRequest?>()
 
-  private val unresolvedFontFamiliesRecords = AtomicInteger()
+  private val unresolvedTextFontsRecords = AtomicInteger()
 
   override fun afterAdded(highlighter: RangeHighlighterEx) {
     if (isHiddenByEditorFilter(highlighter)) {
       return
     }
     val attributes = highlighter.getTextAttributes(editor.colorsScheme)
-    resolveFontFamilies(attributes)
+    resolveTextFonts(attributes)
     onHighlighterChanged(highlighter, attributes, editor.canImpactGutterSize(highlighter))
   }
 
@@ -78,7 +79,7 @@ internal class EditorMarkupRepainter(
     foregroundColorChanged: Boolean,
   ) {
     if (fontStyleChanged) {
-      resolveFontFamilies(highlighter.getTextAttributes(editor.colorsScheme))
+      resolveTextFonts(highlighter.getTextAttributes(editor.colorsScheme))
     }
     joinRequest(
       highlighter,
@@ -141,9 +142,10 @@ internal class EditorMarkupRepainter(
   /**
    * Applies the pending request when [canApplyNow] is true, and blocks it otherwise.
    * The coroutine that [joinRequest] launches calls it.
+   * [EditorImpl.applyPendingHighlighterChanges] calls it too, so that a change of resizing highlighters gives its line heights at once.
    */
   @RequiresEdt
-  private fun applyPendingRequest() {
+  fun applyPendingRequest() {
     while (true) {
       val pending = repaintRequest.get() ?: return
       if (canApplyNow()) {
@@ -183,37 +185,42 @@ internal class EditorMarkupRepainter(
   }
 
   /**
-   * Resolves the font families of the highlighters that [documentMarkup] has before the editor listens to it.
+   * Resolves the font families and the font sizes in em of the highlighters that [documentMarkup] has before the editor listens to it.
    * The editor calls it after it starts to listen.
    * So a highlighter that another thread adds meanwhile reaches the editor here or in [afterAdded].
-   * The pass visits only the highlighters with forced font families, see [MarkupModelEx.overlappingTextFontsIterator].
-   * When a value is new, it joins a request that lays out the text of these highlighters again.
-   * The editor can have laid out that text already, and that layout can have recorded the value, see [recordUnresolvedFontFamilies].
+   * The pass visits only the highlighters with forced font families or a forced font size in em,
+   * see [MarkupModelEx.overlappingTextFontsIterator].
+   * When a key is new, it joins a request that lays out the text of these highlighters again.
+   * The editor can have laid out that text already, and that layout can have recorded the key, see [recordUnresolvedTextFonts].
    * So on the EDT it applies the pending request at once, and the new editor keeps no layout from before the resolution.
    */
-  fun resolveExistingFontFamilies(documentMarkup: MarkupModelEx) {
-    var values: HashSet<FontFamilies>? = null
+  fun resolveExistingTextFonts(documentMarkup: MarkupModelEx) {
+    var keys: HashSet<TextFontsKey>? = null
     var fontStyleArea = RepaintArea.NONE
+    var resizing = false
     documentMarkup.overlappingTextFontsIterator(0, documentMarkup.document.textLength).use { iterator ->
       for (highlighter in iterator) {
-        val value = highlighter.forcedTextAttributes?.fontFamilies
-        if (value != null) {
-          if (values == null) {
-            values = HashSet()
+        val attributes = highlighter.forcedTextAttributes
+        val key = TextFontsKey.of(attributes?.fontFamilies, attributes?.fontSizeEm)
+        if (key != null) {
+          if (keys == null) {
+            keys = HashSet()
           }
-          values.add(value)
+          keys.add(key)
           fontStyleArea = fontStyleArea.union(affectedArea(highlighter))
+          resizing = resizing || attributes?.fontSizeEm != null
         }
       }
     }
-    if (values != null && editor.view.resolveFontFamilies(values)) {
+    if (keys != null && editor.view.resolveTextFonts(keys)) {
       joinRequest(
         fontStyleArea,
         canImpactGutterSize = false,
         fontStyleChanged = true,
         foregroundColorChanged = false,
         hasAccessibleGutterElement = false,
-        fontFamilies = emptySet(),
+        unresolvedKeys = emptySet(),
+        resizingHighlighterChanged = resizing,
       )
       if (EDT.isCurrentThreadEdt()) {
         applyPendingRequest()
@@ -234,47 +241,47 @@ internal class EditorMarkupRepainter(
         fontStyleChanged = true,
         foregroundColorChanged = false,
         hasAccessibleGutterElement = false,
-        fontFamilies = emptySet(),
+        unresolvedKeys = emptySet(),
       )
     }
   }
 
   /**
-   * Records a value that the layout or the soft wraps meet unresolved,
+   * Records a key that the layout or the soft wraps meet unresolved,
    * see [com.intellij.openapi.editor.impl.view.EditorFontResolver.resolvedFonts].
-   * The text of [start, end) gets the editor fonts until a request resolves the value on the EDT.
+   * The text of [start, end) gets the editor fonts until a request resolves the key on the EDT.
    * The request then lays out that text again and recalculates its soft wraps.
    * It is safe to call on any thread, also during a layout or a paint, because the request never runs at once.
    */
-  fun recordUnresolvedFontFamilies(value: FontFamilies, start: Int, end: Int) {
-    unresolvedFontFamiliesRecords.incrementAndGet()
+  fun recordUnresolvedTextFonts(key: TextFontsKey, start: Int, end: Int) {
+    unresolvedTextFontsRecords.incrementAndGet()
     joinRequest(
       RepaintArea(start, end),
       canImpactGutterSize = false,
       fontStyleChanged = true,
       foregroundColorChanged = false,
       hasAccessibleGutterElement = false,
-      fontFamilies = setOf(value),
+      unresolvedKeys = setOf(key),
     )
   }
 
   /**
-   * Returns how many times [recordUnresolvedFontFamilies] ran.
+   * Returns how many times [recordUnresolvedTextFonts] ran.
    */
   @TestOnly
-  fun unresolvedFontFamiliesRecordCount(): Int {
-    return unresolvedFontFamiliesRecords.get()
+  fun unresolvedTextFontsRecordCount(): Int {
+    return unresolvedTextFontsRecords.get()
   }
 
   /**
-   * Resolves the font families of [attributes], when they have them.
-   * The first call for a value creates its fonts, so it runs on the thread of the change and not in the request.
-   * A value stays resolved after its highlighter goes away.
+   * Resolves the font families and the font size in em of [attributes], when they have them.
+   * The first call for a key creates its fonts, so it runs on the thread of the change and not in the request.
+   * A key stays resolved after its highlighter goes away.
    */
-  private fun resolveFontFamilies(attributes: TextAttributes?) {
-    val fontFamilies = attributes?.fontFamilies
-    if (fontFamilies != null) {
-      editor.view.resolveFontFamilies(listOf(fontFamilies))
+  private fun resolveTextFonts(attributes: TextAttributes?) {
+    val key = TextFontsKey.of(attributes?.fontFamilies, attributes?.fontSizeEm)
+    if (key != null) {
+      editor.view.resolveTextFonts(listOf(key))
     }
   }
 
@@ -293,14 +300,16 @@ internal class EditorMarkupRepainter(
       fontStyleChanged,
       foregroundColorChanged,
       AccessibleGutterLine.isAccessibleGutterElement(highlighter.gutterIconRenderer),
-      fontFamilies = emptySet(),
+      unresolvedKeys = emptySet(),
+      resizingHighlighterChanged = fontStyleChanged && highlighter.forcedFontSizeEm != null,
     )
   }
 
   /**
    * Joins the request for the change of [affectedArea] into the pending request.
    * With [fontStyleChanged], the font style area is [affectedArea], and otherwise [RepaintArea.NONE].
-   * The request resolves [fontFamilies] before it applies the change. A request with font families always waits for the coroutine.
+   * The request resolves [unresolvedKeys] before it applies the change. A request with keys always waits for the coroutine.
+   * A request with [resizingHighlighterChanged] waits for the coroutine too, so the changes of one event rebuild the line metrics once.
    *
    * On the EDT, the editor applies the change at once when no request is pending and [canApplyNow] is true.
    * This fast path makes no [RepaintRequest] and writes nothing to [repaintRequest].
@@ -315,7 +324,8 @@ internal class EditorMarkupRepainter(
     fontStyleChanged: Boolean,
     foregroundColorChanged: Boolean,
     hasAccessibleGutterElement: Boolean,
-    fontFamilies: Set<FontFamilies>,
+    unresolvedKeys: Set<TextFontsKey>,
+    resizingHighlighterChanged: Boolean = false,
   ) {
     val fontStyleArea = if (fontStyleChanged) {
       affectedArea
@@ -323,7 +333,10 @@ internal class EditorMarkupRepainter(
       RepaintArea.NONE
     }
     val onEdt = EDT.isCurrentThreadEdt()
-    val deferToCoroutine = !onEdt || recalculatesSoftWraps(fontStyleChanged) || fontFamilies.isNotEmpty()
+    val deferToCoroutine = !onEdt ||
+                           recalculatesSoftWraps(fontStyleChanged) ||
+                           unresolvedKeys.isNotEmpty() ||
+                           resizingHighlighterChanged
     val canApply = onEdt && canApplyNow()
     var request: RepaintRequest? = null
     while (true) {
@@ -335,6 +348,7 @@ internal class EditorMarkupRepainter(
           canImpactGutterSize,
           foregroundColorChanged,
           hasAccessibleGutterElement,
+          resizingHighlighterChanged = false, // a change of a resizing highlighter always waits for the coroutine
         )
         return
       }
@@ -345,7 +359,8 @@ internal class EditorMarkupRepainter(
           canImpactGutterSize,
           foregroundColorChanged,
           hasAccessibleGutterElement,
-          fontFamilies,
+          resizingHighlighterChanged,
+          unresolvedKeys,
           blocked = onEdt && !canApply,
         )
       }
@@ -384,8 +399,8 @@ internal class EditorMarkupRepainter(
 
   @RequiresEdt
   private fun applyRequest(request: RepaintRequest) {
-    if (request.fontFamilies.isNotEmpty()) {
-      editor.view.resolveFontFamilies(request.fontFamilies)
+    if (request.unresolvedKeys.isNotEmpty()) {
+      editor.view.resolveTextFonts(request.unresolvedKeys)
     }
     applyChange(
       request.affectedArea,
@@ -393,6 +408,7 @@ internal class EditorMarkupRepainter(
       request.canImpactGutterSize,
       request.foregroundColorChanged,
       request.hasAccessibleGutterElement,
+      request.resizingHighlighterChanged,
     )
   }
 
@@ -407,6 +423,7 @@ internal class EditorMarkupRepainter(
     canImpactGutterSize: Boolean,
     foregroundColorChanged: Boolean,
     hasAccessibleGutterElement: Boolean,
+    resizingHighlighterChanged: Boolean,
   ) {
     if (canImpactGutterSize) {
       editor.updateGutterSize()
@@ -418,9 +435,15 @@ internal class EditorMarkupRepainter(
       editor.escapeGutterAccessibleLine(clampedAffectedArea.start, clampedAffectedArea.end)
     }
     invalidateLayout(text, clampedAffectedArea, clampedFontStyleArea, foregroundColorChanged)
-    editor.updateCaretCursor()
     val softWrapCountChanged = recalculateSoftWraps(clampedFontStyleArea)
-    repaint(text, clampedAffectedArea, softWrapCountChanged)
+    val lineMetricsChanged = clampedFontStyleArea.coversText() &&
+                             editor.lineMetrics.rebuild(
+                               clampedFontStyleArea.start,
+                               clampedFontStyleArea.end,
+                               resizingHighlighterChanged,
+                             )
+    editor.updateCaretCursor()
+    repaint(text, clampedAffectedArea, softWrapCountChanged || lineMetricsChanged)
   }
 
   /**
@@ -468,20 +491,19 @@ internal class EditorMarkupRepainter(
 
   /**
    * Repaints the lines of the affected area in [text] and one line on each side.
-   * When the number of soft wraps changed, it also updates the editor size and repaints to the screen bottom.
+   * When the visual lines below the area moved, it also updates the editor size and repaints to the screen bottom.
    */
   private fun repaint(
     text: DocumentText,
     affectedArea: RepaintArea,
-    softWrapCountChanged: Boolean,
+    linesBelowMoved: Boolean,
   ) {
     if (editor.foldingModel.isInBatchFoldingOperation) {
       return // at the end of the batch folding operation everything is repainted
     }
     val startLineAdjusted = maxOf(0, text.lineNumber(affectedArea.start) - 1)
     val endLineAdjusted = minOf(text.lineNumber(affectedArea.end) + 1, text.lineCount())
-    if (softWrapCountChanged) {
-      // the visual lines below the range moved
+    if (linesBelowMoved) {
       editor.validateSize()
       editor.repaintToScreenBottom(startLineAdjusted)
     } else {
@@ -500,7 +522,8 @@ internal class EditorMarkupRepainter(
    * @property canImpactGutterSize whether a changed highlighter can change the gutter size
    * @property foregroundColorChanged whether a changed highlighter changed the color of the text
    * @property hasAccessibleGutterElement whether a changed highlighter has an accessible gutter element
-   * @property fontFamilies the values that the layout or the soft wraps met unresolved. The request resolves them first.
+   * @property resizingHighlighterChanged whether a changed highlighter has a font size in em, see [EditorLineMetrics.rebuild]
+   * @property unresolvedKeys the keys that the layout or the soft wraps met unresolved. The request resolves them first.
    * @property blocked whether the editor could not apply the request, so the end of the batch applies it
    */
   private data class RepaintRequest(
@@ -509,7 +532,8 @@ internal class EditorMarkupRepainter(
     val canImpactGutterSize: Boolean,
     val foregroundColorChanged: Boolean,
     val hasAccessibleGutterElement: Boolean,
-    val fontFamilies: Set<FontFamilies>,
+    val resizingHighlighterChanged: Boolean,
+    val unresolvedKeys: Set<TextFontsKey>,
     val blocked: Boolean,
   ) {
     fun movedBy(change: DocumentEvent): RepaintRequest {
@@ -531,7 +555,8 @@ internal class EditorMarkupRepainter(
         canImpactGutterSize || other.canImpactGutterSize,
         foregroundColorChanged || other.foregroundColorChanged,
         hasAccessibleGutterElement || other.hasAccessibleGutterElement,
-        unite(fontFamilies, other.fontFamilies),
+        resizingHighlighterChanged || other.resizingHighlighterChanged,
+        unite(unresolvedKeys, other.unresolvedKeys),
         blocked || other.blocked,
       )
     }
@@ -545,7 +570,7 @@ internal class EditorMarkupRepainter(
   }
 }
 
-private fun unite(first: Set<FontFamilies>, second: Set<FontFamilies>): Set<FontFamilies> {
+private fun unite(first: Set<TextFontsKey>, second: Set<TextFontsKey>): Set<TextFontsKey> {
   if (first.isEmpty()) {
     return second
   }

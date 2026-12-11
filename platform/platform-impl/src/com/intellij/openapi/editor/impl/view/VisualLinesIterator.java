@@ -30,6 +30,7 @@ public final class VisualLinesIterator {
 
   private final DocumentText myDocument;
   private final EditorView myView;
+  private final LineRooms.Cursor myRoomCursor; // reads the headroom and the footroom of the tall lines when the iteration starts
   private final int myLineHeight;
 
   private final FoldRegion[] myFoldRegions;
@@ -53,6 +54,7 @@ public final class VisualLinesIterator {
   public VisualLinesIterator(@NotNull DocumentText document, @NotNull EditorView view, int startVisualLine) {
     myDocument = document;
     myView = view;
+    myRoomCursor = view.getPublishedSnapshot().lineRooms().cursor();
     myInlayModel = myView.getInlayModel();
     FoldingModelEx foldingModel = myView.getFoldingModel();
     SoftWrapModelEx softWrapModel = myView.getSoftWrapModel();
@@ -92,6 +94,7 @@ public final class VisualLinesIterator {
   public void advance() {
     checkEnd();
     if (y != UNSET) {
+      y += getFootroom();
       y += EditorUtil.getTotalInlaysHeight(getBlockInlaysBelow());
       y += getLineHeight();
     }
@@ -104,6 +107,7 @@ public final class VisualLinesIterator {
     myInlaysSet = false;
     if (y != UNSET && !atEnd()) {
       y += EditorUtil.getTotalInlaysHeight(getBlockInlaysAbove());
+      y += getHeadroom();
     }
   }
 
@@ -220,6 +224,30 @@ public final class VisualLinesIterator {
   public int getLineHeight() {
     CustomFoldRegion region = getCustomFoldRegion();
     return region == null ? myLineHeight : region.getHeightInPixels();
+  }
+
+  /**
+   * Gives the headroom of the visual line: the room above its text row that larger text needs.
+   *
+   * @see LineRooms
+   */
+  @ApiStatus.Internal
+  public int getHeadroom() {
+    checkEnd();
+    myRoomCursor.moveTo(myLocation.visualLine);
+    return myRoomCursor.headroom();
+  }
+
+  /**
+   * Gives the footroom of the visual line: the room below its text row that larger text needs.
+   *
+   * @see LineRooms
+   */
+  @ApiStatus.Internal
+  public int getFootroom() {
+    checkEnd();
+    myRoomCursor.moveTo(myLocation.visualLine);
+    return myRoomCursor.footroom();
   }
 
   /**

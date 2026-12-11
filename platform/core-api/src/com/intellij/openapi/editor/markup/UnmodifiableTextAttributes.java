@@ -63,6 +63,12 @@ public class UnmodifiableTextAttributes extends TextAttributes {
     throw new UnsupportedOperationException();
   }
 
+  @ApiStatus.Experimental
+  @Override
+  public void setFontSizeEm(@Nullable FontSizeEm fontSizeEm) {
+    throw new UnsupportedOperationException();
+  }
+
   @Override
   public void setFontType(int type) {
     throw new UnsupportedOperationException();

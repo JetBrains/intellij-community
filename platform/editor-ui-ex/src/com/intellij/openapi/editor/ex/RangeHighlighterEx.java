@@ -5,6 +5,7 @@ package com.intellij.openapi.editor.ex;
 import com.intellij.openapi.editor.FoldRegion;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.editor.markup.TextAttributes;
@@ -37,7 +38,7 @@ public interface RangeHighlighterEx extends RangeHighlighter, RangeMarkerEx {
   }
 
   /**
-   * Tells whether the forced text attributes have font families.
+   * Tells whether the forced text attributes have font families or a font size in em.
    * The attributes of a text attributes key do not count, because they depend on the scheme.
    *
    * @see MarkupModelEx#overlappingTextFontsIterator
@@ -45,7 +46,17 @@ public interface RangeHighlighterEx extends RangeHighlighter, RangeMarkerEx {
   @ApiStatus.Internal
   default boolean hasForcedTextFonts() {
     TextAttributes attributes = getForcedTextAttributes();
-    return attributes != null && attributes.getFontFamilies() != null;
+    return attributes != null && (attributes.getFontFamilies() != null || getForcedFontSizeEm() != null);
+  }
+
+  /**
+   * Gives the font size in em of the forced text attributes. Only these attributes support the font size in em now.
+   * A text attributes key does not support it yet, see {@link FontSizeEm}.
+   */
+  @ApiStatus.Internal
+  default @Nullable FontSizeEm getForcedFontSizeEm() {
+    TextAttributes attributes = getForcedTextAttributes();
+    return attributes == null ? null : attributes.getFontSizeEm();
   }
 
   /**

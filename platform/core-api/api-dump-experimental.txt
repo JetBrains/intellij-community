@@ -212,12 +212,14 @@ com.intellij.openapi.editor.RangeMarker
 - com.intellij.openapi.util.UserDataHolder
 - *:setStickingToRight(Z):V
 f:com.intellij.openapi.editor.markup.AttributesFlyweight
-- *s:create(java.awt.Color,java.awt.Color,I,java.awt.Color,com.intellij.openapi.editor.markup.EffectType,java.util.Map,com.intellij.openapi.editor.markup.FontFamilies,java.awt.Color):com.intellij.openapi.editor.markup.AttributesFlyweight
+- *s:create(java.awt.Color,java.awt.Color,I,java.awt.Color,com.intellij.openapi.editor.markup.EffectType,java.util.Map,com.intellij.openapi.editor.markup.FontFamilies,com.intellij.openapi.editor.markup.FontSizeEm,java.awt.Color):com.intellij.openapi.editor.markup.AttributesFlyweight
 - *s:create(java.awt.Color,java.awt.Color,I,java.awt.Color,com.intellij.openapi.editor.markup.EffectType,java.util.Map,java.awt.Color):com.intellij.openapi.editor.markup.AttributesFlyweight
 - *:getFontFamilies():com.intellij.openapi.editor.markup.FontFamilies
+- *:getFontSizeEm():com.intellij.openapi.editor.markup.FontSizeEm
 - *:hasEffects():Z
 - *:withAdditionalEffects(java.util.Map):com.intellij.openapi.editor.markup.AttributesFlyweight
 - *:withFontFamilies(com.intellij.openapi.editor.markup.FontFamilies):com.intellij.openapi.editor.markup.AttributesFlyweight
+- *:withFontSizeEm(com.intellij.openapi.editor.markup.FontSizeEm):com.intellij.openapi.editor.markup.AttributesFlyweight
 e:com.intellij.openapi.editor.markup.EffectType
 - java.lang.Enum
 - *sf:FADED:com.intellij.openapi.editor.markup.EffectType
@@ -230,18 +232,31 @@ e:com.intellij.openapi.editor.markup.EffectType
 *f:com.intellij.openapi.editor.markup.FontFamilies$Companion
 - f:of(java.util.List):com.intellij.openapi.editor.markup.FontFamilies
 - f:of(java.lang.String[]):com.intellij.openapi.editor.markup.FontFamilies
+*:com.intellij.openapi.editor.markup.FontSizeEm
+- *sf:Companion:com.intellij.openapi.editor.markup.FontSizeEm$Companion
+- *sf:MAX_VALUE:F
+- *sf:MIN_VALUE:F
+- *s:of(F):com.intellij.openapi.editor.markup.FontSizeEm
+- a:value():F
+*f:com.intellij.openapi.editor.markup.FontSizeEm$Companion
+- sf:MAX_VALUE:F
+- sf:MIN_VALUE:F
+- f:of(F):com.intellij.openapi.editor.markup.FontSizeEm
 c:com.intellij.openapi.editor.markup.TextAttributes
 - java.lang.Cloneable
 - *:forEachAdditionalEffect(java.util.function.BiConsumer):V
 - *:forEachEffect(java.util.function.BiConsumer):V
 - *:getFontFamilies():com.intellij.openapi.editor.markup.FontFamilies
+- *:getFontSizeEm():com.intellij.openapi.editor.markup.FontSizeEm
 - *:hasEffects():Z
 - *:setAdditionalEffects(java.util.Map):V
 - *:setFontFamilies(com.intellij.openapi.editor.markup.FontFamilies):V
+- *:setFontSizeEm(com.intellij.openapi.editor.markup.FontSizeEm):V
 - *:withAdditionalEffect(com.intellij.openapi.editor.markup.EffectType,java.awt.Color):V
 c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 - com.intellij.openapi.editor.markup.TextAttributes
 - *:setFontFamilies(com.intellij.openapi.editor.markup.FontFamilies):V
+- *:setFontSizeEm(com.intellij.openapi.editor.markup.FontSizeEm):V
 *@:com.intellij.openapi.extensions.TechnologyAware
 - java.lang.annotation.Annotation
 *f:com.intellij.openapi.extensions.TechnologyAwareExtensionPointName

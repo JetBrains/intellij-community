@@ -64,6 +64,9 @@ public class TextAttributes implements Cloneable {
       if (above.getFontFamilies() != null) {
         merged.setFontFamilies(above.getFontFamilies());
       }
+      if (above.getFontSizeEm() != null) {
+        merged.setFontSizeEm(above.getFontSizeEm());
+      }
       merged.setFontType(above.getFontType() | under.getFontType());
       TextAttributesEffectsBuilder.create(under).coverWith(above).applyTo(merged);
       return merged;
@@ -72,6 +75,7 @@ public class TextAttributes implements Cloneable {
     Color background = above.getBackgroundColor();
     Color foreground = above.getForegroundColor();
     FontFamilies fontFamilies = above.getFontFamilies();
+    FontSizeEm fontSizeEm = above.getFontSizeEm();
     int fontType = validFontType(above.getFontType() | under.getFontType());
     AttributesFlyweight mergedFlyweight = TextAttributesEffectsBuilder.create(under)
       .coverWith(above)
@@ -80,7 +84,8 @@ public class TextAttributes implements Cloneable {
         foreground != null ? foreground : flyweight.getForeground(),
         background != null ? background : flyweight.getBackground(),
         fontType,
-        fontFamilies != null ? fontFamilies : flyweight.getFontFamilies()
+        fontFamilies != null ? fontFamilies : flyweight.getFontFamilies(),
+        fontSizeEm != null ? fontSizeEm : flyweight.getFontSizeEm()
       );
     merged.setFlyweight(mergedFlyweight);
     return merged;
@@ -160,7 +165,8 @@ public class TextAttributes implements Cloneable {
     Color errorStripeColor,
     EffectType effectType,
     @FontStyle int fontType,
-    @Nullable FontFamilies fontFamilies
+    @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm
   ) {
     setFlyweight(AttributesFlyweight.createNoCache(
       foregroundColor,
@@ -170,6 +176,7 @@ public class TextAttributes implements Cloneable {
       effectType,
       Collections.emptyMap(),
       fontFamilies,
+      fontSizeEm,
       errorStripeColor
     ));
   }
@@ -191,7 +198,8 @@ public class TextAttributes implements Cloneable {
            getBackgroundColor() == null &&
            getEffectColor() == null &&
            getFontType() == Font.PLAIN &&
-           getFontFamilies() == null;
+           getFontFamilies() == null &&
+           getFontSizeEm() == null;
   }
 
   public Color getForegroundColor() {
@@ -297,6 +305,27 @@ public class TextAttributes implements Cloneable {
     setFlyweight(flyweight.withFontFamilies(fontFamilies));
   }
 
+  /**
+   * Returns the font size of the text in em, where 1 em is the editor font size, or null for the editor font size.
+   *
+   * @see FontSizeEm
+   */
+  @ApiStatus.Experimental
+  public @Nullable FontSizeEm getFontSizeEm() {
+    return flyweight.getFontSizeEm();
+  }
+
+  /**
+   * Sets the font size of the text in em, where 1 em is the editor font size. Null keeps the editor font size.
+   * Only the attributes that a highlighter forces support it now, see {@link FontSizeEm}.
+   *
+   * @see FontSizeEm
+   */
+  @ApiStatus.Experimental
+  public void setFontSizeEm(@Nullable FontSizeEm fontSizeEm) {
+    setFlyweight(flyweight.withFontSizeEm(fontSizeEm));
+  }
+
   public void readExternal(@NotNull Element element) {
     setFlyweight(AttributesFlyweightSerDe.create(element));
   }
@@ -342,6 +371,7 @@ public class TextAttributes implements Cloneable {
            + (getEffectColor() == null ? "" : ", effect color=" + getEffectColor())
            + (flyweight.getAdditionalEffects().isEmpty() ? "" : ", additional=" + flyweight.getAdditionalEffects())
            + (getFontFamilies() == null ? "" : ", families=" + getFontFamilies())
+           + (getFontSizeEm() == null ? "" : ", font size in em=" + getFontSizeEm())
            + (getErrorStripeColor() == null ? "" : ", stripe=" + getErrorStripeColor())
            + "]";
   }

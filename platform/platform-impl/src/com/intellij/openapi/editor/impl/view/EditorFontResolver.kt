@@ -3,9 +3,11 @@ package com.intellij.openapi.editor.impl.view
 
 import com.intellij.openapi.editor.colors.FontPreferences
 import com.intellij.openapi.editor.colors.impl.FontPreferencesImpl
+import com.intellij.openapi.editor.colors.impl.FontPreferencesSnapshot
 import com.intellij.openapi.editor.impl.FontFamilyService
 import com.intellij.openapi.editor.impl.FontInfo
 import com.intellij.openapi.editor.markup.FontFamilies
+import com.intellij.openapi.editor.markup.FontSizeEm
 import java.awt.Font
 import java.awt.font.FontRenderContext
 
@@ -13,9 +15,9 @@ import java.awt.font.FontRenderContext
  * Turns the font settings of one editor into fonts and character widths.
  * The text layout and the soft wraps read the same resolver, so they measure with the same fonts.
  *
- * The resolver also holds the resolved font families of the editor: the [FontFamilies] values that its text can have.
- * It keeps the [TextFonts] of each value. A reader gets them with [fonts] and never creates fonts.
- * An event resolves new values with [withFontFamilies], which gives a new resolver, see [EditorView.resolveFontFamilies].
+ * The resolver also holds the resolved keys of the editor: the [TextFontsKey] values that its text can have.
+ * It keeps the [TextFonts] of each key. A reader gets them with [fonts] and never creates fonts.
+ * An event resolves new keys with [withKeys], which gives a new resolver, see [EditorView.resolveTextFonts].
  *
  * [EditorView] keeps one resolver in [EditorViewSnapshot].
  * A settings change and a render context change make the view build a new resolver for the same resolved values.
@@ -27,13 +29,19 @@ internal class EditorFontResolver private constructor(
   private val specialCharacterFont: Font?,
   private val fontFamiliesEnabled: Boolean,
   private val editorFonts: TextFonts,
-  private val resolved: List<ResolvedFontFamilies>,
+  private val resolved: List<ResolvedFonts>,
 ) {
-  private val fontFamiliesAscent: Int = resolved.maxOfOrNull { it.fonts.ascent() } ?: 0
+  /**
+   * A key with a font size in em takes no part, because the line metrics give a line with a bigger font its extra height,
+   * see [com.intellij.openapi.editor.impl.EditorLineMetrics].
+   */
+  private val fontFamiliesAscent: Int = resolved.filter { it.key.fontSizeEm == null }.maxOfOrNull { it.fonts.ascent() } ?: 0
 
-  private val fontFamiliesDescent: Int = resolved.maxOfOrNull { it.fonts.descent() } ?: 0
+  private val fontFamiliesDescent: Int = resolved.filter { it.key.fontSizeEm == null }.maxOfOrNull { it.fonts.descent() } ?: 0
 
   private val fontFamiliesMaxCharWidth: Float = resolved.maxOfOrNull { it.fonts.maxCharWidth() } ?: 0f
+
+  private val hasFontSizeEm: Boolean = resolved.any { it.key.fontSizeEm != null }
 
   private val fontFamiliesMaxPrintableAsciiWidth: Float = resolved
     .filter { it.fonts !== editorFonts }
@@ -47,53 +55,57 @@ internal class EditorFontResolver private constructor(
   }
 
   /**
-   * Returns the fonts of text with [fontFamilies].
-   * Returns the editor fonts for `null`, for a value that is not resolved, and for a value without installed families.
+   * Returns the fonts of text with [fontFamilies] and [fontSizeEm].
+   * Returns the editor fonts for text with no font families and no font size in em.
+   * Also returns them for a key that is not resolved, and for a key without installed families and without a font size in em.
    * When the font families are off, see [com.intellij.openapi.editor.registry.EditorRegistry.isFontFamiliesEnabled],
-   * each value gives the editor fonts.
+   * each key gives the editor fonts.
    */
-  fun fonts(fontFamilies: FontFamilies?): TextFonts {
-    return resolvedFonts(fontFamilies) ?: editorFonts
+  fun fonts(fontFamilies: FontFamilies?, fontSizeEm: FontSizeEm? = null): TextFonts {
+    return resolvedFonts(fontFamilies, fontSizeEm) ?: editorFonts
   }
 
   /**
-   * Returns the fonts of text with [fontFamilies], or `null` when the value is not resolved.
-   * Returns the editor fonts for `null` and for a resolved value without installed families, see [fonts].
-   * A reader that gets `null` uses the editor fonts and asks the editor to resolve the value later.
+   * Returns the fonts of text with [fontFamilies] and [fontSizeEm], or `null` when their key is not resolved, see [TextFontsKey].
+   * Returns the editor fonts for text with no font families and no font size in em,
+   * and for a resolved key without installed families and without a font size in em, see [fonts].
+   * A reader that gets `null` uses the editor fonts and asks the editor to resolve the key later.
    */
-  fun resolvedFonts(fontFamilies: FontFamilies?): TextFonts? {
-    if (fontFamilies == null) {
+  fun resolvedFonts(fontFamilies: FontFamilies?, fontSizeEm: FontSizeEm? = null): TextFonts? {
+    val size = TextFontsKey.effectiveSize(fontSizeEm)
+    if (fontFamilies == null && size == null) {
       return editorFonts
     }
-    return find(resolved, fontFamilies)?.fonts
+    return find(resolved, fontFamilies, size)?.fonts
   }
 
   /**
-   * Tells whether [withFontFamilies] added [fontFamilies] to this resolver or to an earlier one.
+   * Tells whether [withKeys] added the key of [fontFamilies] and [fontSizeEm] to this resolver or to an earlier one.
    */
-  fun isResolved(fontFamilies: FontFamilies): Boolean {
-    return find(resolved, fontFamilies) != null
+  fun isResolved(fontFamilies: FontFamilies, fontSizeEm: FontSizeEm? = null): Boolean {
+    return find(resolved, fontFamilies, TextFontsKey.effectiveSize(fontSizeEm)) != null
   }
 
   /**
-   * Returns the resolved values, oldest first.
+   * Returns the resolved keys, oldest first.
    */
-  fun resolvedFontFamilies(): List<FontFamilies> {
-    return resolved.map { it.fontFamilies }
+  fun resolvedKeys(): List<TextFontsKey> {
+    return resolved.map { it.key }
   }
 
   /**
-   * Returns a resolver that also has the fonts of [values], or this resolver when it already has all of them.
-   * Values with the same installed families share one [TextFonts].
-   * A value without installed families gets the editor fonts. It is resolved too, so that a reader does not report it again.
+   * Returns a resolver that also has the fonts of [keys], or this resolver when it already has all of them.
+   * Keys with the same installed families and the same font size in em share one [TextFonts].
+   * A key without installed families and without a font size in em gets the editor fonts.
+   * It is resolved too, so that a reader does not report it again.
    */
-  fun withFontFamilies(values: Collection<FontFamilies>): EditorFontResolver {
-    var added: ArrayList<ResolvedFontFamilies>? = null
-    for (value in values) {
-      if (find(resolved, value) == null) {
+  fun withKeys(keys: Collection<TextFontsKey>): EditorFontResolver {
+    var added: ArrayList<ResolvedFonts>? = null
+    for (key in keys) {
+      if (find(resolved, key) == null) {
         val current = added ?: ArrayList()
-        if (find(current, value) == null) {
-          current.add(createResolvedFontFamilies(value, current))
+        if (find(current, key) == null) {
+          current.add(createResolvedFonts(key, current))
           added = current
         }
       }
@@ -109,6 +121,20 @@ internal class EditorFontResolver private constructor(
       editorFonts = editorFonts,
       resolved = java.util.List.copyOf(resolved + added),
     )
+  }
+
+  /**
+   * Tells whether a resolved key has a font size in em, see [TextFontsKey.fontSizeEm].
+   */
+  fun hasFontSizeEm(): Boolean {
+    return hasFontSizeEm
+  }
+
+  /**
+   * Tells whether a font size in em changes the size of text. When the font families are off, each key gives the editor fonts.
+   */
+  fun resizesText(): Boolean {
+    return fontFamiliesEnabled
   }
 
   /**
@@ -155,32 +181,59 @@ internal class EditorFontResolver private constructor(
     return specialCharacterFont
   }
 
-  private fun createResolvedFontFamilies(value: FontFamilies, added: List<ResolvedFontFamilies>): ResolvedFontFamilies {
+  private fun createResolvedFonts(key: TextFontsKey, added: List<ResolvedFonts>): ResolvedFonts {
     val installedNames: List<String>
-    if (fontFamiliesEnabled) {
-      installedNames = value.names().filter { FontFamilyService.isAvailable(it) }
+    val fontFamilies = key.fontFamilies
+    if (fontFamiliesEnabled && fontFamilies != null) {
+      installedNames = fontFamilies.names().filter { FontFamilyService.isAvailable(it) }
     } else {
       installedNames = listOf()
     }
+    val fontSizeEm = key.fontSizeEm
     val fonts: TextFonts
-    if (installedNames.isEmpty()) {
+    if (installedNames.isEmpty() && (fontSizeEm == null || !fontFamiliesEnabled)) {
       fonts = editorFonts
     } else {
-      val shared = sharedFonts(resolved, installedNames) ?: sharedFonts(added, installedNames)
-      fonts = shared ?: TextFonts.forFontFamilies(installedNames, editorPreferences, fontRenderContext, specialCharacterFont)
+      val shared = sharedFonts(resolved, installedNames, fontSizeEm) ?: sharedFonts(added, installedNames, fontSizeEm)
+      fonts = shared ?: createFonts(installedNames, fontSizeEm?.value() ?: 1f)
     }
-    return ResolvedFontFamilies(value, installedNames, fonts)
-  }
-
-  private fun sharedFonts(entries: List<ResolvedFontFamilies>, installedNames: List<String>): TextFonts? {
-    return entries.firstOrNull { it.installedNames == installedNames }?.fonts
+    return ResolvedFonts(key, installedNames, fonts)
   }
 
   /**
-   * A resolved value, the installed families of its names, in their order, and their fonts.
+   * Creates the fonts of the installed families and of the editor fonts after them, at the editor font size times [em].
    */
-  private class ResolvedFontFamilies(
-    val fontFamilies: FontFamilies,
+  private fun createFonts(installedNames: List<String>, em: Float): TextFonts {
+    val preferences = preferencesAt(em)
+    if (installedNames.isEmpty()) {
+      return TextFonts(preferences, fontRenderContext, specialCharacterFont)
+    }
+    return TextFonts.forFontFamilies(installedNames, preferences, fontRenderContext, specialCharacterFont)
+  }
+
+  /**
+   * Gives the editor font preferences with each font size times [em].
+   */
+  private fun preferencesAt(em: Float): FontPreferences {
+    if (em == 1f) {
+      return editorPreferences
+    }
+    var snapshot = editorPreferences.snapshot as? FontPreferencesSnapshot ?: return editorPreferences
+    for (family in snapshot.effectiveFontFamilies) {
+      snapshot = snapshot.withFontSize(family, snapshot.getSize2D(family) * em)
+    }
+    return snapshot
+  }
+
+  private fun sharedFonts(entries: List<ResolvedFonts>, installedNames: List<String>, fontSizeEm: FontSizeEm?): TextFonts? {
+    return entries.firstOrNull { it.installedNames == installedNames && it.key.fontSizeEm == fontSizeEm }?.fonts
+  }
+
+  /**
+   * A resolved key, the installed families of its names, in their order, and their fonts.
+   */
+  private class ResolvedFonts(
+    val key: TextFontsKey,
     val installedNames: List<String>,
     val fonts: TextFonts,
   )
@@ -195,11 +248,11 @@ internal class EditorFontResolver private constructor(
       fontRenderContext = FontInfo.getFontRenderContext(null),
       specialCharacterFont = null,
       fontFamiliesEnabled = false,
-      fontFamilies = listOf(),
+      keys = listOf(),
     )
 
     /**
-     * Creates the resolver of the font settings of an editor, with the fonts of [fontFamilies].
+     * Creates the resolver of the font settings of an editor, with the fonts of [keys].
      *
      * @param editorPreferences the font preferences of the editor
      * @param specialCharacterFont the font of the special character codes, or `null` when the editor does not show special characters
@@ -211,7 +264,7 @@ internal class EditorFontResolver private constructor(
       fontRenderContext: FontRenderContext,
       specialCharacterFont: Font?,
       fontFamiliesEnabled: Boolean,
-      fontFamilies: Collection<FontFamilies>,
+      keys: Collection<TextFontsKey>,
     ): EditorFontResolver {
       val snapshot = editorPreferences.snapshot
       val editorFonts = TextFonts(snapshot, fontRenderContext, specialCharacterFont)
@@ -223,15 +276,21 @@ internal class EditorFontResolver private constructor(
         editorFonts = editorFonts,
         resolved = listOf(),
       )
-      return resolver.withFontFamilies(fontFamilies)
+      return resolver.withKeys(keys)
+    }
+
+    private fun find(resolved: List<ResolvedFonts>, key: TextFontsKey): ResolvedFonts? {
+      return find(resolved, key.fontFamilies, key.fontSizeEm)
     }
 
     /**
-     * Finds the resolved value. [FontFamilies] equality checks the identity first, so a lookup of the same object is fast.
+     * Finds the resolved key of [fontFamilies] and [fontSizeEm].
+     * [fontSizeEm] is an effective size, see [TextFontsKey.effectiveSize].
+     * [FontFamilies] and [FontSizeEm] equality checks the identity first, so a lookup of the same objects is fast.
      */
-    private fun find(resolved: List<ResolvedFontFamilies>, value: FontFamilies): ResolvedFontFamilies? {
+    private fun find(resolved: List<ResolvedFonts>, fontFamilies: FontFamilies?, fontSizeEm: FontSizeEm?): ResolvedFonts? {
       for (entry in resolved) {
-        if (entry.fontFamilies == value) {
+        if (entry.key.fontFamilies == fontFamilies && entry.key.fontSizeEm == fontSizeEm) {
           return entry
         }
       }

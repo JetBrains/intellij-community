@@ -11,6 +11,8 @@ internal class CaretRectangle private constructor(
   rawWidth: Float,
   val caret: Caret?,
   val isRtl: Boolean,
+  val headroom: Int, // the headroom of the caret line, which the caret spans
+  val footroom: Int, // the footroom of the caret line, which the caret spans
 ) {
   val width: Float = max(rawWidth, MIN_WIDTH)
 
@@ -23,17 +25,30 @@ internal class CaretRectangle private constructor(
       var hash = x.hashCode()
       hash = hash * 31 + y.hashCode()
       hash = hash * 31 + width.hashCode()
+      hash = hash * 31 + headroom
+      hash = hash * 31 + footroom
       return hash
     }
 
-  override fun toString(): String = "CaretRectangle(x=$x, y=$y, width=$width, caret=$caret, isRtl=$isRtl)"
+  override fun toString(): String {
+    return "CaretRectangle(x=$x, y=$y, width=$width, caret=$caret, isRtl=$isRtl, " +
+           "headroom=$headroom, footroom=$footroom)"
+  }
 
   companion object {
     @JvmField
-    val PLACEHOLDER: CaretRectangle = CaretRectangle(0.0, 0.0, 0f, null, false)
+    val PLACEHOLDER: CaretRectangle = CaretRectangle(0.0, 0.0, 0f, null, false, 0, 0)
 
-    internal fun at(position: Point2D, width: Float, caret: Caret?, isRtl: Boolean): CaretRectangle =
-      CaretRectangle(position.x, position.y, width, caret, isRtl)
+    internal fun at(
+      position: Point2D,
+      width: Float,
+      caret: Caret?,
+      isRtl: Boolean,
+      headroom: Int,
+      footroom: Int,
+    ): CaretRectangle {
+      return CaretRectangle(position.x, position.y, width, caret, isRtl, headroom, footroom)
+    }
 
     /**
      * Narrower carets are hard to hit with the eye, so a thin one is padded out to this width.

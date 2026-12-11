@@ -19,10 +19,15 @@ import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.EditorModelFixture;
+import com.intellij.openapi.editor.markup.FontSizeEm;
+import com.intellij.openapi.editor.markup.HighlighterLayer;
+import com.intellij.openapi.editor.markup.HighlighterTargetArea;
+import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.RunInEdt;
 import com.intellij.testFramework.junit5.StressTestApplication;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -68,6 +73,30 @@ public class EditorPaintingPerformanceTest {
 
     doTestScrollingPerformance("scrolling through text file with many lines");
     // attempt.min.ms varies ~5% (from experiments)
+  }
+
+  @Test
+  public void testScrollingThroughLongTextFileWithTallLines() {
+    myFixture.initText(StringUtil.repeat(LOREM_IPSUM + '\n', 15000));
+    EditorImpl editor = (EditorImpl)myFixture.getEditor();
+    TextAttributes attributes = new TextAttributes();
+    attributes.setFontSizeEm(FontSizeEm.of(2f));
+    long setupStart = System.nanoTime();
+    for (int line = 0; line < 15000; line += 10) {
+      int start = editor.getDocument().getLineStartOffset(line);
+      int end = editor.getDocument().getLineEndOffset(line);
+      editor.getMarkupModel().addRangeHighlighter(
+        start,
+        end,
+        HighlighterLayer.ADDITIONAL_SYNTAX,
+        attributes,
+        HighlighterTargetArea.EXACT_RANGE
+      );
+    }
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    LOG.info("adding 1500 resizing highlighters took " + (System.nanoTime() - setupStart) / 1_000_000 + " ms");
+
+    doTestScrollingPerformance("scrolling through text file with many tall lines");
   }
 
   @Test

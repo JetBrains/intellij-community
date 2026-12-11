@@ -123,7 +123,7 @@ internal class EditorFontFamiliesResolutionTest {
 
     addHighlighter(editor.markupModel, 0, 4, attributes)
 
-    assertThat(editor.view.fontResolver.resolvedFontFamilies()).isEmpty()
+    assertThat(editor.view.fontResolver.resolvedKeys()).isEmpty()
   }
 
   @Test
@@ -145,7 +145,7 @@ internal class EditorFontFamiliesResolutionTest {
     addHighlighter(DocumentMarkupModel.forDocument(document, null, true), 0, 4, attributes)
 
     withEditor(document) { editor ->
-      assertThat(editor.view.fontResolver.resolvedFontFamilies()).isEmpty()
+      assertThat(editor.view.fontResolver.resolvedKeys()).isEmpty()
     }
   }
 
@@ -158,7 +158,7 @@ internal class EditorFontFamiliesResolutionTest {
     }
 
     withEditor(document) { editor ->
-      assertThat(editor.view.fontResolver.resolvedFontFamilies()).isEmpty()
+      assertThat(editor.view.fontResolver.resolvedKeys()).isEmpty()
     }
   }
 
@@ -196,7 +196,7 @@ internal class EditorFontFamiliesResolutionTest {
   fun `the layout records a value that no source resolved, and the request lays out the text again`(): Unit = withEditor("aaaa") { editor ->
     highlightAllTextWithoutKey(editor, value)
     assertThat(width(editor, 0, 4)).isEqualTo(4 * OTHER_WIDTH)
-    assertThat(editor.unresolvedFontFamiliesRecordCount).isEqualTo(1)
+    assertThat(editor.unresolvedTextFontsRecordCount).isEqualTo(1)
 
     PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
 
@@ -219,7 +219,7 @@ internal class EditorFontFamiliesResolutionTest {
   @Test
   fun `the soft wrap measuring records a value that no source resolved`(): Unit = withEditor("aaaa") { editor ->
     highlightAllTextWithoutKey(editor, value)
-    val before = editor.unresolvedFontFamiliesRecordCount
+    val before = editor.unresolvedTextFontsRecordCount
     val view = editor.view
     val iterator = WrapElementMeasuringIterator(view, view.snapshot, editor.document.documentText, 0, 4, listOf(), listOf(), listOf())
 
@@ -230,7 +230,7 @@ internal class EditorFontFamiliesResolutionTest {
     }
 
     assertThat(x).isEqualTo(4f * OTHER_WIDTH)
-    assertThat(editor.unresolvedFontFamiliesRecordCount - before).isEqualTo(1)
+    assertThat(editor.unresolvedTextFontsRecordCount - before).isEqualTo(1)
   }
 
   @Test
@@ -243,7 +243,7 @@ internal class EditorFontFamiliesResolutionTest {
     editor.reinitSettings()
     width(editor, 0, 4)
 
-    assertThat(editor.unresolvedFontFamiliesRecordCount).isEqualTo(1)
+    assertThat(editor.unresolvedTextFontsRecordCount).isEqualTo(1)
   }
 
   @Test
@@ -252,7 +252,7 @@ internal class EditorFontFamiliesResolutionTest {
     highlightAllTextWithoutKey(editor, value)
 
     assertThat(width(editor, 0, 4)).isEqualTo(4 * FAMILY_WIDTH)
-    assertThat(editor.unresolvedFontFamiliesRecordCount).isZero()
+    assertThat(editor.unresolvedTextFontsRecordCount).isZero()
   }
 
   @Test
@@ -264,7 +264,7 @@ internal class EditorFontFamiliesResolutionTest {
 
     assertThat(editor.view.fontResolver.isResolved(value)).isTrue()
     assertThat(width(editor, 0, 4)).isEqualTo(4 * FAMILY_WIDTH)
-    assertThat(editor.unresolvedFontFamiliesRecordCount).isZero()
+    assertThat(editor.unresolvedTextFontsRecordCount).isZero()
   }
 
   @Test
@@ -277,7 +277,7 @@ internal class EditorFontFamiliesResolutionTest {
     EditorTestUtil.setEditorVisibleSizeInPixels(editor, VISIBLE_WIDTH, 1000)
 
     assertThat(softWrapCount(editor)).isPositive()
-    assertThat(editor.unresolvedFontFamiliesRecordCount).isZero()
+    assertThat(editor.unresolvedTextFontsRecordCount).isZero()
   }
 
   @Test
@@ -293,7 +293,7 @@ internal class EditorFontFamiliesResolutionTest {
 
       assertThat(editor.view.fontResolver.isResolved(value)).isTrue()
       assertThat(width(editor, 0, 4)).isEqualTo(4 * FAMILY_WIDTH)
-      assertThat(editor.unresolvedFontFamiliesRecordCount).isZero()
+      assertThat(editor.unresolvedTextFontsRecordCount).isZero()
     }
   }
 
@@ -330,7 +330,7 @@ internal class EditorFontFamiliesResolutionTest {
     PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
 
     assertThat(softWrapCount(editor)).isPositive()
-    assertThat(editor.unresolvedFontFamiliesRecordCount).isZero()
+    assertThat(editor.unresolvedTextFontsRecordCount).isZero()
   }
 
   /**

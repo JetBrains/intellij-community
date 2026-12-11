@@ -663,8 +663,13 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     }
   }
 
+  /**
+   * Tells whether the widths of the visual lines go to the cache and come from it.
+   * A sticky layout measures the text at the editor font size, so its widths do not describe the lines of the editor,
+   * see {@link EditorView#isStickyLayout()}.
+   */
   private boolean shouldUseLineWidthCache() {
-    if (myView.getEditor().isPurePaintingMode()) {
+    if (myView.getEditor().isPurePaintingMode() || myView.isStickyLayout()) {
       return false;
     }
     if (myFoldingModel.isFoldingEnabled()) {

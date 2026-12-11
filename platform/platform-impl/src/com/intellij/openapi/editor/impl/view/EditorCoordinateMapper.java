@@ -53,9 +53,32 @@ final class EditorCoordinateMapper {
   }
 
   int @NotNull [] visualLineToYRange(DocumentText document, int line) {
-    if (line < 0) {
-      line = 0;
-    }
+    return visualLineToYRange(document, getLineRooms(), line);
+  }
+
+  /**
+   * Gives the top of the text row of {@code line}. Its line box starts higher by its headroom, see {@link #visualLineToYRange}.
+   */
+  int visualLineToY(DocumentText document, int line) {
+    return visualLineToY(document, getLineRooms(), line);
+  }
+
+  private LineRooms getLineRooms() {
+    return myView.getPublishedSnapshot().lineRooms();
+  }
+
+  private int @NotNull [] visualLineToYRange(DocumentText document, LineRooms rooms, int line) {
+    int clampedLine = Math.max(line, 0);
+    return visualLineToYRange(document, clampedLine, rooms.room(clampedLine));
+  }
+
+  private int visualLineToY(DocumentText document, LineRooms rooms, int line) {
+    int clampedLine = Math.max(line, 0);
+    LineRooms.VisualLineRoom room = rooms.room(clampedLine);
+    return visualLineToYRange(document, clampedLine, room)[0] + room.getHeadroom();
+  }
+
+  private int @NotNull [] visualLineToYRange(DocumentText document, int line, LineRooms.VisualLineRoom room) {
     int offset = line >= getVisibleLineCount(document)
                  ? document.length() + 1
                  : visualLineToOffset(document, line);
@@ -65,13 +88,10 @@ final class EditorCoordinateMapper {
     int startY = getInsets().top
                  + line * lineHeight
                  + adjustment.first
-                 + myInlayModel.getHeightOfBlockElementsBeforeVisualLine(line, offset, idx);
-    int endY = startY + lineHeight + adjustment.second;
+                 + myInlayModel.getHeightOfBlockElementsBeforeVisualLine(line, offset, idx)
+                 + room.getBefore();
+    int endY = startY + room.getHeadroom() + lineHeight + adjustment.second + room.getFootroom();
     return new int[] { startY, endY };
-  }
-
-  int visualLineToY(DocumentText document, int line) {
-    return visualLineToYRange(document, line)[0];
   }
 
   int yToVisualLine(int y) {
@@ -82,17 +102,20 @@ final class EditorCoordinateMapper {
     int lineMin = 0;
     int yMin = 0;
     DocumentText document = myDocument.getDocumentText();
+    LineRooms rooms = getLineRooms();
     int lineMax = getVisibleLineCount(document) - 1;
-    int yMax = visualLineToY(document, lineMax + 1);
+    int yMax = visualLineToY(document, rooms, lineMax + 1);
     if (y >= yMax) {
       return lineMax + 1 + (y - yMax) / lineHeight;
     }
     while (lineMin < lineMax) {
-      if ((yMax - yMin) == (lineMax - lineMin + 1) * lineHeight) {
-        return lineMin + (y - yMin) / lineHeight;
+      int roomAboveMin = rooms.roomAbove(lineMin);
+      int roomBetween = rooms.roomAbove(lineMax + 1) - roomAboveMin;
+      if ((yMax - yMin) == (lineMax - lineMin + 1) * lineHeight + roomBetween) {
+        return rooms.visualLineAt(lineMin * lineHeight + roomAboveMin + y - yMin, lineHeight);
       }
       int lineMid = (lineMin + lineMax) / 2;
-      int[] yMidRange = visualLineToYRange(document, lineMid);
+      int[] yMidRange = visualLineToYRange(document, rooms, lineMid);
       if (y < yMidRange[0]) {
         int yMidMin = yMidRange[0] - getInlaysHeight(lineMid, true);
         if (y >= yMidMin) {

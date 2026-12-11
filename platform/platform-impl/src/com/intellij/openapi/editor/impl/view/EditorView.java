@@ -53,6 +53,7 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.JdkConstants.FontStyle;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -111,6 +112,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   private final EditorCoordinateMapper myMapper;
   private final EditorSizeManager mySizeManager;
   private final TextLayoutCache myTextLayoutCache;
+  private @Nullable TextLayoutCache myStickyTextLayoutCache; // the sticky line layouts at the editor font size, or null before a use
 
   public EditorView(
     @NotNull EditorImpl editor,
@@ -134,11 +136,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     myPainter = new EditorPainter(this, new EditorCaretPainter(this), painterCache);
     myMapper = new EditorCoordinateMapper(this);
     mySizeManager = new EditorSizeManager(this);
-    myTextLayoutCache = new TextLayoutCache(
-      this,
-      mySnapshot.document(),
-      new ComponentVisibilityTracker(myEditor.getContentComponent())
-    );
+    myTextLayoutCache = createTextLayoutCache(false);
     var documentListener = new PrioritizedDocumentListener() {
       @Override
       public int getPriority() {
@@ -157,7 +155,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     myEditor.getContentComponent().addPropertyChangeListener(UI_PROPERTY, myInsetsListener);
     getScrollingModel().addVisibleAreaListener(this);
 
-    Disposer.register(this, myTextLayoutCache);
     Disposer.register(this, mySizeManager);
   }
 
@@ -251,9 +248,18 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    */
   @RequiresEdt
   int offsetToVisualLine(int offset, int logicalLine, boolean beforeSoftWrap) {
+    return offsetToVisualLine(myDocument.getDocumentText(), offset, logicalLine, beforeSoftWrap);
+  }
+
+  /**
+   * Gives the result of {@link #offsetToVisualLine(int, boolean)} for an offset on the logical line {@code logicalLine} of {@code document}.
+   * The {@code document} must be the current text of the document of the editor.
+   */
+  @ApiStatus.Internal
+  @RequiresEdt
+  public int offsetToVisualLine(DocumentText document, int offset, int logicalLine, boolean beforeSoftWrap) {
     assertNotInBulkMode();
     getSoftWrapModel().prepareToMapping();
-    DocumentText document = myDocument.getDocumentText();
     return myMapper.offsetToVisualLine(document, offset, logicalLine, beforeSoftWrap);
   }
 
@@ -383,7 +389,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       }
     } 
     int line = document.lineNumber(offset);
-    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(viewSnapshot, line);
+    DocumentLineLayout layout = getTextLayoutCache().getLineLayout(viewSnapshot, line);
     return layout.isRtlLocation(offset - document.lineStartOffset(line), logicalPosition.leansForward);
   }
 
@@ -407,7 +413,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       return -1;
     }
     int line = document.lineNumber(offset);
-    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(viewSnapshot, line);
+    DocumentLineLayout layout = getTextLayoutCache().getLineLayout(viewSnapshot, line);
     int lineStartOffset = document.lineStartOffset(line);
     int relativeOffset = layout.findNearestDirectionBoundary(offset - lineStartOffset, lookForward);
     return relativeOffset < 0 ? -1 : lineStartOffset + relativeOffset;
@@ -508,7 +514,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       return snapshot
         .withFontRenderContext(newFontRenderContext)
         .withMetrics(EditorViewMetrics.UNINITIALIZED)
-        .withFontResolver(createFontResolver(newFontRenderContext, snapshot.fontResolver().resolvedFontFamilies(), newGridSpec))
+        .withFontResolver(createFontResolver(newFontRenderContext, snapshot.fontResolver().resolvedKeys(), newGridSpec))
         .withTabSize(newTabSize)
         .withBidiFlags(newBidiFlags)
         .withRtlEnabled(settings.isRtlEnabled())
@@ -517,7 +523,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withGridSpec(newGridSpec)
         .withHighlighter(newHighlighter);
     });
-    myTextLayoutCache.reset(mySnapshot.document());
+    resetTextLayoutCaches(mySnapshot.document());
     mySizeManager.reset();
   }
 
@@ -531,6 +537,10 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     int startLine = document.lineNumber(Math.max(0, startOffset));
     int endLine = document.lineNumber(Math.min(textLength, endOffset));
     myTextLayoutCache.invalidateLines(startLine, endLine);
+    TextLayoutCache stickyCache = myStickyTextLayoutCache;
+    if (stickyCache != null) {
+      stickyCache.invalidateLines(startLine, endLine);
+    }
     if (invalidateSize) {
       mySizeManager.invalidateRange(startOffset, endOffset);
     }
@@ -544,7 +554,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     invalidateAnimationCaches(null);
     DocumentText document = myDocument.getDocumentText();
     SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocument(document));
-    myTextLayoutCache.reset(document);
+    resetTextLayoutCaches(document);
     mySizeManager.reset();
   }
 
@@ -563,10 +573,22 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       rethrowControlFlowException(e);
       LOG.error("The logical positions of the editor view do not match the document change", e);
       SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocument(newDocument));
-      myTextLayoutCache.reset(newDocument);
+      resetTextLayoutCaches(newDocument);
       return;
     }
     myTextLayoutCache.applyDocumentChange(oldSnapshot.document(), newDocument, event);
+    TextLayoutCache stickyCache = myStickyTextLayoutCache;
+    if (stickyCache != null) {
+      stickyCache.applyDocumentChange(oldSnapshot.document(), newDocument, event);
+    }
+  }
+
+  private void resetTextLayoutCaches(DocumentText document) {
+    myTextLayoutCache.reset(document);
+    TextLayoutCache stickyCache = myStickyTextLayoutCache;
+    if (stickyCache != null) {
+      stickyCache.reset(document);
+    }
   }
 
   public void invalidateFoldRegionLayout(@NotNull FoldRegion region) {
@@ -685,8 +707,70 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return mySizeManager;
   }
 
+  /**
+   * Gives the cache of the layouts that the current paint reads.
+   * While the sticky lines panel paints a line of an editor with a font size in em, it gives the layouts of the panel.
+   * Otherwise, it gives the layouts of the editor.
+   */
   TextLayoutCache getTextLayoutCache() {
+    if (isStickyLayout()) {
+      return getStickyTextLayoutCache();
+    }
     return myTextLayoutCache;
+  }
+
+  /**
+   * Tells whether the current paint lays out the text of the sticky lines panel at the editor font size.
+   * These layouts do not describe the lines of the editor, so they go to a cache of their own.
+   */
+  boolean isStickyLayout() {
+    return myEditor.isStickyLinePainting() && getFontResolver().hasFontSizeEm();
+  }
+
+  /**
+   * Tells whether a font size in em changes the size of the text, see {@link com.intellij.openapi.editor.markup.FontSizeEm}.
+   * When the font families are off, the text keeps the editor font size.
+   */
+  @ApiStatus.Internal
+  public boolean resizesText() {
+    return getFontResolver().resizesText();
+  }
+
+  /**
+   * Returns the headroom and the footroom of the tall lines that the snapshot holds, see {@link EditorViewSnapshot#lineRooms()}.
+   */
+  @ApiStatus.Internal
+  public LineRooms getLineRooms() {
+    return mySnapshot.lineRooms();
+  }
+
+  /**
+   * Puts {@code lineRooms} into the snapshot, see {@link com.intellij.openapi.editor.impl.EditorLineMetrics}.
+   */
+  @ApiStatus.Internal
+  @RequiresEdt
+  public void publishLineRooms(LineRooms lineRooms) {
+    SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withLineRooms(lineRooms));
+  }
+
+  private TextLayoutCache getStickyTextLayoutCache() {
+    TextLayoutCache cache = myStickyTextLayoutCache;
+    if (cache == null) {
+      cache = createTextLayoutCache(true);
+      myStickyTextLayoutCache = cache;
+    }
+    return cache;
+  }
+
+  private TextLayoutCache createTextLayoutCache(boolean sparse) {
+    TextLayoutCache cache = new TextLayoutCache(
+      this,
+      mySnapshot.document(),
+      new ComponentVisibilityTracker(myEditor.getContentComponent()),
+      sparse
+    );
+    Disposer.register(this, cache);
+    return cache;
   }
 
   float getRightAlignmentLineStartX(int visualLine, @NotNull EditorStateSnapshot state) {
@@ -772,14 +856,23 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   }
 
   /**
-   * Resolves font families values: the resolver creates their fonts now, so that the layout and the paint only read them.
-   * The caller then lays out the text with these values again.
-   * It is safe to call on any thread.
+   * Resolves font families values at the editor font size, see {@link #resolveTextFonts}.
    *
    * @return whether a value was new
-   * @see EditorFontResolver#withFontFamilies
    */
   public boolean resolveFontFamilies(Collection<FontFamilies> values) {
+    return resolveTextFonts(ContainerUtil.map(values, TextFontsKey::of));
+  }
+
+  /**
+   * Resolves keys: the resolver creates their fonts now, so that the layout and the paint only read them.
+   * The caller then lays out the text with these keys again.
+   * It is safe to call on any thread.
+   *
+   * @return whether a key was new
+   * @see EditorFontResolver#withKeys
+   */
+  public boolean resolveTextFonts(Collection<TextFontsKey> keys) {
     while (true) {
       EditorViewSnapshot snapshot = mySnapshot;
       EditorFontResolver resolver = snapshot.fontResolver();
@@ -787,7 +880,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         getFontResolver();
         continue;
       }
-      EditorFontResolver newResolver = resolver.withFontFamilies(values);
+      EditorFontResolver newResolver = resolver.withKeys(keys);
       if (newResolver == resolver) {
         return false;
       }
@@ -806,7 +899,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    */
   private @NotNull EditorFontResolver createFontResolver(
     FontRenderContext context,
-    Collection<FontFamilies> fontFamilies,
+    Collection<TextFontsKey> keys,
     @Nullable CharacterGridSpec gridSpec
   ) {
     EditorColorsScheme colorsScheme = myEditor.getColorsScheme();
@@ -817,7 +910,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       context,
       specialCharacterFont,
       fontFamiliesEnabled,
-      withSourceFontFamilies(fontFamilies, colorsScheme)
+      withSourceFontFamilies(keys, colorsScheme)
     );
   }
 
@@ -844,15 +937,19 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return layoutFontPreferences(myEditor.getColorsScheme(), mySnapshot.gridSpec()).getLetterSpacing() != 0;
   }
 
-  private Collection<FontFamilies> withSourceFontFamilies(Collection<FontFamilies> fontFamilies, EditorColorsScheme scheme) {
+  private Collection<TextFontsKey> withSourceFontFamilies(Collection<TextFontsKey> keys, EditorColorsScheme scheme) {
     Set<FontFamilies> schemeFontFamilies = scheme.getTextAttributesFontFamilies();
     Set<FontFamilies> highlighterFontFamilies = myEditor.getHighlighter().getTextAttributesFontFamilies();
     if (schemeFontFamilies.isEmpty() && highlighterFontFamilies.isEmpty()) {
-      return fontFamilies;
+      return keys;
     }
-    List<FontFamilies> result = new ArrayList<>(fontFamilies);
-    result.addAll(schemeFontFamilies);
-    result.addAll(highlighterFontFamilies);
+    List<TextFontsKey> result = new ArrayList<>(keys);
+    for (FontFamilies fontFamilies : schemeFontFamilies) {
+      result.add(TextFontsKey.of(fontFamilies));
+    }
+    for (FontFamilies fontFamilies : highlighterFontFamilies) {
+      result.add(TextFontsKey.of(fontFamilies));
+    }
     return result;
   }
 
@@ -972,6 +1069,22 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
 
   public int getTopOverhang() {
     return getSnapshotWithMetrics().topOverhang();
+  }
+
+  /**
+   * Returns the ascent of the glyphs of the editor font, without the line spacing.
+   */
+  @ApiStatus.Internal
+  public int getGlyphAscent() {
+    return getSnapshotWithMetrics().glyphAscent();
+  }
+
+  /**
+   * Returns the descent of the glyphs of the editor font, without the line spacing.
+   */
+  @ApiStatus.Internal
+  public int getGlyphDescent() {
+    return getSnapshotWithMetrics().glyphDescent();
   }
 
   public int getBottomOverhang() {
@@ -1317,9 +1430,11 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       return;
     }
     invalidateAnimationCaches(null);
-    myTextLayoutCache.reset(mySnapshot.document());
+    resetTextLayoutCaches(mySnapshot.document());
     getSoftWrapModel().onTextWidthsChanged();
     getFoldingModel().updateCachedOffsets();
+    myEditor.getLineMetrics().invalidate();
+    myEditor.getLineMetrics().update();
     // TODO IJPL-255731: also invalidate the cached visual line widths of mySizeManager.
     //  They keep the values that the old context measured. Use invalidateRange, never reset,
     //  because reset reaches offsetToVisualLine, which throws in bulk and batch inlay mode.
@@ -1340,7 +1455,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       EditorViewSnapshot newSnapshot = snapshot
         .withFontRenderContext(newContext)
         .withMetrics(EditorViewMetrics.UNINITIALIZED)
-        .withFontResolver(createFontResolver(newContext, snapshot.fontResolver().resolvedFontFamilies(), snapshot.gridSpec()))
+        .withFontResolver(createFontResolver(newContext, snapshot.fontResolver().resolvedKeys(), snapshot.gridSpec()))
         .withPrefixLayout(StandaloneTextLayout.UNINITIALIZED);
       if (SNAPSHOT_UPDATER.compareAndSet(this, snapshot, newSnapshot)) {
         return true;

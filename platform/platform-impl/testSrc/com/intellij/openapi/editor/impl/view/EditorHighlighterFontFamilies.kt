@@ -26,7 +26,7 @@ internal fun highlightAllText(editor: EditorEx, key: TextAttributesKey) {
 /**
  * Makes the editor highlighter of [editor] give all text attributes with the font families [value], without a key.
  * No source resolves the font families of such attributes in advance.
- * So the first layout uses the editor fonts, and the editor resolves the value later, see `EditorImpl.recordUnresolvedFontFamilies`.
+ * So the first layout uses the editor fonts, and the editor resolves the value later, see `EditorImpl.recordUnresolvedTextFonts`.
  */
 internal fun highlightAllTextWithoutKey(editor: EditorEx, value: FontFamilies) {
   val attributes = TextAttributes()

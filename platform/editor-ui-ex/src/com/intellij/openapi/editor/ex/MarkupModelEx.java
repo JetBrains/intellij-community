@@ -77,10 +77,10 @@ public interface MarkupModelEx extends MarkupModel {
   }
 
   /**
-   * Makes an iterator which enumerates only the {@link RangeHighlighterEx}s whose forced text attributes have font families,
-   * see {@link RangeHighlighterEx#hasForcedTextFonts}.
+   * Makes an iterator which enumerates only the {@link RangeHighlighterEx}s
+   * whose forced text attributes have font families or a font size in em, see {@link RangeHighlighterEx#hasForcedTextFonts}.
    */
-  @ApiStatus.Internal // TODO: promote to public after FontFamilies stabilization
+  @ApiStatus.Internal // TODO: promote to public after FontFamilies and FontSizeEm stabilization
   default MarkupIterator<RangeHighlighterEx> overlappingTextFontsIterator(int startOffset, int endOffset) {
     return FilteringMarkupIterator.create(overlappingIterator(startOffset, endOffset), RangeHighlighterEx::hasForcedTextFonts);
   }

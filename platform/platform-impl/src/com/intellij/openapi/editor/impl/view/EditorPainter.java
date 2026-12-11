@@ -372,6 +372,7 @@ public final class EditorPainter implements TextDrawingCallback {
      */
     private float myStubWidth = Float.NaN;
     private final BackgroundFill myBackgroundFill;
+    private final boolean myStickyLinePainting; // the sticky lines panel shows a tall line in a row of the regular height
     /**
      * Gives the background of the selection, or null when the selection sets no background.
      */
@@ -439,7 +440,8 @@ public final class EditorPainter implements TextDrawingCallback {
       myMarginColumns = mySettings.getRightMargin();
       myCaretDataInView = selectionPainted ? new CaretDataInView(myCaretModel, myStartOffset, myEndOffset) : null;
       myRoundedHighlighting = myEditor.isRoundedHighlighting();
-      myDryRunRows = myRoundedHighlighting && !myEditor.isStickyLinePainting();
+      myStickyLinePainting = myEditor.isStickyLinePainting();
+      myDryRunRows = myRoundedHighlighting && !myStickyLinePainting;
       myVisitMargin = myRoundedHighlighting ? (int)Math.ceil(2 * HighlighterVisualModel.cornerRadius(myLineHeight)) : 0;
       myFirstVisitedLine = myDryRunRows ? Math.max(0, myStartVisualLine - 1) : myStartVisualLine;
       myLastVisitedLine = myDryRunRows ? myEndVisualLine + 1 : myEndVisualLine;
@@ -735,7 +737,7 @@ public final class EditorPainter implements TextDrawingCallback {
         TextAttributes attributes = Objects.requireNonNull(myViewSnapshot.prefixAttributes());
         float x = myCorrector.startX(myStartVisualLine);
         int y = myYShift + myView.visualLineToY(0);
-        paintPrefixBackground(attributes.getBackgroundColor(), x, new LineBox(y, myLineHeight), width);
+        paintPrefixBackground(attributes.getBackgroundColor(), x, lineBoxOf(0, y), width);
         textTasks.add(_ -> {
           paintStandaloneTextWithEffect(
             prefixLayout,
@@ -757,7 +759,9 @@ public final class EditorPainter implements TextDrawingCallback {
         }
         boolean aboveClip = visualLine < myStartVisualLine;
         int y = visLinesIterator.getY() + myYShift;
-        LineBox lineBox = new LineBox(y, myLineHeight);
+        int headroom = myStickyLinePainting ? 0 : visLinesIterator.getHeadroom();
+        int footroom = myStickyLinePainting ? 0 : visLinesIterator.getFootroom();
+        LineBox lineBox = new LineBox(y - headroom, headroom + myLineHeight + footroom);
         if (calculateMarginWidths && !aboveClip) {
           marginPositions.y()[visualLine - myStartVisualLine] = lineBox.top();
           marginPositions.height()[visualLine - myStartVisualLine] = lineBox.height();
@@ -934,7 +938,7 @@ public final class EditorPainter implements TextDrawingCallback {
           }
         }, calculateMarginWidths && !aboveClip && !visLinesIterator.endsWithSoftWrap() && !visLinesIterator.startsWithSoftWrap()
            ? width -> marginPositions.x()[visualLine - myStartVisualLine] = width : null);
-        prevY = y + visLinesIterator.getLineHeight();
+        prevY = y + visLinesIterator.getLineHeight() + footroom;
         visLinesIterator.advance();
       }
       int visitedStartOffset = myFirstVisitedLine == myStartVisualLine ? myStartOffset : myView.visualLineToOffset(myFirstVisitedLine);
@@ -1793,12 +1797,12 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     private void addHighlighterAfterEndOfLine(RangeHighlighterEx highlighter, int minStartOffset, List<Runnable> effects) {
-      Point2D position = getAfterEndOfLinePosition(highlighter, minStartOffset);
+      AfterLineEndPosition position = getAfterEndOfLinePosition(highlighter, minStartOffset);
       if (position == null) return;
       TextAttributes attributes = highlighter.getTextAttributes(myColorsScheme);
       if (attributes == null) return;
-      float x = (float)position.getX();
-      int y = (int)position.getY();
+      float x = position.x();
+      int y = position.y();
       int startOffset = highlighter.getStartOffset();
       if (attributes.hasEffects() && startOffset >= myStartOffset && startOffset <= myEndOffset) {
         effects.add(() -> paintEffectsAfterEndOfLine(attributes, x, y));
@@ -1807,7 +1811,21 @@ public final class EditorPainter implements TextDrawingCallback {
       if (color == null || myDefaultBackgrounds.isDefault(color)) return;
       float width = myViewSnapshot.plainSpaceWidth();
       BackgroundLayer layer = BackgroundLayer.highlighter(highlighter, color, myRoundedHighlighting, myHuggingHighlighting);
-      myBackgroundFill.fillAfterLineEndBox(new Rectangle2D.Float(x, y, width, myLineHeight), layer);
+      LineBox lineBox = lineBoxOf(position.visualLine(), y);
+      myBackgroundFill.fillAfterLineEndBox(new Rectangle2D.Float(x, lineBox.top(), width, lineBox.height()), layer);
+    }
+
+    /**
+     * Gives the line box of {@code visualLine}, whose text row starts at {@code y}.
+     * A line of the sticky lines panel has no headroom and no footroom.
+     */
+    private LineBox lineBoxOf(int visualLine, int y) {
+      if (myStickyLinePainting) {
+        return new LineBox(y, myLineHeight);
+      }
+      LineRooms.VisualLineRoom room = myViewSnapshot.lineRooms().room(visualLine);
+      int headroom = room.getHeadroom();
+      return new LineBox(y - headroom, headroom + myLineHeight + room.getFootroom());
     }
 
     private void paintEffectsAfterEndOfLine(TextAttributes attributes, float x, int y) {
@@ -1818,15 +1836,24 @@ public final class EditorPainter implements TextDrawingCallback {
       );
     }
 
-    private @Nullable Point2D getAfterEndOfLinePosition(RangeHighlighterEx highlighter, int minStartOffset) {
+    private @Nullable AfterLineEndPosition getAfterEndOfLinePosition(RangeHighlighterEx highlighter, int minStartOffset) {
       int startOffset = highlighter.getStartOffset();
       if (startOffset < minStartOffset || !highlighter.isAfterEndOfLine()) {
         return null;
       }
-      int lineEndOffset = myDocument.lineEndOffset(myDocument.lineNumber(startOffset));
+      int line = myDocument.lineNumber(startOffset);
+      int lineEndOffset = myDocument.lineEndOffset(line);
       if (myFoldingModel.isOffsetCollapsed(lineEndOffset)) return null;
       Point2D lineEnd = myView.offsetToXY(lineEndOffset, true, false);
-      return new Point2D.Double((float)lineEnd.getX(), (int)lineEnd.getY() + myYShift);
+      int visualLine = myView.offsetToVisualLine(myDocument, lineEndOffset, line, false);
+      return new AfterLineEndPosition((float)lineEnd.getX(), (int)lineEnd.getY() + myYShift, visualLine);
+    }
+
+    /**
+     * The position after the end of a logical line, with the y shift of the paint, and the visual line of that position.
+     * Thread-safe.
+     */
+    private record AfterLineEndPosition(float x, int y, int visualLine) {
     }
 
     private void paintBorderEffect(EditorHighlighter highlighter) {
@@ -2128,8 +2155,10 @@ public final class EditorPainter implements TextDrawingCallback {
           break;
         }
         int y = visLinesIterator.getY() + myYShift;
+        int headroom = myStickyLinePainting ? 0 : visLinesIterator.getHeadroom();
+        int footroom = myStickyLinePainting ? 0 : visLinesIterator.getFootroom();
 
-        int curY = y;
+        int curY = y - headroom;
         List<Inlay<?>> inlaysAbove = visLinesIterator.getBlockInlaysAbove();
         if (!inlaysAbove.isEmpty()) {
           TextAttributes attributes = getInlayAttributes(betweenLinesAttributes, visualLine);
@@ -2144,7 +2173,7 @@ public final class EditorPainter implements TextDrawingCallback {
             }
           }
         }
-        curY = y + visLinesIterator.getLineHeight();
+        curY = y + visLinesIterator.getLineHeight() + footroom;
         List<Inlay<?>> inlaysBelow = visLinesIterator.getBlockInlaysBelow();
         if (!inlaysBelow.isEmpty()) {
           TextAttributes attributes = getInlayAttributes(betweenLinesAttributes, visualLine + 1);

@@ -8,11 +8,13 @@ import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
 import com.intellij.openapi.editor.impl.softwrap.WrapElementIterator;
 import com.intellij.openapi.editor.markup.FontFamilies;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * {@link WrapElementIterator} extension that also calculates widths of elements.
@@ -71,6 +73,7 @@ public final class WrapElementMeasuringIterator extends WrapElementIterator {
   private int inlineInlayIndex;
   private int afterLineEndInlayIndex;
   private FontFamilies lastFontFamilies;
+  private FontSizeEm lastFontSizeEm;
   private TextFonts lastFonts;
 
   public WrapElementMeasuringIterator(
@@ -123,17 +126,18 @@ public final class WrapElementMeasuringIterator extends WrapElementIterator {
   }
 
   /**
-   * Returns the fonts of the current element. The search runs only when the font families change.
-   * An unresolved value gets the editor fonts, and the editor resolves it later and measures its logical line again.
+   * Returns the fonts of the current element. The search runs only when the font families or the font size in em change.
+   * An unresolved key gets the editor fonts, and the editor resolves it later and measures its logical line again.
    */
   private TextFonts getFonts() {
     FontFamilies fontFamilies = getFontFamilies();
-    if (fontFamilies != lastFontFamilies) {
-      TextFonts fonts = fontFamilies == null ? fontResolver.editorFonts() : fontResolver.resolvedFonts(fontFamilies);
+    FontSizeEm fontSizeEm = getFontSizeEm();
+    if (fontFamilies != lastFontFamilies || fontSizeEm != lastFontSizeEm) {
+      TextFonts fonts = fontResolver.resolvedFonts(fontFamilies, fontSizeEm);
       if (fonts == null) {
         int line = getLogicalLine();
-        view.getEditor().recordUnresolvedFontFamilies(
-          fontFamilies,
+        view.getEditor().recordUnresolvedTextFonts(
+          Objects.requireNonNull(TextFontsKey.of(fontFamilies, fontSizeEm)),
           document.lineStartOffset(line),
           document.lineEndOffset(line)
         );
@@ -141,6 +145,7 @@ public final class WrapElementMeasuringIterator extends WrapElementIterator {
       }
       lastFonts = fonts;
       lastFontFamilies = fontFamilies;
+      lastFontSizeEm = fontSizeEm;
     }
     return lastFonts;
   }

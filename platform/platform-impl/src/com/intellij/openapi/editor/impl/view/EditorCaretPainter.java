@@ -116,11 +116,13 @@ public final class EditorCaretPainter {
         caretColor = new JBColor(CARET_DARK, CARET_LIGHT);
       }
       int minX = myInsets.left;
-      int caretHeight = caretCursor.repaintMetrics().caretHeight;
-      int topOverhang = caretCursor.repaintMetrics().caretTopOverhang;
+      int rowCaretHeight = caretCursor.repaintMetrics().caretHeight;
+      int rowTopOverhang = caretCursor.repaintMetrics().caretTopOverhang;
       float opacity = caretCursor.blinkOpacity();
       for (CaretRectangle location : caretCursor.locations()) {
         float x = (float)location.getX();
+        int topOverhang = rowTopOverhang + location.getHeadroom();
+        int caretHeight = rowCaretHeight + location.getHeadroom() + location.getFootroom();
         int y = (int)location.getY() - topOverhang + myYShift;
         Caret caret = location.getCaret();
         CaretVisualAttributes attr = caret == null ? CaretVisualAttributes.getDefault() : caret.getVisualAttributes();
@@ -328,11 +330,12 @@ public final class EditorCaretPainter {
     @NotNull CaretRepaintMetrics metrics
   ) {
     float x = (float)location.getX();
-    int y = (int)location.getY() - metrics.caretTopOverhang;
+    int y = (int)location.getY() - metrics.caretTopOverhang - location.getHeadroom();
+    int height = metrics.caretHeight + location.getHeadroom() + location.getFootroom();
     float width = location.getWidth() + CARET_DIRECTION_MARK_SIZE;
     int xStart = (int)Math.floor(x - width);
     int xEnd = (int)Math.ceil(x + width);
-    return new Rectangle(xStart, y, xEnd - xStart, metrics.caretHeight);
+    return new Rectangle(xStart, y, xEnd - xStart, height);
   }
 
   private static @NotNull Rectangle coerceAtLeastEmpty(@NotNull Rectangle r) {

@@ -150,7 +150,12 @@ public final class TextAttributesEffectsBuilder {
     if (targetAttributes.getClass() == TextAttributes.class) {
       AttributesFlyweight flyweight = targetAttributes.getFlyweight();
       targetAttributes.setFlyweight(applyTo(
-        flyweight, flyweight.getForeground(), flyweight.getBackground(), flyweight.getFontType(), flyweight.getFontFamilies()
+        flyweight,
+        flyweight.getForeground(),
+        flyweight.getBackground(),
+        flyweight.getFontType(),
+        flyweight.getFontFamilies(),
+        flyweight.getFontSizeEm()
       ));
       return targetAttributes;
     }
@@ -180,16 +185,17 @@ public final class TextAttributesEffectsBuilder {
     @Nullable Color foreground,
     @Nullable Color background,
     @JdkConstants.FontStyle int fontType,
-    @Nullable FontFamilies fontFamilies
+    @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm
   ) {
     Iterator<EffectDescriptor> effectsIterator = myEffectsMap.values().iterator();
     if (!effectsIterator.hasNext()) {
-      return flyweight.with(foreground, background, fontType, null, BOXED, Collections.emptyMap(), fontFamilies);
+      return flyweight.with(foreground, background, fontType, null, BOXED, Collections.emptyMap(), fontFamilies, fontSizeEm);
     }
     EffectDescriptor mainEffectDescriptor = effectsIterator.next();
     return flyweight.with(
       foreground, background, fontType, mainEffectDescriptor.effectColor, mainEffectDescriptor.effectType,
-      additionalEffects(effectsIterator), fontFamilies
+      additionalEffects(effectsIterator), fontFamilies, fontSizeEm
     );
   }
 

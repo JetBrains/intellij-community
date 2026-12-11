@@ -15,6 +15,8 @@ internal data class CaretPlacement(
   private val isAtBoundary: Boolean,
   private val width: Float,
   private val isRtl: Boolean,
+  private val headroom: Int, // the headroom of the caret line, see EditorLineMetrics
+  private val footroom: Int, // the footroom of the caret line, see EditorLineMetrics
 ) {
   fun toPoint(): Point2D.Double {
     return Point2D.Double(x, y)
@@ -66,11 +68,12 @@ internal data class CaretPlacement(
     val sameCaret = caret == other.caret
     val samePoint = x == other.x && y == other.y
     val sameShape = width == other.width && isRtl == other.isRtl
-    return sameCaret && samePoint && sameShape && isSamePlace(other)
+    val sameRoom = headroom == other.headroom && footroom == other.footroom
+    return sameCaret && samePoint && sameShape && sameRoom && isSamePlace(other)
   }
 
   fun rectangleAt(position: Point2D): CaretRectangle {
-    return CaretRectangle.at(position, width, caret, isRtl)
+    return CaretRectangle.at(position, width, caret, isRtl, headroom, footroom)
   }
 
   companion object {

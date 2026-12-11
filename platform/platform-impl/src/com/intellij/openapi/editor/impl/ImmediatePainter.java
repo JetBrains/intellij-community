@@ -21,8 +21,10 @@ import com.intellij.openapi.editor.impl.view.DefaultBackgrounds;
 import com.intellij.openapi.editor.impl.view.EditorPainter;
 import com.intellij.openapi.editor.impl.view.FontLayoutService;
 import com.intellij.openapi.editor.impl.view.IterationState;
+import com.intellij.openapi.editor.impl.view.TextFontsKey;
 import com.intellij.openapi.editor.markup.EffectType;
 import com.intellij.openapi.editor.markup.FontFamilies;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import com.intellij.openapi.editor.markup.HighlighterLayer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
 import com.intellij.openapi.editor.markup.TextAttributes;
@@ -129,7 +131,16 @@ public final class ImmediatePainter {
            !caret.isAtBidiRunBoundary() &&
            noBorderEffectPainted(editor, caret) &&
            !editor.myView.hasLetterSpacing() &&
-           !editor.myView.isOverhungByOtherLines(caret.getVisualPosition().line);
+           !editor.myView.isOverhungByOtherLines(caret.getVisualPosition().line) &&
+           !isTallLine(editor, caret.getVisualPosition().line);
+  }
+
+  /**
+   * Tells whether {@code visualLine} is taller than its text row.
+   * The immediate paint covers the text row only, and the caret spans the line box.
+   */
+  private static boolean isTallLine(EditorImpl editor, int visualLine) {
+    return editor.getView().getLineRooms().room(visualLine).isTallLine();
   }
 
   private static boolean isInVirtualSpace(final Editor editor, final Caret caret) {
@@ -291,11 +302,13 @@ public final class ImmediatePainter {
   }
 
   /**
-   * Whether this painter can draw text with these attributes. It draws with the editor fonts only, so it skips font families.
+   * Whether this painter can draw text with these attributes.
+   * It draws with the editor fonts at the editor font size only, so it skips font families and a font size other than 1 em.
    */
   private static boolean canRender(final TextAttributes attributes) {
     return (attributes.getEffectType() != EffectType.BOXED || attributes.getEffectColor() == null) &&
-           attributes.getFontFamilies() == null;
+           attributes.getFontFamilies() == null &&
+           TextFontsKey.effectiveSize(attributes.getFontSizeEm()) == null;
   }
 
   /**
@@ -552,6 +565,7 @@ public final class ImmediatePainter {
     }
 
     final List<TextAttributes> cachedAttributes = new ArrayList<>();
+    FontSizeEm fontSizeEm = null; // only forced attributes support a font size in em now, see FontSizeEm
 
     for (int i = 0; i < size; i++) {
       RangeHighlighterEx highlighter = highlighters.get(i);
@@ -569,6 +583,9 @@ public final class ImmediatePainter {
       TextAttributes textAttributes = highlighter.getTextAttributes(editor.getColorsScheme());
       if (textAttributes != null && textAttributes != TextAttributes.ERASE_MARKER) {
         cachedAttributes.add(textAttributes);
+        if (fontSizeEm == null) {
+          fontSizeEm = highlighter.getForcedFontSizeEm();
+        }
       }
     }
 
@@ -615,6 +632,7 @@ public final class ImmediatePainter {
 
     Objects.requireNonNull(attributes).setAttributes(foreground, background, effect, null, effectType, fontType);
     attributes.setFontFamilies(fontFamilies);
+    attributes.setFontSizeEm(fontSizeEm);
   }
 
   private static void pause() {

@@ -28,6 +28,7 @@ import com.intellij.openapi.editor.impl.FoldingKeys;
 import com.intellij.openapi.editor.impl.view.IndentGuideHighlighterRenderer;
 import com.intellij.openapi.editor.markup.DefaultLineMarkerRenderer;
 import com.intellij.openapi.editor.markup.EffectType;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.openapi.editor.markup.HighlighterLayer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
@@ -44,6 +45,7 @@ import com.intellij.psi.CustomHighlighterTokenType;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.ExperimentalUI;
@@ -157,6 +159,52 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
       addBorderHighlighter(2, 7, HighlighterLayer.WARNING, Color.red);
       checkResult();
     });
+  }
+
+  @Test
+  public void testTallLineOfLargerTextFillsItsLineBox() {
+    myFixture.runTest(() -> {
+      myFixture.initText("foo\nbig text\nbar");
+      myFixture.getEditor().getCaretModel().moveToOffset(5);
+      TextAttributes resized = new TextAttributes();
+      resized.setFontSizeEm(FontSizeEm.of(2f));
+      addRangeHighlighter(4, 12, HighlighterLayer.ADDITIONAL_SYNTAX, resized);
+      addRangeHighlighter(4, 7, HighlighterLayer.WARNING, null, Color.red);
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      checkResult();
+    });
+  }
+
+  @Test
+  public void testAdjustedRightMarginFollowsTheLineBoxOfATallLine() {
+    myFixture.runTest(() -> {
+      Registry.get("editor.adjust.right.margin").setValue(true, myFixture.getTestRootDisposable());
+      myFixture.initText("foo\nmmmmmmmm\nbar");
+      EditorEx editor = (EditorEx)myFixture.getEditor();
+      editor.getSettings().setRightMargin(4);
+      TextAttributes resized = new TextAttributes();
+      resized.setFontSizeEm(FontSizeEm.of(2f));
+      addRangeHighlighter(4, 12, HighlighterLayer.ADDITIONAL_SYNTAX, resized);
+      editor.getInlayModel().addInlineElement(5, new MyInlayRenderer());
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      BufferedImage image = paintEditor(false, null, null);
+      int marginRgb = editor.getColorsScheme().getColor(EditorColors.RIGHT_MARGIN_COLOR).getRGB();
+      int[] tallLine = editor.visualLineToYRange(1);
+      int baseX = firstXOfColor(image, editor.visualLineToY(0) + editor.getLineHeight() / 2, marginRgb);
+      int tallX = firstXOfColor(image, tallLine[0], marginRgb);
+      assertTrue(baseX >= 0, "the right margin is absent on the plain line");
+      assertTrue(tallX > baseX, "the right margin does not follow the inlay of the tall line at the top of its line box");
+      assertEquals(marginRgb, image.getRGB(tallX, tallLine[1] - 2), "the right margin leaves the bottom of the line box");
+    });
+  }
+
+  private static int firstXOfColor(BufferedImage image, int y, int rgb) {
+    for (int x = 0; x < image.getWidth(); x++) {
+      if (image.getRGB(x, y) == rgb) {
+        return x;
+      }
+    }
+    return -1;
   }
 
   @Test
@@ -1896,6 +1944,38 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
           editor.setStickyLinePainting(false);
         }
         assertNotEquals(Color.red.getRGB(), stickyImage.getRGB(cornerX, cornerY), "the sticky row does not round at its bottom");
+      } finally {
+        restoreSelectionState(state);
+      }
+    });
+  }
+
+  @Test
+  public void testRoundedHighlighterOnTallStickyLineRoundsItsTopCorners() {
+    myFixture.runTest(() -> {
+      var state = setSelectionLook(true, false);
+      try {
+        myFixture.initText("foo\nbig text\nbar");
+        TextAttributes resized = new TextAttributes();
+        resized.setFontSizeEm(FontSizeEm.of(2f));
+        addRangeHighlighter(4, 12, HighlighterLayer.ADDITIONAL_SYNTAX, resized);
+        addRangeHighlighter(4, 7, HighlighterLayer.WARNING, null, Color.red);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        EditorImpl editor = (EditorImpl)myFixture.getEditor();
+        int rowTop = editor.visualLineToY(1);
+        int lineHeight = editor.getLineHeight();
+        int width = editor.getContentComponent().getPreferredSize().width;
+        BufferedImage stickyImage;
+        editor.setStickyLinePainting(true);
+        try {
+          stickyImage = paintEditor(false, null, new Rectangle(0, rowTop, width, lineHeight));
+        } finally {
+          editor.setStickyLinePainting(false);
+        }
+        int boxLeft = firstXOfColor(stickyImage, rowTop + lineHeight / 2, Color.red.getRGB());
+        assertTrue(boxLeft >= 0, "the sticky row shows no highlighter box");
+        assertEquals(Color.red.getRGB(), stickyImage.getRGB(boxLeft + 15, rowTop), "the box does not reach the top of the sticky row");
+        assertNotEquals(Color.red.getRGB(), stickyImage.getRGB(boxLeft, rowTop), "the sticky row does not round the box at its top");
       } finally {
         restoreSelectionState(state);
       }

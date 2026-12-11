@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.ex.RangeMarkerEx;
 import com.intellij.openapi.editor.markup.CustomHighlighterRenderer;
 import com.intellij.openapi.editor.markup.ErrorStripeTooltipObject;
 import com.intellij.openapi.editor.markup.FontFamilies;
+import com.intellij.openapi.editor.markup.FontSizeEm;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
 import com.intellij.openapi.editor.markup.LineMarkerRenderer;
@@ -177,7 +178,8 @@ sealed class RangeHighlighterImpl extends RangeMarkerImpl implements RangeHighli
     if (erasedChanged || attributesChanged) {
       boolean fontStyleChanged = erasedChanged ||
                                  getFontStyle(old) != getFontStyle(textAttributes) ||
-                                 !Objects.equals(getFontFamilies(old), getFontFamilies(textAttributes));
+                                 !Objects.equals(getFontFamilies(old), getFontFamilies(textAttributes)) ||
+                                 !Objects.equals(getFontSizeEm(old), getFontSizeEm(textAttributes));
       boolean foregroundColorChanged = erasedChanged || !Objects.equals(getForegroundColor(old), getForegroundColor(textAttributes));
       fireChanged(false, fontStyleChanged, foregroundColorChanged);
     }
@@ -210,6 +212,10 @@ sealed class RangeHighlighterImpl extends RangeMarkerImpl implements RangeHighli
 
   private static @Nullable FontFamilies getFontFamilies(@Nullable TextAttributes textAttributes) {
     return textAttributes == null ? null : textAttributes.getFontFamilies();
+  }
+
+  private static @Nullable FontSizeEm getFontSizeEm(@Nullable TextAttributes textAttributes) {
+    return textAttributes == null ? null : textAttributes.getFontSizeEm();
   }
 
   private static Color getForegroundColor(TextAttributes textAttributes) {

@@ -378,6 +378,7 @@ internal class EditorCaretMutator internal constructor(
     val visualPosition = caret.visualPosition
     val origin = visualPositionToPoint2D(visualPosition.leanRight(!isRtl))
     val isAtBoundary = !isRtl && inlayModel.hasInlineElementAt(visualPosition)
+    val [_, headroom, footroom] = view.lineRooms.room(visualPosition.line)
     return CaretPlacement(
       caret = caret,
       x = origin.x,
@@ -387,6 +388,8 @@ internal class EditorCaretMutator internal constructor(
       isAtBoundary = isAtBoundary,
       width = caretWidth(visualPosition, origin.x, isRtl, isAtBoundary),
       isRtl = isRtl,
+      headroom = headroom,
+      footroom = footroom,
     )
   }
 

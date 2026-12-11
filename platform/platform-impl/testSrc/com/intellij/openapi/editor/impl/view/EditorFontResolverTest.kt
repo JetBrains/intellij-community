@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.impl.ComplementaryFontsRegistry
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.FontFamilyService
 import com.intellij.openapi.editor.markup.FontFamilies
+import com.intellij.openapi.editor.markup.FontSizeEm
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.testFramework.EditorTestUtil
@@ -154,6 +155,39 @@ internal class EditorFontResolverTest {
   }
 
   @Test
+  fun `a key with a font size in em and without installed families gets the editor fonts at that size`(): Unit = withEditor { editor ->
+    val fontFamilies = FontFamilies.of(MISSING_FAMILY)
+    val fontSizeEm = FontSizeEm.of(2f)
+
+    editor.view.resolveTextFonts(listOfNotNull(TextFontsKey.of(fontFamilies, fontSizeEm)))
+
+    val resolver = editor.view.fontResolver
+    val context = resolver.fontRenderContext()
+    val editorFont = resolver.editorFonts().fontAbleToDisplay("a", 0, 1, Font.PLAIN, context).font
+    val resizedFont = resolver.fonts(fontFamilies, fontSizeEm).fontAbleToDisplay("a", 0, 1, Font.PLAIN, context).font
+    assertThat(resizedFont.family).isEqualTo(editorFont.family)
+    assertThat(resizedFont.size2D).isEqualTo(editorFont.size2D * 2f)
+    assertThat(resolver.fontFamiliesAscent()).isZero()
+  }
+
+  @Test
+  fun `keys with the same families and other font sizes in em do not share their fonts`(): Unit = withEditor { editor ->
+    val family = installedFamilies().first()
+    val fontFamilies = FontFamilies.of(family)
+    val fontSizeEm = FontSizeEm.of(2f)
+
+    editor.view.resolveTextFonts(listOfNotNull(TextFontsKey.of(fontFamilies), TextFontsKey.of(fontFamilies, fontSizeEm)))
+
+    val resolver = editor.view.fontResolver
+    val context = resolver.fontRenderContext()
+    val plainFont = resolver.fonts(fontFamilies).fontAbleToDisplay("a", 0, 1, Font.PLAIN, context).font
+    val resizedFont = resolver.fonts(fontFamilies, fontSizeEm).fontAbleToDisplay("a", 0, 1, Font.PLAIN, context).font
+    assertThat(resolver.fonts(fontFamilies, fontSizeEm)).isNotSameAs(resolver.fonts(fontFamilies))
+    assertThat(resizedFont.family).isEqualTo(plainFont.family)
+    assertThat(resizedFont.size2D).isEqualTo(plainFont.size2D * 2f)
+  }
+
+  @Test
   fun `a settings change keeps the resolved values`(): Unit = withEditor { editor ->
     val value = FontFamilies.of(installedFamilies().first())
     editor.view.resolveFontFamilies(listOf(value))
@@ -163,7 +197,7 @@ internal class EditorFontResolverTest {
 
     val newResolver = editor.view.fontResolver
     assertThat(newResolver).isNotSameAs(resolver)
-    assertThat(newResolver.resolvedFontFamilies()).containsExactly(value)
+    assertThat(newResolver.resolvedKeys()).containsExactly(TextFontsKey.of(value))
     assertThat(newResolver.fonts(value)).isNotSameAs(newResolver.editorFonts()).isNotSameAs(resolver.fonts(value))
   }
 
@@ -177,7 +211,7 @@ internal class EditorFontResolverTest {
 
     val resolver = editor.view.fontResolver
     assertThat(resolver.fontRenderContext().transform.scaleX).isEqualTo(2.0)
-    assertThat(resolver.resolvedFontFamilies()).containsExactly(value)
+    assertThat(resolver.resolvedKeys()).containsExactly(TextFontsKey.of(value))
     assertThat(resolver.fonts(value)).isNotSameAs(fontsBefore).isNotSameAs(resolver.editorFonts())
   }
 
@@ -259,7 +293,7 @@ internal class EditorFontResolverTest {
       executor.shutdownNow()
     }
 
-    assertThat(editor.view.fontResolver.resolvedFontFamilies()).containsExactlyInAnyOrderElementsOf(resolved)
+    assertThat(editor.view.fontResolver.resolvedKeys()).containsExactlyInAnyOrderElementsOf(resolved.map { TextFontsKey.of(it) })
   }
 
   private fun installedFamilies(): List<String> {

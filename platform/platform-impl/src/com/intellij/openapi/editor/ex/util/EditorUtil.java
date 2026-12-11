@@ -1157,11 +1157,12 @@ public final class EditorUtil {
   }
 
   /**
-   * Whether the attributes can change the font of the text: its font style or its font families.
+   * Whether the attributes can change the font of the text: its font style, its font families or its font size in em.
    */
   public static boolean attributesImpactFontStyle(@Nullable TextAttributes attributes) {
     return attributes == TextAttributes.ERASE_MARKER ||
-           (attributes != null && (attributes.getFontType() != Font.PLAIN || attributes.getFontFamilies() != null));
+           (attributes != null &&
+            (attributes.getFontType() != Font.PLAIN || attributes.getFontFamilies() != null || attributes.getFontSizeEm() != null));
   }
 
   public static boolean attributesImpactForegroundColor(@Nullable TextAttributes attributes) {

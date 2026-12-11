@@ -45,7 +45,7 @@ internal class EditorViewSnapshotTextLayoutTest {
   @Test
   fun `new resolved font families keep the inputs`() {
     val viewSnapshot = layoutSnapshot()
-    val other = viewSnapshot.withFontResolver(fontResolver.withFontFamilies(listOf(FontFamilies.of(MISSING_FAMILY))))
+    val other = viewSnapshot.withFontResolver(fontResolver.withKeys(listOf(TextFontsKey.of(FontFamilies.of(MISSING_FAMILY)))))
     assertSame(viewSnapshot.textLayoutInputs(), other.textLayoutInputs())
   }
 

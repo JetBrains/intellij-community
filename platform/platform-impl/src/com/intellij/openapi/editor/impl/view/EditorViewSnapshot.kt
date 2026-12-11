@@ -34,6 +34,7 @@ internal data class EditorViewSnapshot private constructor(
   private val logicalPositions: LogicalPositionIndex,
   private val highlighter: EditorHighlighter,
   private val bidiTextFoundCallback: Runnable,
+  private val lineRooms: LineRooms,
 ) {
   init {
     checkLogicalPositionsTabSize()
@@ -73,6 +74,7 @@ internal data class EditorViewSnapshot private constructor(
     logicalPositions = LogicalPositionIndex(document, tabSize),
     highlighter = highlighter,
     bidiTextFoundCallback = bidiTextFoundCallback,
+    lineRooms = LineRooms.NONE,
   )
 
   fun fontRenderContext(): FontRenderContext = fontRenderContext
@@ -106,6 +108,12 @@ internal data class EditorViewSnapshot private constructor(
    * Returns the callback that tells the editor about bidirectional text in its document.
    */
   fun bidiTextFoundCallback(): Runnable = bidiTextFoundCallback
+
+  /**
+   * Returns the headroom and the footroom of the tall lines.
+   * Their visual lines belong to the folds and the soft wraps of the editor when the editor published them, see [LineRooms].
+   */
+  fun lineRooms(): LineRooms = lineRooms
 
   /**
    * Returns the document text that the logical positions of this snapshot belong to.
@@ -177,6 +185,22 @@ internal data class EditorViewSnapshot private constructor(
   fun tabFragment(): TabFragment {
     requireMetrics()
     return textLayoutInputs.tabFragment
+  }
+
+  /**
+   * Returns the ascent of the glyphs of the editor font, without the line spacing.
+   */
+  fun glyphAscent(): Int {
+    val metrics = requireMetrics()
+    return metrics.ascent + metrics.topOverhang
+  }
+
+  /**
+   * Returns the descent of the glyphs of the editor font, without the line spacing.
+   */
+  fun glyphDescent(): Int {
+    val metrics = requireMetrics()
+    return metrics.descent + metrics.bottomOverhang
   }
 
   /**
@@ -346,6 +370,17 @@ internal data class EditorViewSnapshot private constructor(
       this
     } else {
       copy(highlighter = highlighter)
+    }
+  }
+
+  /**
+   * Returns a snapshot with [lineRooms]. The rooms take no part in the text layout inputs, so the text layouts stay valid.
+   */
+  fun withLineRooms(lineRooms: LineRooms): EditorViewSnapshot {
+    return if (lineRooms === this.lineRooms) {
+      this
+    } else {
+      copy(lineRooms = lineRooms)
     }
   }
 

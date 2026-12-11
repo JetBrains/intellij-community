@@ -102,6 +102,7 @@ import com.intellij.openapi.editor.ex.EditorPopupHandler;
 import com.intellij.openapi.editor.ex.ErrorStripeEvent;
 import com.intellij.openapi.editor.ex.ErrorStripeListener;
 import com.intellij.openapi.editor.ex.FocusChangeListener;
+import com.intellij.openapi.editor.ex.FoldingListener;
 import com.intellij.openapi.editor.ex.MarkupModelEx;
 import com.intellij.openapi.editor.ex.PrioritizedDocumentListener;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
@@ -117,6 +118,8 @@ import com.intellij.openapi.editor.impl.caret.EditorCaretMutator;
 import com.intellij.openapi.editor.impl.caret.model.CaretCursor;
 import com.intellij.openapi.editor.impl.caret.model.CaretRectangle;
 import com.intellij.openapi.editor.impl.caret.model.CaretRepaintMetrics;
+import com.intellij.openapi.editor.impl.softwrap.mapping.IncrementalCacheUpdateEvent;
+import com.intellij.openapi.editor.impl.softwrap.mapping.SoftWrapParsingListener;
 import com.intellij.openapi.editor.impl.stickyLines.StickyLinesManager;
 import com.intellij.openapi.editor.impl.stickyLines.StickyLinesModel;
 import com.intellij.openapi.editor.impl.stickyLines.VisualStickyLines;
@@ -130,6 +133,7 @@ import com.intellij.openapi.editor.impl.view.CharacterGridSpec;
 import com.intellij.openapi.editor.impl.view.EditorLineExtensions;
 import com.intellij.openapi.editor.impl.view.EditorPainter;
 import com.intellij.openapi.editor.impl.view.EditorView;
+import com.intellij.openapi.editor.impl.view.TextFontsKey;
 import com.intellij.openapi.editor.impl.view.animation.EditorPainterCache;
 import com.intellij.openapi.editor.markup.FontFamilies;
 import com.intellij.openapi.editor.markup.GutterDraggableObject;
@@ -431,6 +435,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   private final @NotNull CustomWrapModel myCustomWrapModel;
   private final @NotNull SoftWrapModelImpl mySoftWrapModel;
   private final @NotNull InlayModelImpl myInlayModel;
+  private final EditorLineMetrics myLineMetrics;
 
   private @NotNull EditorScrollableIncrementProvider myScrollableIncrementProvider = EditorScrollableIncrementProvider.DEFAULT;
 
@@ -608,6 +613,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
       myScrollingModel = new ScrollingModelImpl(this);
       myInlayModel = new InlayModelImpl(this);
       Disposer.register(myCaretModel, myInlayModel);
+      myLineMetrics = new EditorLineMetrics(this);
       if (CustomWrapModel.isCustomWrapsSupportEnabled()) {
         var model = new CustomWrapModelImpl(this);
         Disposer.register(myCaretModel, model);
@@ -702,7 +708,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
       Disposer.register(myDisposable, myScrollingPositionKeeper);
 
       addListeners();
-      myMarkupRepainter.resolveExistingFontFamilies(myDocumentFilteringMarkupModel.getDelegate());
+      myMarkupRepainter.resolveExistingTextFonts(myDocumentFilteringMarkupModel.getDelegate());
       constructed = true;
     }
     finally {
@@ -771,6 +777,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     mySoftWrapModel.addSoftWrapChangeListener(new SoftWrapChangeListener() {
       @Override
       public void recalculationEnds() {
+        myLineMetrics.softWrapRecalculationEnded();
         if (myCaretModel.isUpToDate()) {
           myCaretModel.updateVisualPosition();
         }
@@ -778,9 +785,39 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
       @Override
       public void softWrapsChanged() {
+        myLineMetrics.softWrapsChanged();
         myGutterComponent.clearLineToGutterRenderersCache();
       }
     });
+    mySoftWrapModel.addSoftWrapParsingListener(new SoftWrapParsingListener() {
+      @Override
+      public void onRegionReparseStart(@NotNull IncrementalCacheUpdateEvent event) {
+        myLineMetrics.softWrapReparseStarted();
+      }
+
+      @Override
+      public void onRegionReparseEnd(@NotNull IncrementalCacheUpdateEvent event) {
+        myLineMetrics.softWrapReparseEnded(event.getStartOffset(), event.getActualEndOffset());
+      }
+    });
+    myFoldingModel.addListener(new FoldingListener() {
+      @Override
+      public void onFoldRegionStateChange(@NotNull FoldRegion region) {
+        myLineMetrics.foldRegionChanged(region);
+      }
+
+      @Override
+      public void beforeFoldRegionDisposed(@NotNull FoldRegion region) {
+        if (!region.isExpanded()) {
+          myLineMetrics.invalidate();
+        }
+      }
+
+      @Override
+      public void onFoldProcessingEnd() {
+        myLineMetrics.foldProcessingEnded(myDocumentChangeInProgress);
+      }
+    }, myCaretModel);
 
     myInlayModel.addListener(new InlayModel.SimpleAdapter() {
       @Override
@@ -1068,6 +1105,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     if (isDocumentInBulkUpdate()) {
       return;
     }
+    myLineMetrics.update();
     validateSize();
     updateGutterSize();
     myEditorComponent.repaint();
@@ -1368,6 +1406,22 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     return myInlayModel;
   }
 
+  @ApiStatus.Internal
+  public EditorLineMetrics getLineMetrics() {
+    return myLineMetrics;
+  }
+
+  /**
+   * Applies the pending changes of the highlighters now, so that the layout, the line heights, the size and the carets follow them.
+   * Without this call, the editor applies them in its next event.
+   * During a document change, a bulk update or an inlay batch, the end of that change applies them.
+   */
+  @ApiStatus.Internal
+  @RequiresEdt
+  public void applyPendingHighlighterChanges() {
+    myMarkupRepainter.applyPendingRequest();
+  }
+
   @Override
   public @NotNull EditorKind getEditorKind() {
     return myKind;
@@ -1443,6 +1497,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
    */
   @RequiresEdt
   private void reinitSettings(boolean updateGutterSize, boolean reinitSettings, boolean highlightingChanged, boolean fontOnly) {
+    myLineMetrics.invalidate();
     myScheme.updateGlobalScheme();
     // before the soft wraps, so that their recalculation reads the text attributes of the current scheme
     myHighlighter.setColorScheme(myScheme);
@@ -1464,6 +1519,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     caretMutator.reinitSettings();
     myFoldingModel.refreshSettings(fontOnly);
     myInlayModel.execute(fontOnly, myInlayModel::reinitSettings);
+    myLineMetrics.update();
 
     if (softWrapsUsedBefore ^ mySoftWrapModel.isSoftWrappingEnabled()) {
       validateSize();
@@ -2276,6 +2332,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     myFoldingModel.onBulkDocumentUpdateFinished();
     mySoftWrapModel.onBulkDocumentUpdateFinished();
     myView.reset();
+    myLineMetrics.rebuild();
     myCaretModel.onBulkDocumentUpdateFinished();
     setMouseSelectionState(MOUSE_SELECTION_STATE_NONE);
     validateSize();
@@ -2292,6 +2349,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   private void beforeChangedUpdate(@NotNull DocumentEvent e) {
     ThreadingAssertions.assertEventDispatchThread();
 
+    myLineMetrics.beforeDocumentChange(e);
     myDocumentChangeInProgress = true;
     if (isStickySelection()) {
       setStickySelection(false);
@@ -2324,10 +2382,12 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   private void changedUpdate(@NotNull DocumentEvent e) {
     myDocumentChangeInProgress = false;
+    myLineMetrics.documentChanged(e);
     Document document = e.getDocument();
     if (document.isInBulkUpdate()) {
       return;
     }
+    myLineMetrics.update();
     if (myErrorStripeNeedsRepaintRange.get() != -1) {
       queueErrorStipeRepaintRequest(e.getOffset(), e.getOffset() + e.getNewLength());
       invokeDelayedErrorStripeRepaint();
@@ -6120,23 +6180,24 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   /**
-   * Records font families that the layout or the soft wraps meet unresolved, so the editor resolves them later.
+   * Records a key of font families and a font size in em that the layout or the soft wraps meet unresolved.
+   * The editor resolves it later.
    * It is safe to call on any thread, also during a layout or a paint.
    *
-   * @see EditorMarkupRepainter#recordUnresolvedFontFamilies
+   * @see EditorMarkupRepainter#recordUnresolvedTextFonts
    */
   @ApiStatus.Internal
-  public void recordUnresolvedFontFamilies(FontFamilies value, int start, int end) {
-    myMarkupRepainter.recordUnresolvedFontFamilies(value, start, end);
+  public void recordUnresolvedTextFonts(TextFontsKey key, int start, int end) {
+    myMarkupRepainter.recordUnresolvedTextFonts(key, start, end);
   }
 
   /**
-   * Returns how many times {@link #recordUnresolvedFontFamilies} ran.
+   * Returns how many times {@link #recordUnresolvedTextFonts} ran.
    */
   @TestOnly
   @ApiStatus.Internal
-  public int getUnresolvedFontFamiliesRecordCount() {
-    return myMarkupRepainter.unresolvedFontFamiliesRecordCount();
+  public int getUnresolvedTextFontsRecordCount() {
+    return myMarkupRepainter.unresolvedTextFontsRecordCount();
   }
 
   @ApiStatus.Experimental

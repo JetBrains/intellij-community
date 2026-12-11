@@ -42,7 +42,7 @@ public final class AttributesFlyweightSerDe {
     FontFamilies FONT_FAMILIES = readFontFamilies(element);
     // todo additionalEffects are not serialized yet, we have no user-controlled additional effects
     return AttributesFlyweight.create(
-      FOREGROUND, BACKGROUND, FONT_TYPE, EFFECT_COLOR, toEffectType(EFFECT_TYPE), Collections.emptyMap(), FONT_FAMILIES, ERROR_STRIPE_COLOR
+      FOREGROUND, BACKGROUND, FONT_TYPE, EFFECT_COLOR, toEffectType(EFFECT_TYPE), Collections.emptyMap(), FONT_FAMILIES, null, ERROR_STRIPE_COLOR
     );
   }
 
@@ -55,7 +55,7 @@ public final class AttributesFlyweightSerDe {
     int EFFECT_TYPE = readINT(in);
     FontFamilies FONT_FAMILIES = readFontFamilies(in);
     return AttributesFlyweight.create(
-      FOREGROUND, BACKGROUND, FONT_TYPE, EFFECT_COLOR, toEffectType(EFFECT_TYPE), Collections.emptyMap(), FONT_FAMILIES, ERROR_STRIPE_COLOR
+      FOREGROUND, BACKGROUND, FONT_TYPE, EFFECT_COLOR, toEffectType(EFFECT_TYPE), Collections.emptyMap(), FONT_FAMILIES, null, ERROR_STRIPE_COLOR
     );
   }
 

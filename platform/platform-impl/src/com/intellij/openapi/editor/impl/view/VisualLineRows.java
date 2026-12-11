@@ -89,7 +89,9 @@ final class VisualLineRows {
         softWrapIndent = softWraps.get(iterator.getStartOrPrevWrapIndex()).getIndentInColumns();
       }
       int y = iterator.getY();
-      add(y, y + iterator.getLineHeight(), softWrapIndent);
+      int top = y - iterator.getHeadroom();
+      int bottom = y + iterator.getLineHeight() + iterator.getFootroom();
+      add(top, bottom, softWrapIndent);
       iterator.advance();
     }
     return true;
