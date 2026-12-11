@@ -112,19 +112,20 @@ internal class PixiDependenciesInspectionTest {
       withContext(Dispatchers.EDT) {
         fixture.configureFromExistingVirtualFile(virtualFile)
         fixture.enableInspections(DependenciesInspection())
-        fixture.doHighlighting()
       }
+      fixture.doHighlighting()
       waitUntilAssertSucceeds("The empty environment file must offer the export quick fix.") {
         manager.listDeclaredPackagesCached()
         assertThat(manager.getRootDependenciesFile()?.virtualFile).isEqualTo(manifestFile)
-        withContext(Dispatchers.EDT) {
+        readAction {
           assertThat(DependenciesInspection().isAvailableForFile(fixture.file)).isTrue()
-          fixture.doHighlighting()
-          assertThat(fixture.getAllQuickFixes().map { it.text }).contains(PyPsiBundle.message("QFIX.add.imported.packages.to.requirements"))
         }
+        fixture.doHighlighting()
+        assertThat(fixture.getAllQuickFixes().map { it.text }).contains(PyPsiBundle.message("QFIX.add.imported.packages.to.requirements"))
       }
+      val intention = fixture.findSingleIntention(PyPsiBundle.message("QFIX.add.imported.packages.to.requirements"))
       withContext(Dispatchers.EDT) {
-        fixture.launchAction(fixture.findSingleIntention(PyPsiBundle.message("QFIX.add.imported.packages.to.requirements")))
+        fixture.launchAction(intention)
       }
       waitUntilAssertSucceeds("The export quick fix must write native and Python packages.") {
         assertThat(exportFile.readText()).contains("name: default", "python ==3.13.", "six==1.16.0")
@@ -202,8 +203,8 @@ internal class PixiDependenciesInspectionTest {
       withContext(Dispatchers.EDT) {
         fixture.configureFromExistingVirtualFile(dependencyFile)
         fixture.enableInspections(DependenciesInspection())
-        fixture.doHighlighting()
       }
+      fixture.doHighlighting()
       manager.listDeclaredPackagesCached()
       val expected = listOfNotNull(
         PyBundle.message("INSP.dependencies.package.not.installed", "active-probe"),
@@ -215,9 +216,7 @@ internal class PixiDependenciesInspectionTest {
           assertThat(fixture.file.findEvoPyProjectIfReady(mainForOrphans = false)?.interpreter?.ref).isEqualTo(interpreter.ref)
           assertThat(manager.tracksDependencyFile(fixture.file)).isTrue()
         }
-        val warnings = withContext(Dispatchers.EDT) {
-          fixture.doHighlighting().filter { it.severity >= HighlightSeverity.WEAK_WARNING }.map { it.description }
-        }
+        val warnings = fixture.doHighlighting().filter { it.severity >= HighlightSeverity.WEAK_WARNING }.map { it.description }
         assertThat(warnings).containsExactlyInAnyOrderElementsOf(expected)
       }
     }
