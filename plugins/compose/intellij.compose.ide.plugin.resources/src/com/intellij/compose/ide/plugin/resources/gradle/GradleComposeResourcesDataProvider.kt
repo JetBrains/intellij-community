@@ -31,6 +31,10 @@ internal class GradleComposeResourcesDataProvider : ComposeResourcesDataProvider
     return composeResourcesDir.toResourcesData(module.project)
   }
 
+  /** The default would log a warning for each module without resources and repeat the `commonMain` data. */
+  override fun getAllComposeData(project: Project): List<ComposeResourcesData> =
+    project.getAllComposeResourcesDirs().mapNotNull { it.toResourcesData(project) }
+
   override fun getComposeDataForResourceFile(file: PsiFile): ComposeResourcesData? {
     val resourceDirectory = file.parent ?: return null
     return getComposeDataForResourceFolder(resourceDirectory)

@@ -15,7 +15,6 @@ import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjec
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
-import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.platform.util.coroutines.flow.debounceBatch
 import com.intellij.psi.PsiManager
 import com.intellij.util.concurrency.annotations.RequiresReadLock
@@ -75,18 +74,11 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
   }
 
   @RequiresReadLock
-  internal fun getAllComposeResourcesData(): Set<ComposeResourcesData> {
-    val composeDataProvider = ComposeResourcesDataProvider.findProviderForProject(project) ?: return emptySet()
-    val psiManager = PsiManager.getInstance(project)
-    return project
-      .getAllComposeResourcesDirs()
-      .mapNotNull { composeResourcesDir ->
-        composeResourcesDir.directoryPath.findVirtualFileOrDirectory()
-          ?.let { psiManager.findDirectory(it) }
-          ?.let { composeDataProvider.getComposeDataForResourceFolder(it) }
-      }
-      .toSet()
-  }
+  internal fun getAllComposeResourcesData(): Set<ComposeResourcesData> =
+    ComposeResourcesDataProvider.findProviderForProject(project)
+      ?.getAllComposeData(project)
+      ?.toSet()
+      .orEmpty()
 
   private suspend fun generateAccessorsSafe(data: Set<ComposeResourcesData>) {
     try {
