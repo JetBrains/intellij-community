@@ -50,14 +50,14 @@ public class LombokLoggerActionTest {
   public void testLogRenameHidesOuterField() throws Exception {
     addJavaUtilLogger();
     doTestWithConflicts("log324");
-    EdtTestUtil.runInEdtAndWait(() -> lombokAction.get().getFixture().checkHighlighting(false, false, false));
+    lombokAction.get().getFixture().checkHighlighting(false, false, false);
   }
 
   @Test
   public void testLogRenameQualifiedReference() throws Exception {
     addJavaUtilLogger();
     doTestWithConflicts("log324");
-    EdtTestUtil.runInEdtAndWait(() -> lombokAction.get().getFixture().checkHighlighting(false, false, false));
+    lombokAction.get().getFixture().checkHighlighting(false, false, false);
   }
 
   @Test
