@@ -9,7 +9,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.NavigableSet;
@@ -121,5 +123,22 @@ public final class WatchRootsUtil {
       }
     });
     return true;
+  }
+
+  static @NotNull List<String> screenUncRoots(@NotNull List<String> roots, @NotNull List<String> ignored) {
+    List<String> filtered = null;
+    for (var i = 0; i < roots.size(); i++) {
+      var root = roots.get(i);
+      if (OSAgnosticPathUtil.isUncPath(root)) {
+        if (filtered == null) {
+          filtered = new ArrayList<>(roots.subList(0, i));
+        }
+        ignored.add(root);
+      }
+      else if (filtered != null) {
+        filtered.add(root);
+      }
+    }
+    return filtered != null ? filtered : roots;
   }
 }

@@ -5,7 +5,7 @@ import com.intellij.concurrency.JobScheduler
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.runWriteAction
-import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.IoTestUtil.assumeSymLinkCreationIsSupported
 import com.intellij.openapi.util.io.IoTestUtil.assumeWindows
@@ -21,6 +21,7 @@ import com.intellij.openapi.vfs.WatchRoots
 import com.intellij.openapi.vfs.impl.local.FileWatcher
 import com.intellij.openapi.vfs.impl.local.LocalFileSystemImpl
 import com.intellij.openapi.vfs.impl.local.NativeFileWatcherImpl
+import com.intellij.openapi.vfs.impl.local.NewNativeFileWatcherImpl
 import com.intellij.openapi.vfs.impl.local.WatchRootsServiceImpl
 import com.intellij.openapi.vfs.local.FileWatcherTestUtil.INTER_RESPONSE_DELAY
 import com.intellij.openapi.vfs.local.FileWatcherTestUtil.NATIVE_PROCESS_DELAY
@@ -32,6 +33,7 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.RunAll
 import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
@@ -43,6 +45,7 @@ import com.intellij.util.concurrency.Semaphore
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -50,6 +53,7 @@ import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
@@ -67,15 +71,41 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.deleteRecursively
+import kotlin.io.path.exists
 import kotlin.io.path.name
 import kotlin.io.path.pathString
 import kotlin.io.path.writeText
+import kotlin.reflect.KClass
 
-@OptIn(ExperimentalPathApi::class, LowLevelLocalMachineAccess::class)
+class FileWatcherTest : FileWatcherTestBase(implClass = NativeFileWatcherImpl::class, watchDelay = 0, eventDelay = 250)
+
+@RegistryKey("vfs.new.fsnotifier.implementation", "true")
+class NewFileWatcherTest : FileWatcherTestBase(implClass = NewNativeFileWatcherImpl::class, watchDelay = 10, eventDelay = 10) {
+  companion object {
+    @JvmStatic
+    @BeforeAll fun setUpLibrary() {
+      //todo download the library
+      val path = "${PathManager.getCommunityHomePath()}/native/FileWatcher/target/debug/${System.mapLibraryName("fsnotifier")}"
+      assumeTrue(Path.of(path).exists())
+      System.setProperty("idea.fsnotifier.library.path", path)
+    }
+
+    @JvmStatic
+    @AfterAll fun tearDown() {
+      System.clearProperty("idea.fsnotifier.library.path")
+    }
+  }
+}
+
 @TestApplication
-class FileWatcherTest {
+@OptIn(ExperimentalPathApi::class, LowLevelLocalMachineAccess::class)
+abstract class FileWatcherTestBase(
+  private val implClass: KClass<out PluggableFileWatcher>,
+  private val watchDelay: Long,
+  private val eventDelay: Long,
+) {
   //<editor-fold desc="Set up / tear down">
-  private val LOG = logger<FileWatcherTest>()
+  private val LOG = thisLogger()
 
   @TestDisposable
   lateinit var testRootDisposable: Disposable
@@ -94,7 +124,7 @@ class FileWatcherTest {
 
   @BeforeEach fun setUp(testInfo: TestInfo) {
     val testName = testInfo.testMethod.get().name.removePrefix("test")
-    TestLoggerFactory.enableTraceLogging(testRootDisposable, NativeFileWatcherImpl::class.java, FileWatcherTest::class.java)
+    TestLoggerFactory.enableTraceLogging(testRootDisposable, implClass.java, this::class.java)
     LOG.debug("================== setting up ${testName} ==================")
 
     fs = LocalFileSystem.getInstance()
@@ -113,7 +143,7 @@ class FileWatcherTest {
           if (path == FileWatcher.RESET) resetHappened.set(true)
         }
       },
-      NativeFileWatcherImpl::class.java
+      implClass.java
     )
     wait { !watcher.isOperational }
 
@@ -128,7 +158,7 @@ class FileWatcherTest {
       { scheduledJob.getAndSet(null)?.cancel(false) },
       {
         if (this::watcher.isInitialized) {
-          watcher.shutdown(NativeFileWatcherImpl::class.java)
+          watcher.shutdown(implClass.java)
           wait { watcher.isOperational }
         }
       },
@@ -453,7 +483,7 @@ class FileWatcherTest {
     refresh(top)
 
     watch(top)
-    assertEvents({ file.writeText("content") }, mapOf())
+    assertEvents({ file.writeText("content") }, mapOf(), timeout = SHORT_PROCESS_DELAY)
   }
 
   @Test fun testCircularSymlinkBelowWatchRoot() {
@@ -600,7 +630,7 @@ class FileWatcherTest {
       mapOf(file1 to 'U', file2 to 'U')
     )
     // ensuring the events still come after the root is restored
-    assertEvents({ arrayOf (file1, file2).forEach { it.writeText("…") } }, mapOf(file1 to 'U', file2 to 'U'))
+    assertEvents({ arrayOf (file1, file2).forEach { it.writeText("…") } }, mapOf(file1 to 'U', file2 to 'U'), SHORT_PROCESS_DELAY)
   }
 
   @Test fun testWatchNonExistingRoot() {
@@ -763,6 +793,7 @@ class FileWatcherTest {
 
   //<editor-fold desc="Helpers">
   private fun watch(root: Path, recursive: Boolean = true, isManual: Boolean = false): LocalFileSystem.WatchRequest {
+    TimeoutUtil.sleep(watchDelay)
     val request = fs.addRootToWatch(root.toString(), recursive)!!
     wait { watcher.isSettingRoots }
     assertThat(watcher.manualWatchRoots).let { if (isManual) it.contains(root.toString()) else it.doesNotContain(root.toString()) }
@@ -777,7 +808,7 @@ class FileWatcherTest {
 
   private fun assertEvents(action: () -> Unit, expectedOps: Map<Path, Char>, timeout: Long = NATIVE_PROCESS_DELAY) {
     LOG.debug("** waiting for ${expectedOps}")
-    TimeoutUtil.sleep(250)
+    TimeoutUtil.sleep(eventDelay)
     resetHappened.set(false)
     scheduledJob.getAndSet(null)?.cancel(false)
     watcherEvents.down()

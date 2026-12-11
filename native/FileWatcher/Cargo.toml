@@ -1,0 +1,13 @@
+[package]
+name = "fsnotifier"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+jetbrains-fswatcher = "1"

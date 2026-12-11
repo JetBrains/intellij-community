@@ -12,7 +12,7 @@ import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.ShutDownTracker;
-import com.intellij.openapi.util.io.OSAgnosticPathUtil;
+import com.intellij.openapi.util.registry.RegistryManager;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.CharsetToolkit;
 import com.intellij.openapi.vfs.local.FileWatcherNotificationSink;
@@ -133,6 +133,7 @@ public class NativeFileWatcherImpl extends PluggableFileWatcher {
   /// Subclasses should override this method if they want to use custom logic to disable their file watcher.
   protected boolean isDisabled() {
     if (Boolean.getBoolean(PROPERTY_WATCHER_DISABLED)) return true;
+    if (RegistryManager.getInstance().is("vfs.new.fsnotifier.implementation")) return true;
     var app = ApplicationManager.getApplication();
     return app.isCommandLine() || app.isUnitTestMode();
   }
@@ -230,8 +231,8 @@ public class NativeFileWatcherImpl extends PluggableFileWatcher {
 
     List<String> ignored = new SmartList<>();
     if (OS.CURRENT == OS.Windows) {
-      recursive = screenUncRoots(recursive, ignored);
-      flat = screenUncRoots(flat, ignored);
+      recursive = WatchRootsUtil.screenUncRoots(recursive, ignored);
+      flat = WatchRootsUtil.screenUncRoots(flat, ignored);
     }
     myIgnoredRoots = new CopyOnWriteArrayList<>(ignored);
     myNotificationSink.notifyManualWatchRoots(this, ignored);
@@ -245,23 +246,6 @@ public class NativeFileWatcherImpl extends PluggableFileWatcher {
     catch (IOException e) {
       LOG.warn(e);
     }
-  }
-
-  private static List<String> screenUncRoots(List<String> roots, List<? super String> ignored) {
-    List<String> filtered = null;
-    for (var i = 0; i < roots.size(); i++) {
-      var root = roots.get(i);
-      if (OSAgnosticPathUtil.isUncPath(root)) {
-        if (filtered == null) {
-          filtered = new ArrayList<>(roots.subList(0, i));
-        }
-        ignored.add(root);
-      }
-      else if (filtered != null) {
-        filtered.add(root);
-      }
-    }
-    return filtered != null ? filtered : roots;
   }
 
   private void writeLine(String line) throws IOException {
@@ -454,6 +438,7 @@ public class NativeFileWatcherImpl extends PluggableFileWatcher {
   public void startup() throws IOException {
     var app = ApplicationManager.getApplication();
     if (app == null || !app.isUnitTestMode()) throw new IllegalStateException();
+    if (RegistryManager.getInstance().is("vfs.new.fsnotifier.implementation")) return;
 
     myIsShuttingDown = false;
     myStartAttemptCount.set(0);
@@ -465,6 +450,7 @@ public class NativeFileWatcherImpl extends PluggableFileWatcher {
   public void shutdown() throws InterruptedException {
     var app = ApplicationManager.getApplication();
     if (app == null || !app.isUnitTestMode()) throw new IllegalStateException();
+    if (RegistryManager.getInstance().is("vfs.new.fsnotifier.implementation")) return;
 
     var processHandler = myProcessHandler;
     if (processHandler != null) {
