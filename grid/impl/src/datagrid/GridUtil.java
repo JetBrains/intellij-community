@@ -6,7 +6,6 @@ import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.DatabaseDataKeys;
 import com.intellij.database.csv.CsvFormat;
-import com.intellij.database.csv.CsvSettingsService;
 import com.intellij.database.data.types.BaseConversionGraph;
 import com.intellij.database.data.types.DataTypeConversion;
 import com.intellij.database.datagrid.HierarchicalColumnsDataGridModel.HierarchicalGridColumn;
@@ -43,6 +42,7 @@ import com.intellij.database.run.ui.grid.renderers.GridCellRendererFactories;
 import com.intellij.database.run.ui.grid.renderers.GridCellRendererFactory;
 import com.intellij.database.settings.DataGridAppearanceSettings;
 import com.intellij.database.settings.DataGridSettings;
+import com.intellij.database.settings.DatabaseDataGridSettingsService;
 import com.intellij.util.io.Out;
 import com.intellij.database.vfs.fragment.TableDataFragmentFile;
 import com.intellij.icons.AllIcons;
@@ -224,7 +224,7 @@ public class GridUtil extends GridUtilCore {
   }
 
   public static void configureCsvTable(@NotNull DataGrid grid, @NotNull DataGridAppearance appearance) {
-    putSettings(grid, ( DataGridSettings)CsvSettingsService.getDatabaseSettings());
+    putSettings(grid, DatabaseDataGridSettingsService.getDatabaseSettings());
     GridCellEditorHelper.set(grid, new GridCellEditorHelperImpl());
     GridHelper.set(grid, new GridHelperImpl());
     GridCellEditorFactoryProvider.set(grid, GridCellEditorFactoryImpl.getInstance());

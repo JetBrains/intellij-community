@@ -1,13 +1,11 @@
 package com.intellij.database.settings;
 
-import com.intellij.database.csv.CsvSettingsService;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.SettingsCategory;
 import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
 import com.intellij.openapi.util.ModificationTracker;
-import com.intellij.util.ObjectUtils;
 import com.intellij.util.messages.MessageBus;
 import com.intellij.util.xmlb.XmlSerializer;
 import com.intellij.util.xmlb.XmlSerializerUtil;
@@ -84,18 +82,6 @@ public final class DataGridAppearanceSettingsImpl
   }
 
   private void ensureDefaultsSet() {
-    if (version < 1) {
-      DataGridAppearanceSettings databaseSettings = ObjectUtils.tryCast(CsvSettingsService.getDatabaseSettings(), DataGridAppearanceSettings.class);
-      if (databaseSettings != null) {
-        setStripedTable(databaseSettings.isStripedTable());
-        setUseGridCustomFont(databaseSettings.getUseGridCustomFont());
-        setGridFontFamily(databaseSettings.getGridFontFamily());
-        setGridFontSize(databaseSettings.getGridFontSize());
-        setGridLineSpacing(databaseSettings.getGridLineSpacing());
-        setBooleanMode(databaseSettings.getBooleanMode());
-        myModificationCount.incrementAndGet();
-      }
-    }
     version = CURRENT_VERSION;
   }
 
