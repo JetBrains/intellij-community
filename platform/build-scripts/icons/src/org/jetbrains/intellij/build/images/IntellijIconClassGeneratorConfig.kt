@@ -403,7 +403,7 @@ class IntellijIconClassGeneratorConfig : IconClasses() {
         iconDirectory = "icons"
       )
 
-      "intellij.postcss.paid" -> IntellijIconClassGeneratorModuleConfig(
+      "intellij.postcss.common" -> IntellijIconClassGeneratorModuleConfig(
         className = "PostCssIcons",
         packageName = "org.intellij.plugins.postcss",
       )
