@@ -1,15 +1,22 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.util
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.testFramework.LightIdeaTestCase
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilityState
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilitySupportUpdater
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
@@ -17,15 +24,19 @@ import java.net.InetSocketAddress
 private const val LOCALHOST = "127.0.0.1"
 private const val endpoint = "/gradle/compatibility.json"
 
-class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
+@TestApplication
+class GradleJvmUpdateMatricesTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   private lateinit var myServer: HttpServer
   private lateinit var myUrl: String
   private val zeroUpdateTime = 0L
 
   private var requests = 0
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myServer = HttpServer.create().apply {
       bind(InetSocketAddress(LOCALHOST, 0), 0)
       start()
@@ -39,21 +50,16 @@ class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
     GradleJvmSupportMatrix.getInstance().resetState()
   }
 
-  override fun tearDown() {
+  @AfterEach
+  fun tearDown() {
     try {
       myServer.stop(0)
+    }
+    finally {
       val state = GradleCompatibilityState()
       state.isDefault = false
       GradleJvmSupportMatrix.getInstance().loadState(state)
     }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
-
-
   }
 
   private fun byFile(name: String): String {
@@ -86,22 +92,24 @@ class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
     }
   }
 
+  @Test
   fun `test update configuration`() {
     withResponse { byFile("newConfig.json") }
     GradleCompatibilitySupportUpdater.getInstance().checkForUpdates()
     assertEquals(1, requests)
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!, "1.0", "2.0")
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!, "5", "6")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!).containsExactlyInAnyOrder("1.0", "2.0")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!).containsExactlyInAnyOrder("5", "6")
     assertFalse(zeroUpdateTime == GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime)
   }
 
+  @Test
   fun `test should not update configuration twice`() {
     withResponse { byFile("newConfig.json") }
     GradleCompatibilitySupportUpdater.getInstance().checkForUpdates()
     assertEquals(1, requests)
     val newUpdateTime = GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!, "1.0", "2.0")
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!, "5", "6")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!).containsExactlyInAnyOrder("1.0", "2.0")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!).containsExactlyInAnyOrder("5", "6")
     assertFalse(zeroUpdateTime == newUpdateTime)
     requests = 0
 
@@ -111,15 +119,17 @@ class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
 
   }
 
+  @Test
   fun `test update configuration for appropriate idea version`() {
     withResponse { byFile("newConfigWithDifferentIdea.json") }
     GradleCompatibilitySupportUpdater.getInstance().checkForUpdates()
     assertEquals(1, requests)
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!, "42.0", "43.0")
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!, "7", "8")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!).containsExactlyInAnyOrder("42.0", "43.0")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!).containsExactlyInAnyOrder("7", "8")
     assertFalse(zeroUpdateTime == GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime)
   }
 
+  @Test
   fun `test should not update configuration if error thrown`() {
     withResponse { throw Exception() }
     GradleJvmSupportMatrix.getInstance().noStateLoaded()
@@ -128,6 +138,7 @@ class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
     assertEquals(GradleJvmSupportMatrix.getInstance().state, previousState)
   }
 
+  @Test
   fun `test should not update configuration if update interval set to 0`() {
     withResponse { throw Exception() }
     val previous = Registry.intValue("gradle.compatibility.update.interval")

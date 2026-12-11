@@ -2,41 +2,46 @@
 package org.jetbrains.plugins.gradle.util
 
 import com.intellij.mock.MockVirtualFile
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.NioFiles
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.utils.io.createFile
 import org.gradle.util.GradleVersion
 import org.gradle.wrapper.WrapperConfiguration
 import org.jetbrains.plugins.gradle.service.GradleInstallationManager
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.net.URI
 
-class GradleUtilTest: UsefulTestCase() {
+@TestApplication
+class GradleUtilTest {
 
+  @TempDir
   private lateinit var rootDir: File
 
-  override fun setUp() {
-    super.setUp()
-    rootDir = FileUtil.createTempDirectory("gradleRoot", null)
-  }
-
+  @Test
   fun `test root project detector for empty dir`() {
     assertEquals(rootDir.absolutePath, GradleUtil.determineRootProject(rootDir.absolutePath))
   }
 
+  @Test
   fun `test root project is found from subdirectory`() {
     File(rootDir, "settings.gradle").writeText("# empty settings file")
     val subDir = File(rootDir, "sub/sub/subDir").apply { mkdirs() }
     assertEquals(rootDir.absolutePath, GradleUtil.determineRootProject(subDir.absolutePath))
   }
 
+  @Test
   fun `test kotlin root project is found from subdirectory`() {
     File(rootDir, "settings.gradle.kts").writeText("// empty settings file in Kotlin script")
     val subDir = File(rootDir, "sub/sub/subDir").apply { mkdirs() }
     assertEquals(rootDir.absolutePath, GradleUtil.determineRootProject(subDir.absolutePath))
   }
 
+  @Test
   fun `test root project is found from a file`() {
     File(rootDir, "settings.gradle").writeText("# empty settings file")
     val projectFile = File(rootDir, "sub/sub/subDir/build.gradle").apply {
@@ -46,18 +51,21 @@ class GradleUtilTest: UsefulTestCase() {
     assertEquals(rootDir.absolutePath, GradleUtil.determineRootProject(projectFile.absolutePath))
   }
 
+  @Test
   fun `test project without settings is found from a file`() {
     val projectFile = File(rootDir, "build.gradle").apply { writeText("// empty project file") }
     assertEquals(rootDir.absolutePath, GradleUtil.determineRootProject(projectFile.absolutePath))
   }
 
+  @Test
   fun `test file chooser descriptor accepts kotlin scripts`() {
     val chooserDescriptor = GradleUtil.getGradleProjectFileChooserDescriptor()
 
-    assertTrue("gradle groovy script should be selectable", chooserDescriptor.isFileSelectable(MockVirtualFile("build.gradle")))
-    assertTrue("gradle kotlin script should be selectable", chooserDescriptor.isFileSelectable(MockVirtualFile("build.gradle.kts")))
+    assertTrue(chooserDescriptor.isFileSelectable(MockVirtualFile("build.gradle")), "gradle groovy script should be selectable")
+    assertTrue(chooserDescriptor.isFileSelectable(MockVirtualFile("build.gradle.kts")), "gradle kotlin script should be selectable")
   }
 
+  @Test
   fun `test parsing Gradle distribution version`() {
     assertNull(GradleInstallationManager.parseDistributionVersion(""))
     assertNull(GradleInstallationManager.parseDistributionVersion("abc"))
@@ -71,6 +79,7 @@ class GradleUtilTest: UsefulTestCase() {
     assertNull(GradleInstallationManager.parseDistributionVersion("abc/gradle-unexpected-bin.zip"))
   }
 
+  @Test
   fun `test project gradle wrapper properties parsing`() {
     val expected = getTestWrapperConfiguration()
     val gradlePropertiesRoot = rootDir.resolve("gradle")
@@ -84,6 +93,7 @@ class GradleUtilTest: UsefulTestCase() {
     assertWrapperConfigurationsEquals(expected, actual!!)
   }
 
+  @Test
   fun `test gradle wrapper properties parsing`() {
     val expected = getTestWrapperConfiguration()
     val wrapperPropertiesFile = rootDir.resolve("gradle-wrapper.properties")

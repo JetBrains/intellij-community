@@ -1,37 +1,37 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.gradle.settings
 
-import com.intellij.openapi.project.Project
-import com.intellij.testFramework.RunAll
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.jetbrains.plugins.gradle.service.settings.IdeaGradleSystemSettingsControlBuilder
 import org.jetbrains.plugins.gradle.settings.TestRunner.GRADLE
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class GradleSettingsTest : UsefulTestCase() {
+@TestApplication
+class GradleSettingsTest {
 
-  private lateinit var myTestFixture: IdeaProjectTestFixture
-  private lateinit var myProject: Project
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val myProject get() = projectFixture.get()
   private lateinit var gradleProjectSettings: GradleProjectSettings
 
-  override fun setUp() {
-    super.setUp()
-    myTestFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name).fixture
-    myTestFixture.setUp()
-    myProject = myTestFixture.project
-
+  @BeforeEach
+  fun setUp() {
     gradleProjectSettings = GradleProjectSettings().apply { externalProjectPath = myProject.basePath }
     GradleSettings.getInstance(myProject).linkProject(gradleProjectSettings)
   }
 
-  override fun tearDown() {
-    RunAll(
-      ThrowableRunnable { myTestFixture.tearDown() },
-      ThrowableRunnable { super.tearDown() }
-    ).run()
+  @AfterEach
+  fun tearDown() {
+    if (::gradleProjectSettings.isInitialized) {
+      GradleSettings.getInstance(myProject).unlinkExternalProject(gradleProjectSettings.externalProjectPath)
+    }
   }
 
   @Test

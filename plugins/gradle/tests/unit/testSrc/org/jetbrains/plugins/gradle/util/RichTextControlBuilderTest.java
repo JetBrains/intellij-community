@@ -4,17 +4,15 @@ import com.intellij.testFramework.SkipInHeadlessEnvironment;
 import org.jetbrains.plugins.gradle.ui.RichTextControlBuilder;
 import org.jmock.Expectations;
 import org.jmock.Mockery;
-import org.jmock.integration.junit4.JMock;
-import org.jmock.integration.junit4.JUnit4Mockery;
 import org.jmock.lib.legacy.ClassImposteriser;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
 
-@RunWith(JMock.class)
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 @SkipInHeadlessEnvironment
 public class RichTextControlBuilderTest {
 
@@ -24,10 +22,10 @@ public class RichTextControlBuilderTest {
   private Mockery myMockery;
   private RichTextControlBuilder.RichTextProcessor myProcessor;
   
-  @Before
+  @BeforeEach
   public void setUp() {
     myBuilder = new RichTextControlBuilder();
-    myMockery = new JUnit4Mockery() {{
+    myMockery = new Mockery() {{
       setImposteriser(ClassImposteriser.INSTANCE);
     }};
     
@@ -38,19 +36,19 @@ public class RichTextControlBuilderTest {
     myBuilder.registerProcessor(myProcessor);
   }
   
-  @After
+  @AfterEach
   public void checkExpectations() {
     myMockery.assertIsSatisfied();
   }
   
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void invalidMetaKeyDefinition() {
-    myBuilder.setText("test {@ invalid-key data}");
+    assertThrows(IllegalArgumentException.class, () -> myBuilder.setText("test {@ invalid-key data}"));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void noProcessorForMetaKey() {
-    myBuilder.setText("{@key data}");
+    assertThrows(IllegalArgumentException.class, () -> myBuilder.setText("{@key data}"));
   }
   
   @Test

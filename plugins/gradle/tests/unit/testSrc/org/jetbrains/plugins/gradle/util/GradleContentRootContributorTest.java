@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.util;
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase;
+import com.intellij.gradle.testFramework.annotations.BaseGradleVersionSource;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType;
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil;
@@ -10,22 +10,38 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
+import org.gradle.util.GradleVersion;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-public class GradleContentRootContributorTest extends GradleImportingTestCase {
-  @Test
-  public void testContentRoots() throws Throwable {
-    createProjectSubFile("settings.gradle", "include('submodule')");
-    createProjectSubFile("submodule/build.gradle", "apply plugin:'java'");
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.plugins.gradle.util.GradleImportingTestFixtureKt.gradleImportingTestFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-    importProject(
+@TestApplication
+@ParameterizedClass
+@BaseGradleVersionSource({})
+public class GradleContentRootContributorTest {
+  private final TestFixture<GradleImportingTestFixture> gradleFixture;
+
+  public GradleContentRootContributorTest(GradleVersion gradleVersion) {
+    gradleFixture = gradleImportingTestFixture(gradleVersion);
+  }
+
+  @Test
+  public void testContentRoots() {
+    GradleImportingTestFixture gradle = gradleFixture.get();
+    gradle.createProjectSubFile("settings.gradle", "include('submodule')");
+    gradle.createProjectSubFile("submodule/build.gradle", "apply plugin:'java'");
+
+    gradle.importProject(
       "apply plugin: 'java'\n" +
       "sourceSets { main { java { srcDirs 'java2/mySrc/' } } }");
 
@@ -65,27 +81,17 @@ public class GradleContentRootContributorTest extends GradleImportingTestCase {
   private void check(@NotNull String moduleName,
                      Collection<ExternalSystemSourceType> sourceTypes,
                      Pair<String, ExternalSystemSourceType>... expected) {
-    Module module = ReadAction.compute(() -> ModuleManager.getInstance(getMyProject()).findModuleByName(moduleName));
-    assertNotNull(moduleName, module);
+    Module module = ReadAction.compute(() -> ModuleManager.getInstance(gradleFixture.get().getProject()).findModuleByName(moduleName));
+    assertNotNull(module, moduleName);
     Collection<ExternalSystemContentRootContributor.ExternalContentRoot> contentRoots =
       ExternalSystemApiUtil.getExternalProjectContentRoots(module, sourceTypes);
 
-    String projectRootPath = getMyProjectRoot().getPath();
+    String projectRootPath = gradleFixture.get().getProjectRoot().getPath();
     List<Pair<String, ExternalSystemSourceType>> map = ContainerUtil.map(
       contentRoots,
       it -> Pair.create(FileUtil.getRelativePath(projectRootPath, FileUtil.toSystemIndependentName(it.getPath().toString()), '/'),
                         it.getRootType()));
 
-    assertSameElements(map, expected);
+    assertThat(map).containsExactlyInAnyOrder(expected);
   }
-
-
-  @SuppressWarnings("MethodOverridesStaticMethodOfSuperclass")
-  @Parameterized.Parameters(name = "with Gradle-{0}")
-  public static Collection<Object[]> data() {
-    return Arrays.asList(new Object[][]{{BASE_GRADLE_VERSION}});
-  }
-
-  @Override
-  public void assumeGradleVersion() { }
 }

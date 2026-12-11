@@ -1,36 +1,51 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.util;
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase;
+import com.intellij.gradle.testFramework.annotations.BaseGradleVersionSource;
 import com.intellij.ide.actions.CreateDirectoryCompletionContributor;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.psi.PsiManager;
 import com.intellij.util.containers.ContainerUtil;
+import org.gradle.util.GradleVersion;
 import org.jetbrains.jps.model.java.JavaResourceRootType;
 import org.jetbrains.jps.model.java.JavaSourceRootType;
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType;
 import org.jetbrains.plugins.gradle.GradleDirectoryCompletionContributor;
-import org.junit.Test;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-public class GradleDirectoryCompletionContributorTest extends GradleImportingTestCase {
-  @Test
-  public void testVariants() throws Throwable {
-    createProjectSubFile("settings.gradle", "include('submodule')");
-    VirtualFile submoduleBuild = createProjectSubFile("submodule/build.gradle", "apply plugin:'java'");
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.plugins.gradle.util.GradleImportingTestFixtureKt.gradleImportingTestFixture;
 
-    importProject(
+@TestApplication
+@ParameterizedClass
+@BaseGradleVersionSource({})
+public class GradleDirectoryCompletionContributorTest {
+  private final TestFixture<GradleImportingTestFixture> gradleFixture;
+
+  public GradleDirectoryCompletionContributorTest(GradleVersion gradleVersion) {
+    gradleFixture = gradleImportingTestFixture(gradleVersion);
+  }
+
+  @Test
+  public void testVariants() {
+    GradleImportingTestFixture gradle = gradleFixture.get();
+    gradle.createProjectSubFile("settings.gradle", "include('submodule')");
+    VirtualFile submoduleBuild = gradle.createProjectSubFile("submodule/build.gradle", "apply plugin:'java'");
+
+    gradle.importProject(
       "apply plugin: 'java'\n" +
       "sourceSets { main { java { srcDirs 'src/main/java2' } } }");
 
-    check(getMyProjectRoot(),
+    check(gradle.getProjectRoot(),
           Pair.create("src/main/java", JavaSourceRootType.SOURCE),
           Pair.create("src/main/resources", JavaResourceRootType.RESOURCE),
           Pair.create("src/main/java2", JavaSourceRootType.SOURCE),
@@ -46,23 +61,13 @@ public class GradleDirectoryCompletionContributorTest extends GradleImportingTes
 
   private void check(VirtualFile dir, Pair<String, JpsModuleSourceRootType<?>>... expected) {
     Collection<CreateDirectoryCompletionContributor.Variant> variants = ReadAction.compute(() -> 
-      new GradleDirectoryCompletionContributor().getVariants(PsiManager.getInstance(getMyProject()).findDirectory(dir))
+      new GradleDirectoryCompletionContributor().getVariants(PsiManager.getInstance(gradleFixture.get().getProject()).findDirectory(dir))
     );
 
     List<Pair<String, JpsModuleSourceRootType<?>>> map = ContainerUtil.map(
       variants,
       it -> Pair.create(FileUtil.getRelativePath(dir.getPath(), FileUtil.toSystemIndependentName(it.getPath()), '/'), it.getRootType()));
 
-    assertSameElements(map, expected);
+    assertThat(map).containsExactlyInAnyOrder(expected);
   }
-
-
-  @SuppressWarnings("MethodOverridesStaticMethodOfSuperclass")
-  @Parameterized.Parameters(name = "with Gradle-{0}")
-  public static Collection<Object[]> data() {
-    return Arrays.asList(new Object[][]{{BASE_GRADLE_VERSION}});
-  }
-
-  @Override
-  public void assumeGradleVersion() { }
 }
