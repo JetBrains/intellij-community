@@ -29,7 +29,7 @@ internal open class ImportantFileTypeUsageDescriptor(private val schema: Importa
     file.getUserData(SCHEMA_KEY)?.let { return it == schema }
 
     val marker = ReadAction.nonBlocking<ImportantSchema> {
-      if (project.isDisposed) return@nonBlocking ImportantSchema.NONE
+      if (project.isDisposed || !file.isValid) return@nonBlocking ImportantSchema.NONE
 
       getSchema(project, file)
     }.executeSynchronously()
