@@ -7,13 +7,13 @@ import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.siyeh.ig.testFrameworks.AssertWithoutMessageInspection;
 import org.junit.jupiter.api.Test;
 
-import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
 import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
 import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -53,7 +53,7 @@ public class AssertsWithoutMessagesTestNGInspectionTest {
 
     final IntentionAction intention = myFixture.getAvailableIntention("Add error message");
     assertNotNull(intention);
-    runInEdtAndWait(() -> {
+    EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
     });
