@@ -10,6 +10,7 @@ import com.intellij.navigation.ChooseByNameContributor;
 import com.intellij.navigation.ChooseByNameContributorEx;
 import com.intellij.navigation.ChooseByNameContributorEx2;
 import com.intellij.navigation.NavigationItem;
+import com.intellij.navigation.StreamingChooseByNameContributor;
 import com.intellij.openapi.application.ReadActionProcessor;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProcessCanceledException;
@@ -85,8 +86,21 @@ public abstract class ContributorsBasedGotoByModel implements ChooseByNameModelE
 
   @Override
   public void processNames(@NotNull Processor<? super String> nameProcessor, @NotNull FindSymbolParameters parameters) {
+    processNames(nameProcessor, parameters, Collections.emptyList());
+  }
+
+  /**
+   * The same as {@link #processNames(Processor, FindSymbolParameters)}, but skips {@code excludedContributors}.
+   * A caller that consumes a {@link StreamingChooseByNameContributor} directly excludes it here,
+   * so the contributor does not run two times.
+   */
+  @ApiStatus.Internal
+  public void processNames(@NotNull Processor<? super String> nameProcessor,
+                           @NotNull FindSymbolParameters parameters,
+                           @NotNull Collection<? extends ChooseByNameContributor> excludedContributors) {
     long start = System.currentTimeMillis();
-    List<ChooseByNameContributor> contributors = filterDumb(getContributorList());
+    List<ChooseByNameContributor> contributors = ContainerUtil.filter(filterDumb(getContributorList()),
+                                                                      contributor -> !excludedContributors.contains(contributor));
     ProgressIndicator indicator = ProgressManager.getInstance().getProgressIndicator();
     Processor<ChooseByNameContributor> processor = new ReadActionProcessor<>() {
       @Override
@@ -173,8 +187,22 @@ public abstract class ContributorsBasedGotoByModel implements ChooseByNameModelE
   public Object @NotNull [] getElementsByName(@NotNull String name,
                                               @NotNull FindSymbolParameters parameters,
                                               @NotNull ProgressIndicator canceled) {
+    return getElementsByName(name, parameters, canceled, Collections.emptyList());
+  }
+
+  /**
+   * The same as {@link #getElementsByName(String, FindSymbolParameters, ProgressIndicator)}, but skips
+   * {@code excludedContributors}. A caller that consumes a {@link StreamingChooseByNameContributor} directly
+   * excludes it here, so the contributor does not run two times.
+   */
+  @ApiStatus.Internal
+  public Object @NotNull [] getElementsByName(@NotNull String name,
+                                              @NotNull FindSymbolParameters parameters,
+                                              @NotNull ProgressIndicator canceled,
+                                              @NotNull Collection<? extends ChooseByNameContributor> excludedContributors) {
     Map<ChooseByNameContributor, String> applicable = new HashMap<>();
     for (ChooseByNameContributor contributor : filterDumb(getContributorList())) {
+      if (excludedContributors.contains(contributor)) continue;
       IntSet filter = myContributorToItsSymbolsMap.get(contributor);
       if (filter == null || filter.contains(name.hashCode())) {
         applicable.put(contributor, name);
@@ -295,6 +323,15 @@ public abstract class ContributorsBasedGotoByModel implements ChooseByNameModelE
 
   protected List<ChooseByNameContributor> getContributorList() {
     return myContributors;
+  }
+
+  /**
+   * The contributors of this model that stream the matches of the whole search text,
+   * without the ones that the current dumb mode blocks.
+   */
+  @ApiStatus.Internal
+  public @Unmodifiable @NotNull List<StreamingChooseByNameContributor> getStreamedContributors() {
+    return ContainerUtil.filterIsInstance(filterDumb(getContributorList()), StreamingChooseByNameContributor.class);
   }
 
   protected ChooseByNameContributor[] getContributors() {

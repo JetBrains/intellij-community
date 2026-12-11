@@ -2,11 +2,19 @@
 package com.intellij.ide.util.gotoByName;
 
 import com.intellij.concurrency.JobLauncher;
+import com.intellij.concurrency.SensitiveProgressWrapper;
 import com.intellij.ide.actions.searcheverywhere.FoundItemDescriptor;
+import com.intellij.navigation.ChooseByNameContributor;
+import com.intellij.navigation.GotoClassContributor;
+import com.intellij.navigation.NavigationItem;
+import com.intellij.navigation.StreamingChooseByNameContributor;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiCompiledElement;
@@ -32,6 +40,7 @@ import com.intellij.util.text.matching.MatchingMode;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
@@ -41,7 +50,15 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
+
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 
 public class DefaultChooseByNameItemProvider implements ChooseByNameInScopeItemProvider {
   private static final Logger LOG = Logger.getInstance(DefaultChooseByNameItemProvider.class);
@@ -130,11 +147,138 @@ public class DefaultChooseByNameItemProvider implements ChooseByNameInScopeItemP
 
     boolean preferStartMatches = !pattern.startsWith("*");
 
-    List<MatchResult> namesList = getSortedNamesForAllWildcards(base, parameters, indicator, allNamesProducer, preferStartMatches);
+    List<StreamingChooseByNameContributor> streamedContributors = getStreamedContributors(base);
+    if (streamedContributors.isEmpty()) {
+      List<MatchResult> namesList = getSortedNamesForAllWildcards(base, parameters, indicator, allNamesProducer, preferStartMatches);
 
-    indicator.checkCanceled();
+      indicator.checkCanceled();
 
-    return processByNames(base, everywhere, indicator, context, consumer, namesList, parameters);
+      return processByNames(base, everywhere, indicator, context, consumer, namesList, parameters, Collections.emptyList());
+    }
+
+    // The streamed contributors run in parallel with the name-based phase, and each element reaches the consumer
+    // when it arrives. The two sides share one consumer, so the calls go through one lock.
+    AtomicBoolean stopped = new AtomicBoolean();
+    Object consumerLock = new Object();
+    Processor<FoundItemDescriptor<?>> sharedConsumer = descriptor -> {
+      synchronized (consumerLock) {
+        if (stopped.get()) return false;
+        boolean keepGoing = consumer.process(descriptor);
+        if (!keepGoing) {
+          stopped.set(true);
+        }
+        return keepGoing;
+      }
+    };
+
+    // A cancellation of this wrapper stops only the streamed side, not the search of the caller
+    ProgressIndicator streamIndicator = new SensitiveProgressWrapper(indicator);
+    List<Future<Boolean>> streamed = new ArrayList<>(streamedContributors.size());
+    try {
+      for (StreamingChooseByNameContributor contributor : streamedContributors) {
+        streamed.add(ApplicationManager.getApplication().executeOnPooledThread(
+          () -> streamContributor(base, contributor, parameters, streamIndicator, preferStartMatches, sharedConsumer)));
+      }
+
+      List<MatchResult> namesList = getSortedNamesForAllWildcards(base, parameters, indicator, allNamesProducer, preferStartMatches);
+
+      indicator.checkCanceled();
+
+      boolean completed = processByNames(base, everywhere, indicator, context, sharedConsumer, namesList, parameters, streamedContributors);
+      if (stopped.get()) return false;
+      for (Future<Boolean> future : streamed) {
+        completed &= waitForStreamedContributor(future, indicator);
+      }
+      return completed && !stopped.get();
+    }
+    finally {
+      // An early exit abandons an unfinished stream instead of a join: the caller can hold a read action,
+      // and a join under it would block a pending write action. The cancel reaches the stream at its next
+      // cancellation check, and the stopped gate blocks a late delivery.
+      stopped.set(true);
+      streamIndicator.cancel();
+    }
+  }
+
+  private static @Unmodifiable @NotNull List<StreamingChooseByNameContributor> getStreamedContributors(@NotNull ChooseByNameViewModel base) {
+    if (!(base.getModel() instanceof ContributorsBasedGotoByModel model)) return Collections.emptyList();
+    if (!Registry.is("search.everywhere.streamed.contributors", true)) return Collections.emptyList();
+    return model.getStreamedContributors();
+  }
+
+  /**
+   * Runs one streamed contributor under {@code indicator} and sends each element to {@code consumer}
+   * with the weight that the name-based phase gives. Returns {@code false} when the stream did not
+   * run to its end: a cancellation or a consumer stop.
+   */
+  private static boolean streamContributor(@NotNull ChooseByNameViewModel base,
+                                           @NotNull StreamingChooseByNameContributor contributor,
+                                           @NotNull FindSymbolParameters parameters,
+                                           @NotNull ProgressIndicator indicator,
+                                           boolean preferStartMatches,
+                                           @NotNull Processor<? super FoundItemDescriptor<?>> consumer) {
+    ChooseByNameModel model = base.getModel();
+    String pattern = parameters.getCompletePattern();
+    MinusculeMatcher nameMatcher = buildPatternMatcher(convertToMatchingPattern(base, buildNamePattern(base, pattern)), preferStartMatches);
+    MinusculeMatcher fullMatcher = buildFullMatcher(parameters, base);
+    String exactMatchPattern = buildExactMatchPattern(base, pattern);
+    GotoClassContributor qualifiedNameSource = contributor instanceof GotoClassContributor gotoClassContributor ? gotoClassContributor : null;
+    AtomicBoolean keepGoing = new AtomicBoolean(true);
+    try {
+      ProgressManager.getInstance().executeProcessUnderProgress(() -> {
+        contributor.processStreamedElements(parameters, item -> {
+          indicator.checkCanceled();
+          MatchResult qualifiedResult = matchStreamedQualifiedName(model, fullMatcher, item, qualifiedNameSource);
+          if (qualifiedResult == null) return true;
+          String name = item.getName();
+          MatchResult nameResult = name == null ? null : matchName(nameMatcher, name);
+          int degree = nameResult != null ? nameResult.matchingDegree : qualifiedResult.matchingDegree;
+          int weight = isExactQualifiedMatch(exactMatchPattern, qualifiedResult) ? degree + EXACT_MATCH_BONUS : degree;
+          boolean accepted = consumer.process(new FoundItemDescriptor<>(item, weight));
+          keepGoing.compareAndSet(true, accepted);
+          return accepted;
+        });
+      }, indicator);
+    }
+    catch (CancellationException e) {
+      return false;
+    }
+    catch (IndexNotReadyException e) {
+      return true;
+    }
+    catch (Throwable e) {
+      rethrowControlFlowException(e);
+      LOG.error(e);
+      return true;
+    }
+    return keepGoing.get();
+  }
+
+  /**
+   * Waits for the end of one streamed contributor. The wait polls {@code indicator}, so a pending
+   * write action cancels the caller instead of a block under its read action.
+   */
+  private static boolean waitForStreamedContributor(@NotNull Future<Boolean> future, @NotNull ProgressIndicator indicator) {
+    try {
+      while (true) {
+        indicator.checkCanceled();
+        try {
+          return future.get(10, TimeUnit.MILLISECONDS);
+        }
+        catch (TimeoutException ignored) {
+        }
+      }
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+    catch (ExecutionException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof CancellationException) return false;
+      LOG.error(cause);
+      return true;
+    }
   }
 
   private static @NotNull List<MatchResult> getSortedNamesForAllWildcards(@NotNull ChooseByNameViewModel base,
@@ -236,7 +380,7 @@ public class DefaultChooseByNameItemProvider implements ChooseByNameInScopeItemP
       final var qualifiedNameMatcher = qualifiedNamePattern != null && !qualifiedNamePattern.equals(namePattern)
                                        ? buildPatternMatcher(qualifiedNamePattern, preferStartMatches) : null;
       final var nameMatcher = buildPatternMatcher(namePattern, preferStartMatches);
-      chooseByNameModelEx.processNames(name -> {
+      Processor<String> nameProcessor = name -> {
         indicator.checkCanceled();
         final var result = matches(base, namePattern, nameMatcher, qualifiedNamePattern, qualifiedNameMatcher, name);
         if (result != null) {
@@ -253,7 +397,14 @@ public class DefaultChooseByNameItemProvider implements ChooseByNameInScopeItemP
           }
         }
         return false;
-      }, parameters);
+      };
+      // A streamed contributor gives whole elements in parallel, so the name phase skips it.
+      if (chooseByNameModelEx instanceof ContributorsBasedGotoByModel gotoModel) {
+        gotoModel.processNames(nameProcessor, parameters, getStreamedContributors(base));
+      }
+      else {
+        chooseByNameModelEx.processNames(nameProcessor, parameters);
+      }
       if (LOG.isDebugEnabled()) {
         LOG.debug("loaded + matched:"+ (System.currentTimeMillis() - started)+ "," + collector.getResult().size());
       }
@@ -289,6 +440,17 @@ public class DefaultChooseByNameItemProvider implements ChooseByNameInScopeItemP
                                         @NotNull Processor<? super FoundItemDescriptor<?>> consumer,
                                         @NotNull List<? extends MatchResult> namesList,
                                         @NotNull  FindSymbolParameters parameters) {
+    return processByNames(base, everywhere, indicator, context, consumer, namesList, parameters, Collections.emptyList());
+  }
+
+  private static boolean processByNames(@NotNull ChooseByNameViewModel base,
+                                        boolean everywhere,
+                                        @NotNull ProgressIndicator indicator,
+                                        @Nullable PsiElement context,
+                                        @NotNull Processor<? super FoundItemDescriptor<?>> consumer,
+                                        @NotNull List<? extends MatchResult> namesList,
+                                        @NotNull FindSymbolParameters parameters,
+                                        @NotNull List<? extends ChooseByNameContributor> excludedContributors) {
     List<Candidate> sameNameElements = new SmartList<>();
 
     ChooseByNameModel model = base.getModel();
@@ -320,7 +482,7 @@ public class DefaultChooseByNameItemProvider implements ChooseByNameInScopeItemP
 
       // use interruptible call if possible
       Object[] elements = model instanceof ContributorsBasedGotoByModel
-                          ? ((ContributorsBasedGotoByModel)model).getElementsByName(name, parameters, indicator)
+                          ? ((ContributorsBasedGotoByModel)model).getElementsByName(name, parameters, indicator, excludedContributors)
                           : model.getElementsByName(name, everywhere, buildNamePattern(base, parameters.getCompletePattern()));
       if (elements.length > 1) {
         sameNameElements.clear();
@@ -477,6 +639,27 @@ public class DefaultChooseByNameItemProvider implements ChooseByNameInScopeItemP
     }
 
     return pattern.substring(lastSeparatorOccurrence);
+  }
+
+  /**
+   * The match of a streamed element against the full matcher. The full name comes from the contributor
+   * itself when it gives one, with no lock. The full name of the model can come from the PSI of any
+   * contributor, so the fallback reads it under a read action.
+   */
+  private static @Nullable MatchResult matchStreamedQualifiedName(@NotNull ChooseByNameModel model,
+                                                                  @NotNull MinusculeMatcher fullMatcher,
+                                                                  @NotNull NavigationItem item,
+                                                                  @Nullable GotoClassContributor nameSource) {
+    String fullName = nameSource != null ? nameSource.getQualifiedName(item) : null;
+    if (fullName == null) {
+      fullName = ReadAction.compute(() -> model.getFullName(item));
+    }
+    if (fullName == null) return null;
+
+    for (String separator : model.getSeparators()) {
+      fullName = StringUtil.replace(fullName, separator, UNIVERSAL_SEPARATOR);
+    }
+    return matchName(fullMatcher, fullName);
   }
 
   private static @Nullable MatchResult matchQualifiedName(@NotNull ChooseByNameModel model, @NotNull MinusculeMatcher fullMatcher, @NotNull Object element) {

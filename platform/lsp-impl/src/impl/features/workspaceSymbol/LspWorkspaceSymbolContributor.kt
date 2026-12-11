@@ -4,6 +4,7 @@ package com.intellij.platform.lsp.impl.features.workspaceSymbol
 import com.intellij.navigation.ChooseByNameContributorEx2
 import com.intellij.navigation.GotoClassContributor
 import com.intellij.navigation.NavigationItem
+import com.intellij.navigation.StreamingChooseByNameContributor
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.platform.lsp.api.LspClient
@@ -19,7 +20,7 @@ import com.intellij.util.indexing.IdFilter
 import org.eclipse.lsp4j.SymbolKind
 import org.eclipse.lsp4j.WorkspaceSymbol
 
-internal abstract class LspWorkspaceSymbolContributor : ChooseByNameContributorEx2, GotoClassContributor, DumbAware {
+internal abstract class LspWorkspaceSymbolContributor : ChooseByNameContributorEx2, StreamingChooseByNameContributor, GotoClassContributor, DumbAware {
 
   /**
    * The Go to Class and Go to Symbol models build the full name of an item from this answer.
@@ -54,6 +55,17 @@ internal abstract class LspWorkspaceSymbolContributor : ChooseByNameContributorE
   ) {
     // ignore as it should not be called,
     // because LspWorkspaceSymbolContributor.processNames(Processor<in String>, FindSymbolParameters) is called instead
+  }
+
+  /**
+   * Streams the symbols of the whole search text. The item provider paints each symbol when the server
+   * sends it, before the final response and before the other contributors finish.
+   * [processNames] stays as the fallback for an item provider that does not stream.
+   */
+  override fun processStreamedElements(parameters: FindSymbolParameters, processor: Processor<in NavigationItem>) {
+    val query = parameters.completePattern
+    if (query.isBlank()) return
+    processElementsWithName(query, processor, parameters)
   }
 
   override fun processElementsWithName(
