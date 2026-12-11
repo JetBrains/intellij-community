@@ -34,7 +34,6 @@
 
   <extensions defaultExtensionNs="com.intellij">
     <platform.lsp.integrationProvider implementation="com.intellij.python.pyrefly.lsp.PyreflyLspIntegrationProvider"/>
-    <platform.lsp.integrationProvider implementation="com.intellij.python.pyrefly.lsp.BundledPyreflyLspIntegrationProvider"/>
 
     <statistics.counterUsagesCollector implementationClass="com.intellij.python.pyrefly.PyreflyUsageCollector"/>
 
@@ -42,7 +41,6 @@
                  description="Interval in milliseconds between the resource usage heartbeats of a Pyrefly server process"/>
 
     <projectSettings service="com.intellij.python.pyrefly.PyreflyConfiguration"/>
-    <projectSettings service="com.intellij.python.pyrefly.BundledPyreflyConfiguration"/>
     <python.pytools.pyTool implementation="com.intellij.python.pyrefly.PyreflyPyTool"/>
   </extensions>
 </idea-plugin>

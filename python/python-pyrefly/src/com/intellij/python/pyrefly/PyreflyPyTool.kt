@@ -9,7 +9,6 @@ import com.intellij.platform.lsp.api.stopClients
 import com.intellij.python.lsp.core.PyLspTool
 import com.intellij.python.lsp.core.isActiveOn
 import com.intellij.python.pyrefly.common.icons.PythonPyreflyCommonIcons.Pyrefly
-import com.intellij.python.pyrefly.lsp.BundledPyreflyLspIntegrationProvider
 import com.intellij.python.pyrefly.lsp.PyreflyLspIntegrationProvider
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.util.IconUtil
@@ -20,11 +19,6 @@ import javax.swing.Icon
 /**
  * [Pyrefly](https://pyrefly.org/) — a fast Python type checker written in Rust by Meta, providing type
  * checking and IDE features through a language server.
- *
- * Pyrefly runs two servers, and each one has its own provider:
- * - The External Tools Pyrefly runs the `pyrefly` of the environment, see [PyreflyLspIntegrationProvider].
- *   The External Tools toggle controls it, see [isActiveOn].
- * - The bundled Pyrefly runs the binary of the plugin, see [BundledPyreflyLspIntegrationProvider].
  */
 @ApiStatus.Internal
 class PyreflyPyTool : PyLspTool<PyreflyConfiguration>() {
