@@ -175,7 +175,7 @@ public abstract class Decompressor {
       @Override
       @SuppressWarnings("deprecation")
       protected void openStream() throws IOException {
-        myZip = new org.apache.commons.compress.archivers.zip.ZipFile(Files.newByteChannel(mySource));
+        myZip = new org.apache.commons.compress.archivers.zip.ZipFile(mySource);
         myEntries = myZip.getEntries();
       }
 
