@@ -267,8 +267,13 @@ object CommandLineProcessor {
     if (args.isEmpty()) {
       FUSProjectHotStartUpMeasurer.noProjectFound()
       if (focusApp) {
-        withContext(Dispatchers.EDT) {
-          findVisibleFrame()?.let { frame ->
+        // A listener decides what to do under a modal dialog, so the block does not wait for the dialog to close.
+        withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+          val frame = findVisibleFrame()
+          if (frame == null) {
+            ApplicationManager.getApplication().messageBus.syncPublisher(AppReopenRequestListener.TOPIC).appReopenRequested()
+          }
+          else {
             AppIcon.getInstance().requestFocus(frame)
           }
         }

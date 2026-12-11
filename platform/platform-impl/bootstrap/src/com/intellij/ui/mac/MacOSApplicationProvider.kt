@@ -2,6 +2,7 @@
 package com.intellij.ui.mac
 
 import com.intellij.diagnostic.LoadingState
+import com.intellij.ide.AppReopenRequestListener
 import com.intellij.ide.CommandLineProcessor
 import com.intellij.ide.DataManager
 import com.intellij.ide.IdeBundle
@@ -47,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.awt.Desktop
+import java.awt.desktop.AppReopenedListener
 import java.awt.event.MouseEvent
 import java.net.URI
 import java.net.URLDecoder
@@ -136,6 +138,12 @@ fun initMacApplication(mainScope: CoroutineScope) {
     }
     desktop.requestForeground(true)
   }
+  // The system sends the event for each click on the Dock icon, also when a frame is visible.
+  desktop.addAppEventListener(AppReopenedListener {
+    if (LoadingState.APP_STARTED.isOccurred && CommandLineProcessor.findVisibleFrame() == null) {
+      ApplicationManager.getApplication().messageBus.syncPublisher(AppReopenRequestListener.TOPIC).appReopenRequested()
+    }
+  })
   if (Foundation.isAvailable()) {
     Foundation.executeOnMainThread(false, false, Runnable { installAutoUpdateMenu() })
     installProtocolHandler(desktop, mainScope)
