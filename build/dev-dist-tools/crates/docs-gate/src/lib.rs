@@ -152,6 +152,30 @@ impl Runtime {
     }
 }
 
+/// The variable in which Bazel gives a test its timeout in seconds.
+const TEST_TIMEOUT_ENV_VAR: &str = "TEST_TIMEOUT";
+
+/// The part of the test timeout that a gate leaves to the test, so a gate that runs out prints its report before Bazel
+/// stops the test.
+const TEST_TIMEOUT_MARGIN: Duration = Duration::from_secs(30);
+
+/// How long a gate may run: the timeout of the Bazel test less [`TEST_TIMEOUT_MARGIN`], at least half the timeout.
+/// Outside Bazel, `fallback`.
+pub fn gate_deadline(fallback: Duration) -> Duration {
+    deadline_of(env::var(TEST_TIMEOUT_ENV_VAR).ok().as_deref(), fallback)
+}
+
+/// The deadline that [`gate_deadline`] gives for the value `test_timeout` of [`TEST_TIMEOUT_ENV_VAR`].
+fn deadline_of(test_timeout: Option<&str>, fallback: Duration) -> Duration {
+    match test_timeout.and_then(|value| value.trim().parse::<u64>().ok()) {
+        Some(seconds) if seconds > 0 => {
+            let timeout = Duration::from_secs(seconds);
+            timeout.saturating_sub(TEST_TIMEOUT_MARGIN).max(timeout / 2)
+        }
+        _ => fallback,
+    }
+}
+
 /// What a run of the gate gave.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
