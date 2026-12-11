@@ -24,14 +24,14 @@ pub const REPO_ROOT: &str = "/repo";
 /// The home directory of the fake user.
 pub const HOME_DIR: &str = "/home/user";
 
-/// The directory of the fixture area, the one [`air_tree`] fills.
-pub const AREA_DIR: &str = "plugins/air";
+/// The directory of the fixture area, the one [`sample_tree`] fills.
+pub const AREA_DIR: &str = "plugins/sample";
 
 /// Where [`area_files`] puts the fixture lane table.
-pub const LANES_FILE: &str = "plugins/air/tests/integration/lanes.json";
+pub const LANES_FILE: &str = "plugins/sample/tests/integration/lanes.json";
 
-/// The fixture lane table: a copy of the Air area's, so every rule here is tested against a realistic table. It is a copy because the community module cannot read the file of the ultimate root. The
-/// contract test `//plugins/air/tests/integration/vm-contract:areas-test` keeps the copy equal to the real table.
+/// The fixture lane table: a minimal table of a neutral area. It has each kind of lane and tag that a rule of this crate
+/// reads, and no lane of a product.
 pub const LANES_TEXT: &str = include_str!("../testdata/lanes.json");
 
 static AREAS: LazyLock<Areas> = LazyLock::new(|| {
@@ -146,7 +146,7 @@ pub struct State {
 /// The accio of the fake: a model of the class index and of the module roots. A test states the classes and the roots
 /// once, and every call shape answers from them, a batch `symbol` call included.
 ///
-/// The model takes JSON text, not values: the Air UI-lane workspace links this crate with another build of
+/// The model takes JSON text, not values: the UI-lane workspace links this crate with another build of
 /// `serde_json`.
 #[derive(Clone, Debug, Default)]
 pub struct FakeAccio {
@@ -636,7 +636,7 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("@rules_jvm//:test.bzl", "jps_test")
 
 jvm_library(
-  name = "air-thing-tests_test_lib",
+  name = "sample-thing-tests_test_lib",
   srcs = glob(["testSrc/**/*.kt"]),
 )
 
@@ -644,48 +644,52 @@ jps_test(
   name = "{target_name}",
   timeout = "moderate",
   sandbox = True,
-  runtime_deps = [":air-thing-tests_test_lib"],
+  runtime_deps = [":sample-thing-tests_test_lib"],
 )
 ### auto-generated section `build` end"#
     )
 }
 
 /// The files of the fixture area: three modules with a test target, one with a test root and no target, and one
-/// production-only module. [`air_accio`] is what accio knows of them.
-pub fn air_tree() -> BTreeMap<String, String> {
+/// production-only module. [`sample_accio`] is what accio knows of them.
+pub fn sample_tree() -> BTreeMap<String, String> {
     [
-        ("plugins/air/shared/core/BUILD.bazel", build_bazel_text("ai-agent-core-tests_test")),
         (
-            "plugins/air/shared/core/testSrc/AgentThreadIdentityTest.kt",
-            "package com.intellij.air.shared.core\n\nclass AgentThreadIdentityTest {\n}\n".to_owned(),
+            "plugins/sample/shared/core/BUILD.bazel",
+            build_bazel_text("ai-agent-core-tests_test"),
         ),
         (
-            "plugins/air/shared/core/testSrc/AgentThreadCliTest.kt",
-            "package com.intellij.air.shared.core\n\nclass AgentThreadCliTest {\n}\n".to_owned(),
+            "plugins/sample/shared/core/testSrc/AgentThreadIdentityTest.kt",
+            "package com.intellij.sample.shared.core\n\nclass AgentThreadIdentityTest {\n}\n".to_owned(),
         ),
         (
-            "plugins/air/backend/vcs/BUILD.bazel",
-            build_bazel_text("air-backend-vcs-tests_test"),
+            "plugins/sample/shared/core/testSrc/AgentThreadCliTest.kt",
+            "package com.intellij.sample.shared.core\n\nclass AgentThreadCliTest {\n}\n".to_owned(),
         ),
         (
-            "plugins/air/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "package com.intellij.air.backend.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
+            "plugins/sample/backend/vcs/BUILD.bazel",
+            build_bazel_text("sample-backend-vcs-tests_test"),
         ),
         (
-            "plugins/air/frontend/prompt/vcs/BUILD.bazel",
-            build_bazel_text("air-frontend-prompt-vcs-tests_test"),
+            "plugins/sample/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "package com.intellij.sample.backend.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
         ),
         (
-            "plugins/air/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "package com.intellij.air.frontend.prompt.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
+            "plugins/sample/frontend/prompt/vcs/BUILD.bazel",
+            build_bazel_text("sample-frontend-prompt-vcs-tests_test"),
         ),
         (
-            "plugins/air/notest/testSrc/OrphanTest.kt",
-            "package com.intellij.air.notest\n\nclass OrphanTest {\n}\n".to_owned(),
+            "plugins/sample/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "package com.intellij.sample.frontend.prompt.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n"
+                .to_owned(),
         ),
         (
-            "plugins/air/shared/api/src/Api.kt",
-            "package com.intellij.air.shared.api\n\nclass Api\n".to_owned(),
+            "plugins/sample/notest/testSrc/OrphanTest.kt",
+            "package com.intellij.sample.notest\n\nclass OrphanTest {\n}\n".to_owned(),
+        ),
+        (
+            "plugins/sample/shared/api/src/Api.kt",
+            "package com.intellij.sample.shared.api\n\nclass Api\n".to_owned(),
         ),
     ]
     .into_iter()
@@ -693,62 +697,65 @@ pub fn air_tree() -> BTreeMap<String, String> {
     .collect()
 }
 
-/// What accio knows of [`air_tree`]: each class with its FQN, and each module root.
-pub fn air_accio() -> FakeAccio {
+/// What accio knows of [`sample_tree`]: each class with its FQN, and each module root.
+pub fn sample_accio() -> FakeAccio {
     let classes = [
         (
-            "plugins/air/shared/core/testSrc/AgentThreadIdentityTest.kt",
-            "com.intellij.air.shared.core.AgentThreadIdentityTest",
+            "plugins/sample/shared/core/testSrc/AgentThreadIdentityTest.kt",
+            "com.intellij.sample.shared.core.AgentThreadIdentityTest",
         ),
         (
-            "plugins/air/shared/core/testSrc/AgentThreadCliTest.kt",
-            "com.intellij.air.shared.core.AgentThreadCliTest",
+            "plugins/sample/shared/core/testSrc/AgentThreadCliTest.kt",
+            "com.intellij.sample.shared.core.AgentThreadCliTest",
         ),
         (
-            "plugins/air/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "com.intellij.air.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
+            "plugins/sample/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
         ),
         (
-            "plugins/air/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "com.intellij.air.frontend.prompt.vcs.context.AgentPromptChangesTreeContextContributorTest",
+            "plugins/sample/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "com.intellij.sample.frontend.prompt.vcs.context.AgentPromptChangesTreeContextContributorTest",
         ),
-        ("plugins/air/notest/testSrc/OrphanTest.kt", "com.intellij.air.notest.OrphanTest"),
-        ("plugins/air/shared/api/src/Api.kt", "com.intellij.air.shared.api.Api"),
+        (
+            "plugins/sample/notest/testSrc/OrphanTest.kt",
+            "com.intellij.sample.notest.OrphanTest",
+        ),
+        ("plugins/sample/shared/api/src/Api.kt", "com.intellij.sample.shared.api.Api"),
     ];
-    let notest = "plugins/air/notest";
-    let api = "plugins/air/shared/api";
+    let notest = "plugins/sample/notest";
+    let api = "plugins/sample/shared/api";
     FakeAccio {
         classes: classes.iter().map(|(file, fqn)| ((*file).to_owned(), (*fqn).to_owned())).collect(),
         modules: vec![
             tests_module_json(
-                "plugins/air/shared/core",
-                "intellij.air.shared.core",
-                "intellij.air.shared.core.tests",
+                "plugins/sample/shared/core",
+                "intellij.sample.shared.core",
+                "intellij.sample.shared.core.tests",
                 "ai-agent-core-tests_test",
             ),
             tests_module_json(
-                "plugins/air/backend/vcs",
-                "intellij.air.backend.vcs",
-                "intellij.air.backend.vcs.tests",
-                "air-backend-vcs-tests_test",
+                "plugins/sample/backend/vcs",
+                "intellij.sample.backend.vcs",
+                "intellij.sample.backend.vcs.tests",
+                "sample-backend-vcs-tests_test",
             ),
             tests_module_json(
-                "plugins/air/frontend/prompt/vcs",
-                "intellij.air.frontend.prompt.vcs",
-                "intellij.air.frontend.prompt.vcs.tests",
-                "air-frontend-prompt-vcs-tests_test",
+                "plugins/sample/frontend/prompt/vcs",
+                "intellij.sample.frontend.prompt.vcs",
+                "intellij.sample.frontend.prompt.vcs.tests",
+                "sample-frontend-prompt-vcs-tests_test",
             ),
             // A module with a test root and no `BUILD.bazel`.
             module_entry_json(
                 notest,
-                Some(&jps_json("intellij.air.notest.tests", notest, &[("testSrc", true)], None)),
+                Some(&jps_json("intellij.sample.notest.tests", notest, &[("testSrc", true)], None)),
                 &[],
                 None,
             ),
             // A production-only module.
             module_entry_json(
                 api,
-                Some(&jps_json("intellij.air.shared.api", api, &[("src", false)], None)),
+                Some(&jps_json("intellij.sample.shared.api", api, &[("src", false)], None)),
                 &[],
                 Some(&[]),
             ),
@@ -757,10 +764,10 @@ pub fn air_accio() -> FakeAccio {
     }
 }
 
-/// [`air_tree`] with [`air_accio`].
-pub fn fake_air_tree() -> FakeRuntime {
-    let fake = FakeRuntime::with_tree(&air_tree());
-    fake.state().accio = air_accio();
+/// [`sample_tree`] with [`sample_accio`].
+pub fn fake_sample_tree() -> FakeRuntime {
+    let fake = FakeRuntime::with_tree(&sample_tree());
+    fake.state().accio = sample_accio();
     fake
 }
 
@@ -771,18 +778,18 @@ pub const AFFECTED_QUERY_OUTPUT: &str = "/tmp/bt-affected-query.json";
 pub const AFFECTED_QUERY_EXPRESSION: &str = "/tmp/bt-affected-expression.json";
 
 /// The changed leaf file of the `--affected` fixture, and its source file label.
-pub const AFFECTED_LEAF: &str = "plugins/air/frontend/prompt/ui/src/Footer.kt";
-pub const AFFECTED_LEAF_LABEL: &str = "//plugins/air/frontend/prompt/ui:src/Footer.kt";
+pub const AFFECTED_LEAF: &str = "plugins/sample/frontend/prompt/ui/src/Footer.kt";
+pub const AFFECTED_LEAF_LABEL: &str = "//plugins/sample/frontend/prompt/ui:src/Footer.kt";
 
 /// The test target of the `--affected` fixture that depends on [`AFFECTED_LEAF`].
-pub const AFFECTED_TEST: &str = "//plugins/air/frontend/prompt/ui:air-frontend-prompt-ui-tests_test";
+pub const AFFECTED_TEST: &str = "//plugins/sample/frontend/prompt/ui:sample-frontend-prompt-ui-tests_test";
 
-/// The checkout reader of the fixture lane table whose globs hold every path under `plugins/air`.
-pub const AFFECTED_READER: &str = "//plugins/air/tests/architecture-gate:air-source-gates_test";
+/// The checkout reader of the fixture lane table whose globs hold every path under `plugins/sample`.
+pub const AFFECTED_READER: &str = "//plugins/sample/tests/architecture-gate:sample-source-gates_test";
 
 /// A test target of the `--affected` fixture that reads the checkout outside the sandbox and has no row in the lane
 /// table.
-pub const AFFECTED_UNDECLARED_READER: &str = "//plugins/air/tests/scan:air-scan_test";
+pub const AFFECTED_UNDECLARED_READER: &str = "//plugins/sample/tests/scan:sample-scan_test";
 
 /// One rule of a `--output=streamed_jsonproto` answer of `bazel query`.
 pub fn query_rule(name: &str, rule_class: &str, tags: &[&str], inputs: &[&str]) -> String {
@@ -825,7 +832,7 @@ pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, t
 /// test, a manual test, a UI lane test with its library, a test outside the lane, [`AFFECTED_READER`], and
 /// [`AFFECTED_UNDECLARED_READER`].
 pub fn affected_graph() -> Vec<String> {
-    let ui = "//plugins/air/frontend/prompt/ui";
+    let ui = "//plugins/sample/frontend/prompt/ui";
     vec![
         query_source(AFFECTED_LEAF_LABEL),
         query_rule(
@@ -836,51 +843,56 @@ pub fn affected_graph() -> Vec<String> {
         ),
         query_rule(&format!("{ui}:ui-tests_test_lib"), "jvm_library", &[], &[&format!("{ui}:ui")]),
         query_generated(&format!("{ui}:ui-tests_test_lib.jar"), &format!("{ui}:ui-tests_test_lib")),
-        query_rule(AFFECTED_TEST, "java_test", &["air-unit"], &[&format!("{ui}:ui-tests_test_lib.jar")]),
+        query_rule(
+            AFFECTED_TEST,
+            "java_test",
+            &["sample-unit"],
+            &[&format!("{ui}:ui-tests_test_lib.jar")],
+        ),
         query_rule(
             &format!("{ui}:empty-state-budget_test"),
             "java_test",
-            &["air-slow"],
+            &["sample-slow"],
             &[&format!("{ui}:ui-tests_test_lib")],
         ),
         query_rule(
             &format!("{ui}:ui-tests_test_libtest"),
             "java_test",
-            &["air-unit", "manual"],
+            &["sample-unit", "manual"],
             &[&format!("{ui}:ui-tests_test_lib")],
         ),
         query_rule(
-            "//plugins/air/tests/integration/ui:ui_test_lib",
+            "//plugins/sample/tests/integration/ui:ui_test_lib",
             "jvm_library",
             &[],
             &[&format!("{ui}:ui")],
         ),
         query_rule(
-            "//plugins/air/tests/integration/ui:ui_lane_test",
-            "_air_lane_test",
-            &["air-integration-ui", "air-integration-ui-flow", "external", "no-sandbox"],
-            &["//plugins/air/tests/integration/ui:ui_test_lib"],
+            "//plugins/sample/tests/integration/ui:ui_lane_test",
+            "_sample_lane_test",
+            &["sample-integration-ui", "sample-integration-ui-flow", "external", "no-sandbox"],
+            &["//plugins/sample/tests/integration/ui:ui_test_lib"],
         ),
         query_rule("//platform/x:x_test", "java_test", &[], &[&format!("{ui}:ui")]),
         query_rule(
             AFFECTED_READER,
             "_rust_test_junit_test",
-            &["air-unit", "external", "no-sandbox"],
+            &["sample-unit", "external", "no-sandbox"],
             &[],
         ),
         query_rule(
             AFFECTED_UNDECLARED_READER,
             "java_test",
-            &["air-unit", "external", "no-sandbox"],
+            &["sample-unit", "external", "no-sandbox"],
             &[],
         ),
     ]
 }
 
 /// The files of the `--affected` fixture: the root `MODULE.bazel` with the community repository, the `.bazelignore`,
-/// the packages of the fixture graph, and the files of the [`air_tree`].
+/// the packages of the fixture graph, and the files of the [`sample_tree`].
 pub fn affected_tree() -> FakeRuntime {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     for (path, text) in area_files() {
         fake.put(&path, &text);
     }
@@ -893,16 +905,16 @@ pub fn affected_tree() -> FakeRuntime {
         ("community/.bazelignore", "build/download\n"),
         ("community/MODULE.bazel", ""),
         ("BUILD.bazel", ""),
-        ("plugins/air/frontend/prompt/ui/BUILD.bazel", ""),
+        ("plugins/sample/frontend/prompt/ui/BUILD.bazel", ""),
         (AFFECTED_LEAF, "class Footer"),
-        ("plugins/air/frontend/prompt/ui/module-info.md", "# ui"),
+        ("plugins/sample/frontend/prompt/ui/module-info.md", "# ui"),
         ("community/tools/bt/crates/bt-core/BUILD.bazel", ""),
         ("community/tools/bt/crates/bt-core/src/lanes.rs", ""),
         ("testData/sample.txt", ""),
     ] {
         fake.put(path, text);
     }
-    fake.put_revision("base0123456789", "plugins/air/frontend/prompt/ui/BUILD.bazel", "");
+    fake.put_revision("base0123456789", "plugins/sample/frontend/prompt/ui/BUILD.bazel", "");
     fake.put_revision("base0123456789", "BUILD.bazel", "");
     fake
 }

@@ -6,22 +6,22 @@ use pretty_assertions::assert_eq;
 #[test]
 fn classify_selector_reads_each_kind() {
     for (raw, kind) in [
-        ("//plugins/air/shared/core:ai-agent-core-tests_test", SelectorKind::Label),
-        ("//plugins/air/...", SelectorKind::Pattern),
-        ("//plugins/air/shared/*:all", SelectorKind::Pattern),
+        ("//plugins/sample/shared/core:ai-agent-core-tests_test", SelectorKind::Label),
+        ("//plugins/sample/...", SelectorKind::Pattern),
+        ("//plugins/sample/shared/*:all", SelectorKind::Pattern),
         // A label of another repository, as the hint of a module outside the migrated list prints it.
         ("@community//platform/build-scripts/tests:tests_test", SelectorKind::Label),
         ("@@community//tools/bt:bt-core_test", SelectorKind::Label),
-        ("@//plugins/air/shared/core:ai-agent-core-tests_test", SelectorKind::Label),
+        ("@//plugins/sample/shared/core:ai-agent-core-tests_test", SelectorKind::Label),
         ("@community//platform/...", SelectorKind::Pattern),
         ("AgentThreadCliTest", SelectorKind::SimpleName),
-        ("com.intellij.air.threads.AgentThreadCliTest", SelectorKind::Fqn),
-        ("plugins/air/backend/vcs", SelectorKind::Dir),
-        ("plugins/air/backend/vcs/...", SelectorKind::Dir),
-        ("/abs/path/plugins/air", SelectorKind::Dir),
+        ("com.intellij.sample.threads.AgentThreadCliTest", SelectorKind::Fqn),
+        ("plugins/sample/backend/vcs", SelectorKind::Dir),
+        ("plugins/sample/backend/vcs/...", SelectorKind::Dir),
+        ("/abs/path/plugins/sample", SelectorKind::Dir),
         // What a Windows shell completes a path to. No other kind of selector holds a backslash.
-        (r"plugins\air\backend\vcs", SelectorKind::Dir),
-        (r"C:\repo\plugins\air", SelectorKind::Dir),
+        (r"plugins\sample\backend\vcs", SelectorKind::Dir),
+        (r"C:\repo\plugins\sample", SelectorKind::Dir),
     ] {
         assert_eq!(classify(raw).kind, kind, "{raw}");
     }
@@ -84,7 +84,7 @@ fn selector_method_split_rejects_empty_and_repeated_separators() {
 
 #[test]
 fn a_selector_that_cannot_carry_a_method_refuses_one() {
-    let failure = refusal(Selector::classify("plugins/air/backend/vcs#foo"));
+    let failure = refusal(Selector::classify("plugins/sample/backend/vcs#foo"));
     assert!(failure.message.contains("cannot carry a #method"), "{}", failure.message);
 }
 
@@ -93,10 +93,10 @@ fn a_selector_that_cannot_carry_a_method_refuses_one() {
 #[test]
 fn a_package_or_a_module_name_is_refused_with_the_module_hints() {
     for raw in [
-        "com.intellij.air.shared.core",
-        "intellij.air.plugin.tests",
+        "com.intellij.sample.shared.core",
+        "intellij.sample.plugin.tests",
         "util",
-        "com.intellij.air.threads#foo",
+        "com.intellij.sample.threads#foo",
     ] {
         let failure = refusal(Selector::classify(raw));
         assert_eq!(failure.exit, exit::USAGE, "{raw}");
@@ -119,13 +119,13 @@ fn an_uninterpretable_selector_is_a_usage_refusal() {
 
 #[test]
 fn as_filter_or_package_routes_by_what_the_field_can_express() {
-    let class = "com.intellij.air.threads.AgentThreadCliTest";
+    let class = "com.intellij.sample.threads.AgentThreadCliTest";
     assert_eq!(as_filter_or_package(Some(class)), (Some(class.to_owned()), None));
-    let method = "com.intellij.air.threads.AgentThreadCliTest#resolvesCwd";
+    let method = "com.intellij.sample.threads.AgentThreadCliTest#resolvesCwd";
     assert_eq!(as_filter_or_package(Some(method)), (Some(method.to_owned()), None));
     // An all-lowercase dotted value cannot be a class, and `--test_filter` would match nothing, which reads as "the
     // filter matched no test class" rather than as a package run.
-    let package = "com.intellij.air.threads";
+    let package = "com.intellij.sample.threads";
     assert_eq!(as_filter_or_package(Some(package)), (None, Some(package.to_owned())));
     assert_eq!(as_filter_or_package(None), (None, None));
 }
@@ -136,8 +136,8 @@ fn an_apparent_label_drops_the_canonical_spelling_of_its_repository() {
     for (label, want) in [
         ("@@community+//tools/bt:bt_test", "@community//tools/bt:bt_test"),
         ("@@community//tools/bt:bt_test", "@community//tools/bt:bt_test"),
-        ("@@//plugins/air/x:x_test", "//plugins/air/x:x_test"),
-        ("//plugins/air/x:x_test", "//plugins/air/x:x_test"),
+        ("@@//plugins/sample/x:x_test", "//plugins/sample/x:x_test"),
+        ("//plugins/sample/x:x_test", "//plugins/sample/x:x_test"),
         ("@community//tools/bt:bt_test", "@community//tools/bt:bt_test"),
         // A repository of a module extension has no apparent name here.
         ("@@rules_x++ext+repo//p:t", "@@rules_x++ext+repo//p:t"),
@@ -200,9 +200,9 @@ fn a_hyphenated_name_is_a_label_a_pattern_or_a_directory() {
     for (raw, want) in [
         ("RenameSession", SelectorKind::SimpleName),
         ("a.b.RenameSession", SelectorKind::Fqn),
-        ("//plugins/air/x:rename-session", SelectorKind::Label),
-        ("//plugins/air/rename-session/...", SelectorKind::Pattern),
-        ("plugins/air/tests/vm-lane", SelectorKind::Dir),
+        ("//plugins/sample/x:rename-session", SelectorKind::Label),
+        ("//plugins/sample/rename-session/...", SelectorKind::Pattern),
+        ("plugins/sample/tests/vm-lane", SelectorKind::Dir),
         ("rename-session/", SelectorKind::Dir),
     ] {
         let selector = classify(raw);

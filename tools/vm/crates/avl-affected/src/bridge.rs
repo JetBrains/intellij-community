@@ -6,8 +6,8 @@
 //!
 //! The Air area comes from `bt.json` of the checkout at run time, as `bt` reads it, and the suite catalog table from
 //! [`crate::AIR_CATALOG_FILE`]. Each program calls [`install`] once, before it resolves a selector or prints the lanes. A
-//! test calls [`install_fixture`], which installs the copy of the Air lane table that `bt_core::fake` holds and the copy
-//! of the suite catalog table in `testdata`.
+//! test calls [`install_fixture`], which installs the copies of the Air lane table and of the suite catalog table in
+//! `testdata`.
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -27,6 +27,9 @@ pub const AIR_LANES_FILE: &str = "plugins/air/tests/integration/lanes.json";
 
 /// The Air area alone and the suite catalog table, set once by [`install`] or [`install_air`].
 static AIR: OnceLock<(&'static Areas, &'static CatalogTable)> = OnceLock::new();
+
+/// The fixture copy of [`AIR_LANES_FILE`]. A contract test of the ultimate root keeps it equal to the real table.
+pub const LANES_FIXTURE_TEXT: &str = include_str!("../testdata/lanes.json");
 
 /// The fixture copy of [`crate::AIR_CATALOG_FILE`]. A contract test of the ultimate root keeps it equal to the real table.
 pub const CATALOG_FIXTURE_TEXT: &str = include_str!("../testdata/suite-catalog.json");
@@ -77,18 +80,33 @@ fn air_area_of(areas: &Areas) -> Result<&Area, Refusal> {
     })
 }
 
-/// Installs the fixture areas of `bt_core::fake`, a copy of the Air lane table, and [`CATALOG_FIXTURE_TEXT`]. For
-/// tests only, and a second call changes nothing.
+/// Installs the Air area over [`LANES_FIXTURE_TEXT`] and the suite catalog table [`CATALOG_FIXTURE_TEXT`]. For tests
+/// only, and a second call changes nothing.
 ///
 /// # Panics
 ///
-/// When the fixture has no Air area or its catalog table is malformed, which a unit test rules out.
+/// When a fixture table is malformed, which a unit test rules out.
 pub fn install_fixture() {
     if AIR.get().is_some() {
         return;
     }
+    let lanes = Lanes::parse(LANES_FIXTURE_TEXT).expect("the fixture lane table parses");
+    let areas = Areas::new(vec![Area::new(AIR_DIR, AIR_LANES_FILE, lanes)]);
     let catalog = CatalogTable::parse(CATALOG_FIXTURE_TEXT).expect("the fixture catalog table parses");
-    install_air(bt_core::fake::areas(), Box::leak(Box::new(catalog))).expect("the fixture areas hold the Air area");
+    install_air(Box::leak(Box::new(areas)), Box::leak(Box::new(catalog))).expect("the fixture areas hold the Air area");
+}
+
+/// The files that `bt.json`, the Air lane table and the suite catalog table add to a checkout, as their fixture copies.
+/// For a test that reads them from a checkout on disk.
+pub fn fixture_files() -> [(&'static str, String); 3] {
+    [
+        (
+            AREAS_FILE,
+            format!(r#"{{ "areas": [ {{ "dir": "{AIR_DIR}", "lanes": "{AIR_LANES_FILE}" }} ] }}"#),
+        ),
+        (AIR_LANES_FILE, LANES_FIXTURE_TEXT.to_owned()),
+        (crate::AIR_CATALOG_FILE, CATALOG_FIXTURE_TEXT.to_owned()),
+    ]
 }
 
 /// The areas of the checkout, for the selector resolution of the controller and the trace planner.

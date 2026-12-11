@@ -1,0 +1,302 @@
+{
+  "integrationRoot": "//plugins/air/tests/integration",
+  "tags": [
+    {
+      "name": "air-unit",
+      "axis": "category",
+      "description": "An IDE-free test target. A broad run such as `BT --lane fast` runs it, unless the target is also `manual`."
+    },
+    {
+      "name": "air-integration-ui",
+      "axis": "category",
+      "excludedFromBroadRuns": "ci",
+      "description": "A target that launches a real IDE, so it needs a GUI session. The CI `testTagFilters` excludes it."
+    },
+    {
+      "name": "air-integration-headless",
+      "axis": "category",
+      "excludedFromBroadRuns": "ci",
+      "description": "A target that needs a real agent CLI, credentials, or the network. The CI `testTagFilters` excludes it."
+    },
+    {
+      "name": "air-property",
+      "axis": "category",
+      "excludedFromBroadRuns": "dedicated-suite",
+      "description": "A jetCheck property suite under tests/property. `BT --lane property` and a CI configuration of its own run it."
+    },
+    {
+      "name": "air-slow",
+      "axis": "category",
+      "excludedFromBroadRuns": "fast-lane",
+      "description": "An IDE-free target that is slow by nature: the cost is the point of its tests. Such a test sweeps many cases, measures a cost, bounds a large input or a cold JVM, or starts real processes such as Git. A wait on a real timer is no such cost; virtual time fixes it. Only `BT --lane fast` leaves the target out. A directory run, `BT --lane all`, and the CI configurations run it. A slow class in a module of the fast lane carries the JUnit tag `air-slow`."
+    },
+    {
+      "name": "air-integration-ui-flow",
+      "axis": "lane",
+      "category": "air-integration-ui",
+      "description": "The generated UI-flow suites, `ui_lane_test`. `BT --lane ui` selects it."
+    },
+    {
+      "name": "air-integration-gui-chat",
+      "axis": "lane",
+      "category": "air-integration-ui",
+      "description": "The ACP GUI-chat suites, `gui-chat_lane_test`. `BT --lane gui-chat` selects it."
+    },
+    {
+      "name": "air-integration-ui-real",
+      "axis": "lane",
+      "category": "air-integration-ui",
+      "description": "The real-CLI flow suites, `ui-real_lane_test`. `BT --lane ui-real` selects it."
+    },
+    {
+      "name": "air-integration-ui-live",
+      "axis": "lane",
+      "category": "air-integration-ui",
+      "description": "The live suites with real agents and real accounts, `ui-live_lane_test`. `BT --lane ui-live` selects it."
+    },
+    {
+      "name": "air-integration-ui-perf",
+      "axis": "lane",
+      "category": "air-integration-ui",
+      "description": "The performance tests on the product heap, `ui-perf_lane_test`. `BT --lane ui-perf` selects it."
+    },
+    {
+      "name": "air-integration-ui-light",
+      "axis": "lane",
+      "category": "air-integration-ui",
+      "description": "The Air UI suites on JetBrains Light, `ui-light_lane_test`. `BT --lane ui-light` selects it."
+    },
+    {
+      "name": "air-integration-jcp",
+      "axis": "lane",
+      "category": "air-integration-ui",
+      "description": "The JCP cloud-task e2e, `jcp_test`. `BT --lane jcp` selects it."
+    }
+  ],
+  "affected": {
+    "toolchainPaths": [
+      "community/build/jvm-rules",
+      "community/build/native/platforms"
+    ],
+    "checkoutReaders": {
+      "//plugins/air/tests/architecture-gate:air-ai-marker_test": [
+        "plugins/air/**",
+        "plugins/code-findings/**",
+        ".idea/modules.xml",
+        "community/.idea/modules.xml",
+        "**/*.iml",
+        "**/*.xml",
+        "community/plugins/devkit/devkit-core/resources/remotedevInspectionData/ApiRestrictions.json5"
+      ],
+      "//plugins/air/tests/architecture-gate:air-architecture-model_test": [
+        "plugins/air/**",
+        "plugins/code-findings/**",
+        ".idea/modules.xml",
+        "community/.idea/modules.xml",
+        "**/*.iml",
+        "**/*.xml",
+        "community/plugins/devkit/devkit-core/resources/remotedevInspectionData/ApiRestrictions.json5"
+      ],
+      "//plugins/air/tests/architecture-gate:air-docs-model_test": [
+        "plugins/air/**",
+        "**/*.md"
+      ],
+      "//plugins/air/tests/architecture-gate:air-plugin-structure_test": [
+        "plugins/air/**",
+        "plugins/code-findings/**",
+        ".idea/modules.xml",
+        "community/.idea/modules.xml",
+        "**/*.iml",
+        "**/*.xml",
+        "community/plugins/devkit/devkit-core/resources/remotedevInspectionData/ApiRestrictions.json5"
+      ],
+      "//plugins/air/tests/architecture-gate:air-source-gates_test": [
+        "plugins/air/**",
+        "plugins/code-findings/**"
+      ],
+      "//plugins/air/tests/architecture-gate:air-workflow-plugin-loading_test": [
+        "plugins/air/**",
+        "plugins/code-findings/**",
+        ".idea/modules.xml",
+        "community/.idea/modules.xml",
+        "**/*.iml",
+        "**/*.xml",
+        "community/plugins/devkit/devkit-core/resources/remotedevInspectionData/ApiRestrictions.json5"
+      ],
+      "//plugins/air:air-duplicate-code_test": [
+        "plugins/air/**"
+      ],
+      "//plugins/air:air-plugin-tests_test": [
+        "plugins/air/**",
+        "plugins/code-findings/**",
+        ".idea/modules.xml",
+        "community/build.txt",
+        "idea-ultimate/frontend/split/resources/META-INF/intellij.idea.frontend.split/product-modules.xml",
+        "localization/properties/**",
+        "platform/unified/resources/resources/**"
+      ]
+    }
+  },
+  "lanes": [
+    {
+      "name": "fast",
+      "description": "all Air unit tests, excluding UI, GUI-chat, headless integration, and the air-slow targets (the default loop)",
+      "classTimeBudget": {
+        "seconds": 30,
+        "baseline": "plugins/air/tests/integration/class-time-budget.tsv"
+      },
+      "target": [
+        "//plugins/air/...",
+        "@community//tools/bt/...",
+        "@community//tools/vm/..."
+      ],
+      "extra": [
+        "--build_tests_only",
+        "--test_tag_filters=-air-integration-ui,-air-integration-headless,-air-property,-air-slow"
+      ]
+    },
+    {
+      "name": "property",
+      "description": "the jetCheck property tests under tests/property",
+      "target": "//plugins/air/...",
+      "extra": [
+        "--build_tests_only",
+        "--test_tag_filters=air-property"
+      ]
+    },
+    {
+      "name": "ui",
+      "description": "deterministic UI-flow scenarios (launches a real IDE through the guest agent)",
+      "target": "//plugins/air/tests/integration/ui:ui_lane_test",
+      "extra": [],
+      "shards": 1,
+      "integrationTag": "air-integration-ui-flow"
+    },
+    {
+      "name": "ui-real",
+      "description": "only the real-CLI flow scenarios (a real pi can open an interactive auth callback, so no unattended lane run should ever trigger one)",
+      "target": "//plugins/air/tests/integration/ui-real:ui-real_lane_test",
+      "extra": [],
+      "shards": 1,
+      "integrationTag": "air-integration-ui-real"
+    },
+    {
+      "name": "ui-live",
+      "description": "real agents on real accounts, explicit-only (spends billed turns; the target is manual, and no --changed, suites, shard or flake picks it; it runs only as vm.cmd run --lane ui-live in a Linux guest)",
+      "target": "//plugins/air/tests/integration/ui-live:ui-live_lane_test",
+      "extra": [],
+      "shards": 1,
+      "integrationTag": "air-integration-ui-live"
+    },
+    {
+      "name": "ui-perf",
+      "description": "the Air performance tests on the product heap, explicit-only (each takes up to 90 min; the target is manual, and no --changed, suites, shard or flake picks it; a guest run is vm.cmd run --lane ui-perf)",
+      "target": "//plugins/air/tests/integration/ui-perf:ui-perf_lane_test",
+      "extra": [],
+      "shards": 1,
+      "integrationTag": "air-integration-ui-perf"
+    },
+    {
+      "name": "jcp",
+      "description": "the JCP cloud-task e2e on the local Docker stack with the AIP mock; IDE Starter launches its own IDE on the host: BT --lane jcp",
+      "target": "//plugins/air/tests/integration/jcp:jcp_test",
+      "extra": [],
+      "shards": 1,
+      "integrationTag": "air-integration-jcp"
+    },
+    {
+      "name": "gui-chat",
+      "description": "ACP chat-flow, local-agent, and debug-tool-window scenarios",
+      "target": "//plugins/air/tests/integration/gui-chat:gui-chat_lane_test",
+      "extra": [],
+      "shards": 1,
+      "integrationTag": "air-integration-gui-chat"
+    },
+    {
+      "name": "ui-light",
+      "description": "the Air UI scenarios on JetBrains Light, the main product of the UI lanes (launches JetBrains Light through the guest agent; one run names one distribution, so a guest run of this lane is vm.cmd run --lane ui-light, apart from the other lanes)",
+      "target": "//plugins/air/tests/integration/ui-light:ui-light_lane_test",
+      "extra": [],
+      "shards": 1,
+      "integrationTag": "air-integration-ui-light"
+    },
+    {
+      "name": "headless",
+      "description": "only tests/integration/headless",
+      "target": "//plugins/air/...",
+      "extra": [
+        "--build_tests_only",
+        "--test_tag_filters=air-integration-headless"
+      ]
+    },
+    {
+      "name": "all",
+      "description": "every Air target, including the slow integration lanes",
+      "target": "//plugins/air/...",
+      "extra": []
+    },
+    {
+      "name": "claude",
+      "description": "one real-agent target, with this lane's --test_env set applied",
+      "target": "//plugins/air/tests/integration/headless/claude:claude_test",
+      "extra": [
+        "--test_env=CLAUDE_BIN",
+        "--test_env=NODE_BIN",
+        "--test_env=ANTHROPIC_API_KEY"
+      ]
+    },
+    {
+      "name": "codex",
+      "description": "one real-agent target, with this lane's --test_env set applied",
+      "target": "//plugins/air/tests/integration/headless/codex:codex_test",
+      "extra": []
+    },
+    {
+      "name": "pi",
+      "description": "one real-agent target, with this lane's --test_env set applied",
+      "target": "//plugins/air/tests/integration/headless/pi:pi_test",
+      "extra": []
+    },
+    {
+      "name": "opencode",
+      "description": "one real-agent target, with this lane's --test_env set applied",
+      "target": "//plugins/air/tests/integration/headless/opencode:opencode_test",
+      "extra": []
+    },
+    {
+      "name": "junie",
+      "description": "one real-agent target, with this lane's --test_env set applied",
+      "target": "//plugins/air/tests/integration/headless/junie:junie_test",
+      "extra": [
+        "--test_env=JUNIE_BIN",
+        "--test_env=JUNIE_API_KEY"
+      ]
+    },
+    {
+      "name": "acp",
+      "description": "one real-agent target, with this lane's --test_env set applied",
+      "target": "//plugins/air/tests/integration/headless/acp/...",
+      "extra": [
+        "--build_tests_only",
+        "--test_tag_filters=air-integration-headless",
+        "--test_env=ANTHROPIC_API_KEY",
+        "--test_env=CLAUDE_BIN",
+        "--test_env=JUNIE_API_KEY",
+        "--test_env=NODE_BIN",
+        "--test_env=NPM_BIN",
+        "--test_env=OPENAI_API_KEY"
+      ]
+    },
+    {
+      "name": "acp-perf",
+      "description": "the performance of the latest ACP adapters claude-acp, codex-acp and junie, explicit-only (the target is manual; no --changed, suites, shard or flake picks it; it installs the adapters from the ACP registry and needs no API key)",
+      "target": "//plugins/air/tests/integration/headless/acp-perf:acp-perf_test",
+      "shards": 1,
+      "extra": [
+        "--test_env=NODE_BIN",
+        "--test_env=NPM_BIN",
+        "--test_arg=--jvm_flag=-Didea.performance.tests=true"
+      ]
+    }
+  ]
+}

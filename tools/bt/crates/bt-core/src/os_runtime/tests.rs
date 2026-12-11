@@ -185,11 +185,11 @@ fn a_command_that_cannot_start_is_an_infra_exit() {
 /// The controller's spawn, which is a refusal: a selector is resolved from inside a held lease.
 #[test]
 fn refusing_to_spawn_starts_nothing_and_says_what_it_was_asked() {
-    let argv: Vec<OsString> = ["/bin/sh", "bazel.cmd", "test", "//plugins/air/..."].map(OsString::from).into();
+    let argv: Vec<OsString> = ["/bin/sh", "bazel.cmd", "test", "//plugins/sample/..."].map(OsString::from).into();
     let result = refuse_spawn(&argv);
     assert_eq!(result.exit_code, 127);
     assert!(result.output.contains("must not spawn"), "{}", result.output);
-    assert!(result.output.contains("//plugins/air/..."), "{}", result.output);
+    assert!(result.output.contains("//plugins/sample/..."), "{}", result.output);
     // And a runtime that was never told what spawning means for it refuses too, rather than inheriting one.
     let dir = tempfile::tempdir().expect("a temporary directory");
     let silent = OsRuntime::builder(dir.path()).build().spawn(&[OsString::from("bazel")], None);

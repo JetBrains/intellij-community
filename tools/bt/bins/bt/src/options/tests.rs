@@ -28,8 +28,8 @@ fn parse_options_separates_positionals_flags_values_and_passthrough() {
 
 #[test]
 fn a_repeated_test_env_is_collected() {
-    let args = run(&["--lane", "acp", "--test-env", "CLAUDE_BIN", "--test-env", "NODE_BIN"]);
-    assert_eq!(args.test_env, ["CLAUDE_BIN", "NODE_BIN"]);
+    let args = run(&["--lane", "headless", "--test-env", "AGENT_BIN", "--test-env", "NODE_BIN"]);
+    assert_eq!(args.test_env, ["AGENT_BIN", "NODE_BIN"]);
 }
 
 /// clap words the message; the contract is the code, the exit and the flag named in it.
@@ -156,7 +156,7 @@ fn a_selector_beside_module_names_the_filter() {
         ["--module", "intellij.x.tests", "FooTest"],
         ["FooTest", "--module", "intellij.x.tests"],
         ["--module", "intellij.x.tests", "//a:a_test"],
-        ["--module", "intellij.x.tests", "plugins/air/backend"],
+        ["--module", "intellij.x.tests", "plugins/sample/backend"],
     ] {
         let failure = refusal(parse_args(argv, areas()));
         assert_eq!(failure.exit, exit::USAGE, "{argv:?}");
@@ -275,8 +275,8 @@ fn help_is_the_curated_text_and_no_arguments_is_a_usage_failure() {
 #[test]
 fn the_help_lists_the_lanes_of_the_areas() {
     let text = usage(areas());
-    assert!(text.contains("Lanes of plugins/air:\n  fast       "), "{text}");
-    assert!(text.contains("\n  acp        "), "{text}");
+    assert!(text.contains("Lanes of plugins/sample:\n  fast       "), "{text}");
+    assert!(text.contains("\n  headless   "), "{text}");
     assert!(!text.contains("{lanes}"), "{text}");
     let none = usage(&bt_core::Areas::default());
     assert!(none.contains("Lanes: none, because bt.json names no area."), "{none}");

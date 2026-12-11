@@ -32,7 +32,7 @@ fn a_cached_replay_is_named_cached() {
 fn the_synthesized_wrapper_suite_leaks_no_log_into_the_digest() {
     let result = collected(
         &wrapper_xml(
-            "plugins/air/shared/core/ai-agent-core-tests_test",
+            "plugins/sample/shared/core/ai-agent-core-tests_test",
             42,
             &format!("No tests found\n{}", "noise ".repeat(5000)),
         ),
@@ -51,7 +51,7 @@ fn a_discovery_failure_names_the_method_filter() {
     for wrapper_code in [2, 1, 255] {
         let result = collected(
             &wrapper_xml(
-                "plugins/air/shared/session/air-shared-session-tests_test",
+                "plugins/sample/shared/session/sample-shared-session-tests_test",
                 wrapper_code,
                 "Could not find method with name [no such method]",
             ),
@@ -191,7 +191,7 @@ fn the_digest_ends_with_the_time_line() {
 /// target that did not build, the build error, and the file that keeps the output of bazel.
 #[test]
 fn a_build_failure_of_a_lane_names_the_targets_that_did_not_build_and_the_bazel_log() {
-    let error = "plugins/air/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/air/tests/integration/bridge:bridge_test_lib \
+    let error = "plugins/sample/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/sample/tests/integration/bridge:bridge_test_lib \
                  (kt: 463, java: 0) failed: (Exit -1): [Internal Error] java.lang.RuntimeException: Method too large";
     let result = digest_result(|result| {
         result.status = RunStatus::BuildFailed;
@@ -203,11 +203,11 @@ fn a_build_failure_of_a_lane_names_the_targets_that_did_not_build_and_the_bazel_
                 target.tests = 313;
             }),
             TargetResult {
-                label: "//plugins/air/tests/integration/bridge:bridge_test".to_owned(),
+                label: "//plugins/sample/tests/integration/bridge:bridge_test".to_owned(),
                 ..TargetResult::default()
             },
             TargetResult {
-                label: "//plugins/air/tests/integration/contract:contract_test".to_owned(),
+                label: "//plugins/sample/tests/integration/contract:contract_test".to_owned(),
                 ..TargetResult::default()
             },
         ];
@@ -223,11 +223,11 @@ fn a_build_failure_of_a_lane_names_the_targets_that_did_not_build_and_the_bazel_
     assert_eq!(lines[0], "BUILD FAILED  313 tests ran, 2 targets did not build", "{text}");
     assert_eq!(lines[2], error, "{text}");
     assert_eq!(
-        lines[3], "did not build  //plugins/air/tests/integration/bridge:bridge_test",
+        lines[3], "did not build  //plugins/sample/tests/integration/bridge:bridge_test",
         "{text}"
     );
     assert_eq!(
-        lines[4], "did not build  //plugins/air/tests/integration/contract:contract_test",
+        lines[4], "did not build  //plugins/sample/tests/integration/contract:contract_test",
         "{text}"
     );
     assert!(

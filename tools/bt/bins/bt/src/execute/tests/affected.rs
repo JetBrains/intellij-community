@@ -44,10 +44,10 @@ fn an_affected_dry_run_names_each_target_with_its_reason() {
         &outcome.text,
         &[
             "affected  --affected selects 3 test target(s) for 1 changed path(s) since base01234567 (the merge base of HEAD and master)",
-            "path      plugins/air/frontend/prompt/ui/src/Footer.kt: 2 target(s)",
-            "target    //plugins/air/frontend/prompt/ui:air-frontend-prompt-ui-tests_test  plugins/air/frontend/prompt/ui/src/Footer.kt",
-            "target    //plugins/air/tests/architecture-gate:air-source-gates_test  reads plugins/air/frontend/prompt/ui/src/Footer.kt from the checkout",
-            "target    //plugins/air/tests/scan:air-scan_test  reads the checkout outside the sandbox",
+            "path      plugins/sample/frontend/prompt/ui/src/Footer.kt: 2 target(s)",
+            "target    //plugins/sample/frontend/prompt/ui:sample-frontend-prompt-ui-tests_test  plugins/sample/frontend/prompt/ui/src/Footer.kt",
+            "target    //plugins/sample/tests/architecture-gate:sample-source-gates_test  reads plugins/sample/frontend/prompt/ui/src/Footer.kt from the checkout",
+            "target    //plugins/sample/tests/scan:sample-scan_test  reads the checkout outside the sandbox",
             "query     /bin/sh /repo/bazel.cmd query --keep_going",
             "--skip_incompatible_explicit_targets",
             "--target_pattern_file=/repo/out/bt/affected-targets.txt",
@@ -58,9 +58,9 @@ fn an_affected_dry_run_names_each_target_with_its_reason() {
     assert_eq!(
         fake.state().files.get("/repo/out/bt/affected-targets.txt").map(String::as_str),
         Some(
-            "//plugins/air/frontend/prompt/ui:air-frontend-prompt-ui-tests_test\n\
-             //plugins/air/tests/architecture-gate:air-source-gates_test\n\
-             //plugins/air/tests/scan:air-scan_test\n"
+            "//plugins/sample/frontend/prompt/ui:sample-frontend-prompt-ui-tests_test\n\
+             //plugins/sample/tests/architecture-gate:sample-source-gates_test\n\
+             //plugins/sample/tests/scan:sample-scan_test\n"
         )
     );
 }
@@ -77,7 +77,7 @@ fn a_green_affected_run_runs_the_selected_targets() {
         command.contains("--target_pattern_file=/repo/out/bt/affected-targets.txt"),
         "{command}"
     );
-    assert!(!command.contains("//plugins/air/..."), "{command}");
+    assert!(!command.contains("//plugins/sample/..."), "{command}");
     assert_mentions(&fake.state().stderr.join("\n"), &["note: --affected selects 3 test target(s)"]);
 }
 
@@ -117,10 +117,7 @@ fn an_affected_run_of_a_configuration_change_runs_the_whole_lane() {
     affected_test_passes(&fake);
     run(&["--lane", "fast", "--affected"], &fake);
     let command = single_test_command(&fake);
-    assert!(
-        command.contains(" //plugins/air/... @community//tools/bt/... @community//tools/vm/..."),
-        "{command}"
-    );
+    assert!(command.contains(" //plugins/sample/... @community//tools/bt/..."), "{command}");
     assert!(!command.contains("--target_pattern_file"), "{command}");
     assert!(query_commands(&fake).is_empty(), "{:?}", fake.spawned());
     assert_mentions(
@@ -133,7 +130,7 @@ fn an_affected_run_of_a_configuration_change_runs_the_whole_lane() {
 
 #[test]
 fn affected_takes_a_lane_and_no_selector_or_filter() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     for argv in [
         &["--affected"][..],
         &["AgentThreadCliTest", "--affected"],

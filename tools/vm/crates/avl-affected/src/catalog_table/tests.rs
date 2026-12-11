@@ -1,9 +1,10 @@
 use pretty_assertions::assert_eq;
 
-use bt_core::fake::{FakeRuntime, area};
+use bt_core::fake::FakeRuntime;
 
 use super::*;
 use crate::bridge::{air_catalog, install_fixture};
+use crate::fixture::area;
 
 fn fixture() -> &'static CatalogTable {
     install_fixture();

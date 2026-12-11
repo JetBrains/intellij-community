@@ -316,8 +316,8 @@ bun community/build/rust-tools/sync.mjs --check
   clippy aspect skips a target of an external repository, so the clippy tests run only from `community/`.
 - `//plugins/air/tests/integration/vm-contract` holds the tests that read files of the ultimate root: `bt.json` and
   the Air lane table, the `vm.cmd` examples of the docs, the runtime descriptor's writer, and the planner over the
-  committed suite documents. The tests of this workspace read the copy of the Air lane table in `bt_core::fake`, and
-  each one installs it with `avl_affected::bridge::install_fixture`.
+  committed suite documents. The tests of this workspace read the copies of the Air lane table and of the suite
+  catalog table in `crates/avl-affected/testdata`, and each one installs them with `avl_affected::bridge::install_fixture`.
 - The cross-target cargo clippy lints the `cfg(windows)` code and the tests, which the Bazel clippy targets do not.
   `avl-guest` runs only inside a guest, so it is left out.
 - After a change of a spec or a move of a file that a spec names, run `(cd plugins/air/docs && bun scripts/gate.ts)`.

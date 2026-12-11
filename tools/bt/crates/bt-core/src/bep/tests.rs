@@ -300,7 +300,7 @@ fn a_windows_bep_path_loads_the_report_and_keeps_the_log_in_the_checkout() {
         &suite_xml(&suite(
             "suite",
             vec![crate::fake::CaseSpec {
-                class_name: "com.intellij.air.PassTest".to_owned(),
+                class_name: "com.intellij.sample.PassTest".to_owned(),
                 ..case("passes")
             }],
         )),

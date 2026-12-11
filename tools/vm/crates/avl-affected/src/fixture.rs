@@ -1,5 +1,5 @@
 //! The fixtures of the suite catalog that the tests of this crate and of the crates that link it share: suite
-//! documents in the shape the flow catalog generator writes, over the fixture lane table of `bt_core::fake`.
+//! documents in the shape the flow catalog generator writes, over the fixture copy of the Air lane table.
 
 use std::collections::BTreeMap;
 
@@ -107,6 +107,12 @@ pub fn base_suite_fixtures() -> BTreeMap<&'static str, SuiteFixture> {
     .into_iter()
     .map(|fixture| (fixture.suite, fixture))
     .collect()
+}
+
+/// The fixture Air area, over the fixture copy of the Air lane table.
+pub fn area() -> &'static bt_core::areas::Area {
+    crate::bridge::install_fixture();
+    crate::bridge::air_area()
 }
 
 /// The fixture suite catalog table, installed with the fixture areas.

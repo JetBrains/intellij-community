@@ -1,6 +1,9 @@
 load("//tools/vm:avl.bzl", "avl_crate")
 
 avl_crate(
-    compile_data = ["testdata/suite-catalog.json"],
+    compile_data = [
+        "testdata/lanes.json",
+        "testdata/suite-catalog.json",
+    ],
     portable = True,
 )

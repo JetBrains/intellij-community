@@ -232,9 +232,12 @@ fn a_second_ctrl_c_is_infrastructure_with_a_json_payload() {
 #[test]
 fn a_build_on_a_host_runs_bt_build_there() {
     let fake = checkout();
-    let link = link_ending(0, "BUILD OK  //plugins/air/...  3.0s\n", &[]);
-    outcome(&["build", "//plugins/air/...", "--host", "studio"], &fake, &link);
-    assert_eq!(link.runs()[0].command, ["./community/tools/bt.cmd", "build", "//plugins/air/..."]);
+    let link = link_ending(0, "BUILD OK  //plugins/sample/...  3.0s\n", &[]);
+    outcome(&["build", "//plugins/sample/...", "--host", "studio"], &fake, &link);
+    assert_eq!(
+        link.runs()[0].command,
+        ["./community/tools/bt.cmd", "build", "//plugins/sample/..."]
+    );
 }
 
 #[test]

@@ -49,10 +49,9 @@ fn every_bt_exit_maps_by_its_meaning() {
     );
 }
 
-/// The fixture that the tests install is the Air area: the same directory and the same lane table file.
+/// The fixture that the tests install is the Air area.
 #[test]
 fn the_fixture_is_the_air_area() {
-    assert_eq!((bt_core::fake::AREA_DIR, bt_core::fake::LANES_FILE), (AIR_DIR, AIR_LANES_FILE));
     install_fixture();
     assert_eq!(air_area().dir(), AIR_DIR);
     assert!(air_area().lanes().get("fast").is_some());

@@ -50,7 +50,7 @@ fn queries(fake: &FakeRuntime) -> usize {
 }
 
 const UNDECLARED_REASON: &str = "reads the checkout outside the sandbox, and affected.checkoutReaders of \
-                                 plugins/air/tests/integration/lanes.json names no inputs of it";
+                                 plugins/sample/tests/integration/lanes.json names no inputs of it";
 
 /// A leaf file selects the tests of the lane that depend on it, the reader whose globs hold it, and the reader without
 /// a row. The query result also holds a slow test, a manual test, a UI lane test and a test outside the lane patterns,
@@ -69,13 +69,13 @@ fn a_leaf_file_selects_the_lane_tests_that_depend_on_it() {
         ]
     );
     assert_eq!(reaches(&selection), vec![(AFFECTED_LEAF.to_owned(), Reach::Targets(2))]);
-    let universe = "//plugins/air/... + @community//tools/bt/... + @community//tools/vm/...";
+    let universe = "//plugins/sample/... + @community//tools/bt/...";
     let expression = expression(&fake);
     assert!(
         expression.starts_with(&format!("rdeps({universe}, set({AFFECTED_LEAF_LABEL})) + set(")),
         "{expression}"
     );
-    assert!(expression.contains(&format!(" {AFFECTED_READER} ")), "{expression}");
+    assert!(expression.contains(&format!("set({AFFECTED_READER})")), "{expression}");
     assert!(
         expression.ends_with(&format!(") + attr(tags, 'no-sandbox|local', kind('.*_test', {universe}))")),
         "{expression}"
@@ -89,7 +89,7 @@ fn a_bazel_configuration_file_selects_the_whole_lane_without_a_query() {
     for path in [
         "MODULE.bazel",
         "community/common.bazelrc",
-        "plugins/air/native/air_ide_test_runtime.bzl",
+        "plugins/sample/native/sample_ide_test_runtime.bzl",
         "community/tools/bt/Cargo.lock",
     ] {
         let fake = affected_tree();
@@ -111,13 +111,13 @@ fn a_bazel_configuration_file_selects_the_whole_lane_without_a_query() {
 fn the_lane_table_and_a_toolchain_path_select_the_whole_lane() {
     let cases = [
         (
-            "plugins/air/tests/integration/lanes.json",
-            "plugins/air/tests/integration/lanes.json defines the lanes",
+            "plugins/sample/tests/integration/lanes.json",
+            "plugins/sample/tests/integration/lanes.json defines the lanes",
         ),
         ("bt.json", "bt.json defines the lanes"),
         (
             "community/build/jvm-rules/src/Worker.kt",
-            "affected.toolchainPaths of plugins/air/tests/integration/lanes.json names community/build/jvm-rules",
+            "affected.toolchainPaths of plugins/sample/tests/integration/lanes.json names community/build/jvm-rules",
         ),
     ];
     for (path, reason) in cases {
@@ -139,22 +139,22 @@ fn the_lane_table_and_a_toolchain_path_select_the_whole_lane() {
 fn a_build_file_gives_its_package_or_the_whole_lane() {
     let fake = affected_tree();
     answer_affected_query(&fake, 0, "", &affected_graph());
-    let changed = "plugins/air/frontend/prompt/ui/BUILD.bazel";
+    let changed = "plugins/sample/frontend/prompt/ui/BUILD.bazel";
     let selection = select_fast(&fake, &[changed]);
     assert!(
-        expression(&fake).contains("set(//plugins/air/frontend/prompt/ui:BUILD.bazel //plugins/air/frontend/prompt/ui:all)"),
+        expression(&fake).contains("set(//plugins/sample/frontend/prompt/ui:BUILD.bazel //plugins/sample/frontend/prompt/ui:all)"),
         "{}",
         expression(&fake)
     );
     assert_eq!(reaches(&selection), vec![(changed.to_owned(), Reach::Targets(2))]);
 
     let fake = affected_tree();
-    fake.put("plugins/air/frontend/prompt/ui/src/BUILD.bazel", "");
-    let added = select_fast(&fake, &["plugins/air/frontend/prompt/ui/src/BUILD.bazel"]);
+    fake.put("plugins/sample/frontend/prompt/ui/src/BUILD.bazel", "");
+    let added = select_fast(&fake, &["plugins/sample/frontend/prompt/ui/src/BUILD.bazel"]);
     assert!(matches!(added.scope, Scope::WholeLane { .. }), "{:?}", added.scope);
 
     let fake = affected_tree();
-    let deleted = select_fast(&fake, &["plugins/air/backend/gone/BUILD.bazel"]);
+    let deleted = select_fast(&fake, &["plugins/sample/backend/gone/BUILD.bazel"]);
     assert!(matches!(deleted.scope, Scope::WholeLane { .. }), "{:?}", deleted.scope);
 }
 
@@ -163,10 +163,10 @@ fn a_build_file_gives_its_package_or_the_whole_lane() {
 fn a_deleted_file_gives_the_rules_of_its_package() {
     let fake = affected_tree();
     answer_affected_query(&fake, 0, "", &affected_graph());
-    let deleted = "plugins/air/frontend/prompt/ui/src/Gone.kt";
+    let deleted = "plugins/sample/frontend/prompt/ui/src/Gone.kt";
     let selection = select_fast(&fake, &[deleted]);
     assert!(
-        expression(&fake).contains("set(//plugins/air/frontend/prompt/ui:all)"),
+        expression(&fake).contains("set(//plugins/sample/frontend/prompt/ui:all)"),
         "{}",
         expression(&fake)
     );
@@ -216,16 +216,16 @@ fn a_community_file_is_a_label_of_the_community_repository() {
 #[test]
 fn a_file_that_no_rule_reads_selects_only_its_readers() {
     let fake = affected_tree();
-    let markdown = "plugins/air/frontend/prompt/ui/module-info.md";
+    let markdown = "plugins/sample/frontend/prompt/ui/module-info.md";
     answer_affected_query(
         &fake,
         3,
-        "ERROR: Skipping '//plugins/air/frontend/prompt/ui:module-info.md': no such target\n\
+        "ERROR: Skipping '//plugins/sample/frontend/prompt/ui:module-info.md': no such target\n\
              WARNING: --keep_going specified, ignoring errors. Results may be inaccurate",
         &[query_rule(
             AFFECTED_READER,
             "_rust_test_junit_test",
-            &["air-unit", "external", "no-sandbox"],
+            &["sample-unit", "external", "no-sandbox"],
             &[],
         )],
     );
@@ -266,7 +266,7 @@ fn a_change_that_reaches_nothing_selects_no_target() {
 #[test]
 fn a_query_error_of_the_graph_selects_the_whole_lane() {
     let fake = affected_tree();
-    let error = "ERROR: /repo/plugins/air/x/BUILD.bazel:3:1: name 'jps_test' is not defined";
+    let error = "ERROR: /repo/plugins/sample/x/BUILD.bazel:3:1: name 'jps_test' is not defined";
     answer_affected_query(&fake, 3, error, &affected_graph());
     let selection = select_fast(&fake, &[AFFECTED_LEAF]);
     assert_eq!(
@@ -319,10 +319,10 @@ fn a_base_without_a_merge_base_is_refused() {
 #[test]
 fn a_glob_matches_by_segments() {
     for (glob, path) in [
-        ("plugins/air/**", "plugins/air/a/b.kt"),
-        ("plugins/air/**", "plugins/air"),
+        ("plugins/sample/**", "plugins/sample/a/b.kt"),
+        ("plugins/sample/**", "plugins/sample"),
         ("**/*.md", "README.md"),
-        ("**/*.md", "plugins/air/docs/guide.md"),
+        ("**/*.md", "plugins/sample/docs/guide.md"),
         ("**/*.iml", "community/platform/x/intellij.x.iml"),
         ("community/build.txt", "community/build.txt"),
         ("src/*Test.kt", "src/FooTest.kt"),
@@ -330,8 +330,8 @@ fn a_glob_matches_by_segments() {
         assert!(glob_matches(glob, path), "{glob} should match {path}");
     }
     for (glob, path) in [
-        ("plugins/air/**", "plugins/airx/a.kt"),
-        ("**/*.md", "plugins/air/docs/guide.mdx"),
+        ("plugins/sample/**", "plugins/samplex/a.kt"),
+        ("**/*.md", "plugins/sample/docs/guide.mdx"),
         ("src/*Test.kt", "src/a/FooTest.kt"),
         ("community/build.txt", "community/build.txt.bak"),
     ] {
@@ -341,9 +341,9 @@ fn a_glob_matches_by_segments() {
 
 #[test]
 fn a_pattern_holds_its_labels() {
-    assert!(pattern_holds("//plugins/air/...", "//plugins/air:x_test"));
-    assert!(pattern_holds("//plugins/air/...", "//plugins/air/a/b:x_test"));
-    assert!(!pattern_holds("//plugins/air/...", "//plugins/airx:x_test"));
+    assert!(pattern_holds("//plugins/sample/...", "//plugins/sample:x_test"));
+    assert!(pattern_holds("//plugins/sample/...", "//plugins/sample/a/b:x_test"));
+    assert!(!pattern_holds("//plugins/sample/...", "//plugins/samplex:x_test"));
     assert!(pattern_holds(
         "@community//tools/bt/...",
         "@community//tools/bt/crates/bt-core:bt-core_test"

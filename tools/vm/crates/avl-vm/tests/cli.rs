@@ -24,11 +24,7 @@ fn vm() -> PathBuf {
 /// it parses.
 fn checkout() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
-    let catalog = (
-        avl_affected::AIR_CATALOG_FILE.to_owned(),
-        avl_affected::bridge::CATALOG_FIXTURE_TEXT.to_owned(),
-    );
-    for (path, text) in bt_core::fake::area_files().into_iter().chain([catalog]) {
+    for (path, text) in avl_affected::bridge::fixture_files() {
         let file = root.path().join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();

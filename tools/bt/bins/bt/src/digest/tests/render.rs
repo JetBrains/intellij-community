@@ -16,14 +16,14 @@ fn a_class_time_budget_violation_has_a_separate_summary_line() {
     let text = render_digest(
         &digest_result(|_| {}),
         &RenderOptions {
-            class_time_budget_violations: vec!["com.air.SlowTest in //air:tests: 35.4s > 30s".to_owned()],
+            class_time_budget_violations: vec!["com.sample.SlowTest in //sample:tests: 35.4s > 30s".to_owned()],
             ..RenderOptions::default()
         },
     );
 
     assert!(
         text.lines()
-            .any(|line| line == "class-time budget  com.air.SlowTest in //air:tests: 35.4s > 30s")
+            .any(|line| line == "class-time budget  com.sample.SlowTest in //sample:tests: 35.4s > 30s")
     );
 }
 
@@ -60,7 +60,7 @@ fn the_cost_line_ignores_cache_hits_when_naming_the_slowest_target() {
 /// A shard timeout is named as one, with the test where the shard stopped, and the log of that target is the one shown.
 #[test]
 fn a_shard_timeout_is_named_as_the_cause_and_not_as_a_failure() {
-    let label = "//plugins/air/backend/session/acp:air-backend-session-acp-tests_test";
+    let label = "//plugins/sample/backend/session/acp:sample-backend-session-acp-tests_test";
     let timeout = |shard: u32, interrupted: &[&str]| ShardTimeout {
         label: label.to_owned(),
         shard,
@@ -84,7 +84,7 @@ fn a_shard_timeout_is_named_as_the_cause_and_not_as_a_failure() {
         result.timeouts = vec![
             timeout(
                 1,
-                &["com.intellij.air.acp.AcpSessionManagerBackgroundWorkRowTest#a close stops the row"],
+                &["com.intellij.sample.acp.AcpSessionManagerBackgroundWorkRowTest#a close stops the row"],
             ),
             timeout(2, &["com.a.ATest#one", "com.a.BTest#two"]),
         ];
@@ -94,9 +94,9 @@ fn a_shard_timeout_is_named_as_the_cause_and_not_as_a_failure() {
         [
             "FAIL  0 of 94 tests, 2 shard timeouts  2 targets  12.3s",
             "",
-            "shard timeout  air-backend-session-acp-tests_test shard 1 of 2 after 5m00s, stopped in \
+            "shard timeout  sample-backend-session-acp-tests_test shard 1 of 2 after 5m00s, stopped in \
              AcpSessionManagerBackgroundWorkRowTest#a close stops the row",
-            "shard timeout  air-backend-session-acp-tests_test shard 2 of 2 after 5m00s, stopped in ATest#one (+1 more)",
+            "shard timeout  sample-backend-session-acp-tests_test shard 2 of 2 after 5m00s, stopped in ATest#one (+1 more)",
         ]
     );
     assert!(text.contains("log    out/bazel-testlogs/acp/shard_1_of_2/test.log\n"), "{text}");
@@ -202,7 +202,7 @@ fn a_single_failure_renders_id_type_message_and_trimmed_frames() {
             result.duration_ms = 18_400;
             result.targets = vec![digest_target(|target| {
                 target.failed = 1;
-                target.log_path = Some("out/bazel-testlogs/plugins/air/x/test.log".to_owned());
+                target.log_path = Some("out/bazel-testlogs/plugins/sample/x/test.log".to_owned());
             })];
             result.failures = vec![failed(digest_failure(|_| {}))];
         }),
@@ -216,9 +216,9 @@ fn a_single_failure_renders_id_type_message_and_trimmed_frames() {
         String::new(),
         "1) AgentThreadCliTest#resolvesWorktreeCwd".to_owned(),
         r#"   org.opentest4j.AssertionFailedError: expected: <"/repo/wt"> but was: <"/repo">"#.to_owned(),
-        "   at com.intellij.air.threads.AgentThreadCliTest.resolvesWorktreeCwd(AgentThreadCliTest.kt:88)".to_owned(),
+        "   at com.intellij.sample.threads.AgentThreadCliTest.resolvesWorktreeCwd(AgentThreadCliTest.kt:88)".to_owned(),
         String::new(),
-        "log    out/bazel-testlogs/plugins/air/x/test.log".to_owned(),
+        "log    out/bazel-testlogs/plugins/sample/x/test.log".to_owned(),
         format!("rerun  {hint}"),
     ]
     .join("\n");
@@ -254,7 +254,7 @@ fn a_build_failure_lists_diagnostics_and_no_test_counts() {
     let text = render(&digest_result(|result| {
         result.status = RunStatus::BuildFailed;
         result.targets = vec![digest_target(|target| target.tests = 0)];
-        result.build_errors = vec!["plugins/air/x/testSrc/FooTest.kt:41:15: error: unresolved reference: resolveCwdd".to_owned()];
+        result.build_errors = vec!["plugins/sample/x/testSrc/FooTest.kt:41:15: error: unresolved reference: resolveCwdd".to_owned()];
     }));
     assert!(text.contains("BUILD FAILED  0 tests ran"), "{text}");
     assert!(
@@ -288,7 +288,7 @@ fn each_no_tests_cause_explains_itself() {
 
     let skipped = no_tests(
         |target| {
-            target.label = "//plugins/air/tests/integration/headless/acp:acp_test".to_owned();
+            target.label = "//plugins/sample/tests/integration/headless/acp:acp_test".to_owned();
             target.skipped = 6;
         },
         &RenderOptions::default(),

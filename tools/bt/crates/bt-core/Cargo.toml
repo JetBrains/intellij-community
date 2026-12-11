@@ -1,4 +1,4 @@
-# Inline rather than `.workspace = true`: the Air UI-lane workspace links this crate through a path dependency, and
+# Inline rather than `.workspace = true`: the UI-lane workspace links this crate through a path dependency, and
 # rules_rs reads the `[package]` and `[dependencies]` of such a crate without its workspace. Keep the values equal to
 # `[workspace.package]` and `[workspace.dependencies]`.
 [package]

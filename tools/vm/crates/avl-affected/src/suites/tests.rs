@@ -1,8 +1,8 @@
-use bt_core::fake::{FakeRuntime, area, refusal};
+use bt_core::fake::{FakeRuntime, refusal};
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::fixture::{SuiteFixture, catalog_table, classes_of, document_path, flow_catalog_tree, reaching};
+use crate::fixture::{SuiteFixture, area, catalog_table, classes_of, document_path, flow_catalog_tree, reaching};
 
 fn catalog() -> FakeRuntime {
     FakeRuntime::with_tree(&flow_catalog_tree())

@@ -7,10 +7,10 @@ const BUILD_FILE: &str = r#"load("//build:defs.bzl", "jps_test")
 # A comment that names jps_test( is no call.
 jps_test(
     name = "a_test",
-    env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=com\\.a\\.FooTest;include-tag=air-slow"},
+    env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=com\\.a\\.FooTest;include-tag=sample-slow"},
     runtime_deps = [":a_test_lib"],
     tags = [
-        "air-unit",
+        "sample-unit",
         "manual",
     ],
 )
@@ -21,7 +21,7 @@ java_library(
     name = "lib",
     env = {
         "OTHER": "x",
-        "JB_TEST_JUNIT5_FILTERS": "exclude-tag=air-slow",
+        "JB_TEST_JUNIT5_FILTERS": "exclude-tag=sample-slow",
     },
 )
 "#;
@@ -45,15 +45,15 @@ fn reads_each_rule_call_at_the_start_of_a_line() {
 #[test]
 fn reads_the_strings_of_a_list_attribute_on_one_line_or_on_many() {
     let call = rule_calls(BUILD_FILE).nth(1).expect("the jps_test call");
-    assert_eq!(call.strings("tags"), ["air-unit", "manual"]);
+    assert_eq!(call.strings("tags"), ["sample-unit", "manual"]);
     assert_eq!(call.strings("runtime_deps"), [":a_test_lib"]);
     assert_eq!(call.strings("data"), Vec::<String>::new());
-    let one_line = rule_calls("rust_test(name = \"b\", tags = [\"air-slow\"])\n")
+    let one_line = rule_calls("rust_test(name = \"b\", tags = [\"sample-slow\"])\n")
         .next()
         .expect("a call");
     assert_eq!(
         (one_line.name(), one_line.strings("tags")),
-        (Some("b"), vec!["air-slow".to_owned()])
+        (Some("b"), vec!["sample-slow".to_owned()])
     );
 }
 
@@ -63,11 +63,11 @@ fn reads_the_value_of_an_env_key() {
     let calls: Vec<RuleCall<'_>> = rule_calls(BUILD_FILE).collect();
     assert_eq!(
         calls[1].env_value("JB_TEST_JUNIT5_FILTERS").as_deref(),
-        Some(r"include-classname=com\.a\.FooTest;include-tag=air-slow")
+        Some(r"include-classname=com\.a\.FooTest;include-tag=sample-slow")
     );
     assert_eq!(
         calls[3].env_value("JB_TEST_JUNIT5_FILTERS").as_deref(),
-        Some("exclude-tag=air-slow")
+        Some("exclude-tag=sample-slow")
     );
     assert_eq!(calls[3].env_value("MISSING"), None);
     let computed = rule_calls("jps_test(\n    name = \"c\",\n    env = FILTERS,\n)\n")

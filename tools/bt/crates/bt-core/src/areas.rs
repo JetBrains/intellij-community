@@ -7,7 +7,7 @@
 //! `bt.json` is a flat object with one key:
 //!
 //! ```json
-//! { "areas": [ { "dir": "plugins/air", "lanes": "plugins/air/tests/integration/lanes.json" } ] }
+//! { "areas": [ { "dir": "plugins/sample", "lanes": "plugins/sample/tests/integration/lanes.json" } ] }
 //! ```
 //!
 //! - `dir`: the repo-relative directory the area owns.

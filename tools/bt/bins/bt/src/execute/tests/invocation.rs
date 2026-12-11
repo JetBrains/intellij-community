@@ -5,7 +5,7 @@ use pretty_assertions::assert_eq;
 
 #[test]
 fn help_exits_green_with_the_usage_text() {
-    let outcome = run(&["--help"], &fake_air_tree());
+    let outcome = run(&["--help"], &fake_sample_tree());
     assert_eq!(outcome.exit_code, exit::GREEN);
     assert!(outcome.text.contains("Agent-friendly wrapper"), "{}", outcome.text);
 }
@@ -14,7 +14,7 @@ fn help_exits_green_with_the_usage_text() {
 /// ran `bt` with an unset variable does not read green.
 #[test]
 fn no_arguments_is_a_usage_failure_that_still_prints_the_help() {
-    let outcome = run(&[], &fake_air_tree());
+    let outcome = run(&[], &fake_sample_tree());
     assert_eq!(outcome.exit_code, exit::USAGE);
     assert!(outcome.text.contains("Usage:"), "{}", outcome.text);
 }
@@ -25,7 +25,7 @@ fn dry_run_resolves_without_spawning_bazel() {
         &dry_run(&["AgentThreadIdentityTest"]),
         &[
             &format!("label   {CORE_LABEL}"),
-            "filter  com.intellij.air.shared.core.AgentThreadIdentityTest",
+            "filter  com.intellij.sample.shared.core.AgentThreadIdentityTest",
             "--test_sharding_strategy=disabled",
         ],
     );
@@ -36,8 +36,8 @@ fn dry_run_on_a_lane_prints_the_lane_flags() {
     assert_mentions(
         &dry_run(&["--lane", "fast"]),
         &[
-            "label   //plugins/air/...",
-            "--test_tag_filters=-air-integration-ui,-air-integration-headless",
+            "label   //plugins/sample/...",
+            "--test_tag_filters=-sample-integration-ui,-sample-integration-headless",
         ],
     );
 }
@@ -46,7 +46,7 @@ fn dry_run_on_a_lane_prints_the_lane_flags() {
 /// excludes, so no build runs apart.
 #[test]
 fn the_fast_lane_spawns_one_bazel_test() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     run(&["--lane", "fast"], &fake);
     let spawned = fake.spawned();
     assert_eq!(spawned.len(), 1, "{spawned:?}");
@@ -57,12 +57,12 @@ fn the_fast_lane_spawns_one_bazel_test() {
 /// payload, not only "0 tests ran".
 #[test]
 fn a_run_that_failed_to_load_a_label_names_the_bazel_error() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     let no_such_package =
-        "no such package 'plugins/air/gone': BUILD file not found in any of the following directories.\n - plugins/air/gone";
+        "no such package 'plugins/sample/gone': BUILD file not found in any of the following directories.\n - plugins/sample/gone";
     fake.put_absolute(
         BEP_PATH,
-        &bep_lines(&loading_failure_events("//plugins/air/gone:gone_test", no_such_package)),
+        &bep_lines(&loading_failure_events("//plugins/sample/gone:gone_test", no_such_package)),
     );
     let answer = |exit_code| SpawnResult {
         exit_code,
@@ -82,7 +82,7 @@ fn a_run_that_failed_to_load_a_label_names_the_bazel_error() {
 
 /// A lane run whose `bazel test` fails with `output` and no BEP error.
 fn failed_build_tree(output: &str) -> FakeRuntime {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put_absolute(
         BEP_PATH,
         &bep_lines(&[json!({"id": {"buildFinished": {}}, "finished": {"exitCode": {"name": "BUILD_FAILURE", "code": 1}}})]),
@@ -132,7 +132,7 @@ fn a_failed_build_without_a_known_error_shows_the_tail_of_bazel() {
 /// The OS runtime creates the BEP file to reserve its name, so an early answer must remove it too, not only a run.
 #[test]
 fn the_bep_file_is_deleted_after_a_dry_run() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     let outcome = run(&["--lane", "fast", "--dry-run"], &fake);
     assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
     assert_eq!(fake.state().removed, [BEP_PATH], "after --dry-run");
@@ -147,7 +147,7 @@ const NO_VERDICT_CODES: [i32; 9] = [8, 2, 7, 33, 36, 37, 127, -1, 130];
 #[test]
 fn a_test_invocation_without_a_verdict_is_infra_with_the_tail_of_bazel() {
     for code in NO_VERDICT_CODES {
-        let fake = fake_air_tree();
+        let fake = fake_sample_tree();
         fake.put_absolute(BEP_PATH, &bep_lines(&[json!({"id": {"started": {}}, "started": {}})]));
         let answer = |exit_code, output: &str| SpawnResult {
             exit_code,

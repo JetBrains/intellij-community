@@ -121,7 +121,7 @@ verbose_file_reads = "warn"
 # END rust-tools
 
 # Features are additive, and rules_rs resolves one feature set per crate for the whole workspace, so every feature is
-# named here. A crate lists a dependency with `.workspace = true`, with one exception. The Air UI-lane workspace,
+# named here. A crate lists a dependency with `.workspace = true`, with one exception. The UI-lane workspace,
 # `community/tools/vm`, links `bt-junit` and `bt-core` through path dependencies, and rules_rs reads
 # their `[dependencies]` without this workspace. Those two crates spell each normal dependency inline, with the version
 # and the features of this table. `bt-core` links `distpath` of the distribution tools through a path dependency, and

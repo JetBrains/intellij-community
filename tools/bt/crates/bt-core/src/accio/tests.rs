@@ -81,19 +81,19 @@ fn the_entry_of_a_path_is_the_longest_module_root_above_it() {
     let answer = ModulesAnswer {
         modules: vec![
             ModuleEntry {
-                root: "plugins/air".to_owned(),
+                root: "plugins/sample".to_owned(),
                 ..ModuleEntry::default()
             },
             ModuleEntry {
-                root: "plugins/air/shared".to_owned(),
+                root: "plugins/sample/shared".to_owned(),
                 ..ModuleEntry::default()
             },
         ],
         ..ModulesAnswer::default()
     };
     let root = |path: &str| answer.entry_of(path).map(|entry| entry.root.as_str());
-    assert_eq!(root("plugins/air/shared/A.kt"), Some("plugins/air/shared"));
-    assert_eq!(root("plugins/air/sharedx/A.kt"), Some("plugins/air"));
+    assert_eq!(root("plugins/sample/shared/A.kt"), Some("plugins/sample/shared"));
+    assert_eq!(root("plugins/sample/sharedx/A.kt"), Some("plugins/sample"));
     assert_eq!(root("plugins/other/A.kt"), None);
 }
 

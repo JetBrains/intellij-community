@@ -4,7 +4,7 @@ use crate::exit;
 use crate::accio::ACCIO_FAILED;
 use crate::areas::Areas;
 use crate::fake::{
-    FakeRuntime, REPO_ROOT, air_tree, areas, fake_air_tree, jps_json, module_entry_json, refusal, target_json, tests_module_json,
+    FakeRuntime, REPO_ROOT, areas, fake_sample_tree, jps_json, module_entry_json, refusal, sample_tree, target_json, tests_module_json,
 };
 use crate::modules::{MODULE_NOT_MIGRATED, MODULE_WITHOUT_TEST_TARGET};
 
@@ -23,7 +23,7 @@ fn resolve_in(fake: &FakeRuntime, raw: &str) -> Result<Resolution, Refusal> {
 }
 
 fn resolve_tree(raw: &str) -> Result<Resolution, Refusal> {
-    resolve_in(&fake_air_tree(), raw)
+    resolve_in(&fake_sample_tree(), raw)
 }
 
 /// The arguments of the `symbol` call for one name.

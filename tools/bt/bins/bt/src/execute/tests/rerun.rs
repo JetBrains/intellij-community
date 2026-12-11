@@ -49,7 +49,7 @@ fn a_rerun_hint_names_the_target_and_the_filter_of_the_first_failure() {
     assert_mentions(
         &failed_run("broken"),
         &[&format!(
-            "rerun  ./community/tools/bt.cmd '{CORE_LABEL}' --filter 'com.intellij.air.shared.core.AgentThreadIdentityTest#broken'"
+            "rerun  ./community/tools/bt.cmd '{CORE_LABEL}' --filter 'com.intellij.sample.shared.core.AgentThreadIdentityTest#broken'"
         )],
     );
 }
@@ -60,7 +60,7 @@ fn a_rerun_hint_names_the_target_and_the_filter_of_the_first_failure() {
 fn a_rerun_hint_quotes_an_apostrophe_in_the_method_name() {
     assert_mentions(
         &failed_run("the client's token is not logged"),
-        &[r"--filter 'com.intellij.air.shared.core.AgentThreadIdentityTest#the client'\''s token is not logged'"],
+        &[r"--filter 'com.intellij.sample.shared.core.AgentThreadIdentityTest#the client'\''s token is not logged'"],
     );
 }
 
@@ -77,7 +77,7 @@ fn a_rerun_hint_falls_back_to_the_class_for_a_display_name() {
 /// selector parser refused when the hint was a selector.
 #[test]
 fn a_rerun_hint_of_a_libtest_failure_names_the_path_of_the_test() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     for (class_name, want) in [
         ("agent_home::tests", "agent_home::tests::reads_the_home"),
         ("crate", "crate::reads_the_home"),
@@ -94,7 +94,7 @@ fn a_rerun_hint_of_a_libtest_failure_names_the_path_of_the_test() {
 /// A community checkout runs `./tools/bt.cmd`, and the hint names that path.
 #[test]
 fn a_rerun_hint_in_a_community_checkout_names_its_own_wrapper() {
-    let digest = failed_run_in(&fake_air_tree(), FAILED_CLASS, "broken");
+    let digest = failed_run_in(&fake_sample_tree(), FAILED_CLASS, "broken");
     assert!(
         digest.contains(&format!("rerun  ./tools/bt.cmd '{CORE_LABEL}' --filter ")),
         "{digest}"
@@ -124,9 +124,9 @@ fn every_rerun_hint_runs_as_it_stands() {
             ("crate", "reads_the_home"),
             ("tests", "reads_the_home"),
         ])
-        .map(|(class_name, name)| (name, rerun_line(&failed_run_in(&fake_air_tree(), class_name, name))));
+        .map(|(class_name, name)| (name, rerun_line(&failed_run_in(&fake_sample_tree(), class_name, name))));
     for (name, hint) in hints {
-        let fake = fake_air_tree();
+        let fake = fake_sample_tree();
         let mut argv: Vec<&str> = hint.iter().map(String::as_str).collect();
         argv.push("--dry-run");
         let outcome = execute(argv.clone(), &fake).unwrap_or_else(|failure| panic!("the hint for {name:?} refused: {failure:?}"));
