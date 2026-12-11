@@ -267,7 +267,7 @@ public abstract class TwosideTextDiffViewer extends TwosideDiffViewer<TextEditor
     DiffUtil.moveCaret(getEditor(side.other()), otherCol.line);
 
     DiffUtil.scrollEditor(getEditor(side), line, false);
-    setCurrentSide(side);
+    setCurrentSide(side, true);
   }
 
   protected abstract @Nullable SyncScrollSupport.SyncScrollable getSyncScrollable();

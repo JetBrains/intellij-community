@@ -244,7 +244,7 @@ public abstract class ThreesideTextDiffViewer extends ThreesideDiffViewer<TextEd
   @RequiresEdt
   protected void scrollToLine(@NotNull ThreeSide side, int line) {
     DiffUtil.scrollEditor(getEditor(side), line, false);
-    setCurrentSide(side);
+    setCurrentSide(side, true);
   }
 
   protected abstract @Nullable SyncScrollSupport.SyncScrollable getSyncScrollable(@NotNull Side side);

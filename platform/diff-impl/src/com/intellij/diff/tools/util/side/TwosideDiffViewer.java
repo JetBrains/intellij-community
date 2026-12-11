@@ -19,6 +19,7 @@ import com.intellij.openapi.actionSystem.DataSink;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.pom.Navigatable;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -130,7 +131,16 @@ public abstract class TwosideDiffViewer<T extends EditorHolder> extends Listener
   }
 
   public void setCurrentSide(@NotNull Side side) {
+    setCurrentSide(side, false);
+  }
+
+  protected void setCurrentSide(@NotNull Side side, boolean syncFocus) {
+    var currentPreferredFocus = getPreferredFocusedComponent();
+    var preferredFocused = currentPreferredFocus != null && UIUtil.isFocusAncestor(currentPreferredFocus);
     myFocusTrackerSupport.setCurrentSide(side);
+    if (syncFocus && preferredFocused) {
+      DiffUtil.requestFocusInWindow(getPreferredFocusedComponent());
+    }
   }
 
   protected @NotNull List<T> getEditorHolders() {
