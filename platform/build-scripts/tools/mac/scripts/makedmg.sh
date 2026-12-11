@@ -82,7 +82,7 @@ if [ -z "$slice_device" ]; then
   exit 1
 fi
 # fsck_hfs operates on the raw node of the HFS+ slice, not the partition map.
-raw_slice_device="${slice_device/#\/dev\/disk/\/dev\/rdisk}"
+raw_slice_device="/dev/rdisk${slice_device#/dev/disk}"
 log "Mounted as $device"
 sleep 10
 find "$MOUNT_POINT" -maxdepth 1
