@@ -127,7 +127,9 @@ class MarkdownInsertTableColumnIntentionTest {
       withContext(Dispatchers.EDT) {
         EditorTestUtil.configureSoftWraps(myFixture.editor, 6)
         assertThat(myFixture.editor.softWrapModel.getSoftWrapsForRange(0, myFixture.editor.document.textLength)).isEmpty()
-        val intention = myFixture.findSingleIntention(MarkdownBundle.message(key))
+      }
+      val intention = myFixture.findSingleIntention(MarkdownBundle.message(key))
+      withContext(Dispatchers.EDT) {
         myFixture.launchAction(intention)
         assertEquals(after, myFixture.editor.document.text)
       }

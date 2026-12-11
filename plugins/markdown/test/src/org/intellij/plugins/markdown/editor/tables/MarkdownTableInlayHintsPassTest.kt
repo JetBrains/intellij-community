@@ -21,6 +21,7 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -87,12 +88,14 @@ class MarkdownTableInlayHintsPassTest {
   fun `test the bar follows the header row over the next pass`(): Unit = timeoutRunBlocking {
     configureTable()
     myFixture.doHighlighting()
-    withContext(Dispatchers.EDT) {
-      val before = getInlayWidth()
-
+    val before = withContext(Dispatchers.EDT) {
+      val width = getInlayWidth()
       widenHeaderRow()
-      myFixture.doHighlighting()
+      width
+    }
 
+    myFixture.doHighlighting()
+    withContext(Dispatchers.EDT) {
       assertTrue(getInlayWidth() > before, "the bar must grow with the header row, but it stayed $before")
       assertEquals(expectedBarWidth(), getInlayWidth())
     }
@@ -168,16 +171,16 @@ class MarkdownTableInlayHintsPassTest {
   // The visual alignment is off in this class, so live preview paints no grid and keeps the bar.
   @Test
   fun `test the mounted bar of a table without a grid follows live preview folds`(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      assertNothingLogged {
-        // language=Markdown
-        val content = """
-          | **aa** | x |
-          | --- | - |
-          | value | y |
-          """.trimIndent()
-        myFixture.configureByText("some.md", content)
-        myFixture.doHighlighting()
+    assertNothingLogged {
+      // language=Markdown
+      val content = """
+        | **aa** | x |
+        | --- | - |
+        | value | y |
+        """.trimIndent()
+      myFixture.configureByText("some.md", content)
+      myFixture.doHighlighting()
+      runInEdtAndWait {
         myFixture.editor.setLivePreviewEnabledness(true)
         myFixture.editor.caretModel.moveToOffset(content.length)
 
@@ -227,13 +230,11 @@ class MarkdownTableInlayHintsPassTest {
 
   @Test
   fun `test the pass adds the bar in dumb mode`(): Unit = timeoutRunBlocking {
-    withContext(Dispatchers.EDT) {
-      CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, disposable)
-      DumbModeTestUtils.runInDumbModeSynchronously(myFixture.project) {
-        configureTable()
-
-        myFixture.doHighlighting()
-
+    CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, disposable)
+    DumbModeTestUtils.runInDumbModeSynchronously(myFixture.project) {
+      configureTable()
+      myFixture.doHighlighting()
+      runInEdtAndWait {
         assertEquals(expectedBarWidth(), getInlayWidth())
       }
     }
