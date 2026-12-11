@@ -139,7 +139,7 @@ class LoadedGitLabDiscussion(
 
   override val canAddNotes: StateFlow<Boolean> = draftNotes
     .map { (it.getOrNull()?.isEmpty() ?: false) && mr.details.value.userPermissions.createNote }
-    .stateIn(cs, SharingStarted.Lazily, false)
+    .stateIn(cs, SharingStarted.Eagerly, false)
   override val canAddDraftNotes: Boolean =
     mr.details.value.userPermissions.createNote &&
     (glMetadata?.let { GitLabVersion(16, 3) <= it.version } ?: false)
