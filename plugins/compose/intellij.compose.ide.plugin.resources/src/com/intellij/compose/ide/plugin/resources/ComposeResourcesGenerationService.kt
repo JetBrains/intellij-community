@@ -8,12 +8,11 @@ import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsManager
 import com.intellij.openapi.module.ModuleManager
-import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.findVirtualFileOrDirectory
@@ -67,12 +66,10 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
       }
 
   internal fun scheduleComposeResourceAccessorGenerationWhenSmart() {
-    DumbService.getInstance(project).runWhenSmart {
-      ExternalProjectsManager.getInstance(project).runWhenInitialized {
-        scope.launch {
-          val allComposeResourcesData = readAction { getAllComposeResourcesData() }.ifEmpty { return@launch }
-          generateAccessorsSafe(allComposeResourcesData)
-        }
+    ExternalProjectsManager.getInstance(project).runWhenInitialized {
+      scope.launch {
+        val allComposeResourcesData = smartReadAction(project) { getAllComposeResourcesData() }.ifEmpty { return@launch }
+        generateAccessorsSafe(allComposeResourcesData)
       }
     }
   }
