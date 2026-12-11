@@ -682,9 +682,9 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
           return
         }
 
-        val id = value?.uniqueID
-        if (id != null && !idToSettings.containsKey(id)) {
-          LOG.error("$id must be added before selecting")
+        val id = value?.let { findSelectableId(it) }
+        if (id == selectedConfigurationId) {
+          return
         }
         selectedConfigurationId = id
       }
@@ -1111,6 +1111,15 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
   }
 
   override fun hasSettings(settings: RunnerAndConfigurationSettings): Boolean = lock.read { idToSettings.get(settings.uniqueID) == settings }
+
+  private fun findSelectableId(settings: RunnerAndConfigurationSettings): String {
+    val id = settings.uniqueID
+    if (idToSettings.containsKey(id)) {
+      return id
+    }
+    // a reload can change the id of the settings before addConfiguration moves them to the new key
+    return findExistingConfigurationId(settings) ?: id.also { LOG.error("$it must be added before selecting") }
+  }
 
   private fun findExistingConfigurationId(settings: RunnerAndConfigurationSettings): String? {
     for ((key, value) in idToSettings) {

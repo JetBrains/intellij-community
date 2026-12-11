@@ -29,6 +29,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.VfsTestUtil
@@ -36,13 +37,18 @@ import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.rules.ProjectModelRule
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
+import org.jdom.Element
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.Icon
 
 private const val TYPE_ID = "LateRunConfigurationTypeForTest"
 private const val KNOWN_TYPE_ID = "KnownRunConfigurationTypeForTest"
+
+/** Runs inside the read of a [LateRunConfigurationForTest], after the settings got their new id. */
+private var readExternalHook: (() -> Unit)? = null
 
 /** A configuration in the form the IDE writes it, so the reload must not change the file. */
 private fun configurationText(name: String = "late"): String = """<configuration name="$name" type="$TYPE_ID" factoryName="$TYPE_ID">
@@ -127,6 +133,45 @@ class RunManagerLateConfigurationTypeTest {
     assertThat(settings.type).isSameAs(type)
     assertThat(settings.isStoredInArbitraryFileInProject).isTrue()
     assertThat((settings.configuration as LateRunConfigurationForTest).value).isEqualTo("42")
+  }
+
+  /** The reload changes the id of the settings before it moves them to the new key, and a selection can come in this gap. */
+  @Test
+  fun `a configuration selected during the reload stays selected`() {
+    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("m")
+    val module = projectModel.createModule("m")
+    ModuleRootModificationUtil.addContentRoot(module, contentRoot)
+    projectModel.baseProjectDir.newVirtualFile("m/late.run.xml", sharedFileText().toByteArray())
+    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+
+    val runManager = RunManagerImpl.getInstanceImpl(projectModel.project)
+    val settings = runManager.allSettings.single()
+    var idInGap: String? = null
+    readExternalHook = {
+      idInGap = settings.uniqueID
+      assertThat(runManager.getConfigurationById(settings.uniqueID)).isNull()
+      runManager.selectedConfiguration = settings
+    }
+    val errors = CopyOnWriteArrayList<String>()
+    val errorCollector = object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+        errors.add(message)
+        return Action.NONE
+      }
+    }
+    try {
+      LoggedErrorProcessor.executeWith<Throwable>(errorCollector) {
+        registerType()
+      }
+    }
+    finally {
+      readExternalHook = null
+    }
+
+    assertThat(errors).isEmpty()
+    assertThat(idInGap).isEqualTo("$TYPE_ID.late")
+    assertThat(runManager.selectedConfiguration).isSameAs(settings)
+    assertThat(runManager.getConfigurationById("$TYPE_ID.late")).isSameAs(settings)
   }
 
   /** A type missing in this IDE must not show a twin of the runnable configuration that stands for it; the dialog still edits it. */
@@ -285,4 +330,9 @@ private class LateRunConfigurationForTest(project: Project, factory: Configurati
   override fun getConfigurationEditor(): SettingsEditor<out RunConfiguration> = throw UnsupportedOperationException()
 
   override fun getState(executor: Executor, environment: ExecutionEnvironment): RunProfileState? = null
+
+  override fun readExternal(element: Element) {
+    super.readExternal(element)
+    readExternalHook?.invoke()
+  }
 }
