@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files")
 
 ### auto-generated section `dev intellij.libraries.pty4j` start
 content_module_jar(
@@ -11,7 +12,19 @@ content_module_jar(
 )
 ### auto-generated section `dev intellij.libraries.pty4j` end
 
-# The native entries go to `lib/pty4j` of the PTY4J plugin, see `//plugins/pty4j/plugin`, as the build scripts do for the library `pty4j`.
+# The build scripts leave the native entries out of the jar, and `:natives` puts the files of the target platform into `lib/pty4j` of
+# the PTY4J plugin.
+PTY4J_ENTRY_RENAMING = {"pty4j.jar!/resources/com/pty4j/native/": "$skip"}
+
+native_files(
+    name = "natives",
+    destination = "lib/pty4j",
+    jar_name = "pty4j.jar",
+    library = "@lib//:libraries-pty4j-pty4j",
+    native_lib = "pty4j",
+    skipped = PTY4J_ENTRY_RENAMING,
+    visibility = ["//visibility:public"],
+)
 
 ### auto-generated section `build intellij.libraries.pty4j` start
 ij_plugin_module(
@@ -24,7 +37,7 @@ ij_plugin_module(
     packed_deps = ["@lib//:libraries-pty4j-pty4j"],
     # manually written attribute
     packed_deps_entry_renaming = {
-        "@lib//:libraries-pty4j-pty4j": {"pty4j.jar!/resources/com/pty4j/native/": "$skip"},
+        "@lib//:libraries-pty4j-pty4j": PTY4J_ENTRY_RENAMING,
     },
     resource_strip_prefix = "resources",
     resources = glob(

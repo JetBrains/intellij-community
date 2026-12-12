@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
-load("//libraries/skiko:natives.bzl", "SKIKO_NATIVE_ENTRY_SKIPS")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files")
 
 ### auto-generated section `dev intellij.libraries.skiko` start
 content_module_jar(
@@ -16,8 +16,31 @@ content_module_jar(
 )
 ### auto-generated section `dev intellij.libraries.skiko` end
 
-# The native entries go to `lib/skiko-awt-runtime-all` of the Compose plugin, see `//platform/compose/plugin`, as the build scripts do
-# for the library `skiko-awt-runtime-all`.
+# Each entry of `skiko-awt-runtime-all.jar` that `isNativeDistributionEntry` in `JarPackager.kt` calls native. The build scripts
+# leave these entries out of the jar, and `:natives` puts the files of the target platform into `lib/skiko-awt-runtime-all` of the
+# Compose plugin. The `.sha256` entries stay in the jar.
+SKIKO_ENTRY_RENAMING = {
+    "skiko-awt-runtime-all.jar!/" + entry: "$skip"
+    for entry in [
+        "icudtl.dat",
+        "libskiko-linux-arm64.so",
+        "libskiko-linux-x64.so",
+        "libskiko-macos-arm64.dylib",
+        "libskiko-macos-x64.dylib",
+        "skiko-windows-arm64.dll",
+        "skiko-windows-x64.dll",
+    ]
+}
+
+native_files(
+    name = "natives",
+    destination = "lib/skiko-awt-runtime-all",
+    jar_name = "skiko-awt-runtime-all.jar",
+    library = "@lib//:libraries-skiko-jetbrains-skiko-awt-runtime-all",
+    native_lib = "skiko-awt-runtime-all",
+    skipped = SKIKO_ENTRY_RENAMING,
+    visibility = ["//visibility:public"],
+)
 
 ### auto-generated section `build intellij.libraries.skiko` start
 ij_plugin_module(
@@ -34,7 +57,7 @@ ij_plugin_module(
     ],
     # manually written attribute
     packed_deps_entry_renaming = {
-        "@lib//:libraries-skiko-jetbrains-skiko-awt-runtime-all": SKIKO_NATIVE_ENTRY_SKIPS,
+        "@lib//:libraries-skiko-jetbrains-skiko-awt-runtime-all": SKIKO_ENTRY_RENAMING,
     },
     resource_strip_prefix = "resources",
     resources = glob(

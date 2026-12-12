@@ -2,7 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@rules_jvm//:jvm.bzl", "jvm_provided_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-load(":natives.bzl", "JNA_NATIVE_ENTRY_SKIPS")
+load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files")
 
 ### auto-generated section `dev intellij.libraries.jna` start
 content_module_jar(
@@ -13,13 +13,55 @@ content_module_jar(
 )
 ### auto-generated section `dev intellij.libraries.jna` end
 
-# The license files of `jna-platform.jar` duplicate the ones of `jna.jar`. The native entries go to `lib/jna` of the JNA plugin, see
-# `//plugins/jna/plugin`, as the build scripts do for the library `jna`.
+# Each entry of `jna.jar` that `isNativeDistributionEntry` in `JarPackager.kt` calls native. The build scripts leave these entries
+# out of the jar, and `:natives` puts the files of the target platform into `lib/jna` of the JNA plugin.
+# The AIX entries are not native for `isNativeDistributionEntry`, but `getIgnoredNames` in `librarySourcesFilter.kt` drops them.
+JNA_NATIVE_ENTRIES = [
+    "aix-ppc/libjnidispatch.a",
+    "aix-ppc64/libjnidispatch.a",
+    "darwin-aarch64/libjnidispatch.jnilib",
+    "darwin-x86-64/libjnidispatch.jnilib",
+    "dragonflybsd-x86-64/libjnidispatch.so",
+    "freebsd-aarch64/libjnidispatch.so",
+    "freebsd-x86/libjnidispatch.so",
+    "freebsd-x86-64/libjnidispatch.so",
+    "linux-aarch64/libjnidispatch.so",
+    "linux-arm/libjnidispatch.so",
+    "linux-armel/libjnidispatch.so",
+    "linux-loongarch64/libjnidispatch.so",
+    "linux-mips64el/libjnidispatch.so",
+    "linux-ppc/libjnidispatch.so",
+    "linux-ppc64le/libjnidispatch.so",
+    "linux-riscv64/libjnidispatch.so",
+    "linux-s390x/libjnidispatch.so",
+    "linux-x86/libjnidispatch.so",
+    "linux-x86-64/libjnidispatch.so",
+    "openbsd-x86-64/libjnidispatch.so",
+    "sunos-sparc/libjnidispatch.so",
+    "sunos-sparcv9/libjnidispatch.so",
+    "sunos-x86/libjnidispatch.so",
+    "sunos-x86-64/libjnidispatch.so",
+    "win32-aarch64/jnidispatch.dll",
+    "win32-x86/jnidispatch.dll",
+    "win32-x86-64/jnidispatch.dll",
+]
+
+# The license files of `jna-platform.jar` duplicate the ones of `jna.jar`.
 JNA_ENTRY_RENAMING = {
     "jna-platform.jar!/META-INF/AL2.0": "$skip",
     "jna-platform.jar!/META-INF/LGPL2.1": "$skip",
     "jna-platform.jar!/META-INF/LICENSE": "$skip",
-} | JNA_NATIVE_ENTRY_SKIPS
+} | {"jna.jar!/com/sun/jna/" + entry: "$skip" for entry in JNA_NATIVE_ENTRIES}
+
+native_files(
+    name = "natives",
+    destination = "lib/jna",
+    jar_name = "jna.jar",
+    library = "@lib//:libraries-jna-jna",
+    native_lib = "jna",
+    skipped = JNA_ENTRY_RENAMING,
+    visibility = ["//visibility:public"],
+)
 
 ### auto-generated section `build intellij.libraries.jna` start
 jvm_provided_library(

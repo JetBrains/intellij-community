@@ -1,10 +1,9 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
-load("@community//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_library_entries")
 load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "select_for_target_platform")
+load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files_select")
 
 ### auto-generated section `dev intellij.platform.vcs.plugin` start
 dist_plugin(
@@ -73,41 +72,6 @@ dist_complex_plugin(
 )
 ### auto-generated section `dev intellij.platform.vcs.plugin` end
 
-# The native file of each directory goes to the same directory under `lib/native/`, as the build scripts put the files of the library `native`.
-# `//libraries/sqlite-native` keeps the native entries out of its jar.
-SQLITE_NATIVE_FILES = {
-    "linux-aarch64": "libsqliteij.so",
-    "linux-x86_64": "libsqliteij.so",
-    "mac-aarch64": "libsqliteij.jnilib",
-    "mac-x86_64": "libsqliteij.jnilib",
-    "win-aarch64": "sqliteij.dll",
-    "win-x86_64": "sqliteij.dll",
-}
-
-[
-    ij_plugin_library_entries(
-        name = "sqlite-natives-" + directory,
-        entries = {"sqlite/%s/%s" % (directory, file_name): "lib/native/%s/%s" % (directory, file_name)},
-        jar_name = "native-3.42.0-jb.1.jar",
-        library = "@lib//:libraries-sqlite-native-sqlite-native",
-    )
-    for directory, file_name in SQLITE_NATIVE_FILES.items()
-]
-
-# The native file of the target platform. The cross-platform variant has the files of all platforms, as the build scripts give
-# without a target OS.
-SQLITE_FILES = select_for_target_platform(
-    {
-        "darwin_aarch64": [":sqlite-natives-mac-aarch64"],
-        "darwin_x64": [":sqlite-natives-mac-x86_64"],
-        "linux_aarch64": [":sqlite-natives-linux-aarch64"],
-        "linux_x64": [":sqlite-natives-linux-x86_64"],
-        "windows_aarch64": [":sqlite-natives-win-aarch64"],
-        "windows_x64": [":sqlite-natives-win-x86_64"],
-    },
-    default = [":sqlite-natives-" + directory for directory in SQLITE_NATIVE_FILES],
-)
-
 ### auto-generated section `build intellij.platform.vcs.plugin` start
 ij_plugin_module(
     name = "plugin",
@@ -117,7 +81,7 @@ ij_plugin_module(
     ),
     module_name = "intellij.platform.vcs.plugin",
     # manually written attribute
-    non_classpath_data = SQLITE_FILES,
+    non_classpath_data = native_files_select("//libraries/sqlite-native:natives"),
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],

@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files")
 
 ### auto-generated section `dev intellij.libraries.sqlite.native` start
 content_module_jar(
@@ -11,7 +12,26 @@ content_module_jar(
 )
 ### auto-generated section `dev intellij.libraries.sqlite.native` end
 
-# The native entries go to `lib/native` of the VCS plugin, see `//platform/vcs/plugin`, as the build scripts do for the library `native`.
+# The build scripts leave the native entries out of the jar, and `:natives` puts the files of the target platform into `lib/native` of
+# the VCS plugin.
+SQLITE_ENTRY_RENAMING = {
+    "native-3.42.0-jb.1.jar!/sqlite/linux-aarch64/libsqliteij.so": "$skip",
+    "native-3.42.0-jb.1.jar!/sqlite/linux-x86_64/libsqliteij.so": "$skip",
+    "native-3.42.0-jb.1.jar!/sqlite/mac-aarch64/libsqliteij.jnilib": "$skip",
+    "native-3.42.0-jb.1.jar!/sqlite/mac-x86_64/libsqliteij.jnilib": "$skip",
+    "native-3.42.0-jb.1.jar!/sqlite/win-aarch64/sqliteij.dll": "$skip",
+    "native-3.42.0-jb.1.jar!/sqlite/win-x86_64/sqliteij.dll": "$skip",
+}
+
+native_files(
+    name = "natives",
+    destination = "lib/native",
+    jar_name = "native-3.42.0-jb.1.jar",
+    library = "@lib//:libraries-sqlite-native-sqlite-native",
+    native_lib = "native",
+    skipped = SQLITE_ENTRY_RENAMING,
+    visibility = ["//visibility:public"],
+)
 
 ### auto-generated section `build intellij.libraries.sqlite.native` start
 ij_plugin_module(
@@ -24,14 +44,7 @@ ij_plugin_module(
     packed_deps = ["@lib//:libraries-sqlite-native-sqlite-native"],
     # manually written attribute
     packed_deps_entry_renaming = {
-        "@lib//:libraries-sqlite-native-sqlite-native": {
-            "native-3.42.0-jb.1.jar!/sqlite/linux-aarch64/libsqliteij.so": "$skip",
-            "native-3.42.0-jb.1.jar!/sqlite/linux-x86_64/libsqliteij.so": "$skip",
-            "native-3.42.0-jb.1.jar!/sqlite/mac-aarch64/libsqliteij.jnilib": "$skip",
-            "native-3.42.0-jb.1.jar!/sqlite/mac-x86_64/libsqliteij.jnilib": "$skip",
-            "native-3.42.0-jb.1.jar!/sqlite/win-aarch64/sqliteij.dll": "$skip",
-            "native-3.42.0-jb.1.jar!/sqlite/win-x86_64/sqliteij.dll": "$skip",
-        },
+        "@lib//:libraries-sqlite-native-sqlite-native": SQLITE_ENTRY_RENAMING,
     },
     resource_strip_prefix = "resources",
     resources = glob(
