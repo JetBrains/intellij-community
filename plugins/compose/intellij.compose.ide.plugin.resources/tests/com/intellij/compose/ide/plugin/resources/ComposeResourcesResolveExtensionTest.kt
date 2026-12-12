@@ -9,6 +9,7 @@ import com.intellij.compose.ide.plugin.resources.resolveExtensions.COMPOSE_RESOU
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtension
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionFileCacheService
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
@@ -57,6 +58,22 @@ internal class ComposeResourcesResolveExtensionTest {
     val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
     val file = cache.getComposeResourcesDirectoryFiles(requireNotNull(data.sourceModule)).orEmpty().single()
     assertEquals("light_Drawable0.commonMain.kt", file.getFileName())
+  }
+
+  @Test
+  fun `resolve the owner under a read lock`() = timeoutRunBlocking {
+    val resources = createResources()
+    val data = object : ComposeResourcesData by resources {
+      override val sourceModule: ComposeResourcesModule?
+        get() {
+          ApplicationManager.getApplication().assertReadAccessAllowed()
+          return resources.sourceModule
+        }
+    }
+    project.generateAccessorsFrom(setOf(data))
+
+    val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
+    assertEquals(1, cache.getComposeResourcesDirectoryFiles(requireNotNull(resources.sourceModule))?.size)
   }
 
   @Test

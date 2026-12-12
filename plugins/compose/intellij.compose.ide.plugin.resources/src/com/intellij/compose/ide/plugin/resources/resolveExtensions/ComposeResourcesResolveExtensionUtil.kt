@@ -2,6 +2,7 @@
 package com.intellij.compose.ide.plugin.resources.resolveExtensions
 
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesData
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesModule
 import com.intellij.compose.ide.plugin.resources.ResourceType
 import com.intellij.compose.ide.plugin.resources.psi.ResourceAccessorItem
 import com.intellij.compose.ide.plugin.resources.psi.buildFileText
@@ -11,6 +12,8 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.util.concurrency.annotations.RequiresReadLock
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.idea.base.projectStructure.KaSourceModuleKind
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModule
 import org.jetbrains.kotlin.name.Name
@@ -24,16 +27,18 @@ internal const val COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY = "compose.r
 internal val isResolveExtensionFileGenerationEnabled: Boolean
   get() = Registry.`is`(COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY)
 
+@RequiresReadLock
+internal fun ComposeResourcesModule.findKaSourceModule(project: Project): KaSourceModule? {
+  val kind = if (isTest) KaSourceModuleKind.TEST else KaSourceModuleKind.PRODUCTION
+  return ModuleManager.getInstance(project).findModuleByName(name)?.toKaSourceModule(kind)
+}
+
 internal suspend fun generateResolveExtensionFileContent(
   project: Project,
   sortedResources: TreeMap<ResourceType, TreeMap<String, List<ResourceAccessorItem>>>,
   data: ComposeResourcesData,
 ) {
-  val owner = data.sourceModule ?: return
-  val module = readAction {
-    val kind = if (owner.isTest) KaSourceModuleKind.TEST else KaSourceModuleKind.PRODUCTION
-    ModuleManager.getInstance(project).findModuleByName(owner.name)?.toKaSourceModule(kind)
-  } ?: return
+  val module = readAction { data.sourceModule?.findKaSourceModule(project) } ?: return
   val packageName = data.packageOfResClass
   val isPublicResClass = data.isPublicResClass
   val nameOfResClass = data.nameOfResClass
