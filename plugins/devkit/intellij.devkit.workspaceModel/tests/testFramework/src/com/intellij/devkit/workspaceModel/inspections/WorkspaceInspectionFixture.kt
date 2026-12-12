@@ -39,9 +39,9 @@ class WorkspaceInspectionFixture internal constructor(
   fun doTestWithQuickFix(fixName: String) {
     val (fileNameBefore, fileNameAfter) = getBeforeAndAfterFileNames()
     fixture.testHighlighting(fileNameBefore)
+    val quickFix = fixture.getAllQuickFixes().find { it.text == fixName }
+    assertNotNull(quickFix, "Fix $fixName not found")
     runInEdtAndWait {
-      val quickFix = fixture.getAllQuickFixes().find { it.text == fixName }
-      assertNotNull(quickFix, "Fix $fixName not found")
       fixture.checkPreviewAndLaunchAction(quickFix!!)
       fixture.checkResultByFile(fileNameBefore, fileNameAfter, true)
     }
