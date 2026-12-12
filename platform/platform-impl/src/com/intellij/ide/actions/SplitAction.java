@@ -48,7 +48,7 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
 
     VirtualFile file = window.getContextFile();
     if (!closeSource && file != null && FileEditorManagerImpl.forbidSplitFor(file)) {
-      Project project = projectOfTab(window, file);
+      Project project = projectOfContextTab(window);
       if (project != null) {
         FileEditorSplitCopy.open(project, file, copy -> window.split(orientation, true, copy, true));
       }
@@ -92,7 +92,7 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
       return false;
     }
     if (!closeSource) {
-      Project project = projectOfTab(window, file);
+      Project project = projectOfContextTab(window);
       if (project == null || !FileEditorManagerImpl.canOpenInSplit(FileEditorManager.getInstance(project), file, /* allowSplitCopy = */ true)) {
         return false;
       }
@@ -101,9 +101,9 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
     return window.getTabCount() >= minimum;
   }
 
-  /** The project of the tab of {@code file} in {@code window}. A window of a workspace holds the tabs of several projects. */
-  private static @Nullable Project projectOfTab(@NotNull EditorWindow window, @NotNull VirtualFile file) {
-    EditorComposite composite = window.getComposite(file);
+  /** The project of the tab in the context of {@code window}. A window of a workspace holds the tabs of several projects. */
+  private static @Nullable Project projectOfContextTab(@NotNull EditorWindow window) {
+    EditorComposite composite = window.getContextComposite();
     return composite == null ? null : composite.project;
   }
 }

@@ -61,12 +61,9 @@ public class CloseAllEditorsButActiveAction extends AnAction implements DumbAwar
 
   static void closeAllExcept(@NotNull EditorWindow window, VirtualFile selectedFile) {
     List<EditorComposite> composites = new ArrayList<>();
-    for (VirtualFile file : window.getFileList()) {
-      if (!Comparing.equal(file, selectedFile) && !window.isFilePinned(file)) {
-        EditorComposite composite = window.getComposite(file);
-        if (composite != null) {
-          composites.add(composite);
-        }
+    for (EditorComposite composite : window.getAllComposites()) {
+      if (!Comparing.equal(composite.getFile(), selectedFile) && !composite.isPinned()) {
+        composites.add(composite);
       }
     }
     window.closeTabs(composites, EditorClosePurpose.USER);

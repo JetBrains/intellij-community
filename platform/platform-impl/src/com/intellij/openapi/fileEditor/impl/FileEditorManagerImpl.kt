@@ -2709,25 +2709,26 @@ fun reopenVirtualFileEditor(project: Project, oldFile: VirtualFile, newFile: Vir
   val currentWindow: EditorWindow? = if (windows.size >= 2) editorManager.currentWindow else null
 
   for (window in windows) {
-    reopenVirtualFileInEditor(window, oldFile, newFile, fullReplacement)
+    reopenVirtualFileInEditor(project, window, oldFile, newFile, fullReplacement)
   }
 
   currentWindow?.requestFocus(false)
 }
 
 private fun reopenVirtualFileInEditor(
+  project: Project,
   window: EditorWindow,
   oldFile: VirtualFile,
   newFile: VirtualFile,
   fullReplacement: Boolean,
 ) {
-  val oldComposite = window.getComposite(oldFile) ?: return // the old file is not opened in this split
+  val oldComposite = window.getComposite(project, oldFile) ?: return // the old file is not opened in this split
   val active = window.selectedComposite == oldComposite
-  val pinned = window.isFilePinned(oldFile)
+  val pinned = oldComposite.isPinned
   val activation = if (active) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND
 
   val projectManager = oldComposite.project.fileEditorManager
-  val isSingletonEditor = isSingletonDockWindow(window) && window.isFileOpen(oldFile)
+  val isSingletonEditor = isSingletonDockWindow(window)
   if (isSingletonEditor) {
     window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM)
     // the close disposes the singleton window, so the new tab gets a new window
@@ -2738,14 +2739,14 @@ private fun reopenVirtualFileInEditor(
     )
   }
   else if (oldFile == newFile) {
-    val index = window.files().indexOf(oldFile)
+    val index = window.composites().indexOf(oldComposite)
     window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM, keepEmptyWindow = true)
     projectManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
   }
   else {
     var index = -1
     if (fullReplacement) {
-      index = window.files().indexOf(oldFile)
+      index = window.composites().indexOf(oldComposite)
       window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM, keepEmptyWindow = true)
     }
     val composite = projectManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))

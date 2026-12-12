@@ -92,7 +92,7 @@ internal class ToolWindowEditorTabTransferController(private val project: Projec
         // the editor and reselect a stale composite,
         // which triggers the exception.
         // The next editor tab does not take the focus, because restoreContentToToolWindow() focuses the content.
-        else -> sourceWindow.closeTabs(listOfNotNull(sourceWindow.getComposite(file)), EditorClosePurpose.REOPEN, transferFocus = false)
+        else -> sourceWindow.closeTabs(listOfNotNull(composite), EditorClosePurpose.REOPEN, transferFocus = false)
       }
     }
     finally {

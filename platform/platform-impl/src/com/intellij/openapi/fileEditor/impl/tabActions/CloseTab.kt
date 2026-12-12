@@ -139,14 +139,7 @@ class CloseTab(
     else key.window.owner.workspaceManager.currentWindow
     if (window != null) {
       if (isAltClick(e)) {
-        val composites = window.fileList.mapNotNull { candidateFile ->
-          if (candidateFile != file && !window.isFilePinned(candidateFile)) {
-            window.getComposite(candidateFile)
-          }
-          else {
-            null
-          }
-        }
+        val composites = window.allComposites.filter { it.file != file && !it.isPinned }
         window.closeTabs(composites, EditorClosePurpose.USER)
       }
       else {

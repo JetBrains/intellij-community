@@ -572,11 +572,12 @@ class EditorWindow internal constructor(
     // open only selected file in the new splitter instead of opening all tabs
     val nextFile = virtualFile ?: selectedComposite!!.file
     // the new window is empty, so the step creates a new composite; a split does not wait for the editors
-    val composite = (selectedComposite?.project ?: owner.activeProject).fileEditorManager.openBlocking(EditorOpenRequest(
+    val project = selectedComposite?.project ?: owner.activeProject
+    val composite = project.fileEditorManager.openBlocking(EditorOpenRequest(
       file = nextFile,
       activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.BACKGROUND),
       place = newWindow.tabPlace(),
-      pin = getComposite(nextFile)?.isPinned ?: false,
+      pin = getComposite(project, nextFile)?.isPinned ?: false,
       fileEntry = selectedComposite?.takeIf { it.file == nextFile }?.currentStateAsFileEntry(),
       waitForAvailability = false,
     ))

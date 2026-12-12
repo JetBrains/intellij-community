@@ -112,7 +112,7 @@ internal fun closeEditorForFile(selectedFile: SwitcherVirtualFile, project: Proj
     fileEditorManager.closeBlocking(EditorCloseRequest.Composites(composites, EditorClosePurpose.PROGRAM, moveFocus = false))
   }
   else {
-    window.closeTabs(listOfNotNull(window.getComposite(virtualFile)), EditorClosePurpose.PROGRAM)
+    window.closeTabs(listOfNotNull(window.getComposite(project, virtualFile)), EditorClosePurpose.PROGRAM)
   }
 
   return fileEditorManager.getAllEditors(virtualFile).isEmpty()

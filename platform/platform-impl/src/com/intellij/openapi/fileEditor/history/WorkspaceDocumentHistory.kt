@@ -690,9 +690,8 @@ class WorkspaceDocumentHistory(
     }
 
     val window = editorManager.currentWindow
-    val composite = window?.getComposite(file)
-    val placeProject = composite?.project ?: member
-    if (file is IdeDocumentHistoryImpl.SkipFromDocumentHistory && !file.isIncludedInDocumentHistory(placeProject)) {
+    val composite = window?.getComposite(member, file)
+    if (file is IdeDocumentHistoryImpl.SkipFromDocumentHistory && !file.isIncludedInDocumentHistory(member)) {
       return null
     }
 
@@ -704,7 +703,7 @@ class WorkspaceDocumentHistory(
       isPreviewTab = composite != null && composite.isPreview,
       caretPosition = getCaretPosition(fileEditor),
       timeStamp = System.currentTimeMillis(),
-      project = placeProject,
+      project = member,
     )
   }
 

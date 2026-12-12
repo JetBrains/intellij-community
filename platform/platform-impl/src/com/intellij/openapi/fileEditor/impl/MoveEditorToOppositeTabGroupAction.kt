@@ -42,7 +42,7 @@ internal open class MoveEditorToOppositeTabGroupAction(
 
     val entry = window.selectedComposite?.currentStateAsFileEntry()
     if (closeSource) {
-      window.getComposite(vFile)?.let { window.closeTabs(listOf(it), EditorClosePurpose.REOPEN, transferFocus = false) }
+      window.getComposite(project, vFile)?.let { window.closeTabs(listOf(it), EditorClosePurpose.REOPEN, transferFocus = false) }
     }
     project.fileEditorManager.openBlocking(EditorOpenRequest(
       file = vFile,

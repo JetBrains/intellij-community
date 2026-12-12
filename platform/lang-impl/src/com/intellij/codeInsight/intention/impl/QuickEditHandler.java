@@ -323,10 +323,8 @@ public final class QuickEditHandler extends UserDataHolderBase implements Dispos
       }
     }
     if (unsplit) {
-      EditorComposite composite = splittedWindow.getComposite(myNewVirtualFile);
-      if (composite != null) {
-        splittedWindow.closeTabs(List.of(composite), EditorClosePurpose.PROGRAM);
-      }
+      // the window holds only the tab of the fragment
+      splittedWindow.closeTabs(splittedWindow.getAllComposites(), EditorClosePurpose.PROGRAM);
     }
     FileEditorManager.getInstance(myProject).closeFile(myNewVirtualFile);
   }

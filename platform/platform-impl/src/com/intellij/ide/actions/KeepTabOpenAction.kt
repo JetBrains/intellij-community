@@ -45,7 +45,9 @@ class KeepTabOpenAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.F
     val fileEditor = e.getData(PlatformDataKeys.FILE_EDITOR) ?: return null
     val virtualFile = fileEditor.file ?: return null
     val currentWindow = e.getData(EditorWindow.DATA_KEY) ?: WorkspaceFileEditorManager.getInstance(project).currentWindow ?: return null
-    val composite = currentWindow.getComposite(virtualFile) ?: return null
+    val composite = currentWindow.composites().firstOrNull { it.containsFileEditor(fileEditor) }
+                    ?: currentWindow.getComposite(project, virtualFile)
+                    ?: return null
     return ActionState(currentWindow, composite)
   }
 
