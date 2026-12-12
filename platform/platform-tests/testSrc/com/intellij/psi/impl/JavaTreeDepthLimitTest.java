@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.java.psi;
+package com.intellij.psi.impl;
 
 import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl;
 import com.intellij.ide.highlighter.JavaFileType;
@@ -15,9 +15,6 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
-import com.intellij.psi.impl.DocumentCommitThread;
-import com.intellij.psi.impl.PsiDocumentManagerEx;
-import com.intellij.psi.impl.TreeDepthMarkCheck;
 import com.intellij.psi.impl.source.tree.LazyParseableElement;
 import com.intellij.psi.text.BlockSupport;
 import com.intellij.testFramework.EdtTestUtil;
