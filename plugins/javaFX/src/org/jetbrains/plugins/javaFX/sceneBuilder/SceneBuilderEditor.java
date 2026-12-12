@@ -29,6 +29,7 @@ import com.intellij.util.download.DownloadableFileService;
 import com.intellij.util.download.FileDownloader;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import kotlinx.coroutines.Job;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.idea.maven.utils.library.RepositoryLibraryProperties;
@@ -72,6 +73,7 @@ public final class SceneBuilderEditor extends UserDataHolderBase implements File
   private final ExternalChangeListener myChangeListener;
 
   private SceneBuilder mySceneBuilder;
+  private Job myCreateJob;
   private NonOpaquePanel myWrapper;
 
   public SceneBuilderEditor(@NotNull Project project, @NotNull VirtualFile file) {
@@ -111,7 +113,7 @@ public final class SceneBuilderEditor extends UserDataHolderBase implements File
     myErrorStack.setText("");
 
     if (CurrentJavaVersion.currentJavaVersion().feature > 11 &&
-        e instanceof NoClassDefFoundError &&
+        (e instanceof NoClassDefFoundError || e instanceof ClassNotFoundException) &&
         !Files.exists(SceneBuilderUtil.getSceneBuilder11Path())) {
       myErrorNotification.setText(JavaFXBundle.message("javafx.scene.builder.editor.failed.to.open.file.error"));
       myErrorNotification.createActionLabel(
@@ -256,7 +258,10 @@ public final class SceneBuilderEditor extends UserDataHolderBase implements File
 
   private void addSceneBuilderImpl() {
     try {
-      ApplicationManager.getApplication().runWriteAction(() -> FileDocumentManager.getInstance().saveDocument(myDocument));
+      var fileDocumentManager = FileDocumentManager.getInstance();
+      if (fileDocumentManager.isDocumentUnsaved(myDocument)) {
+        ApplicationManager.getApplication().runWriteAction(() -> fileDocumentManager.saveDocument(myDocument));
+      }
 
       final SceneBuilder sceneBuilder = mySceneBuilder;
       if (sceneBuilder != null) {
@@ -279,12 +284,14 @@ public final class SceneBuilderEditor extends UserDataHolderBase implements File
   private void recreateSceneBuilder() {
     try {
       removeSceneBuilder();
-      mySceneBuilder = SceneBuilderUtil.create(Path.of(myFile.getPath()).toUri().toURL(), myProject, this);
+      var url = Path.of(myFile.getPath()).toUri().toURL();
+      myCreateJob = SceneBuilderBackgroundService.getInstance(myProject).createSceneBuilder(url, this, sceneBuilder -> {
+        mySceneBuilder = sceneBuilder;
+        myPanel.add(sceneBuilder.getPanel(), SCENE_CARD);
+        myLayout.show(myPanel, SCENE_CARD);
 
-      myPanel.add(mySceneBuilder.getPanel(), SCENE_CARD);
-      myLayout.show(myPanel, SCENE_CARD);
-
-      myChangeListener.start();
+        myChangeListener.start();
+      }, this::showErrorPage);
     }
     catch (Throwable e) {
       showErrorPage(e);
@@ -293,6 +300,11 @@ public final class SceneBuilderEditor extends UserDataHolderBase implements File
 
   private void removeSceneBuilder() {
     myChangeListener.stop();
+
+    if (myCreateJob != null) {
+      myCreateJob.cancel(null);
+      myCreateJob = null;
+    }
 
     if (mySceneBuilder != null) {
       myPanel.remove(mySceneBuilder.getPanel());

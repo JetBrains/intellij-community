@@ -6,11 +6,14 @@ import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.util.PathUtil;
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.intellij.util.concurrency.annotations.RequiresEdt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.javaFX.fxml.JavaFxCommonNames;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -18,6 +21,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.stream.Stream;
 
 final class SceneBuilderUtil {
@@ -37,8 +42,57 @@ final class SceneBuilderUtil {
     "javafx-web",
   };
 
-  static SceneBuilder create(URL url, @NotNull Project project, EditorCallback editorCallback) throws Exception {
-    URLClassLoader loader = SceneBuilderBackgroundService.getInstance(project).getOrCreateLoader(() -> createClassLoader(project));
+  private static final String SCENE_BUILDER_KIT_CLASS = "com.oracle.javafx.scenebuilder.kit.editor.EditorController";
+
+  /**
+   * The text of the JavaFX startup failure of each class loader. The guard is the monitor of {@link SceneBuilderUtil}.
+   * The value is a text and not the exception, because the exception keeps its class loader alive.
+   */
+  private static final Map<ClassLoader, String> ourJavaFxStartupFailures = new WeakHashMap<>();
+
+  /**
+   * Creates the class loader of the scene builder and starts the JavaFX platform from it.
+   * A {@code JFXPanel} that the EDT creates later then does not wait for the JavaFX toolkit.
+   *
+   * @throws ClassNotFoundException if the class loader has no Scene Builder Kit. JavaFX then does not start.
+   */
+  @RequiresBackgroundThread
+  static @NotNull URLClassLoader prepareJavaFx(@NotNull Project project) throws ReflectiveOperationException {
+    var loader = SceneBuilderBackgroundService.getInstance(project).getOrCreateLoader(() -> createClassLoader(project));
+    // The kit download replaces the class loader. JavaFX cannot start in the new class loader,
+    // because its native libraries stay bound to the first class loader that starts JavaFX.
+    loader.loadClass(SCENE_BUILDER_KIT_CLASS);
+    startJavaFxPlatform(loader);
+    return loader;
+  }
+
+  /**
+   * Synchronized, so that a concurrent caller returns only after the JavaFX toolkit has started.
+   * After a failed start, each later call for the same class loader fails at once.
+   * A second start in that class loader does not fail, but a {@code JFXPanel} then can wait for the toolkit forever.
+   */
+  private static synchronized void startJavaFxPlatform(@NotNull ClassLoader loader) throws ReflectiveOperationException {
+    var failure = ourJavaFxStartupFailures.get(loader);
+    if (failure != null) {
+      throw new IllegalStateException("JavaFX failed to start: " + failure);
+    }
+    var startup = loader.loadClass("javafx.application.Platform").getMethod("startup", Runnable.class);
+    try {
+      startup.invoke(null, (Runnable)() -> {});
+    }
+    catch (InvocationTargetException e) {
+      // IllegalStateException: the JavaFX toolkit is already running
+      if (e.getCause() instanceof IllegalStateException) return;
+      ourJavaFxStartupFailures.put(loader, String.valueOf(e.getCause()));
+      throw e;
+    }
+  }
+
+  @RequiresEdt
+  static @NotNull SceneBuilder create(@NotNull URL url,
+                                      @NotNull Project project,
+                                      @NotNull EditorCallback editorCallback,
+                                      @NotNull URLClassLoader loader) throws ReflectiveOperationException {
     //noinspection unchecked
     Class<SceneBuilder> java11Class =
       (Class<SceneBuilder>)loader.loadClass("org.jetbrains.plugins.javaFX.sceneBuilder.SceneBuilderImpl");
