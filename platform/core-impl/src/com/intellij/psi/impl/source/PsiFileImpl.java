@@ -542,6 +542,10 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
     }
     PsiFileImpl clone = BlockSupportImpl.getFileCopy(this, providerCopy);
     copyCopyableDataTo(clone);
+    // The clone gets the tree of this file, so a builder in the clone must see the depth mark of this file.
+    if (BlockSupportImpl.isTooDeep(this)) {
+      clone.putUserData(BlockSupportImpl.TREE_DEPTH_LIMIT_EXCEEDED, Boolean.TRUE);
+    }
 
     if (getTreeElement() != null) {
       // this is basically always collapsed environment, as by contract `providerCopy` is not physical

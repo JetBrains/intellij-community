@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.TimeUnit
@@ -109,6 +110,34 @@ class JavaTreeDepthLimitTest {
     assertTrue(BlockSupport.isTooDeep(file), "the depth mark after the full reparse")
     assertEquals(document.text, readAction { file.text }, "the text of the file after the full reparse")
     assertFalse(readAction { aClass.isValid }, "the class after the full reparse")
+  }
+
+  @Test
+  fun fullReparseOfCopyPutsTheDepthMarkOnTheCopy(): Unit = timeoutRunBlocking {
+    val file = configure("class A { Object f = null; }")
+    val copy = readAction { file.copy() as PsiFile }
+    assertSame(file, copy.originalFile)
+    // A ModCommand changes a copy like this one.
+    val document = readAction { copy.fileDocument }
+
+    change(document) { document.setText("class A { Object f = $DEEP_CHAIN; }") }
+    assertTrue(BlockSupport.isTooDeep(copy), "the depth mark of the copy")
+    assertFalse(BlockSupport.isTooDeep(file), "the depth mark of the original file")
+  }
+
+  @Test
+  fun fullReparseOfCopyOfDeepFileReplacesTheCopy(): Unit = timeoutRunBlocking {
+    val text = "class A { void m() { Object o = $DEEP_CHAIN; } }"
+    val file = configureDeep(text, ".append")
+
+    val copy = readAction { file.copy() as PsiFile }
+    assertTrue(BlockSupport.isTooDeep(copy), "the depth mark of the copy")
+    val method = readAction { (copy as PsiJavaFile).classes[0].methods[0] }
+    val document = readAction { copy.fileDocument }
+    val newText = text.replace("class A", "class B").replace("; } }", ".append(2); } }")
+    change(document) { document.setText(newText) }
+    assertEquals(newText, readAction { copy.text }, "the text of the copy after the full reparse")
+    assertFalse(readAction { method.isValid }, "the method of the copy after the full reparse")
   }
 
   @Test

@@ -15,6 +15,7 @@ import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.fileTypes.PlainTextLanguage;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
@@ -70,9 +71,17 @@ import java.util.List;
 public final class BlockSupportImpl extends BlockSupport {
   private static final Logger LOG = Logger.getInstance(BlockSupportImpl.class);
 
-  /** Returns the file that holds {@link #TREE_DEPTH_LIMIT_EXCEEDED} for a tree that a builder parses in {@code file}. */
+  /** The file that a copy of a full reparse parses the new text of. */
+  private static final Key<PsiFile> REPARSED_FILE = Key.create("REPARSED_FILE");
+
+  /**
+   * Returns the file that holds {@link #TREE_DEPTH_LIMIT_EXCEEDED} for a tree that a builder parses in {@code file}.
+   * For the copy of a full reparse, this is the reparsed file. For each other file, this is the file itself.
+   * {@link PsiFile#getOriginalFile()} does not fit: for the copy of a non-physical copy, it gives the physical file.
+   */
   public static @NotNull PsiFile getDepthMarkFile(@NotNull PsiFile file) {
-    return file.getOriginalFile();
+    PsiFile reparsedFile = file.getUserData(REPARSED_FILE);
+    return reparsedFile != null ? reparsedFile : file;
   }
 
   @Override
@@ -220,6 +229,7 @@ public final class BlockSupportImpl extends BlockSupport {
     PsiFileImpl newFile = getFileCopy(fileImpl, providerCopy);
 
     newFile.setOriginalFile(fileImpl);
+    newFile.putUserData(REPARSED_FILE, fileImpl);
 
     return PsiVersioningService.createVersionedPsiElements(oldFileNode, () -> newFile.getNode());
   }
