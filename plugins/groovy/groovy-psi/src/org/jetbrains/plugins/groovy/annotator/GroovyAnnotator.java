@@ -883,15 +883,16 @@ public final class GroovyAnnotator extends GroovyElementVisitor {
   }
 
   private static void checkOptionalParametersInAbstractMethod(AnnotationHolder holder, GrMethod method) {
-    if (!method.hasModifierProperty(PsiModifier.ABSTRACT) || !(method.getContainingClass() instanceof GrInterfaceDefinition)) return;
+    if (!(method.getContainingClass() instanceof GrInterfaceDefinition)) return;
 
     for (GrParameter parameter : method.getParameters()) {
       GrExpression initializerGroovy = parameter.getInitializerGroovy();
       if (initializerGroovy != null) {
-        PsiElement assignOperator = parameter.getNameIdentifierGroovy();
-        TextRange textRange = new TextRange(assignOperator.getTextRange().getEndOffset(), initializerGroovy.getTextRange().getEndOffset());
         String message = GroovyBundle.message("default.initializers.are.not.allowed.in.abstract.method");
-        holder.newAnnotation(HighlightSeverity.ERROR, message).range(textRange).create();
+        holder.newAnnotation(HighlightSeverity.ERROR, message)
+          .withFix(QuickFixFactory.getInstance().createDeleteFix(initializerGroovy, GroovyBundle.message("unused.default.parameter.fix")))
+          .range(initializerGroovy)
+          .create();
       }
     }
   }

@@ -26,18 +26,20 @@ public class Groovy30HighlightingTest extends GroovyVersionBasedTest {
   public void testDefaultMethodInInterfaces() {
     highlightingTest("""
                        import groovy.transform.CompileStatic
-
+                       
                        interface I {
                            default int bar() {
                                2
                            }
                        }
-
+                       
                        @CompileStatic
                        interface I2 {
                            default int bar() {
                                2
                            }
+                       
+                           default def x(int i = <error descr="Default values not allowed for interface method parameters">1</error>) {}
                        }
                        """);
   }
