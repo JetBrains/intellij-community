@@ -190,6 +190,7 @@ fun isResolvableInScope(
 
 /**
  * Checks whether [typeToCheck] contains a type parameter whose owner does not contain [scope].
+ * The owner itself is in the scope of its type parameters, so [scope] can be the owner.
  */
 context(_: KaSession)
 fun hasTypeParametersOutOfScope(
@@ -199,7 +200,7 @@ fun hasTypeParametersOutOfScope(
     is KaTypeParameterType -> {
         val typeParameter = typeToCheck.symbol.psi as? KtTypeParameter
         val typeParameterListOwner = typeParameter?.parentOfType<KtTypeParameterListOwner>()
-        typeParameter != null && (typeParameterListOwner == null || !PsiTreeUtil.isAncestor(typeParameterListOwner, scope, true))
+        typeParameter != null && (typeParameterListOwner == null || !PsiTreeUtil.isAncestor(typeParameterListOwner, scope, false))
     }
 
     is KaClassType ->

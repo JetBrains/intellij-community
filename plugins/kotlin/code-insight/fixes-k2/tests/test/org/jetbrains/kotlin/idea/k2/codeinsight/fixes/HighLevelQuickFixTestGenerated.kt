@@ -21561,6 +21561,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("collectionLiteralUnresolvedExpressionBodyTypeParameter.kt")
+            fun testCollectionLiteralUnresolvedExpressionBodyTypeParameter() {
+                runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedExpressionBodyTypeParameter.kt")
+            }
+
+            @Test
             @TestMetadata("collectionLiteralUnresolvedGetterExpressionBody.kt")
             fun testCollectionLiteralUnresolvedGetterExpressionBody() {
                 runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedGetterExpressionBody.kt")
@@ -21576,6 +21582,12 @@ abstract class HighLevelQuickFixTestGenerated {
             @TestMetadata("collectionLiteralUnresolvedReturnValue.kt")
             fun testCollectionLiteralUnresolvedReturnValue() {
                 runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedReturnValue.kt")
+            }
+
+            @Test
+            @TestMetadata("collectionLiteralUnresolvedReturnValueTypeParameter.kt")
+            fun testCollectionLiteralUnresolvedReturnValueTypeParameter() {
+                runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedReturnValueTypeParameter.kt")
             }
 
             @Test
