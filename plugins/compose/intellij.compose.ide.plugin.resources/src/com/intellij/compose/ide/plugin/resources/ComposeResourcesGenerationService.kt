@@ -5,7 +5,6 @@ import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExte
 import com.intellij.compose.ide.plugin.resources.psi.ComposeResourcesPsiChangesListener
 import com.intellij.compose.ide.plugin.resources.psi.generateAccessorsFrom
 import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
-import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.smartReadAction
@@ -52,25 +51,23 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
     composeResourcesPsiChangesFlow
       .debounceBatch(950.milliseconds)
       .collectLatest { eventsChunk ->
-        val changedComposeResourcesDirs = eventsChunk.toSet()
-        try {
-          project.generateAccessorsFrom(changedComposeResourcesDirs)
-        }
-        catch (e: IllegalStateException) {
-          notificationService.notifyError(
-            ComposeIdeBundle.message("compose.resources.name"),
-            e.message ?: ComposeIdeBundle.message("compose.resources.unknown.error"),
-          )
-        }
+        project.generateAccessorsFrom(eventsChunk.toSet(), ::notifyGenerationError)
       }
 
   internal fun scheduleComposeResourceAccessorGenerationWhenSmart() {
     ExternalProjectsManager.getInstance(project).runWhenInitialized {
       scope.launch {
-        val allComposeResourcesData = smartReadAction(project) { getAllComposeResourcesData() }.ifEmpty { return@launch }
-        generateAccessorsSafe(allComposeResourcesData)
+        val groups = smartReadAction(project) { getAllComposeResourcesData() }.ifEmpty { return@launch }
+        project.generateAccessorsFrom(groups, ::notifyGenerationError)
       }
     }
+  }
+
+  private fun notifyGenerationError(error: IllegalStateException) {
+    notificationService.notifyError(
+      ComposeIdeBundle.message("compose.resources.name"),
+      error.message ?: ComposeIdeBundle.message("compose.resources.unknown.error"),
+    )
   }
 
   @RequiresReadLock
@@ -79,19 +76,6 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
       ?.getAllComposeData(project)
       ?.toSet()
       .orEmpty()
-
-  private suspend fun generateAccessorsSafe(data: Set<ComposeResourcesData>) {
-    try {
-      project.generateAccessorsFrom(data)
-    }
-    catch (e: IllegalStateException) {
-      rethrowControlFlowException(e);
-      notificationService.notifyError(
-        ComposeIdeBundle.message("compose.resources.name"),
-        e.message ?: ComposeIdeBundle.message("compose.resources.unknown.error"),
-      )
-    }
-  }
 
 
   companion object {

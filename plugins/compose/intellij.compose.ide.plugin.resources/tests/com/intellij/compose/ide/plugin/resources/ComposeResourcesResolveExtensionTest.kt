@@ -53,6 +53,20 @@ internal class ComposeResourcesResolveExtensionTest {
   }
 
   @Test
+  fun `generate the next group after a validation error`() = timeoutRunBlocking {
+    val valid = createResources()
+    val invalid = object : ComposeResourcesData by valid {
+      override val directoryPath = directory.resolve("drawable")
+    }
+    val errors = mutableListOf<IllegalStateException>()
+    project.generateAccessorsFrom(setOf(invalid, valid)) { errors.add(it) }
+
+    assertTrue(errors.single().message.orEmpty().contains("icon.png"))
+    val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
+    assertEquals(1, cache.getComposeResourcesDirectoryFiles(requireNotNull(valid.sourceModule))?.size)
+  }
+
+  @Test
   fun `reject conflicting qualifiers before publishing an accessor`() = timeoutRunBlocking {
     val data = createResources()
     directory.resolve("drawable-light-dark").createDirectory().resolve("icon.png").createFile()
