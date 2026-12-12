@@ -80,7 +80,9 @@ class RevisionDiffErrorStripeTest {
       val editor = DiffUtil.createEditor(document, project, true)
       try {
         DiffUtil.configureEditor(editor, content, project)
-        CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, IntArray(0), false)
+        withContext(Dispatchers.Default) {
+          CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, IntArray(0), false)
+        }
 
         val scheme = EditorColorsManager.getInstance().globalScheme
         DocumentMarkupModel.forDocument(document, project, true).allHighlighters
