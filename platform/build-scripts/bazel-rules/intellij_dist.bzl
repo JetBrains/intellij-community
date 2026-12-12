@@ -240,9 +240,9 @@ intellij_project_model_tree = rule(
 
 def _add_target_platform_args(args, target_platform):
     if target_platform:
-        target_parts = platform_parts(target_platform)
-        args.add("--os=" + ("macos" if target_parts.os == "darwin" else target_parts.os))
-        args.add("--arch=" + target_parts.arch)
+        # Refuses a token outside `HOST_PLATFORMS` at analysis time, before the collector refuses it.
+        platform_parts(target_platform)
+        args.add("--platform=" + target_platform)
 
 _COLLECTOR_ATTRS = {
     "collector": attr.label(executable = True, cfg = "exec", mandatory = True),

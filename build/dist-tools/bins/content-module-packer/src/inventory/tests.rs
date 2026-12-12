@@ -14,8 +14,8 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use filemeta::EntryType;
-use jarpack::nativelib::{Arch, Family};
 use jarpack::{MergeReport, MergeSpec, NativeSpec, NativeTree, Source};
+use platform::{Arch, Os, Platform};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipArchive};
 
@@ -79,7 +79,7 @@ fn layout(base: &Path) -> Layout {
     }
 }
 
-fn natives_spec(base: &Path, layout: &Layout, family: Family, arch: Arch) -> MergeSpec {
+fn natives_spec(base: &Path, layout: &Layout, os: Os, arch: Arch) -> MergeSpec {
     MergeSpec {
         output: layout.output.clone(),
         metadata_file: Some(layout.metadata.clone()),
@@ -87,8 +87,7 @@ fn natives_spec(base: &Path, layout: &Layout, family: Family, arch: Arch) -> Mer
             lib_name: "jna".into(),
             tree: Some(NativeTree {
                 dir: layout.tree.clone(),
-                family,
-                arch,
+                platform: Platform::new(os, arch),
             }),
         }),
         sources: vec![Source::library(jna_library(base))],
@@ -151,7 +150,7 @@ fn the_inventory_refuses_a_jar_output_that_is_a_link() {
 fn natives_mode_inventories_the_jar_and_the_tree() {
     let scratch = scratch();
     let layout = layout(scratch.path());
-    let spec = natives_spec(scratch.path(), &layout, Family::MacOS, Arch::AArch64);
+    let spec = natives_spec(scratch.path(), &layout, Os::MacOS, Arch::AArch64);
     let report = pack(&spec).unwrap();
     let entries = filemeta::read(&layout.metadata).unwrap();
     let by_path: BTreeMap<&str, &filemeta::Entry> = entries.iter().map(|item| (item.relative_path.as_str(), item)).collect();
@@ -200,7 +199,7 @@ fn natives_reservation_inventories_the_jar_alone() {
             lib_name: "jna".into(),
             ..NativeSpec::default()
         }),
-        ..natives_spec(scratch.path(), &layout, Family::MacOS, Arch::AArch64)
+        ..natives_spec(scratch.path(), &layout, Os::MacOS, Arch::AArch64)
     };
     pack(&spec).unwrap();
     let entries = filemeta::read(&layout.metadata).unwrap();
@@ -215,7 +214,7 @@ fn natives_mode_inventories_an_empty_tree() {
     // The Windows tree has no native of this library: the inventory names the jar and the empty tree root alone.
     let scratch = scratch();
     let layout = layout(scratch.path());
-    let spec = natives_spec(scratch.path(), &layout, Family::Windows, Arch::AArch64);
+    let spec = natives_spec(scratch.path(), &layout, Os::Windows, Arch::AArch64);
     let report = pack(&spec).unwrap();
     let entries = filemeta::read(&layout.metadata).unwrap();
     assert_eq!(entries.len(), 2);
@@ -264,7 +263,7 @@ fn the_pack_output_does_not_depend_on_the_umask_or_the_input_modes() {
     for input_mode in [0o555, 0o644] {
         let scratch = scratch();
         let layout = layout(scratch.path());
-        let spec = natives_spec(scratch.path(), &layout, Family::MacOS, Arch::AArch64);
+        let spec = natives_spec(scratch.path(), &layout, Os::MacOS, Arch::AArch64);
         testkit::set_mode(scratch.path().join("jna-5.14.0.jar"), input_mode);
         pack(&spec).unwrap();
         let mut bytes = fs::read(&layout.metadata).unwrap();

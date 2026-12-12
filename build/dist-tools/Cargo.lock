@@ -146,6 +146,7 @@ dependencies = [
  "cli",
  "filemeta",
  "jarpack",
+ "platform",
  "pluginlayout",
  "serde_json",
  "tempfile",
@@ -256,6 +257,7 @@ dependencies = [
  "filemeta",
  "javaglob",
  "planfile",
+ "platform",
  "pluginlayout",
  "serde",
  "serde_json",
@@ -588,6 +590,7 @@ dependencies = [
  "distpath",
  "flate2",
  "memmap2",
+ "platform",
  "sha2",
  "tempfile",
  "testkit",
@@ -713,6 +716,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "platform"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+]
+
+[[package]]
 name = "plugin-descriptor-writer"
 version = "0.1.0"
 dependencies = [
@@ -810,6 +820,7 @@ dependencies = [
  "appinfo",
  "cli",
  "fscopy",
+ "platform",
  "serde",
  "serde_json",
  "tempfile",

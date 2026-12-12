@@ -152,7 +152,7 @@ def _dev_plugin_test_impl(ctx):
     asserts.true(env, "--platform-neutral" in collect.argv)
     asserts.false(env, [argument for argument in collect.argv if argument.startswith("--platform-prefix")])
     asserts.true(env, "--kind=" + _MAIN_MODULE in collect.argv)
-    asserts.equals(env, [], [argument for argument in collect.argv if argument.startswith("--os=") or argument.startswith("--arch=")])
+    asserts.equals(env, [], [argument for argument in collect.argv if argument.startswith("--platform=")])
     asserts.equals(env, _MAIN_MODULE, component.name)
     asserts.equals(env, [component.plugin_classpath_part], groups.dist_plugin_classpath.to_list())
     asserts.equals(env, 4, len(groups.file_metadata.to_list()))

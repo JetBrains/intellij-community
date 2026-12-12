@@ -1291,9 +1291,9 @@ def _dev_plugin_component_impl(ctx):
     arguments.add(classpath, format = "--plugin-classpath-part=%s")
     arguments.add(ctx.attr.component_name, format = "--kind=%s")
     if ctx.attr.target_platform:
-        platform = platform_parts(ctx.attr.target_platform)
-        arguments.add("macos" if platform.os == "darwin" else platform.os, format = "--os=%s")
-        arguments.add(platform.arch, format = "--arch=%s")
+        # Refuses a token outside `HOST_PLATFORMS` at analysis time, before the collector refuses it.
+        platform_parts(ctx.attr.target_platform)
+        arguments.add(ctx.attr.target_platform, format = "--platform=%s")
     else:
         # A component with no target platform serves every platform. The manifest then states no os and no arch.
         arguments.add("--platform-neutral")

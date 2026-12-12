@@ -22,6 +22,7 @@ memmap2
 miniz_oxide
 once_cell
 planfile
+platform
 pluginpack
 regex
 regex_automata

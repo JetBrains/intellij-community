@@ -2,6 +2,7 @@
 
 use anyhow::bail;
 use appinfo::{ApplicationInfo, linux_frame_class};
+use platform::Os;
 use serde::Serialize;
 
 use crate::builtin_modules::{BuiltinModules, LayoutItem};
@@ -10,34 +11,25 @@ use crate::model::{
 };
 
 // OS names are `OsFamily.osName`, and architecture names are `JvmArchitecture.dirName`.
-pub(crate) const OS_MAC: &str = "macOS";
-pub(crate) const OS_LINUX: &str = "Linux";
-pub(crate) const OS_WINDOWS: &str = "Windows";
+pub(crate) const OS_MAC: &str = Os::MacOS.os_name();
+pub(crate) const OS_LINUX: &str = Os::Linux.os_name();
+pub(crate) const OS_WINDOWS: &str = Os::Windows.os_name();
 
-/// One `HOST_PLATFORMS` entry: the OS and the architecture that a distribution is for.
+/// One `HOST_PLATFORMS` entry: the OS and the architecture that a distribution is for, in the spellings that the
+/// rendered files state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Platform {
     pub os: &'static str,
     pub arch: &'static str,
 }
 
+/// Reads a `HOST_PLATFORMS` token with [`platform::Platform::parse`].
 pub(crate) fn parse_platform(name: &str) -> anyhow::Result<Platform> {
-    let (os_token, arch_token) = name.split_once('_').unwrap_or((name, ""));
-    let os = match os_token {
-        "darwin" => Some(OS_MAC),
-        "linux" => Some(OS_LINUX),
-        "windows" => Some(OS_WINDOWS),
-        _ => None,
-    };
-    let arch = match arch_token {
-        "x64" => Some("amd64"),
-        "aarch64" => Some("aarch64"),
-        _ => None,
-    };
-    match (os, arch) {
-        (Some(os), Some(arch)) => Ok(Platform { os, arch }),
-        _ => bail!("{name:?} is not a host platform such as darwin_aarch64"),
-    }
+    let platform = platform::Platform::parse(name)?;
+    Ok(Platform {
+        os: platform.os.os_name(),
+        arch: platform.arch.dir_name(),
+    })
 }
 
 /// The launch files of one product and one platform.

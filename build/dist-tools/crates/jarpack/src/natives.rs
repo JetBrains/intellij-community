@@ -9,8 +9,9 @@ use anyhow::{Context as _, Result, anyhow, bail};
 
 use crate::EntryFilter;
 use crate::merge::{MergeSpec, Source};
-use crate::nativelib::{self, Arch, Family};
+use crate::nativelib;
 use crate::reader::{Entry, Jar};
+use platform::Platform;
 
 /// The natives mode of one `output=` group. The jar leaves out every native entry of one library, and the entries of
 /// one target platform go into files under the [`NativeTree`].
@@ -37,17 +38,16 @@ pub struct NativeTree {
     /// tree or a tree that holds a file. The collector trusts the inventory of the tree, so every file in it must be one
     /// this pack wrote. A platform with no matching entry leaves it empty.
     pub dir: PathBuf,
-    /// The target platform, from `native-variant=` through [`nativelib::parse_variant`].
-    pub family: Family,
-    pub arch: Arch,
+    /// The target platform, from `native-variant=` through [`Platform::parse`].
+    pub platform: Platform,
 }
 
 impl NativeTree {
     /// The mode of a file in the tree. The modes are the ones `JarPackager` sets: 0755 for a POSIX file without an
     /// extension, which runs directly, and 0644 for all other files. Every agent of `ALL_PLATFORMS_LIB` has an extension,
-    /// so the family of the tree gives the mode of an agent of another family too.
+    /// so the OS of the tree gives the mode of an agent of another OS too.
     pub fn file_mode(&self, file_name: &str) -> u32 {
-        if nativelib::is_executable(Some(self.family), file_name) {
+        if nativelib::is_executable(self.platform.os, file_name) {
             0o755
         } else {
             0o644
@@ -64,7 +64,7 @@ impl NativeSpec {
             }
             return Ok(());
         };
-        if self.lib_name.is_empty() || !nativelib::valid_arch(tree.arch) {
+        if self.lib_name.is_empty() {
             bail!("{output}: incomplete native tree specification");
         }
         let dir = &tree.dir;
@@ -188,7 +188,7 @@ impl MergeSpec {
         let matches = if lib_name == nativelib::ALL_PLATFORMS_LIB {
             nativelib::select_all(&names)
         } else {
-            nativelib::select(&names, tree.family, tree.arch)
+            nativelib::select(&names, tree.platform)
         }
         .with_context(|| source_path.to_string())?;
         // Every check runs before the first write, so a refused selection leaves the tree as it was: empty.

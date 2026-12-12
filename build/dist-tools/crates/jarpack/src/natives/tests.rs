@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use distpath::INDEX_FILE_NAME;
 
-use crate::nativelib::{self, Arch, Family};
+use platform::{Arch, Os, Platform};
+
+use crate::nativelib;
 use crate::tests::testjar::{self, Scratch, entry, entry_names, is_library, module_source, pack, parse_recipe, read_entry, write_zip_jar};
 use crate::{MergeSpec, NativeSpec, NativeTree, Source};
 
@@ -26,13 +28,11 @@ fn native_library_source(scratch: &Scratch) -> PathBuf {
 }
 
 fn native_spec(scratch: &Scratch, variant: &str, lib: &str) -> NativeSpec {
-    let (family, arch) = nativelib::parse_variant(variant).unwrap();
     NativeSpec {
         lib_name: lib.into(),
         tree: Some(NativeTree {
             dir: scratch.dir().join("native"),
-            family,
-            arch,
+            platform: Platform::parse(variant).unwrap(),
         }),
     }
 }
@@ -113,8 +113,7 @@ fn parse_flag_file_natives_mode_takes_all_three_lines_the_lib_or_none() {
         lib_name: "jna".into(),
         tree: Some(NativeTree {
             dir: Path::new("/exec/root").join("out/native"),
-            family: Family::MacOS,
-            arch: Arch::AArch64,
+            platform: Platform::new(Os::MacOS, Arch::AArch64),
         }),
     };
     assert_eq!(spec.native.as_ref(), Some(&want));
@@ -141,7 +140,7 @@ fn parse_flag_file_natives_mode_takes_all_three_lines_the_lib_or_none() {
     .unwrap();
     let tree = absolute.native.as_ref().unwrap().tree.as_ref().unwrap();
     assert_eq!(tree.dir, Path::new("/tmp/native"));
-    assert_eq!((tree.family, tree.arch), (Family::Windows, Arch::X64));
+    assert_eq!(tree.platform, Platform::new(Os::Windows, Arch::X64));
 
     for (name, lines) in [
         (
@@ -666,22 +665,10 @@ fn natives_spec_validation_refuses_an_incomplete_spec() {
         (NativeSpec::default(), "incomplete native reservation"),
         (
             NativeSpec {
-                lib_name: "foo".into(),
-                tree: Some(NativeTree {
-                    dir: tree.clone(),
-                    family: Family::Linux,
-                    arch: Arch::Universal,
-                }),
-            },
-            "incomplete native tree specification",
-        ),
-        (
-            NativeSpec {
                 lib_name: String::new(),
                 tree: Some(NativeTree {
                     dir: tree,
-                    family: Family::Linux,
-                    arch: Arch::X64,
+                    platform: Platform::new(Os::Linux, Arch::X64),
                 }),
             },
             "incomplete native tree specification",

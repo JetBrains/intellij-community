@@ -387,13 +387,13 @@ def _component_test_impl(ctx):
         asserts.true(env, input_file.short_path in _short_paths(action.inputs.to_list()))
     asserts.true(env, "--kind=" + ctx.attr.kind in action.argv)
     asserts.false(env, [argument for argument in action.argv if argument.startswith("--platform-prefix")])
-    platform_arguments = [argument for argument in action.argv if argument.startswith("--os=") or argument.startswith("--arch=")]
+    platform_arguments = [argument for argument in action.argv if argument.startswith("--platform=")]
     if ctx.attr.neutral:
         asserts.true(env, "--platform-neutral" in action.argv)
         asserts.equals(env, [], platform_arguments)
     else:
         asserts.false(env, "--platform-neutral" in action.argv)
-        asserts.equals(env, ["--os=linux", "--arch=x64"], platform_arguments)
+        asserts.equals(env, ["--platform=linux_x64"], platform_arguments)
 
     # The component forwards the raw content of its remainder unchanged.
     remainder_content = ctx.attr.remainder[0][DistContentInfo]

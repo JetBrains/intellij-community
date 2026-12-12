@@ -19,6 +19,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
+use platform::Platform;
 
 use crate::inventory::{ManifestHeader, SourcedFile};
 use crate::plugin_component::{Outputs, PluginComponentSpec};
@@ -56,7 +57,8 @@ impl Mode {
 struct Options {
     manifest: String,
     kind: String,
-    /// Empty for a platform-neutral component, with `arch`.
+    /// The OS of the manifest, `Os::manifest_name` of `--platform` or of the host. Empty for a platform-neutral
+    /// component, with `arch`.
     os: String,
     arch: String,
     mode: Mode,
@@ -179,8 +181,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let mut options = cli::parse(args)?;
     let manifest = options.require("--component-manifest")?;
     let kind = options.require("--kind")?;
-    let os = value(&mut options, "--os")?;
-    let arch = value(&mut options, "--arch")?;
+    let platform = value(&mut options, "--platform")?;
     let platform_neutral = options.flag("--platform-neutral")?;
     let jars_file = value(&mut options, "--jars-file")?;
     let files_file = value(&mut options, "--files-file")?;
@@ -198,12 +199,16 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         if plugin_component.is_none() {
             bail!("--platform-neutral applies only to --plugin-component: no rule collects neutral jars or files");
         }
-        if os.is_some() || arch.is_some() {
-            bail!("--platform-neutral cannot be combined with --os or --arch");
+        if platform.is_some() {
+            bail!("--platform-neutral cannot be combined with --platform");
         }
         (String::new(), String::new())
     } else {
-        (target_os(os.as_deref())?, target_arch(arch.as_deref())?)
+        let platform = match platform {
+            Some(token) => Platform::parse(&token).context("--platform")?,
+            None => Platform::host()?,
+        };
+        (platform.os.manifest_name().to_owned(), platform.arch.token().to_owned())
     };
     let mode = match (jars_file, files_file, plugin_component.zip(plugin_classpath)) {
         (Some(jars_file), None, None) => {
@@ -249,38 +254,6 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         trace_file,
         main_class,
     })
-}
-
-/// The OS of the manifest. The rules pass the OS of a `HOST_PLATFORMS` entry, with `macos` for `darwin`.
-fn target_os(value: Option<&str>) -> anyhow::Result<String> {
-    let os = match value {
-        None => match std::env::consts::OS {
-            "macos" => "mac",
-            "linux" => "linux",
-            "windows" => "windows",
-            host => bail!("unsupported host OS {host:?}, expected one of windows, macos, linux"),
-        },
-        Some("macos") => "mac",
-        Some("linux") => "linux",
-        Some("windows") => "windows",
-        Some(other) => bail!("unknown --os value {other:?}, expected one of windows, macos, linux"),
-    };
-    Ok(os.to_owned())
-}
-
-/// The architecture of the manifest. The rules pass the architecture of a `HOST_PLATFORMS` entry.
-fn target_arch(value: Option<&str>) -> anyhow::Result<String> {
-    let arch = match value {
-        None => match std::env::consts::ARCH {
-            "x86_64" => "x64",
-            "aarch64" => "aarch64",
-            host => bail!("unsupported host architecture {host:?}, expected one of x64, aarch64"),
-        },
-        Some("x64") => "x64",
-        Some("aarch64") => "aarch64",
-        Some(other) => bail!("unknown --arch value {other:?}, expected one of x64, aarch64"),
-    };
-    Ok(arch.to_owned())
 }
 
 #[cfg(test)]

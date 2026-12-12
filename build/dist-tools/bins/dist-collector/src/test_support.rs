@@ -102,15 +102,9 @@ pub(crate) fn run_collector<S: AsRef<str>>(args: &[S]) -> Run {
 }
 
 pub(crate) fn base_args(mode: &str) -> Vec<String> {
-    [
-        "--component-manifest=component.json",
-        "--kind=files",
-        "--os=linux",
-        "--arch=x64",
-        mode,
-    ]
-    .map(str::to_owned)
-    .to_vec()
+    ["--component-manifest=component.json", "--kind=files", "--platform=linux_x64", mode]
+        .map(str::to_owned)
+        .to_vec()
 }
 
 pub(crate) fn read_json(name: &str) -> Value {

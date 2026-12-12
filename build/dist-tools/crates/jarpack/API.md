@@ -40,8 +40,7 @@ non-class file is an index row of `__index__`.
 The types state the rest of the grammar. A `Source` is a `Jar` with an `EntryFilter`, a `File` with an entry name, or
 `Bytes` with an entry name and the bytes in memory, so a jar without a filter or a patch of a jar cannot occur. A flag
 file cannot state `Bytes`. Only the remainder packer gives this source, for the entries of a layout archive. A
-`NativeSpec` has a `NativeTree` with the family and the architecture, or no tree, so a platform without a tree cannot
-occur. The types replace a run-time check of these mixes.
+`NativeSpec` has a `NativeTree` with a `platform::Platform`, or no tree, so a platform without a tree cannot occur. The types replace a run-time check of these mixes.
 
 ## Manifests
 
@@ -122,8 +121,9 @@ of the list is the path as the recipe writes it.
 
 ## Natives
 
-`jarpack::nativelib` holds the native-library selection rules of `nativeLib.kt`. Every `Family` value is valid, so the
-module has no family check. `NativeTree::file_mode` gives the mode of each tree file, and the packer records it in the
+`jarpack::nativelib` holds the native-library selection rules of `nativeLib.kt`. The OS of an entry is a `platform::Os`,
+and its architecture is a `NativeArch`: a target `platform::Arch`, or universal. A target platform is a
+`platform::Platform`, so the module has no platform check. `NativeTree::file_mode` gives the mode of each tree file, and the packer records it in the
 inventory.
 
 The merge creates each directory below the tree root with the mode 0755 under any umask. The packer creates the root and

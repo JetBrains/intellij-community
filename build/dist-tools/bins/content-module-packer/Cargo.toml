@@ -20,6 +20,7 @@ cli.workspace = true
 anyhow.workspace = true
 
 [dev-dependencies]
+platform.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 testkit.workspace = true

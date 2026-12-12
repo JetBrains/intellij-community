@@ -1,9 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
+use platform::{Arch, Os, Platform};
+
 use crate::nativelib::{
-    Arch, Family, FamilyToken, Match, detect_os_family, determine_arch, find_family_token, is_executable, is_native_entry,
-    lib_name_from_file, parse_variant, relative_path, select,
+    FamilyToken, Match, NativeArch, detect_os_family, determine_arch, find_family_token, is_executable, is_native_entry,
+    lib_name_from_file, relative_path, select,
 };
+
+const X64: NativeArch = NativeArch::Target(Arch::X64);
+const AARCH64: NativeArch = NativeArch::Target(Arch::AArch64);
 
 /// The native entries of `org.sqlite:native` in their central-directory order.
 const SQLITE_ENTRIES: [&str; 6] = [
@@ -18,40 +23,40 @@ const SQLITE_ENTRIES: [&str; 6] = [
 #[test]
 fn detect_os_family_follows_the_kotlin_regexes() {
     for (entry, want) in [
-        ("sqlite/win-aarch64/sqliteij.dll", Some((Family::Windows, "sqlite/"))),
-        ("sqlite/mac-x86_64/libsqliteij.jnilib", Some((Family::MacOS, "sqlite/"))),
-        ("sqlite/linux-aarch64/libsqliteij.so", Some((Family::Linux, "sqlite/"))),
+        ("sqlite/win-aarch64/sqliteij.dll", Some((Os::Windows, "sqlite/"))),
+        ("sqlite/mac-x86_64/libsqliteij.jnilib", Some((Os::MacOS, "sqlite/"))),
+        ("sqlite/linux-aarch64/libsqliteij.so", Some((Os::Linux, "sqlite/"))),
         (
             "com/sun/jna/darwin-aarch64/libjnidispatch.jnilib",
-            Some((Family::MacOS, "com/sun/jna/")),
+            Some((Os::MacOS, "com/sun/jna/")),
         ),
-        ("com/sun/jna/win32-x86-64/jnidispatch.dll", Some((Family::Windows, "com/sun/jna/"))),
-        ("com/sun/jna/linux-x86-64/libjnidispatch.so", Some((Family::Linux, "com/sun/jna/"))),
+        ("com/sun/jna/win32-x86-64/jnidispatch.dll", Some((Os::Windows, "com/sun/jna/"))),
+        ("com/sun/jna/linux-x86-64/libjnidispatch.so", Some((Os::Linux, "com/sun/jna/"))),
         (
             "resources/com/pty4j/native/linux/aarch64/libpty.so",
-            Some((Family::Linux, "resources/com/pty4j/native/")),
+            Some((Os::Linux, "resources/com/pty4j/native/")),
         ),
-        ("darwin/libpty.dylib", Some((Family::MacOS, ""))),
-        ("Windows/x64/foo.dll", Some((Family::Windows, ""))),
-        ("macos-arm64/libskiko.dylib", Some((Family::MacOS, ""))),
+        ("darwin/libpty.dylib", Some((Os::MacOS, ""))),
+        ("Windows/x64/foo.dll", Some((Os::Windows, ""))),
+        ("macos-arm64/libskiko.dylib", Some((Os::MacOS, ""))),
         ("Linux-Android/libx.so", None),
         ("Linux-Musl/libx.so", None),
         ("META-INF/MANIFEST.MF", None),
-        ("libskiko-macos-arm64.dylib", Some((Family::MacOS, ""))),
-        ("skiko-windows-x64.dll", Some((Family::Windows, ""))),
-        ("libskiko-linux-x64.so", Some((Family::Linux, ""))),
+        ("libskiko-macos-arm64.dylib", Some((Os::MacOS, ""))),
+        ("skiko-windows-x64.dll", Some((Os::Windows, ""))),
+        ("libskiko-linux-x64.so", Some((Os::Linux, ""))),
         ("libskiko-linux-musl-x64.so", None),
-        ("icudtl.dat", Some((Family::Windows, ""))),
+        ("icudtl.dat", Some((Os::Windows, ""))),
         ("libfoo.so", None),
         // The former test had none of the cases below. They pin the leftmost match, the order of the alternatives and
         // the ASCII case folding. The case-insensitive match of the former detector also folded U+017F to `s`, and
         // `select` refuses a name that is not ASCII.
-        ("/linux/libx.so", Some((Family::Linux, "/"))),
-        ("-linux/libx.so", Some((Family::Linux, "-"))),
+        ("/linux/libx.so", Some((Os::Linux, "/"))),
+        ("-linux/libx.so", Some((Os::Linux, "-"))),
         ("a/linux-Musl/x/linux/libx.so", None),
-        ("a/MACOS/libx.dylib", Some((Family::MacOS, "a/"))),
+        ("a/MACOS/libx.dylib", Some((Os::MacOS, "a/"))),
         ("a/macoſ/libx.dylib", None),
-        ("a/xlinux/b/win32-x/libx.dll", Some((Family::Windows, "a/xlinux/b/"))),
+        ("a/xlinux/b/win32-x/libx.dll", Some((Os::Windows, "a/xlinux/b/"))),
         ("a/macx/libx.dylib", None),
     ] {
         assert_eq!(detect_os_family(entry), want, "{entry}");
@@ -62,9 +67,9 @@ fn detect_os_family_follows_the_kotlin_regexes() {
 /// leftmost start, the ASCII case folding, and a token that is a prefix of another.
 #[test]
 fn the_family_token_is_the_leftmost_first_match_of_the_pattern() {
-    const MACOS: Option<(FamilyToken, usize)> = Some((FamilyToken::Family(Family::MacOS), 2));
-    const WINDOWS: Option<(FamilyToken, usize)> = Some((FamilyToken::Family(Family::Windows), 2));
-    const LINUX: Option<(FamilyToken, usize)> = Some((FamilyToken::Family(Family::Linux), 2));
+    const MACOS: Option<(FamilyToken, usize)> = Some((FamilyToken::Family(Os::MacOS), 2));
+    const WINDOWS: Option<(FamilyToken, usize)> = Some((FamilyToken::Family(Os::Windows), 2));
+    const LINUX: Option<(FamilyToken, usize)> = Some((FamilyToken::Family(Os::Linux), 2));
     const NO_FAMILY: Option<(FamilyToken, usize)> = Some((FamilyToken::NoFamily, 2));
     for (entry, want) in [
         // Every alternative, with each separator.
@@ -109,15 +114,15 @@ fn the_family_token_is_the_leftmost_first_match_of_the_pattern() {
         ("a/linux-musl/darwin/l", NO_FAMILY),
         ("a/darwin/linux-musl/l", MACOS),
         // A token starts at 0 or after a `-` or a `/`, and at 0 the start before a separator comes first.
-        ("linux/l", Some((FamilyToken::Family(Family::Linux), 0))),
-        ("-linux/l", Some((FamilyToken::Family(Family::Linux), 1))),
-        ("/darwin/l", Some((FamilyToken::Family(Family::MacOS), 1))),
+        ("linux/l", Some((FamilyToken::Family(Os::Linux), 0))),
+        ("-linux/l", Some((FamilyToken::Family(Os::Linux), 1))),
+        ("/darwin/l", Some((FamilyToken::Family(Os::MacOS), 1))),
         ("a-win/l", WINDOWS),
         ("ab/c_linux/l", None),
         ("xlinux/l", None),
         ("", None),
         // A non-ASCII byte matches no token, and the start after it is a character boundary.
-        ("a/ſ-linux/l", Some((FamilyToken::Family(Family::Linux), 5))),
+        ("a/ſ-linux/l", Some((FamilyToken::Family(Os::Linux), 5))),
         ("a/macoſ/l", None),
     ] {
         assert_eq!(find_family_token(entry), want, "{entry}");
@@ -126,23 +131,23 @@ fn the_family_token_is_the_leftmost_first_match_of_the_pattern() {
 
 #[test]
 fn determine_arch_follows_the_kotlin_rules() {
-    for (family, entry, want) in [
-        (Family::Windows, "win-aarch64/sqliteij.dll", Some(Arch::AArch64)),
-        (Family::MacOS, "mac-x86_64/libsqliteij.jnilib", Some(Arch::X64)),
-        (Family::Linux, "linux/aarch64/libpty.so", Some(Arch::AArch64)),
-        (Family::Linux, "linux/x86-64/libpty.so", Some(Arch::X64)),
-        (Family::Linux, "linux-x86-64/libjnidispatch.so", Some(Arch::X64)),
-        (Family::Linux, "linux-arm64/libx.so", Some(Arch::AArch64)),
-        (Family::MacOS, "darwin/libpty.dylib", Some(Arch::Universal)),
-        (Family::Linux, "linux/libpty.so", Some(Arch::X64)),
-        (Family::Windows, "win32-x86/jnidispatch.dll", None),
-        (Family::Linux, "linux/sub/dir/libx.so", None),
-        (Family::MacOS, "libskiko-macos-arm64.dylib", Some(Arch::AArch64)),
-        (Family::Windows, "skiko-windows-x64.dll", Some(Arch::X64)),
-        (Family::Windows, "icudtl.dat", Some(Arch::Universal)),
-        (Family::Linux, "libfoo-linux.so", None),
+    for (os, entry, want) in [
+        (Os::Windows, "win-aarch64/sqliteij.dll", Some(AARCH64)),
+        (Os::MacOS, "mac-x86_64/libsqliteij.jnilib", Some(X64)),
+        (Os::Linux, "linux/aarch64/libpty.so", Some(AARCH64)),
+        (Os::Linux, "linux/x86-64/libpty.so", Some(X64)),
+        (Os::Linux, "linux-x86-64/libjnidispatch.so", Some(X64)),
+        (Os::Linux, "linux-arm64/libx.so", Some(AARCH64)),
+        (Os::MacOS, "darwin/libpty.dylib", Some(NativeArch::Universal)),
+        (Os::Linux, "linux/libpty.so", Some(X64)),
+        (Os::Windows, "win32-x86/jnidispatch.dll", None),
+        (Os::Linux, "linux/sub/dir/libx.so", None),
+        (Os::MacOS, "libskiko-macos-arm64.dylib", Some(AARCH64)),
+        (Os::Windows, "skiko-windows-x64.dll", Some(X64)),
+        (Os::Windows, "icudtl.dat", Some(NativeArch::Universal)),
+        (Os::Linux, "libfoo-linux.so", None),
     ] {
-        assert_eq!(determine_arch(family, entry), want, "{family} {entry}");
+        assert_eq!(determine_arch(os, entry), want, "{os} {entry}");
     }
 }
 
@@ -151,58 +156,58 @@ fn relative_path_follows_each_library_rule() {
     for (lib_name, arch, file_name, entry, want) in [
         (
             "async-profiler",
-            Arch::X64,
+            X64,
             "libasyncProfiler.so",
             "linux-x64/libasyncProfiler.so",
             "amd64/libasyncProfiler.so",
         ),
         (
             "async-profiler",
-            Arch::Universal,
+            NativeArch::Universal,
             "libasyncProfiler.dylib",
             "macos/libasyncProfiler.dylib",
             "libasyncProfiler.dylib",
         ),
         (
             "skiko-awt-runtime-all",
-            Arch::AArch64,
+            AARCH64,
             "libskiko-macos-arm64.dylib",
             "libskiko-macos-arm64.dylib",
             "libskiko-macos-arm64.dylib",
         ),
         (
             "jna",
-            Arch::AArch64,
+            AARCH64,
             "libjnidispatch.jnilib",
             "darwin-aarch64/libjnidispatch.jnilib",
             "aarch64/libjnidispatch.jnilib",
         ),
         (
             "jna",
-            Arch::X64,
+            X64,
             "jnidispatch.dll",
             "win32-x86-64/jnidispatch.dll",
             "amd64/jnidispatch.dll",
         ),
         (
             "native",
-            Arch::AArch64,
+            AARCH64,
             "sqliteij.dll",
             "win-aarch64/sqliteij.dll",
             "win-aarch64/sqliteij.dll",
         ),
-        (
-            "pty4j",
-            Arch::AArch64,
-            "libpty.so",
-            "linux/aarch64/libpty.so",
-            "linux/aarch64/libpty.so",
-        ),
+        ("pty4j", AARCH64, "libpty.so", "linux/aarch64/libpty.so", "linux/aarch64/libpty.so"),
     ] {
         assert_eq!(relative_path(lib_name, arch, file_name, entry).unwrap(), want, "{lib_name} {entry}");
     }
     assert!(
-        relative_path("jna", Arch::Universal, "libjnidispatch.jnilib", "darwin/libjnidispatch.jnilib").is_err(),
+        relative_path(
+            "jna",
+            NativeArch::Universal,
+            "libjnidispatch.jnilib",
+            "darwin/libjnidispatch.jnilib"
+        )
+        .is_err(),
         "a universal jna file has no directory"
     );
 }
@@ -241,21 +246,24 @@ fn is_native_entry_and_is_executable() {
     ] {
         assert_eq!(is_native_entry(name), want, "is_native_entry({name})");
     }
-    for (family, file_name, want) in [
-        (Family::Linux, "pty4j-unix-spawn-helper", true),
-        (Family::MacOS, "pty4j-unix-spawn-helper", true),
-        (Family::Windows, "helper", false),
-        (Family::Linux, "libpty.so", false),
-        (Family::MacOS, "libsqliteij.jnilib", false),
-        (Family::Windows, "sqliteij.dll", false),
+    for (os, file_name, want) in [
+        (Os::Linux, "pty4j-unix-spawn-helper", true),
+        (Os::MacOS, "pty4j-unix-spawn-helper", true),
+        (Os::Windows, "helper", false),
+        (Os::Linux, "libpty.so", false),
+        (Os::MacOS, "libsqliteij.jnilib", false),
+        (Os::Windows, "sqliteij.dll", false),
     ] {
-        assert_eq!(is_executable(Some(family), file_name), want, "is_executable({family}, {file_name})");
+        assert_eq!(is_executable(os, file_name), want, "is_executable({os}, {file_name})");
     }
 }
 
 #[test]
 fn select_refuses_an_entry_that_is_not_ascii() {
-    let error = format!("{:#}", select(&["a/macoſ/libx.dylib"], Family::MacOS, Arch::AArch64).unwrap_err());
+    let error = format!(
+        "{:#}",
+        select(&["a/macoſ/libx.dylib"], Platform::new(Os::MacOS, Arch::AArch64)).unwrap_err()
+    );
     assert!(
         error.contains("\"a/macoſ/libx.dylib\" is not ASCII"),
         "the error {error:?} must name the entry"
@@ -269,45 +277,40 @@ fn select_takes_the_entries_of_one_platform() {
             "darwin_aarch64",
             "sqlite/mac-aarch64/libsqliteij.jnilib",
             "mac-aarch64/libsqliteij.jnilib",
-            Arch::AArch64,
+            AARCH64,
         ),
         (
             "darwin_x64",
             "sqlite/mac-x86_64/libsqliteij.jnilib",
             "mac-x86_64/libsqliteij.jnilib",
-            Arch::X64,
+            X64,
         ),
         (
             "linux_aarch64",
             "sqlite/linux-aarch64/libsqliteij.so",
             "linux-aarch64/libsqliteij.so",
-            Arch::AArch64,
+            AARCH64,
         ),
         (
             "linux_x64",
             "sqlite/linux-x86_64/libsqliteij.so",
             "linux-x86_64/libsqliteij.so",
-            Arch::X64,
+            X64,
         ),
         (
             "windows_aarch64",
             "sqlite/win-aarch64/sqliteij.dll",
             "win-aarch64/sqliteij.dll",
-            Arch::AArch64,
+            AARCH64,
         ),
-        (
-            "windows_x64",
-            "sqlite/win-x86_64/sqliteij.dll",
-            "win-x86_64/sqliteij.dll",
-            Arch::X64,
-        ),
+        ("windows_x64", "sqlite/win-x86_64/sqliteij.dll", "win-x86_64/sqliteij.dll", X64),
     ] {
-        let (family, target) = parse_variant(variant).unwrap();
-        let matches = select(&SQLITE_ENTRIES, family, target).unwrap();
+        let target = Platform::parse(variant).unwrap();
+        let matches = select(&SQLITE_ENTRIES, target).unwrap();
         let want = Match {
             path_with_prefix: path_with_prefix.into(),
             path: path.into(),
-            family,
+            os: target.os,
             arch,
         };
         assert_eq!(matches, std::slice::from_ref(&want), "{variant}");
@@ -322,19 +325,19 @@ fn select_takes_the_entries_of_one_platform() {
         "resources/com/pty4j/native/win/x86/winpty.dll",
     ];
     for arch in [Arch::X64, Arch::AArch64] {
-        let matches = select(&pty4j, Family::MacOS, arch).unwrap();
+        let matches = select(&pty4j, Platform::new(Os::MacOS, arch)).unwrap();
         assert!(
-            matches.len() == 1 && matches[0].path == "darwin/libpty.dylib" && matches[0].arch == Arch::Universal,
+            matches.len() == 1 && matches[0].path == "darwin/libpty.dylib" && matches[0].arch == NativeArch::Universal,
             "{matches:?}"
         );
     }
-    let matches = select(&pty4j, Family::Linux, Arch::X64).unwrap();
+    let matches = select(&pty4j, Platform::new(Os::Linux, Arch::X64)).unwrap();
     assert!(
         matches.len() == 1 && matches[0].path == "linux/x86-64/pty4j-unix-spawn-helper",
         "{matches:?}"
     );
     assert!(
-        select(&pty4j, Family::Windows, Arch::X64).unwrap().is_empty(),
+        select(&pty4j, Platform::new(Os::Windows, Arch::X64)).unwrap().is_empty(),
         "a 32-bit Windows file has no architecture"
     );
     // rocksdbjni keeps every native at the jar root, and ships more Linux flavours than the six platforms take.
@@ -363,8 +366,7 @@ fn select_takes_the_entries_of_one_platform() {
         ("windows_aarch64", "librocksdbjni-win-arm64.dll"),
         ("windows_x64", "librocksdbjni-win64.dll"),
     ] {
-        let (family, arch) = parse_variant(variant).unwrap();
-        let matches = select(&rocksdb, family, arch).unwrap();
+        let matches = select(&rocksdb, Platform::parse(variant).unwrap()).unwrap();
         assert!(
             matches.len() == 1 && matches[0].path == want,
             "rocksdbjni {variant}: {matches:?}, want {want} alone"
@@ -378,21 +380,6 @@ fn select_takes_the_entries_of_one_platform() {
         .unwrap();
         assert_eq!(path, want, "rocksdbjni {variant}");
     }
-    let error = select(&["a/linux-x64/libx.so", "b/linux-x64/libx.so"], Family::Linux, Arch::X64).unwrap_err();
+    let error = select(&["a/linux-x64/libx.so", "b/linux-x64/libx.so"], Platform::new(Os::Linux, Arch::X64)).unwrap_err();
     assert!(format!("{error:#}").contains("common path prefix"), "two prefixes: {error:#}");
-}
-
-#[test]
-fn parse_variant_cases() {
-    for (variant, family, arch) in [
-        ("darwin_aarch64", Family::MacOS, Arch::AArch64),
-        ("linux_x64", Family::Linux, Arch::X64),
-        ("windows_aarch64", Family::Windows, Arch::AArch64),
-    ] {
-        assert_eq!(parse_variant(variant).unwrap(), (family, arch), "{variant}");
-        assert_eq!(format!("{family}_{arch}"), variant);
-    }
-    for variant in ["", "linux", "linux_", "_x64", "mac_x64", "windows_arm64", "{platform}"] {
-        assert!(parse_variant(variant).is_err(), "accepted {variant:?}");
-    }
 }

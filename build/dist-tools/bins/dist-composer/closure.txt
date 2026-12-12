@@ -23,6 +23,7 @@ jarpack
 memchr
 memmap2
 miniz_oxide
+platform
 quick_xml
 rayon
 rayon_core

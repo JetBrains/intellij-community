@@ -31,15 +31,19 @@ const NEUTRAL_PLUGIN: [&str; 4] = [
 
 #[test]
 fn options_take_the_platform_that_the_rules_pass() {
-    for (os, expected_os) in [("windows", "windows"), ("macos", "mac"), ("linux", "linux")] {
-        for arch in ["x64", "aarch64"] {
-            let mut args = base_args("--jars-file=jars.json");
-            args[2] = format!("--os={os}");
-            args[3] = format!("--arch={arch}");
-            let options = parse_with(&args, &["--metadata-catalogue=catalogue.json", "--trace-file="]).unwrap();
-            assert_eq!((options.os.as_str(), options.arch.as_str()), (expected_os, arch));
-            assert_eq!(options.trace_file, None, "an empty value is an absent option");
-        }
+    for (platform, expected_os, expected_arch) in [
+        ("windows_x64", "windows", "x64"),
+        ("windows_aarch64", "windows", "aarch64"),
+        ("darwin_x64", "mac", "x64"),
+        ("darwin_aarch64", "mac", "aarch64"),
+        ("linux_x64", "linux", "x64"),
+        ("linux_aarch64", "linux", "aarch64"),
+    ] {
+        let mut args = base_args("--jars-file=jars.json");
+        args[2] = format!("--platform={platform}");
+        let options = parse_with(&args, &["--metadata-catalogue=catalogue.json", "--trace-file="]).unwrap();
+        assert_eq!((options.os.as_str(), options.arch.as_str()), (expected_os, expected_arch));
+        assert_eq!(options.trace_file, None, "an empty value is an absent option");
     }
     let options = parse(&["--component-manifest=component.json", "--kind=files", "--files-file=files.json"]).unwrap();
     assert!(!options.os.is_empty() && !options.arch.is_empty(), "no host platform: {options:?}");
@@ -47,15 +51,22 @@ fn options_take_the_platform_that_the_rules_pass() {
 
 #[test]
 fn options_refuse_a_platform_spelling_that_no_rule_passes() {
-    for os in ["WINDOWS", "win", "mac", "MAC", "Linux", "darwin"] {
+    for platform in [
+        "macos_x64",
+        "mac_x64",
+        "darwin",
+        "linux-x64",
+        "linux_amd64",
+        "Linux_x64",
+        "windows_arm64",
+    ] {
         let mut args = base_args("--files-file=files.json");
-        args[2] = format!("--os={os}");
-        require_error(parse_with(&args, &[]), "unknown --os value");
+        args[2] = format!("--platform={platform}");
+        require_error(parse_with(&args, &[]), "is not a host platform");
     }
-    for arch in ["X86_64", "amd64", "AArch64", "arm64"] {
-        let mut args = base_args("--files-file=files.json");
-        args[3] = format!("--arch={arch}");
-        require_error(parse_with(&args, &[]), "unknown --arch value");
+    for removed in ["--os=linux", "--arch=x64"] {
+        let args = base_args("--files-file=files.json");
+        require_error(parse_with(&args, &[removed]), "unknown option");
     }
 }
 
@@ -74,10 +85,10 @@ fn invalid_options() {
     ] {
         require_error(parse_with(&base, extra), message);
     }
-    for index in 0..5 {
+    for index in 0..4 {
         let mut args = base.clone();
         let name = args[index].split('=').next().unwrap().to_owned();
-        args[index] = if index < 2 || index == 4 {
+        args[index] = if index < 2 || index == 3 {
             format!("{name}=")
         } else {
             format!("{name}=unknown")
@@ -115,9 +126,8 @@ fn platform_neutral_options() {
     // reads a real spec.
     require_error(parse(&[NEUTRAL_PLUGIN.as_slice(), &["--platform-neutral"]].concat()), "spec.json");
     for extra in [
-        &["--platform-neutral", "--os=linux"][..],
-        &["--platform-neutral", "--arch=x64"],
-        &["--platform-neutral", "--os=linux", "--arch=x64"],
+        &["--platform-neutral", "--platform=linux_x64"][..],
+        &["--platform-neutral", "--platform=windows_aarch64"],
     ] {
         require_error(parse(&[NEUTRAL_PLUGIN.as_slice(), extra].concat()), "cannot be combined");
     }
@@ -139,7 +149,7 @@ fn platform_neutral_options() {
 #[test]
 fn options_keep_the_declared_manifest_path() {
     let base = ["--component-manifest=out/component.json", "--kind=files", "--files-file=files.json"];
-    for extra in [&["--os=linux", "--arch=x64"][..], &[]] {
+    for extra in [&["--platform=linux_x64"][..], &[]] {
         let options = parse(&[base.as_slice(), extra].concat()).unwrap();
         assert_eq!(options.manifest, "out/component.json");
     }

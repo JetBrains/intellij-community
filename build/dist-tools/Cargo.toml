@@ -160,6 +160,7 @@ fscopy = { path = "crates/fscopy" }
 jarpack = { path = "crates/jarpack" }
 javaglob = { path = "crates/javaglob" }
 planfile = { path = "crates/planfile" }
+platform = { path = "crates/platform" }
 pluginlayout = { path = "crates/pluginlayout" }
 pluginpack = { path = "crates/pluginpack" }
 prompt = { path = "crates/prompt" }

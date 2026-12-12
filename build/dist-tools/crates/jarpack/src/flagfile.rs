@@ -4,9 +4,9 @@ use std::fs;
 use std::path::{self, Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
+use platform::Platform;
 
 use crate::merge::{EntryRule, MergeSpec, Source};
-use crate::nativelib;
 use crate::natives::{NativeSpec, NativeTree};
 
 /// A parsed flag file: the jar to pack, and the span file of the run.
@@ -349,10 +349,10 @@ impl NativeLines {
             (None, None, None) => Ok(None),
             (None, None, Some(lib)) => Ok(Some(NativeSpec { lib_name: lib, tree: None })),
             (Some(dir), Some(variant), Some(lib)) => {
-                let (family, arch) = nativelib::parse_variant(&variant)?;
+                let platform = Platform::parse(&variant)?;
                 Ok(Some(NativeSpec {
                     lib_name: lib,
-                    tree: Some(NativeTree { dir, family, arch }),
+                    tree: Some(NativeTree { dir, platform }),
                 }))
             }
             _ => bail!("`native-tree=` and `native-variant=` require each other and `native-lib=`"),
