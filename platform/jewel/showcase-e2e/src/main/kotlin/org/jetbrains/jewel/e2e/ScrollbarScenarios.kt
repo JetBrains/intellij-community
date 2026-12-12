@@ -21,6 +21,7 @@ public object ScrollbarScenarios {
             ShowcaseE2eTags.SCROLLBARS_CONTAINER_LAZY_ROW,
             ShowcaseE2eTags.SCROLLBARS_CONTAINER_GRID_DEFAULT,
             ShowcaseE2eTags.SCROLLBARS_CONTAINER_GRID_SPAN_AWARE,
+            ShowcaseE2eTags.SCROLLBARS_CONTAINER_2D,
         )
 
     private val modifierPaneTags =
@@ -30,6 +31,7 @@ public object ScrollbarScenarios {
             ShowcaseE2eTags.SCROLLBARS_MODIFIER_ALIGNED_COLUMN,
             ShowcaseE2eTags.SCROLLBARS_MODIFIER_ROW,
             ShowcaseE2eTags.SCROLLBARS_MODIFIER_LAZY_ROW,
+            ShowcaseE2eTags.SCROLLBARS_MODIFIER_2D,
         )
 
     /** Opens the scrollbars view and runs every scenario of this group, each isolated from the next. */
