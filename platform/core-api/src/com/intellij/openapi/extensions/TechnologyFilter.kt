@@ -32,6 +32,12 @@ interface TechnologyFilter {
    */
   fun getModificationCount(project: Project): Long
 
+  /**
+   * Returns when the stored settings of [project] are loaded and [project] has an enabled technology.
+   * Returns at once when the product declares no technology, or when [project] can have no enabled technology.
+   */
+  suspend fun awaitLoaded(project: Project) {}
+
   companion object {
     /**
      * Tells that the result of [isApplicable] changed for a project.
