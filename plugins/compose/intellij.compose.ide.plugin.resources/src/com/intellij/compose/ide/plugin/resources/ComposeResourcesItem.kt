@@ -12,6 +12,9 @@ import com.intellij.psi.util.PsiTreeUtil.findChildrenOfType
 import com.intellij.psi.util.parentOfType
 import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlTag
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
+import org.jetbrains.kotlin.idea.base.projectStructure.getKaModuleOfTypeSafe
+import org.jetbrains.kotlin.idea.base.projectStructure.openapiModule
 import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.idea.stubindex.KotlinPropertyShortNameIndex
@@ -111,8 +114,9 @@ internal data class ResourceItem(
 
       val type = ResourceType.fromString(templateStrings.first().substringBefore(':'))
       val paths = declaration.getPaths(type, templateStrings)
-      // Resolve Extension declarations have no module; use the source module for resource navigation.
-      val module = declaration.module ?: sourceModule
+      val module = declaration.module
+                   ?: declaration.getKaModuleOfTypeSafe<KaSourceModule>(declaration.project, useSiteModule = null)?.openapiModule
+                   ?: sourceModule
       return ResourceItem(
         type = type,
         id = templateStrings.first(),

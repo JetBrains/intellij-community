@@ -4,6 +4,7 @@ package com.intellij.compose.ide.plugin.resources
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationAction
 import com.intellij.compose.ide.plugin.resources.psi.asUnderscoredIdentifier
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.psi.util.parentOfType
 import com.intellij.psi.xml.XmlTag
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -64,4 +65,16 @@ class PhysicalFilesComposeResourcesGotoDeclarationTest : ComposeResourcesGotoDec
 class ResolveExtensionComposeResourcesGotoDeclarationTest : ComposeResourcesGotoDeclarationTest() {
   override val accessorsMode: ComposeResourcesAccessorsMode
     get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
+
+  @Test
+  fun `a light property identifies its resource without a usage site`() = testComposeResourcesProject {
+    timeoutRunBlocking {
+      smartReadAction(project) {
+        val property = requireNotNull(resolveTestDrawable())
+        val item = requireNotNull(getResourceItem(property))
+        val expected = canonicalProjectFile("composeApp/src/commonMain/composeResources/drawable/test.png")
+        assertEquals(expected, item.getPsiElements().single().containingFile.virtualFile)
+      }
+    }
+  }
 }

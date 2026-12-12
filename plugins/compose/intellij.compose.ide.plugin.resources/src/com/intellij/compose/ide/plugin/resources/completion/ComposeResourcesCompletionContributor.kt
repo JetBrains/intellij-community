@@ -14,9 +14,7 @@ import com.intellij.compose.ide.plugin.resources.getComposeResourcesDir
 import com.intellij.compose.ide.plugin.resources.getResourceItem
 import com.intellij.compose.ide.plugin.resources.isComposeResClass
 import com.intellij.compose.ide.plugin.resources.isComposeResourceProperty
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
-import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtProperty
@@ -27,7 +25,6 @@ internal class ComposeResourcesCompletionContributor : CompletionContributor() {
   override fun fillCompletionVariants(parameters: CompletionParameters, resultSet: CompletionResultSet) {
     val resourceType = getComposeResourceType(parameters) ?: return
     val iconCache = ComposeResourcesGutterIconCache.getInstance(parameters.position.project)
-    val sourceModule = parameters.originalFile.module
 
     resultSet.runRemainingContributors(parameters) { completionResult ->
       val psiElement = completionResult.lookupElement.psiElement
@@ -38,7 +35,7 @@ internal class ComposeResourcesCompletionContributor : CompletionContributor() {
 
       if (psiElement !is KtProperty || !psiElement.isComposeResourceProperty) return@runRemainingContributors
       val result =
-        if (resourceType == ResourceType.DRAWABLE) completionResult.decorateDrawable(psiElement, sourceModule, iconCache)
+        if (resourceType == ResourceType.DRAWABLE) completionResult.decorateDrawable(psiElement, iconCache)
         else completionResult
       resultSet.passResult(result)
     }
@@ -56,10 +53,9 @@ private fun getComposeResourceType(parameters: CompletionParameters): ResourceTy
 
 private fun CompletionResult.decorateDrawable(
   psiElement: KtProperty,
-  sourceModule: Module?,
   iconCache: ComposeResourcesGutterIconCache,
 ): CompletionResult {
-  val resourceFile = psiElement.resolveResourceFile(sourceModule) ?: return this
+  val resourceFile = psiElement.resolveResourceFile() ?: return this
   val original = lookupElement
   val cachedIcon = iconCache.getIconIfCached(resourceFile)
 
@@ -70,11 +66,9 @@ private fun CompletionResult.decorateDrawable(
   return withLookupElement(decorated)
 }
 
-private fun KtProperty.resolveResourceFile(sourceModule: Module?): VirtualFile? {
-  // Resolve Extension declarations have no module; use the module of the completion file.
-  val module = module ?: sourceModule ?: return null
+private fun KtProperty.resolveResourceFile(): VirtualFile? {
   val resourceItem = getResourceItem(this) ?: return null
-  val composeResourcesDir = module.getComposeResourcesDir() ?: return null
+  val composeResourcesDir = resourceItem.module?.getComposeResourcesDir() ?: return null
   return resourceItem.paths.firstNotNullOfOrNull { path ->
     composeResourcesDir.findFileByRelativePath(path)
   }
