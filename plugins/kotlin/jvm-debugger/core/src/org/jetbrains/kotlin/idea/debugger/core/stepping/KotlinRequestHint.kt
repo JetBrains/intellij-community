@@ -317,7 +317,7 @@ private fun needTechnicalStepInto(context: SuspendContextImpl): Boolean {
         return true
     }
 
-    if (isInSuspendMethod(location) && isOnSuspendReturnOrReenter(location) && !hasUserCodeOnFirstLine(location.safeMethod())) {
+    if (isInSuspendMethod(location) && isOnSuspendReturnOrReenter(location) && !hasUserCodeOnFirstLine(location, context.debugProcess.positionManager)) {
         return true
     }
 
