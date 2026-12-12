@@ -137,10 +137,10 @@ internal class SmartPointerTrackerMemoryTest {
     /** A range shorter than the file, so the range pointer gets a self-pointer info, not a file info. */
     val RANGE: TextRange = TextRange(0, 1)
 
-    /** About 1.8 times the figure with the holder list, 392 B. The 256-slot holder map gave 1,704 B. */
+    /** About 1.5 times the figure with the holder list and the versioned element cache, 456 B. The 256-slot holder map gave 1,704 B. */
     const val MAX_BYTES_PER_FILE_POINTER: Long = 700
 
-    /** About twice the figure with the holder list, 136 B. */
+    /** About 1.3 times the figure with the versioned state and element cache, 231 B. Two versioned references per pointer gave 312 B. */
     const val MAX_BYTES_PER_RANGE_POINTER: Long = 300
 
     private val instrumentation: Instrumentation by lazy { ByteBuddyAgent.install() }
@@ -150,8 +150,8 @@ internal class SmartPointerTrackerMemoryTest {
      * The sum of the shallow sizes of the objects that [roots] own.
      *
      * The walk follows the instance fields and the array elements of an owned object. An owned object
-     * is a smart pointer object, a collection, an array or a text range. The walk does not follow a
-     * [Reference] referent. A PSI element, a virtual file, a project or a string is shared state: the
+     * is a smart pointer object, a versioned holder, a reference, a collection, an array or a text
+     * range. The walk does not follow a [Reference] referent. A PSI element, a virtual file, a project or a string is shared state: the
      * walk stops there and does not count it.
      *
      * The figure does not hold the entry of the tracker in the tracker map, and the cached pointer in
@@ -182,7 +182,9 @@ internal class SmartPointerTrackerMemoryTest {
       return valueClass.isArray ||
              value is TextRange ||
              value is SmartList<*> ||
+             value is Reference<*> ||
              name.startsWith("com.intellij.psi.impl.smartPointers.") ||
+             name.startsWith("com.intellij.psi.impl.source.tree.mvcc.") ||
              name.startsWith("com.intellij.util.containers.") ||
              name.startsWith("java.util.")
     }
