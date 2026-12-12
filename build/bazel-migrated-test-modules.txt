@@ -457,6 +457,7 @@ intellij.kotlin.base.facet.tests
 intellij.kotlin.base.util.tests
 intellij.kotlin.uast.tests
 intellij.kotlin.projectWizard.core.tests
+intellij.kotlin.projectWizard.compose.tests
 intellij.kotlin.base.plugin.tests
 intellij.kotlin.coverage.tests
 intellij.kotlin.injection.tests
