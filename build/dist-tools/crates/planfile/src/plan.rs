@@ -72,7 +72,7 @@ pub enum SourceKind {
 pub struct JarWriter {
     pub manifest: ManifestPolicy,
     pub merge_entities: bool,
-    /// The presigned native library whose native entries the jar leaves out, or empty. Only a reused
+    /// The native library whose native entries the jar leaves out, or empty. Only a reused
     /// `content_module_jar` packs such a jar.
     pub native_lib: String,
 }

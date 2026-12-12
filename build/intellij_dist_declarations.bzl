@@ -659,7 +659,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             )
             residual_jars.append(":" + target_name)
 
-        # A content module jar whose presigned library carries native files has a tree per platform. The payload takes
+        # A content module jar whose native library carries native files has a tree per platform. The payload takes
         # the tree of the one platform the set is for, chosen the way `_native_bin_files` chooses the OS of `bin/`.
         dist_platform_payload(
             name = name + "_platform_payload",

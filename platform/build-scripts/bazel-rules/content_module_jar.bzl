@@ -71,7 +71,7 @@ ContentModuleJarInfo = provider(
         target's label, which is not derivable from the files. Deduplication is therefore within a container here, where
         the action's flat list dedups across them as well - the packer needs one copy of a jar, a manifest needs the
         container that offered it.""",
-        # The jar leaves the presigned library's native entries out, as `JarPackager` does. The tree of each platform is
+        # The jar leaves the native entries of its native library out, as `JarPackager` does. The tree of each platform is
         # an action of its own, so the jar does not depend on the platform and a consumer builds one tree only.
         "native_lib_dir": "string: the `lib/` subdirectory that receives the native tree, empty without natives.",
         "native_trees": """dict of string to struct(tree, metadata): the native tree of each `HOST_PLATFORMS` token, with
@@ -485,7 +485,7 @@ One `PackContentModuleJar` action writes `<target>/<module>.jar` and `<target>/<
 in `ContentModuleJarInfo.relative_path`, and the file carries the same name. The action merges the entity lists of its
 sources.
 
-With `native_lib` and `native_lib_dir` set, the jar leaves the native entries of that presigned library out, and one
+With `native_lib` and `native_lib_dir` set, the jar leaves the native entries of that native library out, and one
 action per `HOST_PLATFORMS` token writes the platform's native files into `<target>.native_<platform>/native`. A consumer
 places the tree of its platform under `lib/<native_lib_dir>/`, the way `JarPackager` extracts the natives.""",
     implementation = _content_module_jar_impl,
@@ -527,7 +527,7 @@ ends up in the jar.""",
             default = "META-INF/plugin.xml",
         ),
         "native_lib": attr.string(
-            doc = "The Maven artifact name of the presigned library whose native files the jar leaves out, such as `jna`. Empty means no natives mode.",
+            doc = "The Maven artifact name of the native library whose native files the jar leaves out, such as `jna`. Empty means no natives mode.",
         ),
         "native_lib_dir": attr.string(
             doc = "The `lib/` subdirectory that receives the native tree, `presignedNativeLibs[native_lib]`. One directory name, no `/`.",
@@ -626,7 +626,7 @@ def _dist_platform_jar_impl(ctx):
         merged_module_names = [member.name for member in members],
         mnemonic = "PackContentModuleJar",
         progress_message = "Packing the platform jar of %{label}",
-        # A residual jar with a module member carries no native file: a module with a presigned library packs as a
+        # A residual jar with a module member carries no native file: a module with a native library packs as a
         # `content_module_jar`. A library-only jar keeps the native files of its libraries, as `JarPackager` does for a
         # library that the layout places.
         extra_flags = ["merge-entities=true"] + (["reject-native-entries=true"] if members else []),

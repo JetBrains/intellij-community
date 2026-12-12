@@ -165,7 +165,7 @@ def _platform_jar_test_impl(ctx):
     asserts.equals(env, ctx.attr.member_modules, list(info.member_modules))
 
     # The flag file in grammar order. A fixture of one library keeps its manifest. A jar with a module member
-    # rejects a native entry, because a presigned library packs as a `content_module_jar`. A library-only jar keeps them.
+    # rejects a native entry, because a native library packs as a `content_module_jar`. A library-only jar keeps them.
     expected = ["output=" + info.jar.path, "metadata-file=" + info.metadata.path]
     expected += ["keep-manifest=true"] if len(ctx.files.library_jars) == 1 and not ctx.attr.member_modules else []
     expected += ["merge-entities=true"] + (["reject-native-entries=true"] if ctx.attr.member_modules else [])
@@ -376,7 +376,7 @@ def content_module_jar_test_suite(name):
     )
     tests.append(refused + "_test")
 
-    # A content module jar with a presigned library reserves its natives, and one action per platform writes the tree.
+    # A content module jar with a native library reserves its natives, and one action per platform writes the tree.
     # The tool finds the jar of the native library by the Maven artifact name of its file name.
     natives_owner = name + "_natives"
     native.genrule(name = name + "_jna_jar", outs = [name + "_jna/jna-5.14.0.jar"], cmd = "touch $@", tags = ["manual"])
