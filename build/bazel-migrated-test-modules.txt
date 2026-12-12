@@ -408,6 +408,7 @@ intellij.searchEverywhereMl.typos.tests
 intellij.settingsRepository.tests
 intellij.settingsSync.core.tests
 intellij.settingsSync.tests
+intellij.sh.copyright.tests
 intellij.sh.terminal.frontend.tests
 intellij.sh.tests
 intellij.spring.boot.configYaml.tests.exploratory
