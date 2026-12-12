@@ -189,6 +189,7 @@ value class Id(<caret>val v: Int) {
 Vary these:
 - a type parameter;
 - an explicit and an inferred type argument;
+- a star projection, and an `out` or `in` projection;
 - a type alias;
 - a nullable type and a function type;
 - `Nothing`;
@@ -196,6 +197,21 @@ Vary these:
 - `Byte` and `Short`;
 - a `vararg` parameter;
 - the common supertype of two values, for example of two returned lambdas.
+
+When the action writes the type of a new variable, render it with `withShortDenotableSupertypes`.
+The type of a variable must be a supertype of its value.
+`withShortDenotableSubtypes` approximates the captured type of `*` to `Nothing`.
+
+KTIJ-41531, inspection "Incomplete destructuring declaration". The type of the new entry is the subtype approximation of a captured type.
+
+```kotlin
+value class Box<T>(val first: T, val second: T)
+fun b5(b: Box<*>) {
+    val (<caret>first: Any?) = b
+}
+// Expected: val (first: Any?, second: Any?) = b
+// Actual:   val (first: Any?, second: Nothing) = b   // INITIALIZER_TYPE_MISMATCH
+```
 
 KTIJ-40552, intention "Evaluate compile-time expression". The value is correct, but the unsigned suffix is lost.
 

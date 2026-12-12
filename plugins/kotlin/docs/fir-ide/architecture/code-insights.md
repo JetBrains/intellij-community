@@ -292,6 +292,7 @@ For each category that applies, add a negative test, a fix, or both.
 | Compiler plugins | Take modality and visibility from the symbol, not from the PSI. The all-open and JPA plugins change them. |
 | Language features | Add a test with the feature off for each `supportsFeature` gate. |
 | Generics | Compare argument types with the substituted `call.signature` parameters, not with the `call.symbol` parameters. Test a generic callee with an explicit type argument. |
+| Written types | Test a star-projected and an `out`-projected type when the fix writes a type. Render the type of a new variable with `withShortDenotableSupertypes`. See [Types](test-data-coverage.md#types). |
 | Location | Do not report in import directives, the package directive, or injected fragments if the check is not valid there. |
 | Java interoperability | Test Java getters and setters, Java fields, and SAM conversions. |
 | Suppression | An inspection that inspects other elements in one visit must check suppression for each reported element. |
