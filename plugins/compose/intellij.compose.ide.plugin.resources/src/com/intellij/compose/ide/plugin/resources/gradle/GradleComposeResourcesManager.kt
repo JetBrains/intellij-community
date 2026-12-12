@@ -66,7 +66,7 @@ internal class GradleComposeResourcesManager(private val project: Project) {
       val dirs = node.data.customComposeResourcesDirs.mapValues { (sourceSetName, customDirectoryPath) ->
         val (directoryPath, isCustom) = customDirectoryPath
         val sourceModule = sourceModules[sourceSetName] ?: when (sourceSetName) {
-          "androidMain" -> sourceModules["main"]
+          "androidMain" -> sourceModules["main"].takeUnless { "main" in node.data.customComposeResourcesDirs }
           else -> null
         }
         GradleComposeResourcesDir(moduleName, sourceSetName, Path.of(directoryPath), projectGroupName, sourceModule, isCustom)
