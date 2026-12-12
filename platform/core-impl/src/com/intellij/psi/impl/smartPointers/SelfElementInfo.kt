@@ -91,6 +91,10 @@ open class SelfElementInfo internal constructor(
     anchorIdentikit: Identikit.ByAnchor?,
     version: Long = InternalPsiVersioning.getCurrentPsiVersion(),
   ) {
+    val current = PsiVersionedField.get<SelfElementState>(_state, creationVersion, version)
+    if ((current?.startOffset ?: -1) == startOffset && (current?.endOffset ?: -1) == endOffset && current?.anchorIdentikit === anchorIdentikit) {
+      return
+    }
     val newState = if (startOffset < 0 && anchorIdentikit == null) {
       null
     } else {

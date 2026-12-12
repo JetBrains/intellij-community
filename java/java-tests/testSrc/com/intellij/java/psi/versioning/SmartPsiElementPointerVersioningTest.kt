@@ -793,6 +793,21 @@ internal class SmartPsiElementPointerVersioningTest {
     }
 
   /**
+   * A commit that does not move the range of a pointer must keep the stored state of the pointer.
+   * A new state in a new PSI version costs a payload map and a cleanup registration for each pointer.
+   */
+  @Test
+  fun `a commit keeps the state of a pointer whose range does not move`(): Unit = pointerTest { pointer, v0 ->
+    val stateBefore = assertNotNull(storedState(pointer))
+    edit(document.text.indexOf("int after"), "// after\n", commit = true)
+
+    runReadActionBlocking {
+      assertEquals(v0.psiRange, pointer.psiRange.asTextRange())
+    }
+    assertSame(stateBefore, storedState(pointer))
+  }
+
+  /**
    * Reading the range of a file smart pointer inside a frozen snapshot must not acquire a read lock.
    * With no cached document, the range is null, because a versioned environment does not read the content of a `VirtualFile`.
    */
@@ -932,6 +947,15 @@ internal class SmartPsiElementPointerVersioningTest {
       TextRange.create(assertNotNull(pointer.range)),
       TextRange.create(assertNotNull(pointer.psiRange)),
     )
+  }
+
+  private fun storedState(pointer: SmartPointerEx<*>): Any? {
+    val getElementInfo = SmartPsiElementPointerImpl::class.java.getDeclaredMethod("getElementInfo")
+    getElementInfo.isAccessible = true
+    val selfInfo = getElementInfo.invoke(pointer) as SelfElementInfo
+    val state = SelfElementInfo::class.java.getDeclaredField("_state")
+    state.isAccessible = true
+    return state.get(selfInfo)
   }
 
   private fun awaitBarrier(barrier: CountDownLatch) {
