@@ -11,6 +11,7 @@ import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.Project
+import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
@@ -30,8 +31,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.TimeUnit
 
-private val DEPTH = BlockSupport.INCREMENTAL_REPARSE_DEPTH_LIMIT + 10
-private val DEEP_EXPRESSION = "(".repeat(DEPTH) + "1" + ")".repeat(DEPTH)
+/** Each call adds two levels to the tree, so the chain is deeper than [BlockSupport.INCREMENTAL_REPARSE_DEPTH_LIMIT]. */
+private val DEEP_CHAIN = "new StringBuilder()" + ".append(1)".repeat(600)
 
 /**
  * Checks the lifetime of [BlockSupport.TREE_DEPTH_LIMIT_EXCEEDED] on a Java file.
@@ -54,10 +55,10 @@ class JavaTreeDepthLimitTest {
 
   @Test
   fun fileWithoutItsDeepExpressionLosesTheDepthMark(): Unit = timeoutRunBlocking {
-    val file = configureDeep("class A { int f = 1; void m() { int x = $DEEP_EXPRESSION; } }")
+    val file = configureDeep("class A { int f = 1; void m() { Object x = $DEEP_CHAIN; } }")
     val document = fixture.editor.document
-    val deepStart = document.text.indexOf("((")
-    change(document) { document.replaceString(deepStart, deepStart + DEEP_EXPRESSION.length, "2") }
+    val deepStart = document.text.indexOf(DEEP_CHAIN)
+    change(document) { document.replaceString(deepStart, deepStart + DEEP_CHAIN.length, "2") }
     waitForScheduledChecks()
     assertFalse(BlockSupport.isTooDeep(file), "the depth mark of the shallow file")
 
@@ -68,7 +69,7 @@ class JavaTreeDepthLimitTest {
 
   @Test
   fun fileWithItsDeepExpressionKeepsTheDepthMark(): Unit = timeoutRunBlocking {
-    val file = configureDeep("class A { int f = 1; void m() { int x = $DEEP_EXPRESSION; } void n() { int y = 2; } }")
+    val file = configureDeep("class A { int f = 1; void m() { Object x = $DEEP_CHAIN; } void n() { int y = 2; } }")
     val document = fixture.editor.document
     change(document) { document.insertString(document.text.indexOf("2;"), "3") }
     waitForScheduledChecks()
@@ -77,10 +78,10 @@ class JavaTreeDepthLimitTest {
 
   @Test
   fun checkKeepsTheMethodBodiesCollapsed(): Unit = timeoutRunBlocking {
-    val file = configureDeep("class A { void m() { int x = $DEEP_EXPRESSION; } void n() { int y = 2; } }")
+    val file = configureDeep("class A { void m() { Object x = $DEEP_CHAIN; } void n() { int y = 2; } }")
     val document = fixture.editor.document
-    val deepStart = document.text.indexOf("((")
-    change(document) { document.replaceString(deepStart, deepStart + DEEP_EXPRESSION.length, "1") }
+    val deepStart = document.text.indexOf(DEEP_CHAIN)
+    change(document) { document.replaceString(deepStart, deepStart + DEEP_CHAIN.length, "1") }
     waitForScheduledChecks()
     assertFalse(BlockSupport.isTooDeep(file), "the depth mark of the shallow file")
 
@@ -90,6 +91,24 @@ class JavaTreeDepthLimitTest {
         assertFalse((body.node as LazyParseableElement).isParsed, "the parse of the body of ${method.name}")
       }
     }
+  }
+
+  @Test
+  fun fullReparseOfTreeMadeDeepByPsiChangeReplacesTheFile(): Unit = timeoutRunBlocking {
+    val file = configure("class A { Object f = null; }")
+    writeCommandAction(project, "") {
+      val field = (file as PsiJavaFile).classes[0].fields[0]
+      val initializer = requireNotNull(field.initializer)
+      initializer.replace(JavaPsiFacade.getElementFactory(project).createExpressionFromText(DEEP_CHAIN, field))
+    }
+    assertFalse(BlockSupport.isTooDeep(file), "the depth mark after the PSI change")
+    val aClass = readAction { (file as PsiJavaFile).classes[0] }
+
+    val document = fixture.editor.document
+    change(document) { document.insertString(document.text.indexOf("A {") + 1, "B") }
+    assertTrue(BlockSupport.isTooDeep(file), "the depth mark after the full reparse")
+    assertEquals(document.text, readAction { file.text }, "the text of the file after the full reparse")
+    assertFalse(readAction { aClass.isValid }, "the class after the full reparse")
   }
 
   @Test
@@ -107,11 +126,11 @@ class JavaTreeDepthLimitTest {
   /** Creates a deep file that is not in the project, and commits a change of it, so the check registers the file. */
   private suspend fun createRegisteredFile(): GCWatcher {
     waitForScheduledChecks()
-    val text = "class B { void m() { int x = $DEEP_EXPRESSION; } }"
+    val text = "class B { void m() { Object x = $DEEP_CHAIN; } }"
     val file = readAction {
       PsiFileFactory.getInstance(project).createFileFromText("B.java", JavaFileType.INSTANCE, text, System.currentTimeMillis(), true)
     }
-    parseDeepPart(file, text, "((")
+    parseDeepPart(file, text, ".append")
 
     val documentManager = PsiDocumentManager.getInstance(project)
     val document = requireNotNull(readAction { documentManager.getDocument(file) })
@@ -129,7 +148,7 @@ class JavaTreeDepthLimitTest {
   }
 
   /** Configures the file and parses the deep method body, so the file gets the mark. */
-  private suspend fun configureDeep(text: String, deepPart: String = "(("): PsiFile {
+  private suspend fun configureDeep(text: String, deepPart: String = ".append"): PsiFile {
     val file = configure(text)
     parseDeepPart(file, text, deepPart)
     return file

@@ -112,7 +112,8 @@ internal class PsiSyntaxBuilderImpl(
     val rootNode = data.createRootAST(rootMarker)
     data.bind(rootMarker, rootNode as CompositeElement)
 
-    if (possiblyTooDeep && rootNode !is FileElement) {
+    val isReparseOrNotFile = originalTree != null || rootNode !is FileElement
+    if (possiblyTooDeep && isReparseOrNotFile) {
       val childNode: ASTNode? = rootNode.firstChildNode
       childNode?.putUserData(BlockSupport.TREE_DEPTH_LIMIT_EXCEEDED, true)
     }

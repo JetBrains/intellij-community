@@ -1058,7 +1058,8 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
     TreeElement rootNode = createRootAST(rootMarker);
     bind(rootMarker, (CompositeElement)rootNode);
 
-    if (possiblyTooDeep && !(rootNode instanceof FileElement)) {
+    boolean isReparseOrNotFile = myOriginalTree != null || !(rootNode instanceof FileElement);
+    if (possiblyTooDeep && isReparseOrNotFile) {
       ASTNode childNode = rootNode.getFirstChildNode();
       if (childNode != null) {
         childNode.putUserData(BlockSupport.TREE_DEPTH_LIMIT_EXCEEDED, Boolean.TRUE);
