@@ -2,14 +2,29 @@
 package com.intellij.compose.ide.plugin.resources
 
 import com.intellij.compose.ide.plugin.resources.psi.asUnderscoredIdentifier
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionFileCacheService
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.findKaSourceModule
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.lang.xml.XMLLanguage
+import com.intellij.openapi.components.service
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.parentOfType
+import com.intellij.psi.xml.XmlAttributeValue
+import com.intellij.psi.xml.XmlTag
+import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
+import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
+import org.jetbrains.kotlin.analysis.api.resolve.extensions.resolveExtensionScopeWithTopLevelDeclarations
+import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.asJava.namedUnwrappedElement
+import org.jetbrains.kotlin.idea.base.projectStructure.getKaModuleOfTypeSafe
 import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.idea.stubindex.KotlinPropertyShortNameIndex
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtProperty
 
 
@@ -66,19 +81,47 @@ internal interface ComposeResourcesBase {
    */
   fun getKotlinPropertyFromComposeResource(element: PsiElement): KtProperty? {
     val name = getName(element) ?: return null
-    val module = element.module ?: return null
     val project = element.project
     val composeResourcePath = element.containingFile.virtualFile.toNioPathOrNull() ?: return null
     val composeData = ComposeResourcesDataProvider.findProviderForProject(project)
                         ?.getComposeDataForResourceFile(element.containingFile) ?: return null
+    val tag = element.parentOfType<XmlTag>()?.name
+    val type = ResourceType.stringEntries.firstOrNull { it.typeName == tag } ?: ResourceType.fromPath(composeResourcePath)
+    val owner = composeData.sourceModule
+    if (isResolveExtensionFileGenerationEnabled && owner != null) {
+      val files = project.service<ComposeResourcesResolveExtensionFileCacheService>().getComposeResourcesDirectoryFiles(owner)
+      if (files != null) {
+        val identifier = Name.identifier(name)
+        if (files.none { identifier in it.getTopLevelCallableNames() }) return null
+        return owner.findKaSourceModule(project)?.findResourceProperty(composeData, identifier, type)
+      }
+    }
+
+    val module = element.module ?: return null
     // Non-conventional compose resources dirs can be anywhere, so we search in the whole project
     val searchScope =
       if (composeData.isCustomDirectory) GlobalSearchScope.projectScope(project) else GlobalSearchScope.moduleScope(module)
-    val typeReferenceText = ResourceType.fromPath(composeResourcePath).resourceName
     return KotlinPropertyShortNameIndex[name, project, searchScope]
       .filterIsInstance<KtProperty>() // even though it's called KotlinPropertyShortNameIndex it returns KtNamedDeclaration
       .filter { it.isTopLevel } // todo[alexandru.resiga] from 1.8.1 there will be only one declaration with that name
-      .firstOrNull { it.typeReference?.getTypeText() == typeReferenceText }
+      .firstOrNull { it.typeReference?.getTypeText() == type.resourceName }
+  }
+}
+
+@OptIn(KaExperimentalApi::class, KaAllowAnalysisOnEdt::class)
+private fun KaSourceModule.findResourceProperty(data: ComposeResourcesData, name: Name, type: ResourceType): KtProperty? {
+  val module = this
+  return allowAnalysisOnEdt {
+    analyze(module) {
+      resolveExtensionScopeWithTopLevelDeclarations.callables(name)
+        .mapNotNull { it.psi as? KtProperty }
+        .firstOrNull {
+          it.typeReference?.getTypeText() == type.resourceName &&
+          it.receiverTypeReference?.text == "${data.nameOfResClass}.${type.accessorName}" &&
+          it.containingKtFile.packageFqName.asString() == data.packageOfResClass &&
+          it.getKaModuleOfTypeSafe<KaSourceModule>(module.project, useSiteModule = module) == module
+        }
+    }
   }
 }
 
@@ -93,7 +136,8 @@ internal interface ComposeResourcesFileBase : ComposeResourcesBase {
 
 internal interface ComposeResourcesXmlBase : ComposeResourcesBase {
   override fun getPsiFile(element: PsiElement): PsiFile? = element.containingFile?.takeIf { it.language == XMLLanguage.INSTANCE }
-  override fun getName(element: PsiElement): String? = element.text.asUnderscoredIdentifier()
+  override fun getName(element: PsiElement): String? =
+    ((element as? XmlAttributeValue)?.value ?: element.text).asUnderscoredIdentifier()
   override val validInnerComposeResourcesDirNames: Set<String>
     get() = setOf("values")
   override val fusResourceBaseType: ComposeResourcesUsageCollector.ResourceBaseType
