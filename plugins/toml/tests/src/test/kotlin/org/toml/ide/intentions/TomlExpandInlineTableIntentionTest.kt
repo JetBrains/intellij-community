@@ -215,8 +215,6 @@ class TomlExpandInlineTableIntentionTest {
         baz = { qux = 42 }<caret>
     """)
 
-    private val previewExpected: Boolean get() = findIntention()?.startInWriteAction() == true
-
     private fun findIntention(): IntentionAction? = myFixture.availableIntentions.firstOrNull {
         val originalIntention = IntentionActionDelegate.unwrap(it)
         intentionClass == originalIntention::class
@@ -246,13 +244,12 @@ class TomlExpandInlineTableIntentionTest {
 
     // The intention, its preview and the event pump need the EDT.
     private fun launchAction(): Unit = timeoutRunBlocking {
+        withContext(Dispatchers.EDT) { UIUtil.dispatchAllInvocationEvents() }
+        val intention = findIntention() ?: error("Failed to find ${intentionClass.simpleName} intention")
         withContext(Dispatchers.EDT) {
-            UIUtil.dispatchAllInvocationEvents()
-
-            val intention = findIntention() ?: error("Failed to find ${intentionClass.simpleName} intention")
             val tomlIntention = intention is TomlElementBaseIntentionAction<*>
             if (tomlIntention) {
-                if (previewExpected) {
+                if (intention.startInWriteAction()) {
                     myFixture.checkPreviewAndLaunchAction(intention)
                 } else {
                     val previewInfo = IntentionPreviewPopupUpdateProcessor.getPreviewInfo(
@@ -272,13 +269,13 @@ class TomlExpandInlineTableIntentionTest {
 
         // The caret moves and the availability checks need the EDT.
         timeoutRunBlocking {
+            val intention = findIntention() ?: error("Failed to find ${intentionClass.simpleName} intention")
             withContext(Dispatchers.EDT) {
                 val selections = myFixture.editor.selectionModel.let { model ->
                     model.blockSelectionStarts.zip(model.blockSelectionEnds)
                         .map { TextRange(it.first, it.second + 1) }
                 }
 
-                val intention = findIntention() ?: error("Failed to find ${intentionClass.simpleName} intention")
                 for (pos in myFixture.file.text.indices) {
                     myFixture.editor.caretModel.moveToOffset(pos)
 
