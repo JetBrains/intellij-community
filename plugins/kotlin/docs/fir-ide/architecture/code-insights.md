@@ -286,7 +286,7 @@ For each category that applies, add a negative test, a fix, or both.
 | Resolution | A call can be ambiguous or unresolved. Do not assume one successful call. Handle `null` from every resolve call. |
 | Broken code | The PSI can contain error elements. Use `typeIfSafeToResolve`, `firstOrNull`, and `?:`. Do not use `!!`, `single()`, or `error()` on data from user code. |
 | Comments and formatting | The fix keeps all comments and KDoc once. Add a test with comments inside the changed range. |
-| Names | Test names that need backticks, `this@label`, labeled lambdas, and a name that shadows another one. |
+| Names | Test names that need backticks, `this@label`, labeled lambdas, and a name that shadows another one. When the fix adds more than one declaration, each new name must differ from the other new names. See [Names](test-data-coverage.md#names). |
 | Side effects | Do not remove an expression that can have a side effect, for example a custom getter, a delegate, or a call. |
 | Declarations | Handle `expect` and `actual` declarations together. Do not report "unused" on an `expect` declaration. |
 | Compiler plugins | Take modality and visibility from the symbol, not from the PSI. The all-open and JPA plugins change them. |

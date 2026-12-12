@@ -42,9 +42,13 @@ Some issues are about a refactoring or a code generation action. The same code f
 Vary these:
 - a name that needs backticks, such as `in`, `fun`, or `` `my name` ``;
 - the name `_`;
-- a `this@label` with a nested or a qualified class name.
+- a `this@label` with a nested or a qualified class name;
+- a name that one new declaration takes, and that another new declaration gets as a suggestion.
 
 Check the result and the action text.
+An action that adds more than one declaration must give each one its own name.
+A name validator checks only the declarations that already exist, so also compare each new name with the other new names.
+Let a property keep its own name, and give a new name to the property whose name is not available.
 
 KTIJ-41140, quick fix "Use 'my foo' as receiver". The fix drops the backticks, so the result has a syntax error.
 
@@ -56,6 +60,18 @@ fun Foo.b1() {
 }
 // Expected: `my foo`.bar()
 // Actual:   my foo . bar ()
+```
+
+KTIJ-41530, inspection "Incomplete destructuring declaration". The local `a` takes the name of property `a`, and the suggested name `a1` is the name of the next property.
+
+```kotlin
+value class Tri(val a: String, val a1: String, val b: String)
+fun b2(t: Tri) {
+    val a = ""
+    (val <caret>b) = t
+}
+// Expected: (val b, val a2 = a, val a1) = t
+// Actual:   (val b, val a1 = a, val a1) = t   // REDECLARATION
 ```
 
 More issues: KTIJ-41365, KTIJ-40167.
