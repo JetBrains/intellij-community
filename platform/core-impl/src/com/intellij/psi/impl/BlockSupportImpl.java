@@ -70,6 +70,11 @@ import java.util.List;
 public final class BlockSupportImpl extends BlockSupport {
   private static final Logger LOG = Logger.getInstance(BlockSupportImpl.class);
 
+  /** Returns the file that holds {@link #TREE_DEPTH_LIMIT_EXCEEDED} for a tree that a builder parses in {@code file}. */
+  public static @NotNull PsiFile getDepthMarkFile(@NotNull PsiFile file) {
+    return file.getOriginalFile();
+  }
+
   @Override
   public void reparseRange(@NotNull PsiFile file,
                            int startOffset,

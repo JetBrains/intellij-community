@@ -101,7 +101,7 @@ internal class PsiSyntaxBuilderImpl(
   override fun getTreeBuilt(): ASTNode {
     val rootMarker = prepareLightTree()
     val file = this.file
-    val possiblyTooDeep = file != null && BlockSupport.isTooDeep(file.getOriginalFile())
+    val possiblyTooDeep = file != null && BlockSupport.isTooDeep(BlockSupportImpl.getDepthMarkFile(file))
 
     if (originalTree != null && !possiblyTooDeep) {
       val diffLog = merge(originalTree, rootMarker, lastCommittedText!!)
@@ -336,7 +336,7 @@ internal class PsiSyntaxBuilderImpl(
   }
 
   private fun checkTreeDepth(maxDepth: Int, isFileRoot: Boolean, hasCollapsedChameleons: Boolean) {
-    val file = file?.originalFile ?: return
+    val file = file?.let(BlockSupportImpl::getDepthMarkFile) ?: return
     val flag = file.getUserData(BlockSupport.TREE_DEPTH_LIMIT_EXCEEDED)
     if (maxDepth > BlockSupport.INCREMENTAL_REPARSE_DEPTH_LIMIT) {
       if (flag != true) {
