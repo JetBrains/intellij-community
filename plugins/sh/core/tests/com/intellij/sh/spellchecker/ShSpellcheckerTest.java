@@ -4,7 +4,6 @@ package com.intellij.sh.spellchecker;
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection;
 import com.intellij.openapi.project.Project;
 import com.intellij.sh.ShTestData;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -38,6 +37,6 @@ public class ShSpellcheckerTest {
 
   private void doTest() {
     CodeInsightTestFixture myFixture = codeInsightFixture.get();
-    EdtTestUtil.runInEdtAndWait(() -> myFixture.testHighlighting(false, false, true, myTestName + ".sh"));
+    myFixture.testHighlighting(false, false, true, myTestName + ".sh");
   }
 }

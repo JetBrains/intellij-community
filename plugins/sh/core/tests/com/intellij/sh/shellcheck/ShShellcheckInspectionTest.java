@@ -105,11 +105,11 @@ public class ShShellcheckInspectionTest {
   private void applyIntentions(Class<? extends IntentionAction> intentionType) {
     CodeInsightTestFixture myFixture = codeInsightFixture.get();
     CaretModel caretModel = myFixture.getEditor().getCaretModel();
-    EdtTestUtil.runInEdtAndWait(() -> {
-      List<HighlightInfo> inspections = myFixture.doHighlighting(HighlightSeverity.WEAK_WARNING);
-      while (!inspections.isEmpty()) {
-
-        inspections.get(0).findRegisteredQuickFix((descriptor, range) -> {
+    List<HighlightInfo> inspections = myFixture.doHighlighting(HighlightSeverity.WEAK_WARNING);
+    while (!inspections.isEmpty()) {
+      HighlightInfo inspection = inspections.getFirst();
+      EdtTestUtil.runInEdtAndWait(() -> {
+        inspection.findRegisteredQuickFix((descriptor, range) -> {
           IntentionAction action = descriptor.getAction();
           if (intentionType.isInstance(action)) {
             caretModel.moveToOffset(range.getStartOffset());
@@ -117,8 +117,8 @@ public class ShShellcheckInspectionTest {
           }
           return null;
         });
-        inspections = myFixture.doHighlighting(HighlightSeverity.WARNING);
-      }
-    });
+      });
+      inspections = myFixture.doHighlighting(HighlightSeverity.WARNING);
+    }
   }
 }

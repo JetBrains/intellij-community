@@ -4,7 +4,7 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
 import com.intellij.codeInsight.daemon.impl.IdentifierHighlighterPassFactory
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.util.Segment
 import com.intellij.openapi.util.TextRange
@@ -16,8 +16,7 @@ import com.intellij.testFramework.ExtensionTestUtil.maskExtensions
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -48,14 +47,18 @@ class ShHighlightUsagesTest {
     doTest("2:10/7 my_func", "6:1/7 my_func")
   }
 
-  private suspend fun doTest(vararg expectedHighlighting: String) {
-    withContext(Dispatchers.EDT) {
+  private fun doTest(vararg expectedHighlighting: String) {
+    runInEdtAndWait(writeIntent = false) {
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project) {
-        myFixture.setReadEditorMarkupModel(true)
-        myFixture.configureByFile("$testName.sh")
+        runInEdtAndWait {
+          myFixture.setReadEditorMarkupModel(true)
+          myFixture.configureByFile("$testName.sh")
+        }
         myFixture.doHighlighting()
-        val actualHighlighters = getIdentifierHighlighters(myFixture.editor)
-        val actualHighlighterStrings = stringify(actualHighlighters, myFixture.editor)
+        val actualHighlighterStrings = runReadActionBlocking {
+          val editor = myFixture.editor
+          stringify(getIdentifierHighlighters(editor), editor)
+        }
         assertThat(actualHighlighterStrings).containsExactlyInAnyOrderElementsOf(expectedHighlighting.toList())
       }
     }
