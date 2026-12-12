@@ -8,7 +8,6 @@ import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.psi.PsiFile
@@ -17,6 +16,7 @@ import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.runInEdtAndGet
 import com.jetbrains.jsonSchema.JsonSchemaHighlightingTestFixture
 import com.jetbrains.jsonSchema.impl.inspections.JsonSchemaComplianceInspection
 import com.sun.net.httpserver.HttpServer
@@ -24,7 +24,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -144,9 +143,9 @@ class JsonSchemaRemoteRefTest {
 
   // region helpers
 
-  private suspend fun waitSchemaHighlights(psiFile: PsiFile): List<HighlightInfo> =
-    withContext(Dispatchers.EDT) {
-      schemaHighlights(testAnalyzer.waitHighlighting(psiFile, HighlightSeverity.WARNING))
+  private fun waitSchemaHighlights(psiFile: PsiFile): List<HighlightInfo> =
+    runInEdtAndGet(writeIntent = false) {
+      schemaHighlights(testAnalyzer.waitHighlightingSurviveCancellations(psiFile, HighlightSeverity.WARNING))
     }
 
   private fun schemaHighlights(highlights: List<HighlightInfo>): List<HighlightInfo> =
