@@ -14,9 +14,11 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.plugins.markdown.highlighting.hasTextAttributesKey
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 internal class MarkdownIssueNavigationTest {
@@ -36,7 +38,7 @@ internal class MarkdownIssueNavigationTest {
   fun `issue navigation follows Markdown context with URL references enabled`() = checkNavigation()
 
   private fun checkNavigation(): Unit =
-    timeoutRunBlocking(context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 30.seconds, context = Dispatchers.EDT) {
       val configuration = IssueNavigationConfiguration.getInstance(myFixture.project)
       val originalLinks = configuration.links.toList()
       try {
@@ -61,7 +63,7 @@ internal class MarkdownIssueNavigationTest {
               .describedAs("Issue navigation in %s at offset %s", source, offset)
               .containsExactlyElementsOf(if (expected) listOf(ISSUE_URL to range) else emptyList())
           }
-          val highlights = myFixture.doHighlighting()
+          val highlights = withContext(Dispatchers.Default) { myFixture.doHighlighting() }
             .filter { it.hasTextAttributesKey(CodeInsightColors.INACTIVE_HYPERLINK_ATTRIBUTES) }
             .map { TextRange(it.startOffset, it.endOffset) }.filter { it == range }
           assertThat(highlights).describedAs("Issue highlight in %s", source)

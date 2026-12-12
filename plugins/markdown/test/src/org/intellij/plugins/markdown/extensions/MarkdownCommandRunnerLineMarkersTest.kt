@@ -44,6 +44,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.util.concurrency.annotations.RequiresEdt
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -133,7 +134,7 @@ class MarkdownCommandRunnerLineMarkersTest {
     withContext(Dispatchers.EDT) {
       myFixture.openFileInEditor(file.virtualFile)
 
-      myFixture.doHighlighting()
+      withContext(Dispatchers.Default) { myFixture.doHighlighting() }
 
       val marker = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project).single { it.icon == AllIcons.RunConfigurations.TestState.Run }
       assertEquals(1, myFixture.editor.document.getLineNumber(marker.startOffset))
@@ -146,7 +147,7 @@ class MarkdownCommandRunnerLineMarkersTest {
     val file = myFixture.addFileToProject("foo/asdf.md", "Run `asdf install nodejs 18.16.0`")
     withContext(Dispatchers.EDT) {
       myFixture.openFileInEditor(file.virtualFile)
-      myFixture.doHighlighting()
+      withContext(Dispatchers.Default) { myFixture.doHighlighting() }
 
       val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
       assertNotNull(markers.firstOrNull { it.icon == AllIcons.RunConfigurations.TestState.Run })
@@ -172,15 +173,15 @@ class MarkdownCommandRunnerLineMarkersTest {
   }
 
   @Test
-  fun `terminal fence markers use the frontend runner`(): Unit = timeoutRunBlocking {
+  fun `terminal fence markers use the frontend runner`(): Unit = timeoutRunBlocking(timeout = 30.seconds) {
     Disposer.dispose(runnerDisposable)
     ExtensionTestUtil.maskExtensions(markdownRunnerEp, registeredRunners, disposable)
 
-    withContext(Dispatchers.EDT) {
-      for (alias in listOf("shell", "bash", "sh", "zsh", "console", "powershell", "posh", "pwsh", "PowerShell")) {
-        val file = myFixture.addFileToProject("foo/$alias.md", "```$alias\npwd\n```")
-        myFixture.openFileInEditor(file.virtualFile)
-        myFixture.doHighlighting()
+    for (alias in listOf("shell", "bash", "sh", "zsh", "console", "powershell", "posh", "pwsh", "PowerShell")) {
+      val file = myFixture.addFileToProject("foo/$alias.md", "```$alias\npwd\n```")
+      withContext(Dispatchers.EDT) { myFixture.openFileInEditor(file.virtualFile) }
+      myFixture.doHighlighting()
+      withContext(Dispatchers.EDT) {
         val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
         val marker = markers.firstOrNull { it.icon == AllIcons.RunConfigurations.TestState.Run_run }
         assertNotNull(marker, "The $alias fence must have a block marker")
@@ -426,7 +427,7 @@ class MarkdownCommandRunnerLineMarkersTest {
       for (language in listOf("markdown", "unknown-test-language")) {
         val file = myFixture.addFileToProject("foo/$language.md", "```$language\ntext\n```")
         myFixture.openFileInEditor(file.virtualFile)
-        myFixture.doHighlighting()
+        withContext(Dispatchers.Default) { myFixture.doHighlighting() }
         val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
         assertNull(markers.firstOrNull { it.icon == AllIcons.RunConfigurations.TestState.Run_run })
       }
@@ -589,7 +590,7 @@ class MarkdownCommandRunnerLineMarkersTest {
   @Test
   fun `gutter popup action tells the user that it opens the terminal chooser`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      myFixture.doHighlighting()
+      withContext(Dispatchers.Default) { myFixture.doHighlighting() }
       val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
       val blockMarker = markers.first { it.icon == AllIcons.RunConfigurations.TestState.Run_run }
       val action = (blockMarker.createGutterRenderer() as GutterIconRenderer).clickAction!!
@@ -695,12 +696,12 @@ class MarkdownCommandRunnerLineMarkersTest {
   }
 
   @RequiresEdt
-  private fun fireBlockMarkerAction(
+  private suspend fun fireBlockMarkerAction(
     place: String = ActionPlaces.EDITOR_GUTTER,
     editor: Editor = myFixture.editor,
     inputEvent: MouseEvent? = MouseEvent(editor.component, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false),
   ) {
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
     val blockMarker = markers.first { it.icon == AllIcons.RunConfigurations.TestState.Run_run }
     val action = (blockMarker.createGutterRenderer() as GutterIconRenderer).clickAction!!

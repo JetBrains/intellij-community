@@ -411,7 +411,7 @@ class MarkdownBackgroundHighlightingTest {
       val kept = getBackgroundHighlighters().single { it.textRange == TextRange(1, 2) }
 
       myFixture.type("c")
-      myFixture.doHighlighting()
+      withContext(Dispatchers.Default) { myFixture.doHighlighting() }
 
       val after = getBackgroundHighlighters()
       assertSame(kept, after.single { it.textRange == TextRange(1, 2) })
@@ -463,13 +463,13 @@ class MarkdownBackgroundHighlightingTest {
   }
 
   /** Opens [text] in an editor of 80 by 10 columns without the caret row. A non-null [key] gets the [background] color. */
-  private fun configureEditor(text: String, key: TextAttributesKey? = null, background: Color = Color.RED): Editor {
+  private suspend fun configureEditor(text: String, key: TextAttributesKey? = null, background: Color = Color.RED): Editor {
     myFixture.configureByText("test.md", text)
     val editor = myFixture.editor
     editor.settings.isCaretRowShown = false
     if (key != null) editor.colorsScheme.setAttributes(key, TextAttributes(null, background, null, null, Font.PLAIN))
     EditorTestUtil.setEditorVisibleSize(editor, 80, 10)
-    myFixture.doHighlighting()
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     return editor
   }
 

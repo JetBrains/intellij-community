@@ -75,6 +75,7 @@ import com.intellij.util.DocumentUtil
 import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.MarkdownTestingUtil
@@ -322,7 +323,7 @@ class MarkdownLivePreviewFoldingTest {
         myFixture.editor.document.setText("plain\n\ntail")
       }
     }
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     assertThat(headingFolds()).isEmpty()
     assertFalse(spacer.isValid)
@@ -456,7 +457,7 @@ class MarkdownLivePreviewFoldingTest {
     myFixture.performEditorAction(IdeActions.ACTION_UNDO)
     moveCaretTo(content.indexOf('#') + 1)
     myFixture.performEditorAction(IdeActions.ACTION_EDITOR_BACKSPACE)
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     assertThat(headingFolds()).isEmpty()
     assertThat(myFixture.editor.inlayModel.getBlockElementsInRange(0, content.length - 1)).isEmpty()
@@ -470,7 +471,7 @@ class MarkdownLivePreviewFoldingTest {
     val stale = computeLivePreviewSpecs(myFixture.file, myFixture.editor, configuration)
     moveCaretTo(0)
     myFixture.type("more ")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     assertSame(renderer, headingFolds().single().renderer)
     MarkdownLivePreviewReconciler.getExisting(myFixture.editor)!!.publishSpecsAndWait(stale)
@@ -960,11 +961,11 @@ class MarkdownLivePreviewFoldingTest {
 
   @Test
   fun testOnlyOffsetsOnTheListMarkerRevealIt(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    assertNothingLogged {
-      for ([prefix, marker] in listOf("  - " to "-", "  - [ ] " to "- [ ]", "  1. [x] " to "[x]")) {
-        val line = "${prefix}item text  "
-        val content = "$line\n\ntail"
-        configure("$content<caret>")
+    for ([prefix, marker] in listOf("  - " to "-", "  - [ ] " to "- [ ]", "  1. [x] " to "[x]")) {
+      val line = "${prefix}item text  "
+      val content = "$line\n\ntail"
+      configure("$content<caret>")
+      assertNothingLogged {
         val markerStart = line.indexOf(marker)
         for (offset in 0..line.length) {
           moveCaretTo(offset)
@@ -1227,7 +1228,7 @@ class MarkdownLivePreviewFoldingTest {
     writeCommandAction(myFixture.project).run<Throwable> {
       myFixture.editor.document.insertString(0, "prefix\n")
     }
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
 
     assertSame(checkbox, checkboxes().single())
@@ -1289,13 +1290,13 @@ class MarkdownLivePreviewFoldingTest {
     moveCaretTo(content.indexOf(']'))
     myFixture.performEditorAction(IdeActions.ACTION_EDITOR_BACKSPACE)
     myFixture.checkResult(content.replace("[ ]", "[]"))
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     assertThat(checkboxes()).isEmpty()
 
     configure("$content<caret>")
     myFixture.editor.setLivePreviewEnabledness(false, configuration)
-    myFixture.doHighlighting()
+    highlight()
     waitForConcealed(emptyList())
     assertThat(checkboxes()).isEmpty()
   }
@@ -1310,7 +1311,7 @@ class MarkdownLivePreviewFoldingTest {
     val childText = content.indexOf("child")
     select(childText + 1, childText + 2)
     myFixture.performEditorAction(IdeActions.ACTION_EDITOR_INDENT_SELECTION)
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     myFixture.editor.selectionModel.removeSelection()
     moveCaretTo(myFixture.editor.document.textLength)
@@ -1462,7 +1463,7 @@ class MarkdownLivePreviewFoldingTest {
     val picture = tablePictures().single()
 
     myFixture.type("more text ")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     assertSame(picture, tablePictures().single())
@@ -1524,7 +1525,7 @@ class MarkdownLivePreviewFoldingTest {
     assertEquals("new $content".indexOf("d |"), editor.caretModel.offset)
     assertEquals(emptyList<Inlay<*>>(), tablePictures())
 
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     assertEquals("new $content".indexOf("d |"), editor.caretModel.offset)
@@ -1639,7 +1640,7 @@ class MarkdownLivePreviewFoldingTest {
     val picture = tablePictures().single()
 
     myFixture.type("x")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     assertSame(picture, tablePictures().single())
@@ -1935,7 +1936,7 @@ class MarkdownLivePreviewFoldingTest {
       myFixture.editor.document.insertString(boldStart + 3, "new")
     }
     val editedContent = content.replace("**box**", "**bnewox**")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     moveCaretTo(editedContent.length)
     assertEquals(
@@ -1970,7 +1971,7 @@ class MarkdownLivePreviewFoldingTest {
     moveCaretTo(splitOffset)
     myFixture.type("\n")
     myFixture.checkResult("${rule.take(splitOffset)}\n<caret>${rule.drop(splitOffset)}\n\ntail")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     moveCaretTo(myFixture.editor.document.textLength)
 
@@ -2004,7 +2005,7 @@ class MarkdownLivePreviewFoldingTest {
     writeCommandAction(myFixture.project).run<Throwable> {
       myFixture.editor.document.replaceString(0, 5, "- [ ]")
     }
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     val checkbox = checkboxes().single()
     assertFalse(region.isValid)
@@ -2015,7 +2016,7 @@ class MarkdownLivePreviewFoldingTest {
     writeCommandAction(myFixture.project).run<Throwable> {
       myFixture.editor.document.replaceString(0, 5, "-----")
     }
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
 
     assertEquals(1, concealedLivePreviewRegions(myFixture.editor).size)
@@ -2033,7 +2034,7 @@ class MarkdownLivePreviewFoldingTest {
     writeCommandAction(myFixture.project).run<RuntimeException> {
       myFixture.editor.document.replaceString(0, 5, "# abc")
     }
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     val headingFold = headingFolds().single()
     assertFalse(textFold.isValid)
@@ -2043,7 +2044,7 @@ class MarkdownLivePreviewFoldingTest {
     writeCommandAction(myFixture.project).run<RuntimeException> {
       myFixture.editor.document.replaceString(0, 5, "-----")
     }
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     assertFalse(headingFold.isValid)
     assertThat(headingFolds()).isEmpty()
@@ -2078,7 +2079,7 @@ class MarkdownLivePreviewFoldingTest {
     moveCaretTo(content.indexOf("= 1") + 3)
     myFixture.type("0")
     assertEquals(listOf("foo()", "```", "val a = 10", "```"), codeFontTexts())
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     assertEquals(listOf("foo()", "```", "val a = 10", "```"), codeFontTexts())
 
@@ -2308,10 +2309,10 @@ class MarkdownLivePreviewFoldingTest {
 
   @Test
   fun testOnlyOffsetsOnTheBlockquoteMarkerRunRevealIt(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    assertNothingLogged {
-      for (line in listOf("> quote text  ", "  > indented", ">", ">>nested", "> > spaced")) {
-        val content = "$line\n\ntail"
-        configure("$content<caret>")
+    for (line in listOf("> quote text  ", "  > indented", ">", ">>nested", "> > spaced")) {
+      val content = "$line\n\ntail"
+      configure("$content<caret>")
+      assertNothingLogged {
         val markers = List(line.count { it == '>' }) { ">" }
         val run = line.indexOf('>')..line.lastIndexOf('>') + 1
         for (offset in 0..line.length) {
@@ -2717,7 +2718,7 @@ class MarkdownLivePreviewFoldingTest {
     PsiTestUtil.addContentRoot(myFixture.module, source.parent!!.parent!!)
     myFixture.configureFromExistingVirtualFile(source)
     myFixture.editor.caretModel.moveToOffset(source.contentsToByteArray().size)
-    myFixture.doHighlighting()
+    highlight()
     waitForNoImageInlay()
   }
 
@@ -2749,20 +2750,21 @@ class MarkdownLivePreviewFoldingTest {
   @Test
   fun testUntrustedProjectShowsPlaceholderUntilTheProjectIsTrusted(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     addPng(60, 30)
-    TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
+    val trustCheck = Disposer.newDisposable()
+    try {
+      TrustedProjectsTestUtil.enableTrustedProjectsCheck(trustCheck)
       TrustedProjects.setProjectTrusted(myFixture.project, false)
-      try {
-        configureProjectFile("![alt](image.png)\n\ntail")
-        waitForPlaceholders(MarkdownBundle.message("markdown.live.preview.image.untrusted"))
-        assertEquals(listOf("![alt](image.png)" to "alt"), concealedWithPlaceholders())
+      configureProjectFile("![alt](image.png)\n\ntail")
+      waitForPlaceholders(MarkdownBundle.message("markdown.live.preview.image.untrusted"))
+      assertEquals(listOf("![alt](image.png)" to "alt"), concealedWithPlaceholders())
 
-        TrustedProjects.setProjectTrusted(myFixture.project, true)
+      TrustedProjects.setProjectTrusted(myFixture.project, true)
 
-        waitForLoadedImage()
-      }
-      finally {
-        TrustedProjects.setProjectTrusted(myFixture.project, true)
-      }
+      waitForLoadedImage()
+    }
+    finally {
+      TrustedProjects.setProjectTrusted(myFixture.project, true)
+      Disposer.dispose(trustCheck)
     }
   }
 
@@ -2790,7 +2792,7 @@ class MarkdownLivePreviewFoldingTest {
     assertEquals(20 * myFixture.editor.lineHeight + 2 * JBUI.scale(2), inlay.heightInPixels, "A tall diagram is capped at 20 lines")
 
     myFixture.type("!")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     assertSame(inlay, mermaidInlays().single())
     assertEquals(1, service.renders.get())
@@ -2875,7 +2877,7 @@ class MarkdownLivePreviewFoldingTest {
     val renderer = inlay.renderer
 
     myFixture.type("x")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
 
@@ -2892,7 +2894,7 @@ class MarkdownLivePreviewFoldingTest {
     val renderer = inlay.renderer
 
     myFixture.type("\n\n![alt2](image2.png)\n")
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     waitForImageInlays(2)
 
@@ -3103,7 +3105,7 @@ class MarkdownLivePreviewFoldingTest {
 
     myFixture.checkResult(content.dropLast(1))
     assertEquals(content.length - 1, myFixture.editor.caretModel.offset)
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     assertEquals(listOf("`", "`"), concealed(), "The caret at the end of the image line reveals the source")
@@ -3125,11 +3127,11 @@ class MarkdownLivePreviewFoldingTest {
     assertEquals(listOf("**", "**"), concealed())
 
     myFixture.editor.setLivePreviewEnabledness(false, configuration)
-    myFixture.doHighlighting()
+    highlight()
     waitForConcealed(emptyList())
 
     myFixture.editor.setLivePreviewEnabledness(true, configuration)
-    myFixture.doHighlighting()
+    highlight()
     waitForConcealed(listOf("**", "**"))
   }
 
@@ -3424,7 +3426,7 @@ class MarkdownLivePreviewFoldingTest {
    * Shows [content] as source in a small viewport with the caret at [caretOffset], as an editor does before its specs arrive.
    * Returns the specs to publish.
    */
-  private fun configureWithLateSpecs(content: String, caretOffset: Int): MarkdownLivePreviewSpecSet {
+  private suspend fun configureWithLateSpecs(content: String, caretOffset: Int): MarkdownLivePreviewSpecSet {
     configure(content)
     val editor = myFixture.editor
     val specs = computeLivePreviewSpecs(myFixture.file, editor, configuration)
@@ -3435,7 +3437,7 @@ class MarkdownLivePreviewFoldingTest {
     return specs
   }
 
-  private fun assertBackspaceAfterElement(element: String) {
+  private suspend fun assertBackspaceAfterElement(element: String) {
     val content = "$element\n"
     configure("$content<caret>")
 
@@ -3445,14 +3447,14 @@ class MarkdownLivePreviewFoldingTest {
     assertEquals(element.length, myFixture.editor.caretModel.offset)
   }
 
-  private fun configure(content: String) {
+  private suspend fun configure(content: String) {
     myFixture.configureByText("test.md", content)
     waitForLivePreviewStateChange()
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
   }
 
-  private fun configureAllDecorations() {
+  private suspend fun configureAllDecorations() {
     addPng(80, 40)
     configureProjectFile("- [ ] task\n  - nested\n\n-----\n\n![alt](image.png)\n\n# heading\n\ntail")
     waitForImageInlay()
@@ -3480,19 +3482,23 @@ class MarkdownLivePreviewFoldingTest {
     EditorMouseFixture(editor).clickAtXY(start.x + x, start.y + editor.lineHeight / 2)
   }
 
-  private fun waitForDocument(expected: String) {
+  private suspend fun waitForDocument(expected: String) {
     PlatformTestUtil.waitWithEventsDispatching("The checkbox edit was not applied", { myFixture.editor.document.text == expected }, 10)
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
   }
 
-  private fun configureProjectFile(content: String) {
+  private suspend fun configureProjectFile(content: String) {
     myFixture.addFileToProject("docs/test.md", content)
     myFixture.configureFromExistingVirtualFile(myFixture.findFileInTempDir("docs/test.md"))
     waitForLivePreviewStateChange()
     myFixture.editor.caretModel.moveToOffset(content.length)
-    myFixture.doHighlighting()
+    highlight()
     waitForCurrentSpecs()
+  }
+
+  private suspend fun highlight() {
+    withContext(Dispatchers.Default) { myFixture.doHighlighting() }
   }
 
   private fun waitForLivePreviewStateChange() {

@@ -10,7 +10,6 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
 import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.EditorKind
@@ -24,11 +23,11 @@ import com.intellij.testFramework.configureInspections
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.EditorTextField
 import com.intellij.util.LocalTimeCounter
 import com.intellij.util.concurrency.annotations.RequiresEdt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.lang.MarkdownFileType
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -61,7 +60,7 @@ class CodeSpanReviewEditorHighlightingTest {
     DaemonCodeAnalyzerSettings.getInstance().isImportHintEnabled = false
     try {
       val daemonCodeAnalyzer = DaemonCodeAnalyzer.getInstance(project) as DaemonCodeAnalyzerImpl
-      withContext(Dispatchers.EDT) {
+      runInEdtAndWait(writeIntent = false) {
         ProductionDaemonTestUtil.runTestInProduction(false, daemonCodeAnalyzer) {
           checkCodeSpanColorAfterEdit(project, testDaemonCodeAnalyzer)
         }
@@ -76,36 +75,43 @@ class CodeSpanReviewEditorHighlightingTest {
   @RequiresEdt
   private fun checkCodeSpanColorAfterEdit(project: Project, testDaemonCodeAnalyzer: TestDaemonCodeAnalyzerImpl) {
     // Mirror CodeReviewMarkdownEditor.create: a raw text-field editor over a non-physical Dummy.md file.
-    val psiFile = PsiFileFactory.getInstance(project)
-      .createFileFromText("Dummy.md", MarkdownFileType.INSTANCE, "`code` tail", LocalTimeCounter.currentTime(), true, false)
-    val document = PsiDocumentManager.getInstance(project).getDocument(psiFile)!!
-    document.putUserData(DaemonCodeAnalyzer.INTERACTIVE_NON_PHYSICAL_DOCUMENT, project)
-
-    val editor = EditorFactory.getInstance()
-      .createEditor(document, project, psiFile.viewProvider.virtualFile, false, EditorKind.UNTYPED) as EditorEx
+    val psiFile = runInEdtAndGet {
+      PsiFileFactory.getInstance(project)
+        .createFileFromText("Dummy.md", MarkdownFileType.INSTANCE, "`code` tail", LocalTimeCounter.currentTime(), true, false)
+    }
+    val document = runInEdtAndGet { PsiDocumentManager.getInstance(project).getDocument(psiFile)!! }
+    val editor = runInEdtAndGet {
+      document.putUserData(DaemonCodeAnalyzer.INTERACTIVE_NON_PHYSICAL_DOCUMENT, project)
+      EditorFactory.getInstance()
+        .createEditor(document, project, psiFile.viewProvider.virtualFile, false, EditorKind.UNTYPED) as EditorEx
+    }
     try {
-      EditorTextField.setupTextFieldEditor(editor)
+      runInEdtAndWait {
+        EditorTextField.setupTextFieldEditor(editor)
 
-      editor.caretModel.moveToOffset(document.textLength)
-      EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor))
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+        editor.caretModel.moveToOffset(document.textLength)
+        EditorTracker.getInstance(project).setActiveEditorsInTests(listOf(editor))
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      }
 
-      val before = testDaemonCodeAnalyzer.waitHighlighting(psiFile, symbolSeverity)
+      val before = testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, symbolSeverity)
       assertTrue(isCodeSpanColored(before, document.text), "Code span must be colored initially")
 
       // Type a character at the end, outside the backticks.
-      WriteCommandAction.runWriteCommandAction(project) {
-        document.insertString(document.textLength, "x")
+      runInEdtAndWait {
+        WriteCommandAction.runWriteCommandAction(project) {
+          document.insertString(document.textLength, "x")
+        }
+        PsiDocumentManager.getInstance(project).commitAllDocuments()
+        editor.caretModel.moveToOffset(document.textLength)
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
       }
-      PsiDocumentManager.getInstance(project).commitAllDocuments()
-      editor.caretModel.moveToOffset(document.textLength)
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-      val after = testDaemonCodeAnalyzer.waitHighlighting(psiFile, symbolSeverity)
+      val after = testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, symbolSeverity)
 
       assertTrue(isCodeSpanColored(after, document.text), "Code span must stay colored after an edit outside it")
     }
     finally {
-      EditorFactory.getInstance().releaseEditor(editor)
+      runInEdtAndWait { EditorFactory.getInstance().releaseEditor(editor) }
     }
   }
 
