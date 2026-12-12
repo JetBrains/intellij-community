@@ -1,5 +1,16 @@
 {
   "guide": "See the copy-paste item of community/build/rust-tools/README.md.",
+  "duplicateScopes": [
+    "../../tools/bt",
+    "../../tools/vm",
+    "../dist-tools",
+    ".",
+    "../../tools/jscpd-test",
+    "!**/target/**",
+    "!**/out/**",
+    "!**/testdata/**"
+  ],
+  "duplicateLanguages": ["rust"],
   "unusedGuide": "See the dead-code item of community/build/rust-tools/README.md.",
   "unusedScopes": [
     "../../tools/bt",

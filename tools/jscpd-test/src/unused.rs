@@ -96,7 +96,7 @@ pub(crate) fn scope_args(base: &Path, entries: &[String]) -> Vec<String> {
             let scope = if entry.starts_with('!') || entry.contains('*') {
                 entry.to_owned()
             } else {
-                crate::config::normalize(&base.join(entry)).display().to_string()
+                crate::scope::normalize(&base.join(entry)).display().to_string()
             };
             ["--scope".to_owned(), scope]
         })

@@ -27,10 +27,8 @@ Do these steps before each commit and each amend of a Terminal change.
   - A test states its expected value in full, and a helper would hide the expectation.
   - A model and its RPC DTO are two types.
   - No module that both copies can load can hold the code.
-- The `--changed` of `code-gates.cmd` is not the `--changed` of jscpd, which the `duplicate-and-dead-code` skill
-  forbids.
-- The `.jscpd.json` and the `code-gates.json` in `community/plugins/terminal` and in `plugins/terminal` configure the
-  check.
+- The check runs `accio duplicates --match exact`. The `code-gates.json` in `community/plugins/terminal` and in
+  `plugins/terminal` configures it: `duplicateScopes` and `duplicateLanguages`.
 
 ## The commit message
 

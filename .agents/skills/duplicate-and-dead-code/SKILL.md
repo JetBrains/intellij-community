@@ -11,22 +11,20 @@ Each tool gives candidates, not a proof. Read each candidate before you act on i
 
 | Tool | What it finds | Use |
 |---|---|---|
-| jscpd exact, `--exit-code 1` | a copied text (Type-1) | the gate of an area |
-| jscpd `--ignore-identifiers --kind renamed` | a copy with renamed names (Type-2) | burn-down |
-| jscpd `--similarity 0.9 --kind ast` | two functions with one syntax tree (Type-3) | the copy lint |
-| jscpd `--semantic --kind semantic` | two functions that do one thing (Type-4) | the copy lint |
-| jscpd `--compare <a>/ <b>/` | the functions of `<a>` with no counterpart in `<b>` | a port or two implementations |
+| `accio duplicates --match exact` | a copied text (Type-1) | the gate of an area |
+| `accio duplicates --match renamed` | a copy with renamed names and other literals (Type-2) | burn-down |
+| `accio duplicates --match gapped` | a copy with a statement inserted, removed or rewritten | the copy lint |
+| `accio duplicates --match similar` | two functions that share 70 % of their tokens (Type-3) | the copy lint |
 | `accio locate '<question>' --mode semantic`, `accio context '<task>'` | the code of a behaviour or a task | the owner check |
 | `accio trace <Name> --direction callers`, `accio references <Name>` | the callers and every use of a name | the owner check, dead code |
 | `accio unused --scope <dir>/` | declarations, bundle keys and image variants used nowhere | dead code |
 
-Run jscpd only through
-`./community/tools/jscpd.cmd -c <config>`. `<config>` is the `.jscpd.json` of the area, for example
-`plugins/air/.jscpd.json`. An area without a `.jscpd.json` runs the commands without `-c` and has no exact gate. Write
-each JSON report to a temporary directory of your session. An area with `code_gates` in its `BUILD.bazel` runs its
-gate with `./community/tools/code-gates.cmd <area>`, for example `plugins/air`: the clones, the clone markers and the
-length of each Rust test file, with no lock of Bazel. `--changed` fails only on the clones of the change of the
-checkout. `--unused` runs its dead-code gate.
+Each kind of `--match` also lists the stricter kinds. `accio duplicates --help` says what each kind is and what accio
+leaves out. A file-name glob narrows a scope to a language: `--scope <dir>/ --scope '*.kt'`. An area with
+`code_gates` in its `BUILD.bazel` has a `code-gates.json`, whose `duplicateScopes` and `duplicateLanguages` give the
+scope of its gate. It runs its gate with `./community/tools/code-gates.cmd <area>`, for example `plugins/air`: the
+clones, the clone markers and the length of each Rust test file, with no lock of Bazel. `--changed` fails only on the
+clones of the change of the checkout. `--unused` runs its dead-code gate.
 
 ## Before a plan: the owner check
 
@@ -54,37 +52,22 @@ gated-off owner: move its live parts out, or write new code. When the check find
 ## Before a review: the copy lint
 
 The copy lint is a report, not a gate. Run it after the exact gate of the area passes, when the area has one. Give
-the touched directories and the directories of their owners: the scan compares only the files under the paths it gets.
+the touched directories and the directories of their owners: the scan compares only the files under the scopes it
+gets.
 
 ```bash
-./community/tools/jscpd.cmd -c <config> --similarity 0.9 --kind ast --absolute \
-  --reporters json --output <temp-dir>/ast <touched-dir>...
-./community/tools/jscpd.cmd -c <config> --semantic --semantic-scope same --kind semantic \
-  --semantic-same-threshold 0.9 --ignore '**/testSrc/**,**/test/**,**/tests/**,**/testFramework/**' \
-  --absolute --reporters json --output <temp-dir>/semantic <touched-dir>...
+accio duplicates --scope <touched-dir>/ --scope <owner-dir>/ --match similar --changed --base <base>
 ```
 
-Then keep the pairs that touch a file of the change. Run this from the repository root:
+`--changed` keeps the classes with a place on a line that the change since `<base>` touched. The other places of a
+class show where the copy came from. `diverged` lists the copies that the change edited at some places and not at the
+others: an edit that may have missed a copy.
 
-```bash
-{ git diff --name-only <base>; git ls-files --others --exclude-standard; } | sed "s|^|$PWD/|" \
-  | jq -R . | jq -s . > <temp-dir>/changed.json
-jq -r --slurpfile c <temp-dir>/changed.json '.duplicates[]
-  | select(.firstFile.name as $a | .secondFile.name as $b | $c[0] | index($a) or index($b))
-  | "\(.similarity) \(.firstFile.name):\(.firstFile.start)-\(.firstFile.end) ~ \(.secondFile.name):\(.secondFile.start)-\(.secondFile.end)"' \
-  <temp-dir>/ast/jscpd-report.json <temp-dir>/semantic/jscpd-report.json
-```
-
-Filter the report by file, not by `kind`. An `--kind ast` pair has `"kind": "similar"`.
-
-- Do not use `--changed` or `--baseline-from-ref`. Each makes a git worktree of the base revision with 1.4 million
-  files.
-- The first `--semantic` run on a machine needs `--semantic-download` (a model of 548 MB). The first run on a
-  directory takes minutes. A later run takes below 1 s.
-- Read each pair at 0.90 or more. Below 0.80, most pairs are two functions of one shape.
-- A pair in one file whose two parts are one line apart is a table, not a copy.
-- A pair that the change did not touch is a lead. Report it and do not fix it.
-- A pair that you keep needs a reason in the review: two sides that no shared module can hold, or a wire DTO and its
+- Read each `similar` class: it is a likeness, not a proven copy. Most `similar` pairs below a few statements are two
+  functions of one shape.
+- A class in one file whose places are one line apart is a table, not a copy.
+- A class that the change did not touch is a lead. Report it and do not fix it.
+- A class that you keep needs a reason in the review: two sides that no shared module can hold, or a wire DTO and its
   model.
 
 ## Dead code

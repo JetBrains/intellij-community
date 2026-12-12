@@ -1,11 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The facts file of a system, `code-gates.json` beside its `.jscpd.json`: the texts and the scope that both entries
-//! of the runner need. The Bazel rules pass the file to the runner, and the command line reads it from the directory
-//! of the system. A system without the file gets the defaults.
+//! The facts file of a system, `code-gates.json` in its directory: the texts and the scopes that the entries of the
+//! runner need. The Bazel rules pass the file to the runner, and the command line reads it from the directory of the
+//! system. The file marks the directory of a system, so each system has one.
 //!
 //! ```json
-//! {"guide": "See …", "unusedGuide": "See …", "unusedScopes": [".", "!**/generated/**"], "unusedLanguages": ["kotlin"],
+//! {"guide": "See …", "duplicateScopes": [".", "!**/gen/**"], "duplicateLanguages": ["kotlin", "rust"],
+//!  "unusedGuide": "See …", "unusedScopes": [".", "!**/generated/**"], "unusedLanguages": ["kotlin"],
 //!  "checkGuide": "See …", "checkLanguages": ["rust"], "index": {"closure": "plugins/air/"}}
 //! ```
 
@@ -24,6 +25,11 @@ pub(crate) const FILE_NAME: &str = "code-gates.json";
 pub(crate) struct Facts {
     /// One sentence that a failure of the copy-paste check prints, such as the guide to removing a clone.
     pub(crate) guide: String,
+    /// The scope entries of the copy-paste check, relative to the directory of the system, or patterns of accio.
+    pub(crate) duplicate_scopes: Vec<String>,
+    /// The languages of the copy-paste check, as accio names them, such as `kotlin`, `tsx` or `rust`. Empty: every
+    /// language that the runner knows the extensions of, see the `scope` module.
+    pub(crate) duplicate_languages: Vec<String>,
     /// One sentence that a failure of the unused check prints, such as the guide to removing dead code.
     pub(crate) unused_guide: String,
     /// The scope entries of the unused check, relative to the directory of the system, or patterns of accio.
@@ -56,6 +62,8 @@ impl Default for Facts {
     fn default() -> Self {
         Self {
             guide: String::new(),
+            duplicate_scopes: vec![".".to_owned()],
+            duplicate_languages: Vec::new(),
             unused_guide: String::new(),
             unused_scopes: vec![".".to_owned()],
             unused_languages: Vec::new(),
@@ -73,10 +81,13 @@ impl Facts {
         Self::parse(&text).map_err(|error| io::Error::other(format!("{}: {error}", file.display())).into())
     }
 
-    /// Reads the facts file of the system directory `system`, or answers the defaults when it has none.
+    /// Reads the facts file of the system directory `system`.
     pub(crate) fn of_system(system: &Path) -> Result<Self, Box<dyn Error>> {
         let file = system.join(FILE_NAME);
-        if file.is_file() { Self::read(&file) } else { Ok(Self::default()) }
+        if !file.is_file() {
+            return Err(io::Error::other(format!("{} has no {FILE_NAME}", system.display())).into());
+        }
+        Self::read(&file)
     }
 
     pub(crate) fn parse(text: &str) -> serde_json::Result<Self> {
@@ -84,26 +95,34 @@ impl Facts {
     }
 
     /// The value of `ACCIO_GATE` of the prebuilt index: the queries that the accio checks of the runner ask, `check` of
-    /// [`Self::check_languages`] and `unused` of [`Self::unused_languages`], such as
-    /// `check:java,rust unused:kotlin,java,rust`. A query without a language reads every language. accio then indexes
-    /// only the files that those queries read, and it refuses every other query of the index. Empty without a closure,
-    /// because a gate shapes only a closure index.
+    /// [`Self::check_languages`], `duplicates` of [`Self::duplicate_languages`] and `unused` of
+    /// [`Self::unused_languages`], such as `check:java,rust duplicates:kotlin,rust unused:kotlin,java,rust`. A query
+    /// without a language reads every language. accio then indexes only the files that those queries read, and it
+    /// refuses every other query of the index. Empty without a closure, because a gate shapes only a closure index.
     pub(crate) fn index_gate(&self) -> String {
         if self.index.closure.is_empty() {
             return String::new();
         }
-        let query = |name: &str, languages: &[String]| {
-            if languages.is_empty() {
-                name.to_owned()
-            } else {
-                format!("{name}:{}", languages.join(","))
-            }
-        };
         format!(
-            "{} {}",
-            query("check", &self.check_languages),
-            query("unused", &self.unused_languages)
+            "{} {} {}",
+            gate_query("check", &self.check_languages),
+            self.duplicates_gate(),
+            gate_query("unused", &self.unused_languages)
         )
+    }
+
+    /// The query of `ACCIO_GATE` that the copy-paste check asks, such as `duplicates:kotlin,rust`.
+    pub(crate) fn duplicates_gate(&self) -> String {
+        gate_query("duplicates", &self.duplicate_languages)
+    }
+}
+
+/// One query of `ACCIO_GATE`: `name`, or `name:<languages>` when the list names any.
+fn gate_query(name: &str, languages: &[String]) -> String {
+    if languages.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{name}:{}", languages.join(","))
     }
 }
 

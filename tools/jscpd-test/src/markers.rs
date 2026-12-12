@@ -2,7 +2,7 @@
 
 //! The check of the clone markers.
 //!
-//! jscpd skips the code between a line comment with its start marker and a line comment with its end marker. So each
+//! `accio duplicates` skips the code between a line comment with its start marker and a line comment with its end marker. So each
 //! start marker states the reason why the copy stays, in at least [`MIN_REASON_WORDS`] words, and each start marker has
 //! its end marker before the next start marker of the file. A marker in another form, such as a block comment, is not
 //! valid, because the check cannot read its reason.
@@ -10,7 +10,7 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-/// The literal marker text is split, so that jscpd does not read this file as a marked region.
+/// The literal marker text is split, so that accio does not read this file as a marked region.
 const MARKER_PREFIX: &str = concat!("jscpd", ":ignore-");
 
 /// A reason names the kept copy and why it stays, so one or two words are not a reason.

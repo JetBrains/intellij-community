@@ -1,5 +1,5 @@
 # The shared bash half of a polyglot `.cmd` wrapper in this directory: `bt.cmd`, `vm.cmd`, `trace.cmd`,
-# `bazel-build-run.cmd`, `jscpd.cmd` and `code-gates.cmd`, and `tools/openspec.cmd` of the Ultimate root. Each wrapper
+# `bazel-build-run.cmd` and `code-gates.cmd`, and `tools/openspec.cmd` of the Ultimate root. Each wrapper
 # starts a binary that Bazel provides, and each file holds a bash half and a CMD half. This file holds the seven steps
 # the bash halves share. `polyglot-wrapper.cmd` holds the three steps the CMD halves share. A wrapper sources this file after its bash
 # pin:
@@ -12,7 +12,7 @@
 #   polyglot_build_binary vm "$target" 78 vm log
 #   exec "$resolved" "$@"
 #
-# `polyglot_real_path` is the fifth step. `polyglot_build_binary` calls it, and `jscpd.cmd` calls it on its own.
+# `polyglot_real_path` is the fifth step. `polyglot_build_binary` calls it.
 # `polyglot_user_cache` is the sixth step. It is the one bash source of the path of the monorepo-tools cache, so
 # `tool-wrapper.sh`, `accio.cmd`, `kotlin.cmd` and `tools/jbdu.cmd` of the Ultimate root also source this file.
 # `polyglot_cached_build` is the seventh step: `polyglot_build_binary` behind a cache that the sources key.

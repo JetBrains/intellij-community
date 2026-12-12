@@ -54,9 +54,9 @@ follow it.
   so a positional filter of the target runs each test in one shard only. The repeatable argument
   `--wrapper-class-for-module=<module>=<class>` gives the tests of a module their own class. One target then runs the
   tests of several JUnit classes in one process, and the report holds one suite for each class.
-- `.jscpd.json`: the jscpd configuration of the copy-paste gate over the community workspaces: BT, the Air UI-lane
-  tooling, the distribution tools, this directory and `community/tools/jscpd-test`. The thresholds are those of
-  the Air gate, 50 tokens and 5 lines, and there is no baseline.
+- `code-gates.json`: the facts of the code gates over the community workspaces. Its `duplicateScopes` name BT, the Air
+  UI-lane tooling, the distribution tools, this directory and `community/tools/jscpd-test`. The thresholds are those
+  of the Air gate, 50 tokens and 5 lines, and there is no baseline.
 
 Cargo inherits `[lints]` inside one workspace only. There is no include across workspaces, and rules_rs reads the
 tables from the workspace `Cargo.toml`, not from `.cargo/config.toml`. rustfmt and clippy also find `rustfmt.toml` and
@@ -81,10 +81,10 @@ equal to the sources.
    `closure.txt`. `rust_tool_crate` declares it with `closure = True`.
 9. A `README.md` with the crate map and the gates.
 10. An `API.md` for each crate under the subset rule, with a table of the input that the crate refuses.
-11. No copy-paste clone. `//build/rust-tools:duplicate-code_test`, a `jscpd_test` of `community/tools/jscpd-test`,
-    scans every crate of a hub that `rust_tool_sources` names, through the `<crate>_sources` filegroup of the macro
-    core. Remove a clone by an extraction: a shared helper, a table test, a shared fake. A copy that must stay gets
-    the clone markers of jscpd, `// jscpd:ignore-start <reason>` and `// jscpd:ignore-end`, and the reason names the
+11. No copy-paste clone. `//build/rust-tools:duplicate-code_test`, an `accio_duplicates_test` of
+    `community/tools/jscpd-test`, runs `accio duplicates --match exact` over the Rust files of the `duplicateScopes` of
+    `code-gates.json`. Remove a clone by an extraction: a shared helper, a table test, a shared fake. A copy that must
+    stay gets the clone markers, `// jscpd:ignore-start <reason>` and `// jscpd:ignore-end`, and the reason names the
     kept copy and why it stays, in three words or more. A layout change that only hides a clone below the threshold
     does not remove it.
 12. No dead code, off for now. `//build/rust-tools:rust-tools-unused-code_test`, the `accio_unused_test` that
@@ -150,7 +150,7 @@ Each workspace keeps a thin binding with its own signature:
 bun community/build/rust-tools/sync.mjs --check            # exit 1 when a copy differs or is missing
 node --test community/build/rust-tools/sync.test.mjs
 cd community && ./bazel.cmd test //build/rust-tools/...     # the equal tables of the hubs, and no copy-paste clone
-./community/tools/jscpd.cmd -c community/build/rust-tools/.jscpd.json --reporters ai --exit-code 1   # the same scan
+./community/tools/code-gates.cmd community/build/rust-tools   # the same scan, with no Bazel
 ./bazel.cmd test //build/dist-tools:lints_equal_test     # the same tables from the ultimate root
 cargo fmt --check && cargo clippy --all-targets             # in each workspace directory of manifestPaths
 cd community && ./bazel.cmd test $(./bazel.cmd query 'kind(rust_fmt_test, //...)')   # every rustfmt test
@@ -203,8 +203,7 @@ same test of that copy.
    `COMMUNITY_WORKSPACE_LINTS` of `defs.bzl`. An ultimate hub goes into `//build/dist-tools:lints_equal_check` of
    the ultimate root.
 7. Run `cargo fmt` once over the workspace, in a commit without other changes.
-8. Add the `DEP_DATA` of the hub to `rust_tool_sources` of `duplicate-code_test` in `BUILD.bazel`, and the workspace
-   directory to `path` of `.jscpd.json`. Remove the clones that the test then finds.
+8. Add the workspace directory to `duplicateScopes` of `code-gates.json`. Remove the clones that the gate then finds.
 
 ## The idioms
 

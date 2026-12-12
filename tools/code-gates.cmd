@@ -7,12 +7,11 @@ GOTO :CMDSCRIPT
 # with no lock of Bazel: the copy-paste check by default, the copy-paste check of the change of the checkout with
 # `--changed`, the unused check with `--unused`, and the accio check of `.accio/rules.toml` with `--check`. `--index`
 # builds the accio index that CI gives to the accio tests, in the `ACCIO_HOME` of the build.
-# `<system>` is the directory of a `.jscpd.json`, relative to the checkout root, such as `plugins/air`.
+# `<system>` is the directory of a `code-gates.json`, relative to the checkout root, such as `plugins/air`.
 #
 # It starts the runner of the Bazel tests of `code_gates` (`community/tools/jscpd-test`) on its command line, so the
 # cases and their failures are those of the tests on CI. The module documentation of `src/cli.rs` describes the run.
-# The runner starts jscpd through `jscpd.cmd` and accio through `accio.cmd`, and each needs no Bazel when its path is
-# in the cache of the user.
+# The runner starts accio through `accio.cmd`, which needs no Bazel when its path is in the cache of the user.
 #
 # The runner comes from the `polyglot_cached_build` step of `polyglot-wrapper.sh`: the key is the content of every
 # source of the runner, and a hit starts the copy in the cache of the user with no Bazel. A Bazel test holds the lock

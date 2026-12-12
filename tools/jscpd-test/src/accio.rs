@@ -1,13 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The input of an accio test, and a query of `community/tools/accio.cmd` in the checkout, which the accio checks of the
+//! The input of an accio test, and a query of `community/tools/accio.cmd` in the checkout, which the checks of the
 //! runner share.
 //!
 //! A query reads one of two indexes, see [`IndexSource`]. By default it reads the index home of the user, and a query
 //! without an answer builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, it reads the index that
 //! `code-gates.cmd <system> --index` built before, see the `index` module, and it never builds an index. The closure
 //! and the gate of the facts name that index, and the runner sets both variables of accio for each command that it
-//! starts, see [`Accio::command`].
+//! starts, see [`Accio::command`]. The copy-paste check on the index home of the user reads an index of its scope
+//! alone, see [`Accio::of_duplicates`]: it needs no index of the whole checkout.
 
 use crate::facts::Facts;
 use crate::{env_var, resolve, root_of, rule_facts, wrapper_command};
@@ -32,6 +33,10 @@ const GATE_ENV_VAR: &str = "ACCIO_GATE";
 
 /// The variable of accio that stops a query from a build, a wait for a build, or a refresh of the index.
 const NO_BUILD_ENV_VAR: &str = "ACCIO_NO_BUILD";
+
+/// The variable of accio that takes the checkout as its HEAD with nothing dirty, for a CI checkout that nothing edits:
+/// neither the build nor a query runs `git status`, and no watcher starts.
+const TRUST_CHECKOUT_ENV_VAR: &str = "ACCIO_TRUST_CHECKOUT";
 
 /// The variable of accio that builds the index without semantic search when it is `0`: no documents, embeddings or
 /// history of commits, and no embedding model. No query of the gates ranks by meaning.
@@ -131,26 +136,49 @@ impl Accio {
     }
 
     /// The accio of the checkout `root` with the index `index`, and with the closure and the gate of the facts of the
-    /// system for a prebuilt index.
+    /// system for a prebuilt index. The index home of the user gives the index of the whole checkout.
     pub(crate) fn of_system(wrapper: &Path, root: &Path, index: IndexSource, facts: &Facts) -> Self {
+        let shared = Self::shared(wrapper, root);
+        if index == IndexSource::Shared {
+            return shared;
+        }
         Self {
             index,
             closure: facts.index.closure.clone(),
             gate: facts.index_gate(),
+            ..shared
+        }
+    }
+
+    /// The accio of the copy-paste check of a system. A prebuilt index is the index of the facts, as for the other
+    /// checks. On the index home of the user, the closure is `closure`, the directories of the scope of the check, and
+    /// the gate is the query of the check alone, see `Facts::duplicates_gate`. That index holds only the files of the
+    /// scope, so its first build takes seconds, not the minutes of the index of the whole checkout.
+    pub(crate) fn of_duplicates(wrapper: &Path, root: &Path, index: IndexSource, facts: &Facts, closure: String) -> Self {
+        if index == IndexSource::Prebuilt {
+            return Self::of_system(wrapper, root, index, facts);
+        }
+        Self {
+            closure,
+            gate: facts.duplicates_gate(),
             ..Self::shared(wrapper, root)
         }
     }
 
-    /// A command of the wrapper, without arguments. A command of the prebuilt index names its closure and its gate,
-    /// or neither for the index of the whole checkout, it builds nothing unless it is `accio index`, and the index has
-    /// no semantic search, so that its build loads no embedding model and a query writes no documents. accio keeps
-    /// the index of each closure and gate apart, so the build and each query of one index name the same values. The
-    /// command keeps every other variable of the process: accio opens an index with the library environment of its
-    /// process, such as `CARGO_HOME` and `RUST_SRC_PATH`, so a query must see the environment that built the index.
+    /// A command of the wrapper, without arguments. A command of a closure index names its closure and its gate, and
+    /// that index has no semantic search, so that its build loads no embedding model and a query writes no documents.
+    /// accio keeps the index of each closure and gate apart, so the build and each query of one index name the same
+    /// values. A command of the prebuilt index also builds nothing unless it is `accio index`, and it trusts the
+    /// checkout of CI, which nothing edits. The command keeps every other variable of the process: accio opens an
+    /// index with the library environment of its process, such as `CARGO_HOME` and `RUST_SRC_PATH`, so a query must
+    /// see the environment that built the index.
     pub(crate) fn command(&self) -> Command {
         let mut command = wrapper_command(&self.wrapper, &self.root);
         if self.index == IndexSource::Prebuilt {
             command.env(NO_BUILD_ENV_VAR, "1");
+            command.env(TRUST_CHECKOUT_ENV_VAR, "1");
+        }
+        if self.index == IndexSource::Prebuilt || !self.closure.is_empty() {
             command.env(SEMANTIC_ENV_VAR, "0");
             for (variable, value) in [(CLOSURE_ENV_VAR, &self.closure), (GATE_ENV_VAR, &self.gate)] {
                 if value.is_empty() {

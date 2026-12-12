@@ -301,7 +301,7 @@ so every session searches with an index that is ready.
 ## Verification
 
 ```bash
-(cd community && ./bazel.cmd test //tools/vm/... //tools/bt/... //build/rust-tools:duplicate-code_test)
+(cd community && ./bazel.cmd test //tools/vm/... //tools/bt/...) && ./community/tools/code-gates.cmd community/build/rust-tools
 ./bazel.cmd test @community//tools/vm/... //plugins/air/tests/integration/vm-contract/...
 ./bazel.cmd build @community//tools/vm:vm-guest-agent-linux-arm64 @community//tools/vm:air-trace-record-linux-arm64 @community//tools/vm:acp-fake-agent-linux-arm64
 ./bazel.cmd build @community//tools/vm:vm-guest-agent-linux-x86_64 @community//tools/vm:air-trace-record-linux-x86_64 @community//tools/vm:acp-fake-agent-linux-x86_64

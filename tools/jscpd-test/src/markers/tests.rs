@@ -2,7 +2,7 @@
 
 use super::{MARKER_PREFIX, check};
 
-/// A text whose `{start}` and `{end}` stand for the two markers. The markers are built here, so that jscpd does not
+/// A text whose `{start}` and `{end}` stand for the two markers. The markers are built here, so that accio does not
 /// read this file as a marked region.
 fn text(lines: &[&str]) -> String {
     lines

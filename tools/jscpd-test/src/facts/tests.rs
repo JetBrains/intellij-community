@@ -13,6 +13,7 @@ fn a_missing_key_takes_its_default() {
         }
     );
     assert_eq!(facts.unused_scopes, vec![".".to_owned()]);
+    assert_eq!(facts.duplicate_scopes, vec![".".to_owned()]);
     assert!(facts.unused_languages.is_empty(), "every language by default");
     assert!(facts.index.closure.is_empty(), "the index of the whole checkout by default");
 }
@@ -20,7 +21,7 @@ fn a_missing_key_takes_its_default() {
 #[test]
 fn every_key_is_read() {
     let facts = Facts::parse(
-        r#"{"guide": "a", "unusedGuide": "b", "unusedScopes": ["../x", "!**/gen/**"], "unusedLanguages": ["kotlin", "rust"],
+        r#"{"guide": "a", "duplicateScopes": [".", "!**/gen/**"], "duplicateLanguages": ["kotlin"], "unusedGuide": "b", "unusedScopes": ["../x", "!**/gen/**"], "unusedLanguages": ["kotlin", "rust"],
             "checkGuide": "c", "checkLanguages": ["java", "rust"], "index": {"closure": "plugins/air/"}}"#,
     )
     .expect("facts");
@@ -28,6 +29,8 @@ fn every_key_is_read() {
         facts,
         Facts {
             guide: "a".to_owned(),
+            duplicate_scopes: vec![".".to_owned(), "!**/gen/**".to_owned()],
+            duplicate_languages: vec!["kotlin".to_owned()],
             unused_guide: "b".to_owned(),
             unused_scopes: vec!["../x".to_owned(), "!**/gen/**".to_owned()],
             unused_languages: vec!["kotlin".to_owned(), "rust".to_owned()],
@@ -43,16 +46,18 @@ fn every_key_is_read() {
 #[test]
 fn the_gate_names_the_languages_of_each_query_of_a_closure() {
     let facts = Facts::parse(
-        r#"{"unusedLanguages": ["kotlin", "java", "rust"], "checkLanguages": ["java", "rust"], "index": {"closure": "plugins/air/"}}"#,
+        r#"{"duplicateLanguages": ["kotlin", "tsx"], "unusedLanguages": ["kotlin", "java", "rust"], "checkLanguages": ["java", "rust"],
+            "index": {"closure": "plugins/air/"}}"#,
     )
     .expect("facts");
-    assert_eq!(facts.index_gate(), "check:java,rust unused:kotlin,java,rust");
+    assert_eq!(facts.index_gate(), "check:java,rust duplicates:kotlin,tsx unused:kotlin,java,rust");
+    assert_eq!(facts.duplicates_gate(), "duplicates:kotlin,tsx");
 }
 
 #[test]
 fn a_query_without_languages_reads_every_language() {
     let facts = Facts::parse(r#"{"index": {"closure": "plugins/air/"}}"#).expect("facts");
-    assert_eq!(facts.index_gate(), "check unused");
+    assert_eq!(facts.index_gate(), "check duplicates unused");
 }
 
 #[test]

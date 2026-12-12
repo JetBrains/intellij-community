@@ -117,7 +117,8 @@ fn a_command_of_the_prebuilt_index_names_its_closure_and_its_gate_or_neither() {
             set("ACCIO_CLOSURE", "plugins/air/"),
             set("ACCIO_GATE", "check:rust unused:kotlin"),
             set("ACCIO_NO_BUILD", "1"),
-            set("ACCIO_SEMANTIC", "0")
+            set("ACCIO_SEMANTIC", "0"),
+            set("ACCIO_TRUST_CHECKOUT", "1")
         ]
     );
     assert_eq!(
@@ -126,8 +127,42 @@ fn a_command_of_the_prebuilt_index_names_its_closure_and_its_gate_or_neither() {
             removed("ACCIO_CLOSURE"),
             removed("ACCIO_GATE"),
             set("ACCIO_NO_BUILD", "1"),
-            set("ACCIO_SEMANTIC", "0")
+            set("ACCIO_SEMANTIC", "0"),
+            set("ACCIO_TRUST_CHECKOUT", "1")
         ]
+    );
+}
+
+#[test]
+fn the_copy_paste_check_on_the_shared_index_reads_an_index_of_its_scope_alone() {
+    let facts = crate::facts::Facts::parse(
+        r#"{"duplicateLanguages": ["kotlin", "rust"], "unusedLanguages": ["kotlin"], "index": {"closure": "plugins/air/"}}"#,
+    )
+    .expect("facts");
+    let wrapper = Path::new("accio.cmd");
+    let shared = Accio::of_duplicates(wrapper, Path::new("."), IndexSource::Shared, &facts, "a/,b/".to_owned());
+    assert_eq!((shared.closure.as_str(), shared.gate.as_str()), ("a/,b/", "duplicates:kotlin,rust"));
+    let names: Vec<String> = shared
+        .command()
+        .get_envs()
+        .filter(|(_, value)| value.is_some())
+        .map(|(name, _)| name.to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("ACCIO_"))
+        .collect();
+    assert!(
+        !names.iter().any(|name| name == "ACCIO_NO_BUILD" || name == "ACCIO_TRUST_CHECKOUT"),
+        "{names:?}"
+    );
+    let prebuilt = Accio::of_duplicates(wrapper, Path::new("."), IndexSource::Prebuilt, &facts, "a/,b/".to_owned());
+    assert_eq!(
+        (prebuilt.closure.as_str(), prebuilt.gate.as_str()),
+        ("plugins/air/", "check duplicates:kotlin,rust unused:kotlin")
+    );
+    let other = Accio::of_system(wrapper, Path::new("."), IndexSource::Shared, &facts);
+    assert_eq!(
+        (other.closure.as_str(), other.gate.as_str()),
+        ("", ""),
+        "the other checks read the whole checkout"
     );
 }
 

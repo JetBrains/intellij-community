@@ -1,3 +1,5 @@
 {
-  "guide": "See the section \"No new clone\" of community/plugins/terminal/docs/commit.md."
+  "guide": "See the section \"No new clone\" of community/plugins/terminal/docs/commit.md.",
+  "duplicateScopes": [".", "!**/out/**", "!**/gen/**", "!**/*Icons.java", "!**/testData/**"],
+  "duplicateLanguages": ["kotlin", "java"]
 }

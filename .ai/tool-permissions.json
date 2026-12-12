@@ -57,7 +57,6 @@
     ["{{TOOLS_DIR}}/rg.cmd"],
     ["{{TOOLS_DIR}}/fd.cmd"],
     ["{{TOOLS_DIR}}/accio.cmd"],
-    ["{{TOOLS_DIR}}/jscpd.cmd"],
     ["./tools/space.cmd", "info"],
     ["./tools/space.cmd", "--help"],
     ["./tools/space.cmd", "mr", "--help"],

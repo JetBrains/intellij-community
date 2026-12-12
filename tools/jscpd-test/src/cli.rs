@@ -2,7 +2,7 @@
 
 //! The command line of the runner, which `community/tools/code-gates.cmd` starts:
 //! `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check | --index]`. `<system>` is the directory
-//! of a `.jscpd.json`, relative to the checkout root.
+//! of a `code-gates.json`, relative to the checkout root.
 //!
 //! The command runs the same cases as the Bazel tests, with no Bazel: the copy-paste check by default, the unused check
 //! with `--unused`, and the accio check with `--check`. `--changed` limits the copy-paste check to the change of the
@@ -10,9 +10,8 @@
 //! check of a change stays green when only the clones of other work are in the checkout. `--base` names the commit that
 //! the change starts from. The accio checks read the index that `ACCIO_GATE_INDEX` selects, as the tests do, see the
 //! `accio` module. `--index` runs no check: it builds the accio index of the system for CI and prints its measures, see
-//! the `index` module. It always reads the checkout. It starts jscpd through
-//! `jscpd.cmd` and accio through `accio.cmd`, so neither tool needs Bazel once its path is in the cache of the user. It prints the failure of each
-//! case, as the test does, and writes no JUnit report. The exit code is 0 when every case passes, 1 when a case fails,
+//! the `index` module. It always reads the checkout. It starts accio through `accio.cmd`, so accio needs no Bazel once
+//! its path is in the cache of the user. It prints the failure of each case, as the test does, and writes no JUnit report. The exit code is 0 when every case passes, 1 when a case fails,
 //! and [`INFRA_EXIT`] when the command could not run.
 //!
 //! The wrapper sets `BUILD_WORKSPACE_DIRECTORY` to the checkout root, as `bt.cmd` does: the path of the binary is in a
@@ -24,24 +23,19 @@ use crate::check::check_cases;
 use crate::facts::Facts;
 use crate::index;
 use crate::unused::unused_cases;
-use crate::{Case, Scan, copy_paste_cases, finish, wrapper_command};
+use crate::{Scan, copy_paste_cases, finish};
 use std::env;
 use std::error::Error;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process;
 
-/// The exit code of a run that could not check anything, as `jscpd.cmd` uses it.
+/// The exit code of a run that could not check anything, as the polyglot wrappers use it.
 pub(crate) const INFRA_EXIT: i32 = 78;
 
 /// The variable that names the checkout root.
 const ROOT_ENV_VAR: &str = "BUILD_WORKSPACE_DIRECTORY";
 
-/// The name of the jscpd configuration in the directory of a system.
-const CONFIG_NAME: &str = ".jscpd.json";
-
-const USAGE: &str = "usage: code-gates.cmd <directory of a .jscpd.json, relative to the checkout root> \
+const USAGE: &str = "usage: code-gates.cmd <directory of a code-gates.json, relative to the checkout root> \
                      [--changed [--base <commit>] | --unused | --check | --index]";
 
 /// The check that a run does.
@@ -112,20 +106,24 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
         ))
     })?);
     let system = root.join(&request.system);
-    let config_file = system.join(CONFIG_NAME);
-    if !config_file.is_file() {
-        return Err(io::Error::other(format!("{} has no {CONFIG_NAME}", system.display())).into());
-    }
     let facts = Facts::of_system(&system)?;
-    let tools = tools_dir(&root);
-    let wrapper = tools.join("accio.cmd");
-    let jscpd = tools.join("jscpd.cmd");
+    let wrapper = tools_dir(&root).join("accio.cmd");
     let accio = || IndexSource::from_env().map(|index| Accio::of_system(&wrapper, &root, index, &facts));
+    let copy_paste = |change: Option<&Change>| -> Result<_, Box<dyn Error>> {
+        let scan = Scan {
+            root: &root,
+            system: &system,
+            facts: &facts,
+            index: IndexSource::from_env()?,
+            change,
+        };
+        copy_paste_cases(&wrapper, &scan)
+    };
     let cases = match &request.gate {
-        Gate::CopyPaste => copy_paste(&jscpd, &root, &config_file, &facts.guide, None)?,
+        Gate::CopyPaste => copy_paste(None)?,
         Gate::CopyPasteOfChange { base } => {
             let change = Change::of_checkout(&root, &request.system, base.as_deref())?;
-            copy_paste(&jscpd, &root, &config_file, &facts.guide, Some(&change))?
+            copy_paste(Some(&change))?
         }
         Gate::Unused => unused_cases(&accio()?, &system, &facts),
         Gate::Check => check_cases(&accio()?, &system, &facts.check_guide),
@@ -136,23 +134,6 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
         println!("{}: {} checks passed", request.system, cases.len());
     }
     Ok(passed)
-}
-
-/// The cases of the copy-paste check of the checkout, or of its `change`, with a work directory of its own.
-fn copy_paste(jscpd: &Path, root: &Path, config_file: &Path, guide: &str, change: Option<&Change>) -> Result<Vec<Case>, Box<dyn Error>> {
-    let work = env::temp_dir().join(format!("code-gates-{}", process::id()));
-    fs::create_dir_all(&work)?;
-    let scan = Scan {
-        config_file,
-        root,
-        work: &work,
-        working_copy: true,
-        guide,
-        change,
-    };
-    let cases = copy_paste_cases(wrapper_command(jscpd, root), &scan);
-    let _ = fs::remove_dir_all(&work);
-    cases
 }
 
 /// The directory of the polyglot wrappers: `community/tools` of an Ultimate checkout, `tools` of a Community one.
