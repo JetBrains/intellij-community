@@ -55,7 +55,7 @@ follow it.
   `--wrapper-class-for-module=<module>=<class>` gives the tests of a module their own class. One target then runs the
   tests of several JUnit classes in one process, and the report holds one suite for each class.
 - `code-gates.json`: the facts of the code gates over the community workspaces. Its `duplicateScopes` name BT, the Air
-  UI-lane tooling, the distribution tools, this directory and `community/tools/jscpd-test`. The thresholds are those
+  UI-lane tooling, the distribution tools, this directory and `community/tools/code-gates`. The thresholds are those
   of the Air gate, 50 tokens and 5 lines, and there is no baseline.
 
 Cargo inherits `[lints]` inside one workspace only. There is no include across workspaces, and rules_rs reads the
@@ -82,7 +82,7 @@ equal to the sources.
 9. A `README.md` with the crate map and the gates.
 10. An `API.md` for each crate under the subset rule, with a table of the input that the crate refuses.
 11. No copy-paste clone. `//build/rust-tools:duplicate-code_test`, an `accio_duplicates_test` of
-    `community/tools/jscpd-test`, runs `accio duplicates --match exact` over the Rust files of the `duplicateScopes` of
+    `community/tools/code-gates`, runs `accio duplicates --match exact` over the Rust files of the `duplicateScopes` of
     `code-gates.json`. Remove a clone by an extraction: a shared helper, a table test, a shared fake. A copy that must
     stay gets the clone markers, `// jscpd:ignore-start <reason>` and `// jscpd:ignore-end`, and the reason names the
     kept copy and why it stays, in three words or more. A layout change that only hides a clone below the threshold
@@ -91,7 +91,7 @@ equal to the sources.
     `code_gates` declares beside item 11, runs `accio unused` over the same directories of the checkout, without the
     generated libaom headers of `community/tools/vm/aom/config`. It fails on each declaration that nothing uses. Delete
     it, or keep it with `#[expect(dead_code, reason = "<why it stays>")]`, which accio leaves out. The test is
-    incompatible until `--//tools/jscpd-test:unused` turns it on.
+    incompatible until `--//tools/code-gates:unused` turns it on.
 
 ### Where each workspace stands
 

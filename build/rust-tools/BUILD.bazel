@@ -4,7 +4,7 @@
 # copies, and `defs.bzl` holds the rules that apply them under Bazel.
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
-load("//tools/jscpd-test:defs.bzl", "code_gates")
+load("//tools/code-gates:defs.bzl", "code_gates")
 load(":defs.bzl", "COMMUNITY_WORKSPACE_LINTS", "NOT_ON_WINDOWS", "rust_lints_equal_check")
 
 # `community/.bazelrc` gives `clippy.toml` to the Bazel clippy aspect as `@rules_rust//rust/settings:clippy.toml`.
@@ -45,7 +45,7 @@ build_test(
 # that `accio duplicates --match exact` finds in the Rust files of the scope of `code-gates.json`: the three crate hubs,
 # this directory and the runner of the gates. It reads the checkout, so Bazel does not cache it. The unused gate
 # `rust-tools-unused-code_test` reads the same directories, without the generated libaom headers, and it is off by
-# default (`//tools/jscpd-test:unused`).
+# default (`//tools/code-gates:unused`).
 code_gates(
     name = "rust-tools",
     duplicate_code_name = "duplicate-code_test",

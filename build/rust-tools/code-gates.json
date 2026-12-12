@@ -5,7 +5,7 @@
     "../../tools/vm",
     "../dist-tools",
     ".",
-    "../../tools/jscpd-test",
+    "../../tools/code-gates",
     "!**/target/**",
     "!**/out/**",
     "!**/testdata/**"
@@ -17,7 +17,7 @@
     "../../tools/vm",
     "../dist-tools",
     ".",
-    "../../tools/jscpd-test",
+    "../../tools/code-gates",
     "!**/vm/aom/config/**"
   ]
 }

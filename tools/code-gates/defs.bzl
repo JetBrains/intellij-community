@@ -6,7 +6,7 @@
   marker without a reason, and the third case fails on a Rust test file of more than 1000 lines.
 - `accio_unused_test` fails on a declaration that nothing uses. It runs the same binary, which runs `accio unused`,
   and writes a JUnit report of the class `unused_code`: the case `answer_is_complete` fails when accio gives no
-  complete answer, and each declaration that accio lists is a failed case. The flag `//tools/jscpd-test:unused` turns
+  complete answer, and each declaration that accio lists is a failed case. The flag `//tools/code-gates:unused` turns
   it on; it is off by default.
 - `accio_check_test` fails on each violation of the rules file of the repository, `.accio/rules.toml`. It runs the same
   binary, which runs `accio check` over the directory of the system. It writes a JUnit report of the class
@@ -32,9 +32,9 @@ that index, so the step passes none of them. The module documentation of `src/ma
 """
 
 # A `Label` resolves each target in the community module, so a caller of another module gets the same files.
-_RUNNER = Label("//tools/jscpd-test:runner")
+_RUNNER = Label("//tools/code-gates:runner")
 _ACCIO = Label("//tools:accio.cmd")
-_UNUSED_ON = Label("//tools/jscpd-test:unused_on")
+_UNUSED_ON = Label("//tools/code-gates:unused_on")
 
 # The variables that an accio test takes from the environment of the client: the index home of accio and the cache of
 # the wrapper live under the home of the user, and the wrapper looks for a newer accio on the PATH. `ACCIO_GATE_INDEX`
@@ -186,7 +186,7 @@ def accio_unused_test(
     and `no-sandbox`. A declaration that stays without a use carries the mark of its language that `accio unused --help`
     names, and accio leaves it out. Each listed declaration is a failed case named `<path> <kind> <parent>.<name>`,
     without its line, so a CI history and a mute stay with it. The target is incompatible unless
-    `//tools/jscpd-test:unused` is on, so `bazel test //...` skips it.
+    `//tools/code-gates:unused` is on, so `bazel test //...` skips it.
 
     Args:
       name: the name of the test target.
@@ -262,7 +262,7 @@ def code_gates(
     `<name>-code-rules_test` when `code_rules` is true.
 
     The first is an `accio_duplicates_test`. The second is an `accio_unused_test`, off until the flag
-    `//tools/jscpd-test:unused` is on. The third is an `accio_check_test`, and it is `manual`. All read the checkout,
+    `//tools/code-gates:unused` is on. The third is an `accio_check_test`, and it is `manual`. All read the checkout,
     and all take `facts` as their anchor, which `code-gates.cmd` reads too.
 
     Args:

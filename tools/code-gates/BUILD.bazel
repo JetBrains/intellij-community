@@ -2,9 +2,9 @@ load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("//build/rust-tools:defs.bzl", "optimized_binary", "rust_tool_binary")
 
 # The runner of the `accio_duplicates_test`, `accio_unused_test` and `accio_check_test` rules of `defs.bzl`, and of
-# `community/tools/code-gates.cmd`. The targets are the binary, its unit test `jscpd-test_test` and its clippy test.
+# `community/tools/code-gates.cmd`. The targets are the binary, its unit test `code-gates_test` and its clippy test.
 rust_tool_binary(
-    name = "jscpd-test",
+    name = "code-gates",
     edition = "2024",
     lints = "//build/dist-tools:lints",
     test_deps = ["@dt//:tempfile"],
@@ -23,13 +23,13 @@ rust_tool_binary(
 # case over the 30 000 files of a checkout.
 optimized_binary(
     name = "runner",
-    binary = ":jscpd-test",
+    binary = ":code-gates",
     visibility = ["//visibility:public"],
 )
 
 # The switch of the unused tests that `code_gates` declares, off by default: a target of `accio_unused_test` is
-# incompatible, so `bazel test //...` skips it. Turn them on with `--@community//tools/jscpd-test:unused` from the
-# ultimate root, or `--//tools/jscpd-test:unused` from the community root.
+# incompatible, so `bazel test //...` skips it. Turn them on with `--@community//tools/code-gates:unused` from the
+# ultimate root, or `--//tools/code-gates:unused` from the community root.
 bool_flag(
     name = "unused",
     build_setting_default = False,

@@ -352,10 +352,10 @@ describe("the build step", () => {
   async function codeGatesCheckout(name) {
     const {root, tools} = await checkout(name, ["code-gates.cmd"])
     const community = join(root, "community")
-    for (const dir of ["tools/jscpd-test/src", "build/dist-tools/crates/checkout-files", "build/dist-tools/crates/fscopy", "build/rust-tools"]) {
+    for (const dir of ["tools/code-gates/src", "build/dist-tools/crates/checkout-files", "build/dist-tools/crates/fscopy", "build/rust-tools"]) {
       await mkdir(join(community, dir), {recursive: true})
     }
-    await writeFile(join(community, "tools/jscpd-test/src/main.rs"), "fn main() {}\n")
+    await writeFile(join(community, "tools/code-gates/src/main.rs"), "fn main() {}\n")
     await writeFile(join(community, "build/dist-tools/Cargo.lock"), "version = 4\n")
     const binary = await fakeBinary(name, "runner", 'echo "$BUILD_WORKSPACE_DIRECTORY"; for a in "$@"; do printf "%s\\n" "$a"; done')
     const env = {HOME: join(scratch, name, "home"), STUB_BAZEL_EVENTS: namedSetOfFiles([binary])}
@@ -377,7 +377,7 @@ describe("the build step", () => {
     const {tools, community, env} = await codeGatesCheckout("gates-miss")
     equal(bash([join(tools, "code-gates.cmd"), "a"], {env}).status, 0)
     const changes = [
-      () => writeFile(join(community, "tools/jscpd-test/src/main.rs"), "fn main() { }\n"),
+      () => writeFile(join(community, "tools/code-gates/src/main.rs"), "fn main() { }\n"),
       () => writeFile(join(community, "build/rust-tools/new.bzl"), ""),
       () => rm(join(community, "build/dist-tools/Cargo.lock")),
     ]
@@ -385,14 +385,14 @@ describe("the build step", () => {
       await change()
       const missed = bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_FAIL: "1"}})
       equal(missed.status, 78, `${change}`)
-      match(missed.stderr, /code-gates: could not build @community\/\/tools\/jscpd-test:runner/)
+      match(missed.stderr, /code-gates: could not build @community\/\/tools\/code-gates:runner/)
       equal(bash([join(tools, "code-gates.cmd"), "a"], {env}).status, 0)
     }
   })
 
   it("code-gates keeps no copy of a build during which a source changed", async () => {
     const {tools, community, env} = await codeGatesCheckout("gates-race")
-    const source = join(community, "tools/jscpd-test/src/main.rs")
+    const source = join(community, "tools/code-gates/src/main.rs")
     equal(bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_TOUCH: source}}).status, 0)
     const missed = bash([join(tools, "code-gates.cmd"), "a"], {env: {...env, STUB_BAZEL_FAIL: "1"}})
     equal(missed.status, 78)

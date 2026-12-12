@@ -1,4 +1,4 @@
-# The accio wrapper, which the accio tests of `//tools/jscpd-test:defs.bzl` run from the checkout: each test
+# The accio wrapper, which the accio tests of `//tools/code-gates:defs.bzl` run from the checkout: each test
 # resolves the link of this file in its runfiles, so the wrapper finds `tool-wrapper.sh` beside it.
 exports_files(
     ["accio.cmd"],
