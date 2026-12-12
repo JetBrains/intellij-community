@@ -15,6 +15,7 @@ import com.intellij.util.CommonProcessors
 import com.intellij.util.Processor
 import com.intellij.util.SmartList
 import com.intellij.util.containers.SmartHashSet
+import it.unimi.dsi.fastutil.ints.IntArrays
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.annotations.VisibleForTesting
@@ -231,19 +232,24 @@ class SmartPointerTracker(initialModCount: Long) {
 
   /**
    * Same as [getSortedInfos], but does not forcefully sort the list.
-   * The overhead on repeated sorting is not significant, as the list is close to linear
+   * The overhead on repeated sorting is not significant, as the list is close to linear.
+   * The sort reads the versioned state of each info once, not in each comparison.
    */
   private fun getSortedInfosNoPersisting(): List<SelfElementInfo> {
     val infos = ArrayList<SelfElementInfo>(selfInfoList.size)
+    val states = ArrayList<SelfElementState>(selfInfoList.size)
     selfInfoList.processAlivePointers { pointer ->
       val info = pointer.selfInfo
-      if (info.hasRange()) {
+      val state = info.currentState()
+      if (state != null && state.hasRange) {
         infos.add(info)
+        states.add(state)
       }
       true
     }
-    infos.sortWith(MarkerCache.INFO_COMPARATOR)
-    return infos
+    val order = IntArray(infos.size) { it }
+    IntArrays.mergeSort(order) { i, j -> MarkerCache.compareStates(infos[i], states[i], infos[j], states[j]) }
+    return order.map { infos[it] }
   }
 
   /** Returns the infos of all live pointers: the self-pointers, with or without a range, and the file pointers. */
