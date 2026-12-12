@@ -1498,6 +1498,7 @@ public final class GroovyAnnotator extends GroovyElementVisitor {
 
   @Override
   public void visitGStringInjection(@NotNull GrStringInjection injection) {
+    if (GroovyConfigUtils.getInstance().isVersionAtLeast(injection, GroovyConfigUtils.GROOVY3_0)) return;
     if (((GrString)injection.getParent()).isPlainString()) {
       PsiElement lineFeed = getLineFeed(injection);
       if (lineFeed != null) {
