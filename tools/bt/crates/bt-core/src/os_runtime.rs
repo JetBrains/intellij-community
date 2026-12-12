@@ -202,20 +202,20 @@ impl OsRuntime {
     /// Not through the injected spawn: a read of the checkout is not a subprocess that a resolving caller must keep
     /// out.
     fn git(&self, args: &[&str]) -> io::Result<String> {
-        let ran = git_command()
-            .arg("-C")
-            .arg(&self.repo_root)
-            .args(args)
-            .stdin(Stdio::null())
-            .output();
-        let refused = |said: String| io::Error::other(format!("git {} failed in {}: {said}", args.join(" "), self.repo_root.display()));
-        let ran = ran.map_err(|error| refused(error.to_string()))?;
-        if !ran.status.success() {
-            let stderr = String::from_utf8_lossy(&ran.stderr).trim().to_owned();
-            return Err(refused(if stderr.is_empty() { ran.status.to_string() } else { stderr }));
-        }
-        Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
+        git_stdout(&self.repo_root, args)
     }
+}
+
+/// The stdout of one git command in the checkout at `repo_root`, or an error with what git said.
+pub fn git_stdout(repo_root: &Path, args: &[&str]) -> io::Result<String> {
+    let ran = git_command().arg("-C").arg(repo_root).args(args).stdin(Stdio::null()).output();
+    let refused = |said: String| io::Error::other(format!("git {} failed in {}: {said}", args.join(" "), repo_root.display()));
+    let ran = ran.map_err(|error| refused(error.to_string()))?;
+    if !ran.status.success() {
+        let stderr = String::from_utf8_lossy(&ran.stderr).trim().to_owned();
+        return Err(refused(if stderr.is_empty() { ran.status.to_string() } else { stderr }));
+    }
+    Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
 }
 
 /// Writes one line, appending the newline the runtime's callers leave to the sink.

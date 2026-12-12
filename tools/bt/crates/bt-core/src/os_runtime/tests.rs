@@ -12,6 +12,7 @@ use std::time::Duration;
 use pretty_assertions::assert_eq;
 
 use super::*;
+use crate::test_repo::{git_in, repository_dir, write_in};
 
 const CHILD_VARIABLE: &str = "AVL_BT_OS_RUNTIME_CHILD";
 
@@ -67,10 +68,10 @@ fn child_process() {
             // The repository of the parent, which the inherited variables of git name a different one.
             let repo = Path::new(&script["git-isolation:".len()..]);
             write_in(repo, "module/Driver.kt", "first\n");
-            git_in(repo, &["init", "-q", "-b", "main"], None);
-            git_in(repo, &["add", "module/Driver.kt"], None);
-            git_in(repo, &["commit", "-q", "-m", "first"], None);
-            git_in(repo, &["branch", "published"], None);
+            git_in(repo, &["init", "-q", "-b", "main"]);
+            git_in(repo, &["add", "module/Driver.kt"]);
+            git_in(repo, &["commit", "-q", "-m", "first"]);
+            git_in(repo, &["branch", "published"]);
             let read = OsRuntime::builder(repo).build().revision_text("HEAD", "module/Driver.kt");
             i32::from(read.ok().flatten().as_deref() != Some("first\n"))
         }
@@ -290,55 +291,16 @@ fn lines_are_split_the_way_the_bep_reader_expects() {
     host.remove(&temporary).expect("an absent file is removed already");
 }
 
-fn git_available() -> bool {
-    git_command().arg("--version").output().is_ok_and(|output| output.status.success())
-}
-
-/// The directory of a test repository, or `None` where no git is installed: nothing here can stand in for git.
-fn repository_dir() -> Option<tempfile::TempDir> {
-    if !git_available() {
-        eprintln!("skipped: no git on this host");
-        return None;
-    }
-    Some(tempfile::tempdir().expect("a temporary directory"))
-}
-
-/// Writes a file of the repository, with its directories.
-fn write_in(repo: &Path, path: &str, text: &str) {
-    let full = repo.join(path);
-    std::fs::create_dir_all(full.parent().expect("a nested path")).expect("mkdir");
-    std::fs::write(full, text).expect("write");
-}
-
-/// Runs git in `repo`, and answers its stdout without the line end. It is isolated from the configuration of the
-/// host, which may sign, hook or template a repository.
-fn git_in(repo: &Path, args: &[&str], index: Option<&Path>) -> String {
-    let mut command = git_command();
-    command
-        .arg("-C")
-        .arg(repo)
-        .args(["-c", "user.name=bt", "-c", "user.email=bt@example.com"])
-        .args(args)
-        .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
-        .env("GIT_CONFIG_NOSYSTEM", "1");
-    if let Some(index) = index {
-        command.env("GIT_INDEX_FILE", index);
-    }
-    let output = command.output().expect("git runs");
-    assert!(output.status.success(), "git {args:?}: {output:?}");
-    String::from_utf8(output.stdout).expect("UTF-8").trim_end().to_owned()
-}
-
 /// Makes `main` a repository with one commit of every file in it.
 fn commit_everything(main: &Path) {
-    git_in(main, &["init", "-q"], None);
-    git_in(main, &["add", "-A"], None);
-    git_in(main, &["commit", "-q", "-m", "first"], None);
+    git_in(main, &["init", "-q"]);
+    git_in(main, &["add", "-A"]);
+    git_in(main, &["commit", "-q", "-m", "first"]);
 }
 
 /// Adds the linked work tree `lease` next to `main`, at the detached HEAD of `main`, and returns its path.
 fn add_lease(main: &Path) -> PathBuf {
-    git_in(main, &["worktree", "add", "-q", "--detach", "../lease"], None);
+    git_in(main, &["worktree", "add", "-q", "--detach", "../lease"]);
     main.parent().expect("a parent of the main checkout").join("lease")
 }
 
@@ -346,32 +308,11 @@ fn add_lease(main: &Path) -> PathBuf {
 /// error when the checkout holds no such commit.
 #[test]
 fn a_revision_reads_its_files() {
-    if !git_available() {
-        eprintln!("skipped: no git on this host");
+    let Some(dir) = repository_dir() else {
         return;
-    }
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let repo = dir.path();
-    let git = |args: &[&str]| -> String {
-        let output = git_command()
-            .arg("-C")
-            .arg(repo)
-            .args([
-                "-c",
-                "user.name=test",
-                "-c",
-                "user.email=test@example.com",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .output()
-            .expect("git runs");
-        assert!(output.status.success(), "git {args:?}: {output:?}");
-        String::from_utf8_lossy(&output.stdout).trim().to_owned()
     };
+    let repo = dir.path();
+    let git = |args: &[&str]| git_in(repo, args);
     std::fs::create_dir_all(repo.join("module")).expect("mkdir");
     std::fs::write(repo.join("module/Driver.kt"), "first\n").expect("write");
     git(&["init", "-q", "-b", "main"]);
@@ -408,19 +349,19 @@ fn the_changed_paths_hold_the_commits_and_the_local_changes() {
     }
     write_in(&repo, ".gitignore", "out/\n");
     commit_everything(&repo);
-    git_in(&repo, &["branch", "-q", "published"], None);
+    git_in(&repo, &["branch", "-q", "published"]);
     write_in(&repo, "a/Committed.kt", "second\n");
-    git_in(&repo, &["commit", "-q", "-am", "second"], None);
+    git_in(&repo, &["commit", "-q", "-am", "second"]);
     write_in(&repo, "a/Edited.kt", "local\n");
     write_in(&repo, "a/Staged.kt", "new\n");
-    git_in(&repo, &["add", "a/Staged.kt"], None);
+    git_in(&repo, &["add", "a/Staged.kt"]);
     std::fs::remove_file(repo.join("a/Deleted.kt")).expect("delete");
     write_in(&repo, "b/c/Untracked.kt", "new\n");
     write_in(&repo, "out/Ignored.kt", "new\n");
 
     let host = OsRuntime::builder(&repo).build();
     let merge_base = host.merge_base("published").expect("the branch meets HEAD");
-    assert_eq!(merge_base, git_in(&repo, &["rev-parse", "published"], None));
+    assert_eq!(merge_base, git_in(&repo, &["rev-parse", "published"]));
     assert_eq!(
         host.changed_paths(&merge_base).expect("git lists the paths"),
         ["a/Committed.kt", "a/Deleted.kt", "a/Edited.kt", "a/Staged.kt", "b/c/Untracked.kt"]
@@ -468,11 +409,11 @@ fn the_local_changes_leave_out_nested_checkouts_and_ignored_files() {
     ] {
         write_in(repo, path, text);
     }
-    git_in(&repo.join("src/nested"), &["init", "-q"], None);
-    git_in(&repo.join("added/nested"), &["init", "-q"], None);
-    git_in(&repo.join("only-nested/nested"), &["init", "-q"], None);
+    git_in(&repo.join("src/nested"), &["init", "-q"]);
+    git_in(&repo.join("added/nested"), &["init", "-q"]);
+    git_in(&repo.join("only-nested/nested"), &["init", "-q"]);
     std::fs::remove_file(repo.join("src/Deleted.kt")).expect("remove");
-    let status = git_in(repo, &["status", "--porcelain"], None);
+    let status = git_in(repo, &["status", "--porcelain"]);
 
     let changed = runtime.changed_paths("HEAD").expect("git reads a changed checkout");
     assert_eq!(
@@ -487,12 +428,12 @@ fn the_local_changes_leave_out_nested_checkouts_and_ignored_files() {
         ]
     );
     assert_eq!(
-        git_in(repo, &["status", "--porcelain"], None),
+        git_in(repo, &["status", "--porcelain"]),
         status,
         "the index of the checkout changed"
     );
 
-    git_in(repo, &["config", "status.showUntrackedFiles", "all"], None);
+    git_in(repo, &["config", "status.showUntrackedFiles", "all"]);
     assert_eq!(
         runtime.changed_paths("HEAD").expect("git reads a changed checkout"),
         changed,
@@ -693,7 +634,7 @@ fn an_inherited_git_dir_reaches_no_git_of_the_runtime_or_its_tests() {
     let decoy = dir.path().join("decoy");
     let own = dir.path().join("own");
     std::fs::create_dir_all(&decoy).expect("mkdir");
-    git_in(&decoy, &["init", "-q", "-b", "main"], None);
+    git_in(&decoy, &["init", "-q", "-b", "main"]);
     let config = || std::fs::read_to_string(decoy.join(".git/config")).expect("the config of the decoy");
     let before = config();
 
@@ -707,11 +648,11 @@ fn an_inherited_git_dir_reaches_no_git_of_the_runtime_or_its_tests() {
     assert!(ran.status.success(), "{ran:?}");
 
     assert_eq!(config(), before, "the child changed the config of the decoy");
-    assert_eq!(git_in(&decoy, &["for-each-ref"], None), "", "the child wrote a ref of the decoy");
+    assert_eq!(git_in(&decoy, &["for-each-ref"]), "", "the child wrote a ref of the decoy");
     assert!(!decoy.join(".git/index").exists(), "the child wrote the index of the decoy");
-    assert_eq!(git_in(&own, &["log", "--format=%s"], None), "first");
+    assert_eq!(git_in(&own, &["log", "--format=%s"]), "first");
     assert_eq!(
-        git_in(&own, &["branch", "--list", "published", "--format=%(refname)"], None),
+        git_in(&own, &["branch", "--list", "published", "--format=%(refname)"]),
         "refs/heads/published"
     );
 }

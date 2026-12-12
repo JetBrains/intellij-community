@@ -460,7 +460,7 @@ fn suppress_plugin_adds_an_interleaved_twin_to_each_arm() {
         panic!("expected triggers");
     };
     assert_eq!(
-        (args.selection.arm, args.plugins, args.at, args.top),
+        (args.selection.arm, args.plugins, args.cut.at, args.cut.top),
         (Some(Arm::EMPTY_EDITOR), vec![air.to_owned()], None, 3)
     );
 }

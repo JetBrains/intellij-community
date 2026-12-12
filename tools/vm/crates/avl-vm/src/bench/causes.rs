@@ -30,7 +30,7 @@ use super::record::{self, PLUGIN_CLASSES_FILE, QUIT_ANCHOR, RunId};
 use super::session::{self, CLASS_CAUSE_LOG, CLASS_LOAD_LOG, SelectedRun};
 use super::timeline::Timeline;
 use super::trace::tenth;
-use super::triggers::{frame_class, frame_owner, is_skipped, of_filters, run_header, strip_frame_prefix, trigger_frame};
+use super::triggers::{PickedRun, frame_class, frame_owner, is_skipped, of_filters, run_header, strip_frame_prefix, trigger_frame};
 
 /// The message that starts the record of one class load.
 const STACK_HEADER: &str = "Java stack when loading ";
@@ -138,12 +138,9 @@ pub(crate) fn method_of(frame: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CauseReport {
-    pub(crate) session: String,
-    /// The run directory name.
-    pub(crate) run: String,
-    pub(crate) arm: Arm,
-    /// The metric whose median picked the run. A run that `--run` names has none.
-    pub(crate) median_by: Option<&'static str>,
+    /// The run of the report.
+    #[serde(flatten)]
+    pub(crate) picked: PickedRun,
     /// The anchor of the classes. A run without an anchor has none, and the report covers the whole run.
     pub(crate) at: Option<String>,
     /// The plugins of `--plugin`. Without it, the report holds every plugin.
@@ -282,7 +279,7 @@ impl RunClasses {
 /// gives only their stacks. The stacks slow the run of `session` down, so it can load other classes before the anchor.
 pub(crate) fn report(session: &Path, baseline: Option<&Path>, args: &CausesArgs) -> Result<CauseReport, Refusal> {
     let selection = &args.selection;
-    let main = RunClasses::read(session, selection.run.as_deref(), selection.arm.as_ref(), args.at.as_deref())?;
+    let main = RunClasses::read(session, selection.run.as_deref(), selection.arm.as_ref(), args.cut.at.as_deref())?;
     let run_name = main.id.dir_name();
     let selected = |owner: &Owner| {
         (args.plugins.is_empty() || args.plugins.contains(&owner.plugin))
@@ -331,15 +328,17 @@ pub(crate) fn report(session: &Path, baseline: Option<&Path>, args: &CausesArgs)
             (classes, NOT_LOADED, Some(comparison))
         }
     };
-    let top = usize::try_from(args.top).unwrap_or(usize::MAX);
+    let top = usize::try_from(args.cut.top).unwrap_or(usize::MAX);
     let first = usize::try_from(args.classes).unwrap_or(usize::MAX);
     let loaders = classes.iter().map(|class| class.owner).collect::<HashSet<_>>().len();
     let (entries, total_entries) = rows(&classes, &causes, missing, top, first);
     Ok(CauseReport {
-        session: session.display().to_string(),
-        run: run_name,
-        arm: main.id.arm.clone(),
-        median_by: main.median_by,
+        picked: PickedRun {
+            session: session.display().to_string(),
+            run: run_name,
+            arm: main.id.arm.clone(),
+            median_by: main.median_by,
+        },
         at: main.at.clone(),
         plugins: args.plugins.clone(),
         modules: args.modules.clone(),
@@ -457,14 +456,7 @@ fn rows(
 impl CauseReport {
     /// The text: the run, the anchor, then one block per entry frame.
     pub(crate) fn text(&self) -> String {
-        let (mut text, where_, anchors) = run_header(
-            "causes",
-            &self.session,
-            &self.run,
-            self.median_by,
-            self.at.as_deref(),
-            &self.anchors,
-        );
+        let (mut text, where_, anchors) = run_header("causes", &self.picked, self.at.as_deref(), &self.anchors);
         let filters: Vec<String> = self.plugins.iter().chain(&self.modules).cloned().collect();
         let of = of_filters(&filters);
         let _ = writeln!(

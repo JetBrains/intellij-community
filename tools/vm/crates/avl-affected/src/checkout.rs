@@ -3,9 +3,8 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 
-use bt_core::os_runtime::git_command;
+use bt_core::os_runtime::git_stdout;
 
 /// The version control of the checkout, as the suite join reads it.
 pub trait Checkout: Sync {
@@ -39,14 +38,7 @@ impl<'a> DiskCheckout<'a> {
 
     /// The stdout of one git command in the checkout, or an error with what git said.
     fn git(&self, args: &[&str]) -> io::Result<String> {
-        let ran = git_command().arg("-C").arg(self.root).args(args).stdin(Stdio::null()).output();
-        let refused = |said: String| io::Error::other(format!("git {} failed in {}: {said}", args.join(" "), self.root.display()));
-        let ran = ran.map_err(|error| refused(error.to_string()))?;
-        if !ran.status.success() {
-            let stderr = String::from_utf8_lossy(&ran.stderr).trim().to_owned();
-            return Err(refused(if stderr.is_empty() { ran.status.to_string() } else { stderr }));
-        }
-        Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
+        git_stdout(self.root, args)
     }
 }
 

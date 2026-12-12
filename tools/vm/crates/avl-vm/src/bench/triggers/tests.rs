@@ -3,7 +3,7 @@ use serde_json::json;
 
 use super::{NO_OTHER_OWNER, NO_STACK, report, strip_frame_prefix, trigger_frame};
 use crate::bench::arm::Arm;
-use crate::bench::options::{DEFAULT_TOP, RunSelection, TriggersArgs};
+use crate::bench::options::{DEFAULT_TOP, ReportCut, RunSelection, TriggersArgs};
 use crate::bench::pluginlog::{self, Owner};
 use crate::bench::record::EDITOR_HIGHLIGHTED;
 use crate::bench::testing::{assert_golden, fixture_session, project_session, replayed_session};
@@ -16,8 +16,10 @@ fn args() -> TriggersArgs {
             arm: None,
         },
         plugins: Vec::new(),
-        at: None,
-        top: DEFAULT_TOP,
+        cut: ReportCut {
+            at: None,
+            top: DEFAULT_TOP,
+        },
     }
 }
 
@@ -101,13 +103,16 @@ fn the_triggers_of_the_project_run_match_the_golden() {
     let report = report(
         &session,
         &TriggersArgs {
-            at: Some("quit".to_owned()),
+            cut: ReportCut {
+                at: Some("quit".to_owned()),
+                top: DEFAULT_TOP,
+            },
             ..args()
         },
     )
     .expect("a report");
     assert_eq!(
-        (report.run.as_str(), report.arm.clone(), report.median_by),
+        (report.picked.run.as_str(), report.picked.arm.clone(), report.picked.median_by),
         ("project-run-01", Arm::PROJECT, Some(EDITOR_HIGHLIGHTED))
     );
     assert_eq!((report.loaders, report.total_triggers), (9, 8));
@@ -157,12 +162,21 @@ fn the_triggers_take_the_anchor_the_plugins_and_the_top() {
         "the main module triggers the content module of its own plugin"
     );
 
-    let top = report_of(&session, &TriggersArgs { top: 1, ..args() });
+    let top = report_of(
+        &session,
+        &TriggersArgs {
+            cut: ReportCut { at: None, top: 1 },
+            ..args()
+        },
+    );
     assert_eq!((top.triggers.len(), top.total_triggers, top.loaders), (1, 4, 4));
     let refusal = super::report(
         &session,
         &TriggersArgs {
-            at: Some("welcomeBecameVisible".to_owned()),
+            cut: ReportCut {
+                at: Some("welcomeBecameVisible".to_owned()),
+                top: DEFAULT_TOP,
+            },
             ..args()
         },
     )
@@ -186,7 +200,7 @@ fn report_of(session: &std::path::Path, args: &TriggersArgs) -> super::TriggerRe
 fn a_plugin_log_of_the_old_shape_puts_every_loader_in_one_row() {
     let (_dir, session) = replayed_session();
     let report = report_of(&session, &args());
-    assert_eq!(report.run, "non-modal-run-01");
+    assert_eq!(report.picked.run, "non-modal-run-01");
     assert_eq!(report.triggers.len(), 1);
     assert_eq!(report.triggers[0].trigger, NO_STACK);
     assert_eq!(report.triggers[0].edt_ms, None);
