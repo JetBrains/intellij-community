@@ -4,6 +4,23 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+filegroup(
+    name = "testData",
+    srcs = glob(["testResources/importsProject/**"]),
+)
+
+jps_test(
+    name = "mcp-tests_test",
+    data = [
+        ":testData",
+        "@kotlin_test_deps//:kotlin-dist-for-ide.jar",
+    ],
+    sandbox = True,
+    tags = ["kotlin-tests"],
+    runtime_deps = [":mcp-tests_test_lib"],
+)
+### skip generation section `test intellij.kotlin.mcp.tests`
+
 ### auto-generated section `dev intellij.kotlin.mcp` start
 content_module_jar(module = ":mcp")
 ### auto-generated section `dev intellij.kotlin.mcp` end
@@ -140,10 +157,3 @@ jps_module(
     target = "mcp-tests_test_lib",
 )
 ### auto-generated section `iml intellij.kotlin.mcp.tests` end
-
-### auto-generated section `test intellij.kotlin.mcp.tests` start
-jps_test(
-    name = "mcp-tests_test",
-    runtime_deps = [":mcp-tests_test_lib"],
-)
-### auto-generated section `test intellij.kotlin.mcp.tests` end

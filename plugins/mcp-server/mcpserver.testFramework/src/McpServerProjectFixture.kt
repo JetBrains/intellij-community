@@ -31,7 +31,7 @@ fun mcpServerProjectFixture(testData: Path? = null): TestFixture<Project> {
 @OptIn(ExperimentalPathApi::class)
 private fun mcpServerProjectPathFixture(testData: Path?): TestFixture<Path> = testFixture {
   val path = tempPathFixture().init()
-  testData?.let { resolveRelativelyToRoot(it).copyToRecursively(path, followLinks = false, overwrite = true) }
+  testData?.let { resolveRelativelyToRoot(it).copyToRecursively(path, followLinks = true, overwrite = true) }
   initialized(path) { }
 }
 

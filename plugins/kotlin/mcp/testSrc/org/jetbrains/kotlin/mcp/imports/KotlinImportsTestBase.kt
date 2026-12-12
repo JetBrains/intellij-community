@@ -7,6 +7,7 @@ import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDirectory
+import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.pathInProjectFixture
@@ -30,7 +31,11 @@ import java.nio.file.Path
  */
 abstract class KotlinImportsTestBase : McpToolsetTestBase() {
     override fun projectTestData(): Path =
-        Path.of(PathManager.getCommunityHomePath(), "plugins/kotlin/mcp/testResources/importsProject")
+        if (BazelTestUtil.isUnderBazelTest) {
+            BazelTestUtil.getFileFromBazelRuntime("@community//plugins/kotlin/mcp:testResources/importsProject")
+        } else {
+            Path.of(PathManager.getCommunityHomePath(), "plugins/kotlin/mcp/testResources/importsProject")
+        }
 
     protected val moduleFixture: TestFixture<Module> = projectFixture.moduleFixture("testModule")
 
