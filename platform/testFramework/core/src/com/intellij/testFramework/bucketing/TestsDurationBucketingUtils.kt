@@ -18,7 +18,6 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.PriorityQueue
 import java.util.TreeSet
 import java.util.function.BiFunction
 import kotlin.io.path.absolute
@@ -182,12 +181,12 @@ internal object TestsDurationBucketingUtils {
     }
 
     val buckets = createBucketsFromTestsStatistics(statistics, bucketsCount)
-    val groupsPerPackages = buckets.flatMap { it.items }.groupBy { it.packageName }
+    val bucketCountPerPackage = buckets.flatMap { bucket -> bucket.items.map { it.packageName }.distinct() }.groupingBy { it }.eachCount()
 
     val filters = buckets.mapIndexed { index, bucket ->
       val packageClassesForCurrentBucket: MutableMap<String, BucketClassFilter?> = HashMap(bucket.items.map { it.packageName }.distinct().count())
       bucket.items.forEach {
-        if (groupsPerPackages.getValue(it.packageName).size == 1) {
+        if (bucketCountPerPackage.getValue(it.packageName) == 1) {
           packageClassesForCurrentBucket[it.packageName] = null
           return@forEach
         }
@@ -212,7 +211,7 @@ internal object TestsDurationBucketingUtils {
       val bucket = buckets[index]
       val current = if (index == currentBucketIndex) " (current)" else ""
       println(
-        "  Bucket ${index + 1}$current, total time: ${bucket.totalTime}, total packages: ${bucket.items.size}, total classes: ${bucket.items.sumOf { it.classes.size }}:")
+        "  Bucket ${index + 1}$current, total time: ${bucket.totalTime}, total packages: ${bucket.items.map { it.packageName }.distinct().size}, total classes: ${bucket.items.sumOf { it.classes.size }}:")
       println(filter.packageClasses.entries.sortedBy { it.key }.joinToString(separator = "\n") {
         val pkg = it.key
         val value = it.value
@@ -229,69 +228,74 @@ internal object TestsDurationBucketingUtils {
 
   private data class PackageClassesGroup(val packageName: String,
                                          val classes: List<Map.Entry<String, Int>>,
-                                         val groupTime: Duration,
-                                         val groupIndex: Int)
+                                         val groupTime: Duration)
 
+  /**
+   * Orders the classes by package and by name, so the classes of one package are consecutive, and splits them into buckets.
+   */
   private fun createBucketsFromTestsStatistics(statistics: Map<String, Int>,
                                                bucketsCount: Int): List<ItemsAndTotalTime<PackageClassesGroup>> {
-    val partitionPerPackages = statistics.entries.groupBy { it.packageName() }.map {  // TODO: partition per jars
-      ItemsAndTotalTime(it.value, it.value.sumOf { it.value }.milliseconds)
-    }
-    val averageTime = (partitionPerPackages.sumOf { it.totalTime.inWholeMilliseconds } / bucketsCount).milliseconds
-    val deltaTimeMax = averageTime * 0.10
-
-    val partition = partitionPerPackages.sortedBy { it.items[0].packageName() }.flatMap {
-      if (it.totalTime < averageTime + deltaTimeMax)
-        return@flatMap listOf(PackageClassesGroup(it.items[0].packageName(), it.items, it.totalTime, 0))
-
-      val result = mutableListOf<PackageClassesGroup>()
-      val pendingClasses = it.items.sortedBy { it.key }.toMutableList()
-      while (pendingClasses.isNotEmpty()) {
-        val group = mutableListOf(pendingClasses.removeFirst())
-        var groupTime = group[0].value.milliseconds
-
-        pendingClasses.removeIf { pending ->
-          if (groupTime < averageTime &&
-              groupTime + pending.value.milliseconds < averageTime + deltaTimeMax) {
-            group.add(pending)
-            groupTime += pending.value.milliseconds
-            true
-          }
-          else
-            false
-        }
-
-        result.add(PackageClassesGroup(group[0].packageName(), group, groupTime, result.size))
-      }
-
-      result
-    }
-
-    return tossElementsIntoBuckets(partition.map { Pair(it, it.groupTime) }, bucketsCount, averageTime, deltaTimeMax)
+    val classes = statistics.entries.sortedWith(compareBy({ it.packageName() }, { it.key }))
+    val groups = classes.map { PackageClassesGroup(it.packageName(), listOf(it), it.value.milliseconds) }
+    return tossElementsIntoBuckets(groups.map { Pair(it, it.groupTime) }, bucketsCount)
   }
 
   private data class ItemsAndTotalTime<T>(val items: List<T>, val totalTime: Duration)
 
-  private fun <T> tossElementsIntoBuckets(elements: List<Pair<T, Duration>>, binCount: Int, averageTime: Duration, deltaTimeMax: Duration): List<ItemsAndTotalTime<T>> {
-    val queue = PriorityQueue<ItemsAndTotalTime<T>>(binCount, Comparator.comparing { it.totalTime })
-    (0 until binCount).forEach { _ ->
-        queue.add(ItemsAndTotalTime(emptyList(), ZERO))
-    }
-
-    var smallestBin = queue.poll()
-    for (element in elements) {  // keep alphabetical order
-      // add consecutive elements while they don't exceed the limit, don't skip the big ones to preserve alphabetical order
-      if (smallestBin.totalTime >= averageTime ||
-          smallestBin.totalTime + element.second >= averageTime + deltaTimeMax) {
-        queue.add(smallestBin)
-        smallestBin = queue.poll()
+  /**
+   * Splits the elements, in their order, into at most [binCount] consecutive runs with the smallest possible maximum time.
+   * Consecutive elements come from one package or from neighbour packages, so each bucket starts few test processes.
+   */
+  private fun <T> tossElementsIntoBuckets(elements: List<Pair<T, Duration>>, binCount: Int): List<ItemsAndTotalTime<T>> {
+    val times = elements.map { it.second.inWholeMilliseconds }
+    var low = times.maxOrNull() ?: 0L
+    var high = times.sum()
+    while (low < high) {
+      val limit = (low + high) / 2
+      if (countConsecutiveRuns(times, limit) <= binCount) {
+        high = limit
       }
-
-      smallestBin = ItemsAndTotalTime(smallestBin.items + element.first, smallestBin.totalTime + element.second)
+      else {
+        low = limit + 1
+      }
     }
-    queue.add(smallestBin)
 
-    return queue.sortedBy { it.totalTime }
+    val bins = ArrayList<ItemsAndTotalTime<T>>(binCount)
+    var items = ArrayList<T>()
+    var totalTime = 0L
+    for ((element, time) in elements) {
+      val timeMs = time.inWholeMilliseconds
+      if (totalTime + timeMs > low) {
+        bins.add(ItemsAndTotalTime(items, totalTime.milliseconds))
+        items = ArrayList()
+        totalTime = 0L
+      }
+      items.add(element)
+      totalTime += timeMs
+    }
+    if (items.isNotEmpty()) {
+      bins.add(ItemsAndTotalTime(items, totalTime.milliseconds))
+    }
+    while (bins.size < binCount) {
+      bins.add(ItemsAndTotalTime(emptyList(), ZERO))
+    }
+    // The sort is stable: bins with equal time keep their order, so each bucket build calculates the same partition.
+    return bins.sortedBy { it.totalTime }
+  }
+
+  private fun countConsecutiveRuns(times: List<Long>, limit: Long): Int {
+    var runs = 1
+    var totalTime = 0L
+    for (time in times) {
+      if (totalTime + time > limit) {
+        runs++
+        totalTime = time
+      }
+      else {
+        totalTime += time
+      }
+    }
+    return runs
   }
 
   private fun loadDurationData(filter: TestCaseLoader.TestClassesFilterArgs): Map<String, Int> {
