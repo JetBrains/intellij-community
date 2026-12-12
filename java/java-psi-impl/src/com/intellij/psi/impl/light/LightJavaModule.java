@@ -8,6 +8,7 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NotNullLazyValue;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.CheckedDiskQueryRelay;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileVisitor;
@@ -38,12 +39,14 @@ import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.util.CachedValueImpl;
 import com.intellij.util.IncorrectOperationException;
+import com.intellij.util.io.URLUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -56,6 +59,8 @@ import static com.intellij.util.ObjectUtils.notNull;
 
 public final class LightJavaModule extends LightElement implements PsiJavaModule {
   private static final Key<CachedValue<String>> CLAIMED_MODULE_NAME_KEY = Key.create("LightJavaModule.claimedModuleName");
+  private static final CheckedDiskQueryRelay<Path, String, IOException> AUTO_MODULE_NAME_READER =
+    CheckedDiskQueryRelay.create(LightJavaModule::readAutoModuleNameFromDisk);
 
   private final LightJavaModuleReferenceElement myRefElement;
   private final VirtualFile myRoot;
@@ -304,8 +309,11 @@ public final class LightJavaModule extends LightElement implements PsiJavaModule
     CachedValue<String> cached = manifest.getUserData(CLAIMED_MODULE_NAME_KEY);
     if (cached == null) {
       cached = new CachedValueImpl<>(() -> {
-        try (InputStream stream = manifest.getInputStream()) {
-          return CachedValueProvider.Result.create(new Manifest(stream).getMainAttributes().getValue(AUTO_MODULE_NAME), manifest);
+        try {
+          Path jar = localJarPath(manifest);
+          // read local jars through the relay, other roots use VFS
+          String name = jar != null ? AUTO_MODULE_NAME_READER.accessDiskWithCheckCanceled(jar) : readAutoModuleNameFromVfs(manifest);
+          return CachedValueProvider.Result.create(name, manifest);
         }
         catch (IOException e) {
           Logger.getInstance(LightJavaModule.class).warn(manifest.getPath(), e);
@@ -315,6 +323,25 @@ public final class LightJavaModule extends LightElement implements PsiJavaModule
       manifest.putUserData(CLAIMED_MODULE_NAME_KEY, cached);
     }
     return cached.getValue();
+  }
+
+  private static @Nullable Path localJarPath(@NotNull VirtualFile manifest) {
+    if (!manifest.getPath().endsWith(URLUtil.JAR_SEPARATOR + JarFile.MANIFEST_NAME)) return null;
+    VirtualFile jar = VfsUtilCore.getVirtualFileForJar(manifest);
+    return jar != null ? jar.getFileSystem().getNioPath(jar) : null;
+  }
+
+  private static @Nullable String readAutoModuleNameFromDisk(@NotNull Path jar) throws IOException {
+    try (JarFile jarFile = new JarFile(jar.toFile(), false)) {
+      Manifest manifest = jarFile.getManifest();
+      return manifest != null ? manifest.getMainAttributes().getValue(AUTO_MODULE_NAME) : null;
+    }
+  }
+
+  private static @Nullable String readAutoModuleNameFromVfs(@NotNull VirtualFile manifest) throws IOException {
+    try (InputStream stream = manifest.getInputStream()) {
+      return new Manifest(stream).getMainAttributes().getValue(AUTO_MODULE_NAME);
+    }
   }
 
   /**
