@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.javaFX.sceneBuilder
 
 import com.intellij.diagnostic.rethrowControlFlowException
-import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -18,16 +17,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.net.URL
-import java.net.URLClassLoader
 import java.util.function.Consumer
 import java.util.function.Supplier
 import kotlin.coroutines.cancellation.CancellationException
 
 @ApiStatus.Internal
 @Service(Service.Level.PROJECT)
-class SceneBuilderBackgroundService(private val project: Project, private val coroutineScope: CoroutineScope) : Disposable {
-  private var loader: URLClassLoader? = null
-
+class SceneBuilderBackgroundService(private val project: Project, private val coroutineScope: CoroutineScope) {
   fun <T : Any> computeInSmartMode(compute: Supplier<T>, onResult: Consumer<T>, onError: Consumer<Throwable>): Job =
     coroutineScope.launch {
       try {
@@ -63,20 +59,6 @@ class SceneBuilderBackgroundService(private val project: Project, private val co
         onError.accept(e)
       }
     }
-  }
-
-  @Synchronized
-  fun getOrCreateLoader(factory: Supplier<URLClassLoader>): URLClassLoader =
-    loader ?: factory.get().also { loader = it }
-
-  @Synchronized
-  fun resetLoader() {
-    loader = null
-  }
-
-  @Synchronized
-  override fun dispose() {
-    runCatching { loader?.close() }
   }
 
   companion object {

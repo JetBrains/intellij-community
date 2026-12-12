@@ -58,7 +58,7 @@ final class SceneBuilderUtil {
    */
   @RequiresBackgroundThread
   static @NotNull URLClassLoader prepareJavaFx(@NotNull Project project) throws ReflectiveOperationException {
-    var loader = SceneBuilderBackgroundService.getInstance(project).getOrCreateLoader(() -> createClassLoader(project));
+    var loader = SceneBuilderClassLoaderService.getInstance().getOrCreateLoader(() -> createClassLoader(project));
     // The kit download replaces the class loader. JavaFX cannot start in the new class loader,
     // because its native libraries stay bound to the first class loader that starts JavaFX.
     loader.loadClass(SCENE_BUILDER_KIT_CLASS);
@@ -104,8 +104,25 @@ final class SceneBuilderUtil {
     return new URLClassLoader(getLibUrls(project), SceneBuilderUtil.class.getClassLoader());
   }
 
-  public static void updateLoader(@NotNull Project project) {
-    SceneBuilderBackgroundService.getInstance(project).resetLoader();
+  public static void updateLoader() {
+    SceneBuilderClassLoaderService.getInstance().resetLoader();
+  }
+
+  /**
+   * Checks whether the class loader of the scene builder finds JavaFX, in the IDE runtime or in the downloaded libraries.
+   */
+  static boolean isJavaFxAvailable() {
+    ClassLoader loader = SceneBuilderClassLoaderService.getInstance().getLoaderIfCreated();
+    if (loader == null) {
+      loader = SceneBuilderUtil.class.getClassLoader();
+    }
+    try {
+      Class.forName(JavaFxCommonNames.JAVAFX_SCENE_NODE, false, loader);
+      return true;
+    }
+    catch (ClassNotFoundException e) {
+      return false;
+    }
   }
 
   private static URL[] getLibUrls(@NotNull Project project) {
