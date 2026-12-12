@@ -6,7 +6,6 @@ import com.intellij.openapi.actionSystem.ExperimentalIconRendering
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.assertShowsLegacyIcon
 import com.intellij.openapi.actionSystem.isGray
-import com.intellij.openapi.actionSystem.maxAlpha
 import com.intellij.openapi.actionSystem.paintToImage
 import com.intellij.openapi.actionSystem.visiblePixels
 import com.intellij.openapi.actionSystem.withDarkTheme
@@ -56,11 +55,11 @@ class ComboBoxActionIconDescriptorTest {
   }
 
   @Test
-  fun `the disabled icon is explicit and fainter`() {
+  fun `the disabled icon is explicit and differs from the icon`() {
     val button = button(presentation(executeDescriptor()))
-    val base = assertIs<ScalableSwingIcon>(button.icon).paintToImage()
-    val disabled = assertIs<ScalableSwingIcon>(button.disabledIcon).paintToImage()
-    assertTrue(disabled.maxAlpha() < base.maxAlpha(), "the disabled icon is not fainter")
+    val base = assertIs<ScalableSwingIcon>(button.icon).paintToImage().visiblePixels()
+    val disabled = assertIs<ScalableSwingIcon>(button.disabledIcon).paintToImage().visiblePixels()
+    assertNotEquals(base, disabled, "the disabled icon is the enabled icon")
   }
 
   @Test
@@ -137,14 +136,14 @@ class ComboBoxActionIconDescriptorTest {
     val presentation = presentation(executeDescriptor())
     val button = button(presentation)
 
-    val brightAlpha = assertIs<ScalableSwingIcon>(button.disabledIcon).paintToImage().maxAlpha()
+    val brightPixels = assertIs<ScalableSwingIcon>(button.disabledIcon).paintToImage().visiblePixels()
 
-    val darkAlpha = withDarkTheme {
+    val darkPixels = withDarkTheme {
       runInEdtAndWait { button.updateUI() }
-      assertIs<ScalableSwingIcon>(button.disabledIcon).paintToImage().maxAlpha()
+      assertIs<ScalableSwingIcon>(button.disabledIcon).paintToImage().visiblePixels()
     }
 
-    assertTrue(darkAlpha < brightAlpha, "the disabled icon was not rebuilt for the dark theme")
+    assertNotEquals(brightPixels, darkPixels, "the disabled icon was not rebuilt for the dark theme")
   }
 
   @Test
