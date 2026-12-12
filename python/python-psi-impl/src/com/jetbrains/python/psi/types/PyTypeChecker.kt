@@ -80,6 +80,14 @@ import kotlin.contracts.contract
 import kotlin.jvm.optionals.getOrDefault
 import kotlin.jvm.optionals.getOrElse
 
+/**
+ * The subtype check of the Python type system, and the legacy solver of type variables.
+ *
+ * [match] decides whether one type is assignable to another. [PyTypeInferenceCspSolver] uses it too.
+ *
+ * The legacy solver is [unifyGenericCall] and the substitutions that [match] collects in [GenericSubstitutions].
+ * [PyTypeInferenceCspFactory] falls back to it when the constraint solver does not apply or fails, and PY-89565 removes that fallback.
+ */
 object PyTypeChecker {
   /**
    * The guard that holds a frame per [match] on the current stack.
@@ -3396,6 +3404,11 @@ object PyTypeChecker {
     })
   }
 
+  /**
+   * Solves the type variables of [arguments] with the legacy solver (see [PyTypeChecker]).
+   * Returns `null` when an argument does not match its parameter. The overload choice uses this result to check the arguments.
+   * For a call site, use [PyTypeInferenceCspFactory.unifyGenericCall], which falls back to this function.
+   */
   @JvmStatic
   fun unifyGenericCall(arguments: Map<PyCallableArgument, PyCallableParameter>, context: TypeEvalContext): GenericSubstitutions? {
     val substitutions = GenericSubstitutions()
@@ -3879,6 +3892,11 @@ object PyTypeChecker {
     override val isEmpty: Boolean get() = typeVars.isEmpty() && typeVarTuples.isEmpty() && paramSpecs.isEmpty() && self == null
   }
 
+  /**
+   * The solutions of the type parameters of a match or a call.
+   * Its state for each type variable controls how [match] treats a type variable, and only [match] reads it.
+   * This state is the frozen and the rigid type variables and the bound sides. Add no new kind of such state (see [PyTypeChecker]).
+   */
   @ApiStatus.Experimental
   class GenericSubstitutions() {
     private val myTypeVars: MutableMap<PyTypeVarType, Ref<PyType?>?> = LinkedHashMap()
@@ -4065,6 +4083,12 @@ object PyTypeChecker {
   @ApiStatus.Internal
   enum class TypeVarBoundSide { LOWER, UPPER }
 
+  /**
+   * The state of one [match].
+   * [reversedSubstitutions] flips at each contravariant position, where the match swaps its two arguments.
+   * When it is true, the type parameters to solve are in the `actual` argument.
+   * It is part of the solving of type variables in [match]. Add no new use of it (see [PyTypeChecker]).
+   */
   private class MatchContext(
     val context: TypeEvalContext,
     val mySubstitutions: GenericSubstitutions,
