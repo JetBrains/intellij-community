@@ -56,6 +56,12 @@ dist_tool(
 )
 
 dist_tool(
+    name = "native_files",
+    tool = "//build/dist-tools/bins/native-files",
+    visibility = ["//visibility:public"],
+)
+
+dist_tool(
     name = "plugin_descriptor_writer",
     tool = "//build/dist-tools/bins/plugin-descriptor-writer",
     visibility = ["//visibility:public"],

@@ -181,10 +181,6 @@ pub(crate) fn pack_error(spec: &MergeSpec) -> String {
 pub(crate) fn pack(scratch: &Scratch, mut spec: MergeSpec) -> (Vec<u8>, Vec<String>) {
     let file_name = spec.output.file_name().expect("an output file name").to_owned();
     spec.output = scratch.dir().join(file_name);
-    // The caller creates the tree root, as the packer does.
-    if let Some(tree) = spec.native.as_ref().and_then(|native| native.tree.as_ref()) {
-        fs::create_dir_all(&tree.dir).expect("the tree root");
-    }
     let report = spec.pack().unwrap_or_else(|error| panic!("{error:#}"));
     let data = fs::read(&spec.output).expect("the packed jar");
     assert_eq!(report.bytes_written, data.len() as u64, "the size of {}", spec.output.display());

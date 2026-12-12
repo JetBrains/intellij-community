@@ -46,15 +46,10 @@ pub(crate) fn pack_one(spec: &MergeSpec, parent: &Span, out: &mut dyn Write) -> 
     result
 }
 
-/// Creates the parent of the jar and the root of the native tree before the pack. Each new directory gets the mode 0755
-/// under any umask, because the inventory of a tree records the mode of each directory. The pack creates the directories
-/// below the tree root.
+/// Creates the parent of the jar before the pack. Each new directory gets the mode 0755 under any umask.
 pub(crate) fn create_directories(spec: &MergeSpec) -> anyhow::Result<()> {
     if let Some(parent) = spec.output.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         filemeta::create_dir_all_0755(parent)?;
-    }
-    if let Some(tree) = spec.native.as_ref().and_then(|native| native.tree.as_ref()) {
-        filemeta::create_dir_all_0755(&tree.dir)?;
     }
     Ok(())
 }
@@ -67,9 +62,6 @@ fn write_inventory(spec: &MergeSpec, merged: &MergeReport, parent: &Span) -> any
             span.tag("fileCount", report.file_count);
             span.tag("hashedFileCount", report.hashed_file_count);
             span.tag("byteCount", report.byte_count);
-            if let Some(count) = report.native_file_count {
-                span.tag("nativeFileCount", count);
-            }
             Ok(())
         }
         Err(error) => {

@@ -344,7 +344,7 @@ impl MergeSpec {
             if let Some(natives) = natives.as_mut()
                 && natives.index == i
             {
-                natives.reserve(jar, path, filter)?;
+                natives.reserve(jar, path)?;
             }
             // The native source claims each of its native names and writes no bytes for them.
             let reserved = natives
@@ -458,11 +458,6 @@ impl MergeSpec {
         let (file, closed_size) = at_output(writer.close(), output)?;
         let (content_hash, bytes_written) = file.finish();
         debug_assert_eq!(bytes_written, closed_size, "the file got another byte count than the writer wrote");
-        // After the jar, so a tree never exists without its jar.
-        if let (Some(natives), Some(tree)) = (&natives, self.native.as_ref().and_then(|native| native.tree.as_ref())) {
-            let jar = jars[natives.index].get().expect("the native source was opened by the merge");
-            self.write_native_tree(natives, tree, jar)?;
-        }
         Ok(MergeReport {
             duplicates,
             bytes_written,
@@ -480,7 +475,7 @@ impl MergeSpec {
             native.validate(&self.output)?;
             if self.reject_native_entries {
                 bail!(
-                    "{}: a native tree and rejected native entries cannot be combined",
+                    "{}: a native reservation and rejected native entries cannot be combined",
                     self.output.display()
                 );
             }

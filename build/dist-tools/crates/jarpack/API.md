@@ -1,7 +1,7 @@
 # jarpack API
 
 The packer core behind `PackContentModuleJar`. It merges source jars and single files into one STORED jar with a
-generated `__index__`. It can also write the native files of one library as a tree. The output bytes are frozen. The six
+generated `__index__`. It also plans the native files of one library. The output bytes are frozen. The six
 golden digests in `src/tests/golden.rs` hold them.
 
 The public items are at the crate root, except the items of `jarpack::nativelib`, `jarpack::reader` and
@@ -29,7 +29,7 @@ plan files through pluginpack. Each other input fails with an error that names i
 | A module manifest | UTF-8 text | other bytes |
 | `META-INF/listOfEntities.txt` with `merge_entities` | UTF-8 text | other bytes |
 | A native entry in `nativelib::select` | ASCII | other names. The family match folds ASCII case only. |
-| The native tree before the pack | an empty directory | an absent directory, or a directory that holds an entry |
+| `native-lib=` | one nonempty line | an empty value or a second line. `native-tree=` and `native-variant=` are unknown options: the native files tool writes the files of a platform. |
 | `rename=<rule>=<entry>=<target>`, `skip=<rule>=<entry>` | right after a `library=` line or another rule line, with no empty part and no `=` in a part | a rule after any other line, an empty part, or a part with `=` |
 | An entry rule | a library source, an entry that one jar of its rule has, a new name, a skipped directory that ends with `/` and holds an entry of one jar of its rule | a module source, a natives jar, a rule that renames to the same name, a rule that renames a directory, two rules of one entry of one jar, a rule under the directory of another rule of the same jar, and a rule whose entry no jar of the rule has |
 | `main-jar-layout=`, `merge-candidate=<module>=<path>`, `unused-inputs-list=` | one layout, candidates with distinct modules, one unused inputs list | a candidate or a list without a layout, a second layout or list, a module named twice, a natives jar, and a list that is an input or another output |
@@ -40,7 +40,7 @@ non-class file is an index row of `__index__`.
 The types state the rest of the grammar. A `Source` is a `Jar` with an `EntryFilter`, a `File` with an entry name, or
 `Bytes` with an entry name and the bytes in memory, so a jar without a filter or a patch of a jar cannot occur. A flag
 file cannot state `Bytes`. Only the remainder packer gives this source, for the entries of a layout archive. A
-`NativeSpec` has a `NativeTree` with a `platform::Platform`, or no tree, so a platform without a tree cannot occur. The types replace a run-time check of these mixes.
+`NativeSpec` is the reservation alone, so a jar cannot depend on a platform. The types replace a run-time check of these mixes.
 
 ## Manifests
 
@@ -71,8 +71,7 @@ states.
 - The packer packs one spec in two steps. It calls `spec.pack(&options)` first, and it writes the inventory of the
   spec second when the spec names a metadata file. The `pack jar` span holds the first step, and its
   `inventory packing output` child span holds the second.
-- The caller creates the parent of the jar and the root of the native tree before the pack. The packer creates them
-  with `filemeta::create_dir_all_0755`. pluginpack reserves each destination of its stage before the merge, so the
+- The caller creates the parent of the jar before the pack. The packer creates it with `filemeta::create_dir_all_0755`. pluginpack reserves each destination of its stage before the merge, so the
   parent exists. A missing parent fails at the create call of the jar with `<path>: <io::Error>`.
 - `MergeSpec::pack` prints nothing. The line `duplicate_line(&spec.jar_name(), &report.duplicates)` is
   `<jar>: N duplicate entries, first source wins: a, b`, with at most 10 names, and it has no line end. The packer
@@ -83,8 +82,7 @@ states.
 - `MergeSpec` and `MergeReport` are `Send + Sync`, so a caller can pack many specs on parallel threads.
 - The merge hashes the bytes of the jar as they go to the file. So `MergeReport::content_hash` is the
   `xxh3::hash_file` value of the jar, and the packer does not read the jar again for its inventory. The hasher sits
-  between the write buffer and the file, so the buffer stays in front of the file. The merge does not hash the files of
-  a native tree.
+  between the write buffer and the file, so the buffer stays in front of the file.
 
 ## Recipes
 
@@ -92,15 +90,15 @@ states.
 run. `trace-file=` is a line of the recipe, because a packing action passes no other argument.
 
 With `validate_entry_names`, the merge checks the name of each entry with `distpath::validate_entry_name` and keeps
-its text. The natives mode checks the name of each tree file the same way.
+its text. `plan` checks the path of each native file the same way.
 
 `resolve_path` joins a relative value to `base_dir` and keeps an absolute one. It refuses a value with a `.` or `..`
 component, because the recipe checks compare the paths as they are written. The parser applies it to every path of a
 recipe, the `trace-file=` path included.
 
 `EntryFilter::ModuleOutput` is `module_output_name_filter`, and `EntryFilter::Library` is `library_name_filter`. The
-plan contract of pluginpack names the same two filters. A source has no entry overrides, because natives mode
-reserves its names inside the merge.
+plan contract of pluginpack names the same two filters. A source has no entry overrides, because the reservation
+claims its names inside the merge.
 
 ## Entry rules
 
@@ -123,12 +121,17 @@ of the list is the path as the recipe writes it.
 
 `jarpack::nativelib` holds the native-library selection rules of `nativeLib.kt`. The OS of an entry is a `platform::Os`,
 and its architecture is a `NativeArch`: a target `platform::Arch`, or universal. A target platform is a
-`platform::Platform`, so the module has no platform check. `NativeTree::file_mode` gives the mode of each tree file, and the packer records it in the
-inventory.
+`platform::Platform`, so the module has no platform check.
 
-The merge creates each directory below the tree root with the mode 0755 under any umask. The packer creates the root and
-the parent of the jar with the same mode. A directory that exists keeps its mode. The merge links no `filemeta`, because that crate would put the
-inventory crates into each tool that reads a jar.
+`native_entries` gives the native entries of a library jar: the names that `library_name_filter` keeps and
+`nativelib::is_native_entry` accepts, in central-directory order, each once. The reservation claims these names, and
+the native files tool plans from them, so the two agree on the set.
+
+`plan` is a pure function. It takes the library name, the native entries and a `Target`, one `platform::Platform` or
+`All`, and gives each `NativeFile`: the entry, its path below the tree root and its mode. The mode is 0755 for a POSIX
+file without an extension and 0644 for all other files. The agents of `async-profiler` go into every plan. `plan`
+refuses a path that `distpath::validate_entry_name` refuses and two entries of one path, before the caller writes a
+file. The crate writes no tree: the native files tool owns the IO.
 
 ## Low level
 
@@ -152,5 +155,4 @@ An I/O error has the path as its context and reads `<path>: <io::Error>`, for ex
 
 A `Writer` does not know the path of its output, so its I/O error has no path. The merge adds the jar path to an I/O
 error of the writer, for example `intellij.example.jar: No space left on device (os error 28)`. A refusal of the writer names its entry or its limit, and the
-merge keeps it as it is. Another caller of `Writer` adds the path itself. A tree directory that the merge cannot
-create gives `<directory>: <io::Error>`.
+merge keeps it as it is. Another caller of `Writer` adds the path itself.

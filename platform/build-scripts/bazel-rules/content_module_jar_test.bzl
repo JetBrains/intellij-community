@@ -117,8 +117,10 @@ def _natives_test_impl(ctx):
     asserts.true(env, "native-lib=" + ctx.attr.native_lib in jar_argv, str(jar_argv))
     asserts.false(env, [line for line in jar_argv if line.startswith("native-tree=") or line.startswith("native-variant=")], str(jar_argv))
 
-    # A tree action packs the libraries alone into a scratch jar and writes the tree of its platform beside it. The
-    # scratch jar states no distribution name.
+    # A tree action runs the native files tool on the jar of the native library alone. It keeps the mnemonic of the
+    # packer, so the cache policy of the packer reaches it.
+    native_jars = [jar for jar in library_jars if jar.basename == ctx.attr.native_jar]
+    asserts.equals(env, 1, len(native_jars))
     for platform in HOST_PLATFORMS:
         native = info.native_trees[platform]
         asserts.true(env, native.tree.is_directory)
@@ -127,20 +129,18 @@ def _natives_test_impl(ctx):
         asserts.equals(env, [native.tree, native.metadata], getattr(groups, "native_tree_" + platform).to_list())
         tree_action = [action for action in actions if native.tree in action.outputs.to_list()]
         asserts.equals(env, 1, len(tree_action))
-        outputs = tree_action[0].outputs.to_list()
-        scratch = [file for file in outputs if file.basename == "scratch.jar"]
-        asserts.equals(env, 1, len(scratch))
-        expected = ["output=" + scratch[0].path, "metadata-file=" + native.metadata.path]
-        if len(library_jars) == 1:
-            expected.append("keep-manifest=true")
-        expected += [
-            "native-tree=" + native.tree.path,
-            "native-variant=" + platform,
-            "native-lib=" + ctx.attr.native_lib,
+        expected = [
+            "--library=" + native_jars[0].path,
+            "--native-lib=" + ctx.attr.native_lib,
+            "--platform=" + platform,
+            "--tree=" + native.tree.path,
+            "--metadata-file=" + native.metadata.path,
         ]
-        expected += ["library=" + jar.path for jar in library_jars]
         asserts.equals(env, expected, tree_action[0].argv[1:])
-        asserts.equals(env, [scratch[0], native.metadata, native.tree], outputs)
+        asserts.true(env, tree_action[0].argv[0].endswith("/native_files/native-files"), tree_action[0].argv[0])
+        asserts.equals(env, [native.tree, native.metadata], tree_action[0].outputs.to_list())
+        asserts.true(env, native_jars[0] in tree_action[0].inputs.to_list())
+        asserts.equals(env, [], [file for file in tree_action[0].inputs.to_list() if file in library_jars and file != native_jars[0]])
     return analysistest.end(env)
 
 _natives_test = analysistest.make(
@@ -148,6 +148,7 @@ _natives_test = analysistest.make(
     attrs = {
         "native_lib": attr.string(mandatory = True),
         "native_lib_dir": attr.string(mandatory = True),
+        "native_jar": attr.string(mandatory = True),
     },
     config_settings = {_TRACE_SPANS: False},
 )
@@ -376,14 +377,18 @@ def content_module_jar_test_suite(name):
     tests.append(refused + "_test")
 
     # A content module jar with a presigned library reserves its natives, and one action per platform writes the tree.
+    # The tool finds the jar of the native library by the Maven artifact name of its file name.
     natives_owner = name + "_natives"
+    native.genrule(name = name + "_jna_jar", outs = [name + "_jna/jna-5.14.0.jar"], cmd = "touch $@", tags = ["manual"])
+    _fixture_library(name = name + "_jna_library", jars = [":" + name + "_jna/jna-5.14.0.jar", ":" + first])
     _fixture_module(name = natives_owner, module_name = "intellij.libraries.natives")
-    content_module_jar(module = ":" + natives_owner, libraries = [":" + name + "_single_library"], native_lib = "jna", native_lib_dir = "jna")
+    content_module_jar(module = ":" + natives_owner, libraries = [":" + name + "_jna_library"], native_lib = "jna", native_lib_dir = "jna")
     _natives_test(
         name = natives_owner + "_test",
         target_under_test = content_module_jar_target_name(natives_owner),
         native_lib = "jna",
         native_lib_dir = "jna",
+        native_jar = "jna-5.14.0.jar",
     )
     tests.append(natives_owner + "_test")
 
@@ -422,6 +427,7 @@ def content_module_jar_test_suite(name):
     for case, native_lib, native_lib_dir, expected_message in [
         ("partial", "jna", "", "needs both native_lib and native_lib_dir"),
         ("bad_dir", "jna", "jna/x64", "is not one directory name"),
+        ("no_jar", "jna", "jna", "the native library 'jna' needs one library jar"),
     ]:
         owner = name + "_natives_" + case
         _fixture_module(name = owner, module_name = "intellij.libraries.natives." + case)

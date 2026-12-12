@@ -196,7 +196,7 @@ def _packer_resources(os, _inputs_size):
     """One single-threaded packer process."""
     return {"cpu": 1, "memory": 192 if os == "windows" else 96}
 
-def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], extra_outputs = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, main_jar_merge = None):
+def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, main_jar_merge = None):
     """Runs the packer over one jar, for either of this file's two rules and for `dev_plugin.bzl`.
 
     The rules differ in the jar's identity - its path, its mnemonic and its provider - and in nothing the packer
@@ -208,9 +208,7 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
     the output, the trace file, the flags of the jar, then the libraries and then the module outputs. Libraries lead
     because that is `buildAsset`'s order, and the packer resolves an entry two sources both offer to the first one.
 
-    An `extra_flags` entry is a string, or a `struct(file, format)` for a line that names a `File`, such as the
-    natives-mode tree. The `File` form, not its path, so that path mapping can rewrite the line with the rest of the
-    flag file. A `File` the packer writes besides the jar and its metadata goes into `extra_outputs`.
+    An `extra_flags` entry is one line of the flag file, such as `native-lib=jna`.
 
     The packer keeps the manifest of a module output. A library manifest survives only with `keep-manifest=true`,
     which the caller writes when the library is the one meaningful source of the jar. The packer checks a
@@ -248,7 +246,6 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
         # Appended, never prepended: the jar stays this action's primary output, which is both its identity in a Bazel
         # profile and the key `dist trace` joins this file by.
         outputs.append(spans)
-    outputs.extend(extra_outputs)
     merge_inputs = []
     if main_jar_merge != None:
         args.add(main_jar_merge.layout, format = "main-jar-layout=%s")
@@ -260,13 +257,7 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
 
     if descriptor == None and _keep_manifest(library_jars, merged_module_names):
         args.add("keep-manifest=true")
-    for flag in extra_flags:
-        if type(flag) == "string":
-            args.add(flag)
-        else:
-            # `add_all` without directory expansion, because `add` refuses a directory: the line names the tree itself,
-            # not its members, and the packer writes them.
-            args.add_all([flag.file], format_each = flag.format, expand_directories = False)
+    args.add_all(extra_flags)
 
     # Files, not `.path` strings, so path mapping can rewrite them. The module outputs come first and the libraries
     # after them, as `JarPackager` orders the same jar, so the module descriptor is the first entry.
@@ -287,8 +278,8 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
 
     ctx.actions.run(
         # The mnemonic selects a strategy or an execution-info override for every pack action that carries it. Three
-        # producers share `PackContentModuleJar`: the content-module jar, the platform jar and the native tree. So one
-        # override reaches all three. `common.bazelrc` adds `no-remote-cache` to `PackContentModuleJar` and to
+        # producers share `PackContentModuleJar`: the content-module jar, the platform jar and the native tree of the
+        # native files tool. So one override reaches all three. `common.bazelrc` adds `no-remote-cache` to `PackContentModuleJar` and to
         # `PackDevPluginJar`, so their outputs stay in the disk cache only. `build/openspec/specs/cache/spec.md` states the policy.
         mnemonic = mnemonic,
         inputs = depset(library_jars + module_jars + [patch.file for patch in patch_files] + merge_inputs),
@@ -333,33 +324,59 @@ def _natives(ctx):
         fail("'%s' is not one directory name under `lib/`" % lib_dir, attr = "native_lib_dir")
     return struct(lib = lib, lib_dir = lib_dir)
 
+def _lib_name_from_file(file_name):
+    """`nativelib::lib_name_from_file`: the Maven artifact name before the first dash-separated part that has a dot."""
+    parts = []
+    for part in file_name.split("-"):
+        if "." in part:
+            break
+        parts.append(part)
+    return "-".join(parts)
+
+def _native_library(natives, library_jars):
+    """The one library jar of the native library, by the Maven artifact name of its file name.
+
+    Zero or two are refused: with zero, the tree has no source, and with two, the natives of one library would come from
+    two jars.
+    """
+    jars = [jar for jar in library_jars if _lib_name_from_file(jar.basename) == natives.lib]
+    if len(jars) != 1:
+        fail("the native library '%s' needs one library jar, and the libraries give %s" % (natives.lib, [jar.basename for jar in jars]), attr = "native_lib")
+    return jars[0]
+
 def _native_trees(ctx, natives, library_jars):
     """Declares the native tree of each `HOST_PLATFORMS` token, one action per platform.
 
-    One action per platform, not one for all: a consumer builds the tree of its own platform only. The action packs the
-    libraries into a scratch jar, because the packer writes a tree beside a jar. The module outputs stay out, so a module
-    edit does not rebuild the trees.
+    One action per platform, not one for all: a consumer builds the tree of its own platform only. The native files tool
+    reads the jar of the native library alone, so neither a module edit nor another library rebuilds the trees.
     """
+    library = _native_library(natives, library_jars)
     trees = {}
     for platform in HOST_PLATFORMS:
         prefix = ctx.label.name + ".native_" + platform
         tree = ctx.actions.declare_directory(prefix + "/" + _NATIVE_TREE_NAME)
-        metadata = _pack(
-            ctx,
-            output = ctx.actions.declare_file(prefix + "/scratch.jar"),
-            spans = None,
-            metadata = ctx.actions.declare_file(prefix + ".metadata.json"),
-            module_jars = [],
-            library_jars = library_jars,
-            merged_module_names = [],
+        metadata = ctx.actions.declare_file(prefix + ".metadata.json")
+        args = ctx.actions.args()
+        args.add(library, format = "--library=%s")
+        args.add(natives.lib, format = "--native-lib=%s")
+        args.add(platform, format = "--platform=%s")
+
+        # `add_all` without directory expansion, because `add` refuses a directory: the option names the tree itself,
+        # not its members, and the tool writes them.
+        args.add_all([tree], format_each = "--tree=%s", expand_directories = False)
+        args.add(metadata, format = "--metadata-file=%s")
+        ctx.actions.run(
+            # The mnemonic of the packer, so the strategy and the cache policy of `PackContentModuleJar` reach the tree
+            # too. `build/openspec/specs/cache/spec.md` states the policy.
             mnemonic = "PackContentModuleJar",
+            inputs = [library],
+            outputs = [tree, metadata],
+            executable = ctx.executable._native_files,
+            tools = dist_tool_inputs(ctx.attr._native_files),
+            # The action reads only its declared input and writes only its declared outputs, as a packing action does.
+            execution_requirements = {"no-sandbox": "1"},
+            arguments = [args],
             progress_message = "Selecting the %s natives of %%{label}" % platform,
-            extra_flags = [
-                struct(file = tree, format = "native-tree=%s"),
-                "native-variant=" + platform,
-                "native-lib=" + natives.lib,
-            ],
-            extra_outputs = [tree],
         )
         trees[platform] = struct(tree = tree, metadata = metadata)
     return trees
@@ -517,6 +534,11 @@ ends up in the jar.""",
         ),
         "_packer": attr.label(
             default = "//platform/build-scripts/bazel-rules:content_module_packer",
+            executable = True,
+            cfg = "exec",
+        ),
+        "_native_files": attr.label(
+            default = "//platform/build-scripts/bazel-rules:native_files",
             executable = True,
             cfg = "exec",
         ),

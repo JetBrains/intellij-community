@@ -7,15 +7,12 @@
 //! the output is a function of the inputs alone. `jarpack` holds the recipe grammar and the bytes of the jar. This crate
 //! holds the command line, the inventory of the jar and the spans.
 //!
-//! The inventory goes to the `metadata-file=` of the recipe through `filemeta`, after the jar. It lists the jar, and in
-//! natives mode also the tree root and every entry under it. A tree file gets `NativeTree::file_mode`, not the mode that
-//! a stat returns. A tree directory gets the mode that a stat returns. The Kotlin build and the collector read the file,
-//! so its bytes are the inventory JSON.
+//! The inventory goes to the `metadata-file=` of the recipe through `filemeta`, after the jar. It lists the jar. The
+//! Kotlin build and the collector read the file, so its bytes are the inventory JSON.
 //!
 //! The merge hashes the jar while it writes it, and its report holds the size and the content hash. So the inventory
 //! does not read the jar again, and takes only the mode of the jar from a stat. It refuses a jar output that is not a
-//! regular file. At a link, the merge wrote the bytes into another file. The inventory reads and hashes each file of a
-//! tree.
+//! regular file. At a link, the merge wrote the bytes into another file.
 //!
 //! A recipe with `main-jar-layout=` packs the main jar of a plugin. [`main_jar`] reads the layout file of the plugin and
 //! adds the content modules that merge into the main jar.

@@ -68,30 +68,6 @@ fn pack_one_jar(extra: &str) -> TempDir {
     dir
 }
 
-/// Writes a jna-like library and a recipe in natives mode, as the platform jar rule declares them. The tree is the
-/// directory `native` beside the jar, and the variant is macOS on arm. The spawn helper of pty4j is in the jar because
-/// it is the one name without an extension that nativelib knows as a native.
-fn pack_one_native_jar() -> TempDir {
-    let dir = tempfile::tempdir().expect("a scratch directory");
-    write_jar(
-        &dir.path().join("jna-5.14.0.jar"),
-        &[
-            ("com/sun/jna/Native.class", CLASS),
-            ("com/sun/jna/darwin-aarch64/libjnidispatch.jnilib", b"arm dispatch"),
-            ("com/sun/jna/darwin-x86-64/libjnidispatch.jnilib", b"intel dispatch"),
-            ("com/sun/jna/linux-x86-64/libjnidispatch.so", b"linux dispatch"),
-            ("com/sun/jna/darwin-aarch64/pty4j-unix-spawn-helper", b"an executable"),
-        ],
-        CompressionMethod::Deflated,
-    );
-    write_recipe(
-        dir.path(),
-        "output=out/intellij.libraries.jna.jar\nmetadata-file=jna.metadata.json\ntrace-file=jna.spans.json\n\
-         native-tree=out/native\nnative-variant=darwin_aarch64\nnative-lib=jna\nlibrary=jna-5.14.0.jar\n",
-    );
-    dir
-}
-
 /// Returns each file under `dir` with its content.
 fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     fn walk(dir: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
@@ -207,77 +183,6 @@ fn a_run_without_a_trace_file_writes_only_its_jar() {
     assert_eq!(outcome.code, 0, "{}", outcome.stderr);
     assert_eq!(outcome.stderr, "");
     assert_eq!(file_names(&dir.path().join("out")), ["example.jar"]);
-}
-
-#[test]
-fn natives_mode_tags_the_inventory_span() {
-    // The inventory tests check the inventory itself. This test checks that the span shows the counters.
-    let dir = pack_one_native_jar();
-    let outcome = run_in(dir.path(), &[flag_file_argument(dir.path())]);
-    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
-    let trace = read_trace(&dir.path().join("jna.spans.json"));
-    assert_eq!(
-        operation_names(&trace),
-        ["pack content modules", "pack jar", "inventory packing output"]
-    );
-    let tree = dir.path().join("out/native/aarch64");
-    let byte_count = file_size(&dir.path().join("out/intellij.libraries.jna.jar"))
-        + file_size(&tree.join("libjnidispatch.jnilib"))
-        + file_size(&tree.join("pty4j-unix-spawn-helper"));
-    let byte_count = byte_count.to_string();
-    let want = [
-        ("fileCount", "5"),
-        ("hashedFileCount", "3"),
-        ("byteCount", byte_count.as_str()),
-        ("nativeFileCount", "2"),
-    ];
-    assert_eq!(tags(&spans(&trace)[2]), owned(&want));
-}
-
-/// The packer creates the parent of the jar and the tree root, and the pack creates the directories below the root. Each
-/// gets the mode 0755, as the Go `os.MkdirAll(dir, 0o755)` gave it. The inventory records the mode of each tree
-/// directory. The usual umask 022 also turns the 0777 default into 0755. So the test runs itself again in a child
-/// process under the umask 002, where the two differ.
-#[cfg(unix)]
-#[test]
-fn natives_mode_creates_each_directory_with_mode_0755() {
-    use std::os::unix::fs::PermissionsExt;
-
-    if testkit::rerun_under_shell("tests::natives_mode_creates_each_directory_with_mode_0755", &["umask 002"]).is_none() {
-        return;
-    }
-    let dir = pack_one_native_jar();
-    let outcome = run_in(dir.path(), &[flag_file_argument(dir.path())]);
-    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
-    for relative in ["out", "out/native", "out/native/aarch64"] {
-        let path = dir.path().join(relative);
-        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert!(mode == 0o755, "{relative}: the mode is {mode:o}, not 755");
-    }
-}
-
-#[test]
-fn natives_mode_refuses_a_trace_destination_inside_the_tree() {
-    let dir = pack_one_native_jar();
-    let stderr = refused_run(
-        dir.path(),
-        "output=out/intellij.libraries.jna.jar\nmetadata-file=jna.metadata.json\ntrace-file=out/native\n\
-         native-tree=out/native\nnative-variant=darwin_aarch64\nnative-lib=jna\nlibrary=jna-5.14.0.jar\n",
-        "a trace destination in the tree",
-    );
-    assert!(stderr.contains("a trace destination is another output"), "{stderr}");
-}
-
-#[test]
-fn natives_mode_fails_before_writing_when_the_recipe_is_incomplete() {
-    let dir = pack_one_native_jar();
-    let stderr = refused_run(
-        dir.path(),
-        "output=out/intellij.libraries.jna.jar\nmetadata-file=jna.metadata.json\n\
-         native-tree=out/native\nnative-lib=jna\nlibrary=jna-5.14.0.jar\n",
-        "an incomplete natives recipe",
-    );
-    assert!(stderr.contains("require each other"), "{stderr}");
 }
 
 #[test]

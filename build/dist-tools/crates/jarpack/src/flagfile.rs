@@ -4,10 +4,9 @@ use std::fs;
 use std::path::{self, Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use platform::Platform;
 
 use crate::merge::{EntryRule, MergeSpec, Source};
-use crate::natives::{NativeSpec, NativeTree};
+use crate::natives::NativeSpec;
 
 /// A parsed flag file: the jar to pack, and the span file of the run.
 #[derive(Clone, Debug, Default)]
@@ -58,10 +57,8 @@ pub struct MergeCandidate {
 ///
 /// `trace-file=` is here and not on the command line, because a packing action passes one argument, `--flagfile=`.
 ///
-/// `native-tree=`, `native-variant=` and `native-lib=` together put the jar in natives mode. See [`NativeSpec`]. They
-/// are three lines because each is a different kind of value: an output path, a platform token and a library name.
-/// `native-lib=` alone only reserves the native entries of the library and writes no tree. Any other subset is a recipe
-/// that says one thing and packs another, so the parser refuses it.
+/// `native-lib=` reserves the native entries of the library. See [`NativeSpec`]. The native files tool writes the files
+/// of a platform, so the packer takes no tree and no platform.
 ///
 /// `rename=<rule>=<entry>=<target>` and `skip=<rule>=<entry>` follow a `library=` line or another such line, and add
 /// an [`EntryRule`] to that library source. The cut is at each `=`, so no part holds one. A `skip=` entry that ends
@@ -84,7 +81,7 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
 
     let mut trace_file: Option<PathBuf> = None;
     let mut current: Option<MergeSpec> = None;
-    let mut natives = NativeLines::default();
+    let mut native_lib: Option<String> = None;
     let mut main_jar = MainJarLines::default();
     // The index of the library source that a rule line applies to. Every line but a rule line clears it.
     let mut rule_source: Option<usize> = None;
@@ -134,11 +131,11 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
                 spec.metadata_file = Some(resolve(value)?);
             }
             "reject-native-entries" => spec.reject_native_entries = parse_true(option, value)?,
-            "native-tree" | "native-variant" | "native-lib" => {
-                if value.is_empty() {
-                    bail!("expected a nonempty `{option}=`");
+            "native-lib" => {
+                if value.is_empty() || native_lib.is_some() {
+                    bail!("expected one nonempty `native-lib=` per output");
                 }
-                natives.set(option, value, base_dir)?;
+                native_lib = Some(value.to_owned());
             }
             "module" => spec.sources.push(Source::module(resolve(value)?)),
             "library" => {
@@ -182,7 +179,7 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
     let Some(mut spec) = current else {
         bail!("{}: the flag file has no `output=` line", path.display());
     };
-    spec.native = natives.spec().with_context(|| spec.output.display().to_string())?;
+    spec.native = native_lib.map(|lib_name| NativeSpec { lib_name });
     let main_jar = main_jar.merge().with_context(|| spec.output.display().to_string())?;
     check_destinations(&spec, trace_file.as_deref(), main_jar.as_ref())?;
     Ok(FlagFile {
@@ -269,8 +266,8 @@ pub fn resolve_path(value: &str, base_dir: &Path) -> Result<PathBuf> {
     Ok(base_dir.join(value))
 }
 
-/// Refuses a recipe whose outputs collide with each other or with an input. The jar, the metadata file, the native
-/// tree and the trace file are four destinations, and no source may be one of them.
+/// Refuses a recipe whose outputs collide with each other or with an input. The jar, the metadata file, the trace file
+/// and the unused inputs list are four destinations, and no source may be one of them.
 #[expect(
     clippy::unnecessary_debug_formatting,
     reason = "the Debug form quotes the path, and a refusal keeps its text"
@@ -279,11 +276,6 @@ fn check_destinations(spec: &MergeSpec, trace: Option<&Path>, main_jar: Option<&
     if spec.sources.is_empty() {
         bail!("no inputs for {:?}", spec.output);
     }
-    let tree = spec
-        .native
-        .as_ref()
-        .and_then(|native| native.tree.as_ref())
-        .map(|tree| tree.dir.as_path());
     if spec.native.is_some() && spec.reject_native_entries {
         bail!(
             "{}: `reject-native-entries=true` cannot be combined with the natives mode",
@@ -293,7 +285,6 @@ fn check_destinations(spec: &MergeSpec, trace: Option<&Path>, main_jar: Option<&
     let destinations = [
         ("a jar output", Some(spec.output.as_path())),
         ("a metadata destination", spec.metadata_file.as_deref()),
-        ("a native tree destination", tree),
         ("a trace destination", trace),
         (
             "an unused inputs destination",
@@ -320,44 +311,6 @@ fn check_destinations(spec: &MergeSpec, trace: Option<&Path>, main_jar: Option<&
         );
     }
     Ok(())
-}
-
-/// The three natives-mode lines of the recipe.
-#[derive(Default)]
-struct NativeLines {
-    tree: Option<PathBuf>,
-    variant: Option<String>,
-    lib: Option<String>,
-}
-
-impl NativeLines {
-    fn set(&mut self, option: &str, value: &str, base_dir: &Path) -> Result<()> {
-        let occupied = match option {
-            "native-tree" => self.tree.replace(resolve_path(value, base_dir)?).is_some(),
-            "native-variant" => self.variant.replace(value.to_string()).is_some(),
-            _ => self.lib.replace(value.to_string()).is_some(),
-        };
-        if occupied {
-            bail!("expected one `{option}=` per output");
-        }
-        Ok(())
-    }
-
-    /// The [`NativeSpec`] of the recipe, or `None` for a recipe with none of the three lines.
-    fn spec(self) -> Result<Option<NativeSpec>> {
-        match (self.tree, self.variant, self.lib) {
-            (None, None, None) => Ok(None),
-            (None, None, Some(lib)) => Ok(Some(NativeSpec { lib_name: lib, tree: None })),
-            (Some(dir), Some(variant), Some(lib)) => {
-                let platform = Platform::parse(&variant)?;
-                Ok(Some(NativeSpec {
-                    lib_name: lib,
-                    tree: Some(NativeTree { dir, platform }),
-                }))
-            }
-            _ => bail!("`native-tree=` and `native-variant=` require each other and `native-lib=`"),
-        }
-    }
 }
 
 /// Reads a flag that a producer writes only as `true`. So a typo is an error, and not a silently false flag that

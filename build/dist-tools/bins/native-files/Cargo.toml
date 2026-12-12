@@ -1,0 +1,26 @@
+[package]
+name = "native-files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The binary is an input of every native files action, so it depends on nothing it does not use.
+[dependencies]
+anyhow.workspace = true
+cli.workspace = true
+filemeta.workspace = true
+fscopy.workspace = true
+jarpack.workspace = true
+platform.workspace = true
+# The archive of the `ij_plugin` rule: an uncompressed ustar.
+tar.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+testkit.workspace = true
+zip.workspace = true

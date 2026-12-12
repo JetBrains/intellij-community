@@ -289,7 +289,6 @@ fn parse_flag_file_refuses_a_path_that_is_not_clean() {
             "library=ALIASin.jar",
             "file=entry=ALIASin.txt",
             "patch=entry=ALIASin.txt",
-            "native-tree=ALIASnative",
         ] {
             let line = option.replace("ALIAS", alias);
             let recipe = if line.starts_with("output=") {
