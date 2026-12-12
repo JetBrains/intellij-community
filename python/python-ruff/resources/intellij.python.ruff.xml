@@ -2,32 +2,24 @@
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <module name="intellij.libraries.eclipse.lsp4j"/>
-    <module name="intellij.libraries.eclipse.lsp4j.jsonrpc"/>
-    <module name="intellij.libraries.fastutil"/>
     <module name="intellij.libraries.gson"/>
-    <module name="intellij.libraries.guava"/>
     <module name="intellij.libraries.jackson3"/>
     <module name="intellij.libraries.jackson3.databind"/>
     <module name="intellij.libraries.jackson3.dataformat.toml"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.codeStyle"/>
-    <module name="intellij.platform.codeStyle.impl"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
-    <module name="intellij.platform.editor.ex"/>
     <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.ide.progress"/>
-    <module name="intellij.platform.indexing"/>
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.lsp"/>
     <module name="intellij.platform.markdown.utils"/>
     <module name="intellij.platform.projectModel"/>
-    <module name="intellij.platform.projectModel.impl"/>
-    <module name="intellij.platform.smRunner"/>
     <module name="intellij.platform.util.progress"/>
     <module name="intellij.platform.util.ui"/>
     <module name="intellij.platform.vcs"/>
@@ -39,10 +31,8 @@
     <module name="intellij.python.parser"/>
     <module name="intellij.python.pytools.backend"/>
     <module name="intellij.python.pytools.backend.runtime"/>
-    <module name="intellij.python.pytools.common"/>
     <module name="intellij.python.ruff.common"/>
     <module name="intellij.toml.core"/>
-    <module name="intellij.xml.parser"/>
   </dependencies>
   <!-- endregion -->
 
