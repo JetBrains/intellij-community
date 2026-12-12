@@ -67,8 +67,12 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import javax.swing.JComponent
 
-/** Owns the one tree of the workspace, its saved layout and the pending tabs of a member whose restore did not run. */
-@State(name = "WorkspaceFileEditorManager", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)], getStateRequiresEdt = true)
+/**
+ * Owns the one tree of the workspace, its saved layout and the pending tabs of a member whose restore did not run.
+ *
+ * The state has the name of the old state of the project manager, so the layout that an older build saved loads.
+ */
+@State(name = "FileEditorManager", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)], getStateRequiresEdt = true)
 @Suppress("NonDefaultConstructor")
 internal class WorkspaceFileEditorManagerImpl(
   internal val workspace: Workspace,
