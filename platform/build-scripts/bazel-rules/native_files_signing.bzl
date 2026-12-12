@@ -1,0 +1,236 @@
+"""The signing of the native files of a native library in Bazel.
+
+The label flag `//platform/build-scripts/bazel-rules:native_files_signing` names a `native_files_signing` target. Its
+default names no signing client, so a build writes the native files unsigned. An installer build of the repository that
+wraps this one sets the flag to a target with the client, and the string flag `native_files_signing_credentials` to the
+credentials file of its agent:
+
+    --@community//platform/build-scripts/bazel-rules:native_files_signing=//build:native_files_signing
+    --@community//platform/build-scripts/bazel-rules:native_files_signing_credentials=/path/of/the/credentials
+
+Then the native files tool signs the macOS and the Windows files of a native tree or archive of a macOS, a Windows or
+the `all` platform before it writes them. The action `SignNativeFiles` keeps the signed files in the remote cache: the
+signing options key it, and the credentials do not. A Linux tree stays unsigned, under its packing action.
+
+A validation action `CheckNativeFilesSignatures`, which no cache keeps, checks each signed output against the pinned
+certificates of the signing options. `native_files_signing_probe` signs a probe file of each OS at each build, so a new
+certificate of the signing service fails the build even when every signed output comes from a cache.
+"""
+
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
+load("@rules_java//java:defs.bzl", "JavaInfo")
+load(":dist_tool_info.bzl", "dist_tool_inputs")
+load(":ij_plugin_library_jars.bzl", "library_jars", "select_library_jar")
+
+NativeFilesSigningInfo = provider(
+    doc = "The signing client of the native files, with its options. A target without a client signs nothing.",
+    fields = {
+        "client": "File: the signing client of the exec platform, or `None`, which turns the signing off.",
+        "options": "File: the signing options file of the native files tool, or `None`.",
+        "inputs": "depset of File: the client, the options file and the files that the options name.",
+        "credentials": "string: the path of the credentials file, which the tool reads at run time without a declaration, or empty.",
+    },
+)
+
+# The options of the build scripts: `macSigningOptions` and `signMacBinaries` of `sign.kt` sign a Mach-O binary with the
+# content type `application/x-mac-app-bin`, the hardened runtime and `--force`. `signWindowsBinariesOutsideBin` signs a
+# Windows binary with the content type `application/x-exe` and `jsign_replace`, which replaces an existing signature.
+_MAC_CONTENT_TYPE = "application/x-mac-app-bin"
+_MAC_EXTENSIONS = [
+    ("mac_codesign_options", "runtime"),
+    ("mac_codesign_force", "true"),
+]
+_WINDOWS_CONTENT_TYPE = "application/x-exe"
+_WINDOWS_EXTENSIONS = [
+    ("jsign_replace", "true"),
+]
+
+_FLAG = "//platform/build-scripts/bazel-rules:native_files_signing"
+
+def _native_files_signing_impl(ctx):
+    client = ctx.file.client
+    if not client:
+        return [NativeFilesSigningInfo(client = None, options = None, inputs = depset(), credentials = "")]
+    lines = ["client-version=" + ctx.attr.client_version, "mac-content-type=" + _MAC_CONTENT_TYPE]
+    lines += ["mac-extension=%s=%s" % extension for extension in _MAC_EXTENSIONS[:1]]
+    lines.append("mac-extension=mac_codesign_identity=" + ctx.attr.mac_identity)
+    lines += ["mac-extension=%s=%s" % extension for extension in _MAC_EXTENSIONS[1:]]
+    lines += [
+        "mac-entitlements=" + ctx.file.entitlements.path,
+        "mac-certificate=" + ctx.attr.mac_certificate,
+        "mac-certificate-property=" + ctx.attr.mac_certificate_property,
+        "windows-content-type=" + _WINDOWS_CONTENT_TYPE,
+    ]
+    lines += ["windows-extension=%s=%s" % extension for extension in _WINDOWS_EXTENSIONS]
+    lines += [
+        "windows-certificate=" + ctx.attr.windows_certificate,
+        "windows-certificate-property=" + ctx.attr.windows_certificate_property,
+    ]
+    options = ctx.actions.declare_file(ctx.label.name + ".options.txt")
+    ctx.actions.write(options, "\n".join(lines) + "\n")
+    return [NativeFilesSigningInfo(
+        client = client,
+        options = options,
+        inputs = depset([client, options, ctx.file.entitlements]),
+        credentials = ctx.attr._credentials[BuildSettingInfo].value,
+    )]
+
+native_files_signing = rule(
+    doc = """The signing client of the native files and the options of `--sign-options` of the native files tool.
+
+Without `client`, the target turns the signing off: the default of the flag `native_files_signing` is such a target.
+The options carry the version of the client and the SHA-256 fingerprints of the macOS and the Windows signing
+certificates, so a new client or a new pin re-signs every native file.""",
+    implementation = _native_files_signing_impl,
+    attrs = {
+        "client": attr.label(
+            doc = "The signing client of the exec platform, `codesign-client` of the JetBrains signing service, a file with the executable mode.",
+            allow_single_file = True,
+            cfg = "exec",
+        ),
+        "client_version": attr.string(doc = "The version of the pinned client."),
+        "entitlements": attr.label(
+            doc = "The entitlements of a macOS binary, as `macSigningOptions` passes them.",
+            allow_single_file = True,
+            default = "//platform/build-scripts:tools/mac/scripts/entitlements.xml",
+        ),
+        "mac_certificate": attr.string(doc = "The SHA-256 fingerprint of the macOS signing certificate, in lowercase hex."),
+        "mac_certificate_property": attr.string(doc = "The name of the pin of `mac_certificate`, for the error text."),
+        "mac_identity": attr.string(doc = "The keychain identity of the macOS signing certificate, `mac_codesign_identity`."),
+        "windows_certificate": attr.string(doc = "The SHA-256 fingerprint of the Windows signing certificate, in lowercase hex."),
+        "windows_certificate_property": attr.string(doc = "The name of the pin of `windows_certificate`, for the error text."),
+        "_credentials": attr.label(
+            default = "//platform/build-scripts/bazel-rules:native_files_signing_credentials",
+            providers = [BuildSettingInfo],
+        ),
+    },
+)
+
+# The attribute of a rule that signs native files. The label flag selects the signing.
+NATIVE_FILES_SIGNING_ATTRS = {
+    "_native_files_signing": attr.label(
+        default = _FLAG,
+        providers = [NativeFilesSigningInfo],
+    ),
+}
+
+# A signing action runs the client, which reads the credentials file of the agent and the network. So it runs without the
+# sandbox and on the host. The remote cache keeps its output: the credentials are not in its key.
+SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS = {
+    "no-remote-exec": "1",
+    "no-sandbox": "1",
+    "requires-network": "1",
+}
+
+# A check that no cache keeps: it must see the signatures of each build.
+_UNCACHED_EXECUTION_REQUIREMENTS = {
+    "no-cache": "1",
+    "no-remote-cache": "1",
+    "no-remote-exec": "1",
+}
+
+def native_files_signing_for(ctx, platform):
+    """The signing of the native files of `platform`, or `None` when the build signs none.
+
+    Args:
+        ctx: the context of a rule with `NATIVE_FILES_SIGNING_ATTRS`.
+        platform: a `HOST_PLATFORMS` token or `all`. A Linux platform signs nothing.
+
+    Returns:
+        The `NativeFilesSigningInfo` of the flag, or `None`.
+    """
+    signing = ctx.attr._native_files_signing[NativeFilesSigningInfo]
+    if not signing.client or platform.startswith("linux_"):
+        return None
+    if not signing.credentials:
+        fail("--@community%s names a signing client, so --@community%s_credentials must name the credentials file" % (_FLAG, _FLAG))
+    return signing
+
+def add_signing_arguments(args, signing):
+    """Adds the three signing options of the native files tool to `args`."""
+    args.add(signing.client, format = "--sign-client=%s")
+    args.add(signing.options, format = "--sign-options=%s")
+    args.add(signing.credentials, format = "--sign-credentials=%s")
+
+def check_native_files_signatures(ctx, signing, name, signed, tool, tool_inputs):
+    """Declares the check of the signed trees or archives `signed` and returns its stamp, a validation output.
+
+    Args:
+        ctx: the rule context.
+        signing: the `NativeFilesSigningInfo` of the signing.
+        name: the name of the stamp file.
+        signed: the signed trees and archives.
+        tool: the native files tool, an executable.
+        tool_inputs: the tool inputs of `dist_tool_inputs`.
+
+    Returns:
+        The stamp file.
+    """
+    stamp = ctx.actions.declare_file(name)
+    args = ctx.actions.args()
+    args.add(stamp, format = "--check-signatures=%s")
+    args.add(signing.options, format = "--sign-options=%s")
+    args.add_all(signed, format_each = "--signed=%s", expand_directories = False)
+    ctx.actions.run(
+        mnemonic = "CheckNativeFilesSignatures",
+        inputs = depset(signed + [signing.options]),
+        outputs = [stamp],
+        executable = tool,
+        tools = tool_inputs,
+        execution_requirements = _UNCACHED_EXECUTION_REQUIREMENTS,
+        arguments = [args],
+        progress_message = "Checking the signatures of the native files of %{label}",
+    )
+    return stamp
+
+# The platforms of the probe: one archive of each OS that a client signs.
+_PROBE_PLATFORMS = ["darwin_aarch64", "windows_x64"]
+
+def _native_files_signing_probe_impl(ctx):
+    signing = native_files_signing_for(ctx, _PROBE_PLATFORMS[0])
+    if not signing:
+        return [DefaultInfo(files = depset())]
+    jar = select_library_jar(ctx.attr.jar_name, library_jars(ctx.attr.library), ctx.attr.library.label, attr = "jar_name")
+    tool = ctx.executable._native_files
+    tools = dist_tool_inputs(ctx.attr._native_files)
+    archives = []
+    for platform in _PROBE_PLATFORMS:
+        archive = ctx.actions.declare_file("%s.%s.tar" % (ctx.label.name, platform))
+        args = ctx.actions.args()
+        args.add(jar, format = "--library=%s")
+        args.add(ctx.attr.native_lib, format = "--native-lib=%s")
+        args.add(platform, format = "--platform=%s")
+        args.add(archive, format = "--archive=%s")
+        add_signing_arguments(args, signing)
+        ctx.actions.run(
+            mnemonic = "SignNativeFilesProbe",
+            inputs = depset([jar], transitive = [signing.inputs]),
+            outputs = [archive],
+            executable = tool,
+            tools = tools,
+            execution_requirements = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS | _UNCACHED_EXECUTION_REQUIREMENTS,
+            arguments = [args],
+            progress_message = "Signing the %s probe files of %%{label}" % platform,
+        )
+        archives.append(archive)
+    return [DefaultInfo(files = depset([check_native_files_signatures(ctx, signing, ctx.label.name + ".signatures", archives, tool, tools)]))]
+
+native_files_signing_probe = rule(
+    doc = """Signs the files of a native library for one macOS and one Windows platform at each build, and checks their
+signer certificates against the pins of the signing options.
+
+The signing service holds the certificates, so a new certificate changes no input of a signing action, and a cache can
+still give the files of the old one. No cache keeps the probe, so it sees the certificate of each build. Without a
+signing client, the target is empty. An installer target takes its file as a validation output.""",
+    implementation = _native_files_signing_probe_impl,
+    attrs = {
+        "jar_name": attr.string(mandatory = True, doc = "The file name of the jar of `library`, with or without the version."),
+        "library": attr.label(mandatory = True, providers = [JavaInfo], doc = "The library target of the probe files."),
+        "native_lib": attr.string(mandatory = True, doc = "The Maven artifact name of the library."),
+        "_native_files": attr.label(
+            default = "//platform/build-scripts/bazel-rules:native_files",
+            executable = True,
+            cfg = "exec",
+        ),
+    } | NATIVE_FILES_SIGNING_ATTRS,
+)

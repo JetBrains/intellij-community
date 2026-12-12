@@ -1,9 +1,10 @@
-load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load(":dist_content_test.bzl", "dist_content_test_suite")
 load(":dist_platform_jar_order_test.bzl", "dist_platform_jar_order_test_suite")
 load(":dist_product_content_test.bzl", "dist_product_content_test_suite")
 load(":dist_tool.bzl", "dist_tool")
 load(":java_glob_test.bzl", "java_glob_test_suite")
+load(":native_files_signing.bzl", "native_files_signing", "native_files_signing_probe")
 
 exports_files(["dist_app_starter_run.sh"])
 
@@ -21,6 +22,35 @@ exports_files(["dist_app_starter_run.sh"])
 bool_flag(
     name = "trace_spans",
     build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+# The signing of the native files of a native library, see `native_files_signing.bzl`. The default names no signing
+# client, so a build writes the native files unsigned. Only an installer build sets it, with the credentials file below.
+label_flag(
+    name = "native_files_signing",
+    build_setting_default = ":native_files_signing_off",
+    visibility = ["//visibility:public"],
+)
+
+native_files_signing(
+    name = "native_files_signing_off",
+)
+
+# The probe of the signing: the JNA files of macOS and Windows, which the installer targets take as a validation output.
+native_files_signing_probe(
+    name = "native_files_signing_probe",
+    jar_name = "jna.jar",
+    library = "@lib//:libraries-jna-jna",
+    native_lib = "jna",
+    visibility = ["//visibility:public"],
+)
+
+# The credentials file of the signing client on the agent of an installer build. The native files tool reads it at run
+# time, so it never enters an action key. `community/build/bazel_scrubbing.cfg` keeps its path out of the remote key.
+string_flag(
+    name = "native_files_signing_credentials",
+    build_setting_default = "",
     visibility = ["//visibility:public"],
 )
 

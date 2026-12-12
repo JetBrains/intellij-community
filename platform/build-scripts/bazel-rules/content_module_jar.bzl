@@ -38,6 +38,7 @@ load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
+load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "add_signing_arguments", "check_native_files_signatures", "native_files_signing_for")
 
 ContentModuleJarInfo = provider(
     doc = """A packed `lib/<module>.jar` of the platform distribution, and what went into it.
@@ -278,8 +279,8 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
 
     ctx.actions.run(
         # The mnemonic selects a strategy or an execution-info override for every pack action that carries it. Three
-        # producers share `PackContentModuleJar`: the content-module jar, the platform jar and the native tree of the
-        # native files tool. So one override reaches all three. `common.bazelrc` adds `no-remote-cache` to `PackContentModuleJar` and to
+        # producers share `PackContentModuleJar`: the content-module jar, the platform jar and the unsigned native tree of
+        # the native files tool. So one override reaches all three. `common.bazelrc` adds `no-remote-cache` to `PackContentModuleJar` and to
         # `PackDevPluginJar`, so their outputs stay in the disk cache only. `build/openspec/specs/cache/spec.md` states the policy.
         mnemonic = mnemonic,
         inputs = depset(library_jars + module_jars + [patch.file for patch in patch_files] + merge_inputs),
@@ -349,9 +350,16 @@ def _native_trees(ctx, natives, library_jars):
 
     One action per platform, not one for all: a consumer builds the tree of its own platform only. The native files tool
     reads the jar of the native library alone, so neither a module edit nor another library rebuilds the trees.
+
+    With the signing of `native_files_signing.bzl` on, the tool signs the files of a macOS and a Windows tree in the
+    action `SignNativeFiles`, and a validation action checks the signatures of each signed tree.
+
+    Returns:
+        `struct(trees, checks)`: the tree of each platform, and the stamps of the checks.
     """
     library = _native_library(natives, library_jars)
     trees = {}
+    checks = []
     for platform in HOST_PLATFORMS:
         prefix = ctx.label.name + ".native_" + platform
         tree = ctx.actions.declare_directory(prefix + "/" + _NATIVE_TREE_NAME)
@@ -365,21 +373,29 @@ def _native_trees(ctx, natives, library_jars):
         # not its members, and the tool writes them.
         args.add_all([tree], format_each = "--tree=%s", expand_directories = False)
         args.add(metadata, format = "--metadata-file=%s")
+        signing = native_files_signing_for(ctx, platform)
+        if signing:
+            add_signing_arguments(args, signing)
+        tools = dist_tool_inputs(ctx.attr._native_files)
         ctx.actions.run(
-            # The mnemonic of the packer, so the strategy and the cache policy of `PackContentModuleJar` reach the tree
-            # too. `build/openspec/specs/cache/spec.md` states the policy.
-            mnemonic = "PackContentModuleJar",
-            inputs = [library],
+            # Unsigned, the mnemonic of the packer, so the strategy and the cache policy of `PackContentModuleJar` reach
+            # the tree too. Signed, a mnemonic of its own, whose output the remote cache keeps.
+            # `build/openspec/specs/cache/spec.md` states the policy.
+            mnemonic = "SignNativeFiles" if signing else "PackContentModuleJar",
+            inputs = depset([library], transitive = [signing.inputs] if signing else []),
             outputs = [tree, metadata],
             executable = ctx.executable._native_files,
-            tools = dist_tool_inputs(ctx.attr._native_files),
+            tools = tools,
             # The action reads only its declared input and writes only its declared outputs, as a packing action does.
-            execution_requirements = {"no-sandbox": "1"},
+            # A signing action also reads the credentials file and the network.
+            execution_requirements = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS if signing else {"no-sandbox": "1"},
             arguments = [args],
-            progress_message = "Selecting the %s natives of %%{label}" % platform,
+            progress_message = ("Selecting and signing the %s natives of %%{label}" if signing else "Selecting the %s natives of %%{label}") % platform,
         )
         trees[platform] = struct(tree = tree, metadata = metadata)
-    return trees
+        if signing:
+            checks.append(check_native_files_signatures(ctx, signing, prefix + ".signatures", [tree], ctx.executable._native_files, tools))
+    return struct(trees = trees, checks = checks)
 
 def _maybe_merge_kotlin_classes(ctx, merged_targets, merged):
     """Runs the deterministic per-outer-class Kotlin horizontal class merger when `merge_kotlin_classes` is enabled."""
@@ -450,7 +466,8 @@ def _content_module_jar_impl(ctx):
         descriptor_module = module_name,
         descriptor_path = ctx.attr.descriptor_path,
     )
-    native_trees = _native_trees(ctx, natives, library_jars) if natives else {}
+    natives_result = _native_trees(ctx, natives, library_jars) if natives else struct(trees = {}, checks = [])
+    native_trees = natives_result.trees
     return [
         DefaultInfo(files = depset([output])),
         # Deliberately not a field of `ContentModuleJarInfo`: everything in that provider is read to *declare* something,
@@ -459,6 +476,7 @@ def _content_module_jar_impl(ctx):
         OutputGroupInfo(
             trace_spans = depset([spans] if spans else []),
             file_metadata = depset([metadata]),
+            _validation = depset(natives_result.checks),
             **{
                 "native_tree_" + platform: depset([native.tree, native.metadata])
                 for platform, native in native_trees.items()
@@ -557,7 +575,7 @@ ends up in the jar.""",
             executable = True,
             cfg = "exec",
         ),
-    },
+    } | NATIVE_FILES_SIGNING_ATTRS,
 )
 
 def _relative_output_file(ctx):

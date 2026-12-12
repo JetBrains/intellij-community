@@ -10,6 +10,7 @@ load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "IJ_TA
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":ij_plugin_library_jars.bzl", "library_jars", "remove_version", "select_library_jar")
 load(":ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
+load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "add_signing_arguments", "check_native_files_signatures", "native_files_signing_for")
 
 # The value of `packed_deps_entry_renaming` that skips an entry.
 _SKIP_ENTRY = "$skip"
@@ -55,23 +56,32 @@ def _native_files_archive_impl(ctx):
     args.add(platform, format = "--platform=%s")
     args.add(skipped_file, format = "--skipped-file=%s")
     args.add(archive, format = "--archive=%s")
+    signing = native_files_signing_for(ctx, platform)
+    if signing:
+        add_signing_arguments(args, signing)
+    tools = dist_tool_inputs(ctx.attr._tool)
     ctx.actions.run(
         executable = ctx.executable._tool,
-        tools = dist_tool_inputs(ctx.attr._tool),
+        tools = tools,
         arguments = [args],
-        inputs = [jar, skipped_file],
+        inputs = depset([jar, skipped_file], transitive = [signing.inputs] if signing else []),
         outputs = [archive],
-        mnemonic = "NativeFilesArchive",
-        progress_message = "Selecting the %s native files of %s for %%{label}" % (platform, jar.basename),
+        # Signed, the mnemonic and the execution requirements of a signing action, see `native_files_signing.bzl`.
+        mnemonic = "SignNativeFiles" if signing else "NativeFilesArchive",
+        execution_requirements = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS if signing else None,
+        progress_message = ("Selecting and signing the %s native files of %s for %%{label}" if signing else "Selecting the %s native files of %s for %%{label}") % (platform, jar.basename),
     )
-    return [DefaultInfo(files = depset([archive]))]
+    checks = [check_native_files_signatures(ctx, signing, ctx.label.name + ".signatures", [archive], ctx.executable._tool, tools)] if signing else []
+    return [DefaultInfo(files = depset([archive])), OutputGroupInfo(_validation = depset(checks))]
 
 native_files_archive = rule(
     doc = """A TAR archive of the native files of a library jar for one target platform, or for all of them.
 
     The `native-files` tool selects the files and their paths as the native tree of the dev distribution has them. Each
     executable file gets the mode `0755`, each other file `0644`. The tool fails when the jar has a native entry that no
-    rule of `skipped` covers, so `skipped` and the jar cannot diverge. Use the `native_files` macro.
+    rule of `skipped` covers, so `skipped` and the jar cannot diverge. With the signing of `native_files_signing.bzl` on,
+    the tool signs the macOS and the Windows files of a macOS, a Windows or the `all` archive. Use the `native_files`
+    macro.
     """,
     implementation = _native_files_archive_impl,
     attrs = {
@@ -104,7 +114,7 @@ native_files_archive = rule(
             executable = True,
             cfg = "exec",
         ),
-    },
+    } | NATIVE_FILES_SIGNING_ATTRS,
 )
 
 def native_files(name, library, jar_name, native_lib, destination, skipped, visibility = None):
