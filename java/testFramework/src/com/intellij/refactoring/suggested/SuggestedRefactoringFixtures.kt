@@ -193,7 +193,7 @@ class SuggestedRefactoringFixture internal constructor(
    * It checks [expectedAvailability] before the resolve, [expectedAvailabilityAfterResolve] after it,
    * and [expectedAvailabilityAfterBackgroundAmend] after the background amend of the state.
    * When [ignoreErrorsBefore] is `true`, it does not check the highlighting of the initial text.
-   * It is `doTest` of [BaseSuggestedRefactoringAvailabilityTest]. It runs on the EDT.
+   * It is `doTest` of [BaseSuggestedRefactoringAvailabilityTest].
    */
   fun doTestAvailability(
     initialText: String,
@@ -201,40 +201,44 @@ class SuggestedRefactoringFixture internal constructor(
     expectedAvailabilityAfterResolve: Availability = expectedAvailability,
     expectedAvailabilityAfterBackgroundAmend: Availability = expectedAvailabilityAfterResolve,
     editingActions: SuggestedRefactoringFixture.() -> Unit,
-  ): Unit = onEdt {
-    fixture.configureByText(fileType, initialText)
-
+  ) {
+    onEdt { fixture.configureByText(fileType, initialText) }
     if (!ignoreErrorsBefore) {
-      fixture.testHighlighting(false, false, false, fixture.file.virtualFile)
+      fixture.checkHighlighting(false, false, false)
     }
 
-    val provider = SuggestedRefactoringProviderImpl.getInstance(project)
-    val amendStateInBackgroundSaved = provider._amendStateInBackgroundEnabled
+    val provider = onEdt { SuggestedRefactoringProviderImpl.getInstance(project) }
+    val amendStateInBackgroundSaved = onEdt { provider._amendStateInBackgroundEnabled }
     try {
-      provider._amendStateInBackgroundEnabled = false
+      onEdt {
+        provider._amendStateInBackgroundEnabled = false
 
-      executeEditingActions(editingActions)
+        executeEditingActions(editingActions)
 
-      checkAvailability(expectedAvailability, afterResolve = false)
-      checkAvailability(expectedAvailabilityAfterResolve, afterResolve = true)
+        checkAvailabilityIndicator(expectedAvailability)
+      }
+      checkAvailabilityAfterResolve(expectedAvailabilityAfterResolve)
 
-      provider._amendStateInBackgroundEnabled = true
-
-      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-
-      checkAvailability(expectedAvailabilityAfterBackgroundAmend, afterResolve = true)
+      onEdt {
+        provider._amendStateInBackgroundEnabled = true
+        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+      }
+      checkAvailabilityAfterResolve(expectedAvailabilityAfterBackgroundAmend)
     }
     finally {
-      provider._amendStateInBackgroundEnabled = amendStateInBackgroundSaved
+      onEdt {
+        provider._amendStateInBackgroundEnabled = amendStateInBackgroundSaved
+      }
     }
   }
 
-  private fun checkAvailability(expectedAvailability: Availability, afterResolve: Boolean) {
-    if (afterResolve) {
-      val intention = suggestedRefactoringIntention()
-      assertEquals(expectedAvailability is Availability.Available, intention != null)
-    }
+  private fun checkAvailabilityAfterResolve(expectedAvailability: Availability) {
+    val intention = suggestedRefactoringIntention()
+    assertEquals(expectedAvailability is Availability.Available, intention != null)
+    onEdt { checkAvailabilityIndicator(expectedAvailability) }
+  }
 
+  private fun checkAvailabilityIndicator(expectedAvailability: Availability) {
     val availabilityIndicator = SuggestedRefactoringProviderImpl.getInstance(project).availabilityIndicator
     val iconRenderer = editor.markupModel.allHighlighters
       .map { it.gutterIconRenderer }
