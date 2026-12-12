@@ -43,7 +43,7 @@ public interface SmartPsiElementPointer<E extends PsiElement> extends Pointer<E>
    * the ranges may be changed (like in {@link com.intellij.openapi.editor.RangeMarker}) or even invalidated. In the latter case, returns null.
    * Returns null for invalid pointers.
    * <p>
-   * Call this method under a read lock.
+   * Call this method under a read lock or in a versioned PSI environment, such as a frozen PSI version.
    */
   @Nullable
   Segment getRange();
