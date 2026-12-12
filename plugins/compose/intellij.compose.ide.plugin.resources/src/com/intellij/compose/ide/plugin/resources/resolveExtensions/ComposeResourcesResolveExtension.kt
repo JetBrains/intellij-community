@@ -3,6 +3,7 @@
 
 package com.intellij.compose.ide.plugin.resources.resolveExtensions
 
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesModule
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
@@ -17,12 +18,12 @@ import org.jetbrains.kotlin.name.FqName
 
 internal class ComposeResourcesResolveExtension(
   private val packageName: String,
-  private val moduleName: String,
+  private val owner: ComposeResourcesModule,
   private val module: Module,
 ) : KaResolveExtension() {
 
   private val generatedFiles: List<ComposeResourcesResolveExtensionFile>?
-    get() = module.project.service<ComposeResourcesResolveExtensionFileCacheService>().getComposeResourcesDirectoryFiles(moduleName)
+    get() = module.project.service<ComposeResourcesResolveExtensionFileCacheService>().getComposeResourcesDirectoryFiles(owner)
 
   override fun getKtFiles(): List<KaResolveExtensionFile> = generatedFiles.orEmpty()
 

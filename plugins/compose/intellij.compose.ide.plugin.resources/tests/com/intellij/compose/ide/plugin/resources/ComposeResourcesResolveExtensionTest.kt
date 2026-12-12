@@ -46,15 +46,30 @@ internal class ComposeResourcesResolveExtensionTest {
     project.generateAccessorsFrom(setOf(data))
 
     val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
-    val file = cache.getComposeResourcesDirectoryFiles(module.name).orEmpty().single()
+    val file = cache.getComposeResourcesDirectoryFiles(requireNotNull(data.sourceModule)).orEmpty().single()
     assertEquals("light_Drawable0.commonMain.kt", file.getFileName())
+  }
+
+  @Test
+  fun `keep production and test accessors separate in the same module`() = timeoutRunBlocking {
+    val production = createResources()
+    val test = object : ComposeResourcesData by production {
+      override val sourceModule = ComposeResourcesModule(module.name, isTest = true)
+      override val accessorsQualifier = "commonTest"
+    }
+    project.generateAccessorsFrom(setOf(production, test))
+
+    val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
+    val files = cache.getComposeResourcesDirectoryFiles(requireNotNull(production.sourceModule))
+    assertEquals("light_Drawable0.commonMain.kt", files?.single()?.getFileName())
+    assertEquals("light_Drawable0.commonTest.kt", cache.getComposeResourcesDirectoryFiles(test.sourceModule)?.single()?.getFileName())
   }
 
   @Test
   @OptIn(KaExperimentalApi::class)
   fun `keep physical accessors hidden after deleting the last resource`() = timeoutRunBlocking {
     val data = createResources()
-    val extension = ComposeResourcesResolveExtension(data.packageOfResClass, module.name, module)
+    val extension = ComposeResourcesResolveExtension(data.packageOfResClass, requireNotNull(data.sourceModule), module)
     readAction { assertFalse(extension.getShadowedScope().contains(accessors.virtualFile)) }
     project.generateAccessorsFrom(setOf(data))
     directory.resolve("drawable/icon.png").deleteExisting()
