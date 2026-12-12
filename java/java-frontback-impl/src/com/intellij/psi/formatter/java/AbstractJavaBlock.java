@@ -27,6 +27,7 @@ import com.intellij.psi.PsiExpressionList;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiImplicitClass;
 import com.intellij.psi.PsiJavaModule;
+import com.intellij.psi.PsiJShellRootClass;
 import com.intellij.psi.PsiLambdaExpression;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.PsiLiteralExpression;
@@ -214,7 +215,8 @@ public abstract class AbstractJavaBlock extends AbstractBlock implements JavaBlo
       return new PartialWhitespaceBlock(child, range, wrap, alignment, actualIndent, settings, javaSettings, myFormattingMode);
     }
 
-    if (childPsi instanceof PsiImplicitClass) {
+    // PsiImplicitClass and the synthetic JShell root class have no braces, so their members start at the top level
+    if (childPsi instanceof PsiImplicitClass || childPsi instanceof PsiJShellRootClass) {
       return new SimpleJavaBlock(child, wrap, alignmentStrategy, Indent.getNoneIndent(), settings, javaSettings, formattingMode);
     }
     if (childPsi instanceof PsiClass || childPsi instanceof PsiJavaModule) {
