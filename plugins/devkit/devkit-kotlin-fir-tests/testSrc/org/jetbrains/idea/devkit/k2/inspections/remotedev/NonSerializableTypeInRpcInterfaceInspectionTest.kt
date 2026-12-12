@@ -677,9 +677,8 @@ Type reference chain: SerializableTypeWithPropertyOfGenericTypeParameterizedByNo
 
   private fun testHighlighting(relativePath: String, @Language("kotlin") code: String): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     val file = myFixture.addKotlinFile(relativePath, code).virtualFile
-    withContext(Dispatchers.EDT) {
-      myFixture.testHighlighting(true, true, true, file)
-    }
+    withContext(Dispatchers.EDT) { myFixture.openFileInEditor(file) }
+    myFixture.checkHighlighting(true, true, true)
   }
 
   private fun CodeInsightTestFixture.addKotlinFile(relativePath: String, @Language("kotlin") fileText: String): PsiFile {

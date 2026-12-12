@@ -139,8 +139,8 @@ class KtThreadingConcurrencyInspectionTest {
       """)
 
       timeoutRunBlocking {
+        val intention = myFixture.findSingleIntention("Annotate as @RequiresEdt")
         withContext(Dispatchers.EDT) {
-          val intention = myFixture.findSingleIntention("Annotate as @RequiresEdt")
           myFixture.checkPreviewAndLaunchAction(intention)
           myFixture.checkResult("""
             import com.intellij.util.concurrency.annotations.*

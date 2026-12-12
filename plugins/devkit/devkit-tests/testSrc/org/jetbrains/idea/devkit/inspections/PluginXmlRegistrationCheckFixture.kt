@@ -8,7 +8,6 @@ import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
@@ -19,21 +18,19 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.TempDirTestFixture
 import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.PathUtil
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.jps.model.java.JavaResourceRootProperties
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.junit.jupiter.api.Assertions.assertEquals
 import java.io.File
 import java.util.function.Consumer
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * Checks [PluginXmlRegistrationCheckInspection] on a plugin that consists of three JPS modules. Create it with [pluginXmlRegistrationCheckFixture].
@@ -105,12 +102,10 @@ class PluginXmlRegistrationCheckFixture internal constructor(
 
     fixture.allowTreeAccessForAllFiles()
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      fixture.testHighlighting(true, false, false, dependencyModulePlugin)
-    }
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      fixture.testHighlighting(true, false, false, mainModulePlugin)
-    }
+    runInEdtAndWait { fixture.openFileInEditor(dependencyModulePlugin) }
+    fixture.checkHighlighting(true, false, false)
+    runInEdtAndWait { fixture.openFileInEditor(mainModulePlugin) }
+    fixture.checkHighlighting(true, false, false)
     val highlightInfos = fixture.doHighlighting(HighlightSeverity.WARNING)
     assertEquals(6, highlightInfos.size, highlightInfos.toString())
 

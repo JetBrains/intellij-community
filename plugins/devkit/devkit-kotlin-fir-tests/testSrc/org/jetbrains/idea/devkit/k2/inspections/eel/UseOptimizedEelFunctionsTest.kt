@@ -830,8 +830,9 @@ class UseOptimizedEelFunctionsTest {
 
     myFixture.testHighlighting()
 
+    val quickFixes = myFixture.getAllQuickFixes().filter { it.familyName == "Replace it with Eel API" }
     withContext(Dispatchers.EDT) {
-      for (quickFix in myFixture.getAllQuickFixes().filter { it.familyName == "Replace it with Eel API" }) {
+      for (quickFix in quickFixes) {
         myFixture.launchAction(quickFix)
       }
     }

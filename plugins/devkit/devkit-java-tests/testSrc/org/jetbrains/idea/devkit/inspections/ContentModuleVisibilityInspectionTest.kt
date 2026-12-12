@@ -17,6 +17,8 @@ import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.testFramework.runInEdtAndWait
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
@@ -36,6 +38,7 @@ private fun contentModuleVisibilityFixture(): TestFixture<JavaCodeInsightTestFix
 
 @TestApplication
 class ContentModuleVisibilityInspectionTest {
+  private val descriptorPathSuffix = "${File.separator}…${File.separator}plugin.xml"
   private val myFixture by contentModuleVisibilityFixture()
   private val project get() = myFixture.project
 
@@ -243,7 +246,7 @@ class ContentModuleVisibilityInspectionTest {
       """
       <idea-plugin visibility="public">
         <dependencies>
-          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'test-other-namespace' in 'com.example.plugin.with.internalmodule/…/plugin.xml', so it cannot be accessed from module 'com.example.currentmodule', which is declared in namespace 'test-namespace' in 'com.example.plugin.with.currentmodule/…/plugin.xml'">com.example.internalmodule</error>"/>
+          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'test-other-namespace' in 'com.example.plugin.with.internalmodule$descriptorPathSuffix', so it cannot be accessed from module 'com.example.currentmodule', which is declared in namespace 'test-namespace' in 'com.example.plugin.with.currentmodule$descriptorPathSuffix'">com.example.internalmodule</error>"/>
         </dependencies>
       </idea-plugin>
       """.trimIndent())
@@ -333,7 +336,7 @@ class ContentModuleVisibilityInspectionTest {
       """
       <idea-plugin visibility="public">
         <dependencies>
-          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared without namespace in 'com.example.plugin.with.internalmodule/…/plugin.xml', so it cannot be accessed from module 'com.example.currentmodule', which is declared in namespace 'test-namespace' in 'com.example.plugin.with.currentmodule/…/plugin.xml'">com.example.internalmodule</error>"/>
+          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared without namespace in 'com.example.plugin.with.internalmodule$descriptorPathSuffix', so it cannot be accessed from module 'com.example.currentmodule', which is declared in namespace 'test-namespace' in 'com.example.plugin.with.currentmodule$descriptorPathSuffix'">com.example.internalmodule</error>"/>
         </dependencies>
       </idea-plugin>
       """.trimIndent())
@@ -378,7 +381,7 @@ class ContentModuleVisibilityInspectionTest {
       """
       <idea-plugin visibility="public">
         <dependencies>
-          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'test-other-namespace' in 'com.example.plugin.with.internalmodule/…/plugin.xml', so it cannot be accessed from module 'com.example.currentmodule', which is declared without namespace in 'com.example.plugin.with.currentmodule/…/plugin.xml'">com.example.internalmodule</error>"/>
+          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'test-other-namespace' in 'com.example.plugin.with.internalmodule$descriptorPathSuffix', so it cannot be accessed from module 'com.example.currentmodule', which is declared without namespace in 'com.example.plugin.with.currentmodule$descriptorPathSuffix'">com.example.internalmodule</error>"/>
         </dependencies>
       </idea-plugin>
       """.trimIndent())
@@ -413,7 +416,7 @@ class ContentModuleVisibilityInspectionTest {
       <idea-plugin>
         <id>com.example.plugin</id>
         <dependencies>
-          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'another-namespace' in 'com.example.plugin.with.internalmodule/…/plugin.xml', so it cannot be accessed from plugin 'com.example.plugin', which is declared in namespace 'test-namespace'">com.example.internalmodule</error>"/>
+          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'another-namespace' in 'com.example.plugin.with.internalmodule$descriptorPathSuffix', so it cannot be accessed from plugin 'com.example.plugin', which is declared in namespace 'test-namespace'">com.example.internalmodule</error>"/>
         </dependencies>
         <content namespace="test-namespace">
           <!-- to register namespace for the plugin -->
@@ -451,7 +454,7 @@ class ContentModuleVisibilityInspectionTest {
       <idea-plugin>
         <id>com.example.plugin</id>
         <dependencies>
-          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'another-namespace' in 'com.example.plugin.with.internalmodule/…/plugin.xml', so it cannot be accessed from plugin 'com.example.plugin', which is declared without a namespace">com.example.internalmodule</error>"/>
+          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'another-namespace' in 'com.example.plugin.with.internalmodule$descriptorPathSuffix', so it cannot be accessed from plugin 'com.example.plugin', which is declared without a namespace">com.example.internalmodule</error>"/>
         </dependencies>
         <!-- no namespace -->
       </idea-plugin>
@@ -487,7 +490,7 @@ class ContentModuleVisibilityInspectionTest {
       <idea-plugin>
         <id>com.example.plugin</id>
         <dependencies>
-          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared without namespace in 'com.example.plugin.with.internalmodule/…/plugin.xml', so it cannot be accessed from plugin 'com.example.plugin', which is declared in namespace 'test-namespace'">com.example.internalmodule</error>"/>
+          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared without namespace in 'com.example.plugin.with.internalmodule$descriptorPathSuffix', so it cannot be accessed from plugin 'com.example.plugin', which is declared in namespace 'test-namespace'">com.example.internalmodule</error>"/>
         </dependencies>
         <content namespace="test-namespace">
           <!-- to register namespace for the plugin -->
@@ -1049,7 +1052,7 @@ class ContentModuleVisibilityInspectionTest {
       """
       <idea-plugin>
         <dependencies>
-          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'another-namespace' in 'com.example.plugin.with.internalmodule/…/plugin.xml', so it cannot be accessed from module 'com.example.currentmodule', which is declared in namespace 'test-namespace' in 'com.example.plugin/…/plugin.xml'">com.example.internalmodule</error>"/>
+          <module name="<error descr="The 'com.example.internalmodule' module is internal and declared in namespace 'another-namespace' in 'com.example.plugin.with.internalmodule$descriptorPathSuffix', so it cannot be accessed from module 'com.example.currentmodule', which is declared in namespace 'test-namespace' in 'com.example.plugin$descriptorPathSuffix'">com.example.internalmodule</error>"/>
         </dependencies>
       </idea-plugin>
       """.trimIndent()
@@ -1291,8 +1294,8 @@ class ContentModuleVisibilityInspectionTest {
       "com.example.internalmodule"
     }
     else {
-      val dependencyFile = if (included) "dependency-content.xml" else "com.example.plugin.with.internalmodule/…/plugin.xml"
-      val currentFile = if (included) "current-content.xml" else "com.example.plugin.with.currentmodule/…/plugin.xml"
+      val dependencyFile = if (included) "dependency-content.xml" else "com.example.plugin.with.internalmodule$descriptorPathSuffix"
+      val currentFile = if (included) "current-content.xml" else "com.example.plugin.with.currentmodule$descriptorPathSuffix"
       """<error descr="The 'com.example.internalmodule' module is internal and declared in namespace '$dependencyNamespace' in '$dependencyFile', so it cannot be accessed from module 'com.example.currentmodule', which is declared in namespace 'jetbrains' in '$currentFile'">com.example.internalmodule</error>"""
     }
     val testedFile = myFixture.addModuleWithPluginDescriptor(
@@ -1307,9 +1310,8 @@ class ContentModuleVisibilityInspectionTest {
   }
 
   private fun testHighlighting(testedFile: PsiFile) {
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
-    }
+    runInEdtAndWait { myFixture.openFileInEditor(testedFile.virtualFile) }
+    myFixture.checkHighlighting(true, true, true)
   }
 }
 
@@ -1540,9 +1542,8 @@ class ChangeModuleModuleVisibilityFix {
     myFixture.checkResult(registrationPath, registrationText, false)
     myFixture.launchAction(intention)
     myFixture.checkResult(registrationPath, expected, false)
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
-    }
+    runInEdtAndWait { myFixture.openFileInEditor(testedFile.virtualFile) }
+    myFixture.checkHighlighting(true, true, true)
   }
 
   @Test

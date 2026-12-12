@@ -119,7 +119,10 @@ intellij-platform = { id = "org.jetbrains.intellij.platform", version = "2.2.1" 
     assertEquals("\"$expectedOldVersion\"", file.text.substring(problem.startOffset, problem.endOffset))
     withContext(Dispatchers.EDT) {
       myFixture.editor.caretModel.moveToOffset(problem.startOffset + 1)
-      myFixture.launchAction(myFixture.findSingleIntention("Update to 2.2.1"))
+    }
+    val intention = myFixture.findSingleIntention("Update to 2.2.1")
+    withContext(Dispatchers.EDT) {
+      myFixture.launchAction(intention)
       myFixture.checkResult(after)
     }
   }

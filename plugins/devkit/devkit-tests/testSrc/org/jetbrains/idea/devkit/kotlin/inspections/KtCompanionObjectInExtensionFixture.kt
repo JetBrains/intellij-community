@@ -31,8 +31,8 @@ class KtCompanionObjectInExtensionFixture(fixture: LightJavaCodeInsightTestFixtu
     val (fileNameBefore, fileNameAfter) = getBeforeAfterFileNames()
     val (referencesFileNameBefore, referencesFileNameAfter) = getBeforeAfterFileNames(suffix = "references", extension = refFileExtension)
     fixture.testHighlighting(fileNameBefore, referencesFileNameBefore)
+    val intention = fixture.findSingleIntention(fixName)
     runInEdtAndWait {
-      val intention = fixture.findSingleIntention(fixName)
       fixture.launchAction(intention)
       fixture.checkResultByFile(fileNameBefore, fileNameAfter, true)
       fixture.checkResultByFile(referencesFileNameBefore, referencesFileNameAfter, true)
@@ -46,8 +46,8 @@ class KtCompanionObjectInExtensionFixture(fixture: LightJavaCodeInsightTestFixtu
   fun doTestFixWithConflicts(fixName: String, expectedConflicts: List<String>) {
     val fileName = "${fixture.getTestName(false)}.$fileExtension"
     fixture.testHighlighting(fileName)
+    val intention = fixture.findSingleIntention(fixName)
     runInEdtAndWait {
-      val intention = fixture.findSingleIntention(fixName)
       try {
         fixture.launchAction(intention)
         throw AssertionError("Expected ConflictsInTestsException exception te be thrown.")

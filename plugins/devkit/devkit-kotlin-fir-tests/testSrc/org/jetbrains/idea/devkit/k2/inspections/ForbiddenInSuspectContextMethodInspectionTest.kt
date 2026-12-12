@@ -57,9 +57,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(progressManagerFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(progressManagerFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.configureByText("file.kt", """
@@ -86,9 +86,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(progressManagerFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(progressManagerFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -140,9 +140,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(progressManagerFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(progressManagerFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.configureByText("file.kt", """
@@ -203,9 +203,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(progressManagerFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(progressManagerFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -241,9 +241,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(progressManagerFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(progressManagerFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -333,9 +333,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
 
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(replaceWithSuspendAlternativeFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(replaceWithSuspendAlternativeFix)
-      assertNotNullK(intention)
       myFixture.launchAction(intention)
 
       myFixture.checkResult("""
@@ -377,9 +377,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
 
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(replaceWithSuspendAlternativeFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(replaceWithSuspendAlternativeFix)
-      assertNotNullK(intention)
       myFixture.launchAction(intention)
 
       myFixture.checkResult("""
@@ -502,9 +502,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(progressManagerFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(progressManagerFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -537,9 +537,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(progressManagerFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(progressManagerFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.configureByText("file.kt", """
@@ -591,9 +591,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -625,9 +625,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.configureByText("file.kt", """
@@ -659,9 +659,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.configureByText("file.kt", """
@@ -693,9 +693,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(invokeAndWaitFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult(""" 
@@ -779,9 +779,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(navigateToSuspendContextFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(navigateToSuspendContextFix)
-      assertNotNullK(intention)
       myFixture.launchAction(intention)
 
       myFixture.checkResult("""
@@ -825,9 +825,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(invokeLaterFixWithContext)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(invokeLaterFixWithContext)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -860,9 +860,9 @@ class ForbiddenInSuspectContextMethodInspectionTest {
     """.trimIndent())
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(invokeLaterFixLaunch)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(invokeLaterFixLaunch)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""

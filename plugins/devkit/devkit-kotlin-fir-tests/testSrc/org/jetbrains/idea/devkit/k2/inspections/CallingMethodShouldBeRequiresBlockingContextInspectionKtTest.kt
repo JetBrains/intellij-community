@@ -42,9 +42,9 @@ class CallingMethodShouldBeRequiresBlockingContextInspectionKtTest {
 
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(inspectionFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(inspectionFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -86,9 +86,9 @@ class CallingMethodShouldBeRequiresBlockingContextInspectionKtTest {
 
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(inspectionFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(inspectionFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""
@@ -127,9 +127,9 @@ class CallingMethodShouldBeRequiresBlockingContextInspectionKtTest {
 
     myFixture.testHighlighting()
 
+    val intention = myFixture.getAvailableIntention(inspectionFix)
+    assertNotNullK(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.getAvailableIntention(inspectionFix)
-      assertNotNullK(intention)
       myFixture.checkPreviewAndLaunchAction(intention)
 
       myFixture.checkResult("""

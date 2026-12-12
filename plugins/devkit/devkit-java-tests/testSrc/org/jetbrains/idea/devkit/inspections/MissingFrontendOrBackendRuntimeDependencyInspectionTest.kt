@@ -11,6 +11,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.Dispatchers
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.inspections.remotedev.MissingFrontendOrBackendRuntimeDependencyInspection
@@ -206,9 +207,8 @@ internal class MissingFrontendOrBackendRuntimeDependencyInspectionTest {
   }
 
   private fun testHighlighting(testedFile: PsiFile) {
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
-    }
+    runInEdtAndWait { myFixture.openFileInEditor(testedFile.virtualFile) }
+    myFixture.checkHighlighting(true, true, true)
   }
 }
 

@@ -1,17 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
 import com.intellij.psi.PsiFile
-import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
+import com.intellij.testFramework.runInEdtAndWait
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import kotlin.time.Duration.Companion.minutes
 
 @TestApplication
 internal class EmptyPluginXmlTagInspectionTest {
@@ -183,9 +180,8 @@ internal class EmptyPluginXmlTagInspectionTest {
 
   private fun doTest(@Language("XML") xml: String) {
     val file = addPluginXml(xml)
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.testHighlighting(true, false, true, file.virtualFile)
-    }
+    runInEdtAndWait { myFixture.openFileInEditor(file.virtualFile) }
+    myFixture.checkHighlighting(true, false, true)
   }
 
   private fun addPluginXml(xml: String): PsiFile {

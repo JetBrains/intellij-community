@@ -424,8 +424,9 @@ class KtPersistentStatePropertyNotSerializedInspectionTest {
   private fun doFixTest(fileName: String, before: String, fixName: String, after: String) {
     myFixture.configureByText(fileName, before.trimIndent().trim())
     myFixture.checkHighlighting()
+    val intention = myFixture.findSingleIntention(fixName)
     timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(fixName))
+      myFixture.checkPreviewAndLaunchAction(intention)
     }
     myFixture.checkResult(after.trimIndent().trim(), true)
     // The inspection repeats the rules of the store, so no warning shows that the annotation reached the backing field.
