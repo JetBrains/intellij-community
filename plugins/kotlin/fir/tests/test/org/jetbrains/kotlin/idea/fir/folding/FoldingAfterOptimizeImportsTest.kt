@@ -55,8 +55,8 @@ class FoldingAfterOptimizeImportsTest {
         }
     }
 
-    private fun getFoldingRegion(@Suppress("SameParameterValue") number: Int): FoldRegion {
-        myFixture.doHighlighting()
+    private suspend fun getFoldingRegion(@Suppress("SameParameterValue") number: Int): FoldRegion {
+        withContext(Dispatchers.Default) { myFixture.doHighlighting() }
         val model = myFixture.editor.foldingModel
         val foldingRegions = model.allFoldRegions
         assert(foldingRegions.size >= number) {

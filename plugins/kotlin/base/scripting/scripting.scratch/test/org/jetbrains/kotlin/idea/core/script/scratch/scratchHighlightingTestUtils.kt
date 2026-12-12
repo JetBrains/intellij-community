@@ -21,21 +21,20 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Compares the highlighting of the scratch with [goldenFileName] in the highlighting test data.
- * The check runs on the EDT, because the meta info checker opens the file in an editor.
  */
 internal fun KotlinScratchFile.checkMetaInfoHighlighting(goldenFileName: String, allowErrors: Boolean = false) {
     timeoutRunBlocking(1.minutes) {
-        withContext(Dispatchers.EDT) {
-            val psiFile = checkNotNull(getPsiFile()) { "no PSI file for the scratch: $virtualFile" }
-
-            val directives = Directives().apply {
-                put(CHECK_SYMBOL_NAMES, null)
-                put(HIGHLIGHTER_ATTRIBUTES_KEY, null)
-                if (allowErrors) put(ALLOW_ERRORS, null)
-            }
-
-            checkHighlighting(psiFile, File(SCRATCH_HIGHLIGHTING_TEST_DATA, goldenFileName), directives, project)
+        val psiFile = withContext(Dispatchers.EDT) {
+            checkNotNull(getPsiFile()) { "no PSI file for the scratch: $virtualFile" }
         }
+
+        val directives = Directives().apply {
+            put(CHECK_SYMBOL_NAMES, null)
+            put(HIGHLIGHTER_ATTRIBUTES_KEY, null)
+            if (allowErrors) put(ALLOW_ERRORS, null)
+        }
+
+        checkHighlighting(psiFile, File(SCRATCH_HIGHLIGHTING_TEST_DATA, goldenFileName), directives, project)
     }
 }
 

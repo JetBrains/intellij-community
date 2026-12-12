@@ -63,10 +63,8 @@ abstract class AbstractOutsiderHighlightingTest {
             val srcVirtualFile = fileManager.findFileByNioPath(srcPath)!!
             srcVirtualFile.bindTestPath(srcPath)
 
-            runInEdtAndWait {
-                fixture.openFileInEditor(srcVirtualFile)
-                fixture.checkHighlighting()
-            }
+            runInEdtAndWait { fixture.openFileInEditor(srcVirtualFile) }
+            fixture.checkHighlighting()
         }
 
         val diffContentFactory = DiffContentFactory.getInstance()
@@ -88,7 +86,7 @@ abstract class AbstractOutsiderHighlightingTest {
 
             // Note: outsider files show only syntax errors. Use warnings instead.
             // See SyntheticPsiFileSupport.HighlightFilter.
-            runInEdtAndWait { fixture.checkHighlighting() }
+            fixture.checkHighlighting()
         }
     }
 

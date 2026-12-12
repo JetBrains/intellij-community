@@ -227,7 +227,7 @@ class KotlinQuickFixTester(
             val putIntoPackageFolder =
                 InTextDirectivesUtils.findStringWithPrefixes(fileText, "// $FORCE_PACKAGE_FOLDER_DIRECTIVE") != null
 
-            runInEdtAndWait {
+            val ktFile = runInEdtAndGet {
                 if (putIntoPackageFolder) {
                     fileName = getPathAccordingToPackage(fileName, contents)
                     fixture.addFileToProject(fileName, contents)
@@ -242,10 +242,12 @@ class KotlinQuickFixTester(
                 if (ktFile != null) {
                     loadScriptConfiguration(ktFile)
                 }
+                ktFile
+            }
 
-                checkForUnexpectedActions(testFile)
-
-                if (ktFile != null) {
+            checkForUnexpectedActions(testFile)
+            if (ktFile != null) {
+                runInEdtAndWait {
                     checkForWarningsBefore(testFile, ktFile, fileText)
                     checkForErrorsBefore(testFile, ktFile, fileText)
                 }
@@ -257,7 +259,7 @@ class KotlinQuickFixTester(
             actionHint = hint
 
             val actionShouldBeAvailable = hint.shouldPresent()
-            val intention = runInEdtAndGet { findActionWithText(hint.expectedText, acceptMatchByFamilyName = !actionShouldBeAvailable) }
+            val intention = findActionWithText(hint.expectedText, acceptMatchByFamilyName = !actionShouldBeAvailable)
 
             if (actionShouldBeAvailable) {
                 if (intention == null) {
@@ -273,11 +275,7 @@ class KotlinQuickFixTester(
                     }
                 }
 
-                runInEdtAndWait {
-                    CommandProcessor.getInstance().executeCommand(project, {
-                        applyAction(contents, hint, intention, fileName)
-                    }, "", "")
-                }
+                applyAction(contents, hint, intention, fileName)
             } else {
                 assertNull(intention, "Action with text ${hint.expectedText} is present, but should not")
             }
@@ -317,36 +315,45 @@ class KotlinQuickFixTester(
 
     private fun applyAction(contents: String, hint: ActionHint, intention: IntentionAction, fileName: String) {
         val editor = fixture.editor
-        val unwrappedIntention = unwrapIntention(intention)
-
-        DirectiveBasedActionUtils.checkPriority(contents, unwrappedIntention)
-
-        val applyQuickFix = applyQuickFix()
+        val applyQuickFix = runInEdtAndGet {
+            DirectiveBasedActionUtils.checkPriority(contents, unwrapIntention(intention))
+            applyQuickFix()
+        }
         val stubComparisonFailure: ComparisonFailure?
         if (applyQuickFix) {
-            val element = PsiUtilBase.getElementAtCaret(editor)
-            stubComparisonFailure = try {
-                val expectedPreviewText = InTextDirectivesUtils.findListWithPrefixes(fixture.file.text, TEST_PREVIEW).singleOrNull()
-                if (expectedPreviewText != null) {
-                    val text = fixture.getIntentionPreviewText(intention)
-                    assertEquals(expectedPreviewText, text, "Different preview found:")
-                }
-                fixture.launchAction(intention)
-                null
-            } catch (comparisonFailure: ComparisonFailure) {
-                comparisonFailure
+            val (element, comparisonFailure) = runInEdtAndGet {
+                val elementBeforeFix = PsiUtilBase.getElementAtCaret(editor)
+                var failure: ComparisonFailure? = null
+                CommandProcessor.getInstance().executeCommand(fixture.project, {
+                    try {
+                        val expectedPreviewText = InTextDirectivesUtils.findListWithPrefixes(fixture.file.text, TEST_PREVIEW).singleOrNull()
+                        if (expectedPreviewText != null) {
+                            val text = fixture.getIntentionPreviewText(intention)
+                            assertEquals(expectedPreviewText, text, "Different preview found:")
+                        }
+                        fixture.launchAction(intention)
+                    } catch (comparisonFailure: ComparisonFailure) {
+                        failure = comparisonFailure
+                    }
+
+                    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+
+                    // Wait in case ModCommand actions have scheduled an additional execution step
+                    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+                }, "", "")
+                elementBeforeFix to failure
             }
+            stubComparisonFailure = comparisonFailure
 
-            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-
-            // Wait in case ModCommand actions have scheduled an additional execution step
-            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-
-            if (!shouldBeAvailableAfterExecution()) {
-                var action = findActionWithText(hint.expectedText, acceptMatchByFamilyName = true)
-                action = if (action == null) null else IntentionActionDelegate.unwrap(action)
-                if (action != null && !Comparing.equal(element, PsiUtilBase.getElementAtCaret(editor))) {
-                    fail<Unit>("Action '${hint.expectedText}' (${action.javaClass}) is still available after its invocation in test " + fileName)
+            if (!runInEdtAndGet { shouldBeAvailableAfterExecution() }) {
+                val action = findActionWithText(hint.expectedText, acceptMatchByFamilyName = true)
+                if (action != null) {
+                    runInEdtAndWait {
+                        if (!Comparing.equal(element, PsiUtilBase.getElementAtCaret(editor))) {
+                            val original = IntentionActionDelegate.unwrap(action)
+                            fail<Unit>("Action '${hint.expectedText}' (${original.javaClass}) is still available after its invocation in test " + fileName)
+                        }
+                    }
                 }
             }
         } else {
@@ -369,12 +376,14 @@ class KotlinQuickFixTester(
             ).firstNotNullOfOrNull {
                 if (!InTextDirectivesUtils.isDirectiveDefined(text, it)) it else null
             } ?: return
-        val actionHint = fixture.file.actionHint(text)
+        val actionHint = runInEdtAndGet { fixture.file.actionHint(text) }
 
         fixture.doHighlighting()
-        val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(fixture.project, fixture.editor, fixture.file)
-        cachedIntentions.wrapAndUpdateGutters()
-        val actions = cachedIntentions.allActions.map { it.action }.toMutableList()
+        val actions = runInEdtAndGet {
+            val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(fixture.project, fixture.editor, fixture.file)
+            cachedIntentions.wrapAndUpdateGutters()
+            cachedIntentions.allActions.map { it.action }.toMutableList()
+        }
 
         val prefix = "class "
         if (actionHint.expectedText.startsWith(prefix)) {
@@ -397,38 +406,40 @@ class KotlinQuickFixTester(
             }
         } else {
             // Action shouldn't be found. Check that other actions are expected and thus tested action isn't there under another name.
-            checkAvailableActionsAreExpected(fixture.file, mainFile, actions)
+            runInEdtAndWait { checkAvailableActionsAreExpected(fixture.file, mainFile, actions) }
         }
     }
 
     private fun findActionWithText(text: String, acceptMatchByFamilyName: Boolean): IntentionAction? {
         val pattern = IntentionActionNamePattern(text)
-        val intention = pattern.findActionByPattern(fixture.availableIntentions, acceptMatchByFamilyName)
+        val availableIntentions = fixture.availableIntentions
+        val intention = runInEdtAndGet { pattern.findActionByPattern(availableIntentions, acceptMatchByFamilyName) }
         if (intention != null) return intention
 
         // Support warning suppression
-        val caretOffset = fixture.caretOffset
         val highlightInfos = fixture.doHighlighting()
-        val file = fixture.file
-        val editor = fixture.editor
-        for (highlight in highlightInfos) {
-            if (highlight.containsInclusive(caretOffset)) {
-                val group = highlight.problemGroup
-                if (group is SuppressableProblemGroup) {
-                    val at = file.findElementAt(highlight.actualStartOffset) ?: continue
-                    val action = highlight.findRegisteredQuickFix<IntentionAction?> { desc, _ ->
-                        desc.getOptions(at, null).find { action ->
-                            action.text == text && action.isAvailable(fixture.project, editor, file)
+        return runInEdtAndGet {
+            val caretOffset = fixture.caretOffset
+            val file = fixture.file
+            val editor = fixture.editor
+            for (highlight in highlightInfos) {
+                if (highlight.containsInclusive(caretOffset)) {
+                    val group = highlight.problemGroup
+                    if (group is SuppressableProblemGroup) {
+                        val at = file.findElementAt(highlight.actualStartOffset) ?: continue
+                        val action = highlight.findRegisteredQuickFix<IntentionAction?> { desc, _ ->
+                            desc.getOptions(at, null).find { action ->
+                                action.text == text && action.isAvailable(fixture.project, editor, file)
+                            }
                         }
-                    }
-                    if (action != null) {
-                        return action
+                        if (action != null) {
+                            return@runInEdtAndGet action
+                        }
                     }
                 }
             }
+            null
         }
-
-        return null
     }
 
     companion object {

@@ -222,10 +222,8 @@ class KotlinScriptClassDirectoryDependencyTest {
             KotlinScriptService.getInstance(project).load(script)
         }
 
-        onEdt {
-            myFixture.configureFromExistingVirtualFile(script)
-            assertThat(myFixture.doHighlighting(HighlightSeverity.ERROR).map { it.description }).isEmpty()
-        }
+        onEdt { myFixture.configureFromExistingVirtualFile(script) }
+        assertThat(myFixture.doHighlighting(HighlightSeverity.ERROR).map { it.description }).isEmpty()
     }
 
     private fun compileHelperTo(target: File): File {

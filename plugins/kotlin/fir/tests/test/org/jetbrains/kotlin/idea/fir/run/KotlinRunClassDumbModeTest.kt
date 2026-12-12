@@ -68,9 +68,9 @@ class KotlinRunClassDumbModeTest {
     private suspend fun doTest(@Language("kotlin") code: String, mainClassName: String, runClassName: String) {
         myFixture.configureByText("main.kt", code)
 
+        val gutterMarks = myFixture.findGuttersAtCaret()
+        assertEquals(1, gutterMarks.size)
         val actions = withContext(Dispatchers.EDT) {
-            val gutterMarks = myFixture.findGuttersAtCaret()
-            assertEquals(1, gutterMarks.size)
             val renderer = gutterMarks.first() as GutterIconRenderer
             val group = renderer.popupMenuActions!!
 

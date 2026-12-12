@@ -112,13 +112,11 @@ class KotlinSlicerTester(private val fixture: CodeInsightTestFixture) {
             val file = fixture.configureByFile(mainFile.name) as KtFile
 
             // check correctness of test data
-            val offset = runInEdtAndGet {
-                extraPsiFiles.forEach {
-                    fixture.testHighlighting(false, false, false, it.virtualFile)
-                }
-                fixture.testHighlighting(false, false, false, file.virtualFile)
-                fixture.editor.caretModel.offset
+            for (psiFile in extraPsiFiles + file) {
+                runInEdtAndWait { fixture.openFileInEditor(psiFile.virtualFile) }
+                fixture.checkHighlighting(false, false, false)
             }
+            val offset = runInEdtAndGet { fixture.editor.caretModel.offset }
             testSlice(file, offset, check)
         }
         if (supportIgnoring) {

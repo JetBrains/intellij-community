@@ -38,17 +38,16 @@ abstract class AbstractK2ErrorDescriptorTest {
 
         val latch = CountDownLatch(1)
 
-        application.invokeAndWait {
-            myFixture.configureByFile(fileName)
+        myFixture.configureByFile(fileName)
+        myFixture.doHighlighting()
 
+        application.invokeAndWait {
             val editorMarkupModel = myFixture.editor.markupModel as EditorMarkupModel
             val errorStripTooltipRendererProvider = editorMarkupModel.errorStripTooltipRendererProvider
 
             Disposer.register(myFixture.testRootDisposable) {
                 editorMarkupModel.errorStripTooltipRendererProvider = errorStripTooltipRendererProvider
             }
-
-            myFixture.doHighlighting()
 
             // delegate error strip tooltip renderer provider to grab tooltip text
             editorMarkupModel.errorStripTooltipRendererProvider = object : ErrorStripTooltipRendererProvider {

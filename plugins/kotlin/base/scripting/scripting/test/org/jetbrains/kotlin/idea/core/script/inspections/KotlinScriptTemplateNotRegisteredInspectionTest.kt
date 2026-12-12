@@ -3,13 +3,10 @@ package org.jetbrains.kotlin.idea.core.script.inspections
 
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.lang.annotation.HighlightSeverity
-import com.intellij.openapi.application.EDT
-import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
@@ -19,7 +16,6 @@ import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescrip
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import kotlin.time.Duration.Companion.minutes
 
 @TestApplication
 class KotlinScriptTemplateNotRegisteredInspectionTest {
@@ -45,7 +41,7 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
     }
 
     @Test
-    fun testNoHighlightOnClassWithoutAnnotation(): Unit = onEdt {
+    fun testNoHighlightOnClassWithoutAnnotation() {
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
                 package com.example
@@ -56,7 +52,7 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
     }
 
     @Test
-    fun testHighlightsBothIssuesAndOffersBothFixes(): Unit = onEdt {
+    fun testHighlightsBothIssuesAndOffersBothFixes() {
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
                 package com.example
@@ -71,7 +67,7 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
     }
 
     @Test
-    fun testOnlyMarkerFixOfferedWhenAlreadyRegistered(): Unit = onEdt {
+    fun testOnlyMarkerFixOfferedWhenAlreadyRegistered() {
         KotlinScriptingSettings.getInstance(project).update {
             it.copy(explicitTemplateClassNames = "com.example.MyScript")
         }
@@ -90,7 +86,7 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
     }
 
     @Test
-    fun testRegisterQuickFixPopulatesSettings(): Unit = onEdt {
+    fun testRegisterQuickFixPopulatesSettings() {
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
                 package com.example
@@ -100,7 +96,7 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
             """.trimIndent()
         )
         val fix = myFixture.findSingleIntention("Register in Kotlin Scripting settings")
-        myFixture.launchAction(fix)
+        runInEdtAndWait { myFixture.launchAction(fix) }
 
         val state = KotlinScriptingSettings.getInstance(project).state
         assertTrue(
@@ -110,7 +106,7 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
     }
 
     @Test
-    fun testHighlightsObjectAndOffersBothFixes(): Unit = onEdt {
+    fun testHighlightsObjectAndOffersBothFixes() {
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
                 package com.example
@@ -125,7 +121,7 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
     }
 
     @Test
-    fun testNoHighlightOnObjectWithoutAnnotation(): Unit = onEdt {
+    fun testNoHighlightOnObjectWithoutAnnotation() {
         myFixture.configureByText(
             KotlinFileType.INSTANCE, """
                 package com.example
@@ -137,8 +133,4 @@ class KotlinScriptTemplateNotRegisteredInspectionTest {
 
     private fun inspectionFixNames(): List<String> =
         myFixture.availableIntentions.map(IntentionAction::getText)
-
-    private fun onEdt(action: () -> Unit) {
-        timeoutRunBlocking(1.minutes) { withContext(Dispatchers.EDT) { action() } }
-    }
 }

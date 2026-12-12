@@ -16,6 +16,7 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.testFramework.core.FileComparisonFailedError
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ArrayUtil
 import com.intellij.util.PathUtil
@@ -25,7 +26,6 @@ import org.jetbrains.kotlin.idea.test.Directives
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TestFiles
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
-import org.jetbrains.kotlin.idea.util.application.executeCommand
 import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -153,63 +153,60 @@ class KotlinQuickFixMultiFileTester(
 
         runInEdtAndWait { configureMultiFileTest(subFiles, beforeFile) }
         withCustomCompilerOptions(multiFileText, project, fixture.module) {
-            runInEdtAndWait {
-                project.executeCommand("") {
-                    try {
-                        val psiFile = fixture.file
-                        val editor = fixture.editor
+            try {
+                val psiFile = fixture.file
+                val editor = fixture.editor
 
-                        val actionHint = ActionHint.parse(psiFile, beforeFile.content)
-                        val text = actionHint.expectedText
+                val actionHint = runInEdtAndGet { ActionHint.parse(psiFile, beforeFile.content) }
+                val text = actionHint.expectedText
 
-                        val actionShouldBeAvailable = actionHint.shouldPresent()
+                val actionShouldBeAvailable = actionHint.shouldPresent()
 
-                        if (psiFile is KtFile) {
-                            checkForUnexpectedErrors(psiFile)
-                        }
-
-                        doQuickFixAction(
-                            mainFile,
-                            text,
-                            psiFile,
-                            editor,
-                            actionShouldBeAvailable,
-                            fixture.getTestName(false),
-                            null,
-                            this::availableActions,
-                            fixture::doHighlighting,
-                            checkAvailableActionsAreExpected = checkAvailableActionsAreExpected
-                        )
-
-                        val actualText = psiFile.text
-                        val afterText = StringBuilder(actualText).insert(editor.caretModel.offset, "<caret>").toString()
-
-                        if (actionShouldBeAvailable) {
-                            assertNotNull(afterFile, ".after file should exist")
-                            if (afterText != afterFile!!.content) {
-                                val actualTestFile = StringBuilder()
-                                if (multiFileText.startsWith("// LANGUAGE_VERSION")) {
-                                    actualTestFile.append(multiFileText.lineSequence().first())
-                                }
-
-                                actualTestFile.append("// FILE: ").append(beforeFile.path).append("\n").append(beforeFile.content)
-                                for (file in subFiles) {
-                                    actualTestFile.append("// FILE: ").append(file.path).append("\n").append(file.content)
-                                }
-                                actualTestFile.append("// FILE: ").append(afterFile.path).append("\n").append(afterText)
-
-                                KotlinTestUtils.assertEqualsToFile(mainFile, actualTestFile.toString())
-                            }
-                        } else {
-                            assertNull(afterFile, ".after file should not exist")
-                        }
-                    } catch (e: AssertionError) {
-                        throw e
-                    } catch (e: Throwable) {
-                        e.printStackTrace()
-                        fail<Unit>(fixture.getTestName(true))
-                    }
+                if (psiFile is KtFile) {
+                    runInEdtAndWait { checkForUnexpectedErrors(psiFile) }
                 }
+
+                doQuickFixAction(
+                    mainFile,
+                    text,
+                    psiFile,
+                    editor,
+                    actionShouldBeAvailable,
+                    fixture.getTestName(false),
+                    null,
+                    this::availableActions,
+                    fixture::doHighlighting,
+                    checkAvailableActionsAreExpected = checkAvailableActionsAreExpected
+                )
+
+                val afterText = runInEdtAndGet {
+                    StringBuilder(psiFile.text).insert(editor.caretModel.offset, "<caret>").toString()
+                }
+
+                if (actionShouldBeAvailable) {
+                    assertNotNull(afterFile, ".after file should exist")
+                    if (afterText != afterFile!!.content) {
+                        val actualTestFile = StringBuilder()
+                        if (multiFileText.startsWith("// LANGUAGE_VERSION")) {
+                            actualTestFile.append(multiFileText.lineSequence().first())
+                        }
+
+                        actualTestFile.append("// FILE: ").append(beforeFile.path).append("\n").append(beforeFile.content)
+                        for (file in subFiles) {
+                            actualTestFile.append("// FILE: ").append(file.path).append("\n").append(file.content)
+                        }
+                        actualTestFile.append("// FILE: ").append(afterFile.path).append("\n").append(afterText)
+
+                        KotlinTestUtils.assertEqualsToFile(mainFile, actualTestFile.toString())
+                    }
+                } else {
+                    assertNull(afterFile, ".after file should not exist")
+                }
+            } catch (e: AssertionError) {
+                throw e
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                fail<Unit>(fixture.getTestName(true))
             }
         }
     }
@@ -234,58 +231,56 @@ class KotlinQuickFixMultiFileTester(
         fixture.configureByFiles(*testFiles.toTypedArray())
 
         withCustomCompilerOptions(originalFileText, project, fixture.module) {
-            runInEdtAndWait {
-                project.executeCommand("") {
-                    try {
-                        val psiFile = fixture.file
-                        val editor = fixture.editor
+            try {
+                val psiFile = fixture.file
+                val editor = fixture.editor
 
-                        val actionHint = ActionHint.parse(psiFile, originalFileText, actionPrefix?.let { ".*//(?: $it)?" } ?: "//", true)
-                        val text = actionHint.expectedText
+                val actionHint = runInEdtAndGet { ActionHint.parse(psiFile, originalFileText, actionPrefix?.let { ".*//(?: $it)?" } ?: "//", true) }
+                val text = actionHint.expectedText
 
-                        val actionShouldBeAvailable = actionHint.shouldPresent()
+                val actionShouldBeAvailable = actionHint.shouldPresent()
 
-                        if (psiFile is KtFile) {
-                            checkForUnexpectedErrors(psiFile)
+                if (psiFile is KtFile) {
+                    runInEdtAndWait { checkForUnexpectedErrors(psiFile) }
+                }
+
+                doQuickFixAction(
+                    mainFile,
+                    text,
+                    psiFile,
+                    editor,
+                    actionShouldBeAvailable,
+                    beforeFilePath,
+                    null,
+                    this::availableActions,
+                    fixture::doHighlighting,
+                    checkAvailableActionsAreExpected = checkAvailableActionsAreExpected
+                )
+
+                runInEdtAndWait {
+                    if (actionShouldBeAvailable) {
+                        val afterMain = findAfterFile(mainFile.path)
+                        try {
+                            fixture.checkResultByFile(afterMain.name)
+                        } catch (_: FileComparisonFailedError) {
+                            KotlinTestUtils.assertEqualsToFile(afterMain, editor)
                         }
 
-                        doQuickFixAction(
-                            mainFile,
-                            text,
-                            psiFile,
-                            editor,
-                            actionShouldBeAvailable,
-                            beforeFilePath,
-                            null,
-                            this::availableActions,
-                            fixture::doHighlighting,
-                            checkAvailableActionsAreExpected = checkAvailableActionsAreExpected
-                        )
+                        for (file in fixture.file.containingDirectory.files) {
+                            val fileName = file.name
+                            if (fileName == fixture.file.name || !fileName.startsWith(extraFileNamePrefix(fixture.file.name))) continue
 
-                        if (actionShouldBeAvailable) {
-                            val afterMain = findAfterFile(mainFile.path)
-                            try {
-                                fixture.checkResultByFile(afterMain.name)
-                            } catch (_: FileComparisonFailedError) {
-                                KotlinTestUtils.assertEqualsToFile(afterMain, editor)
-                            }
-
-                            for (file in fixture.file.containingDirectory.files) {
-                                val fileName = file.name
-                                if (fileName == fixture.file.name || !fileName.startsWith(extraFileNamePrefix(fixture.file.name))) continue
-
-                                val extraFileFullPath = beforeFilePath.replace(fixture.file.name, fileName)
-                                val afterFile = findAfterFile(extraFileFullPath)
-                                KotlinTestUtils.assertEqualsToFile(afterFile, file.text)
-                            }
+                            val extraFileFullPath = beforeFilePath.replace(fixture.file.name, fileName)
+                            val afterFile = findAfterFile(extraFileFullPath)
+                            KotlinTestUtils.assertEqualsToFile(afterFile, file.text)
                         }
-                    } catch (e: AssertionError) {
-                        throw e
-                    } catch (e: Throwable) {
-                        e.printStackTrace()
-                        fail<Unit>(fixture.getTestName(true))
                     }
                 }
+            } catch (e: AssertionError) {
+                throw e
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                fail<Unit>(fixture.getTestName(true))
             }
         }
     }
@@ -303,9 +298,11 @@ class KotlinQuickFixMultiFileTester(
     private val availableActions: List<IntentionAction>
         get() {
             fixture.doHighlighting()
-            val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(fixture.project, fixture.editor, fixture.file)
-            cachedIntentions.wrapAndUpdateGutters()
-            return cachedIntentions.allActions.map { it.action }
+            return runInEdtAndGet {
+                val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(fixture.project, fixture.editor, fixture.file)
+                cachedIntentions.wrapAndUpdateGutters()
+                cachedIntentions.allActions.map { it.action }
+            }
         }
 
     private class TestFile(val path: String, val content: String)

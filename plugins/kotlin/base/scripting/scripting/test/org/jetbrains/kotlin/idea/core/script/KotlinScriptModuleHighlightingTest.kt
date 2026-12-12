@@ -8,6 +8,7 @@ import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -22,7 +23,6 @@ import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
 import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.junit.jupiter.api.Test
 import java.io.File
-import kotlin.time.Duration.Companion.minutes
 
 /** Checks which scripts see the classes of the module that contains them: a content root `module` with one source folder `module/src`. */
 @TestApplication
@@ -60,9 +60,7 @@ class KotlinScriptModuleHighlightingTest {
             put(HIGHLIGHTER_ATTRIBUTES_KEY, null)
             if (allowErrors) put(ALLOW_ERRORS, null)
         }
-        onEdt {
-            checkHighlighting(script, TEST_DATA.resolve("${myFixture.getTestName(true)}.kts.highlighting"), directives, project)
-        }
+        checkHighlighting(script, TEST_DATA.resolve("${myFixture.getTestName(true)}.kts.highlighting"), directives, project)
     }
 
     private fun createDirectory(relativePath: String): VirtualFile =

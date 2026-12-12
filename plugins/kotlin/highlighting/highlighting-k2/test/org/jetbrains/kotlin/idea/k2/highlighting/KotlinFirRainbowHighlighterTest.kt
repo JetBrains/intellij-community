@@ -2,16 +2,11 @@
 
 package org.jetbrains.kotlin.idea.k2.highlighting
 
-import com.intellij.openapi.application.EDT
-import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
 import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.junit.jupiter.api.Test
-import kotlin.time.Duration.Companion.minutes
 
 @TestApplication
 class KotlinFirRainbowHighlighterTest {
@@ -147,10 +142,8 @@ class KotlinFirRainbowHighlighterTest {
         )
     }
 
-    private fun checkRainbow(code: String): Unit = timeoutRunBlocking(1.minutes) {
-        withContext(Dispatchers.EDT) {
-            myFixture.testRainbow("rainbow.kt", code, true, true)
-        }
+    private fun checkRainbow(code: String) {
+        myFixture.testRainbow("rainbow.kt", code, true, true)
     }
 
     companion object {

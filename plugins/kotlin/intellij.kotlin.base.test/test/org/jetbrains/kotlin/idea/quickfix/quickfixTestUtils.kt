@@ -12,7 +12,10 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.test.DirectiveBasedActionUtils
+import org.jetbrains.kotlin.idea.util.application.executeCommand
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.fail
 import java.io.File
@@ -64,7 +67,7 @@ fun doQuickFixAction(
     val pattern = IntentionActionNamePattern(text)
     val availableActions = getAvailableActions()
     val project = psiFile.project
-    val action =
+    val action = runInEdtAndGet {
         if (actionHint != null) {
             val actionContext = ActionContext.from(editor, psiFile)
             ActionUtil.underModalProgress(project, "") {
@@ -77,12 +80,15 @@ fun doQuickFixAction(
         } else {
             pattern.findActionByPattern(availableActions, acceptMatchByFamilyName = !actionShouldBeAvailable)
         }
+    }
 
     if (action == null) {
         if (actionShouldBeAvailable) {
-            val texts = availableActions.filter {
-                ShowIntentionActionsHandler.availableFor(psiFile, editor, editor.caretModel.offset, it)
-            }.map(IntentionAction::getText)
+            val texts = runInEdtAndGet {
+                availableActions.filter {
+                    ShowIntentionActionsHandler.availableFor(psiFile, editor, editor.caretModel.offset, it)
+                }.map(IntentionAction::getText)
+            }
             val infos = doHighlighting()
             fail<Unit>(
                 "Action with text '" + text + "' is not available in test " + testFilePath + "\n" +
@@ -94,29 +100,34 @@ fun doQuickFixAction(
                         StringUtil.join(infos, "\n")
             )
         } else {
-            checkAvailableActionsAreExpected(mainFile, availableActions)
+            runInEdtAndWait { checkAvailableActionsAreExpected(mainFile, availableActions) }
         }
     } else {
         if (!actionShouldBeAvailable) {
             fail<Unit>("Action '$text' is available (but must not) in test $testFilePath")
         }
 
-        CodeInsightTestFixtureImpl.invokeIntention(action, psiFile, editor)
+        runInEdtAndWait {
+            project.executeCommand("") { CodeInsightTestFixtureImpl.invokeIntention(action, psiFile, editor) }
+        }
 
         if (!shouldBeAvailableAfterExecution) {
-            val afterActions = pattern.findActionsByPattern(getAvailableActions(), acceptMatchByFamilyName = true)
+            val availableAfterExecution = getAvailableActions()
+            runInEdtAndWait {
+                val afterActions = pattern.findActionsByPattern(availableAfterExecution, acceptMatchByFamilyName = true)
 
-            if (afterActions.isNotEmpty()) {
-                val plural = afterActions.size > 1
-                val afterActionsText = afterActions.joinToString { "'" + it.text + "'" }
-                assertFalse(
-                    afterActionsText == "'$text'",
-                    "Action" +
-                            ("s".takeIf { plural } ?: "") +
-                            " $afterActionsText " +
-                            ("are".takeIf { plural } ?: "is") +
-                            " still available after its invocation in test $testFilePath"
-                )
+                if (afterActions.isNotEmpty()) {
+                    val plural = afterActions.size > 1
+                    val afterActionsText = afterActions.joinToString { "'" + it.text + "'" }
+                    assertFalse(
+                        afterActionsText == "'$text'",
+                        "Action" +
+                                ("s".takeIf { plural } ?: "") +
+                                " $afterActionsText " +
+                                ("are".takeIf { plural } ?: "is") +
+                                " still available after its invocation in test $testFilePath"
+                    )
+                }
             }
         }
     }

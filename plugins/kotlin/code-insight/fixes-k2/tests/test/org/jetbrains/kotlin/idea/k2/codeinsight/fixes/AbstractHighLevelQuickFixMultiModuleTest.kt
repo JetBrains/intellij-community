@@ -10,6 +10,7 @@ import com.intellij.platform.testFramework.core.FileComparisonFailedError
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
@@ -31,7 +32,6 @@ import org.jetbrains.kotlin.idea.test.runSkippingUnsupportedTarget
 import org.jetbrains.kotlin.idea.test.toTestDataIOFile
 import org.jetbrains.kotlin.idea.test.util.slashedPath
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
-import org.jetbrains.kotlin.idea.util.application.executeCommand
 import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -106,69 +106,66 @@ private class QuickFixMultiModuleTester(private val fixture: KotlinMultiModuleTe
         val inspections = parseInspectionsToEnable(virtualFile.path, actionFileText).toTypedArray()
         fixture.enableInspectionTools(*inspections)
 
-        runInEdtAndWait {
-            project.executeCommand("") {
-                var expectedErrorMessage = ""
-                try {
-                    val actionHint = ActionHint.parse(actionFile, actionFileText, ".*//(?: $actionPrefix)?", true)
-                    val text = actionHint.expectedText
+        var expectedErrorMessage = ""
+        try {
+            val actionHint = runInEdtAndGet { ActionHint.parse(actionFile, actionFileText, ".*//(?: $actionPrefix)?", true) }
+            val text = actionHint.expectedText
 
-                    val actionShouldBeAvailable = actionHint.shouldPresent()
+            val actionShouldBeAvailable = actionHint.shouldPresent()
 
-                    expectedErrorMessage = InTextDirectivesUtils.findListWithPrefixes(
+            expectedErrorMessage = InTextDirectivesUtils.findListWithPrefixes(
+                actionFileText,
+                "// SHOULD_FAIL_WITH: "
+            ).joinToString(separator = "\n")
+
+            ExpectActualUtils.testLog = StringBuilder()
+            val log = try {
+
+                doQuickFixAction(
+                    mainFile,
+                    text,
+                    fixture.file!!,
+                    fixture.editor!!,
+                    actionShouldBeAvailable,
+                    actionFileName,
+                    actionHint,
+                    this::availableActions,
+                    fixture::doHighlighting,
+                    shouldBeAvailableAfterExecution = InTextDirectivesUtils.isDirectiveDefined(
                         actionFileText,
-                        "// SHOULD_FAIL_WITH: "
-                    ).joinToString(separator = "\n")
+                        "// SHOULD_BE_AVAILABLE_AFTER_EXECUTION"
+                    )
+                )
 
-                    ExpectActualUtils.testLog = StringBuilder()
-                    val log = try {
+                ExpectActualUtils.testLog.toString()
+            } finally {
+                ExpectActualUtils.testLog = null
+            }
 
-                        doQuickFixAction(
-                            mainFile,
-                            text,
-                            fixture.file!!,
-                            fixture.editor!!,
-                            actionShouldBeAvailable,
-                            actionFileName,
-                            actionHint,
-                            this::availableActions,
-                            fixture::doHighlighting,
-                            shouldBeAvailableAfterExecution = InTextDirectivesUtils.isDirectiveDefined(
-                                actionFile.text,
-                                "// SHOULD_BE_AVAILABLE_AFTER_EXECUTION"
-                            )
-                        )
-
-                        ExpectActualUtils.testLog.toString()
-                    } finally {
-                        ExpectActualUtils.testLog = null
-                    }
-
-                    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-
-                    if (actionShouldBeAvailable) {
-                        compareToExpected(dirPath)
-                    }
-
-                    assertTrue(expectedErrorMessage.isEmpty(), expectedErrorMessage)
-                    val logFile = Paths.get(fixture.testDataPath, dirPath, "log.log").toFile()
-                    if (log.isNotEmpty()) {
-                        KotlinTestUtils.assertEqualsToFile(logFile, log)
-                    } else {
-                        assertFalse(logFile.exists())
-                    }
-
-                } catch (e: AssertionError) {
-                    throw e
-                } catch (e: Throwable) {
-                    if (expectedErrorMessage.isEmpty()) {
-                        e.printStackTrace()
-                        fail<Unit>(fixture.getTestName(true))
-                    } else {
-                        assertEquals(expectedErrorMessage, e.message, "Wrong exception message")
-                        compareToExpected(dirPath)
-                    }
+            runInEdtAndWait {
+                NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+                if (actionShouldBeAvailable) {
+                    compareToExpected(dirPath)
                 }
+            }
+
+            assertTrue(expectedErrorMessage.isEmpty(), expectedErrorMessage)
+            val logFile = Paths.get(fixture.testDataPath, dirPath, "log.log").toFile()
+            if (log.isNotEmpty()) {
+                KotlinTestUtils.assertEqualsToFile(logFile, log)
+            } else {
+                assertFalse(logFile.exists())
+            }
+
+        } catch (e: AssertionError) {
+            throw e
+        } catch (e: Throwable) {
+            if (expectedErrorMessage.isEmpty()) {
+                e.printStackTrace()
+                fail<Unit>(fixture.getTestName(true))
+            } else {
+                assertEquals(expectedErrorMessage, e.message, "Wrong exception message")
+                runInEdtAndWait { compareToExpected(dirPath) }
             }
         }
     }

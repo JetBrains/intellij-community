@@ -96,9 +96,7 @@ abstract class AbstractScriptGotoDeclarationMultifileTest {
             KotlinScriptService.getInstance(project).load(mainFile.virtualFile)
         }
 
-        runInEdtAndWait {
-            myFixture.checkHighlighting()
-        }
+        myFixture.checkHighlighting()
 
         runInEdtAndWait {
             myFixture.performEditorAction(IdeActions.ACTION_GOTO_DECLARATION)

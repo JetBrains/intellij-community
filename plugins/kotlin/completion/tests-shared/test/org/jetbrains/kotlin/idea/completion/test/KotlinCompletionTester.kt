@@ -9,8 +9,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.test.CONFIGURE_LIBRARY_PREFIX
@@ -52,8 +51,7 @@ class KotlinCompletionTester(
      * Then the tester applies the `// REGISTRY:` directives, the compiler option directives and the library directives of the file.
      * [executeTest] wraps the completion and its checks, for example in an `IGNORE_K2` check of [IgnoreTests].
      *
-     * [configure] runs on the calling thread. The rest of the test runs in one EDT block,
-     * because the lookup of the completion is a popup that lives on the EDT.
+     * [configure] and the highlighting wait run on the calling thread. The completion popup runs on the EDT.
      */
     suspend fun doTest(
         testFile: File,
@@ -66,16 +64,16 @@ class KotlinCompletionTester(
             val fileText = FileUtil.loadFile(testFile, true)
             val project = fixture.project
             val module = fixture.module
-            withContext(Dispatchers.EDT) {
-                configureRegistryAndRun(project, fileText) {
-                    withCustomCompilerOptions(fileText, project, module) {
-                        assertTrue(fileText.contains("<caret>"), "\"<caret>\" is missing in file \"$testFile\"")
-                        ConfigLibraryUtil.configureLibrariesByDirective(module, fileText)
+            configureRegistryAndRun(project, fileText) {
+                withCustomCompilerOptions(fileText, project, module) {
+                    assertTrue(fileText.contains("<caret>"), "\"<caret>\" is missing in file \"$testFile\"")
+                    runInEdtAndWait { ConfigLibraryUtil.configureLibrariesByDirective(module, fileText) }
 
-                        executeTest {
-                            if (ExpectedCompletionUtils.shouldRunHighlightingBeforeCompletion(fileText)) {
-                                fixture.doHighlighting()
-                            }
+                    executeTest {
+                        if (ExpectedCompletionUtils.shouldRunHighlightingBeforeCompletion(fileText)) {
+                            fixture.doHighlighting()
+                        }
+                        runInEdtAndWait {
                             if (ExpectedCompletionUtils.isWithLiveTemplates(fileText)) {
                                 LiveTemplateCompletionContributor.setShowTemplatesInTests(true, fixture.testRootDisposable)
                             }
