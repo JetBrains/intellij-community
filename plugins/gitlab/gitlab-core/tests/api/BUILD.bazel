@@ -2,6 +2,13 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "api_test",
+    tags = ["community-vcs-tests"],
+    runtime_deps = [":api_test_lib"],
+)
+### skip generation section `test intellij.vcs.gitlab.tests.api`
+
 ### auto-generated section `build intellij.vcs.gitlab.tests.api` start
 jvm_library(
     name = "api_test_lib",
@@ -79,10 +86,3 @@ jps_module(
     target = "api_test_lib",
 )
 ### auto-generated section `iml intellij.vcs.gitlab.tests.api` end
-
-### auto-generated section `test intellij.vcs.gitlab.tests.api` start
-jps_test(
-    name = "api_test",
-    runtime_deps = [":api_test_lib"],
-)
-### auto-generated section `test intellij.vcs.gitlab.tests.api` end
