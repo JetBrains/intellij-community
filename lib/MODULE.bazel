@@ -5258,13 +5258,6 @@ http_file(
 )
 
 http_file(
-    name = "com_squareup_okio-okio-jvm-3_11_0_http",
-    downloaded_file_path = "okio-jvm-3.11.0.jar",
-    sha256 = "2d22541a192f901a45c95274567d6957ac1ed613d49e41db4e5e5d86139cf022",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/squareup/okio/okio-jvm/3.11.0/okio-jvm-3.11.0.jar",
-)
-
-http_file(
     name = "io_coil-kt_coil3-coil-compose-core-jvm-3_2_0_http",
     downloaded_file_path = "coil-compose-core-jvm-3.2.0.jar",
     sha256 = "a74b96cb179fe8f872d4e9f03468e0477d32787e9b6430a9d137aafb76012a60",
@@ -5290,13 +5283,6 @@ http_file(
     downloaded_file_path = "coil-core-jvm-3.2.0-sources.jar",
     sha256 = "c0086b413bc0abf66c5727adc73ccb8fb0340cd505ef46ec85db5b8b9c7b5958",
     url = "https://cache-redirector.jetbrains.com/maven-central/io/coil-kt/coil3/coil-core-jvm/3.2.0/coil-core-jvm-3.2.0-sources.jar",
-)
-
-http_file(
-    name = "com_squareup_okio-okio-jvm-3_11_0-sources_http",
-    downloaded_file_path = "okio-jvm-3.11.0-sources.jar",
-    sha256 = "4cc11c760166d43da9653a5c27ddbf58a510bb8f35ff1aa3a1676206e56a0e4e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/squareup/okio/okio-jvm/3.11.0/okio-jvm-3.11.0-sources.jar",
 )
 
 http_file(
