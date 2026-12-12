@@ -2794,9 +2794,21 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("outProjection.kt")
+        fun testOutProjection() {
+            runTest("../../../idea/tests/testData/quickfix/addTypeAnnotationToValueParameter/outProjection.kt")
+        }
+
+        @Test
         @TestMetadata("simple.kt")
         fun testSimple() {
             runTest("../../../idea/tests/testData/quickfix/addTypeAnnotationToValueParameter/simple.kt")
+        }
+
+        @Test
+        @TestMetadata("starProjection.kt")
+        fun testStarProjection() {
+            runTest("../../../idea/tests/testData/quickfix/addTypeAnnotationToValueParameter/starProjection.kt")
         }
     }
 
