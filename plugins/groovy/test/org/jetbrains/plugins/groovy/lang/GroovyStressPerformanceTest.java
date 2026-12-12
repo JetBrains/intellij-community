@@ -58,11 +58,13 @@ public class GroovyStressPerformanceTest {
 
   public ThrowableRunnable configureAndHighlight(String text) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    return () -> EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.getPsiManager().dropPsiCaches();
-      myFixture.configureByText("a.groovy", text);
+    return () -> {
+      EdtTestUtil.runInEdtAndWait(() -> {
+        myFixture.getPsiManager().dropPsiCaches();
+        myFixture.configureByText("a.groovy", text);
+      });
       myFixture.doHighlighting();
-    });
+    };
   }
 
   @Test
@@ -826,9 +828,9 @@ public class GroovyStressPerformanceTest {
   public void test_complex_DFA_with_a_lot_of_closures() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile("stress/dfa.groovy");
-    Benchmark.newBenchmark(myFixture.getTestName(false), () -> EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.getPsiManager().dropPsiCaches();
+    Benchmark.newBenchmark(myFixture.getTestName(false), () -> {
+      EdtTestUtil.runInEdtAndWait(() -> myFixture.getPsiManager().dropPsiCaches());
       myFixture.doHighlighting();
-    })).attempts(10).start();
+    }).attempts(10).start();
   }
 }
