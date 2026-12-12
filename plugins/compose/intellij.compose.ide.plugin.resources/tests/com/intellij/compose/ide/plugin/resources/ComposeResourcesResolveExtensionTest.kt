@@ -6,29 +6,67 @@ import com.intellij.compose.ide.plugin.resources.gradle.GradleComposeResourcesDa
 import com.intellij.compose.ide.plugin.resources.gradle.GradleComposeResourcesDir
 import com.intellij.compose.ide.plugin.resources.psi.generateAccessorsFrom
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtension
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionFileCacheService
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
+import com.intellij.testFramework.junit5.fixture.pathInProjectFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.junit.jupiter.api.Test
+import kotlin.io.path.Path
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createFile
+import kotlin.io.path.deleteExisting
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @TestApplication
 @RegistryKey(key = COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY, value = "true")
 internal class ComposeResourcesResolveExtensionTest {
   private val projectFixture = projectFixture()
   private val project by projectFixture
-  private val module by projectFixture.moduleFixture("app.commonMain")
+  private val moduleFixture = projectFixture.moduleFixture("app.commonMain")
+  private val module by moduleFixture
   private val directory by tempPathFixture(subdirName = "customDir")
+  private val accessors by moduleFixture.sourceRootFixture(
+    pathFixture = projectFixture.pathInProjectFixture(Path("build/generated/compose/resourceGenerator/kotlin/commonMainResourceAccessors"))
+  )
 
   @Test
   fun `generate accessors for a custom directory without Kotlin sources`() = timeoutRunBlocking {
+    val data = createResources()
+    project.generateAccessorsFrom(setOf(data))
+
+    val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
+    val file = cache.getComposeResourcesDirectoryFiles(module.name).orEmpty().single()
+    assertEquals("light_Drawable0.commonMain.kt", file.getFileName())
+  }
+
+  @Test
+  @OptIn(KaExperimentalApi::class)
+  fun `keep physical accessors hidden after deleting the last resource`() = timeoutRunBlocking {
+    val data = createResources()
+    val extension = ComposeResourcesResolveExtension(data.packageOfResClass, module.name, module)
+    readAction { assertFalse(extension.getShadowedScope().contains(accessors.virtualFile)) }
+    project.generateAccessorsFrom(setOf(data))
+    directory.resolve("drawable/icon.png").deleteExisting()
+    project.generateAccessorsFrom(setOf(data))
+
+    readAction {
+      assertTrue(extension.getKtFiles().isEmpty())
+      assertTrue(extension.getShadowedScope().contains(accessors.virtualFile))
+    }
+  }
+
+  private fun createResources(): ComposeResourcesData {
     directory.resolve("drawable").createDirectory().resolve("icon.png").createFile()
     val dir = GradleComposeResourcesDir(
       moduleName = "app",
@@ -39,12 +77,6 @@ internal class ComposeResourcesResolveExtensionTest {
       isCustom = true,
     )
     val config = GradleComposeResources("app", mapOf(dir.sourceSetName to dir), false, "Res", "example.resources")
-    val data = GradleComposeResourcesData(project, config, dir)
-
-    project.generateAccessorsFrom(setOf(data))
-
-    val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
-    val file = cache.getComposeResourcesDirectoryFiles(module.name).single()
-    assertEquals("light_Drawable0.commonMain.kt", file.getFileName())
+    return GradleComposeResourcesData(project, config, dir)
   }
 }

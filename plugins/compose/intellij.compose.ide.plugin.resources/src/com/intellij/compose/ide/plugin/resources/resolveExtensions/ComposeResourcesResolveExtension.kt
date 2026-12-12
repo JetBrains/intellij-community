@@ -21,19 +21,21 @@ internal class ComposeResourcesResolveExtension(
   private val module: Module,
 ) : KaResolveExtension() {
 
-  override fun getKtFiles(): List<KaResolveExtensionFile> =
-    module.project.service<ComposeResourcesResolveExtensionFileCacheService>().getComposeResourcesDirectoryFiles(moduleName)
+  private val generatedFiles: List<ComposeResourcesResolveExtensionFile>?
+    get() = module.project.service<ComposeResourcesResolveExtensionFileCacheService>().getComposeResourcesDirectoryFiles(moduleName)
+
+  override fun getKtFiles(): List<KaResolveExtensionFile> = generatedFiles.orEmpty()
 
   override fun getContainedPackages(): Set<FqName> = setOf(FqName(packageName))
 
   /**
-   * Shadows the Gradle-generated accessor roots of [module] only when [getKtFiles] has files to replace them.
+   * Shadows the Gradle-generated accessor roots of [module] after the first successful generation, even for an empty result.
    * The content scope of the module caches this scope, so
    * [ComposeResourcesResolveExtensionFileCacheService.updateComposeResourcesDirectoryFiles] invalidates the module state when the
    * condition changes.
    */
   override fun getShadowedScope(): GlobalSearchScope {
-    if (getKtFiles().isEmpty()) {
+    if (generatedFiles == null) {
       return GlobalSearchScope.EMPTY_SCOPE
     }
 

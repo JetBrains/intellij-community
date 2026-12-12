@@ -27,7 +27,7 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
     val extensions = listOf(ComposeResourcesResolveExtension(packageName, module.name, module.openapiModule))
 
     @Volatile
-    var files: List<ComposeResourcesResolveExtensionFile> = emptyList()
+    var files: List<ComposeResourcesResolveExtensionFile>? = null
   }
 
   internal fun getOrCreateModuleExtensions(module: KaSourceModule): List<ComposeResourcesResolveExtension> {
@@ -38,8 +38,9 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
     return moduleCache.computeIfAbsent(module.name) { ModuleCacheEntry(module, data.packageOfResClass) }.extensions
   }
 
-  fun getComposeResourcesDirectoryFiles(name: String): List<ComposeResourcesResolveExtensionFile> =
-    moduleCache[name]?.files.orEmpty()
+  /** Returns null until generation succeeds, and an empty list after the last resource is removed. */
+  fun getComposeResourcesDirectoryFiles(name: String): List<ComposeResourcesResolveExtensionFile>? =
+    moduleCache[name]?.files
 
   internal suspend fun updateComposeResourcesDirectoryFiles(
     module: KaSourceModule,
@@ -50,7 +51,7 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
       val entry = moduleCache.computeIfAbsent(module.name) { ModuleCacheEntry(module, packageName) }
       val previous = entry.files
       entry.files = files
-      if (previous.isEmpty() != files.isEmpty()) {
+      if (previous == null) {
         module.publishModuleStateModificationEvent(KotlinModuleStateModificationKind.UPDATE)
       }
       module.publishModuleOutOfBlockModificationEvent()
