@@ -41,8 +41,8 @@ public class RemoveAnnotationQuickFixTest {
           }
       }""");
 
+    IntentionAction action = myFixture.findSingleIntention("Remove annotation");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction action = myFixture.findSingleIntention("Remove annotation");
       myFixture.checkPreviewAndLaunchAction(action);
 
       myFixture.checkResult("""
@@ -55,9 +55,8 @@ public class RemoveAnnotationQuickFixTest {
                                       return "Person_D{name='" + name + "', age=" + age + '}';
                                   }
                               }""");
-
-      myFixture.checkHighlighting();
     });
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -68,16 +67,15 @@ public class RemoveAnnotationQuickFixTest {
       record Person4(String name, int age) {
       }""");
 
+    IntentionAction action = myFixture.findSingleIntention("Remove annotation");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction action = myFixture.findSingleIntention("Remove annotation");
       myFixture.checkPreviewAndLaunchAction(action);
 
       myFixture.checkResult("""
                               record Person4(String name, int age) {
                               }""");
-
-      myFixture.checkHighlighting();
     });
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -88,16 +86,15 @@ public class RemoveAnnotationQuickFixTest {
       record Person4(String name, int age) {
       }""");
 
+    IntentionAction action = myFixture.findSingleIntention("Remove annotation");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction action = myFixture.findSingleIntention("Remove annotation");
       myFixture.checkPreviewAndLaunchAction(action);
 
       myFixture.checkResult("""
                               record Person4(String name, int age) {
                               }""");
-
-      myFixture.checkHighlighting();
     });
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -113,8 +110,8 @@ public class RemoveAnnotationQuickFixTest {
           }
       }""");
 
+    IntentionAction action = myFixture.findSingleIntention("Remove annotation");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction action = myFixture.findSingleIntention("Remove annotation");
       myFixture.checkPreviewAndLaunchAction(action);
 
       myFixture.checkResult("""
@@ -125,9 +122,8 @@ public class RemoveAnnotationQuickFixTest {
                                   public Person() {
                                   }
                               }""");
-
-      myFixture.checkHighlighting();
     });
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -144,8 +140,8 @@ public class RemoveAnnotationQuickFixTest {
           }
       }""");
 
+    IntentionAction action = myFixture.findSingleIntention("Remove annotation");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction action = myFixture.findSingleIntention("Remove annotation");
       myFixture.checkPreviewAndLaunchAction(action);
 
       myFixture.checkResult("""
@@ -157,9 +153,8 @@ public class RemoveAnnotationQuickFixTest {
                                       this.name = name;
                                   }
                               }""");
-
-      myFixture.checkHighlighting();
     });
+    myFixture.checkHighlighting();
   }
 
   @Test
@@ -177,8 +172,8 @@ public class RemoveAnnotationQuickFixTest {
           }
       }""");
 
+    IntentionAction action = myFixture.findSingleIntention("Remove annotation");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction action = myFixture.findSingleIntention("Remove annotation");
       myFixture.checkPreviewAndLaunchAction(action);
 
       myFixture.checkResult("""
@@ -191,8 +186,7 @@ public class RemoveAnnotationQuickFixTest {
                                       this.age = age;
                                   }
                               }""");
-
-      myFixture.checkHighlighting();
     });
+    myFixture.checkHighlighting();
   }
 }

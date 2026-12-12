@@ -151,20 +151,24 @@ public class ValTest {
                                                }
                                                """);
 
-    EdtTestUtil.runInEdtAndWait(() -> {
-      PsiLocalVariable var = PsiTreeUtil.getParentOfType(file.findElementAt(myFixture.getCaretOffset()), PsiLocalVariable.class);
-      assertNotNull(var);
+    PsiLocalVariable var = EdtTestUtil.runInEdtAndGet(() -> {
+      PsiLocalVariable variable = PsiTreeUtil.getParentOfType(file.findElementAt(myFixture.getCaretOffset()), PsiLocalVariable.class);
+      assertNotNull(variable);
 
-      PsiType typeBefore = var.getType();
+      PsiType typeBefore = variable.getType();
       assertNotNull(typeBefore);
       assertEquals("java.util.Optional<java.lang.Integer>", typeBefore.getCanonicalText(false));
-      myFixture.testHighlighting(false, false, false, file.getVirtualFile());
+      return variable;
+    });
+    myFixture.checkHighlighting(false, false, false);
 
+    EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.type('2');
       PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
-      // this line will fail
-      myFixture.testHighlighting(false, false, false, file.getVirtualFile());
+    });
+    myFixture.checkHighlighting(false, false, false);
 
+    EdtTestUtil.runInEdtAndWait(() -> {
       assertTrue(var.isValid());
 
       PsiType typeAfter = var.getType();

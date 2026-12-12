@@ -50,9 +50,9 @@ public class SneakyThrowsQuickFixTest {
       """;
     myFixture.configureByText(JavaFileType.INSTANCE, text);
 
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction("Remove annotation");
+    myFixture.launchAction("Remove annotation");
 
+    EdtTestUtil.runInEdtAndWait(() -> {
       @Language("JAVA") final String expectedText = """
         import java.io.IOException;
 
@@ -96,10 +96,8 @@ public class SneakyThrowsQuickFixTest {
       """;
     myFixture.configureByText(JavaFileType.INSTANCE, text);
 
-    EdtTestUtil.runInEdtAndWait(() -> {
-      List<IntentionAction> actions = myFixture.filterAvailableIntentions("Annotate constructor 'TestSneakyThrow()' as '@SneakyThrows'");
-      assertThat(actions).isNullOrEmpty();
-    });
+    List<IntentionAction> actions = myFixture.filterAvailableIntentions("Annotate constructor 'TestSneakyThrow()' as '@SneakyThrows'");
+    assertThat(actions).isNullOrEmpty();
   }
 
   @Test
@@ -127,9 +125,9 @@ public class SneakyThrowsQuickFixTest {
       """;
     myFixture.configureByText(JavaFileType.INSTANCE, text);
 
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction("Annotate constructor 'TestSneakyThrow()' as '@SneakyThrows'");
+    myFixture.launchAction("Annotate constructor 'TestSneakyThrow()' as '@SneakyThrows'");
 
+    EdtTestUtil.runInEdtAndWait(() -> {
       @Language("JAVA") final String expectedText = """
         import lombok.SneakyThrows;
 

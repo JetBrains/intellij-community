@@ -59,8 +59,9 @@ public class RenameFieldActionTest {
 
     EdtTestUtil.runInEdtAndWait(() -> {
       CodeInsightTestUtil.doInlineRename(new MemberInplaceRenameHandler(), "someString2", myFixture);
-
-      myFixture.checkHighlighting();
+    });
+    myFixture.checkHighlighting();
+    EdtTestUtil.runInEdtAndWait(() -> {
       String text = myFixture.getFile().getText();
       assertTrue(text.contains("main.setSomeString2(\"Hello World\")") && text.contains("main.getSomeString2()"), text);
     });

@@ -35,9 +35,9 @@ class LombokAddRuntimeExceptionToThrowsActionTest {
   private fun doTest(): Unit = timeoutRunBlocking {
     val name = myFixture.getTestName(false)
     myFixture.configureByFile("before$name.java")
+    val intention = myFixture.availableIntentions.singleOrNull { it.familyName == QuickFixBundle.message("add.runtime.exception.to.throws.family") }
+    assertNotNull(intention)
     withContext(Dispatchers.EDT) {
-      val intention = myFixture.availableIntentions.singleOrNull { it.familyName == QuickFixBundle.message("add.runtime.exception.to.throws.family") }
-      assertNotNull(intention)
       executeCommand { intention?.invoke(myFixture.project, myFixture.editor, myFixture.file) }
       myFixture.checkResultByFile("after$name.java")
     }
