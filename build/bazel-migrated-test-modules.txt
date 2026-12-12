@@ -496,6 +496,7 @@ intellij.kotlin.codeInsight.structuralSearch.tests
 intellij.kotlin.gradle.codeInsight.groovy.tests
 intellij.kotlin.ide.kotlinc.tests
 intellij.kotlin.mcp.tests
+intellij.kotlin.native.tests
 intellij.tasks.tests.integration
 intellij.junit.rt.tests
 intellij.junit.rt.tests.integration
