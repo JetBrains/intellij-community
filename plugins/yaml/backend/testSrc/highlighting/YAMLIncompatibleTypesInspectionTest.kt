@@ -229,9 +229,9 @@ class YAMLIncompatibleTypesInspectionTest {
         - fgh
         - 1<caret>
     """.trimIndent())
+    val intention = myFixture.findSingleIntention(YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.all.quotes.message"))
     withContext(Dispatchers.EDT) {
-      myFixture.checkPreviewAndLaunchAction(
-        myFixture.findSingleIntention(YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.all.quotes.message")))
+      myFixture.checkPreviewAndLaunchAction(intention)
     }
     myFixture.checkResult("""
       prop:
