@@ -11,6 +11,12 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+filegroup(
+    name = "vfsTestData",
+    srcs = glob(["testData/vfs/**"]) + ["testData/psi/generics22/collect-2.2.jar"],
+    visibility = ["//visibility:public"],
+)
+
 jps_test(
     name = "tests_test",
     data = [

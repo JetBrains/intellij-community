@@ -29,6 +29,7 @@ import com.intellij.openapi.vfs.newvfs.impl.VirtualDirectoryImpl;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.common.BazelTestUtil;
 import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
 import com.intellij.testFramework.rules.TempDirectory;
 import com.intellij.util.TimeoutUtil;
@@ -73,6 +74,13 @@ import static org.junit.Assume.assumeTrue;
 public class VfsUtilTest extends BareTestFixtureTestCase {
   @Rule public TempDirectory tempDir = new TempDirectory();
 
+  private static Path getTestDataPath() {
+    if (BazelTestUtil.isUnderBazelTest()) {
+      return BazelTestUtil.getFileFromBazelRuntime("@community//java/java-tests:testData/vfs");
+    }
+    return Path.of(PathManagerEx.getTestDataPath(), "vfs");
+  }
+
   @Test
   public void testFixIdeaUrl() {
     assertEquals("file:/C:/Temp/README.txt", VfsUtilCore.fixIDEAUrl("file://C:/Temp/README.txt"));
@@ -82,7 +90,7 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
 
   @Test
   public void testFindFileByUrl() throws IOException, URISyntaxException {
-    var testDataDir = Path.of(PathManagerEx.getTestDataPath(), "vfs/findFileByUrl");
+    var testDataDir = getTestDataPath().resolve("findFileByUrl");
 
     var vDir = VfsUtil.findFileByURL(testDataDir.toUri().toURL());
     assertNotNull(vDir);
@@ -144,7 +152,7 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
 
   @Test
   public void testFindRelativeFile() throws IOException {
-    var testDataDir = Path.of(PathManagerEx.getTestDataPath(), "vfs");
+    var testDataDir = getTestDataPath();
     var vDir = LocalFileSystem.getInstance().findFileByNioFile(testDataDir);
     assertNotNull(vDir);
     assertEquals(vDir, VfsUtilCore.findRelativeFile(VfsUtilCore.convertFromUrl(testDataDir.toUri().toURL()), null));

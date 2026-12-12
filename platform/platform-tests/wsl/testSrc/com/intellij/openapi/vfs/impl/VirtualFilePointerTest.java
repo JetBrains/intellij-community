@@ -48,6 +48,7 @@ import com.intellij.testFramework.ProjectRule;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.Timings;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.common.BazelTestUtil;
 import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
 import com.intellij.testFramework.rules.TempDirectory;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
@@ -126,6 +127,13 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     myVirtualFilePointerManager = null;
     assertEquals(numberOfListenersBefore, nListeners);
     assertEquals(pointersBefore, pointersAfter);
+  }
+
+  private static Path getTestJar() {
+    if (BazelTestUtil.isUnderBazelTest()) {
+      return BazelTestUtil.getFileFromBazelRuntime("@community//java/java-tests:testData/psi/generics22/collect-2.2.jar");
+    }
+    return Path.of(PathManagerEx.getTestDataPath(), "psi/generics22/collect-2.2.jar");
   }
 
   private VirtualFile getVirtualTempRoot() {
@@ -530,7 +538,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     var vTemp = getVirtualTempRoot();
     var jarParent = tempDir.newDirectoryPath("jarParent");
     var jar = jarParent.resolve("x.jar");
-    var originalJar = Path.of(PathManagerEx.getTestDataPath(), "psi/generics22/collect-2.2.jar");
+    var originalJar = getTestJar();
     Files.copy(originalJar, jar);
     assertNotNull(getVirtualFile(jar));  // make sure we receive events when .jar changes
 
@@ -580,7 +588,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     var vTemp = getVirtualTempRoot();
     var jarParent = tempDir.newDirectoryPath("jarParent");
     var jar = jarParent.resolve("x.jar");
-    var originalJar = Path.of(PathManagerEx.getTestDataPath(), "psi/generics22/collect-2.2.jar");
+    var originalJar = getTestJar();
     Files.copy(originalJar, jar);
     getVirtualFile(jar); // Make sure we receive events when jar changes
 
@@ -622,7 +630,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
   public void updateJarFilePointerWhenJarFileIsRestored() throws IOException {
     var jarParent = tempDir.newDirectoryPath("jarParent");
     var jar = jarParent.resolve("x.jar");
-    var originalJar = Path.of(PathManagerEx.getTestDataPath(), "psi/generics22/collect-2.2.jar");
+    var originalJar = getTestJar();
     Files.copy(originalJar, jar);
     var jarUrl = VirtualFileManager.constructUrl(JarFileSystem.PROTOCOL, PathsKt.getInvariantSeparatorsPathString(jar) + JarFileSystem.JAR_SEPARATOR);
     assertNotNull(getVirtualFile(jar));
@@ -1162,7 +1170,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     assertNotNull("not found: " + uncRootPath, vTemp);
     var jarParent = Files.createDirectory(uncRootPath.resolve("jarParent"));
     var jar = jarParent.resolve("x.jar");
-    var originalJar = Paths.get(PathManagerEx.getTestDataPath(), "psi/generics22/collect-2.2.jar");
+    var originalJar = getTestJar();
     Files.copy(originalJar, jar);
     assertNotNull(getVirtualFile(jar));  // make sure we receive events when jar changes
 
@@ -1266,7 +1274,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     var jarParent = tempDir.newDirectoryPath("a/b/c");
 
     var jar = jarParent.resolve("x.jar");
-    var originalJar = Path.of(PathManagerEx.getTestDataPath(), "psi/generics22/collect-2.2.jar");
+    var originalJar = getTestJar();
     Files.copy(originalJar, jar);
 
     var listener = new LoggingListener();

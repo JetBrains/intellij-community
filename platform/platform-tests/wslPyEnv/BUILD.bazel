@@ -2,6 +2,14 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "wslPyEnv_test",
+    env_inherit = ["WSL_VERSION"],
+    tags = ["wsl-tests"],
+    runtime_deps = [":wslPyEnv_test_lib"],
+)
+### skip generation section `test intellij.platform.tests.wslPyEnv`
+
 ### auto-generated section `build intellij.platform.tests.wslPyEnv` start
 jvm_library(
     name = "wslPyEnv_test_lib",
@@ -228,10 +236,3 @@ jps_module(
     target = "wslPyEnv_test_lib",
 )
 ### auto-generated section `iml intellij.platform.tests.wslPyEnv` end
-
-### auto-generated section `test intellij.platform.tests.wslPyEnv` start
-jps_test(
-    name = "wslPyEnv_test",
-    runtime_deps = [":wslPyEnv_test_lib"],
-)
-### auto-generated section `test intellij.platform.tests.wslPyEnv` end
