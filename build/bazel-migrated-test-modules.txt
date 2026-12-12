@@ -184,6 +184,7 @@ intellij.javascript.tests.exploratory
 intellij.json.networknt.wrapper.tests
 intellij.json.tests
 intellij.jsonpath.tests
+intellij.junit.groovy.tests
 intellij.junit.java.tests
 intellij.junit.v5.rt.tests
 intellij.jvm.analysis.java.tests

@@ -2,6 +2,13 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "groovy-tests_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":groovy-tests_test_lib"],
+)
+### skip generation section `test intellij.junit.groovy.tests`
+
 ### auto-generated section `build intellij.junit.groovy.tests` start
 jvm_library(
     name = "groovy-tests_test_lib",
@@ -56,10 +63,3 @@ jps_module(
     target = "groovy-tests_test_lib",
 )
 ### auto-generated section `iml intellij.junit.groovy.tests` end
-
-### auto-generated section `test intellij.junit.groovy.tests` start
-jps_test(
-    name = "groovy-tests_test",
-    runtime_deps = [":groovy-tests_test_lib"],
-)
-### auto-generated section `test intellij.junit.groovy.tests` end
