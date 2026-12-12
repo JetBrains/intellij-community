@@ -1,8 +1,13 @@
 adler2
 anyhow
+block_buffer
 cfg_if
 cli
+const_oid
+cpufeatures
 crc32fast
+crypto_common
+digest
 distpath
 equivalent
 filemeta
@@ -10,6 +15,7 @@ filetime
 flate2
 fscopy
 hashbrown
+hybrid_array
 indexmap
 itoa
 jarpack
@@ -21,8 +27,10 @@ same_file
 serde
 serde_core
 serde_json
+sha2
 simd_adler32
 tar
+typenum
 walkdir
 xxh3
 xxhash_rust

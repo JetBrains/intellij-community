@@ -14,9 +14,12 @@ workspace = true
 anyhow.workspace = true
 cli.workspace = true
 filemeta.workspace = true
+flate2.workspace = true
 fscopy.workspace = true
 jarpack.workspace = true
 platform.workspace = true
+# The fingerprint of a signer certificate, see `signature.rs`.
+sha2.workspace = true
 # The archive of the `ij_plugin` rule: an uncompressed ustar.
 tar.workspace = true
 

@@ -1,0 +1,98 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+use std::fs;
+
+use testkit::TempDir;
+
+use crate::run;
+use crate::test_support::{
+    MAC_FINGERPRINT, MH_DYLIB, MachOSignature, WINDOWS_FINGERPRINT, mac_signature, mach_o, options_text, pe, windows_signature,
+};
+
+struct Fixture {
+    dir: TempDir,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let fixture = Self { dir: TempDir::new() };
+        fs::write(fixture.dir.path().join("entitlements.xml"), "<plist/>").unwrap();
+        fs::write(
+            fixture.dir.path().join("options.txt"),
+            options_text(&fixture.dir.path().join("entitlements.xml")),
+        )
+        .unwrap();
+        fixture
+    }
+
+    fn write(&self, relative: &str, data: &[u8]) {
+        let path = self.dir.path().join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, data).unwrap();
+    }
+
+    fn check(&self, signed: &[&str]) -> testkit::Run {
+        let mut args = vec![
+            format!("--check-signatures={}", self.dir.join("stamp.txt")),
+            format!("--sign-options={}", self.dir.join("options.txt")),
+        ];
+        args.extend(signed.iter().map(|relative| format!("--signed={}", self.dir.join(relative))));
+        testkit::run_tool(run, &args)
+    }
+}
+
+#[test]
+fn the_check_accepts_files_signed_with_the_pinned_certificates() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "darwin/native/aarch64/libjnidispatch.jnilib",
+        &mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature())),
+    );
+    fixture.write("darwin/native/aarch64/libjnidispatch.so", b"\x7fELF, not checked");
+    fixture.write("windows/native/amd64/jnidispatch.dll", &pe(Some(&windows_signature())));
+    fixture.check(&["darwin/native", "windows/native"]).assert_success();
+    let darwin = fixture.dir.join("darwin/native");
+    let windows = fixture.dir.join("windows/native");
+    assert_eq!(
+        fs::read_to_string(fixture.dir.path().join("stamp.txt")).unwrap(),
+        format!("{darwin}/aarch64/libjnidispatch.jnilib {MAC_FINGERPRINT}\n{windows}/amd64/jnidispatch.dll {WINDOWS_FINGERPRINT}\n")
+    );
+}
+
+#[test]
+fn the_check_names_the_pin_of_a_file_with_another_certificate() {
+    let fixture = Fixture::new();
+    // The Windows certificate signs a macOS file, so its fingerprint differs from the macOS pin.
+    fixture.write(
+        "tree/aarch64/libjnidispatch.jnilib",
+        &mach_o(MH_DYLIB, &MachOSignature::Cms(&windows_signature())),
+    );
+    fixture.write("tree/amd64/jnidispatch.dll", &pe(None));
+    let tree = fixture.dir.join("tree");
+    fixture.check(&["tree"]).assert_error(&format!(
+        "the signatures of the native files differ from the pins:\n\
+         {tree}/aarch64/libjnidispatch.jnilib: the signer certificate is {WINDOWS_FINGERPRINT}, and codesignMacCertificate pins {MAC_FINGERPRINT}\n\
+         {tree}/amd64/jnidispatch.dll: no signature\n\
+         When the signing service signs with a new certificate, set codesignMacCertificate to the fingerprint of the new certificate."
+    ));
+    assert!(!fixture.dir.path().join("stamp.txt").exists());
+}
+
+#[test]
+fn the_check_reads_an_archive_and_needs_an_output() {
+    let fixture = Fixture::new();
+    let mut builder = tar::Builder::new(Vec::new());
+    let data = mach_o(MH_DYLIB, &MachOSignature::AdHoc);
+    let mut header = tar::Header::new_ustar();
+    header.set_size(data.len() as u64);
+    header.set_mode(0o644);
+    header.set_cksum();
+    builder.append_data(&mut header, "darwin/libpty.dylib", data.as_slice()).unwrap();
+    fs::write(fixture.dir.path().join("native.tar"), builder.into_inner().unwrap()).unwrap();
+    fixture
+        .check(&["native.tar"])
+        .assert_error(&format!("{}/darwin/libpty.dylib: no signature", fixture.dir.join("native.tar")));
+    fixture
+        .check(&[])
+        .assert_error("--check-signatures needs at least one --signed output");
+}

@@ -9,7 +9,6 @@ use std::path::Path;
 
 use anyhow::{Context as _, bail};
 use filemeta::EntryType;
-use jarpack::Jar;
 
 use crate::PlannedFile;
 
@@ -22,16 +21,15 @@ use crate::PlannedFile;
 /// The inventory has the root by the name of `dir`, and every directory and file below it. A file states the mode of
 /// the plan and each directory [`filemeta::DIRECTORY_MODE`]. No mode comes from a stat, so the umask and the file system
 /// change no byte. The collector reads the inventory under the root `native`.
-pub(crate) fn write(jar: &Jar, library: &Path, files: &[PlannedFile<'_>], dir: &Path, metadata_file: &Path) -> anyhow::Result<()> {
+pub(crate) fn write(files: &[PlannedFile<'_>], dir: &Path, metadata_file: &Path) -> anyhow::Result<()> {
     filemeta::create_dir_all_0755(dir)?;
     refuse_entries(dir)?;
     for planned in files {
-        let data = crate::data(jar, library, planned)?;
         let target = dir.join(&planned.file.relative_path);
         if let Some(parent) = target.parent() {
             filemeta::create_dir_all_0755(parent)?;
         }
-        fs::write(&target, &data).with_context(|| target.display().to_string())?;
+        fs::write(&target, &planned.data).with_context(|| target.display().to_string())?;
         // The mode of a new file is subject to the umask, and the inventory records the mode of the plan.
         fscopy::set_mode(&target, planned.file.mode)?;
     }

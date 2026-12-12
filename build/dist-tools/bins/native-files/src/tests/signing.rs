@@ -1,0 +1,186 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+//! The signing step through `run`, with a signing client that records its arguments and appends ` signed` to a file.
+
+use std::fs;
+use std::path::PathBuf;
+
+use testkit::TempDir;
+
+use super::{archive_entries_bytes, tree_files, write_jar};
+use crate::run;
+use crate::signing::base64;
+use crate::test_support::{MH_DYLIB, MachOSignature, fake_client, mac_signature, mach_o, options_text};
+
+struct Fixture {
+    dir: TempDir,
+    unsigned: Vec<u8>,
+    presigned: Vec<u8>,
+}
+
+impl Fixture {
+    fn new(failing_client: bool) -> Self {
+        let dir = TempDir::new();
+        let unsigned = mach_o(MH_DYLIB, &MachOSignature::AdHoc);
+        let presigned = mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature()));
+        write_jar(
+            &dir.path().join("jna-5.14.0.jar"),
+            &[
+                ("com/sun/jna/Native.class", b"not really a class"),
+                ("com/sun/jna/darwin-aarch64/libjnidispatch.jnilib", &unsigned),
+                ("com/sun/jna/darwin-aarch64/libpresigned.dylib", &presigned),
+                ("com/sun/jna/linux-x86-64/libjnidispatch.so", b"linux dispatch"),
+                ("com/sun/jna/win32-x86-64/jnidispatch.dll", b"windows dispatch"),
+            ],
+        );
+        fs::write(dir.path().join("entitlements.xml"), "<plist/>\n").unwrap();
+        fs::write(dir.path().join("options.txt"), options_text(&dir.path().join("entitlements.xml"))).unwrap();
+        fs::write(
+            dir.path().join("credentials"),
+            "SERVICE_ACCOUNT_NAME=intellij\nSERVICE_ACCOUNT_TOKEN=token\n",
+        )
+        .unwrap();
+        fake_client(dir.path(), failing_client);
+        Self { dir, unsigned, presigned }
+    }
+
+    fn path(&self, relative: &str) -> PathBuf {
+        self.dir.path().join(relative)
+    }
+
+    fn sign_args(&self) -> Vec<String> {
+        vec![
+            format!("--sign-client={}", self.dir.join("codesign-client")),
+            format!("--sign-options={}", self.dir.join("options.txt")),
+            format!("--sign-credentials={}", self.dir.join("credentials")),
+        ]
+    }
+
+    fn run(&self, platform: &str, extra: &[String]) -> testkit::Run {
+        let mut args = vec![
+            format!("--library={}", self.dir.join("jna-5.14.0.jar")),
+            "--native-lib=jna".to_owned(),
+            format!("--platform={platform}"),
+            format!("--tree={}", self.dir.join(&format!("{platform}/native"))),
+            format!("--metadata-file={}", self.dir.join(&format!("{platform}.metadata.json"))),
+            format!("--archive={}", self.dir.join(&format!("{platform}.tar"))),
+        ];
+        args.extend_from_slice(extra);
+        testkit::run_tool(run, &args)
+    }
+
+    /// Each line of the client log: the account name, the flags and the name of the file.
+    fn client_runs(&self) -> Vec<String> {
+        let log = fs::read_to_string(self.path("client.log")).unwrap_or_default();
+        log.lines().map(str::to_owned).collect()
+    }
+}
+
+#[test]
+fn the_tool_signs_the_unsigned_macos_files_and_writes_the_signed_bytes() {
+    let fixture = Fixture::new(false);
+    fixture.run("darwin_aarch64", &fixture.sign_args()).assert_success();
+
+    let mut signed = fixture.unsigned.clone();
+    signed.extend(b" signed");
+    let tree = fixture.path("darwin_aarch64/native");
+    assert_eq!(fs::read(tree.join("aarch64/libjnidispatch.jnilib")).unwrap(), signed);
+    // A file with a CMS signature stays as it is, as `recursivelySignMacBinaries` keeps it.
+    assert_eq!(fs::read(tree.join("aarch64/libpresigned.dylib")).unwrap(), fixture.presigned);
+    assert_eq!(
+        archive_entries_bytes(&fixture.path("darwin_aarch64.tar")),
+        [
+            ("aarch64/libjnidispatch.jnilib".to_owned(), signed.clone()),
+            ("aarch64/libpresigned.dylib".to_owned(), fixture.presigned.clone()),
+        ]
+    );
+    let inventory = filemeta::read(&fixture.path("darwin_aarch64.metadata.json")).unwrap();
+    let library = inventory
+        .iter()
+        .find(|item| item.relative_path == "native/aarch64/libjnidispatch.jnilib")
+        .unwrap();
+    assert_eq!(
+        *library,
+        filemeta::inspect(&tree.join("aarch64/libjnidispatch.jnilib"), &library.relative_path).unwrap()
+    );
+
+    let entitlements = {
+        use std::io::Write as _;
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(b"<plist/>\n").unwrap();
+        base64(&encoder.finish().unwrap())
+    };
+    assert_eq!(
+        fixture.client_runs(),
+        [format!(
+            "intellij -log-format=text -denoted-content-type=application/x-mac-app-bin \
+             -extensions=mac_codesign_options=runtime,mac_codesign_identity=Developer ID Application: JetBrains s.r.o. (2ZEFAR8TH3),\
+             mac_codesign_force=true,mac_codesign_entitlements={entitlements} libjnidispatch.jnilib"
+        )]
+    );
+}
+
+#[test]
+fn the_tool_signs_every_windows_file_and_no_linux_file() {
+    let fixture = Fixture::new(false);
+    fixture.run("windows_x64", &fixture.sign_args()).assert_success();
+    assert_eq!(
+        fs::read(fixture.path("windows_x64/native/amd64/jnidispatch.dll")).unwrap(),
+        b"windows dispatch signed"
+    );
+    assert_eq!(
+        fixture.client_runs(),
+        ["intellij -log-format=text -denoted-content-type=application/x-exe -extensions=jsign_replace=true jnidispatch.dll"]
+    );
+
+    fixture.run("linux_x64", &fixture.sign_args()).assert_success();
+    assert_eq!(
+        tree_files(&fixture.path("linux_x64/native")).into_keys().collect::<Vec<_>>(),
+        ["amd64/libjnidispatch.so"]
+    );
+    assert_eq!(
+        fs::read(fixture.path("linux_x64/native/amd64/libjnidispatch.so")).unwrap(),
+        b"linux dispatch"
+    );
+    assert_eq!(fixture.client_runs().len(), 1, "the Linux run signed a file");
+}
+
+#[test]
+fn the_tool_refuses_to_sign_without_credentials_and_writes_no_output() {
+    let fixture = Fixture::new(false);
+    fs::remove_file(fixture.path("credentials")).unwrap();
+    fixture.run("darwin_aarch64", &fixture.sign_args()).assert_error(&format!(
+        "cannot read the signing credentials {}, which must state SERVICE_ACCOUNT_NAME and SERVICE_ACCOUNT_TOKEN",
+        fixture.path("credentials").display()
+    ));
+    fs::write(fixture.path("credentials"), "SERVICE_ACCOUNT_NAME=intellij\n").unwrap();
+    fixture
+        .run("darwin_aarch64", &fixture.sign_args())
+        .assert_error("do not state SERVICE_ACCOUNT_TOKEN");
+    assert!(!fixture.path("darwin_aarch64.tar").exists(), "a refused run wrote the archive");
+    assert!(!fixture.path("darwin_aarch64.metadata.json").exists());
+    assert_eq!(fixture.client_runs(), Vec::<String>::new());
+}
+
+#[test]
+fn the_error_of_a_failed_client_holds_its_output() {
+    let fixture = Fixture::new(true);
+    fixture.run("darwin_aarch64", &fixture.sign_args()).assert_error(
+        "cannot sign aarch64/libjnidispatch.jnilib: the signing client exited with exit status: 3:\nthe service refused the file",
+    );
+    assert!(!fixture.path("darwin_aarch64.tar").exists());
+}
+
+#[test]
+fn the_signing_options_come_together() {
+    let fixture = Fixture::new(false);
+    let args = fixture.sign_args();
+    for partial in [&args[..1], &args[1..]] {
+        fixture
+            .run("darwin_aarch64", partial)
+            .assert_error("--sign-client, --sign-options and --sign-credentials are required together");
+    }
+    let mut args = fixture.sign_args();
+    args[2] = format!("--sign-credentials={}", fixture.dir.join("darwin_aarch64.tar"));
+    fixture.run("darwin_aarch64", &args).assert_error("is an input");
+}

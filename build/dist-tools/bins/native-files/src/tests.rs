@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The tests of the tool through `run`: the options, the tree with its inventory, the archive and the skip check.
+//! The tests of the tool through `run`: the options, the tree with its inventory, the archive and the skip check. The
+//! signing step is in `tests/signing.rs`.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -13,6 +14,9 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 use crate::run;
+
+#[cfg(unix)]
+mod signing;
 
 /// Writes a jar with the `zip` crate, which shares no code with the reader of `jarpack`.
 fn write_jar(path: &Path, entries: &[(&str, &[u8])]) {
@@ -92,6 +96,20 @@ fn tree_files(root: &Path) -> BTreeMap<String, u32> {
         }
     }
     files
+}
+
+/// The path and the bytes of each entry of the archive.
+#[cfg(unix)]
+fn archive_entries_bytes(path: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut archive = tar::Archive::new(File::open(path).unwrap());
+    let mut result = Vec::new();
+    for entry in archive.entries().unwrap() {
+        let mut entry = entry.unwrap();
+        let mut data = Vec::new();
+        entry.read_to_end(&mut data).unwrap();
+        result.push((entry.path().unwrap().to_string_lossy().into_owned(), data));
+    }
+    result
 }
 
 /// Each header of the archive: the path, the type, the mode, the time, the owner and the bytes.

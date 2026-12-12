@@ -7,7 +7,6 @@ use std::io::{BufWriter, Write as _};
 use std::path::Path;
 
 use anyhow::Context as _;
-use jarpack::Jar;
 use tar::{EntryType, Header};
 
 use crate::PlannedFile;
@@ -18,13 +17,13 @@ use crate::PlannedFile;
 /// below the root of the tree. Each header states the mode of the plan, the time 0, the user and the group 0, and empty
 /// user and group names. So the bytes depend on the plan and the content alone. An empty plan gives an archive without
 /// an entry.
-pub(crate) fn write(jar: &Jar, library: &Path, files: &[PlannedFile<'_>], archive: &Path) -> anyhow::Result<()> {
+pub(crate) fn write(files: &[PlannedFile<'_>], archive: &Path) -> anyhow::Result<()> {
     let at_archive = || archive.display().to_string();
     let mut sorted: Vec<&PlannedFile<'_>> = files.iter().collect();
     sorted.sort_by(|first, second| first.file.relative_path.cmp(&second.file.relative_path));
     let mut builder = tar::Builder::new(BufWriter::new(File::create(archive).with_context(at_archive)?));
     for planned in sorted {
-        let data = crate::data(jar, library, planned)?;
+        let data = &planned.data;
         let mut header = Header::new_ustar();
         header.set_entry_type(EntryType::Regular);
         header
@@ -38,7 +37,7 @@ pub(crate) fn write(jar: &Jar, library: &Path, files: &[PlannedFile<'_>], archiv
         header.set_username("").with_context(at_archive)?;
         header.set_groupname("").with_context(at_archive)?;
         header.set_cksum();
-        builder.append(&header, &*data).with_context(at_archive)?;
+        builder.append(&header, &data[..]).with_context(at_archive)?;
     }
     let mut writer = builder.into_inner().with_context(at_archive)?;
     writer.flush().with_context(at_archive)?;

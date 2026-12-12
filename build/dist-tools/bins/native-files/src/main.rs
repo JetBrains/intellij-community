@@ -10,24 +10,38 @@
 //! ```text
 //! native-files --library=<jar> --native-lib=<name> --platform=<HOST_PLATFORMS token>|all
 //!              [--tree=<dir> --metadata-file=<json>] [--archive=<tar>] [--skipped-file=<path>]
+//!              [--sign-client=<exe> --sign-options=<file> --sign-credentials=<file>]
+//! native-files --check-signatures=<stamp> --sign-options=<file> --signed=<tree or tar>...
 //! ```
+//!
+//! With the three signing options, the tool signs the macOS and the Windows files of the selection with the signing
+//! client before it writes the outputs, so the tree, the inventory and the archive hold the signed bytes, see
+//! [`signing`]. The second form checks that each signable file of signed outputs carries a signature of the pinned
+//! certificate, see [`check`].
 //!
 //! A run that succeeds writes nothing to stdout or stderr.
 
 mod archive;
+mod check;
+mod options;
+mod signature;
+mod signing;
 mod skipped;
 mod tree;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context as _, bail};
 use jarpack::nativelib;
 use jarpack::{Entry, Jar, NativeFile, Target};
 use platform::Platform;
+
+use crate::signing::Signing;
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -43,15 +57,47 @@ struct Request {
     tree: Option<(PathBuf, PathBuf)>,
     archive: Option<PathBuf>,
     skipped_file: Option<PathBuf>,
+    signing: Option<Signing>,
+}
+
+/// The check of signed outputs.
+#[derive(Debug)]
+struct CheckRequest {
+    stamp: PathBuf,
+    options: PathBuf,
+    signed: Vec<PathBuf>,
+}
+
+/// The two forms of the command line.
+#[derive(Debug)]
+enum Mode {
+    Write(Request),
+    Check(CheckRequest),
 }
 
 /// Runs the tool and returns the exit code: 0, or 1 for any error.
 fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
-    cli::exit_code(errors, parse_options(args).and_then(|request| execute(&request)), 1)
+    let result = parse_options(args).and_then(|mode| match mode {
+        Mode::Write(request) => execute(&request),
+        Mode::Check(request) => check::check(&request.options, &request.signed, &request.stamp),
+    });
+    cli::exit_code(errors, result, 1)
 }
 
-fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Request> {
+fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mode> {
     let mut options = cli::parse(args)?;
+    if let Some(stamp) = options.take("--check-signatures")? {
+        let request = CheckRequest {
+            stamp: PathBuf::from(stamp),
+            options: PathBuf::from(options.require("--sign-options")?),
+            signed: options.take_all("--signed")?.into_iter().map(PathBuf::from).collect(),
+        };
+        options.finish()?;
+        if request.signed.is_empty() {
+            bail!("--check-signatures needs at least one --signed output");
+        }
+        return Ok(Mode::Check(request));
+    }
     let library = PathBuf::from(options.require("--library")?);
     let native_lib = options.require("--native-lib")?;
     let platform = options.require("--platform")?;
@@ -59,6 +105,19 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Req
     let metadata_file = options.take("--metadata-file")?.map(PathBuf::from);
     let archive = options.take("--archive")?.map(PathBuf::from);
     let skipped_file = options.take("--skipped-file")?.map(PathBuf::from);
+    let signing = match (
+        options.take("--sign-client")?,
+        options.take("--sign-options")?,
+        options.take("--sign-credentials")?,
+    ) {
+        (Some(client), Some(options), Some(credentials)) => Some(Signing {
+            client: PathBuf::from(client),
+            options: PathBuf::from(options),
+            credentials: PathBuf::from(credentials),
+        }),
+        (None, None, None) => None,
+        _ => bail!("--sign-client, --sign-options and --sign-credentials are required together"),
+    };
     options.finish()?;
     let target = if platform == "all" {
         Target::All
@@ -78,29 +137,35 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Req
         tree.as_ref().map(|(_, metadata)| metadata.as_path()),
         archive.as_deref(),
     ];
+    let mut inputs = vec![library.as_path()];
+    inputs.extend(skipped_file.as_deref());
+    if let Some(signing) = &signing {
+        inputs.extend([signing.client.as_path(), signing.options.as_path(), signing.credentials.as_path()]);
+    }
     for (index, output) in outputs.iter().enumerate() {
         let Some(output) = output else { continue };
-        if *output == library || skipped_file.as_deref() == Some(*output) {
+        if inputs.contains(output) {
             bail!("the output {} is an input", output.display());
         }
         if outputs[..index].contains(&Some(*output)) {
             bail!("the output {} is named twice", output.display());
         }
     }
-    Ok(Request {
+    Ok(Mode::Write(Request {
         library,
         native_lib,
         target,
         tree,
         archive,
         skipped_file,
-    })
+        signing,
+    }))
 }
 
-/// One file of the plan with its bytes.
+/// One file of the plan with its bytes: the bytes of the jar entry, or the signed bytes.
 struct PlannedFile<'a> {
     file: NativeFile,
-    entry: Entry<'a>,
+    data: Cow<'a, [u8]>,
 }
 
 fn execute(request: &Request) -> anyhow::Result<()> {
@@ -127,26 +192,25 @@ fn execute(request: &Request) -> anyhow::Result<()> {
     let names: Vec<&str> = entries.iter().map(|entry| entry.name).collect();
     let by_name: HashMap<&str, Entry<'_>> = entries.iter().map(|entry| (entry.name, *entry)).collect();
     let files = jarpack::plan(&request.native_lib, &names, request.target).with_context(|| library.display().to_string())?;
-    let planned: Vec<PlannedFile<'_>> = files
-        .into_iter()
-        .map(|file| PlannedFile {
-            entry: by_name[file.entry_name.as_str()],
-            file,
-        })
-        .collect();
+    let mut planned = Vec::with_capacity(files.len());
+    for file in files {
+        let entry: &Entry<'_> = &by_name[file.entry_name.as_str()];
+        let data = jar.data(entry).with_context(|| library.display().to_string())?;
+        planned.push(PlannedFile { file, data });
+    }
+    if let Some(signing) = &request.signing {
+        signing::sign(&mut planned, signing)?;
+    }
     if let Some((dir, metadata_file)) = &request.tree {
-        tree::write(&jar, library, &planned, dir, metadata_file)?;
+        tree::write(&planned, dir, metadata_file)?;
     }
     if let Some(archive) = &request.archive {
-        archive::write(&jar, library, &planned, archive)?;
+        archive::write(&planned, archive)?;
     }
     Ok(())
 }
 
-/// The bytes of a planned file. An error names the jar.
-fn data<'a>(jar: &'a Jar, library: &Path, planned: &PlannedFile<'_>) -> anyhow::Result<std::borrow::Cow<'a, [u8]>> {
-    jar.data(&planned.entry).with_context(|| library.display().to_string())
-}
-
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;

@@ -90,3 +90,61 @@ fn a_failed_run_prints_the_error_and_exits_with_1() {
     assert!(stderr.starts_with("ERROR: ") && stderr.contains("absent-1.0.jar"), "{stderr}");
     assert_eq!(String::from_utf8_lossy(&output.stdout), "");
 }
+
+/// The signing client runs in a directory of its own, and the tool finds it by a path relative to the working directory,
+/// as an action names it.
+#[cfg(unix)]
+#[test]
+fn a_relative_signing_client_resolves_against_the_working_directory() {
+    let Some(binary) = binary() else { return };
+    let dir = testkit::TempDir::new();
+    // A Mach-O dynamic library without a load command: the header of 32 bytes.
+    let mut library = Vec::new();
+    for word in [0xfeed_facf_u32, 0x0100_000c, 0, 6, 0, 0, 0, 0] {
+        library.extend(word.to_le_bytes());
+    }
+    let mut writer = ZipWriter::new(File::create(dir.path().join("jna-5.14.0.jar")).unwrap());
+    writer
+        .start_file("com/sun/jna/darwin-aarch64/libjnidispatch.jnilib", SimpleFileOptions::default())
+        .unwrap();
+    writer.write_all(&library).unwrap();
+    writer.finish().unwrap();
+    let client = dir.path().join("client.sh");
+    std::fs::write(
+        &client,
+        "#!/bin/sh\nfor arg in \"$@\"; do case \"$arg\" in -signed-files-dir=*) out=\"${arg#-signed-files-dir=}\";; -*) ;; *) file=\"$arg\";; esac; done\n\
+         { cat \"$file\"; printf ' signed'; } > \"$out/$(basename \"$file\")\"\n",
+    )
+    .unwrap();
+    testkit::set_mode(&client, 0o755);
+    let zeros = "0".repeat(64);
+    std::fs::write(
+        dir.path().join("options.txt"),
+        format!(
+            "client-version=1\nmac-content-type=application/x-mac-app-bin\nmac-certificate={zeros}\nmac-certificate-property=mac\n\
+             windows-content-type=application/x-exe\nwindows-certificate={zeros}\nwindows-certificate-property=windows\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("credentials"), "SERVICE_ACCOUNT_NAME=a\nSERVICE_ACCOUNT_TOKEN=b\n").unwrap();
+    let output = run(
+        &binary,
+        dir.path(),
+        &[
+            "--library=jna-5.14.0.jar",
+            "--native-lib=jna",
+            "--platform=darwin_aarch64",
+            "--archive=native.tar",
+            "--sign-client=client.sh",
+            "--sign-options=options.txt",
+            "--sign-credentials=credentials",
+        ],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let mut archive = tar::Archive::new(File::open(dir.path().join("native.tar")).unwrap());
+    let mut entry = archive.entries().unwrap().next().unwrap().unwrap();
+    let mut data = Vec::new();
+    std::io::Read::read_to_end(&mut entry, &mut data).unwrap();
+    library.extend(b" signed");
+    assert_eq!(data, library);
+}
