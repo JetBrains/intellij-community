@@ -9639,9 +9639,21 @@ abstract class K2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("outProjection.kt")
+        fun testOutProjection() {
+            runTest("../../../idea/tests/testData/intentions/iterateExpression/outProjection.kt")
+        }
+
+        @Test
         @TestMetadata("simple.kt")
         fun testSimple() {
             runTest("../../../idea/tests/testData/intentions/iterateExpression/simple.kt")
+        }
+
+        @Test
+        @TestMetadata("starProjection.kt")
+        fun testStarProjection() {
+            runTest("../../../idea/tests/testData/intentions/iterateExpression/starProjection.kt")
         }
     }
 

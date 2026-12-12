@@ -24,7 +24,7 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinApplicableModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.ApplicabilityRange
 import org.jetbrains.kotlin.idea.codeinsight.utils.canBeIterated
-import org.jetbrains.kotlin.idea.util.withShortDenotableSubtypes
+import org.jetbrains.kotlin.idea.util.withShortDenotableSupertypes
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExpression
@@ -105,7 +105,7 @@ internal class IterateExpressionIntention : KotlinApplicableModCommandAction<KtE
     ): Presentation? {
         val typePresentation = analyze(element) {
             val expressionType = element.expressionType ?: return null
-            KaRenderer.withShortDenotableSubtypes.renderToString(expressionType)
+            KaRenderer.withShortDenotableSupertypes.renderToString(expressionType)
         }
         return Presentation.of(KotlinBundle.message("iterate.over.0", typePresentation, context))
             .withPriority(PriorityAction.Priority.LOW)
