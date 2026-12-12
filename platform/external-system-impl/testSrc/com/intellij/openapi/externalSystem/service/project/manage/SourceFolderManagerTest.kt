@@ -108,24 +108,27 @@ class SourceFolderManagerTest {
     val secondModuleFolder = Files.createTempDirectory(tempDirFixture.get(), "bar").toFile()
     val secondModule = createModuleWithContentRoot(secondModuleFolder, "bar")
 
-    var folderFile = File(firstModuleFolder, "newFolder")
-    FileUtil.createDirectory(folderFile)
-    val firstFolderUrl = VfsUtilCore.pathToUrl(folderFile.absolutePath)
-    manager.addSourceFolder(firstModule, firstFolderUrl, JavaSourceRootType.SOURCE)
+    for (moduleFolder in listOf(firstModuleFolder, secondModuleFolder)) {
+      VirtualFileManager.getInstance().refreshAndFindFileByNioPath(moduleFolder.toPath())!!.children
+    }
 
-    folderFile = File(secondModuleFolder, "newFolder")
-    FileUtil.createDirectory(folderFile)
-    val secondFolderUrl = VfsUtilCore.pathToUrl(folderFile.absolutePath)
-    manager.addSourceFolder(secondModule, secondFolderUrl, JavaSourceRootType.SOURCE)
+    val firstFolderFile = File(firstModuleFolder, "newFolder")
+    FileUtil.createDirectory(firstFolderFile)
+    val secondFolderFile = File(secondModuleFolder, "newFolder")
+    FileUtil.createDirectory(secondFolderFile)
 
     var notificationsCount = 0
-    val version = (WorkspaceModel.getInstance(project) as WorkspaceModelInternal).entityStorage.version
-    project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
-      override fun changed(event: VersionedStorageChange) {
-        notificationsCount++
-      }
-    })
+    var version = 0L
     withContext(Dispatchers.EDT) {
+      manager.addSourceFolder(firstModule, VfsUtilCore.pathToUrl(firstFolderFile.absolutePath), JavaSourceRootType.SOURCE)
+      manager.addSourceFolder(secondModule, VfsUtilCore.pathToUrl(secondFolderFile.absolutePath), JavaSourceRootType.SOURCE)
+
+      version = (WorkspaceModel.getInstance(project) as WorkspaceModelInternal).entityStorage.version
+      project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+        override fun changed(event: VersionedStorageChange) {
+          notificationsCount++
+        }
+      })
       StandardFileSystems.local().refresh(false)
       manager.consumeBulkOperationsState { PlatformTestUtil.waitForFuture(it, 1000)}
     }
