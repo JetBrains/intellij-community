@@ -409,13 +409,11 @@ abstract class PolySymbolsTestCase(mode: HybridTestMode = HybridTestMode.BasePla
               }
 
               override fun performHighlighting() {
-                invokeAndWaitIfNeeded {
-                  try {
-                    myFixture.checkHighlighting()
-                  }
-                  catch (_: FileComparisonFailedError) {
-                    // ignore - it is important to just perform highlighting check
-                  }
+                try {
+                  myFixture.checkHighlighting()
+                }
+                catch (_: FileComparisonFailedError) {
+                  // ignore - it is important to just perform highlighting check
                 }
               }
 
