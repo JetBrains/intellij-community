@@ -16,7 +16,6 @@ import org.apache.maven.archetype.source.ArchetypeDataSource;
 import org.apache.maven.archetype.source.ArchetypeDataSourceException;
 import org.apache.maven.artifact.InvalidRepositoryException;
 import org.apache.maven.artifact.repository.ArtifactRepository;
-import org.apache.maven.artifact.repository.ArtifactRepositoryFactory;
 import org.apache.maven.artifact.repository.MavenArtifactRepository;
 import org.apache.maven.artifact.repository.layout.DefaultRepositoryLayout;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
@@ -24,7 +23,7 @@ import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.LegacySupport;
 import org.apache.maven.project.MavenProject;
-import org.apache.maven.project.ProjectUtils;
+import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.session.scope.internal.SessionScope;
 import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
@@ -109,16 +108,21 @@ public abstract class Maven3ServerEmbedder extends MavenServerEmbeddedBase {
   protected abstract @NotNull List<ArtifactRepository> convertRepositories(List<MavenRemoteRepository> repositories) throws RemoteException;
 
   protected @NotNull List<ArtifactRepository> map2ArtifactRepositories(List<MavenRemoteRepository> repositories) {
-    PlexusContainer container = getContainer();
+    RepositorySystem repositorySystem = getComponent(RepositorySystem.class);
     List<ArtifactRepository> result = new ArrayList<>();
     for (MavenRemoteRepository each : repositories) {
       try {
-        ArtifactRepositoryFactory factory = getComponent(ArtifactRepositoryFactory.class);
-        result.add(ProjectUtils.buildArtifactRepository(Maven3ModelConverter.toNativeRepository(each), factory, container));
+        result.add(repositorySystem.buildArtifactRepository(Maven3ModelConverter.toNativeRepository(each)));
       }
       catch (InvalidRepositoryException e) {
         MavenServerGlobals.getLogger().warn(e);
       }
+    }
+    RepositorySystemSession repositorySession = getComponent(LegacySupport.class).getRepositorySession();
+    if (repositorySession != null) {
+      repositorySystem.injectMirror(repositorySession, result);
+      repositorySystem.injectProxy(repositorySession, result);
+      repositorySystem.injectAuthentication(repositorySession, result);
     }
     return result;
   }
