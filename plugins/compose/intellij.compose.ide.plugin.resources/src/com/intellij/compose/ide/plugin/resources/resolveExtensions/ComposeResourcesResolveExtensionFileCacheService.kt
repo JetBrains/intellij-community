@@ -9,8 +9,6 @@ import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.components.Service
 import com.intellij.platform.diagnostic.telemetry.helpers.useWithScope
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModuleStateModificationKind
 import org.jetbrains.kotlin.analysis.api.platform.modification.publishModuleOutOfBlockModificationEvent
@@ -28,7 +26,7 @@ internal val KaSourceModule.composeResourcesModule: ComposeResourcesModule
   }
 
 @Service(Service.Level.PROJECT)
-internal class ComposeResourcesResolveExtensionFileCacheService(private val scope: CoroutineScope) {
+internal class ComposeResourcesResolveExtensionFileCacheService {
 
   private val moduleCache = ConcurrentHashMap<ComposeResourcesModule, ModuleCacheEntry>()
 
@@ -68,19 +66,14 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
     }
   }
 
-  fun clearAll(onCleared: suspend () -> Unit) {
-    scope.launch {
-      backgroundWriteAction {
-        val entries = moduleCache.values.toList()
-        moduleCache.clear()
-        for (entry in entries) {
-          if (!entry.module.openapiModule.isDisposed) {
-            entry.module.publishModuleStateModificationEvent(KotlinModuleStateModificationKind.UPDATE)
-            entry.module.publishModuleOutOfBlockModificationEvent()
-          }
-        }
+  suspend fun clearAll(): Unit = backgroundWriteAction {
+    val entries = moduleCache.values.toList()
+    moduleCache.clear()
+    for (entry in entries) {
+      if (!entry.module.openapiModule.isDisposed) {
+        entry.module.publishModuleStateModificationEvent(KotlinModuleStateModificationKind.UPDATE)
+        entry.module.publishModuleOutOfBlockModificationEvent()
       }
-      onCleared()
     }
   }
 }

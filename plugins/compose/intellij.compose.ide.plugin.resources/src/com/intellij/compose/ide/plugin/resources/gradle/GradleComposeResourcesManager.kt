@@ -4,7 +4,6 @@ package com.intellij.compose.ide.plugin.resources.gradle
 import com.intellij.compose.ide.plugin.gradleTooling.rt.ComposeResourcesModel
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesGenerationService
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesModule
-import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionFileCacheService
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.compose.ide.plugin.shared.associateNotNull
 import com.intellij.openapi.components.Service
@@ -85,9 +84,7 @@ internal class GradleComposeResourcesManager(private val project: Project) {
     override fun onImportFinished(projectPath: String?) {
       project.service<GradleComposeResourcesManager>().refresh()
       if (!isResolveExtensionFileGenerationEnabled) return
-      val generationService = project.service<ComposeResourcesGenerationService>()
-      project.service<ComposeResourcesResolveExtensionFileCacheService>()
-        .clearAll(generationService::scheduleComposeResourceAccessorGenerationWhenSmart)
+      project.service<ComposeResourcesGenerationService>().scheduleComposeResourceAccessorGenerationWhenSmart(afterImport = true)
     }
   }
 

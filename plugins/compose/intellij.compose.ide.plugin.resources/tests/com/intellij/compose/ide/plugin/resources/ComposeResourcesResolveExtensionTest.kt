@@ -8,11 +8,18 @@ import com.intellij.compose.ide.plugin.resources.psi.generateAccessorsFrom
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtension
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionFileCacheService
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiDirectory
+import com.intellij.psi.PsiFile
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.pathInProjectFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -50,6 +57,27 @@ internal class ComposeResourcesResolveExtensionTest {
     val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
     val file = cache.getComposeResourcesDirectoryFiles(requireNotNull(data.sourceModule)).orEmpty().single()
     assertEquals("light_Drawable0.commonMain.kt", file.getFileName())
+  }
+
+  @Test
+  fun `a delayed PSI change uses the current model`(@TestDisposable disposable: Disposable) = timeoutRunBlocking {
+    val previous = createResources()
+    val current = object : ComposeResourcesData by previous {
+      override val packageOfResClass = "updated.resources"
+    }
+    val provider = object : ComposeResourcesDataProvider {
+      override fun isApplicable(project: Project) = true
+      override fun getComposeDataForModule(module: Module) = current
+      override fun getComposeDataForResourceFile(file: PsiFile) = null
+      override fun getComposeDataForResourceFolder(folder: PsiDirectory) = null
+    }
+    ExtensionTestUtil.maskExtensions(ComposeResourcesDataProvider.EP_NAME, listOf(provider), disposable)
+    project.generateAccessorsFrom(setOf(current))
+    project.service<ComposeResourcesGenerationService>().generateChangedAccessors(setOf(previous))
+
+    val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
+    val file = cache.getComposeResourcesDirectoryFiles(requireNotNull(previous.sourceModule)).orEmpty().single()
+    assertEquals(current.packageOfResClass, file.getFilePackageName().asString())
   }
 
   @Test
