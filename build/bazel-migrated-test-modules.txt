@@ -465,6 +465,7 @@ intellij.kotlin.base.codeInsight.tests
 intellij.kotlin.uast.idea.tests
 intellij.kotlin.completion.ml.tests
 intellij.kotlin.codeInsight.tests
+intellij.kotlin.featuresTrainer.tests
 kotlin.project-wizard.tests
 intellij.kotlin.navigation.tests
 kotlin.util.test-generator-fir
