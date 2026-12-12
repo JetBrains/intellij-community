@@ -41,10 +41,6 @@ internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSe
         .groupBy { it.type }
         .mapValues { (_, items) -> items.groupBy { it.name } }
 
-      val packageName = changedComposeResourcesData.packageOfResClass
-
-      val nameOfResClass = changedComposeResourcesData.nameOfResClass
-
       // Resolve Extension files are generated in-memory and don't depend on the physical build-output directory.
       // Only the physical-file generation path needs a resolved module directory on disk. Resolving it
       // is both unnecessary and unreliable for Resolve Extension files right after a Gradle sync (the build-output
@@ -58,17 +54,14 @@ internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSe
         val resourcesAccessorsDir = readAction {
           changedComposeResourcesData.accessorsDirectory
         } ?: continue
+        val packageName = changedComposeResourcesData.packageOfResClass
         resourcesAccessorsDir.findFileByRelativePath(packageName.replace('.', '/'))?.path ?: continue
       }
 
       getAccessorsSpecs(
         resources = resources,
-        composeResourcesDirectoryPath = composeResourcesDirectoryPath,
-        packageName = packageName,
-        sourceSetName = changedComposeResourcesData.accessorsQualifier,
+        data = changedComposeResourcesData,
         moduleDir = moduleDir,
-        isPublicResClass = changedComposeResourcesData.isPublicResClass,
-        nameOfResClass = nameOfResClass,
         project = this@generateAccessorsFrom
       )
     }

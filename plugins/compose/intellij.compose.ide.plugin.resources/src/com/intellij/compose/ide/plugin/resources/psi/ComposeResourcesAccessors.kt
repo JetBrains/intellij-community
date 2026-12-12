@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compose.ide.plugin.resources.psi
 
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesData
 import com.intellij.compose.ide.plugin.resources.ResourceType
 import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.generateResolveExtensionFileContent
@@ -29,19 +30,15 @@ private const val COMPOSE_RESOURCES_FQN = "org.jetbrains.compose.resources"
 internal suspend fun getAccessorsSpecs(
   //type -> id -> items
   resources: Map<ResourceType, Map<String, List<ResourceAccessorItem>>>,
-  composeResourcesDirectoryPath: Path,
-  packageName: String,
-  sourceSetName: String,
+  data: ComposeResourcesData,
   moduleDir: String?,
-  isPublicResClass: Boolean,
-  nameOfResClass: String,
   project: Project,
 ) {
 
   val sorted = sortResources(resources)
   if (isResolveExtensionFileGenerationEnabled) {
     composeResourcesTracer.spanBuilder("compose.resources.generateLightClasses").useWithScope {
-      generateResolveExtensionFileContent(project, sorted, composeResourcesDirectoryPath, packageName, sourceSetName, nameOfResClass, isPublicResClass)
+      generateResolveExtensionFileContent(project, sorted, data)
     }
   }
   else {
@@ -50,8 +47,8 @@ internal suspend fun getAccessorsSpecs(
       val moduleDir = requireNotNull(moduleDir) { "moduleDir is required when Resolve Extension file generation is disabled" }
       //we need to sort it to generate the same code on different platforms
       // todo[alexandru.resiga] this can lead to "file cache conflict" while renaming
-      sorted.toAccessorFileChunks(sourceSetName).forEach { chunk ->
-        writeAccessors(moduleDir, chunk.fileName, chunk.buildFileText(packageName, isPublicResClass, nameOfResClass))
+      sorted.toAccessorFileChunks(data.accessorsQualifier).forEach { chunk ->
+        writeAccessors(moduleDir, chunk.fileName, chunk.buildFileText(data.packageOfResClass, data.isPublicResClass, data.nameOfResClass))
       }
     }
   }

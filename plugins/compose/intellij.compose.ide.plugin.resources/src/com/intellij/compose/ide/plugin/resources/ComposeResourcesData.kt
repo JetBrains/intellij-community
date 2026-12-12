@@ -65,4 +65,10 @@ interface ComposeResourcesData {
    * See [accessorsDirectory] for details.
    */
   val accessorsQualifier: String
+
+  /** The IDE module that owns this group of resources. */
+  val sourceModule: ComposeResourcesModule? get() = null
 }
+
+@ApiStatus.Internal
+data class ComposeResourcesModule(val name: String, val isTest: Boolean)

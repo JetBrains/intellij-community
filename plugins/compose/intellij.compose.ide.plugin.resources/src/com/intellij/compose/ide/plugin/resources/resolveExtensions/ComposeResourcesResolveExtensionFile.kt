@@ -3,6 +3,8 @@
 
 package com.intellij.compose.ide.plugin.resources.resolveExtensions
 
+import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
+import com.intellij.platform.diagnostic.telemetry.helpers.use
 import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaSession
@@ -18,18 +20,28 @@ import org.jetbrains.kotlin.psi.KtElement
  */
 internal class ComposeResourcesResolveExtensionFile(
   private val packageName: String,
-  private val content: ComposeResourcesResolveExtensionFileCacheService.ComposeResourcesResolveExtensionFileCacheEntry,
+  fileName: String,
+  private val callableNames: Set<Name>,
+  buildFileText: () -> String,
 ) : KaResolveExtensionFile() {
 
-  override fun getFileName(): String = "light_" + content.fileName
+  private val extensionFileName: String = "light_$fileName"
+
+  private val fileText: String by lazy {
+    composeResourcesTracer.spanBuilder("compose.resources.buildLightClassText").use {
+      buildFileText()
+    }
+  }
+
+  override fun getFileName(): String = extensionFileName
 
   override fun getFilePackageName(): FqName = FqName(packageName)
 
   override fun getTopLevelClassifierNames(): Set<Name> = emptySet()
 
-  override fun getTopLevelCallableNames(): Set<Name> = content.callableNames
+  override fun getTopLevelCallableNames(): Set<Name> = callableNames
 
-  override fun buildFileText(): String = content.fileText
+  override fun buildFileText(): String = fileText
 
   override fun createNavigationTargetsProvider(): KaResolveExtensionNavigationTargetsProvider {
     return object : KaResolveExtensionNavigationTargetsProvider() {

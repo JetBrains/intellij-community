@@ -22,7 +22,7 @@ internal class ComposeResourcesResolveExtension(
 ) : KaResolveExtension() {
 
   override fun getKtFiles(): List<KaResolveExtensionFile> =
-    module.project.service<ComposeResourcesResolveExtensionFileCacheService>().moduleCache[moduleName]?.files.orEmpty()
+    module.project.service<ComposeResourcesResolveExtensionFileCacheService>().getComposeResourcesDirectoryFiles(moduleName)
 
   override fun getContainedPackages(): Set<FqName> = setOf(FqName(packageName))
 

@@ -2,6 +2,7 @@
 package com.intellij.compose.ide.plugin.resources.gradle
 
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesData
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesModule
 import com.intellij.compose.ide.plugin.resources.psi.asUnderscoredIdentifier
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -25,6 +26,7 @@ internal class GradleComposeResourcesData(
   override val commonResourcesPath: Path? get() = config.directoriesBySourceSetName["commonMain"]?.directoryPath
   override val isCustomDirectory: Boolean get() = composeResourcesDir.isCustom
   override val accessorsQualifier: String get() = composeResourcesDir.sourceSetName
+  override val sourceModule: ComposeResourcesModule? get() = composeResourcesDir.sourceModule
 
   @get:RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   override val accessorsDirectory: VirtualFile?
