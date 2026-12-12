@@ -10,10 +10,16 @@ import com.intellij.compose.ide.plugin.shared.ComposeBaseTestCase
 import com.intellij.compose.ide.plugin.shared.IOS_MAIN
 import com.intellij.gradle.testFramework.fixtures.FileTestFixture
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.psi.PsiManager
+import com.intellij.psi.util.parentOfType
 import com.intellij.testFramework.common.timeoutRunBlocking
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.resolve.extensions.KaResolveExtensionProvider
+import org.jetbrains.kotlin.idea.references.mainReference
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.jetbrains.kotlin.psi.KtProperty
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -91,7 +97,23 @@ abstract class ComposeResourcesCodeInsightTestCase : ComposeBaseTestCase() {
       val allComposeResourcesData = readAction { ComposeResourcesGenerationService.getInstance(project).getAllComposeResourcesData() }
       assertTrue(allComposeResourcesData.isNotEmpty()) { "The project has no Compose resources data" }
       project.generateAccessorsFrom(allComposeResourcesData)
+      smartReadAction(project) {
+        val declarationFile = resolveTestDrawable()?.containingFile?.virtualFile
+        assertTrue(declarationFile?.name == "light_Drawable0.commonMain.kt" && !declarationFile.isInLocalFileSystem) {
+          "Expected an in-memory accessor for Res.drawable.test in $sourceSetName, got $declarationFile"
+        }
+      }
     }
+  }
+
+  protected fun resolveTestDrawable(): KtProperty? {
+    val source = canonicalProjectFile("composeApp/src/$sourceSetName/kotlin/org/example/project/test.$sourceSetName.kt")
+    val file = requireNotNull(PsiManager.getInstance(project).findFile(source))
+    val expression = "Res.drawable.test"
+    val offset = file.text.indexOf(expression)
+    require(offset >= 0) { "Missing $expression in ${file.name}" }
+    val reference = requireNotNull(file.findElementAt(offset + expression.lastIndex)?.parentOfType<KtNameReferenceExpression>())
+    return reference.mainReference.resolve() as? KtProperty
   }
 
   companion object {
