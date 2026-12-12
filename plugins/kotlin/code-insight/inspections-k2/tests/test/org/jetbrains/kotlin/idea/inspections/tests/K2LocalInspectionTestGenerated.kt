@@ -35517,6 +35517,18 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("dataClassNameConflictWithAddedEntry.kt")
+        fun testDataClassNameConflictWithAddedEntry() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/dataClassNameConflictWithAddedEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("dataClassNameConflictWithEntry.kt")
+        fun testDataClassNameConflictWithEntry() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/dataClassNameConflictWithEntry.kt")
+        }
+
+        @Test
         @TestMetadata("dataClassOutProjection.kt")
         fun testDataClassOutProjection() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/dataClassOutProjection.kt")
@@ -35562,6 +35574,18 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("fullFormNameConflict.kt")
         fun testFullFormNameConflict() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormNameConflict.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormNameConflictWithAddedEntry.kt")
+        fun testFullFormNameConflictWithAddedEntry() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormNameConflictWithAddedEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("fullFormNameConflictWithEntry.kt")
+        fun testFullFormNameConflictWithEntry() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormNameConflictWithEntry.kt")
         }
 
         @Test
