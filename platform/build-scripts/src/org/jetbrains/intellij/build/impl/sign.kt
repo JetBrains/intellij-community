@@ -31,6 +31,7 @@ import org.jetbrains.intellij.build.io.writeToFileChannelFully
 import org.jetbrains.intellij.build.io.writeZipUsingTempFile
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
+import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.channels.SeekableByteChannel
@@ -40,8 +41,12 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
+import java.security.cert.CertificateException
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
+import javax.naming.ldap.LdapName
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.invariantSeparatorsPathString
@@ -123,6 +128,8 @@ private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildC
  *
  * The signing replaces an existing signature. A home of a Bazel distribution export needs it, because the export holds
  * the natives as the libraries ship them, and no presigned file replaces them.
+ * A file that already has a valid signature of JetBrains stays as it is, see [isSignedByJetBrains]. The Bazel export
+ * signs the native files of a library in a cached action when its signing setting is on.
  */
 internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
   val files = ArrayList<Path>()
@@ -141,9 +148,12 @@ internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
     })
   }
 
-  Span.current().setAttribute(AttributeKey.stringArrayKey("files"), files.map { home.relativize(it).invariantSeparatorsPathString })
-  if (files.isNotEmpty()) {
-    context.signFiles(files, WINDOWS_REPLACING_SIGN_OPTIONS)
+  val (signed, unsigned) = files.partition { isWindowsBinary(it) && isSignedByJetBrains(it) }
+  val span = Span.current()
+  span.setAttribute(AttributeKey.stringArrayKey("files"), unsigned.map { home.relativize(it).invariantSeparatorsPathString })
+  span.setAttribute(AttributeKey.stringArrayKey("signedByJetBrains"), signed.map { home.relativize(it).invariantSeparatorsPathString })
+  if (unsigned.isNotEmpty()) {
+    context.signFiles(unsigned, WINDOWS_REPLACING_SIGN_OPTIONS)
   }
 }
 
@@ -492,6 +502,43 @@ internal fun isWindowsSigned(path: Path): Boolean {
       return false
     }
     isValidSignature(signatureData, binaryId = path.toString())
+  }
+}
+
+/**
+ * Returns whether the Windows PE file [path] has a valid Authenticode signature of JetBrains: the signature is valid, and its
+ * certificates hold a code signing certificate of the organization [JETBRAINS_ORGANIZATION]. Assumes [isWindowsBinary].
+ */
+internal fun isSignedByJetBrains(path: Path): Boolean {
+  return Files.newByteChannel(path).use { byteChannel ->
+    val signatureData = try {
+      PeFile(byteChannel).GetSignatureData()
+    }
+    catch (_: IllegalStateException) {
+      // `PeFile` rejects a PE file of an unknown format
+      return false
+    }
+    isValidSignature(signatureData, binaryId = path.toString()) && hasJetBrainsCodeSigningCertificate(signatureData.CmsData!!)
+  }
+}
+
+private const val JETBRAINS_ORGANIZATION = "JetBrains s.r.o."
+
+/** The extended key usage of a code signing certificate. */
+private const val CODE_SIGNING_KEY_USAGE = "1.3.6.1.5.5.7.3.3"
+
+/** Returns whether the PKCS #7 signed data [cms] holds a code signing certificate of [JETBRAINS_ORGANIZATION]. */
+private fun hasJetBrainsCodeSigningCertificate(cms: ByteArray): Boolean {
+  val certificates = try {
+    CertificateFactory.getInstance("X.509").generateCertificates(ByteArrayInputStream(cms))
+  }
+  catch (_: CertificateException) {
+    return false
+  }
+  return certificates.any { certificate ->
+    certificate is X509Certificate &&
+    certificate.extendedKeyUsage?.contains(CODE_SIGNING_KEY_USAGE) == true &&
+    LdapName(certificate.subjectX500Principal.name).rdns.any { it.type.equals("O", ignoreCase = true) && it.value == JETBRAINS_ORGANIZATION }
   }
 }
 

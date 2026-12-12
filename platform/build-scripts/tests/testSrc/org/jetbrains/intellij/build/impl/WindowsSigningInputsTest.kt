@@ -2,6 +2,7 @@
 package org.jetbrains.intellij.build.impl
 
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.ByteBuffer
@@ -31,6 +32,21 @@ class WindowsSigningInputsTest {
 
     assertThat(isWindowsBinary(library)).isTrue()
     assertThat(isWindowsSigned(library)).isFalse()
+  }
+
+  @Test
+  fun `an unsigned PE file is not signed by JetBrains`(@TempDir root: Path) {
+    val library = write(root.resolve("native.dll"), peHeader())
+
+    assertThat(isSignedByJetBrains(library)).isFalse()
+  }
+
+  @Test
+  fun `a launcher helper of the repository is signed by JetBrains`() {
+    val executable = COMMUNITY_ROOT.communityRoot.resolve("bin/win/aarch64/elevator.exe")
+
+    assertThat(isWindowsBinary(executable)).isTrue()
+    assertThat(isSignedByJetBrains(executable)).isTrue()
   }
 }
 
