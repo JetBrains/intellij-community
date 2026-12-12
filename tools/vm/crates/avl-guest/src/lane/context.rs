@@ -184,6 +184,9 @@ pub(crate) struct CliRuntime {
     pub identity: String,
     /// The `version` of the manifest, which the live lane pins the release track of the Central CLI to.
     pub version: Option<String>,
+    /// The `home_config` of the manifest: the configuration that the CLI home of each lane starts with, such as the
+    /// answers to the one-time screens of the CLI.
+    pub home_config: Option<PathBuf>,
 }
 
 /// The ports of the lane services of one lane. A service that the lane does not run has none.
@@ -350,12 +353,27 @@ impl LaneContext<'_> {
         }
         if let Some(port) = ports.codex {
             let real_project = real_path(project)?;
-            write_file(&home.join(CODEX_CONFIG), codex_config(&real_project, port).as_bytes())?;
+            let config = codex_config(&real_project, port, &self.codex_home_config()?);
+            write_file(&home.join(CODEX_CONFIG), config.as_bytes())?;
         }
         if let Some(live) = self.live {
             live.seed(paths)?;
         }
         Ok(ports)
+    }
+
+    /// The `home_config` of the declared Codex runtime, which ends the Codex configuration. A lane without the Codex
+    /// runtime runs no Codex, so its configuration needs no answers. A Codex runtime without one is refused, because
+    /// its TUI could stop at a one-time screen until the scenario times out.
+    fn codex_home_config(&self) -> Result<String, AgentRefusal> {
+        let Some(runtime) = self.runtimes.iter().find(|runtime| runtime.name == "codex") else {
+            return Ok(String::new());
+        };
+        let file = runtime.home_config.as_ref().ok_or_else(|| {
+            refused("the declared CLI runtime 'codex' has no 'home_config' input, so its TUI could stop at a one-time screen")
+        })?;
+        fs::read_to_string(file)
+            .map_err(|error| refused(format!("cannot read the home configuration {} of 'codex': {error}", file.display())))
     }
 
     fn lane_services(&self, ports: ServicePorts) -> LaneServicesFile {
@@ -557,9 +575,9 @@ fn write_option_files(options: &Path, project: &Path, new_projects: &Path) -> Re
     Ok(())
 }
 
-/// The `config.toml` of Codex: the mock model on `port`, and the trust of the project and of the first directory above
-/// it that holds a `.git` entry, so Codex asks nothing.
-fn codex_config(project: &Path, port: u16) -> String {
+/// The `config.toml` of Codex: the mock model on `port`, the trust of the project and of the first directory above it
+/// that holds a `.git` entry, and then `home_config`, the answers to the one-time screens. So Codex asks nothing.
+fn codex_config(project: &Path, port: u16, home_config: &str) -> String {
     let mut trusted = vec![project.to_path_buf()];
     if let Some(root) = project
         .ancestors()
@@ -578,11 +596,17 @@ fn codex_config(project: &Path, port: u16) -> String {
         })
         .collect();
     let base_url = toml_string(&format!("http://127.0.0.1:{port}/v1"));
+    let home_config = home_config.trim_end();
+    let home_config = if home_config.is_empty() {
+        String::new()
+    } else {
+        format!("\n{home_config}\n")
+    };
     format!(
         "model = {model}\nmodel_provider = \"mock_provider\"\napproval_policy = \"never\"\nsandbox_mode = \"read-only\"\n\
          suppress_unstable_features_warning = true\ncli_auth_credentials_store = \"file\"\n\n[features]\nremote_plugin = false\n\n\
          [projects]\n{projects}\n[model_providers.mock_provider]\nname = \"Mock provider for test\"\nbase_url = {base_url}\n\
-         wire_api = \"responses\"\nrequest_max_retries = 0\nstream_max_retries = 0\n",
+         wire_api = \"responses\"\nrequest_max_retries = 0\nstream_max_retries = 0\n{home_config}",
         model = toml_string(codex::MODEL),
     )
 }

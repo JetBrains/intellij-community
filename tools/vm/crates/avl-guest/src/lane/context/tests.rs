@@ -55,12 +55,14 @@ fn runtimes() -> Vec<CliRuntime> {
             command: vec!["/runtimes/codex/bin/codex".to_owned()],
             identity: "codex-1".to_owned(),
             version: None,
+            home_config: Some(lane_context_testdata("codex-home.toml")),
         },
         CliRuntime {
             name: "pi".to_owned(),
             command: vec!["/runtimes/node/bin/node".to_owned(), "/runtimes/pi/it's/cli.js".to_owned()],
             identity: "pi-1".to_owned(),
             version: None,
+            home_config: None,
         },
     ]
 }
@@ -515,6 +517,34 @@ fn a_document_that_the_daemon_cannot_launch_as_it_states_is_refused() {
     services.services.remove("codexModel");
     assert!(refusal(&services, &runtimes, FIXTURE_JAVA).contains("services"));
     assert!(refusal(&document, &runtimes, "jbr/bin/java").contains("not absolute"));
+}
+
+// The Codex configuration ends with the home configuration of the declared Codex runtime. A Codex runtime that declares
+// none is refused, because its TUI could stop at a one-time screen until the scenario times out.
+#[test]
+fn the_codex_configuration_ends_with_the_home_configuration_of_the_runtime() {
+    let (lane, _, _) = written(&document());
+    let config = fs::read_to_string(Path::new(&lane.paths.home_dir).join(CODEX_CONFIG)).unwrap();
+    let home_config = fs::read_to_string(lane_context_testdata("codex-home.toml")).unwrap();
+    assert!(config.ends_with(&format!("\n\n{home_config}")), "{config}");
+
+    let document = document();
+    let mut runtimes = runtimes();
+    runtimes[0].home_config = None;
+    let identity = identity(&document, &runtimes);
+    let refusal = LaneContext {
+        document: &document,
+        identity: &identity,
+        java: Path::new(FIXTURE_JAVA),
+        fake_agent: &fixture_agent(),
+        genui_fixture_jar: &fixture_genui_jar(),
+        runtimes: &runtimes,
+        live: None,
+    }
+    .write(&prepared().paths)
+    .unwrap_err();
+    assert_eq!(refusal.code, INPUT_CODE);
+    assert!(refusal.message.contains("no 'home_config' input"), "{}", refusal.message);
 }
 
 /// A write deletes the installs of the registry agents of the lane, so the IDE installs the fake agent of this build.

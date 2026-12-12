@@ -54,7 +54,9 @@ fn a_runtime_flag_names_the_manifest_of_one_cli_runtime() {
     write(&runfiles.join("_main/tools/pi/runtime.properties"), pi_manifest, false);
     write(&runfiles.join("_main/tools/codex/bin/codex"), "codex", true);
     write(&runfiles.join("_main/MODULE.bazel"), "lock-codex", false);
-    let codex_manifest = "version=0.9\npackage=_main/tools/codex/bin\nentry=codex\nlock=_main/MODULE.bazel\n";
+    write(&runfiles.join("_main/tools/codex/home.toml"), "[tui]\n", false);
+    let codex_manifest =
+        "version=0.9\npackage=_main/tools/codex/bin\nentry=codex\nlock=_main/MODULE.bazel\nhome_config=_main/tools/codex/home.toml\n";
     write(&runfiles.join("_main/tools/codex/runtime.properties"), codex_manifest, false);
     let flags = [
         "-Dair.trace.recorder=${RUNFILES_ROOT}/community+/tools/vm/air-trace-record".to_owned(),
@@ -71,12 +73,14 @@ fn a_runtime_flag_names_the_manifest_of_one_cli_runtime() {
                 command: vec![path("_main/tools/node"), path("_main/tools/pi/package/cli.js")],
                 identity: sha256_hex(format!("{pi_manifest}nodelock-pi").as_bytes()),
                 version: Some("1.0".to_owned()),
+                home_config: None,
             },
             CliRuntime {
                 name: "codex".to_owned(),
                 command: vec![path("_main/tools/codex/bin/codex")],
                 identity: sha256_hex(format!("{codex_manifest}lock-codex").as_bytes()),
                 version: Some("0.9".to_owned()),
+                home_config: Some(runfiles.join("_main/tools/codex/home.toml")),
             },
         ]
     );

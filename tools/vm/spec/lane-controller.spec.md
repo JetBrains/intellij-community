@@ -555,11 +555,15 @@ Before a launch, the lane daemon writes these files into the context:
 | `home/.air-lane/genui-fixture-app.jar` | the copy of the jar of the GenUI fixture app server |
 | `home/.jetbrains/acp.json` | one entry for each local agent |
 | `bin/<runtime>` | one launcher for each CLI runtime |
-| `home/.codex/config.toml` | the Codex mock model and the trusted project |
+| `home/.codex/config.toml` | the Codex mock model, the trusted project and the home configuration of the Codex runtime |
 | `project/<name>/.git`, `project/<name>-origin.git` | the Git remote of the project, for a lane with a Cloud agent |
 
 - The files of the context of the `UI` lane are the golden `testdata/lane-context/ui-context.txt`.
   [@test] ../crates/avl-guest/src/lane/context/tests.rs (`the_context_of_the_ui_lane_is_the_golden`)
+
+- The Codex configuration ends with the home configuration of the Codex runtime: the answers to the one-time screens of
+  the pinned Codex. A Codex runtime without a home configuration is refused, because its TUI could stop at such a screen.
+  [@test] ../crates/avl-guest/src/lane/context/tests.rs (`the_codex_configuration_ends_with_the_home_configuration_of_the_runtime`)
 
 - The option file templates have a pinned digest.
   [@test] ../crates/avl-guest/src/lane/context/tests.rs (`the_option_templates_have_the_pinned_digest`)
@@ -600,7 +604,7 @@ The lane daemon reads the other launch inputs from the runtime descriptor at its
   [@test] ../crates/avl-guest/src/lane/inputs/tests.rs (`the_distribution_home_and_its_jbr_come_from_the_ide_config`)
 
 - A flag `-Dair.test.<name>.runtime` names the manifest of one CLI runtime. Its identity hashes the manifest, the
-  interpreter and the lock.
+  interpreter and the lock. The optional `home_config` of the manifest names the home configuration of the runtime.
   [@test] ../crates/avl-guest/src/lane/inputs/tests.rs (`a_runtime_flag_names_the_manifest_of_one_cli_runtime`)
 
 - A runtime whose entry point is missing, or cannot run, is refused by name.
