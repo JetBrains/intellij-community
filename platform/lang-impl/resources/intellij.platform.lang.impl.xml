@@ -906,6 +906,7 @@
     <lang.syntaxHighlighterFactory language="AnalysisIgnore"
                                    implementationClass="com.intellij.ide.analysisignore.lang.AnalysisIgnoreSyntaxHighlighterFactory"/>
     <lang.commenter language="AnalysisIgnore" implementationClass="com.intellij.ide.analysisignore.lang.AnalysisIgnoreCommenter"/>
+    <annotator language="AnalysisIgnore" implementationClass="com.intellij.ide.analysisignore.lang.AnalysisIgnoreAnnotator"/>
     <editorNotificationProvider implementation="com.intellij.ide.analysisignore.AnalysisIgnoreEditorNotificationProvider"/>
     <applicationConfigurable parentId="language" id="analysis.ignore.defaults"
                              bundle="messages.LangBundle" key="analysis.ignore.settings.defaults.display.name"
