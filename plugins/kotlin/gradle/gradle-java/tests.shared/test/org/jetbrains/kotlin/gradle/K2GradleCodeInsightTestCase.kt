@@ -13,6 +13,7 @@ import com.intellij.platform.testFramework.assertion.collectionAssertion.Collect
 import com.intellij.testFramework.ExpectedHighlightingData
 import com.intellij.testFramework.ExtensionTestUtil.maskExtensions
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.util.GradleVersion
@@ -37,9 +38,9 @@ abstract class K2GradleCodeInsightTestCase : AbstractKotlinGradleCodeInsightBase
     fun testIntention(fileName: String, before: String, after: String, intentionPrefix: String) {
         checkCaret(before)
         writeTextAndCommit(fileName, before)
+        runInEdtAndWait { codeInsightFixture.configureFromExistingVirtualFile(getFile(fileName)) }
+        val intention = codeInsightFixture.filterAvailableIntentions(intentionPrefix).single()
         runInEdtAndWait {
-            codeInsightFixture.configureFromExistingVirtualFile(getFile(fileName))
-            val intention = codeInsightFixture.filterAvailableIntentions(intentionPrefix).single()
             codeInsightFixture.launchAction(intention)
             codeInsightFixture.checkResult(after)
             gradleFixture.fileFixture.rollback(fileName)
@@ -53,17 +54,14 @@ abstract class K2GradleCodeInsightTestCase : AbstractKotlinGradleCodeInsightBase
     fun testNoIntentions(fileName: String, before: String, intentionPrefix: String) {
         checkCaret(before)
         writeTextAndCommit(fileName, before)
-        runInEdtAndWait {
-            codeInsightFixture.configureFromExistingVirtualFile(getFile(fileName))
-            val intentions = codeInsightFixture.filterAvailableIntentions(intentionPrefix)
-            assertThat(intentions).isEmpty()
-        }
+        runInEdtAndWait { codeInsightFixture.configureFromExistingVirtualFile(getFile(fileName)) }
+        assertThat(codeInsightFixture.filterAvailableIntentions(intentionPrefix)).isEmpty()
     }
 
     fun testHighlighting(expression: String) = testHighlighting("build.gradle.kts", expression)
     fun testHighlighting(relativePath: String, expression: String) {
         writeTextAndCommit(relativePath, expression)
-        runInEdtAndWait {
+        val data = runInEdtAndGet {
             codeInsightFixture.openFileInEditor(getFile(relativePath))
             checkNotNull(codeInsightFixture.editor) { "Fixture is not configured. Call something like configureByFile() or configureByText()" }
             val data = ExpectedHighlightingData(
@@ -73,8 +71,9 @@ abstract class K2GradleCodeInsightTestCase : AbstractKotlinGradleCodeInsightBase
             val severity = DslStyleUtils.typeById(1).getSeverity(null)
             data.registerHighlightingType(severity.name, ExpectedHighlightingData.ExpectedHighlightingSet(severity, false, false))
             data.init()
-            (codeInsightFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
+            data
         }
+        (codeInsightFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
     }
 
     fun testCompletionStrict(expression: String, vararg completionCandidates: String) =

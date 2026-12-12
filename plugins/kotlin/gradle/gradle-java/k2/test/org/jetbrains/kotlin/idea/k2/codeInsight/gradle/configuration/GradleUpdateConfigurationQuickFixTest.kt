@@ -105,9 +105,10 @@ class GradleUpdateConfigurationQuickFixTest : GradleImportingTestCase() {
         }
         val sourceVFile = createProjectSubFile(srcFilePath, File(getTestDataDirectory(), "src.kt").readText())
         importProject()
+        runInEdtAndWait { codeInsightTestFixture.configureFromExistingVirtualFile(sourceVFile) }
+        val intention = codeInsightTestFixture.findSingleIntention(intentionName)
         runInEdtAndWait {
-            codeInsightTestFixture.configureFromExistingVirtualFile(sourceVFile)
-            codeInsightTestFixture.launchAction(codeInsightTestFixture.findSingleIntention(intentionName))
+            codeInsightTestFixture.launchAction(intention)
             FileDocumentManager.getInstance().saveAllDocuments()
             checkResult(buildGradleVFile)
         }
