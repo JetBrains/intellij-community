@@ -675,8 +675,9 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
       // It records its own baseline instead, and it must do that before `contentsSynchronized` below,
       // because the content of a view provider is the last committed text of the current timeline.
       DocumentCommitKind.Lightweight lightweight = (DocumentCommitKind.Lightweight)commitKind;
-      updatePointersInLightweightCommit(document, lightweight);
+      DocumentUncommittedStateManager.Baseline previous = myUncommittedState.getCurrentBaseline(document);
       myUncommittedState.recordForkedCommit(document, lightweight.getFrozen(), lightweight.getEventWatermark());
+      updatePointersInLightweightCommit(document, previous, lightweight);
     }
     else {
       publishCommit(document, "reparse");
@@ -703,8 +704,9 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
     return true;
   }
 
-  private void updatePointersInLightweightCommit(@NotNull Document document, DocumentCommitKind.Lightweight lightweight) {
-    DocumentUncommittedStateManager.Baseline previous = myUncommittedState.getCurrentBaseline(document);
+  private void updatePointersInLightweightCommit(@NotNull Document document,
+                                                 @Nullable DocumentUncommittedStateManager.Baseline previous,
+                                                 DocumentCommitKind.Lightweight lightweight) {
     if (previous != null) {
       // The committed ranges of the smart pointers are versioned, so this moves them only in the current timeline.
       // The forked PSI does not include the events after the watermark.
