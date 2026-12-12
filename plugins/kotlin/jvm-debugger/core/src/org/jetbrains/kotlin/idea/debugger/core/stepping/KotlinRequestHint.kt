@@ -32,6 +32,7 @@ import org.jetbrains.kotlin.idea.debugger.core.isOnSuspendReturnOrReenter
 import org.jetbrains.kotlin.idea.debugger.core.isOnSuspensionPoint
 import org.jetbrains.kotlin.idea.debugger.core.stepping.filter.isSyntheticDefaultMethodPossiblyConvertedToStatic
 import org.jetbrains.kotlin.idea.debugger.core.stepping.filter.matchesDefaultMethodSignature
+import org.jetbrains.kotlin.idea.debugger.stepping.smartStepInto.KotlinLambdaAsyncMethodFilter
 import org.jetbrains.kotlin.load.java.JvmAbi
 import org.jetbrains.org.objectweb.asm.Type
 
@@ -49,6 +50,16 @@ open class KotlinRequestHint(
 
     override fun getNextStepDepth(context: SuspendContextImpl): Int {
         if (needTechnicalStepInto(context)) {
+            return StepRequest.STEP_INTO
+        }
+        val filter = methodFilter
+        val location = context.location
+        val frameProxy = context.frameProxy
+        if (filter is KotlinLambdaAsyncMethodFilter &&
+            location != null &&
+            frameProxy != null &&
+            filter.shouldStepIntoDefaultMethod(context.debugProcess, location, frameProxy)
+        ) {
             return StepRequest.STEP_INTO
         }
         return super.getNextStepDepth(context)
