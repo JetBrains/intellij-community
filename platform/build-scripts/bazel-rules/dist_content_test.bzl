@@ -19,31 +19,17 @@ load(
     "intellij_components_dist",
     "intellij_packed_jars_component",
 )
+load(":test_fixtures.bzl", "EMPTY_JAR", "ZIPPER", "fixture_file", _empty_tree = "empty_tree")
 
 # The fixture of an unpacked archive, with the files `bin/tool`, `lib/helper` and `lib/sub/data.txt`.
 _UNPACKED_ARCHIVE = Label("//platform/build-scripts/bazel-rules/testdata/unpacked_archive:files")
 _UNPACKED_ARCHIVE_EXECUTABLE_LIST = Label("//platform/build-scripts/bazel-rules/testdata/unpacked_archive:executables.json")
 
-_EMPTY_JAR = "PK\005\006" + ("\000" * 18)
 _TRACE_SPANS = str(Label("//platform/build-scripts/bazel-rules:trace_spans"))
-_ZIPPER = attr.label(default = "@bazel_tools//tools/zip:zipper", executable = True, cfg = "exec")
-
-# Materializes an empty tree artifact. A shell action needs bash, which a Windows build agent does not have, so the
-# tree is an empty archive that the zipper extracts.
-def _empty_tree(ctx, tree):
-    archive = ctx.actions.declare_file(tree.short_path.rpartition("/")[0].rpartition("/")[2] + ".empty.zip")
-    ctx.actions.write(archive, _EMPTY_JAR)
-    ctx.actions.run(
-        executable = ctx.executable._zipper,
-        arguments = ["x", archive.path, "-d", tree.path],
-        inputs = [archive],
-        outputs = [tree],
-        mnemonic = "DistContentTestEmptyTree",
-    )
 
 def _fake_module_impl(ctx):
     jar = ctx.actions.declare_file(ctx.label.name + ".jar")
-    ctx.actions.write(jar, _EMPTY_JAR)
+    ctx.actions.write(jar, EMPTY_JAR)
     return [
         DefaultInfo(files = depset([jar])),
         _KtJvmInfo(all_output_jars = [jar], module_name = ctx.attr.module_name),
@@ -75,7 +61,7 @@ _fake_library = rule(
 def _fake_packed_impl(ctx):
     jar = ctx.actions.declare_file(ctx.label.name + ".jar")
     metadata = ctx.actions.declare_file(ctx.label.name + ".metadata.json")
-    ctx.actions.write(jar, _EMPTY_JAR)
+    ctx.actions.write(jar, EMPTY_JAR)
     ctx.actions.write(metadata, "{}")
     member = ctx.attr.member[_KtJvmInfo]
     libraries = []
@@ -91,7 +77,7 @@ def _fake_packed_impl(ctx):
     if ctx.attr.native_lib_dir:
         for platform in _FAKE_NATIVE_PLATFORMS:
             tree = ctx.actions.declare_directory(ctx.label.name + ".native_" + platform + "/native")
-            _empty_tree(ctx, tree)
+            _empty_tree(ctx, tree, "DistContentTestEmptyTree")
             tree_metadata = ctx.actions.declare_file(ctx.label.name + ".native_" + platform + ".metadata.json")
             ctx.actions.write(tree_metadata, "{}")
             native_trees[platform] = struct(tree = tree, metadata = tree_metadata)
@@ -118,7 +104,7 @@ _fake_packed = rule(
         "library": attr.label(providers = [JavaInfo]),
         "member": attr.label(mandatory = True, providers = [_KtJvmInfo]),
         "native_lib_dir": attr.string(),
-        "_zipper": _ZIPPER,
+        "_zipper": ZIPPER,
     },
 )
 
@@ -126,7 +112,7 @@ _fake_packed = rule(
 def _fake_platform_jar_impl(ctx):
     jar = ctx.actions.declare_file(ctx.label.name + ".jar")
     metadata = ctx.actions.declare_file(ctx.label.name + ".metadata.json")
-    ctx.actions.write(jar, _EMPTY_JAR)
+    ctx.actions.write(jar, EMPTY_JAR)
     ctx.actions.write(metadata, "{}")
     return [
         DefaultInfo(files = depset([jar])),
@@ -270,7 +256,7 @@ def _tool_fixture_impl(ctx):
     tree = ctx.actions.declare_directory(ctx.label.name + ".tree")
     ctx.actions.write(executable, "#!/bin/sh\nexit 0\n", is_executable = True)
     ctx.actions.write(ctx.outputs.data, "fixture")
-    _empty_tree(ctx, tree)
+    _empty_tree(ctx, tree, "DistContentTestEmptyTree")
     return [
         DefaultInfo(files = depset([executable, ctx.outputs.data]), executable = executable),
         IntellijProjectModelTreeInfo(tree = tree),
@@ -278,7 +264,7 @@ def _tool_fixture_impl(ctx):
 
 _tool_fixture = rule(
     implementation = _tool_fixture_impl,
-    attrs = {"_zipper": _ZIPPER},
+    attrs = {"_zipper": ZIPPER},
     executable = True,
     outputs = {"data": "%{name}.data"},
 )
@@ -412,12 +398,12 @@ _sibling_vm_options_test = analysistest.make(
 
 def _fake_tree_impl(ctx):
     tree = ctx.actions.declare_directory(ctx.label.name)
-    _empty_tree(ctx, tree)
+    _empty_tree(ctx, tree, "DistContentTestEmptyTree")
     return [DefaultInfo(files = depset([tree]))]
 
 _fake_tree = rule(
     implementation = _fake_tree_impl,
-    attrs = {"_zipper": _ZIPPER},
+    attrs = {"_zipper": ZIPPER},
 )
 
 def _replacements_test_impl(ctx):
@@ -955,7 +941,7 @@ def dist_content_test_suite(name):
     _tool_fixture(name = fixture, tags = ["manual"])
     repository_files = [name + "_repository_core.xml", name + "_repository_targets.json", name + "_repository_facts.json"]
     for file in repository_files:
-        native.genrule(name = file + "_file", outs = [file], cmd = "echo '{}' > $@", tags = ["manual"])
+        fixture_file(name = file + "_file", out = file, content = "{}\n", tags = ["manual"])
     repository = name + "_runtime_module_repository"
     dist_runtime_module_repository(
         name = repository,
@@ -1120,7 +1106,7 @@ def dist_content_test_suite(name):
     )
 
     build_txt = name + "_build_txt"
-    native.genrule(name = build_txt, outs = [build_txt + ".txt"], cmd = "echo IU > $@", tags = ["manual"])
+    fixture_file(name = build_txt, out = build_txt + ".txt", content = "IU\n", tags = ["manual"])
     for case, main_class in [("resources", "com.intellij.idea.Main"), ("files", "")]:
         files_component = name + "_" + case + "_component"
         intellij_packed_jars_component(

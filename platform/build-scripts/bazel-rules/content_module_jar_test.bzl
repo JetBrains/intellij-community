@@ -12,14 +12,14 @@ load(
     "content_module_jar_target_name",
     "dist_platform_jar",
 )
+load(":test_fixtures.bzl", "EMPTY_JAR", "fixture_file")
 
 _TRACE_SPANS = str(Label("//platform/build-scripts/bazel-rules:trace_spans"))
 _MERGE_KOTLIN_CLASSES = str(Label("//platform/build-scripts/bazel-rules:merge_kotlin_classes"))
-_EMPTY_JAR = "PK\005\006" + ("\000" * 18)
 
 def _fixture_module_impl(ctx):
     jar = ctx.outputs.jar
-    ctx.actions.write(jar, _EMPTY_JAR)
+    ctx.actions.write(jar, EMPTY_JAR)
     return [
         DefaultInfo(files = depset([jar])),
         _KtJvmInfo(all_output_jars = [jar], module_name = ctx.attr.module_name),
@@ -29,17 +29,6 @@ _fixture_module = rule(
     implementation = _fixture_module_impl,
     attrs = {"module_name": attr.string(mandatory = True)},
     outputs = {"jar": "%{name}.jar"},
-)
-
-def _fixture_jar_impl(ctx):
-    ctx.actions.write(ctx.outputs.out, _EMPTY_JAR)
-    return [DefaultInfo(files = depset([ctx.outputs.out]))]
-
-# An empty library jar at a declared path. It writes the file in Starlark, so it needs no shell, which the Windows
-# agents do not have.
-_fixture_jar = rule(
-    implementation = _fixture_jar_impl,
-    attrs = {"out": attr.output(mandatory = True)},
 )
 
 def _fixture_library_impl(ctx):
@@ -319,7 +308,7 @@ def content_module_jar_test_suite(name):
     patch_files = [name + "_patched_descriptor.xml", name + "_patched_application_info.xml"]
     patch_paths = ["META-INF/plugin.xml", "idea/ApplicationInfo.xml"]
     for file in patch_files:
-        native.genrule(name = file + "_file", outs = [file], cmd = "echo '<idea-plugin/>' > $@", tags = ["manual"])
+        fixture_file(name = file + "_file", out = file, content = "<idea-plugin/>\n", tags = ["manual"])
     dist_platform_jar(
         name = patched_jar,
         relative_output_file = "platform-patched.jar",
@@ -390,7 +379,7 @@ def content_module_jar_test_suite(name):
     # A content module jar with a native library reserves its natives, and one action per platform writes the tree.
     # The tool finds the jar of the native library by the Maven artifact name of its file name.
     natives_owner = name + "_natives"
-    _fixture_jar(name = name + "_jna_jar", out = name + "_jna/jna-5.14.0.jar", tags = ["manual"])
+    fixture_file(name = name + "_jna_jar", out = name + "_jna/jna-5.14.0.jar", content = EMPTY_JAR, tags = ["manual"])
     _fixture_library(name = name + "_jna_library", jars = [":" + name + "_jna/jna-5.14.0.jar", ":" + first])
     _fixture_module(name = natives_owner, module_name = "intellij.libraries.natives")
     content_module_jar(module = ":" + natives_owner, libraries = [":" + name + "_jna_library"], native_lib = "jna", native_lib_dir = "jna")

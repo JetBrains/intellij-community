@@ -4,6 +4,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_java//java:defs.bzl", "java_library")
 load("@rules_jvm//:jvm.bzl", "jvm_import")
 load("//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "PluginModuleInfo", "ij_plugin_module")
+load("//platform/build-scripts/bazel-rules:test_fixtures.bzl", "fixture_file")
 
 _LIBRARY = "@lib//:libraries-assertj-core-assert_j"
 
@@ -54,14 +55,9 @@ _jar_prefix_test = analysistest.make(_jar_prefix_test_impl)
 
 def _multi_jar_fixture(name):
     """Defines a library with the JARs `_FIXTURE_JARS` and returns its label. The JARs are empty files, enough for analysis."""
-    native.genrule(
-        name = name + "-files",
-        outs = [name + "/" + jar for jar in _FIXTURE_JARS],
-        cmd = "touch $(OUTS)",
-        tags = ["manual"],
-    )
     imports = []
     for jar in _FIXTURE_JARS:
+        fixture_file(name = name + "-files-" + jar, out = name + "/" + jar, tags = ["manual"])
         import_name = name + "-" + jar
         jvm_import(
             name = import_name,

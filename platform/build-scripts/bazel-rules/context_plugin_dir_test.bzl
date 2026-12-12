@@ -4,6 +4,7 @@ executable list, and the refusals. The tests of the composer check the content o
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load(":context_plugin_dir.bzl", "ContextPluginInfo", "context_plugin_dir")
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
+load(":test_fixtures.bzl", "ZIPPER", "empty_tree")
 
 _MODULE = "test.context.plugin"
 
@@ -26,7 +27,7 @@ def _executables_action(env, info):
     return action
 
 def _fake_component_impl(ctx):
-    """A plugin component that places one empty file per entry of `files` and one directory per entry of `trees`."""
+    """A plugin component that places one empty file per entry of `files` and one empty directory per entry of `trees`."""
     outputs = []
     files = {}
     for index, destination in enumerate(ctx.attr.files):
@@ -37,7 +38,7 @@ def _fake_component_impl(ctx):
     trees = {}
     for index, destination in enumerate(ctx.attr.trees):
         tree = ctx.actions.declare_directory("%s/tree-%d" % (ctx.label.name, index))
-        ctx.actions.run_shell(outputs = [tree], command = 'touch "$1/entry.txt"', arguments = [tree.path])
+        empty_tree(ctx, tree, "ContextPluginDirTestEmptyTree")
         trees[destination] = tree
         outputs.append(tree)
     manifest = ctx.actions.declare_file(ctx.label.name + ".manifest")
@@ -54,6 +55,7 @@ _fake_component = rule(
         "executables": attr.string_list(),
         "files": attr.string_list(),
         "trees": attr.string_list(),
+        "_zipper": ZIPPER,
     },
 )
 
